@@ -125,6 +125,10 @@ async function open(page: Page, screen: Screen, lang: Lang, input: AccountInput)
         await expect(page.locator('#rb-apply-live')).toHaveText(
           t(lang, 'submit.error.profileChanged'),
         );
+        // The message is also visible in the notice above the answers (review round 2 fix 1).
+        await expect(main(page).locator('#rb-submit-notice')).toHaveText(
+          t(lang, 'submit.error.profileChanged'),
+        );
         await expect(main(page).locator('#preview-checklist label').first()).toContainText(
           CHANGED_NAME,
         );

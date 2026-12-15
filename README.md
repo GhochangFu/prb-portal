@@ -1939,9 +1939,12 @@ server makes the same digest from the profile and the draft at the submit (the s
 pure SHA-256 of `@prb/application`, `sha256Hex`, the same in the browser and in Node). A difference
 gives `409` `profile_changed` with no write: the profile changed a value of a box after the preview
 was read (for example the name, or the category in another tab). The page then loads the latest
-view: the preview mounts again with the new values and no box ticked, the heading takes the focus
-and the live region reads the message; when the change makes a section of the form differ from the
-profile, the page shows that section. A value that no box shows (for example the father's name)
+view: the preview mounts again with the new values and no box ticked, the heading takes the focus,
+the live region reads the message, and the same message is visible in the notice above the answers
+(`#rb-submit-notice`, with no live role and no focus; it goes at the next press of "Submit
+application"). A `409` `draft_changed` of the submit does the same with the message of a changed
+draft. When the change makes a section of the form differ from the profile, the page shows that
+section (with the message in the live region only). A value that no box shows (for example the father's name)
 does not change the digest; the profile snapshot holds the value at the submit. No log line holds
 the digest.
 

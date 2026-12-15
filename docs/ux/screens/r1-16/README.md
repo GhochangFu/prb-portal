@@ -16,8 +16,9 @@ R1_16_SCREENS=1 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium \
 ```
 
 After the capture, the files were reduced to 256 colours (Pillow, median cut, no dither) to keep
-them small. The pages are full pages. In the `changed` screens the message of the refusal is read
-by the live region (not shown); the preview shows the new name with no box ticked.
+them small. The pages are full pages. In the `changed` screens the preview shows the new name with no
+box ticked, and the message of the refusal is visible in the notice above the answers (the live
+region reads it too; review round 2 fix 1, captured again on 2026-12-15).
 
 | Screen                                                                                  | Width   | Theme         | Language | File                              |
 | --------------------------------------------------------------------------------------- | ------- | ------------- | -------- | --------------------------------- |
