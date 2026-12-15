@@ -145,12 +145,21 @@ function leafText(
   }
 }
 
-function nodeText(node: unknown, form: FormModel, lang: Lang, depth: number): string {
+function nodeText(
+  node: unknown,
+  form: FormModel,
+  lang: Lang,
+  depth: number,
+  outer?: 'all' | 'any',
+): string {
   if (!isRecord(node) || depth > MAX_DEPTH || typeof node.op !== 'string') fail();
   const op = node.op;
   if (op === 'all' || op === 'any') {
     if (!Array.isArray(node.of) || node.of.length === 0) fail();
-    const parts = node.of.map((child: unknown) => nodeText(child, form, lang, depth + 1));
+    // An `all` with an `any` inside it (or the reverse, at any depth) has no plain text: "A, or B
+    // and C" could read as "A or (B and C)". The generic text shows (lead review).
+    if (outer !== undefined && outer !== op) fail();
+    const parts = node.of.map((child: unknown) => nodeText(child, form, lang, depth + 1, op));
     const key = op === 'all' ? 'upload.needed.and' : 'upload.needed.or';
     return parts.reduce((a, b) => t(lang, key, { a, b }));
   }
