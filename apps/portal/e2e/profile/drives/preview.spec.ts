@@ -168,7 +168,8 @@ test.describe('the preview step', () => {
     await expect(agree).not.toBeChecked();
     const place = main(page).getByRole('textbox', { name: 'Place' });
     await expect(place).toHaveAttribute('required', '');
-    await expect(place).toHaveAttribute('maxlength', '50');
+    // No native maxlength (review fix 3): the page checks the length with parsePlace.
+    await expect(place).not.toHaveAttribute('maxlength');
     await expect(place).toHaveValue('');
     await expect(main(page).locator('label[for="preview-place"]')).toContainText('*');
 
