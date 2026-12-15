@@ -374,7 +374,8 @@ describe('the frame of the application page', () => {
       'Preview and submit',
     ]);
     expect(items[0]?.getAttribute('aria-current')).toBe('step');
-    // Only a completed step is a link (R1-59 lead decision Q1): no step is completed.
+    // A completed step and a step in progress (not current) are links (OQ1, owner answer of
+    // 2026-12-15): no step is completed or in progress.
     expect(
       within(steps)
         .queryAllByRole('link')
@@ -420,6 +421,22 @@ describe('the frame of the application page', () => {
     expect(current?.textContent).toBe('Photo, signature and documents');
     // A section that is complete shows "Completed".
     expect(view.container.textContent).toContain('Completed');
+  });
+
+  it('TC-R1-14-55 (page) (review) a completed step and a step in progress are links', async () => {
+    const sections = [
+      { id: 'personal', state: 'complete' as const },
+      { id: 'service', state: 'incomplete' as const },
+      { id: 'education', state: 'not_started' as const },
+    ];
+    loadDraft.mockResolvedValue({ status: 'ok', value: draftView(CODE, { sections }) });
+    const view = show(await applyPage('en', CODE, 'education'));
+    const steps = view.getByRole('navigation', { name: 'Application steps' });
+    expect(
+      within(steps)
+        .queryAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([`/drives/${CODE}/apply?section=personal`, `/drives/${CODE}/apply?section=service`]);
   });
 
   it('TC-R1-14-55 (page) the Bengali page has the Bengali names and the Bengali summary', async () => {

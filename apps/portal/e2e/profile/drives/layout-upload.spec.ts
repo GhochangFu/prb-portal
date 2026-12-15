@@ -1,9 +1,10 @@
 // The upload step in the layout-A frame (R1-59): the stepper with the upload step current and
 // "Preview and submit" locked, "Step 4 of 5" in the head, and the error summary that follows the
 // current error of each field (W6).
-import { GIF } from '@prb/files/test-support';
+import { GIF, J } from '@prb/files/test-support';
 import type { Locator, Page } from '@playwright/test';
 import { V1280 } from '../../helpers';
+import { ORIGIN } from '../world';
 import { P1, T1, expect, test } from './upload-world';
 import { W, stepper } from './layout-world';
 
@@ -54,6 +55,33 @@ test.describe('the upload step in layout A', () => {
     await expect(main(page).locator('#rb-apply-section')).toContainText('Step 4 of 5');
     await expect(main(page).locator('.rb-strip')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Help', exact: true })).toBeVisible();
+  });
+
+  test('TC-R1-59-60 (review) a step in progress that is not current is a link', async ({
+    page,
+    drives,
+    upload,
+  }) => {
+    await drives.cand(page, P1);
+    await upload.fullDraft(page);
+    // 1 of the 2 files is checked: the upload step is in progress.
+    expect((await upload.apiUpload(page, 'photo', J(138, 177, 20480))).status()).toBe(200);
+    await page.goto(`${W}?section=education`);
+    await expect(
+      main(page).getByRole('heading', { level: 2, name: 'Education', exact: true }),
+    ).toBeVisible();
+    const items = stepper(page).locator('ol > li');
+    const four = items.nth(3);
+    await expect(four.locator('.rb-hstep-state')).toHaveText('In progress');
+    await expect(four).not.toHaveAttribute('aria-current', /.*/);
+    await expect(four.locator('a')).toHaveAttribute('href', `${W}?section=uploads`);
+    await expect(items.nth(2).locator('a')).toHaveCount(0);
+    await expect(items.nth(4).locator('a')).toHaveCount(0);
+    await four.locator('a').click();
+    await expect(page).toHaveURL(`${ORIGIN}${W}?section=uploads`);
+    await expect(
+      main(page).getByRole('heading', { level: 2, name: TITLE, exact: true }),
+    ).toBeVisible();
   });
 
   test('TC-R1-59-40 W6 on the upload step: the summary follows the field', async ({

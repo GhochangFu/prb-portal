@@ -131,6 +131,37 @@ describe('HorizontalStepper', () => {
     ).toThrow(new Error('stepper: exactly one current step'));
   });
 
+  it('TC-R1-59-60 (unit) (review) a completed step and a step in progress with an href are links', () => {
+    // OQ1, owner answer of 2026-12-15 (PR #80): a step that is completed or in progress (and not
+    // current) is a link; the current step, a step not started and a locked step are not links,
+    // even with an href.
+    const states: StepperState[] = [
+      'completed',
+      'inProgress',
+      'inProgress',
+      'notStarted',
+      'locked',
+    ];
+    const all = LA.steps.map((name, index) => ({
+      name: name.en,
+      state: states[index] ?? 'notStarted',
+      current: index === 2,
+      href: `/step/${String(index + 1)}`,
+    }));
+    const host = markup(<HorizontalStepper lang="en" steps={all} />);
+    expect(items(host).map((li) => li.querySelector('a')?.getAttribute('href') ?? null)).toEqual([
+      '/step/1',
+      '/step/2',
+      null,
+      null,
+      null,
+    ]);
+    // A step in progress with no href is not a link.
+    const noHref = all.map((step, index) => (index === 1 ? { ...step, href: undefined } : step));
+    const second = items(markup(<HorizontalStepper lang="en" steps={noHref} />))[1];
+    expect(second?.querySelector('a')).toBeNull();
+  });
+
   it('TC-R1-58-30 (unit) the All steps button opens and closes the list', () => {
     const server = markup(<HorizontalStepper lang="en" steps={steps(DEFAULT, 2)} />);
     expect(server.querySelector('[data-open]')).toBeNull();

@@ -108,7 +108,7 @@ afterEach(() => {
 });
 
 describe('the stepper of the application page', () => {
-  it('TC-R1-59-18 mapping of the draft states to the stepper', () => {
+  it('TC-R1-59-18 (review) mapping of the draft states to the stepper', () => {
     // (a)
     const a = withSections(['complete', 'not_started', 'not_started']);
     const stepsA = stepperStepsOf(a, 'service', 'en');
@@ -137,7 +137,8 @@ describe('the stepper of the application page', () => {
     // (c)
     const c = withSections(['complete', 'incomplete', 'not_started']);
     const stepsC = stepperStepsOf(c, 'education', 'en');
-    expect(shape(stepsC)[1]).toEqual(['inProgress', false, undefined]);
+    // OQ1, owner answer of 2026-12-15 (PR #80): a step in progress that is not current is a link.
+    expect(shape(stepsC)[1]).toEqual(['inProgress', false, H('service')]);
     expect(shape(stepsC)[2]).toEqual(['inProgress', true, undefined]);
     checkOneCurrent(stepsC);
 

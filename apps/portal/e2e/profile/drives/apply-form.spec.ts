@@ -393,7 +393,8 @@ test.describe('the form of a section', () => {
     await expect(main(page).locator('.rb-errsum').getByRole('link')).toHaveText([message]);
     await expect(declaration.locator('.rb-error-msg')).toHaveText(message);
 
-    // Layout A (lead decision Q1): a step that is not completed has no link; open it by its URL.
+    // Layout A (OQ1, owner answer of 2026-12-15): a step that is completed or in progress is a
+    // link; Service is not started, so it has no link: open it by its URL.
     await page.goto(`${PAGE}?section=service`);
     await expect(heading(page, 'Service')).toBeVisible();
     for (const name of ['Service group', 'Non-commissioned officer', 'Military service']) {
