@@ -200,9 +200,16 @@ test.describe('the final submit', () => {
       }
       await expect(m.getByRole('link', { name: /^Edit\b/ }), path).toHaveCount(0);
       await expect(m.getByRole('checkbox'), path).toHaveCount(0);
-      for (const text of ['Home Guard', '3', 'Kolkata']) {
+      for (const text of ['Home Guard', 'Kolkata']) {
         await expect(m.getByText(text, { exact: true }).first(), `${path} ${text}`).toBeVisible();
       }
+      // The saved service_years: the dd of the row "Service: years" of the read-only answers (not
+      // a mark of the stepper).
+      const years = m
+        .locator('.rb-review-row')
+        .filter({ has: page.locator('dt', { hasText: /^Service: years$/ }) });
+      await expect(years, path).toHaveCount(1);
+      await expect(years.locator('dd'), path).toHaveText('3');
     }
   });
 
@@ -220,12 +227,18 @@ test.describe('the final submit', () => {
     const notice = main(page).locator('div#rb-submit-notice');
     await expect(notice).toBeFocused();
     await expect(notice).toHaveAttribute('tabindex', '-1');
-    const alert = notice.getByRole('alert');
-    await expect(alert).toContainText('Complete your profile before you submit. Missing: Address.');
-    await expect(alert.getByRole('link', { name: 'Edit profile', exact: true })).toHaveAttribute(
+    // The focus reads the notice; no role="alert" inside it reads it a second time (a11y review
+    // nit 6), and the notice has the space under it of a notice in a step card.
+    await expect(notice.getByRole('alert')).toHaveCount(0);
+    await expect(notice).toContainText(
+      'Complete your profile before you submit. Missing: Address.',
+    );
+    await expect(notice.getByRole('link', { name: 'Edit profile', exact: true })).toHaveAttribute(
       'href',
       '/profile',
     );
+    expect(await notice.evaluate((element) => getComputedStyle(element).marginBottom)).toBe('12px');
+    await expect(page).toHaveTitle(/^Error: Preview and submit/);
     for (const box of await checkboxes(page).all()) await expect(box).toBeChecked();
     await expect(main(page).locator('#preview-declaration')).toBeChecked();
     await expect(main(page).locator('#preview-place')).toHaveValue('Kolkata');

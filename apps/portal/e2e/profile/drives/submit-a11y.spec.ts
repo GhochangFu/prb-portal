@@ -6,7 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { THEMES, V1280, V390, axeViolations, setDisplayCookies } from '../../helpers';
 import type { AccountInput } from '../world';
 import { ORIGIN } from '../world';
-import { W, cutTexts } from './layout-world';
+import { AFTER_CLOSE, W, cutTexts } from './layout-world';
 import {
   CONF,
   S,
@@ -17,6 +17,7 @@ import {
   openPreview,
   removeAddress,
   submitButton,
+  submitByRequest,
   submitted,
 } from './submit-world';
 import { T1, expect, test } from './upload-world';
@@ -156,6 +157,12 @@ test.describe('accessibility of the preview and the confirmation', () => {
             await expect.soft(page.locator('h1'), label).toHaveCount(1);
             await expect.soft(page.locator('main#main'), label).toHaveCount(1);
             expect.soft(await headingSkips(page), label).toStrictEqual([]);
+            if (viewport === V390 && (name === 'ERRORS' || name === 'NOTICE')) {
+              // The error summary and the notice fit the phone width (a11y review nit 11).
+              expect
+                .soft(await page.evaluate(findReflowProblems, viewport.width), label)
+                .toEqual([]);
+            }
             if (done) {
               const pay = main(page).getByRole('button', { name: t(lang, 'submitted.pay') });
               await expect
@@ -296,5 +303,55 @@ test.describe('accessibility of the preview and the confirmation', () => {
     await expect(
       main(page).getByRole('heading', { level: 2, name: 'Application submitted', exact: true }),
     ).toBeFocused();
+  });
+  test('TC-R1-16-57 (a11y) drive_not_open during the submit: focus on the notice, message in the live region', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    await draftD4(page, drives, apply, upload);
+    await openPreview(page);
+    await fillPreview(page, 'Kolkata');
+    await drives.setClock(AFTER_CLOSE);
+    expect(await submitAndWait(page, 'Submit application')).toBe(409);
+    const closed = 'Applications for this drive closed on 5 April 2024, 11:59 pm.';
+    const notice = main(page).locator('#rb-apply-closed');
+    await expect(notice).toBeFocused();
+    await expect(notice).toHaveAttribute('tabindex', '-1');
+    await expect(notice).toContainText(closed);
+    await expect(page.locator('#rb-apply-live')).toHaveText(closed);
+    await expect(main(page).locator('form')).toHaveCount(0);
+    expect(await focusOutline(page)).toBeCloseTo(3, 0);
+  });
+
+  test('TC-R1-16-57 (a11y) a save after the submit in another window: focus on the confirmation, the lock in the live region', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    await draftD4(page, drives, apply, upload);
+    await page.goto(`${W}?section=service`);
+    const save = main(page).getByRole('button', { name: 'Save and continue', exact: true });
+    await expect(save).toBeVisible();
+    await submitByRequest(page);
+    const answer = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/application/sections/service') &&
+        response.request().method() === 'PUT',
+    );
+    await save.click();
+    expect((await answer).status()).toBe(409);
+    const heading = main(page).getByRole('heading', {
+      level: 2,
+      name: 'Application submitted',
+      exact: true,
+    });
+    await expect(heading).toBeFocused();
+    await expect(page.locator('#rb-apply-live')).toHaveText(
+      'You submitted this application. You cannot change it.',
+    );
+    await expect(main(page).locator('.rb-id').first()).toHaveText('WC000001');
   });
 });

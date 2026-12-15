@@ -336,9 +336,9 @@ describe('the preview step', () => {
     });
     const notice = page.container.querySelector('#rb-submit-notice');
     expect(notice?.getAttribute('tabindex')).toBe('-1');
-    const alerts = notice?.querySelectorAll('[role="alert"]') ?? [];
-    expect(alerts).toHaveLength(1);
-    expect(alerts[0]?.textContent).toContain(
+    // The focus reads the notice (no role="alert" inside it: a11y review nit 6).
+    expect(notice?.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    expect(notice?.textContent).toContain(
       'Complete your profile before you submit. Missing: Address.',
     );
     const link = [...(notice?.querySelectorAll('a') ?? [])].find(
@@ -378,5 +378,96 @@ describe('the preview step', () => {
     expect(boxes(page.container).map(labelOf)).toContain(`My name is ${name}`);
     expect(page.container.querySelectorAll('img[src="x"]')).toHaveLength(0);
     expect(page.container.querySelectorAll('b')).toHaveLength(0);
+  });
+});
+
+describe('the preview step: accessibility review', () => {
+  it('TC-R1-16-17 (a11y) each invalid box is described by the checklist error', () => {
+    const page = show(viewD4());
+    const all = boxes(page.container);
+    const first = all[0];
+    if (first === undefined) throw new Error('no box');
+    fireEvent.click(first);
+    fireEvent.submit(formOf(page.container));
+    expect(first.getAttribute('aria-invalid')).toBeNull();
+    expect(first.getAttribute('aria-describedby')).toBeNull();
+    for (const box of all.slice(1)) {
+      expect(box.getAttribute('aria-invalid'), box.id).toBe('true');
+      expect(box.getAttribute('aria-describedby'), box.id).toBe('preview-checklist-error');
+    }
+  });
+
+  it('TC-R1-16-54 (a11y) checklist_not_ticked of the server marks its boxes invalid', async () => {
+    submitApplication.mockResolvedValue({ status: 'checklist_not_ticked', items: ['gender'] });
+    const page = show(viewD4());
+    fill(page.container);
+    fireEvent.submit(formOf(page.container));
+    await waitFor(() => {
+      expect(page.container.querySelector('#preview-checklist-error')).not.toBeNull();
+    });
+    for (const box of boxes(page.container)) {
+      const invalid = box.id === 'preview-check-gender';
+      expect(box.checked, box.id).toBe(true);
+      expect(box.getAttribute('aria-invalid'), box.id).toBe(invalid ? 'true' : null);
+      expect(box.getAttribute('aria-describedby'), box.id).toBe(
+        invalid ? 'preview-checklist-error' : null,
+      );
+    }
+  });
+
+  it('TC-R1-16-51 (a11y) a refusal notice: error title, focus, and 1 announcement', async () => {
+    submitApplication.mockResolvedValue({
+      status: 'profile_incomplete',
+      missingSections: ['address'],
+    });
+    const page = show(viewD4());
+    expect(document.title.startsWith('Error:')).toBe(false);
+    fill(page.container);
+    fireEvent.submit(formOf(page.container));
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('rb-submit-notice');
+    });
+    await waitFor(() => {
+      expect(document.title.startsWith('Error: Preview and submit')).toBe(true);
+    });
+    // The focus reads the notice: no live role inside it reads it a second time.
+    const notice = page.container.querySelector('#rb-submit-notice');
+    expect(notice?.querySelectorAll('[role="alert"], [role="status"]')).toHaveLength(0);
+    expect(notice?.getAttribute('role')).toBeNull();
+    expect(notice?.className).toBe('rb-notice-wrap');
+    expect(notice?.firstElementChild?.className).toBe('rb-notice rb-notice-danger');
+  });
+
+  it('TC-R1-16-16 (a11y) the declaration box is described by its list; the required marks', () => {
+    const page = show(viewD4());
+    const declaration = page.container.querySelector<HTMLInputElement>('#preview-declaration');
+    const list = page.container.querySelector('ol.rb-declare-list');
+    expect(list?.id).toBe('preview-declaration-list');
+    expect(declaration?.getAttribute('aria-describedby')).toBe('preview-declaration-list');
+    fireEvent.submit(formOf(page.container));
+    expect(declaration?.getAttribute('aria-describedby')).toBe(
+      'preview-declaration-list preview-declaration-error',
+    );
+    const legend = page.container.querySelector('#preview-checklist legend');
+    const label = declaration?.closest('label');
+    for (const element of [legend, label]) {
+      const mark = element?.querySelector('.rb-req');
+      expect(mark?.textContent).toBe('*');
+      expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('TC-R1-16-12 (a11y) the name of each Edit link starts with its visible text', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const page = show(viewD4(), lang);
+      const links = [...page.container.querySelectorAll('a.rb-grouphead-link')];
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        const visible = link.textContent;
+        expect(visible).toBe(t(lang, 'profile.edit'));
+        expect(link.getAttribute('aria-label')?.startsWith(visible), lang).toBe(true);
+      }
+      cleanup();
+    }
   });
 });

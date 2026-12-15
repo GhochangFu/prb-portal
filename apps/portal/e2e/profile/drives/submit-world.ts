@@ -112,6 +112,12 @@ export async function submitted(
   upload: Upload,
 ): Promise<AccountInput> {
   const input = await draftD4(page, drives, apply, upload);
+  await submitByRequest(page);
+  return input;
+}
+
+/** The POST of the submit of the draft of W through page.request (200), as another window does. */
+export async function submitByRequest(page: Page): Promise<void> {
   const draft = await page.request.get(`/candidate/v1/drives/${DBW}/application`);
   const view = (await draft.json()) as { version: number; checklist: { id: string }[] };
   const res = await page.request.post(S, {
@@ -125,7 +131,6 @@ export async function submitted(
     },
   });
   expect(res.status(), await res.text()).toBe(200);
-  return input;
 }
 
 function setting(name: string): string {

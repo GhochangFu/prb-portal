@@ -157,7 +157,7 @@ test.describe('the upload step', () => {
     expect(checked.map((row) => row.slot)).toEqual(['photo']);
   });
 
-  test('TC-R1-15-68 the step needs each required file and keeps the files', async ({
+  test('TC-R1-15-68 TC-R1-16-60 the step needs each required file and keeps the files', async ({
     page,
     world,
     drives,
