@@ -22,6 +22,10 @@ export interface CandidateConfig {
   loginMaxFailures: number; // 3 to 10, default 5
   loginLockSeconds: number; // 60 to 3600, default 900
   loginFailureWindowSeconds: number; // 60 to 86400, default 900
+  // The login limit (R1-46). The base is not more than loginLockSeconds (the cap of the delay).
+  loginDelayBaseSeconds: number; // 1 to 900, default 60
+  loginAccountMaxFailures: number; // 10 to 40, default 20
+  loginAccountLockSeconds: number; // 60 to 300, default 60
   registrationDraftTtlSeconds: number; // 600 to 3600, default 1800
   // The bounds are inside the bounds of the verify of @prb/accounts (memory 8 to 1048576 KiB, time
   // 1 to 10, parallelism 1 to 16).
@@ -70,6 +74,9 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
     LOGIN_MAX_FAILURES: wholeNumber(3, 10, 5),
     LOGIN_LOCK_SECONDS: wholeNumber(60, 3600, 900),
     LOGIN_FAILURE_WINDOW_SECONDS: wholeNumber(60, 86400, 900),
+    LOGIN_DELAY_BASE_SECONDS: wholeNumber(1, 900, 60),
+    LOGIN_ACCOUNT_MAX_FAILURES: wholeNumber(10, 40, 20),
+    LOGIN_ACCOUNT_LOCK_SECONDS: wholeNumber(60, 300, 60),
     REGISTRATION_DRAFT_TTL_SECONDS: wholeNumber(600, 3600, 1800),
     ARGON2_MEMORY_KIB: wholeNumber(19456, 1048576, 19456),
     ARGON2_TIME_COST: wholeNumber(2, 10, 2),
@@ -98,6 +105,9 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
     // Only the paths of the issues: an issue can hold the received value.
     const bad = new Set(result.error.issues.map((issue) => String(issue.path[0])));
     names.push(...Object.keys(schema.shape).filter((name) => bad.has(name)));
+  } else if (result.data.LOGIN_DELAY_BASE_SECONDS > result.data.LOGIN_LOCK_SECONDS) {
+    // The base of the login delay is not more than its cap (R1-46).
+    names.push('LOGIN_DELAY_BASE_SECONDS', 'LOGIN_LOCK_SECONDS');
   }
   names.push(...namesOf(() => loadOtpConfig(env)));
   names.push(...namesOf(() => loadBotCheckConfig(env)));
@@ -116,6 +126,9 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       loginMaxFailures: s.LOGIN_MAX_FAILURES,
       loginLockSeconds: s.LOGIN_LOCK_SECONDS,
       loginFailureWindowSeconds: s.LOGIN_FAILURE_WINDOW_SECONDS,
+      loginDelayBaseSeconds: s.LOGIN_DELAY_BASE_SECONDS,
+      loginAccountMaxFailures: s.LOGIN_ACCOUNT_MAX_FAILURES,
+      loginAccountLockSeconds: s.LOGIN_ACCOUNT_LOCK_SECONDS,
       registrationDraftTtlSeconds: s.REGISTRATION_DRAFT_TTL_SECONDS,
       argon2: {
         memoryKib: s.ARGON2_MEMORY_KIB,
