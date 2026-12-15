@@ -1,7 +1,6 @@
 // The log lines and the spans of the final submit (R1-16): no value of the candidate, no file key
 // and no signed link; the events and the codes only.
 import { F1 } from '@prb/files/test-support';
-import { driveDb } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import { expectNoFileSecret, logTexts } from './files-world.js';
 import {
