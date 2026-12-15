@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DECLARATION_IDS,
   DECLARATION_TEXTS,
+  declarationChangeOf,
   isDeclarationId,
   parseDeclarationBody,
   storedDeclarationsOf,
@@ -120,5 +121,86 @@ describe('the upload declarations', () => {
     const source = { photo: { ...STORED } };
     const result = storedDeclarationsOf(source);
     expect(result.photo).not.toBe(source.photo);
+  });
+
+  it('TC-R1-60-43, -44, -48, -55 (pure) the change of a declaration', () => {
+    const T1 = new Date('2024-03-10T06:30:00.000Z');
+    const T2 = new Date('2024-03-11T06:30:00.000Z');
+    const text = DECLARATION_TEXTS.photo;
+    const tick = (lang: 'en' | 'bn', textVersion = 1) => ({
+      version: 4,
+      textVersion,
+      lang,
+      ticked: true,
+    });
+    const untick = { version: 4, textVersion: 1, lang: 'en' as const, ticked: false };
+    const signature = { ...STORED, textKey: 'upload.declaration.signature', lang: 'en' as const };
+    const stored = { ...STORED, lang: 'bn' as const };
+
+    // TC-R1-60-43: nothing stored, a tick in Bengali.
+    expect(declarationChangeOf({}, 'photo', tick('bn'), text, T1)).toStrictEqual({
+      kind: 'changed',
+      action: 'application.declaration_ticked',
+      next: { photo: stored },
+      oldValue: null,
+      newValue: {
+        declaration: 'photo',
+        textKey: 'upload.declaration.photo',
+        textVersion: 1,
+        lang: 'bn',
+      },
+    });
+
+    // TC-R1-60-48: the same state again (the stored lang and time stay).
+    expect(declarationChangeOf({ photo: stored }, 'photo', tick('en'), text, T2)).toStrictEqual({
+      kind: 'unchanged',
+    });
+    expect(declarationChangeOf({}, 'photo', untick, text, T2)).toStrictEqual({
+      kind: 'unchanged',
+    });
+    expect(
+      declarationChangeOf(
+        { photo: stored },
+        'signature',
+        { ...untick },
+        DECLARATION_TEXTS.signature,
+        T2,
+      ),
+    ).toStrictEqual({ kind: 'unchanged' });
+
+    // TC-R1-60-44: an untick removes only the declaration of the ID.
+    const both = { photo: stored, signature };
+    expect(declarationChangeOf(both, 'photo', untick, text, T2)).toStrictEqual({
+      kind: 'changed',
+      action: 'application.declaration_unticked',
+      next: { signature },
+      oldValue: { declaration: 'photo', ...stored },
+      newValue: { declaration: 'photo' },
+    });
+    // The input is not changed.
+    expect(both).toStrictEqual({ photo: stored, signature });
+
+    // TC-R1-60-55: a new text version makes the stored tick old; a tick stores the new version.
+    const v2 = { textKey: 'upload.declaration.photo', textVersion: 2 };
+    expect(declarationChangeOf(both, 'photo', tick('en', 2), v2, T2)).toStrictEqual({
+      kind: 'changed',
+      action: 'application.declaration_ticked',
+      next: {
+        photo: {
+          textKey: 'upload.declaration.photo',
+          textVersion: 2,
+          lang: 'en',
+          tickedAt: '2024-03-11T06:30:00.000Z',
+        },
+        signature,
+      },
+      oldValue: { declaration: 'photo', ...stored },
+      newValue: {
+        declaration: 'photo',
+        textKey: 'upload.declaration.photo',
+        textVersion: 2,
+        lang: 'en',
+      },
+    });
   });
 });
