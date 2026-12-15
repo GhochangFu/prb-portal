@@ -231,6 +231,69 @@ export async function moveDraft(
   });
 }
 
+/**
+ * A barrier on the draft row of an account: a superuser transaction holds `select ... for update`
+ * on the row until the function of the result runs (then it commits). A request that locks or
+ * updates the row waits for it.
+ */
+export async function holdDraft(
+  w: ProfileWorld,
+  code: string,
+  accountId: string,
+): Promise<() => Promise<void>> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let ready = (): void => undefined;
+  const locked = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const done = withAdmin(w.pg, driveDb(code), async (c) => {
+    await c.query('begin');
+    await c.query('select 1 from public.application_draft where candidate_id = $1 for update', [
+      accountId,
+    ]);
+    ready();
+    await held;
+    await c.query('commit');
+  });
+  await Promise.race([locked, done]);
+  return async () => {
+    release();
+    await done;
+  };
+}
+
+/** Waits until n sessions of the drive database wait for a lock, or until `settled` settles
+ *  (a request that did not wait). Fails after 15 s. */
+export async function untilLockWaiters(
+  w: ProfileWorld,
+  code: string,
+  n: number,
+  settled?: Promise<unknown>,
+): Promise<void> {
+  const state = { over: false };
+  const end = (): void => {
+    state.over = true;
+  };
+  void settled?.then(end, end);
+  const limit = Date.now() + 15_000;
+  while (Date.now() < limit) {
+    if (state.over) return;
+    const waiting = await withAdmin(w.pg, driveDb(code), async (c) => {
+      const result = await c.query<{ n: number }>(
+        "select count(*)::int as n from pg_catalog.pg_stat_activity where datname = $1 and wait_event_type = 'Lock'",
+        [driveDb(code)],
+      );
+      return result.rows[0]?.n ?? 0;
+    });
+    if (waiting >= n) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('no lock waiter');
+}
+
 /** P1i: the profile of the account has no address (a test change as the superuser). The function
  *  of the result puts the address back. */
 export async function removeAddress(

@@ -1,8 +1,12 @@
 // The final submit at the same time as another request on the same rows (R1-16): the draft row
 // of the candidate and the number sequence of the drive. 2 apps of the world (2 connection pools)
 // send the requests; each run makes new accounts.
+import { F2, J } from '@prb/files/test-support';
+import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import type { Row } from './account-world.js';
+import type { ApiApp, Row } from './account-world.js';
+import { confirm, fileRows, link, linkOf, putFile } from './files-world.js';
+import type { ProfileWorld } from './profile-world.js';
 import {
   B0,
   SVC_H,
@@ -12,9 +16,11 @@ import {
   draftRow,
   driveEvents,
   driveRows,
+  holdDraft,
   saveSection,
   setClock,
   submit,
+  untilLockWaiters,
   useSubmitWorld,
 } from './submit-world.js';
 
@@ -22,6 +28,29 @@ const world = useSubmitWorld();
 
 const DBW = 'wbp_cons_2024';
 const RUNS = 20;
+
+// The submit and another request of the same candidate with a barrier: the draft row is held, the
+// submit waits for it, then the other request starts (it reads the draft before the submit) and
+// runs until it waits for the row or ends. Then the barrier goes and the submit commits first.
+async function withSubmit(
+  w: ProfileWorld,
+  apps: [ApiApp, ApiApp],
+  p1: { id: string; cookie: string; version: number },
+  other: () => Promise<request.Response>,
+): Promise<[request.Response, request.Response]> {
+  const release = await holdDraft(w, DBW, p1.id);
+  const sent = submit(apps[0], p1.cookie, DBW, B0(p1.version));
+  await untilLockWaiters(w, DBW, 1, sent);
+  const second = other();
+  await untilLockWaiters(w, DBW, 2, second);
+  await release();
+  return Promise.all([sent, second]);
+}
+
+function expectError(res: request.Response, status: number, error: string): void {
+  expect(res.status, res.text).toBe(status);
+  expect(res.body).toStrictEqual({ error, requestId: res.headers['x-request-id'] });
+}
 
 describe('the final submit at the same time', () => {
   it('TC-R1-16-41 2 submits of 1 candidate at the same time', { timeout: 300_000 }, async () => {
@@ -97,4 +126,45 @@ describe('the final submit at the same time', () => {
       }
     }
   });
+
+  it('TC-R1-16-33 (c) a confirm at the same time as the submit', { timeout: 60_000 }, async () => {
+    const w = world();
+    setClock(w, T1);
+    const apps: [ApiApp, ApiApp] = [await w.c(), await w.c()];
+    const p1 = await draftD4(w, apps[0]);
+    const U1 = linkOf(await link(apps[1], p1.cookie, DBW, 'photo', F2));
+    expect((await putFile(U1, F2)).status).toBe(200);
+    const [sent, confirmed] = await withSubmit(w, apps, p1, () =>
+      confirm(apps[1], p1.cookie, DBW, U1.uploadId, p1.version),
+    );
+    expect(sent.status, sent.text).toBe(200);
+    expectError(confirmed, 409, 'application_submitted');
+    const row = (await fileRows(DBW, p1.id)).find((file) => file.upload_id === U1.uploadId);
+    expect(row?.state).toBe('pending');
+    const added = await driveEvents(w, DBW, 'application.file_added');
+    expect(added.filter((event) => (event.new_value as Row).uploadId === U1.uploadId)).toEqual([]);
+  });
+
+  it(
+    'TC-R1-16-33 (d) a refused confirm at the same time as the submit',
+    { timeout: 60_000 },
+    async () => {
+      const w = world();
+      setClock(w, T1);
+      const apps: [ApiApp, ApiApp] = [await w.c(), await w.c()];
+      const p1 = await draftD4(w, apps[0]);
+      // A signature of a wrong size: the check refuses it.
+      const wrong = J(350, 63, 10240);
+      const U1 = linkOf(await link(apps[1], p1.cookie, DBW, 'signature', wrong));
+      expect((await putFile(U1, wrong)).status).toBe(200);
+      const [sent, confirmed] = await withSubmit(w, apps, p1, () =>
+        confirm(apps[1], p1.cookie, DBW, U1.uploadId, p1.version),
+      );
+      expect(sent.status, sent.text).toBe(200);
+      expectError(confirmed, 409, 'application_submitted');
+      const row = (await fileRows(DBW, p1.id)).find((file) => file.upload_id === U1.uploadId);
+      expect(row?.state).toBe('pending');
+      expect(await driveEvents(w, DBW, 'application.file_refused')).toEqual([]);
+    },
+  );
 });
