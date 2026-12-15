@@ -302,17 +302,19 @@ test.describe('R1-60 accessibility of the upload step', () => {
           .soft(
             await cutTexts(
               page,
-              '.rb-doctable td, .rb-doctable th, .rb-chip, .rb-upload-card li, .rb-choice span',
+              '.rb-doctable td, .rb-doctable tbody th, .rb-chip, .rb-upload-card li, .rb-choice span',
             ),
             label,
           )
           .toEqual([]);
         if (name !== 'documents') continue;
-        // Each cell is a block with its column name shown.
+        // Each cell with content is a block with its column name shown; an empty action cell
+        // (a document that is not needed) shows nothing.
         const tds = await main(page)
           .locator('.rb-doctable tbody td')
           .evaluateAll((cells) =>
             cells.map((cell) => ({
+              empty: cell.childNodes.length === 0,
               display: getComputedStyle(cell).display,
               before: getComputedStyle(cell, '::before').content,
               label: cell.getAttribute('data-label'),
@@ -320,8 +322,13 @@ test.describe('R1-60 accessibility of the upload step', () => {
           );
         expect(tds.length, label).toBe(16);
         for (const td of tds) {
-          expect.soft(td.display, `${label} ${String(td.label)}`).not.toBe('table-cell');
-          expect.soft(td.before, `${label} ${String(td.label)}`).toBe(`"${String(td.label)}"`);
+          const what = `${label} ${String(td.label)}`;
+          if (td.empty) {
+            expect.soft(td.display, what).toBe('none');
+            continue;
+          }
+          expect.soft(td.display, what).toMatch(/^(block|grid|flex)$/);
+          expect.soft(td.before, what).toBe(`"${String(td.label)}"`);
         }
         // The column heads are only for a screen reader.
         const heads = await main(page)

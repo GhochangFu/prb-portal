@@ -1406,3 +1406,288 @@ html[lang='bn'] .rb-portal .rb-ruleswin .rb-modal-head h2 {
     align-items: center;
   }
 }
+
+/* ---------- Crop window additions (R1-60 Task 10, revamp §8.5, L8, P13) ----------
+ * The head and the foot stay; only the body scrolls. The guide is an SVG over the canvas: it is
+ * not in the pixels. The print preview has the real size at 96 CSS px for each inch (px, so the
+ * text size does not change it); in a narrower box it is smaller with the same shape and a note. */
+.rb-portal dialog.rb-crop {
+  width: 100%;
+  max-width: min(calc(100vw - 2rem), 40rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+.rb-portal dialog.rb-crop[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rb-portal dialog.rb-crop .rb-modal-head {
+  flex: none;
+  padding: 0.75rem 1rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal dialog.rb-crop .rb-modal-head h2 {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal dialog.rb-crop .rb-modal-head h2 {
+  font-size: 1.125rem;
+}
+.rb-portal dialog.rb-crop .rb-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+}
+.rb-portal dialog.rb-crop .rb-modal-body > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}
+.rb-portal dialog.rb-crop .rb-crop-name {
+  padding: 0.375rem 0.75rem;
+  border-left: 0.1875rem solid var(--line-strong);
+  border-radius: var(--radius-base);
+  background: var(--surface-sunken);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* The stage has the size of the canvas: the guide covers exactly the frame. */
+.rb-portal dialog.rb-crop .rb-crop-stage {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 276px;
+}
+.rb-portal dialog.rb-crop .rb-crop-stage:has(> .rb-crop-canvas-sign) {
+  max-width: none;
+}
+/* --brand-deep is 3:1 or more on the white ground of the frame in each theme (WCAG 1.4.11);
+ * --line-strong is white in High contrast. A halo of --logo-plate (white in each theme) keeps the
+ * dashes visible on a dark picture. */
+.rb-portal dialog.rb-crop .rb-crop-guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--brand-deep);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  filter: drop-shadow(0 0 0.0625rem var(--logo-plate));
+}
+.rb-portal dialog.rb-crop .rb-crop-guide :is(ellipse, line) {
+  vector-effect: non-scaling-stroke;
+}
+.rb-portal dialog.rb-crop .rb-crop-printbox {
+  container-type: inline-size;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 100%;
+}
+/* An outline, not a border: the box keeps the exact print size. */
+.rb-portal .rb-crop-print {
+  display: block;
+  height: auto;
+  outline: var(--border-card) solid var(--line-strong);
+  background: var(--logo-plate);
+}
+.rb-portal .rb-crop-print-photo {
+  width: min(100%, 132.28px);
+  aspect-ratio: 132.28 / 170.08;
+  object-fit: contain;
+}
+.rb-portal .rb-crop-print-sign {
+  width: min(100%, 347.72px);
+  aspect-ratio: 347.72 / 90.71;
+  object-fit: contain;
+}
+.rb-portal .rb-crop-printbox figcaption,
+.rb-portal .rb-crop-print-note {
+  margin: 0;
+  font-size: var(--density-help);
+  line-height: 1.125rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.rb-portal .rb-crop-print-note {
+  display: none;
+}
+@container (width < 347.72px) {
+  .rb-portal .rb-crop-print-sign ~ .rb-crop-print-note {
+    display: block;
+  }
+}
+@container (width < 132.28px) {
+  .rb-portal .rb-crop-print-photo ~ .rb-crop-print-note {
+    display: block;
+  }
+}
+.rb-portal dialog.rb-crop .rb-crop-caution {
+  padding: 0.5rem 0.75rem;
+  border-left: 0.1875rem solid var(--warning);
+  border-radius: var(--radius-base);
+  background: var(--surface-sunken);
+}
+/* The tools (rotate, reset, zoom) on the first lines; Cancel and the confirm on the right. */
+.rb-portal dialog.rb-crop .rb-crop-foot {
+  flex: none;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+.rb-portal dialog.rb-crop .rb-crop-foot .rb-btn {
+  min-width: max(var(--target-min), var(--density-control-h));
+  min-height: max(var(--target-min), var(--density-control-h));
+  white-space: normal;
+}
+/* A line break after the tools: Cancel and the confirm stay together on the last line. */
+.rb-portal dialog.rb-crop .rb-crop-foot::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+  height: 0;
+}
+.rb-portal dialog.rb-crop .rb-crop-foot :is(.rb-btn-tertiary, .rb-btn-primary) {
+  order: 2;
+}
+.rb-portal dialog.rb-crop .rb-crop-foot .rb-btn-tertiary {
+  margin-left: auto;
+}
+/* A photo on a wide screen: the frame and the print preview side by side. */
+@media (width >= 768px) {
+  .rb-portal dialog.rb-crop .rb-modal-body:has(.rb-crop-print-photo) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .rb-portal dialog.rb-crop .rb-modal-body:has(.rb-crop-print-photo) > .rb-crop-stage {
+    grid-column: 1;
+    width: 276px;
+  }
+  .rb-portal dialog.rb-crop .rb-modal-body:has(.rb-crop-print-photo) > .rb-crop-printbox {
+    grid-column: 2;
+    align-self: center;
+  }
+}
+
+/* ---------- Document table (R1-60 Task 10, revamp §8.6) ----------
+ * Compact cells; the caption is the heading of the group. Below 768 px each document is 1 block:
+ * the column heads are only for a screen reader, and each cell shows its column name. */
+.rb-portal .rb-doctable-wrap {
+  min-width: 0;
+}
+.rb-portal .rb-doctable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+}
+.rb-portal .rb-doctable caption {
+  padding: 0 0 0.5rem;
+  text-align: left;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+html[lang='bn'] .rb-portal .rb-doctable caption {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-doctable :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--border-card) solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-doctable :is(th, td):last-child {
+  padding-right: 0;
+}
+.rb-portal .rb-doctable thead th {
+  padding-top: 0;
+  border-bottom-color: var(--line);
+  font-size: var(--density-label);
+  font-weight: var(--density-label-weight);
+  color: var(--ink-muted);
+  overflow-wrap: normal;
+}
+.rb-portal .rb-doctable tbody th {
+  font-weight: 600;
+}
+.rb-portal .rb-doctable td p {
+  margin: 0;
+}
+.rb-portal .rb-doctable .rb-upload-file {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin: 0 0 0.125rem;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-doctable .rb-upload-file > .rb-icon {
+  flex: none;
+  width: var(--density-body-lh);
+  height: var(--density-body-lh);
+  color: var(--success-text);
+}
+.rb-portal .rb-doctable .rb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  margin: 0;
+}
+.rb-portal .rb-doctable .rb-error-msg {
+  margin: 0;
+}
+@media (width < 768px) {
+  .rb-portal .rb-doctable,
+  .rb-portal .rb-doctable :is(caption, thead, tbody, tr, th, td) {
+    display: block;
+  }
+  .rb-portal .rb-doctable thead th {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .rb-portal .rb-doctable tbody tr {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+    padding: var(--density-card-pad);
+    border: var(--border-card) solid var(--line);
+    border-radius: var(--radius-base);
+  }
+  .rb-portal .rb-doctable tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .rb-portal .rb-doctable tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--density-label);
+    line-height: 1.125rem;
+    font-weight: var(--density-label-weight);
+    color: var(--ink-muted);
+  }
+  /* A row with no action: no empty "Action" line. */
+  .rb-portal .rb-doctable tbody td:empty {
+    display: none;
+  }
+}
