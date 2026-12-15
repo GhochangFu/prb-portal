@@ -11,6 +11,14 @@ function field(page: Page, title: string): Locator {
     .filter({ has: page.locator('.rb-upload-title', { hasText: title }) });
 }
 
+/** The row of a document in the document table, by its row head (R1-60, revamp §8.6). */
+function row(page: Page, label: string): Locator {
+  return page
+    .getByRole('main')
+    .locator('table.rb-doctable tbody tr')
+    .filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
+}
+
 test.describe('the checks of a chosen file', () => {
   test.beforeEach(async ({ drives, upload }) => {
     await upload.docsDrive();
@@ -43,14 +51,15 @@ test.describe('the checks of a chosen file', () => {
     await expect(photo).toHaveAttribute('data-state', 'error');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    const admit = field(page, 'Madhyamik admit card');
+    const admit = row(page, 'Madhyamik admit card');
     await admit.locator('input[type="file"]').setInputFiles(pdfFile(99 * 1024));
     await expect(
       admit.getByText('The Madhyamik admit card must be 100 KB to 300 KB. Your file is 99 KB.', {
         exact: true,
       }),
     ).toBeVisible();
-    await expect(admit).toHaveAttribute('data-state', 'error');
+    // A row has no data-state (revamp §8.6): its chooser is marked invalid.
+    await expect(admit.locator('input[type="file"]')).toHaveAttribute('aria-invalid', 'true');
     expect(sent.map((request) => `${request.method()} ${request.url()}`)).toEqual([]);
   });
 
@@ -64,14 +73,15 @@ test.describe('the checks of a chosen file', () => {
     await drives.cand(page, P7);
     expect((await apply.draft(page, DOCS)).status()).toBe(201);
     await upload.uploadStep(page, DOCS);
-    const admit = field(page, 'Madhyamik admit card');
+    const admit = row(page, 'Madhyamik admit card');
     const chooser = admit.locator('input[type="file"]');
     await chooser.focus();
     await chooser.setInputFiles(notPdfFile(204800, 'a.pdf'));
     await expect(admit.getByText('This file is not a PDF.', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(admit).toHaveAttribute('data-state', 'error');
+    // A row has no data-state (revamp §8.6): its chooser is marked invalid.
+    await expect(chooser).toHaveAttribute('aria-invalid', 'true');
     await expect(
       admit.getByRole('button', { name: 'Try again: Madhyamik admit card', exact: true }),
     ).toBeVisible();

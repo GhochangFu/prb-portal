@@ -4,9 +4,12 @@
 import { J } from '@prb/files/test-support';
 import type { Locator, Page, Request } from '@playwright/test';
 import { ORIGIN } from '../world';
+import { tickByApi } from './legacy-world';
 import { FILES_ORIGIN, P1, T1, expect, pngFile, test, type Upload } from './upload-world';
 
 const STEP = '/drives/wbp_cons_2024/apply?section=uploads';
+// The card title of the signature (R1-60 P9, revamp §8.2).
+const SIGNATURE = 'Full signature in longhand';
 
 function main(page: Page): Locator {
   return page.getByRole('main');
@@ -98,13 +101,13 @@ test.describe('the upload step', () => {
       read();
     });
 
-    const signature = field(page, 'Signature');
+    const signature = field(page, SIGNATURE);
     await signature.locator('input[type="file"]').setInputFiles(pngFile(1400, 400));
     const dialog = page.getByRole('dialog', { name: 'Crop the signature' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Use this signature' }).dblclick();
     await expect(
-      signature.getByRole('progressbar', { name: 'Uploading Signature', exact: true }),
+      signature.getByRole('progressbar', { name: `Uploading ${SIGNATURE}`, exact: true }),
     ).toBeVisible();
     await expect(signature).toHaveAttribute('data-state', 'done', { timeout: 60_000 });
 
@@ -171,9 +174,15 @@ test.describe('the upload step', () => {
     await save.click();
     const summary = main(page).locator('.rb-errsum');
     await expect(summary).toBeFocused();
-    await expect(summary.locator('li')).toHaveText(['Add: Photograph', 'Add: Signature']);
+    // R1-60 (revamp §8.1, P19): the declaration of each card is checked after its file.
+    await expect(summary.locator('li')).toHaveText([
+      'Add: Photograph',
+      'Open the photo rules and samples, then tick the declaration.',
+      `Add: ${SIGNATURE}`,
+      'Open the signature rules and samples, then tick the declaration.',
+    ]);
     // Gate D1: each field shows its error too, tied to its chooser.
-    for (const title of ['Photograph', 'Signature']) {
+    for (const title of ['Photograph', SIGNATURE]) {
       const message = field(page, title).locator('.rb-error-msg');
       await expect(message).toHaveText(`Add: ${title}`);
       const chooser = field(page, title).locator('input[type="file"]');
@@ -182,17 +191,22 @@ test.describe('the upload step', () => {
       expect((await chooser.getAttribute('aria-describedby'))?.split(' ')).toContain(id);
     }
     // A link of the summary puts the focus on the chooser of its field.
-    await summary.getByRole('link', { name: 'Add: Signature', exact: true }).click();
-    await expect(field(page, 'Signature').locator('input[type="file"]')).toBeFocused();
+    await summary.getByRole('link', { name: `Add: ${SIGNATURE}`, exact: true }).click();
+    await expect(field(page, SIGNATURE).locator('input[type="file"]')).toBeFocused();
 
     await cropAndUse(page, 'Photograph', pngFile(1000, 1000));
     await expect(field(page, 'Photograph')).toHaveAttribute('data-state', 'done', {
       timeout: 30_000,
     });
-    await cropAndUse(page, 'Signature', pngFile(1400, 400));
-    await expect(field(page, 'Signature')).toHaveAttribute('data-state', 'done', {
+    await cropAndUse(page, SIGNATURE, pngFile(1400, 400));
+    await expect(field(page, SIGNATURE)).toHaveAttribute('data-state', 'done', {
       timeout: 30_000,
     });
+    // R1-60 (revamp §8.1, P19): the step is complete only with the 2 declarations ticked. They are
+    // ticked through the API; the page reads them again.
+    expect((await tickByApi(page, 'photo')).status()).toBe(200);
+    expect((await tickByApi(page, 'signature')).status()).toBe(200);
+    await upload.uploadStep(page);
     await save.click();
     await expect(
       main(page).getByText('All photo, signature and document uploads are saved.', {
@@ -210,10 +224,13 @@ test.describe('the upload step', () => {
       if (request.url().startsWith(FILES_ORIGIN)) reads.push(request.url());
     });
     await upload.uploadStep(page);
-    for (const title of ['Photograph', 'Signature']) {
+    for (const [title, replace] of [
+      ['Photograph', 'Replace photo'],
+      [SIGNATURE, 'Replace signature'],
+    ] as const) {
       const box = field(page, title);
       await expect(box).toHaveAttribute('data-state', 'done');
-      await expect(box.getByText('Replace', { exact: true })).toBeVisible();
+      await expect(box.getByText(replace, { exact: true })).toBeVisible();
       await expect(box.getByRole('button', { name: 'Remove' })).toHaveCount(0);
     }
     await expect
@@ -295,6 +312,12 @@ test.describe('the upload step', () => {
     await expect(main(page).locator('input[type="file"]')).toHaveCount(0);
     await expect(main(page).getByText('Choose', { exact: false })).toHaveCount(0);
     await expect(main(page).getByText('Replace', { exact: false })).toHaveCount(0);
-    await expect(main(page).getByRole('button')).toHaveCount(0);
+    // R1-60 (revamp §8.4, §8.7, lead decision): only the 2 buttons "See the rules and samples",
+    // which open the rules window; no declaration checkbox.
+    await expect(main(page).getByRole('button')).toHaveText([
+      'See the rules and samples',
+      'See the rules and samples',
+    ]);
+    await expect(main(page).getByRole('checkbox')).toHaveCount(0);
   });
 });

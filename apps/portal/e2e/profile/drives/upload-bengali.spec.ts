@@ -4,10 +4,12 @@
 // formatNumber of @prb/ui.
 import { formatNumber, t, type MessageKey } from '@prb/ui';
 import type { Locator, Page } from '@playwright/test';
+import { card } from './legacy-world';
 import { DBW, P1, T1, expect, test } from './upload-world';
 
-const PHOTO = 'ছবি';
-const SIGNATURE = 'স্বাক্ষর';
+// The card titles (R1-60 P9, revamp §8.1, §8.2).
+const PHOTO = t('bn', 'upload.photo.title');
+const SIGNATURE = t('bn', 'upload.signature.title');
 /** The largest source of a photo (15 MB) and 1 byte. */
 const TOO_LARGE = 15 * 1024 * 1024 + 1;
 
@@ -20,6 +22,11 @@ function field(page: Page, title: string): Locator {
   return main(page)
     .locator('.rb-upload')
     .filter({ has: page.locator('.rb-upload-title', { hasText: title }) });
+}
+
+/** A decimal number with the Bengali digits (formatNumber takes only whole numbers). */
+function bnDigits(text: string): string {
+  return text.replace(/[0-9]/g, (digit) => String.fromCharCode(0x09e6 + Number(digit)));
 }
 
 /** The words of 2 or more Latin letters of the English text of a key. */
@@ -63,15 +70,16 @@ test.describe('the upload step in Bengali', () => {
       expectBengali(await button.innerText(), key);
     }
 
-    // The limit lines: the type, the KB range and the pixel size of each field.
-    const limits: [string, number, number, number, number][] = [
-      [PHOTO, 10, 50, 138, 177],
-      [SIGNATURE, 10, 30, 350, 90],
+    // The limit lines are the chips of each card (R1-60, revamp §8.1, §8.2): the type, the KB
+    // range, the pixel size and the print size.
+    const limits: ['photo' | 'signature', number, number, number, number, string, string][] = [
+      ['photo', 10, 50, 138, 177, '3.5', '4.5'],
+      ['signature', 10, 30, 350, 90, '9.2', '2.4'],
     ];
-    for (const [title, minKb, maxKb, width, height] of limits) {
-      const lines = field(page, title).locator('.rb-upload-spec li');
+    for (const [kind, minKb, maxKb, width, height, widthCm, heightCm] of limits) {
+      const lines = card(page, kind, 'bn').locator('.rb-chip');
       await expect(lines).toHaveText([
-        t('bn', 'upload.specType.jpeg'),
+        t('bn', 'upload.chip.jpeg'),
         t('bn', 'upload.specSize', {
           min: formatNumber(minKb, 'bn'),
           max: formatNumber(maxKb, 'bn'),
@@ -80,11 +88,13 @@ test.describe('the upload step in Bengali', () => {
           width: formatNumber(width, 'bn'),
           height: formatNumber(height, 'bn'),
         }),
+        t('bn', 'upload.chip.cm', { width: bnDigits(widthCm), height: bnDigits(heightCm) }),
       ]);
       const texts = await lines.allInnerTexts();
-      expectBengali(texts[0] ?? '', 'upload.specType.jpeg');
+      expectBengali(texts[0] ?? '', 'upload.chip.jpeg');
       expectBengali(texts[1] ?? '', 'upload.specSize');
       expectBengali(texts[2] ?? '', 'upload.specPixels');
+      expectBengali(texts[3] ?? '', 'upload.chip.cm');
       for (const line of texts) expect(line).not.toMatch(/[0-9]/);
     }
 
