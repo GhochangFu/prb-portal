@@ -5,7 +5,7 @@
 // the confirmation (?section=submitted). A refusal of the server: the field errors, or a notice
 // with its links; the ticks and the place stay.
 import { parsePlace, type DraftView } from '@prb/application/form';
-import { t, type Lang } from '@prb/ui';
+import { formatDateTime, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -27,6 +27,8 @@ export interface Submit {
   errors: readonly { field: string; message: string }[];
   notice: SubmitNotice | undefined;
   busy: boolean;
+  /** The checklist items that the server named as not ticked (checklist_not_ticked); else []. */
+  checklistItems: readonly string[];
   errorOf: (field: 'checklist' | 'declaration' | 'place') => string | undefined;
   submit: (form: HTMLFormElement) => void;
 }
@@ -49,6 +51,7 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
   const [errors, setErrors] = useState<readonly { field: string; message: string }[]>([]);
   const [notice, setNotice] = useState<SubmitNotice | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [checklistItems, setChecklistItems] = useState<readonly string[]>([]);
   // true from the start of a run to its end: a second press in this time sends no second request.
   const running = useRef(false);
 
@@ -59,6 +62,7 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
     flushSync(() => {
       setErrors([]);
       setNotice(undefined);
+      setChecklistItems([]);
     });
     const data = new FormData(form);
     const ticked = data.getAll('checklist').filter((item) => typeof item === 'string');
@@ -98,12 +102,19 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
           break;
         }
         if (result.code === 'drive_not_open') {
-          // The page then shows the answers with no control.
+          // The page then shows the answers with no control: its notice takes the focus and the
+          // live region reads the text (ClosedNotice).
+          requestSettle(t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) }));
           router.refresh();
           break;
         }
         setErrors(submitErrorsOf(lang, view, result));
         setNotice(submitNoticeOf(lang, view, result));
+        break;
+      case 'checklist_not_ticked':
+        // The boxes that the server named are invalid, also when they are ticked on the page.
+        setChecklistItems(result.items);
+        setErrors(submitErrorsOf(lang, view, result));
         break;
       default:
         setErrors(submitErrorsOf(lang, view, result));
@@ -117,6 +128,7 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
     errors,
     notice,
     busy,
+    checklistItems,
     errorOf: (part) => errors.find((error) => belongsTo(error.field, part))?.message,
     submit: (form) => {
       if (busy || running.current) return;

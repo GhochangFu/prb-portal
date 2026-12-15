@@ -17,6 +17,15 @@ import { useSubmit } from './useSubmit';
 const CHECKLIST_ID = 'preview-checklist';
 const NOTICE_ID = 'rb-submit-notice';
 
+/** The star of a required control (the markup of the RequiredMark of @prb/ui). */
+function RequiredMark(): ReactElement {
+  return (
+    <span className="rb-req" aria-hidden="true">
+      *
+    </span>
+  );
+}
+
 /** The error under a control (the markup of the ErrorMessage of @prb/ui). */
 function ErrorText({ id, children }: { id: string; children: string }): ReactElement {
   return (
@@ -40,7 +49,12 @@ export function PreviewStep({
 }): ReactElement {
   const submit = useSubmit({ lang, view });
   const title = t(lang, 'apply.step.preview');
-  useDocumentTitle([title, view.names[lang]], submit.errors.length > 0, lang);
+  // An error or a refusal notice: the title starts with "Error:" (ux §10 2.4.2).
+  useDocumentTitle(
+    [title, view.names[lang]],
+    submit.errors.length > 0 || submit.notice !== undefined,
+    lang,
+  );
   // After a save or an Edit link that comes here, the focus goes to the heading.
   useSettleOnMount();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
@@ -55,6 +69,10 @@ export function PreviewStep({
   const lead = `${CHECKLIST_ID}-lead`;
   const checklistErrorId = `${CHECKLIST_ID}-error`;
   const declarationErrorId = `${DECLARATION_ID}-error`;
+  const declarationListId = `${DECLARATION_ID}-list`;
+  /** A box is invalid after a checklist error when it is not ticked or the server named it. */
+  const invalid = (id: string): boolean =>
+    checklistError !== undefined && (!ticked.has(id) || submit.checklistItems.includes(id));
 
   const toggle = (id: string): void => {
     setTicked((before) => {
@@ -89,8 +107,10 @@ export function PreviewStep({
         busy={submit.busy}
       >
         {notice === undefined ? null : (
-          <div id={NOTICE_ID} tabIndex={-1} ref={noticeRef}>
-            <Notice tone="danger" announce>
+          // The box takes the focus, and a screen reader reads it then: the notice has no live
+          // role, so it is read 1 time (a11y review nit 6).
+          <div id={NOTICE_ID} className="rb-notice-wrap" tabIndex={-1} ref={noticeRef}>
+            <Notice tone="danger">
               <p>{notice.text}</p>
               {notice.links.length === 0 ? null : (
                 <ul>
@@ -111,7 +131,10 @@ export function PreviewStep({
           id={CHECKLIST_ID}
           aria-describedby={checklistError === undefined ? lead : `${lead} ${checklistErrorId}`}
         >
-          <legend className="rb-legend">{t(lang, 'preview.checklist.legend')}</legend>
+          <legend className="rb-legend">
+            {t(lang, 'preview.checklist.legend')}
+            <RequiredMark />
+          </legend>
           {checklistError === undefined ? null : (
             <ErrorText id={checklistErrorId}>{checklistError}</ErrorText>
           )}
@@ -130,9 +153,8 @@ export function PreviewStep({
                   onChange={() => {
                     toggle(item.id);
                   }}
-                  aria-invalid={
-                    checklistError !== undefined && !ticked.has(item.id) ? 'true' : undefined
-                  }
+                  aria-invalid={invalid(item.id) ? 'true' : undefined}
+                  aria-describedby={invalid(item.id) ? checklistErrorId : undefined}
                 />
                 <span>{checklistTextOf(lang, view, item)}</span>
               </label>
@@ -140,7 +162,7 @@ export function PreviewStep({
           </div>
         </fieldset>
         <h3>{t(lang, 'preview.declaration.title')}</h3>
-        <ol className="rb-declare-list">
+        <ol className="rb-declare-list" id={declarationListId}>
           {view.declaration.items.map((item) => (
             <li key={item.id}>{declarationTextOf(lang, view.declaration, item)}</li>
           ))}
@@ -152,9 +174,16 @@ export function PreviewStep({
               name="declaration"
               id={DECLARATION_ID}
               aria-invalid={declarationError === undefined ? undefined : 'true'}
-              aria-describedby={declarationError === undefined ? undefined : declarationErrorId}
+              aria-describedby={
+                declarationError === undefined
+                  ? declarationListId
+                  : `${declarationListId} ${declarationErrorId}`
+              }
             />
-            <span>{t(lang, 'preview.declaration.agree')}</span>
+            <span>
+              {t(lang, 'preview.declaration.agree')}
+              <RequiredMark />
+            </span>
           </label>
           {declarationError === undefined ? null : (
             <ErrorText id={declarationErrorId}>{declarationError}</ErrorText>

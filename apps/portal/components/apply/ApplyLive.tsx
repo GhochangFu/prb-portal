@@ -87,9 +87,9 @@ export function ApplyLive({ children }: { children?: ReactNode }): ReactElement 
   );
 }
 
-/** Puts the focus on the heading of the section (tabindex -1). */
-export function focusSectionHeading(): void {
-  const heading = document.getElementById(SECTION_HEADING_ID);
+/** Puts the focus on the heading of the section, or on the element of the id (tabindex -1). */
+export function focusSectionHeading(id: string = SECTION_HEADING_ID): void {
+  const heading = document.getElementById(id);
   if (heading === null) return;
   heading.tabIndex = -1;
   heading.focus();
@@ -102,16 +102,17 @@ export function useAnnounce(): (message: string) => void {
 
 /**
  * For the form of a section: the heading can take the focus, and at the mount a request of
- * requestSettle puts the focus on it and announces its message.
+ * requestSettle puts the focus on it and announces its message. `targetId`: the element that takes
+ * the focus in place of the heading (the notice of a closed drive, R1-16 a11y review).
  */
-export function useSettleOnMount(): void {
+export function useSettleOnMount(targetId: string = SECTION_HEADING_ID): void {
   const announce = useAnnounce();
   useEffect(() => {
-    const heading = document.getElementById(SECTION_HEADING_ID);
+    const heading = document.getElementById(targetId);
     if (heading !== null) heading.tabIndex = -1;
     const request = takeSettle();
     if (request === undefined) return;
-    focusSectionHeading();
+    focusSectionHeading(targetId);
     if (request.message !== undefined) announce(request.message);
-  }, [announce]);
+  }, [announce, targetId]);
 }

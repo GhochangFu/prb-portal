@@ -406,7 +406,7 @@
   "side.information": "আবেদনকারীদের জন্য তথ্য",
   "side.faq": "সাধারণ প্রশ্ন",
   "apply.step.preview": "প্রিভিউ ও জমা",
-  "preview.editGroup": "{group} সম্পাদনা করুন",
+  "preview.editGroup": "সম্পাদনা: {group}",
   "preview.profileNote": "আপনার ঠিকানা, যোগাযোগের বিবরণ ও শিক্ষাগত যোগ্যতার তথ্য জমা দেওয়ার সময় আপনার প্রোফাইলে যেমন থাকবে, তেমনই নেওয়া হবে।",
   "preview.fileUploaded": "আপলোড হয়েছে, {size}",
   "preview.checklist.legend": "যাচাই তালিকা",

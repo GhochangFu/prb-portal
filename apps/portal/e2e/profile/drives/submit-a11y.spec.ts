@@ -6,7 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { THEMES, V1280, V390, axeViolations, setDisplayCookies } from '../../helpers';
 import type { AccountInput } from '../world';
 import { ORIGIN } from '../world';
-import { AFTER_CLOSE, W, cutTexts } from './layout-world';
+import { W, cutTexts } from './layout-world';
 import {
   CONF,
   S,
@@ -23,6 +23,9 @@ import {
 import { T1, expect, test } from './upload-world';
 
 type Lang = 'en' | 'bn';
+// 2 minutes before and 1 minute after the last date of wbp_cons_2024 (5 April 2024, 11:59 pm IST).
+const BEFORE_CLOSE = '2024-04-05T18:28:00.000Z';
+const JUST_AFTER_CLOSE = '2024-04-05T18:31:00.000Z';
 type PageName = 'PREVIEW' | 'ERRORS' | 'NOTICE' | 'CONF' | 'READONLY';
 const PAGES: readonly PageName[] = ['PREVIEW', 'ERRORS', 'NOTICE', 'CONF', 'READONLY'];
 
@@ -306,14 +309,19 @@ test.describe('accessibility of the preview and the confirmation', () => {
   });
   test('TC-R1-16-57 (a11y) drive_not_open during the submit: focus on the notice, message in the live region', async ({
     page,
+    world,
     drives,
     apply,
     upload,
   }) => {
-    await draftD4(page, drives, apply, upload);
+    const input = await draftD4(page, drives, apply, upload);
+    // A new session just before the last moment (the session of T1 ends long before), then the
+    // clock moves past the last date while the preview is open.
+    await drives.setClock(BEFORE_CLOSE);
+    await world.logIn(page, input);
     await openPreview(page);
     await fillPreview(page, 'Kolkata');
-    await drives.setClock(AFTER_CLOSE);
+    await drives.setClock(JUST_AFTER_CLOSE);
     expect(await submitAndWait(page, 'Submit application')).toBe(409);
     const closed = 'Applications for this drive closed on 5 April 2024, 11:59 pm.';
     const notice = main(page).locator('#rb-apply-closed');

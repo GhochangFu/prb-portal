@@ -4,7 +4,7 @@
 // the last date the stored answers and the checked files show with no control.
 import type { DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import { Notice, formatDateTime, t, type Lang } from '@prb/ui';
+import { formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -12,6 +12,7 @@ import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.s
 import { PREVIEW_STEP, UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
 import { ApplyLive } from './ApplyLive';
+import { ClosedNotice } from './ClosedNotice';
 import { DocumentTitle } from './DocumentTitle';
 import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
@@ -77,18 +78,23 @@ export function ApplyScreen({
   if (view.window !== 'open') {
     return (
       <ApplyFrame lang={lang} view={view} current={current} eligibility={[]}>
-        <DocumentTitle parts={[title, view.names[lang]]} />
-        <Notice tone="info">
-          {view.window === 'upcoming'
-            ? t(lang, 'apply.notOpen')
-            : t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) })}
-        </Notice>
-        <ReadOnlyAnswers
-          lang={lang}
-          view={view}
-          sections={view.form.sections.map((item) => item.id)}
-        />
-        <ReadOnlyFiles lang={lang} view={view} />
+        {/* The live region stays: after a refusal drive_not_open the notice takes the focus. */}
+        <ApplyLive>
+          <DocumentTitle parts={[title, view.names[lang]]} />
+          <ClosedNotice
+            text={
+              view.window === 'upcoming'
+                ? t(lang, 'apply.notOpen')
+                : t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) })
+            }
+          />
+          <ReadOnlyAnswers
+            lang={lang}
+            view={view}
+            sections={view.form.sections.map((item) => item.id)}
+          />
+          <ReadOnlyFiles lang={lang} view={view} />
+        </ApplyLive>
       </ApplyFrame>
     );
   }

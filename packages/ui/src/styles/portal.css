@@ -785,8 +785,9 @@ html[lang='bn'] .rb-portal .rb-la-card > h2 {
 .rb-portal .rb-stepcard-foot {
   padding: var(--density-card-pad);
 }
-/* A notice or an error summary at the top of the body of a step card (R1-59). */
-.rb-portal .rb-stepcard-body > :is(.rb-notice, .rb-errsum) {
+/* A notice or an error summary at the top of the body of a step card (R1-59); .rb-notice-wrap is
+   the box of a notice that takes the focus (R1-16). */
+.rb-portal .rb-stepcard-body > :is(.rb-notice, .rb-errsum, .rb-notice-wrap) {
   margin: 0 0 0.75rem;
 }
 .rb-portal .rb-stepcard-head {
