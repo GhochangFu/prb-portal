@@ -259,6 +259,14 @@ The order of the application steps (my call, from the legacy flow):
 4. **Repay.** If the payment fails, the candidate can pay again until the payment closing date. The
    configuration sets this date, as `MST_Exam` does in the legacy system.
 
+**Change of 2026-12-15 (owner decision): zero-fee drives.** By a government decision, the current
+police drives take no fee. When the fee of an application is 0 (the fee rules of the drive file
+give 0 for the category of the candidate), steps 3 and 4 do not occur: the application is complete
+at the final submit, and its payment state is "not required". The page shows no "Pay the fee"
+button, and the next action of the candidate summary (§6.4) does not ask for a payment. The fee
+rules and the payment state stay in the system. A later drive with a fee uses steps 3 and 4 and
+the payment service (§13). Roadmap item R1-69 builds this; R1-18 waits until a drive has a fee.
+
 ### 6.3 Typed columns and JSONB
 
 Rule: if a field is used in a filter, a join, the merit list, the selection, an admit card or a
