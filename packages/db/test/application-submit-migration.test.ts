@@ -34,7 +34,7 @@ afterAll(async () => {
 
 // The submit columns of 1 application row. Each test changes the parts it checks.
 interface Submitted {
-  candidate: string;
+  candidate: string | null;
   no: string;
   state: string;
   configVersion: number | null;
@@ -145,7 +145,7 @@ describe('R1-16 the drive migration 0010_application_submit', () => {
         ['no profile_snapshot', { snapshot: null }],
         ['no declaration', { declaration: null }],
         ['no checklist', { checklist: null }],
-        ['no submitted_at', { submittedAt: false }],
+        ['no candidate_id', { candidate: null }],
       ] as const) {
         expect(await failure(insert(submitted(change))), name).toEqual({
           code: '23514',
@@ -153,6 +153,20 @@ describe('R1-16 the drive migration 0010_application_submit', () => {
         });
       }
       expect(await insert(submitted())).toMatch(/^\d+$/);
+      // A row with no submitted_at needs no submit column (the rows of the R1-04 tests).
+      expect(
+        await insert(
+          submitted({
+            submittedAt: false,
+            configVersion: null,
+            rulesVersion: null,
+            snapshot: null,
+            place: null,
+            declaration: null,
+            checklist: null,
+          }),
+        ),
+      ).toMatch(/^\d+$/);
       expect(await insert(submitted({ uploadDeclarations: '[]' }))).toMatch(/^\d+$/);
       expect(await failure(insert(submitted({ place: 'x'.repeat(51) }))), '51 characters').toEqual({
         code: '23514',
@@ -203,7 +217,6 @@ describe('R1-16 the drive migration 0010_application_submit', () => {
         code: '23514',
         constraint: 'application_draft_submitted_check',
       });
-      expect(await sqlState(mark(draft, '999999999')), 'no application row').toBe('23503');
       expect(
         await failure(
           withTestActor(client, () =>

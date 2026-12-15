@@ -174,8 +174,24 @@ describe('default rights of prb_app (migration 0002)', () => {
       const a = after as { history: { name: string }[]; application: unknown[] };
       const b = before as { history: unknown[]; application: unknown[] };
       expect(a.history.filter((row) => row.name.startsWith('0001_'))).toEqual(b.history);
-      // The 6 columns of 0003 are new: each old row has the same values in the old columns.
-      const NEW = ['candidate_id', 'state', 'stage', 'district', 'summary_version', 'changed_at'];
+      // The 6 columns of 0003 and the 8 columns of 0010 (R1-16) are new: each old row has the
+      // same values in the old columns.
+      const NEW = [
+        'candidate_id',
+        'state',
+        'stage',
+        'district',
+        'summary_version',
+        'changed_at',
+        'config_version',
+        'rules_version',
+        'profile_snapshot',
+        'place',
+        'declaration',
+        'checklist',
+        'upload_declarations',
+        'submitted_at',
+      ];
       const oldColumns = (rows: unknown[]): unknown[] =>
         rows.map((row) =>
           Object.fromEntries(Object.entries(row as object).filter(([name]) => !NEW.includes(name))),

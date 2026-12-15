@@ -207,6 +207,25 @@ const KEYS: Record<string, string[]> = {
 // The triggers of a data table that are not audit triggers (R1-04: the version trigger and the
 // outbox trigger of application), in name order after the audit triggers.
 const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
+  // R1-16 (0010_application_submit, planner decision P9): no update of a submitted draft (before
+  // update, for each row).
+  application_draft: [
+    {
+      name: 'application_draft_lock',
+      enabled: 'O',
+      type: 19,
+      row: true,
+      before: true,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'application_draft_lock',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
   application: [
     {
       name: 'summary_outbox',
@@ -347,12 +366,15 @@ function expectDataTriggers(
   expect(
     triggers.filter((t) => t.table === table),
     `${label} ${table}`,
-  ).toEqual([
-    { table, ...GUARD_TRIGGER },
-    ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
-    { table, ...TRUNCATE_TRIGGER },
-    ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
-  ]);
+  ).toEqual(
+    // In the order of the query: by name (collate "C").
+    [
+      { table, ...GUARD_TRIGGER },
+      ...(NO_ROW_AUDIT.has(table) ? [] : [{ table, ...ROW_TRIGGER, args: key }]),
+      { table, ...TRUNCATE_TRIGGER },
+      ...(OTHER_TRIGGERS[table] ?? []).map((t) => ({ table, ...t })),
+    ].sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)),
+  );
 }
 
 // The 3 triggers of an audit table: [name, enabled, tgtype, function, arguments].
