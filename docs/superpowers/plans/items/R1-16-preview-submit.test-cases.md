@@ -60,23 +60,23 @@ ASD-STE100 Simplified Technical English. Values, names and codes stay as they ar
 Each error body is `{ "error": <code>, "requestId": <id> }` plus the named list key. No body holds
 a value of the candidate, a stack or a rule text.
 
-| Code                          | Status | Extra key         | When                                                                                                |
-| ----------------------------- | ------ | ----------------- | --------------------------------------------------------------------------------------------------- |
-| `drive_not_found`             | 404    | -                 | unknown drive (existing)                                                                            |
-| `draft_not_found`             | 404    | -                 | the candidate has no draft (existing)                                                               |
-| `drive_not_open`              | 409    | -                 | window closed (existing)                                                                            |
-| `draft_changed`               | 409    | -                 | `version` is not the current version (existing)                                                     |
-| `profile_incomplete`          | 409    | `missingSections` | a required profile section is missing (D5; existing code)                                           |
-| `section_incomplete`          | 409    | `sections`        | a form section is not `complete`                                                                    |
-| `upload_incomplete`           | 409    | `slots`           | a required photo, signature or document is not `checked`                                            |
-| `upload_declarations_missing` | 422    | `declarations`    | an upload declaration of R1-60 is not stored or has an old text version (owner decision 2026-12-15) |
-| `not_eligible`                | 409    | `rules`           | a rule of the current published version is `does_not_meet` (rule IDs only, existing code)           |
-| `checklist_not_ticked`        | 422    | `items`           | a box of the checklist is not in `checklist`                                                        |
-| `declaration_not_ticked`      | 422    | -                 | `declaration` is not `true`                                                                         |
-| `place_required`              | 422    | -                 | `place` is empty after trim                                                                         |
-| `place_too_long`              | 422    | -                 | `place` has more than 50 code points                                                                |
-| `place_invalid`               | 422    | -                 | `place` has a control character                                                                     |
-| `application_submitted`       | 409    | -                 | a save, an upload link, an upload confirm or a declaration PUT after the submit (the lock)          |
+| Code                          | Status | Extra key         | When                                                                                                   |
+| ----------------------------- | ------ | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `drive_not_found`             | 404    | -                 | unknown drive (existing)                                                                               |
+| `draft_not_found`             | 404    | -                 | the candidate has no draft (existing)                                                                  |
+| `drive_not_open`              | 409    | -                 | window closed (existing)                                                                               |
+| `draft_changed`               | 409    | -                 | `version` is not the current version (existing)                                                        |
+| `profile_incomplete`          | 409    | `missingSections` | a required profile section is missing (D5; existing code)                                              |
+| `section_incomplete`          | 409    | `sections`        | a form section is not `complete`                                                                       |
+| `upload_incomplete`           | 409    | `slots`           | a required photo, signature or document is not `checked`                                               |
+| `upload_declarations_missing` | 422    | `declarations`    | an upload declaration of R1-60 is not stored or has an old text version (owner decision 2026-12-15)    |
+| `not_eligible`                | 409    | `rules`           | a rule of the current published version is `does_not_meet` (rule IDs only, existing code)              |
+| `checklist_not_ticked`        | 422    | `items`           | a box of the checklist is not in `checklist`                                                           |
+| `declaration_not_ticked`      | 422    | -                 | `declaration` is not `true`                                                                            |
+| `place_required`              | 422    | -                 | `place` is empty after trim                                                                            |
+| `place_too_long`              | 422    | -                 | `place` has more than 50 code points                                                                   |
+| `place_invalid`               | 422    | -                 | `place` has a control character, a bidi control (U+202A to U+202E, U+2066 to U+2069), U+2028 or U+2029 |
+| `application_submitted`       | 409    | -                 | a save, an upload link, an upload confirm or a declaration PUT after the submit (the lock)             |
 
 ## Requirements and test cases
 
