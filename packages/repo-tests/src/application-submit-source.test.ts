@@ -72,8 +72,9 @@ describe('the format of the application number', () => {
     expect(service).toMatch(/applicationNo = applicationNumberOf\(/);
     expect(service).not.toContain('padStart');
     expect(service).not.toContain('slice(');
-    const padders = sourcesOf('packages/application/src').filter((file) =>
-      code(file).includes('padStart'),
+    // sha256.ts pads the hex words of the checklist digest (OQ6); it makes no application number.
+    const padders = sourcesOf('packages/application/src').filter(
+      (file) => file !== 'packages/application/src/sha256.ts' && code(file).includes('padStart'),
     );
     expect(padders).toEqual(['packages/application/src/number.ts']);
     expect(text('packages/db/migrations/drive/0011_application_submit.sql')).not.toMatch(/lpad\(/i);
