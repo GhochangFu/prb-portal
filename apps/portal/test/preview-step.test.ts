@@ -439,6 +439,33 @@ describe('the preview step: accessibility review', () => {
     expect(notice?.firstElementChild?.className).toBe('rb-notice rb-notice-danger');
   });
 
+  it('TC-R1-16-65 (a11y) upload_declarations_missing: the notice takes the focus and links to the upload step', async () => {
+    submitApplication.mockResolvedValue({
+      status: 'upload_declarations_missing',
+      declarations: ['signature'],
+    });
+    const page = show(viewD4());
+    fill(page.container);
+    fireEvent.submit(formOf(page.container));
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('rb-submit-notice');
+    });
+    const notice = page.container.querySelector('#rb-submit-notice');
+    expect(notice?.textContent).toContain(
+      'Tick the declarations of the upload step before you submit: Full signature in longhand.',
+    );
+    expect(
+      [...(notice?.querySelectorAll('a') ?? [])].map((link) => link.getAttribute('href')),
+    ).toEqual(['/drives/wbp_cons_2024/apply?section=uploads']);
+    await waitFor(() => {
+      expect(document.title.startsWith('Error: Preview and submit')).toBe(true);
+    });
+    // The ticks and the place stay.
+    expect((page.container.querySelector('#preview-declaration') as HTMLInputElement).checked).toBe(
+      true,
+    );
+  });
+
   it('TC-R1-16-16 (a11y) the declaration box is described by its list; the required marks', () => {
     const page = show(viewD4());
     const declaration = page.container.querySelector<HTMLInputElement>('#preview-declaration');

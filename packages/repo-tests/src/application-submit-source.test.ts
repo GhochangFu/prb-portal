@@ -83,6 +83,22 @@ describe('the format of the application number', () => {
     expect(nextval).toEqual([STORE]);
   });
 
+  it('R1-16 L9 (owner decision 2026-12-15) the submit reads the R1-60 column declarations only', () => {
+    // R1-60 owns the upload declarations: no second column and no second reader in R1-16.
+    expect(sourcesOf('apps/api/src/application')).not.toContain(
+      'apps/api/src/application/upload-declarations.ts',
+    );
+    for (const file of productSources()) {
+      expect(code(file), file).not.toMatch(/upload_?declarations/i);
+    }
+    expect(text('packages/db/migrations/drive/0011_application_submit.sql')).not.toMatch(
+      /upload_declarations/,
+    );
+    expect(code('apps/api/src/application/application-submit.service.ts')).toContain(
+      'storedDeclarationsOf(',
+    );
+  });
+
   it('TC-R1-16-59 no dangerouslySetInnerHTML in the files of the item', () => {
     for (const file of sourcesOf('apps/portal/components/apply')) {
       const source = text(file);

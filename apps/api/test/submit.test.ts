@@ -1,18 +1,21 @@
 // The final submit (R1-16): the server checks the draft again, copies the profile snapshot, gives
 // the application number of the sequence of the drive, and writes the application row, the mark
 // of the draft, the outbox row and the audit rows in 1 transaction.
+import { DECLARATION_TEXTS, type DeclarationTexts } from '@prb/application';
 import { checkAuditChain } from '@prb/audit';
 import { runSummaryCopy } from '@prb/summary';
 import { MIGRATOR, driveDb, withAdmin, withLogin } from '@prb/test-world';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { IPA, UA, type ApiApp, type Row } from './account-world.js';
+import { DECL, setTextVersions } from './declaration-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import {
   B0,
   P1,
   T1,
   applicationOf,
+  countsOf,
   draftD4,
   draftD4s,
   draftRow,
@@ -33,23 +36,11 @@ const world = useSubmitWorld();
 const DBW = 'wbp_cons_2024';
 const DBS = 'wbp_si_2024';
 
-// The 2 R1-60 records of TC-R1-16-47 (a).
-const UPLOAD_DECLARATIONS = [
-  {
-    slot: 'photo',
-    textKey: 'upload.declaration.photo',
-    textVersion: 1,
-    language: 'en',
-    tickedAt: '2024-03-10T06:20:00.000Z',
-  },
-  {
-    slot: 'signature',
-    textKey: 'upload.declaration.signature',
-    textVersion: 1,
-    language: 'en',
-    tickedAt: '2024-03-10T06:20:00.000Z',
-  },
-];
+// The current texts of the upload declarations with the signature text at version 2 (TC-R1-16-65).
+const SIGNATURE_V2: DeclarationTexts = {
+  ...DECLARATION_TEXTS,
+  signature: { ...DECLARATION_TEXTS.signature, textVersion: 2 },
+};
 
 async function setup(): Promise<{ w: ProfileWorld; c: ApiApp }> {
   const w = world();
@@ -64,21 +55,6 @@ function bodyOf(res: request.Response): Record<string, unknown> {
 function expectOk(res: request.Response): Record<string, unknown> {
   expect(res.status, res.text).toBe(200);
   return bodyOf(res);
-}
-
-// The value of upload_declarations of the draft of an account (a test change as the superuser:
-// the column is the place of R1-60, P17).
-async function putUploadDeclarations(
-  w: ProfileWorld,
-  accountId: string,
-  value: unknown,
-): Promise<void> {
-  await w.pg.guardOff(driveDb(DBW), async (c) => {
-    await c.query(
-      'update public.application_draft set upload_declarations = $2::jsonb where candidate_id = $1',
-      [accountId, JSON.stringify(value)],
-    );
-  });
 }
 
 describe('the final submit', () => {
@@ -309,17 +285,31 @@ describe('the final submit', () => {
     expect((await driveRows(w, DBW, 'summary_outbox'))[0]?.processed_at).not.toBeNull();
   });
 
-  it('TC-R1-16-47 copy the stored upload declarations only if they exist', async () => {
+  it('TC-R1-16-47 the submit copies the 2 stored upload declarations of R1-60', async () => {
     const { w, c } = await setup();
-    // (a) The 2 records.
     const a = await draftD4(w, c);
-    await putUploadDeclarations(w, a.id, UPLOAD_DECLARATIONS);
+    const stored = (await draftRow(w, DBW, a.id))?.declarations as Row;
+    expect(Object.keys(stored).sort()).toEqual(['photo', 'signature']);
+    expect(stored.photo).toEqual({
+      textKey: 'upload.declaration.photo',
+      textVersion: 1,
+      lang: 'en',
+      tickedAt: T1,
+    });
+    expect(stored.signature).toEqual({
+      textKey: 'upload.declaration.signature',
+      textVersion: 1,
+      lang: 'en',
+      tickedAt: T1,
+    });
     expectOk(await submit(c, a.cookie, DBW, B0(a.version)));
-    expect((await applicationOf(w, DBW, a.id))?.upload_declarations).toEqual(UPLOAD_DECLARATIONS);
-    const [eventA] = await driveEvents(w, DBW, 'application.submitted');
-    expect((eventA?.new_value as Row).uploadDeclarations).toEqual(UPLOAD_DECLARATIONS);
+    expect((await applicationOf(w, DBW, a.id))?.declarations).toEqual(stored);
+    const [event] = await driveEvents(w, DBW, 'application.submitted');
+    expect((event?.new_value as Row).declarations).toEqual(stored);
+    // The read of the submitted application shows the copied declarations.
+    expect(expectOk(await readDraft(c, a.cookie, DBW)).declarations).toEqual(stored);
 
-    // (b) No record: the 2 upload checks of the checklist are still required.
+    // The 2 upload checks of the checklist of the preview are still required.
     const b = await draftD4(w, c);
     const noPhoto = await submit(c, b.cookie, DBW, {
       ...B0(b.version),
@@ -331,16 +321,57 @@ describe('the final submit', () => {
       items: ['photo'],
       requestId: noPhoto.headers['x-request-id'],
     });
-    expectOk(await submit(c, b.cookie, DBW, B0(b.version)));
-    expect((await applicationOf(w, DBW, b.id))?.upload_declarations).toBeNull();
-    const eventB = (await driveEvents(w, DBW, 'application.submitted'))[1];
-    expect(Object.keys(eventB?.new_value as Row)).not.toContain('uploadDeclarations');
+  });
 
-    // (c) A value of another shape.
-    const d = await draftD4(w, c);
-    await putUploadDeclarations(w, d.id, [{ slot: 'photo' }]);
-    expectOk(await submit(c, d.cookie, DBW, B0(d.version)));
-    expect((await applicationOf(w, DBW, d.id))?.upload_declarations).toBeNull();
+  it('TC-R1-16-65 a missing upload declaration or an old text refuses the submit', async () => {
+    const { w, c } = await setup();
+    const refusedWith = async (
+      p: { id: string; cookie: string; version: number },
+      declarations: string[],
+    ): Promise<void> => {
+      const before = await countsOf(w, DBW, p.id);
+      const res = await submit(c, p.cookie, DBW, B0(p.version));
+      expect(res.status, res.text).toBe(422);
+      expect(res.body).toStrictEqual({
+        error: 'upload_declarations_missing',
+        declarations,
+        requestId: res.headers['x-request-id'],
+      });
+      // No write: no application row, no outbox row, no audit row, the same draft.
+      expect(await countsOf(w, DBW, p.id)).toEqual(before);
+      expect((await draftRow(w, DBW, p.id))?.submitted_at).toBeNull();
+    };
+    // (a) The photo declaration is missing.
+    const a = await draftD4(w, c, P1, undefined, ['signature']);
+    await refusedWith(a, ['photo']);
+    // (b) No declaration.
+    const b = await draftD4(w, c, P1, 'RAHUL DAS', []);
+    await refusedWith(b, ['photo', 'signature']);
+    // (c) The signature text has a new version: the stored tick (version 1) is old.
+    const d = await draftD4(w, c, P1, 'MITA ROY');
+    setTextVersions(c, SIGNATURE_V2);
+    try {
+      await refusedWith(d, ['signature']);
+      // A new tick of the current text: the submit goes on.
+      const ticked = await DECL(c, d.cookie, DBW, 'signature', {
+        version: d.version,
+        textVersion: 2,
+        lang: 'bn',
+        ticked: true,
+      });
+      expect(ticked.status, ticked.text).toBe(200);
+      const version = (ticked.body as { version: number }).version;
+      expectOk(await submit(c, d.cookie, DBW, B0(version)));
+      expect(((await applicationOf(w, DBW, d.id))?.declarations as Row).signature).toMatchObject({
+        textVersion: 2,
+        lang: 'bn',
+      });
+    } finally {
+      setTextVersions(c, DECLARATION_TEXTS);
+    }
+    // The refusals wrote no application and no audit event application.submitted.
+    expect(await applicationOf(w, DBW, a.id)).toBeUndefined();
+    expect(await driveEvents(w, DBW, 'application.submitted')).toHaveLength(1);
   });
 
   it('TC-R1-16-63 SQL text in the place is only text', async () => {

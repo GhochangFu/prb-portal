@@ -61,24 +61,7 @@ describe('the logs of the final submit', () => {
     // The first request of TC-R1-16-39.
     const failed = await withFailingAudit(w, DBW, () => submit(c, d.cookie, DBW, B0(d.version)));
     expect(failed.status).toBe(500);
-    // TC-R1-16-47 (a).
-    await w.pg.guardOff(driveDb(DBW), async (client) => {
-      await client.query(
-        'update public.application_draft set upload_declarations = $2::jsonb where candidate_id = $1',
-        [
-          d.id,
-          JSON.stringify(
-            ['photo', 'signature'].map((slot) => ({
-              slot,
-              textKey: `upload.declaration.${slot}`,
-              textVersion: 1,
-              language: 'en',
-              tickedAt: '2024-03-10T06:20:00.000Z',
-            })),
-          ),
-        ],
-      );
-    });
+    // TC-R1-16-47: the draft holds the 2 upload declarations (fillDraft).
     expect((await submit(c, d.cookie, DBW, B0(d.version))).status).toBe(200);
 
     const { lines, spans } = logTexts();

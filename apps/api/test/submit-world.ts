@@ -11,6 +11,7 @@ import { beforeEach, expect } from 'vitest';
 import type { ApiApp, Row } from './account-world.js';
 import { APP, EDU_W, SVC_H, call, type CallOptions, type CandValues } from './draft-world.js';
 import { P1, cand, readDraft, saveSection, start, up, useFilesWorld } from './files-world.js';
+import { DECL } from './declaration-world.js';
 import type { Cand } from './drive-list-world.js';
 import type { ProfileWorld } from './profile-world.js';
 
@@ -105,7 +106,9 @@ export async function setAccountName(
 }
 
 // The sections of a draft, saved 1 after the other with the version of each answer, then the
-// files checked (by default the photo and the signature). The account and the version of the draft.
+// files checked (by default the photo and the signature), then the upload declarations of R1-60
+// ticked through their route (by default both, at text version 1, in English). The account and
+// the version of the draft.
 export async function fillDraft(
   c: ApiApp,
   made: Cand,
@@ -115,6 +118,7 @@ export async function fillDraft(
     ['photo', F1],
     ['signature', SIGNATURE],
   ],
+  declarations: readonly ('photo' | 'signature')[] = ['photo', 'signature'],
 ): Promise<Cand & { version: number }> {
   const res = await start(c, made.cookie, code);
   expect(res.status, res.text).toBe(201);
@@ -128,6 +132,16 @@ export async function fillDraft(
     const done = await up(c, made.cookie, code, slot, file);
     expect(done.status, `${slot} ${done.text}`).toBe(200);
     version = (done.body as { version: number }).version;
+  }
+  for (const id of declarations) {
+    const ticked = await DECL(c, made.cookie, code, id, {
+      version,
+      textVersion: 1,
+      lang: 'en',
+      ticked: true,
+    });
+    expect(ticked.status, `${id} ${ticked.text}`).toBe(200);
+    version = (ticked.body as { version: number }).version;
   }
   return { ...made, version };
 }
@@ -146,10 +160,11 @@ export async function draftD4(
   c: ApiApp,
   values: CandValues = P1,
   name?: string,
+  declarations?: readonly ('photo' | 'signature')[],
 ): Promise<Cand & { version: number }> {
   const made = await cand(w, c, values);
   if (name !== undefined) await setAccountName(w, made.id, name);
-  return fillDraft(c, made, 'wbp_cons_2024', D4_SECTIONS);
+  return fillDraft(c, made, 'wbp_cons_2024', D4_SECTIONS, undefined, declarations);
 }
 
 /** D4s: the same for wbp_si_2024 (P1 is eligible: 28 years on 2024-01-01, band g_mf 20 to 30). */

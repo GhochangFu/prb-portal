@@ -30,6 +30,7 @@ const CODES = [
   'profile_incomplete',
   'section_incomplete',
   'upload_incomplete',
+  'upload_declarations_missing',
   'not_eligible',
   'checklist_not_ticked',
   'declaration_not_ticked',
@@ -61,6 +62,7 @@ const NOTICE_RESULTS: SubmitResult[] = [
   { status: 'refused', code: 'not_eligible' },
   { status: 'unavailable' },
   { status: 'failed' },
+  { status: 'upload_declarations_missing', declarations: ['photo', 'signature'] },
 ];
 
 describe('the notice of a refused submit', () => {
@@ -184,6 +186,46 @@ describe('the notice of a refused submit', () => {
   });
 });
 
+describe('the notice of the upload declarations (after R1-60)', () => {
+  it('TC-R1-16-65 (unit) upload_declarations_missing names the declarations and links to the upload step', () => {
+    const view = draftView(CODE);
+    expect(
+      submitNoticeOf('en', view, {
+        status: 'upload_declarations_missing',
+        declarations: ['photo', 'signature'],
+      }),
+    ).toEqual({
+      text: 'Tick the declarations of the upload step before you submit: Photograph, Full signature in longhand.',
+      links: [
+        {
+          href: '/drives/wbp_cons_2024/apply?section=uploads',
+          text: 'Photo, signature and documents',
+        },
+      ],
+    });
+    expect(
+      submitNoticeOf('bn', view, {
+        status: 'upload_declarations_missing',
+        declarations: ['photo'],
+      }),
+    ).toEqual({
+      text: t('bn', 'submit.error.uploadDeclarations', { items: t('bn', 'upload.photo.title') }),
+      links: [
+        {
+          href: '/bn/drives/wbp_cons_2024/apply?section=uploads',
+          text: t('bn', 'upload.stepTitle'),
+        },
+      ],
+    });
+    expect(
+      submitErrorsOf('en', view, {
+        status: 'upload_declarations_missing',
+        declarations: ['photo'],
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe('the call of the submit route', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
@@ -257,6 +299,12 @@ describe('the call of the submit route', () => {
       [422, { error: 'place_required' }, { status: 'refused', code: 'place_required' }],
       [422, { error: 'place_too_long' }, { status: 'refused', code: 'place_too_long' }],
       [422, { error: 'place_invalid' }, { status: 'refused', code: 'place_invalid' }],
+      [
+        422,
+        { error: 'upload_declarations_missing', declarations: ['signature'] },
+        { status: 'upload_declarations_missing', declarations: ['signature'] },
+      ],
+      [422, { error: 'upload_declarations_missing', declarations: 'photo' }, { status: 'failed' }],
     ];
     for (const [status, body, result] of cases) {
       fetchMock.mockResolvedValueOnce(answer(status, { ...(body as object), requestId: 'r' }));

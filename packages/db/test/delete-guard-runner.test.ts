@@ -374,7 +374,7 @@ describe('R1-42 the migration runner', () => {
       'place',
       'declaration',
       'checklist',
-      'upload_declarations',
+      'declarations',
       'submitted_at',
     ];
     const rowsAfter = (await data()) as Record<string, unknown>[];

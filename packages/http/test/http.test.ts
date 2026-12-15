@@ -253,7 +253,12 @@ describe('@prb/http', () => {
     const filter = new SafeErrorFilter(
       createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
     );
-    const cases: [number, HttpErrorCode, 'sections' | 'slots' | 'rules' | 'items', string[]][] = [
+    const cases: [
+      number,
+      HttpErrorCode,
+      'sections' | 'slots' | 'rules' | 'items' | 'declarations',
+      string[],
+    ][] = [
       [409, 'section_incomplete', 'sections', ['education', 'Service']],
       [
         409,
@@ -263,6 +268,8 @@ describe('@prb/http', () => {
       ],
       [409, 'not_eligible', 'rules', ['age', 'min_service', 'F1']],
       [422, 'checklist_not_ticked', 'items', ['name', 'photo']],
+      // TC-R1-16-65: the upload declarations of R1-60 that are missing or have an old text.
+      [422, 'upload_declarations_missing', 'declarations', ['photo', 'signature']],
     ];
     for (const [status, code, key, ids] of cases) {
       const { host, sent } = hostOf('req-1');

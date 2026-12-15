@@ -43,7 +43,7 @@ interface Submitted {
   place: string | null;
   declaration: string | null;
   checklist: string | null;
-  uploadDeclarations: string | null;
+  declarations: string | null;
   submittedAt: boolean;
 }
 
@@ -62,7 +62,7 @@ function submitted(change: Partial<Submitted> = {}): Submitted {
     place: 'Kolkata',
     declaration: '{"set":"constable2024","items":["a"]}',
     checklist: '["name"]',
-    uploadDeclarations: null,
+    declarations: '{"photo":{"textVersion":1},"signature":{"textVersion":1}}',
     submittedAt: true,
     ...change,
   };
@@ -70,7 +70,7 @@ function submitted(change: Partial<Submitted> = {}): Submitted {
 
 async function insertApplication(client: pg.Client, r: Submitted): Promise<string> {
   const result = await client.query<{ id: string }>(
-    "insert into application (application_no, name, candidate_id, state, payment_state, config_version, rules_version, profile_snapshot, place, declaration, checklist, upload_declarations, submitted_at) values ($1, 'Rahim Sk', $2, $3, 'pending', $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, case when $11::boolean then now() end) returning id",
+    "insert into application (application_no, name, candidate_id, state, payment_state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, 'Rahim Sk', $2, $3, 'pending', $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, case when $11::boolean then now() end) returning id",
     [
       r.no,
       r.candidate,
@@ -81,7 +81,7 @@ async function insertApplication(client: pg.Client, r: Submitted): Promise<strin
       r.place,
       r.declaration,
       r.checklist,
-      r.uploadDeclarations,
+      r.declarations,
       r.submittedAt,
     ],
   );
@@ -145,6 +145,8 @@ describe('R1-16 the drive migration 0011_application_submit', () => {
         ['no profile_snapshot', { snapshot: null }],
         ['no declaration', { declaration: null }],
         ['no checklist', { checklist: null }],
+        // R1-16 after R1-60 (owner decision 2026-12-15): the 2 upload declarations of the draft.
+        ['no declarations', { declarations: null }],
         ['no candidate_id', { candidate: null }],
       ] as const) {
         expect(await failure(insert(submitted(change))), name).toEqual({
@@ -164,10 +166,10 @@ describe('R1-16 the drive migration 0011_application_submit', () => {
             place: null,
             declaration: null,
             checklist: null,
+            declarations: null,
           }),
         ),
       ).toMatch(/^\d+$/);
-      expect(await insert(submitted({ uploadDeclarations: '[]' }))).toMatch(/^\d+$/);
       expect(await failure(insert(submitted({ place: 'x'.repeat(51) }))), '51 characters').toEqual({
         code: '23514',
         constraint: 'application_place_check',
@@ -189,14 +191,30 @@ describe('R1-16 the drive migration 0011_application_submit', () => {
         code: '23514',
         constraint: 'application_declaration_check',
       });
-      expect(
-        await failure(insert(submitted({ uploadDeclarations: '{}' }))),
-        'upload_declarations',
-      ).toEqual({ code: '23514', constraint: 'application_upload_declarations_check' });
+      expect(await failure(insert(submitted({ declarations: '[]' }))), 'declarations').toEqual({
+        code: '23514',
+        constraint: 'application_declarations_check',
+      });
       expect(await failure(insert(submitted({ configVersion: 0 }))), 'config_version 0').toEqual({
         code: '23514',
         constraint: 'application_config_version_check',
       });
+    });
+  });
+
+  it('R1-16 L9 (owner decision 2026-12-15) the declarations are the R1-60 column: no upload_declarations', async () => {
+    await withAdmin(world, DRIVE, async (client) => {
+      const columns = await client.query<{
+        table_name: string;
+        column_name: string;
+        data_type: string;
+      }>(
+        "select table_name, column_name, data_type from information_schema.columns where table_schema = 'public' and table_name in ('application', 'application_draft') and column_name like '%declarations' order by table_name, column_name",
+      );
+      expect(columns.rows).toEqual([
+        { table_name: 'application', column_name: 'declarations', data_type: 'jsonb' },
+        { table_name: 'application_draft', column_name: 'declarations', data_type: 'jsonb' },
+      ]);
     });
   });
 
@@ -222,16 +240,6 @@ describe('R1-16 the drive migration 0011_application_submit', () => {
         code: '23503',
         constraint: 'application_draft_application_id_fkey',
       });
-      expect(
-        await failure(
-          withTestActor(client, () =>
-            client.query("update application_draft set upload_declarations = '{}' where id = $1", [
-              draft,
-            ]),
-          ),
-        ),
-        'upload_declarations object',
-      ).toEqual({ code: '23514', constraint: 'application_draft_upload_declarations_check' });
       await mark(draft, application);
       const second = await withTestActor(client, () => insertDraft(client, 'cand-16-lock-2'));
       expect(await sqlState(mark(second, application)), 'the same application_id').toBe('23505');

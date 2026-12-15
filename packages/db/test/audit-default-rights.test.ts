@@ -190,7 +190,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         'place',
         'declaration',
         'checklist',
-        'upload_declarations',
+        'declarations',
         'submitted_at',
       ];
       const oldColumns = (rows: unknown[]): unknown[] =>
