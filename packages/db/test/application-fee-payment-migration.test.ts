@@ -98,10 +98,14 @@ async function rowsOf(): Promise<unknown[]> {
   });
 }
 
-// The number of rows of a table (2 fixed names).
+// The number of rows of a table (2 fixed names). For audit_change: the rows of the data tables
+// only (the runner writes the history row of schema_migration, and its trigger records it).
 async function countOf(table: 'audit_change' | 'summary_outbox'): Promise<number> {
   return withAdmin(world, DRIVE, async (client) => {
-    const result = await client.query<{ n: number }>(`select count(*)::int as n from ${table}`);
+    const where = table === 'audit_change' ? " where table_name <> 'schema_migration'" : '';
+    const result = await client.query<{ n: number }>(
+      `select count(*)::int as n from ${table}${where}`,
+    );
     return result.rows[0]?.n ?? -1;
   });
 }
