@@ -2,7 +2,7 @@
 // L11): it reads the draft, and with no draft the drive list item. A draft of an open drive shows
 // the form of its current section, or the upload step (R1-15), and the eligibility check; after
 // the last date the stored answers and the checked files show with no control.
-import type { DraftView } from '@prb/application/form';
+import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
@@ -109,7 +109,9 @@ export function ApplyScreen({
       <ApplyLive>
         {current === PREVIEW_STEP ? (
           <PreviewStep
-            key={`preview:${String(view.version)}`}
+            // A new version or new values of the boxes (profile_changed) mount the preview again:
+            // no box stays ticked.
+            key={`preview:${String(view.version)}:${checklistDigestOf(view)}`}
             lang={lang}
             view={view}
             step={position.step}

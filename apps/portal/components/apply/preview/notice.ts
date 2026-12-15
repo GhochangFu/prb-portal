@@ -97,6 +97,8 @@ export function submitNoticeOf(
           return plain(t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) }));
         case 'draft_changed':
           return plain(t(lang, 'apply.changed'));
+        case 'profile_changed':
+          return plain(t(lang, 'submit.error.profileChanged'));
         case 'not_eligible':
           return plain(t(lang, 'submit.error.notEligible'));
         default:

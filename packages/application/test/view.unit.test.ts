@@ -604,10 +604,13 @@ describe('the submitted view', () => {
 describe('the entries', () => {
   it('TC-R1-14-12 (view) ./form has the browser functions; . has all of ./form and the view', () => {
     expect(Object.keys(formEntry).sort()).toEqual([
+      'CHECKLIST_DIGEST_PATTERN',
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
       'PLACE_MAX',
       'checkSection',
+      'checklistCanonicalOf',
+      'checklistDigestOf',
       'declarationChangeOf',
       'effectiveValues',
       'formRulesOf',
@@ -619,11 +622,13 @@ describe('the entries', () => {
       'parseSaveBody',
       'parseSlot',
       'parseSubmitBody',
+      'sha256Hex',
       'storedDeclarationsOf',
     ]);
     expect(Object.keys(mainEntry).sort()).toEqual([
       'APPLICATION_SEQUENCE_DIGITS',
       'ApplicationNumberError',
+      'CHECKLIST_DIGEST_PATTERN',
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
       'DEFAULT_DECLARATION_SETS',
@@ -636,6 +641,8 @@ describe('the entries', () => {
       'auditValuesOf',
       'buildDraftView',
       'checkSection',
+      'checklistCanonicalOf',
+      'checklistDigestOf',
       'checklistOf',
       'declarationChangeOf',
       'declarationOf',
@@ -654,6 +661,7 @@ describe('the entries', () => {
       'parseSubmitBody',
       'profileFormValues',
       'sectionStates',
+      'sha256Hex',
       'storedDeclarationsOf',
       'uploadSlotsOf',
     ]);

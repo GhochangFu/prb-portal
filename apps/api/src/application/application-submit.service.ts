@@ -5,7 +5,9 @@
 // The order of the checks (TC-R1-16-31): the body (400), the drive (404 drive_not_found), the
 // draft (404 draft_not_found), a submitted draft (200 with the stored result, no write), the
 // window (409 drive_not_open), the version (409 draft_changed), the profile (409
-// profile_incomplete), the form sections (409 section_incomplete), the uploads (409
+// profile_incomplete), the checklist values that the preview showed (409 profile_changed: the
+// digest of the body is not the digest of the values of the profile and the draft now; owner
+// decision OQ6), the form sections (409 section_incomplete), the uploads (409
 // upload_incomplete), the 2 upload declarations of R1-60 (422 upload_declarations_missing: a
 // declaration that is not stored or that has an old text version; owner decision 2026-12-15:
 // R1-60 owns them), the rules of the version of the draft (409 not_eligible), the
@@ -25,12 +27,13 @@
 //
 // The log lines: application_submitted, application_submit_repeated, application_submit_refused
 // (the code), and the lines of the common error path of the draft service. No line has a value
-// of the form, of the profile, the place or a declaration.
+// of the form, of the profile, the place, a declaration or the checklist digest.
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   applicationColumnsOf,
   applicationNumberOf,
   applicationPrefixOf,
+  checklistDigestOf,
   checklistOf,
   declarationOf,
   driveYearOf,
@@ -197,6 +200,18 @@ export class ApplicationSubmitService {
     const { rules } = drive;
     const formProfile = profileFormValues(facts, rules);
     const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
+    // The boxes and the values that the preview shows now (the same function as the portal).
+    const items = checklistOf({
+      previewChecklist: drive.facts.previewChecklist,
+      rules,
+      visibleFields: result.visibleFields,
+    });
+    const digest = checklistDigestOf({
+      checklist: items,
+      values: effective,
+      applicant: { name: profile.snapshot.personal.name },
+    });
+    if (digest !== parsed.checklistDigest) throw new CodedHttpException(409, 'profile_changed');
     const states = sectionStates(rules, row.savedSections, row.fieldValues, formProfile, result);
     const sections = states.filter((state) => state.state !== 'complete').map((state) => state.id);
     if (sections.length > 0) {
@@ -209,7 +224,10 @@ export class ApplicationSubmitService {
         lists: { rules: [...result.failedRules, ...result.unknownRules] },
       });
     }
-    const checklist = this.checkedList(drive, parsed, result.visibleFields);
+    const checklist = this.checkedList(
+      items.map((item) => item.id),
+      parsed,
+    );
     if (!parsed.declaration) throw new CodedHttpException(422, 'declaration_not_ticked');
     const place = parsePlace(parsed.place);
     if (!place.ok) throw new CodedHttpException(422, place.code);
@@ -306,17 +324,12 @@ export class ApplicationSubmitService {
 
   // The boxes of the checklist: an ID of the body that is not a box gives 400 (planner decision
   // P11); a box that is not ticked gives 422 checklist_not_ticked with the boxes in order.
-  private checkedList(current: Drive, parsed: SubmitBody, visibleFields: readonly string[]) {
-    const items = checklistOf({
-      previewChecklist: current.facts.previewChecklist,
-      rules: current.rules,
-      visibleFields,
-    }).map((item) => item.id);
+  private checkedList(items: readonly string[], parsed: SubmitBody): string[] {
     if (parsed.checklist.some((id) => !items.includes(id))) throw new BadRequestException();
     const missing = items.filter((id) => !parsed.checklist.includes(id));
     if (missing.length > 0) {
       throw new CodedHttpException(422, 'checklist_not_ticked', { lists: { items: missing } });
     }
-    return items;
+    return [...items];
   }
 }

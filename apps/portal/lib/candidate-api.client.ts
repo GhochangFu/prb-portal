@@ -447,6 +447,7 @@ export type SubmitResult =
       code:
         | 'drive_not_open'
         | 'draft_changed'
+        | 'profile_changed'
         | 'not_eligible'
         | 'declaration_not_ticked'
         | 'place_required'
@@ -460,6 +461,7 @@ export type SubmitResult =
 const SUBMIT_REFUSALS = [
   'drive_not_open',
   'draft_changed',
+  'profile_changed',
   'not_eligible',
   'declaration_not_ticked',
   'place_required',
@@ -516,6 +518,8 @@ export async function submitApplication(
     declaration: boolean;
     place: string;
     language: 'en' | 'bn';
+    /** The digest of the checklist values that the preview shows (owner decision OQ6). */
+    checklistDigest: string;
   },
 ): Promise<SubmitResult> {
   try {
@@ -528,6 +532,7 @@ export async function submitApplication(
         declaration: body.declaration,
         place: body.place,
         language: body.language,
+        checklistDigest: body.checklistDigest,
       }),
       credentials: 'same-origin',
       cache: 'no-store',

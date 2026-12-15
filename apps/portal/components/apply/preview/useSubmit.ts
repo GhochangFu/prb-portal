@@ -3,8 +3,9 @@
 // checklist, the declaration and the place: errors give the error summary and the text under each
 // control, and no request. No error: the POST of the submit with the version of the view. Submitted:
 // the confirmation (?section=submitted). A refusal of the server: the field errors, or a notice
-// with its links; the ticks and the place stay.
-import { parsePlace, type DraftView } from '@prb/application/form';
+// with its links; the ticks and the place stay. draft_changed and profile_changed load the latest
+// view (the preview mounts again).
+import { checklistDigestOf, parsePlace, type DraftView } from '@prb/application/form';
 import { formatDateTime, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -83,6 +84,9 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
       declaration: true,
       place: place.place,
       language: lang,
+      // The values that the boxes show (owner decision OQ6): the server refuses with
+      // profile_changed when the profile changed them since the page was read.
+      checklistDigest: checklistDigestOf(view),
     });
     switch (result.status) {
       case 'submitted':
@@ -98,6 +102,14 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
         if (result.code === 'draft_changed') {
           // The latest answers of the server: the preview mounts again with the new version.
           requestSettle(t(lang, 'apply.changed'));
+          router.refresh();
+          break;
+        }
+        if (result.code === 'profile_changed') {
+          // The values of the boxes changed (the profile, in another window): the preview mounts
+          // again with the new values and no tick (its key has the digest); the heading takes the
+          // focus and the live region reads the message.
+          requestSettle(t(lang, 'submit.error.profileChanged'));
           router.refresh();
           break;
         }

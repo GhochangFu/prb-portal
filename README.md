@@ -1909,15 +1909,16 @@ is disabled.
 session. The answer is `200` with the view of the submitted application (`state` `submitted`,
 `applicationNo`, `submittedAt`). `GET`, `PUT`, `PATCH` and `DELETE` on this path give `404`.
 
-The body is strict. It has only these 5 keys; another key gives `400` `bad_request`:
+The body is strict. It has only these 6 keys; another key gives `400` `bad_request`:
 
-| Key           | Value                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| `version`     | Required. The `version` of the draft that the browser read (1 to 2147483647).                             |
-| `checklist`   | The IDs of the ticked boxes (at most 64, each `/^[a-z][a-z0-9_]{0,63}$/`). Absent: no box is ticked.      |
-| `declaration` | `true` when the candidate agrees to the declaration. Absent: `false`.                                     |
-| `place`       | The place of the declaration (a text). Absent: no place.                                                  |
-| `language`    | `en` or `bn`, the language of the page at the tick. Absent: `en`. The stored declaration record keeps it. |
+| Key               | Value                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `version`         | Required. The `version` of the draft that the browser read (1 to 2147483647).                                    |
+| `checklist`       | The IDs of the ticked boxes (at most 64, each `/^[a-z][a-z0-9_]{0,63}$/`). Absent: no box is ticked.             |
+| `declaration`     | `true` when the candidate agrees to the declaration. Absent: `false`.                                            |
+| `place`           | The place of the declaration (a text). Absent: no place.                                                         |
+| `language`        | `en` or `bn`, the language of the page at the tick. Absent: `en`. The stored declaration record keeps it.        |
+| `checklistDigest` | Required. The digest of the values that the boxes of the checklist showed: 64 lower-case hex digits (see below). |
 
 No value of the body goes into a form column. The columns of the application come from the stored
 draft and from the profile of `prb_central` that the server reads in the submit.
@@ -1927,6 +1928,22 @@ list: the name, the birth date field of the age rule, `gender`, `category`, `dom
 the post (when the form has the post field). A field gives a box only when the form has it and it
 is visible. Then the boxes `photo` and `signature` come always. The portal and the server use the
 same function (`checklistOf` of `@prb/application`).
+
+The digest of the checklist (owner decision of 2026-12-15, OQ6): the preview sends
+`checklistDigestOf(view)` of `@prb/application/form`, the SHA-256 (hex) of the canonical JSON of
+the boxes: the list of `[box ID, value]` in the order of the checklist, where the value is the name
+of the profile for `name`, the stored value of the field for a field box and `post` (`null` when it
+has none), and `null` for `photo` and `signature` (a new file changes the `version`). The value is
+the stored value, not the text of a language, so the digest is the same in English and Bengali. The
+server makes the same digest from the profile and the draft at the submit (the same function; a
+pure SHA-256 of `@prb/application`, `sha256Hex`, the same in the browser and in Node). A difference
+gives `409` `profile_changed` with no write: the profile changed a value of a box after the preview
+was read (for example the name, or the category in another tab). The page then loads the latest
+view: the preview mounts again with the new values and no box ticked, the heading takes the focus
+and the live region reads the message; when the change makes a section of the form differ from the
+profile, the page shows that section. A value that no box shows (for example the father's name)
+does not change the digest; the profile snapshot holds the value at the submit. No log line holds
+the digest.
 
 ### Codes of the submit
 
@@ -1940,6 +1957,7 @@ key"). No body has a value of the form, of the profile or a rule text.
 | `draft_not_found`             | 404    | -                 | The account has no draft for this drive.                                                                                          |
 | `drive_not_open`              | 409    | -                 | The application window of the drive is not open.                                                                                  |
 | `draft_changed`               | 409    | -                 | `version` is not the stored version of the draft.                                                                                 |
+| `profile_changed`             | 409    | -                 | `checklistDigest` is not the digest of the values of the boxes now (the profile changed after the preview was read).              |
 | `profile_incomplete`          | 409    | `missingSections` | A required section of the profile is missing, or the gender, the category or the state is not set.                                |
 | `section_incomplete`          | 409    | `sections`        | A section of the form is not complete. The IDs of the sections, in order.                                                         |
 | `upload_incomplete`           | 409    | `slots`           | A required photo, signature or document has no checked file. The slots, in order.                                                 |
@@ -1948,7 +1966,7 @@ key"). No body has a value of the form, of the profile or a rule text.
 | `checklist_not_ticked`        | 422    | `items`           | A box of the checklist is not ticked. The IDs of the boxes, in order.                                                             |
 | `declaration_not_ticked`      | 422    | -                 | `declaration` is not `true`.                                                                                                      |
 | `place_required`              | 422    | -                 | `place` is absent, or empty after trim.                                                                                           |
-| `place_invalid`               | 422    | -                 | `place` has a control character.                                                                                                  |
+| `place_invalid`               | 422    | -                 | `place` has a control character, a bidi control (U+202A to U+202E, U+2066 to U+2069), U+2028 or U+2029. ZWNJ and ZWJ are allowed. |
 | `place_too_long`              | 422    | -                 | `place` has more than 50 code points (after NFC and trim).                                                                        |
 | `application_submitted`       | 409    | -                 | A save of a section, an upload link, an upload confirm or the PUT of an upload declaration of a submitted application (the lock). |
 | `internal_error`              | 500    | -                 | Another error, also a drive with no free application number. No detail.                                                           |
@@ -1961,12 +1979,17 @@ The order of the checks of a submit is:
 3. a draft that is submitted: `200` with the stored result, no write and no audit row (a repeated
    submit, for example after a lost answer);
 4. the window (`409` `drive_not_open`), the `version` (`409` `draft_changed`), the profile (`409`
-   `profile_incomplete`), the form sections (`409` `section_incomplete`), the uploads (`409`
+   `profile_incomplete`), the digest of the checklist (`409` `profile_changed`), the form sections (`409` `section_incomplete`), the uploads (`409`
    `upload_incomplete`), the 2 upload declarations of R1-60 (`422` `upload_declarations_missing`),
    the rules (`409` `not_eligible`);
 5. the checklist (`400` for an ID that is not a box, then `422` `checklist_not_ticked`), the
    declaration (`422` `declaration_not_ticked`), the place (`422` `place_required`,
    `place_invalid`, `place_too_long`).
+
+The place field of the preview has no native `maxlength`: `maxlength` counts UTF-16 units before
+NFC, and the server counts code points after NFC (U+09DC, U+09DD and U+09DF become 2 code points).
+The page checks the place with `parsePlace` of `@prb/application/form`, the function of the server,
+and shows the same error (`Enter a place of 50 characters or fewer.`) before any request.
 
 The checks of step 4 and 5 and the writes are in 1 transaction (read committed). The draft row is
 locked with `select ... for update` before each check that reads the draft, so 2 submits, or a save

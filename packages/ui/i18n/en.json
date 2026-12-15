@@ -541,5 +541,6 @@
   "upload.crop.cautionSignature": "Check that your signature fits inside the frame. The tails of letters such as y, g and p, and the tops of letters such as T, E, B and P, must not be cut. If they are cut, scan the signature again and upload it again. Size {size}; {pixels}, or {cm}.",
   "upload.size.kb": "{size} KB",
   "upload.size.mb": "{size} MB",
-  "submit.error.uploadDeclarations": "Tick the declarations of the upload step before you submit: {items}."
+  "submit.error.uploadDeclarations": "Tick the declarations of the upload step before you submit: {items}.",
+  "submit.error.profileChanged": "Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again."
 }
