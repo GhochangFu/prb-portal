@@ -139,7 +139,12 @@ describe('confirmUpload', () => {
 
 describe('saveDeclaration', () => {
   const PATH = `/candidate/v1/drives/${CODE}/application/declarations/photo`;
-  const DECLARATION = { version: 6, textVersion: 1, lang: 'en' as const, ticked: true };
+  const DECLARATION = {
+    version: 6,
+    textVersion: 1,
+    lang: 'en' as 'en' | 'bn',
+    ticked: true,
+  };
 
   it('TC-R1-60-22 (api) saveDeclaration sends 1 PUT and reads each answer', async () => {
     const view = draftView(CODE, { version: 7 });
@@ -158,15 +163,11 @@ describe('saveDeclaration', () => {
     });
     // Exactly the 4 keys, also when the caller gives more.
     fetchMock.mockResolvedValueOnce(answer(200, view));
-    await saveDeclaration(CODE, 'signature', {
-      ...DECLARATION,
-      ticked: false,
-      lang: 'bn',
-      extra: 1,
-    } as typeof DECLARATION);
+    const more = { ...DECLARATION, ticked: false, lang: 'bn' as const, extra: 1 };
+    await saveDeclaration(CODE, 'signature', more);
     const [url, init] = fetchMock.mock.calls[1] ?? [];
     expect(url).toBe(`/candidate/v1/drives/${CODE}/application/declarations/signature`);
-    expect(JSON.parse(String(init?.body))).toStrictEqual({
+    expect(JSON.parse(init?.body as string)).toStrictEqual({
       version: 6,
       textVersion: 1,
       lang: 'bn',

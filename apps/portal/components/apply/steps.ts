@@ -2,7 +2,12 @@
 // the steps of the stepper from the draft (planner decisions P1, P2; lead decision Q1), the values
 // of the application strip, and the links of the Help card. No 'use client': a server component
 // and a client component import it.
-import type { DraftView, SectionState } from '@prb/application/form';
+import {
+  DECLARATION_TEXTS,
+  type DeclarationTexts,
+  type DraftView,
+  type SectionState,
+} from '@prb/application/form';
 import { PROFILE_FIELDS, type DriveListItem } from '@prb/eligibility';
 import {
   PORTAL_ROUTES,
@@ -15,6 +20,7 @@ import {
 } from '@prb/ui';
 import { UPLOADS_STEP, sectionHref } from '../../lib/drive-paths';
 import { displayValue } from './display';
+import { uploadStepState } from './upload/declarations';
 
 /**
  * The current step: the query value when it is a section ID or 'uploads'; else the first section
@@ -29,13 +35,16 @@ export function currentSectionOf(view: DraftView, sectionParam: string | undefin
   return open?.id ?? UPLOADS_STEP;
 }
 
-/** The state of a section of the view, or of the upload step (from the files of the view). */
-export function stateOf(view: DraftView, sectionId: string): SectionState {
-  if (sectionId === UPLOADS_STEP) {
-    const checked = view.files.filter((file) => file.state === 'checked').length;
-    if (checked === view.files.length) return 'complete';
-    return checked === 0 ? 'not_started' : 'incomplete';
-  }
+/**
+ * The state of a section of the view, or of the upload step (from the files and the 2 upload
+ * declarations of the view at the versions of `texts`, R1-60 P19).
+ */
+export function stateOf(
+  view: DraftView,
+  sectionId: string,
+  texts: DeclarationTexts = DECLARATION_TEXTS,
+): SectionState {
+  if (sectionId === UPLOADS_STEP) return uploadStepState(view, texts);
   return view.sections.find((section) => section.id === sectionId)?.state ?? 'not_started';
 }
 

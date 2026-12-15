@@ -2,7 +2,7 @@
 // The rules and samples window of the upload step (R1-60, revamp §8.4, lead decision L7) and the
 // rule lists of the photo and the signature (revamp §8.1, §8.2, §9.1 P and S). jsdom has no
 // showModal: the test gives small fakes, as the CropDialog tests do.
-import { t } from '@prb/ui';
+import { t, type MessageKey } from '@prb/ui';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,7 +93,7 @@ describe('the rule lists', () => {
     const bnItems = [...bn.container.querySelectorAll('ul > li')].map((li) => textOf(li));
     expect(bnItems).toHaveLength(9);
     bnItems.forEach((text, index) => {
-      expect(text).toBe(t('bn', `upload.photo.rule${String(index + 1)}`));
+      expect(text).toBe(t('bn', `upload.photo.rule${String(index + 1)}` as MessageKey));
       expect(text).not.toBe('');
       expect(text).not.toMatch(/[A-Za-z]/);
     });

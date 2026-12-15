@@ -8,7 +8,7 @@ import {
   type DraftView,
   type StoredDeclaration,
 } from '@prb/application/form';
-import { t } from '@prb/ui';
+import { t, type MessageKey } from '@prb/ui';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,10 +93,10 @@ async function settled(): Promise<void> {
 describe('the texts of the declarations', () => {
   it('TC-R1-60-54 (texts) the keys of the constant are texts of @prb/ui', () => {
     expect(DECLARATION_IDS).toEqual(['photo', 'signature']);
-    expect(t('en', DECLARATION_TEXTS.photo.textKey)).toBe(DP);
-    expect(t('en', DECLARATION_TEXTS.signature.textKey)).toBe(DS);
+    expect(t('en', DECLARATION_TEXTS.photo.textKey as MessageKey)).toBe(DP);
+    expect(t('en', DECLARATION_TEXTS.signature.textKey as MessageKey)).toBe(DS);
     for (const id of DECLARATION_IDS) {
-      const key = DECLARATION_TEXTS[id].textKey;
+      const key = DECLARATION_TEXTS[id].textKey as MessageKey;
       expect(t('bn', key)).not.toBe(key);
       expect(t('bn', key)).not.toBe('');
     }
@@ -369,7 +369,7 @@ describe('the hook of a declaration', () => {
         createElement(DeclarationCheckbox, {
           lang,
           id: 'rb-upload-signature-declaration',
-          label: t(lang, DECLARATION_TEXTS.signature.textKey),
+          label: t(lang, DECLARATION_TEXTS.signature.textKey as MessageKey),
           hintId: 'rb-upload-signature-hint',
           enabled: false,
           checked: false,

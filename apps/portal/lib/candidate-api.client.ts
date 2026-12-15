@@ -2,7 +2,12 @@
 // The calls of the edit forms in the browser to the candidate group C (planner decision P16). This
 // file and lib/candidate-api.server.ts are the only files of the portal that call C. The browser
 // sends the session cookie itself (same origin), and nothing is kept in a cache.
-import { parseDraftView, type DraftView, type FieldIssue } from '@prb/application/form';
+import {
+  parseDraftView,
+  type DeclarationId,
+  type DraftView,
+  type FieldIssue,
+} from '@prb/application/form';
 import type { ProfileSection as MissingSection } from '@prb/eligibility';
 import { UPLOADS_STEP } from './drive-paths';
 import { missingSectionsOf } from './profile-sections';
@@ -411,5 +416,51 @@ export async function loadFileLink(driveCode: string, slot: string): Promise<str
     return isObject(answer) && typeof answer.url === 'string' ? answer.url : undefined;
   } catch {
     return undefined;
+  }
+}
+
+export type DeclarationSaveResult =
+  | { status: 'ok'; view: DraftView }
+  | { status: 'refused'; code: 'draft_changed' | 'declaration_outdated' | 'drive_not_open' }
+  | { status: 'unauthorized' }
+  | { status: 'failed' }; // each other answer, and a request with no answer
+
+const DECLARATION_REFUSALS = ['draft_changed', 'declaration_outdated', 'drive_not_open'] as const;
+
+/**
+ * PUT /candidate/v1/drives/<code>/application/declarations/<id> (R1-60, lead decision L2): a tick
+ * (`ticked` true) stores the declaration, an untick removes it. The body has exactly the 4 keys.
+ */
+export async function saveDeclaration(
+  driveCode: string,
+  id: DeclarationId,
+  body: { version: number; textVersion: number; lang: 'en' | 'bn'; ticked: boolean },
+): Promise<DeclarationSaveResult> {
+  try {
+    const res = await fetch(`${draftPath(driveCode)}/declarations/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        version: body.version,
+        textVersion: body.textVersion,
+        lang: body.lang,
+        ticked: body.ticked,
+      }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const view = parseDraftView(answer);
+      return view === null ? { status: 'failed' } : { status: 'ok', view };
+    }
+    if (res.status === 409) {
+      const code = refusalOf(answer, DECLARATION_REFUSALS);
+      if (code !== undefined) return { status: 'refused', code };
+    }
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
   }
 }
