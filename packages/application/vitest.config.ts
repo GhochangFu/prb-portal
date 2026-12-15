@@ -8,7 +8,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
-      thresholds: { lines: 95 },
+      // TC-R1-16-64: the application number has 95 % of its own.
+      thresholds: { lines: 95, 'src/number.ts': { lines: 95 } },
     },
   },
 });
