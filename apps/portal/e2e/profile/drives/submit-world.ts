@@ -1,7 +1,7 @@
 // The shared values and helpers of the preview and final submit tests in the browser (R1-16): the
-// draft D4 (D3 and the 2 files checked), the draft D4s of wbp_si_2024, the fill of the preview, the
-// submit through page.request, the application rows of a drive database, and the removal of the
-// address of a profile (P1i). The test data is synthetic.
+// draft D4 (D3, the 2 files checked and the 2 upload declarations ticked), the draft D4s of
+// wbp_si_2024, the fill of the preview, the submit through page.request, the application rows of a
+// drive database, and the removal of the address of a profile (P1i). The test data is synthetic.
 import { J } from '@prb/files/test-support';
 import type { Locator, Page } from '@playwright/test';
 import pg from 'pg';
@@ -10,6 +10,7 @@ import { ORIGIN, type AccountInput, type Row } from '../world';
 import type { Apply } from './apply-world';
 import type { CandValues, Drives } from './drives-world';
 import { W, draftD3 } from './layout-world';
+import { tickByApi } from './legacy-world';
 import { DBW, P1, expect, type Upload } from './upload-world';
 
 export const PREVIEW = `${W}?section=preview`;
@@ -31,10 +32,13 @@ export const CHECKS = [
   'I have checked my uploaded and cropped signature',
 ] as const;
 
-/** The 2 files of D4: a photo of 138 x 177 and a signature of 350 x 90, inside the KB limits. */
+/** The 2 files of D4: a photo of 138 x 177 and a signature of 350 x 90, inside the KB limits.
+ *  Then the 2 upload declarations of R1-60 (the submit needs them; owner decision 2026-12-15). */
 async function bothFiles(page: Page, upload: Upload, code: string): Promise<void> {
   expect((await upload.apiUpload(page, 'photo', J(138, 177, 20480), code)).status()).toBe(200);
   expect((await upload.apiUpload(page, 'signature', J(350, 90, 15360), code)).status()).toBe(200);
+  expect((await tickByApi(page, 'photo', code)).status()).toBe(200);
+  expect((await tickByApi(page, 'signature', code)).status()).toBe(200);
 }
 
 /** D4: draftD3 + the photo and the signature checked through upload.apiUpload. */

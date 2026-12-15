@@ -63,7 +63,10 @@ test.describe('the preview step', () => {
     await draftD3(page, drives, apply);
     await page.goto(PREVIEW);
     await expect(h2(page, 'Photo, signature and documents')).toBeVisible();
-    await expect(main(page).getByRole('checkbox')).toHaveCount(0);
+    // The upload step shows its 2 declaration boxes (R1-60); no box of the checklist shows.
+    for (const name of CHECKS) {
+      await expect(main(page).getByRole('checkbox', { name, exact: true })).toHaveCount(0);
+    }
     await expect(main(page).getByRole('textbox', { name: 'Place' })).toHaveCount(0);
     await expect(main(page).getByRole('button', { name: 'Submit application' })).toHaveCount(0);
     const five = stepper(page).locator('ol > li').nth(4);
