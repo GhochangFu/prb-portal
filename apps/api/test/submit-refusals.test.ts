@@ -423,7 +423,7 @@ describe('the refusals of the final submit', () => {
     const res = await submit(c, p1.cookie, DBW, B0(p1.version));
     expect(res.status, res.text).toBe(200);
     const number = (res.body as { applicationNo: string }).applicationNo;
-    expect(number).toMatch(/^WC\d{6}$/);
+    expect(number).toMatch(/^WC24\d{6}$/);
     expect(Number(number.slice(2))).toBeGreaterThan(1);
   });
 

@@ -64,7 +64,7 @@ describe('the final submit at the same time', () => {
     );
     for (const res of answers) expect(res.status, res.text).toBe(200);
     const numbers = answers.map((res) => (res.body as { applicationNo: string }).applicationNo);
-    for (const number of numbers) expect(number).toMatch(/^WC\d{6}$/);
+    for (const number of numbers) expect(number).toMatch(/^WC24\d{6}$/);
     expect(new Set(numbers).size).toBe(RUNS);
     expect(await driveRows(w, DBW, 'application')).toHaveLength(RUNS);
     expect(await driveRows(w, DBW, 'summary_outbox')).toHaveLength(RUNS);
