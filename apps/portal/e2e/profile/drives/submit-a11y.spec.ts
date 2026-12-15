@@ -360,6 +360,8 @@ test.describe('accessibility of the preview and the confirmation', () => {
     await expect(page.locator('#rb-apply-live')).toHaveText(
       'You submitted this application. You cannot change it.',
     );
-    await expect(main(page).locator('.rb-id').first()).toHaveText('WC000001');
+    await expect(
+      main(page).getByRole('region', { name: 'Application submitted' }).locator('.rb-id'),
+    ).toHaveText('WC000001');
   });
 });
