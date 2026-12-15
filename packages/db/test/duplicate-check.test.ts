@@ -26,6 +26,7 @@ const CENTRAL = 'prb_central';
 const MIGRATION = '0010_duplicate_check';
 const UNLINK_MIGRATION = '0011_candidate_unlink';
 const PUBLISH_MIGRATION = '0012_drive_config_publish';
+const LINK_REASON_MIGRATION = '0015_candidate_link_reason';
 const UNLINK_COLUMNS = ['unlinked_at', 'unlinked_by', 'unlink_reason_code', 'unlink_reason'];
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
@@ -67,6 +68,8 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['unlinked_by', 'uuid', true],
     ['unlink_reason_code', 'text', true],
     ['unlink_reason', 'text', true],
+    // R1-26 (0015): the reason of the confirm that made the link.
+    ['link_reason', 'text', true],
   ],
   duplicate_check_work: [
     ['id', 'bigint', false],
@@ -273,12 +276,13 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-50, R1-29 and R1-28: the unlink file (0011), the publish file (0012) and the read index
-    // file (0013) sort after the duplicate file.
-    expect(first.lines).toContain('central: applied 4');
+    // R1-50, R1-29, R1-28 and R1-26: the unlink file (0011), the publish file (0012), the read
+    // index file (0013) and the link reason file (0015) sort after the duplicate file.
+    expect(first.lines).toContain('central: applied 5');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
+    expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
       expect((await historyOf(client)).map((r) => r.name)).toContain(MIGRATION);
@@ -631,9 +635,9 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-29 and R1-28: the publish file (0012) and the read index file (0013) sort after the
-    // unlink file.
-    expect(first.lines).toContain('central: applied 3');
+    // R1-29, R1-28 and R1-26: the publish file (0012), the read index file (0013) and the link
+    // reason file (0015) sort after the unlink file.
+    expect(first.lines).toContain('central: applied 4');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -859,5 +863,109 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     } finally {
       await app.destroy();
     }
+  });
+});
+
+describe('R1-26 the reason of the confirm on candidate_link', () => {
+  it('TC-R1-26-81 the migration adds the nullable column link_reason, prb_app sets it only at the insert, and a second run applies nothing', async () => {
+    await world.stateR();
+    const before = await testFolder('central', {}, undefined, {
+      only: await filesBefore(LINK_REASON_MIGRATION),
+    });
+    await migrateCentral({ url: world.migratorUrl, migrationsDir: before });
+    const { ua, ub } = await seedPair();
+    const sa1 = await seedStaff();
+    const e12 = await linkPair(ua, ub, sa1);
+
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
+    const first = recordIo();
+    expect(await runCli(['migrate'], env, first)).toBe(0);
+    expect(first.lines).toContain('central: applied 1');
+    expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
+
+    await withAdmin(world, CENTRAL, async (client) => {
+      expect((await historyOf(client)).map((r) => r.name)).toContain(LINK_REASON_MIGRATION);
+      const columns = await client.query<{ column_name: string; type: string; nullable: boolean }>(
+        "select column_name, data_type as type, is_nullable = 'YES' as nullable from information_schema.columns where table_schema = 'public' and table_name = 'candidate_link' order by ordinal_position",
+      );
+      expect(columns.rows.map((r) => [r.column_name, r.type, r.nullable])).toEqual(
+        COLUMNS.candidate_link,
+      );
+      const problems = await client.query(
+        'select table_name, problem from audit_trigger_problems()',
+      );
+      expect(problems.rows).toEqual([]);
+    });
+    expect(await linkRow(e12.link)).toMatchObject({ entry_id: e12.entry, link_reason: null });
+
+    const second = recordIo();
+    expect(await runCli(['migrate'], env, second)).toBe(0);
+    expect(second.lines).toContain('central: applied 0');
+
+    // prb_app: INSERT of the column (the table right of 0010), no UPDATE.
+    await withLogin(world, APP, CENTRAL, async (client) => {
+      const right = async (privilege: string): Promise<unknown> => {
+        const result = await client.query<{ ok: boolean }>(
+          "select has_column_privilege('public.candidate_link', 'link_reason', $1) as ok",
+          [privilege],
+        );
+        return result.rows[0]?.ok;
+      };
+      expect(await right('INSERT')).toBe(true);
+      expect(await right('UPDATE')).toBe(false);
+    });
+    const app = open(world.appUrl);
+    try {
+      const update = inTestActor(app, (trx) =>
+        sql`update candidate_link set link_reason = 'x' where id = ${e12.link}::uuid`.execute(trx),
+      );
+      expect((await refusal(update)).code, 'prb_app update').toBe('42501');
+    } finally {
+      await app.destroy();
+    }
+
+    // The check of the column: 1 to 1000 code points.
+    const c10 = a1({
+      registration_no: 'WBPRB26R0000010',
+      name: 'TAPAS GHOSH',
+      date_of_birth: '2001-02-03',
+      mobile: '9876500010',
+      email: 'tapas.ghosh@example.test',
+    });
+    await seedAccounts([c10]);
+    const [xa, xb] = [ua, c10.id].sort();
+    const entry = randomUUID();
+    await insertEntry(
+      xa ?? '',
+      xb ?? '',
+      'duplicate',
+      { at: new Date().toISOString(), by: sa1, reason: 'sql' },
+      entry,
+    );
+    const withReason = (reason: string): Promise<unknown> =>
+      asMigrator((client) =>
+        client.query(
+          'insert into candidate_link (id, account_a, account_b, entry_id, linked_at, linked_by, link_reason) values ($1, $2, $3, $4, now(), $5, $6)',
+          [randomUUID(), xa, xb, entry, sa1, reason],
+        ),
+      );
+    expect((await refusal(withReason(''))).code, 'empty').toBe('23514');
+    expect((await refusal(withReason('a'.repeat(1001)))).code, '1001').toBe('23514');
+    await withReason('কি'.repeat(500));
+
+    // A change with SQL is in the audit log.
+    const updatesBefore = (await changesOf('candidate_link')).filter(
+      (c) => c.operation === 'UPDATE',
+    );
+    await asMigrator((client) =>
+      client.query("update candidate_link set link_reason = 'sql' where id = $1", [e12.link]),
+    );
+    const updates = (await changesOf('candidate_link')).filter((c) => c.operation === 'UPDATE');
+    expect(updates).toHaveLength(updatesBefore.length + 1);
+    const last = updates.at(-1);
+    expect(last?.db_user).toBe('prb_migrator');
+    expect(last?.old_row).toMatchObject({ id: e12.link, link_reason: null });
+    expect(last?.new_row).toMatchObject({ id: e12.link, link_reason: 'sql' });
+    expect(await chainProblems()).toEqual({ audit_event: 0, audit_change: 0 });
   });
 });
