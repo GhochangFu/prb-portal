@@ -53,6 +53,22 @@ export interface DriveFacts {
   posts: PostFacts[] | null;
   /** The seat matrix of the advertisement. `null`: the file has no `seatMatrix`. */
   seatMatrix: SeatMatrixFacts | null;
+  /** The boxes of the preview checklist, in order. `null`: the file has no `previewChecklist`. */
+  previewChecklist: string[] | null;
+  /** `null`: the file has no `declaration`. */
+  declaration: DeclarationFacts | null;
+}
+
+/** 1 item of the declaration of a drive. */
+export interface DeclarationItemFacts {
+  id: string;
+  en: string;
+  bn: string;
+}
+
+/** The declaration of a drive. */
+export interface DeclarationFacts {
+  items: DeclarationItemFacts[];
 }
 
 /** A vertical category of the seat matrix (design §8.5). */

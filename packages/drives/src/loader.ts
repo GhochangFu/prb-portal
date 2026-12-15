@@ -99,10 +99,13 @@ function checkChannels(rules: JsonObject, checked: CheckedFacts, errors: ErrorLi
   });
 }
 
-/** The section ID that the portal uses for the page of the uploads (`?section=uploads`). */
-const RESERVED_SECTION_ID = 'uploads';
+/**
+ * The section IDs that the portal uses for its own steps: the uploads (`?section=uploads`), the
+ * preview (`?section=preview`) and the confirmation (`?section=submitted`).
+ */
+const RESERVED_SECTION_IDS: readonly unknown[] = ['uploads', 'preview', 'submitted'];
 
-/** A form section cannot have the ID `uploads`. */
+/** A form section cannot have a reserved section ID. */
 function checkSectionIds(rules: JsonObject, errors: ErrorList): void {
   const form = rules.form;
   const sections = isObject(form) ? form.sections : undefined;
@@ -110,9 +113,9 @@ function checkSectionIds(rules: JsonObject, errors: ErrorList): void {
     return;
   }
   sections.forEach((section, index) => {
-    if (isObject(section) && section.id === RESERVED_SECTION_ID) {
+    if (isObject(section) && RESERVED_SECTION_IDS.includes(section.id)) {
       errors.add(`rules.form.sections[${String(index)}].id`, 'reserved_id', {
-        id: RESERVED_SECTION_ID,
+        id: section.id,
       });
     }
   });

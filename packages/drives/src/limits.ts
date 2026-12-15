@@ -21,6 +21,9 @@ export const DRIVE_LIMITS = {
   posts: 50,
   horizontalKinds: 20,
   seatCount: 1_000_000,
+  previewChecklist: 40,
+  declarationItems: 20,
+  declarationTextLength: 2000,
 } as const;
 
 /** The pattern of a drive code: the pattern of `@prb/db` (R1-02), because it names a database. */
