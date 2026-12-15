@@ -3,7 +3,7 @@
 // fixed lock. The clock is the clock of the test. Redis holds only keyed hashes.
 import { startOwnRedis, dumpRedis, testPassword, type OwnRedis } from '@prb/testing';
 import { Redis } from 'ioredis';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createLoginLimit,
   loginLimitKeys,
@@ -295,5 +295,74 @@ describe('login limit store: take', () => {
     const names = loginLimitKeys({ hmacKey: kh1, prefix: PREFIX }, 'account:u1', '203.0.113.7');
     expect(kh1Keys).toContain(names.account);
     expect(kh1Keys).toContain(names.pair);
+  });
+});
+
+describe('login limit store: succeed, state, unlock, claim', () => {
+  it('TC-R1-46-07 a right password clears the account counter and the pair counter of its IP address only', async () => {
+    const limit = store();
+    await takes(limit, S, IPB, 5);
+    at(1);
+    await takes(limit, S, IPA, 3);
+    at(2);
+    await limit.succeed(S, IPA);
+    expect(await limit.state(S)).toEqual({ lockedSeconds: 0, failures: 0 });
+    expect(await redis.exists(keys(S, IPA).pair)).toBe(0);
+
+    at(3);
+    for (let i = 0; i < 4; i += 1) expect(await limit.take(S, IPA)).toEqual(NO_LOCK);
+    expect(await limit.take(S, IPB)).toEqual(refused(57));
+    expect(await limit.state(S)).toEqual({ lockedSeconds: 0, failures: 4 });
+    expect(await limit.lockActive(S)).toBe(true);
+  });
+
+  it('TC-R1-46-08 the unlock clears each pair counter of the subject with the epoch, and scans no key', async () => {
+    const limit = store();
+    await takes(limit, S, IPA, 5);
+    at(60);
+    await takes(limit, S, IPA, 1);
+    await takes(limit, S, IPB, 3);
+    for (let n = 1; n <= 11; n += 1) await limit.take(S, ipn(n));
+    await takes(limit, S2, IPA, 5);
+    expect(await limit.state(S)).toEqual({ lockedSeconds: 60, failures: 20 });
+
+    const scan = vi.spyOn(redis, 'scan');
+    const keysCall = vi.spyOn(redis, 'keys');
+    at(65);
+    expect(await limit.unlockAll(S)).toBe(true);
+    expect(await limit.state(S)).toEqual({ lockedSeconds: 0, failures: 0 });
+    expect(await limit.lockActive(S)).toBe(false);
+    expect(await limit.unlockAll(S)).toBe(false);
+
+    expect(await limit.take(S, IPA)).toEqual(NO_LOCK);
+    expect(await count(keys(S, IPA).pair)).toBe('1');
+    expect(await limit.take(S, IPB)).toEqual(NO_LOCK);
+    expect(await limit.take(S, IPB)).toEqual(NO_LOCK);
+    expect(await count(keys(S, IPB).pair)).toBe('2');
+    expect(await limit.take(S2, IPA)).toEqual(refused(55));
+    expect(scan).not.toHaveBeenCalled();
+    expect(keysCall).not.toHaveBeenCalled();
+    scan.mockRestore();
+    keysCall.mockRestore();
+  });
+
+  it('TC-R1-46-08 (claim) 2 claims of 1 subject at the same time give 1 claim', async () => {
+    const limit = store();
+    const claimKey = keys(S, IPA).claim;
+    expect(claimKey).toMatch(/^login:lim:u:[0-9a-f]{64}$/);
+
+    const claims = await Promise.all([limit.claimUnlock(S), limit.claimUnlock(S)]);
+    const given = claims.filter((claim) => claim !== undefined);
+    expect(given).toHaveLength(1);
+    const ttl = await redis.ttl(claimKey);
+    expect(ttl).toBeGreaterThanOrEqual(1);
+    expect(ttl).toBeLessThanOrEqual(10);
+
+    const [first] = given;
+    await first?.release();
+    const second = await limit.claimUnlock(S);
+    expect(second).toBeDefined();
+    await first?.release();
+    expect(await redis.exists(claimKey)).toBe(1);
   });
 });
