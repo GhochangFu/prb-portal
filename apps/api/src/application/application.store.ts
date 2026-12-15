@@ -32,6 +32,8 @@ export interface ApplicationRow {
   /** The copied upload declarations of R1-60, as stored. */
   declarations: unknown;
   submittedAt: Date;
+  /** As stored (R1-69). The draft service checks it. */
+  paymentState: string | null;
 }
 
 export interface NewApplication {
@@ -128,6 +130,7 @@ export async function readApplication(
       'place',
       'declarations',
       'submitted_at',
+      'payment_state',
     ])
     .where('candidate_id', '=', candidateId)
     .where('submitted_at', 'is not', null)
@@ -162,5 +165,6 @@ export async function readApplication(
     place: row.place,
     declarations: row.declarations,
     submittedAt: row.submitted_at,
+    paymentState: row.payment_state,
   };
 }
