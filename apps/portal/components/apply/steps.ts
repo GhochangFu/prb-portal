@@ -86,7 +86,6 @@ export function stepPositionOf(view: DraftView, current: string): { step: number
 export interface StripValues {
   advtNo: string;
   category?: string | undefined;
-  /** Rupees: onlinePaise / 100. */
   /** Paise. */
   feePaise?: number | undefined;
   lastDate: string;

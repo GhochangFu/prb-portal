@@ -18,7 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
-import { focusSectionHeading, requestSettle, useAnnounce } from './ApplyLive';
+import { requestSettle } from './ApplyLive';
 import { savedTimeOf } from './display';
 import { UPLOADS_STEP, applyLogInHref, sectionHref } from '../../lib/drive-paths';
 import { readSectionValues } from './formValues';
@@ -102,7 +102,6 @@ export function useDraftSave(options: {
 }): DraftSave {
   const { lang, view, sectionId, rules } = options;
   const router = useRouter();
-  const announce = useAnnounce();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   const [notice, setNotice] = useState<
     'changed' | 'failed' | 'unavailable' | 'too_large' | undefined
@@ -153,14 +152,6 @@ export function useDraftSave(options: {
           saved.savedAt === null
             ? undefined
             : t(lang, 'apply.savedAt', { time: savedTimeOf(saved.savedAt, lang) });
-        if (next === sectionId && saved.version === view.version) {
-          // The same section with the same version: no form mounts again.
-          focusSectionHeading();
-          if (message !== undefined) announce(message);
-          router.push(sectionHref(view.driveCode, next, lang));
-          router.refresh();
-          break;
-        }
         // The form of the next step takes the focus (useSettleOnMount).
         if (next === UPLOADS_STEP) {
           // The upload step has no step card: the live region of the page reads the saved text.
