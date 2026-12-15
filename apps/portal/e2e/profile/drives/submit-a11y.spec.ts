@@ -9,13 +9,15 @@ import { ORIGIN } from '../world';
 import { W, cutTexts } from './layout-world';
 import {
   CONF,
-  S,
+  PAGES,
+  type PageName,
   applicationRows,
   checkboxes,
   draftD4,
   fillPreview,
   openPreview,
   removeAddress,
+  submitAndWait,
   submitButton,
   submitByRequest,
   submitted,
@@ -26,8 +28,6 @@ type Lang = 'en' | 'bn';
 // 2 minutes before and 1 minute after the last date of wbp_cons_2024 (5 April 2024, 11:59 pm IST).
 const BEFORE_CLOSE = '2024-04-05T18:28:00.000Z';
 const JUST_AFTER_CLOSE = '2024-04-05T18:31:00.000Z';
-type PageName = 'PREVIEW' | 'ERRORS' | 'NOTICE' | 'CONF' | 'READONLY';
-const PAGES: readonly PageName[] = ['PREVIEW', 'ERRORS', 'NOTICE', 'CONF', 'READONLY'];
 
 function main(page: Page): Locator {
   return page.getByRole('main');
@@ -54,15 +54,6 @@ async function headingSkips(page: Page): Promise<string[]> {
     }
     return skips;
   });
-}
-
-/** Clicks "Submit application" and gives the status of the answer of S. */
-async function submitAndWait(page: Page, name: string): Promise<number> {
-  const answer = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === S && response.request().method() === 'POST',
-  );
-  await submitButton(page, name).click();
-  return (await answer).status();
 }
 
 /** Opens the page in the language: the errors of TC-R1-16-17 or the notice of TC-R1-16-51. */

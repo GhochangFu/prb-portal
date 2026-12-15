@@ -93,6 +93,19 @@ export function submitButton(page: Page, name = 'Submit application'): Locator {
   return main(page).getByRole('button', { name, exact: true });
 }
 
+/** The pages of the preview and the confirmation of the accessibility and screenshot specs. */
+export type PageName = 'PREVIEW' | 'ERRORS' | 'NOTICE' | 'CONF' | 'READONLY';
+export const PAGES: readonly PageName[] = ['PREVIEW', 'ERRORS', 'NOTICE', 'CONF', 'READONLY'];
+
+/** Clicks "Submit application" (the text of the language) and gives the status of the answer of S. */
+export async function submitAndWait(page: Page, name = 'Submit application'): Promise<number> {
+  const answer = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === S && response.request().method() === 'POST',
+  );
+  await submitButton(page, name).click();
+  return (await answer).status();
+}
+
 /** Opens the preview of W (or `/bn` + W) and waits for the heading of the step. */
 export async function openPreview(page: Page, lang: 'en' | 'bn' = 'en'): Promise<void> {
   await page.goto(`${lang === 'bn' ? '/bn' : ''}${PREVIEW}`);

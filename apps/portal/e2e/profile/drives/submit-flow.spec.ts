@@ -18,6 +18,7 @@ import {
   openPreview,
   removeAddress,
   setAccountName,
+  submitAndWait,
   submitButton,
   submitted,
 } from './submit-world';
@@ -41,14 +42,6 @@ function submits(page: Page): Request[] {
 }
 
 /** Clicks "Submit application" and gives the status of the answer of S. */
-async function submitAndWait(page: Page): Promise<number> {
-  const answer = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === S && response.request().method() === 'POST',
-  );
-  await submitButton(page).click();
-  return (await answer).status();
-}
-
 /** The checks of the confirmation of TC-R1-16-48. */
 async function confirmation(page: Page, phone = false): Promise<void> {
   await expect(page).toHaveURL(ORIGIN + CONF);
