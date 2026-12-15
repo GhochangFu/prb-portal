@@ -1894,6 +1894,185 @@ The portal has the screens of the candidate account (R1-44) in English and in Be
   `DELETE /candidate/v1/session` and goes to the log-in page with `notice=session-ended`.
 - The texts are in `apps/portal/i18n/account.en.json` and `apps/portal/i18n/account.bn.json`.
 
+## Final submit (R1-16)
+
+The candidate sends the application of 1 drive after the last step of the form. The portal shows
+the step `?section=preview`: the answers in 4 groups, the checklist, the declaration and the place.
+After the submit, each URL of the application page shows the confirmation and the answers in
+read-only form (`?section=submitted`). The payment is not open yet (R1-18): the button `Pay the fee`
+is disabled.
+
+### The route of the submit
+
+`POST /candidate/v1/drives/<code>/application/submit` is in the candidate group. It needs the
+`Origin` of the portal (`403`) and a session (`401`). The account is always the account of the
+session. The answer is `200` with the view of the submitted application (`state` `submitted`,
+`applicationNo`, `submittedAt`). `GET`, `PUT`, `PATCH` and `DELETE` on this path give `404`.
+
+The body is strict. It has only these 5 keys; another key gives `400` `bad_request`:
+
+| Key           | Value                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `version`     | Required. The `version` of the draft that the browser read (1 to 2147483647).                             |
+| `checklist`   | The IDs of the ticked boxes (at most 64, each `/^[a-z][a-z0-9_]{0,63}$/`). Absent: no box is ticked.      |
+| `declaration` | `true` when the candidate agrees to the declaration. Absent: `false`.                                     |
+| `place`       | The place of the declaration (a text). Absent: no place.                                                  |
+| `language`    | `en` or `bn`, the language of the page at the tick. Absent: `en`. The stored declaration record keeps it. |
+
+No value of the body goes into a form column. The columns of the application come from the stored
+draft and from the profile of `prb_central` that the server reads in the submit.
+
+The boxes of the checklist are the list `previewChecklist` of the drive file, else the default
+list: the name, the birth date field of the age rule, `gender`, `category`, `domicile_state` and
+the post (when the form has the post field). A field gives a box only when the form has it and it
+is visible. Then the boxes `photo` and `signature` come always. The portal and the server use the
+same function (`checklistOf` of `@prb/application`).
+
+### Codes of the submit
+
+Each error body is `{ error, requestId }`. Some codes also have 1 list of IDs (the column "Extra
+key"). No body has a value of the form, of the profile or a rule text.
+
+| Code                     | Status | Extra key         | When                                                                                                    |
+| ------------------------ | ------ | ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `bad_request`            | 400    | -                 | The body form is wrong, or a `checklist` ID is not a box of this application.                           |
+| `drive_not_found`        | 404    | -                 | The drive is not a ready drive.                                                                         |
+| `draft_not_found`        | 404    | -                 | The account has no draft for this drive.                                                                |
+| `drive_not_open`         | 409    | -                 | The application window of the drive is not open.                                                        |
+| `draft_changed`          | 409    | -                 | `version` is not the stored version of the draft.                                                       |
+| `profile_incomplete`     | 409    | `missingSections` | A required section of the profile is missing, or the gender, the category or the state is not set.      |
+| `section_incomplete`     | 409    | `sections`        | A section of the form is not complete. The IDs of the sections, in order.                               |
+| `upload_incomplete`      | 409    | `slots`           | A required photo, signature or document has no checked file. The slots, in order.                       |
+| `not_eligible`           | 409    | `rules`           | The rules of the current published version do not pass. The failed rule IDs, then the unknown rule IDs. |
+| `checklist_not_ticked`   | 422    | `items`           | A box of the checklist is not ticked. The IDs of the boxes, in order.                                   |
+| `declaration_not_ticked` | 422    | -                 | `declaration` is not `true`.                                                                            |
+| `place_required`         | 422    | -                 | `place` is absent, or empty after trim.                                                                 |
+| `place_invalid`          | 422    | -                 | `place` has a control character.                                                                        |
+| `place_too_long`         | 422    | -                 | `place` has more than 50 code points (after NFC and trim).                                              |
+| `application_submitted`  | 409    | -                 | A save of a section, an upload link or an upload confirm of a submitted application (the lock).         |
+| `internal_error`         | 500    | -                 | Another error, also a drive with no free application number. No detail.                                 |
+| `drive_unavailable`      | 503    | -                 | The drive database does not answer. Try again later.                                                    |
+
+The order of the checks of a submit is:
+
+1. `Origin` (`403`), session (`401`), body form (`400`);
+2. the drive (`404` `drive_not_found`), the draft (`404` `draft_not_found`);
+3. a draft that is submitted: `200` with the stored result, no write and no audit row (a repeated
+   submit, for example after a lost answer);
+4. the window (`409` `drive_not_open`), the `version` (`409` `draft_changed`), the profile (`409`
+   `profile_incomplete`), the form sections (`409` `section_incomplete`), the uploads (`409`
+   `upload_incomplete`), the rules (`409` `not_eligible`);
+5. the checklist (`400` for an ID that is not a box, then `422` `checklist_not_ticked`), the
+   declaration (`422` `declaration_not_ticked`), the place (`422` `place_required`,
+   `place_invalid`, `place_too_long`).
+
+The checks of step 4 and 5 and the writes are in 1 transaction (read committed). The draft row is
+locked with `select ... for update` before each check that reads the draft, so 2 submits, or a save
+and a submit, cannot both write. Then the transaction takes the next number of the drive, inserts
+the `application` row (`state` `submitted`, `payment_state` `pending`; the trigger of R1-04 writes
+the `summary_outbox` row), marks the draft and writes 1 audit event. A refusal or a failure leaves
+no row, no outbox row and no audit row.
+
+The submit uses the **current** published version of the drive for the rules, and stores its
+`config_version` and `rules_version` (lead decision L4). The saves of R1-14 do not change: a draft
+keeps its version.
+
+### The lock
+
+After the submit, the draft is locked:
+
+- a save of a section, an upload link and an upload confirm give `409` `application_submitted`;
+- the read and the start of the application give the view of the submitted application: the drive
+  at the version of the application, the stored values and the profile snapshot, never the current
+  profile;
+- a database trigger refuses each update of a submitted draft row. The service checks come first;
+  the trigger is the second guard. A write that the trigger refuses also gives `409`
+  `application_submitted`.
+
+### The drive migration `0010_application_submit`
+
+`packages/db/migrations/drive/0010_application_submit.sql` adds to each drive database:
+
+- the sequence `application_no_seq` (1 for each drive, gaps are permitted). `prb_app` has only
+  `usage` on it;
+- the columns of `application`: `config_version`, `rules_version`, `profile_snapshot`, `place`,
+  `declaration`, `checklist`, `upload_declarations` and `submitted_at`. When `submitted_at` is set,
+  each of these columns except `upload_declarations` must be set;
+- the columns of `application_draft`: `submitted_at`, `application_id` (unique, no foreign key)
+  and `upload_declarations` (R1-60 writes them; R1-16 only reads them and copies them when the
+  draft has them);
+- the function and the trigger `application_draft_lock` (`before update` on `application_draft`).
+
+The profile snapshot is the profile view without the Aadhaar data and without the list of the
+complete sections. The declaration record is
+`{ source, set, itemIds, language, tickedAt }`: it has the set and the item IDs, not the text.
+
+### The application number
+
+The number is the prefix of the drive, then the value of `application_no_seq`, with `0` between
+them to a total of 8 characters (`applicationNumberOf` of `@prb/application`, the only place of the
+format). The prefix is the first letter of each of the first 2 parts of the drive code that start
+with a letter: `wbp_cons_2024` gives `WC000001`. The number is unique in 1 drive only.
+
+**Limit:** a prefix of 2 letters gives 999,999 numbers for each drive. The function never cuts a
+digit: after the last number, each submit of that drive fails with `500` and the log line
+`application_draft_failed`, and the transaction writes nothing. Look for that log line.
+
+### The 2 keys of the drive file
+
+A drive file can have 2 optional top-level keys. A file without them keeps its canonical text and
+its hash. No file of `drives/` has them yet.
+
+- `previewChecklist`: 1 to 40 entries. Each entry is the `id` of a form field or the pseudo ID
+  `name` or `post`, 1 time only. `photo` and `signature` are not permitted (`reserved_id`): these
+  2 boxes are always there.
+- `declaration`: `{ "items": [...] }` with 1 to 20 items. Each item has only `id`
+  (`/^[a-z][a-z0-9_]{0,31}$/`, 1 time only), `en` and `bn` (not empty, no space at an end, at most
+  2000 code points).
+
+```json
+"previewChecklist": ["name", "dob", "gender", "post"],
+"declaration": {
+  "items": [
+    { "id": "a", "en": "All the information that I gave is true.", "bn": "আমার দেওয়া সব তথ্য সত্য।" }
+  ]
+}
+```
+
+The loader also reserves the section IDs `preview` and `submitted` (as `uploads`).
+
+### The default declaration sets
+
+A drive file with no `declaration` gets a default set of 2024. The texts are the portal text keys
+`declaration.<set>.<id>` of `packages/ui/i18n`:
+
+| Set             | Items      | Which drive                                                                  |
+| --------------- | ---------- | ---------------------------------------------------------------------------- |
+| `constable2024` | `a` to `e` | Each drive whose form does not have the field `paper_language`.              |
+| `si2024`        | `a` to `f` | Each drive whose form has the field `paper_language` (so also `kp_si_2023`). |
+
+A released set never changes its text: **a new wording is a new set name**. The stored
+declaration record has only the set name and the item IDs, so a change of the text of a set would
+change the meaning of the stored records. A test pins the SHA-256 of the texts of the 2 sets.
+
+### Audit action and log events of the submit
+
+The submit writes 1 audit event `application.submitted` (actor `candidate`, the account). The
+object is `application` with the `id` of the new row. `new_value` has `applicationNo`,
+`configVersion`, `rulesVersion`, `place`, `checklist`, `declaration` and, when the draft has them,
+`uploadDeclarations`. A repeated submit writes no audit event.
+
+A line has the base fields of the logger and the fields below only. No line has a value of the
+form, of the profile, the place or a declaration text.
+
+| Event                           | Level | Fields                                                          | What it means                                                                                                                      |
+| ------------------------------- | ----- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `application_submitted`         | info  | `accountId`, `driveCode`, `configVersion`, `requestId`          | A submit gave `200` and wrote the application.                                                                                     |
+| `application_submit_repeated`   | info  | `accountId`, `driveCode`, `requestId`                           | A submit of a submitted application gave `200` with the stored result. No write.                                                   |
+| `application_submit_refused`    | info  | `accountId`, `driveCode`, `code`, `requestId`                   | A submit gave a code of the table above with the status `404`, `409` or `422`. `driveCode` is `null` for a code with a wrong form. |
+| `application_draft_unavailable` | warn  | `accountId`, `driveCode`, `errorName`, `errorCode`, `requestId` | A submit (or another draft request) gave `503` `drive_unavailable`.                                                                |
+| `application_draft_failed`      | error | `accountId`, `driveCode`, `errorName`, `errorCode`, `requestId` | A submit (or another draft request) gave `500`. The line has the name and the code of the error, never its message.                |
+
 ## Staff accounts
 
 A staff member has a personal account in the admin group of the API (`API_GROUP=admin`, R1-07).
