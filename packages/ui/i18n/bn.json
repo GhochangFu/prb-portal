@@ -542,5 +542,16 @@
   "upload.size.kb": "{size} কেবি",
   "upload.size.mb": "{size} এমবি",
   "submit.error.uploadDeclarations": "জমা দেওয়ার আগে আপলোড ধাপের এই ঘোষণাগুলিতে টিক দিন: {items}।",
-  "submit.error.profileChanged": "এই পাতা খোলার পরে আপনার প্রোফাইল বদলেছে। আমরা সর্বশেষ তথ্য দেখাচ্ছি। সেগুলি দেখে আবার ঘরগুলিতে টিক দিন।"
+  "submit.error.profileChanged": "এই পাতা খোলার পরে আপনার প্রোফাইল বদলেছে। আমরা সর্বশেষ তথ্য দেখাচ্ছি। সেগুলি দেখে আবার ঘরগুলিতে টিক দিন।",
+  "applications.intro": "প্রতিটি নিয়োগে আপনার আবেদন এবং পরবর্তী ধাপ এখানে দেখা যায়।",
+  "applications.state.draft": "খসড়া – জমা দেওয়া হয়নি",
+  "applications.state.complete": "জমা দেওয়া হয়েছে – সম্পূর্ণ",
+  "applications.state.feeDue": "জমা দেওয়া হয়েছে – ফি দেওয়া হয়নি",
+  "applications.state.other": "প্রক্রিয়াধীন",
+  "applications.action.continue": "আবেদন চালিয়ে যান",
+  "applications.action.download": "আবেদন ডাউনলোড করুন",
+  "applications.changed": "শেষ পরিবর্তন: {date}",
+  "applications.empty.title": "আপনার এখনও কোনো আবেদন নেই।",
+  "applications.empty.body": "আপনি একটি আবেদন শুরু করলে তা এখানে দেখা যাবে।",
+  "applications.empty.action": "বিজ্ঞপ্তিগুলি দেখুন"
 }
