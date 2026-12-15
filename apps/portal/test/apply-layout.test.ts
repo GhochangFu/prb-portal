@@ -308,8 +308,19 @@ describe('the start page', () => {
     return page;
   }
 
+  it('TC-R1-59-55 (unit) (review) the page goes to the step that startDraft gives', async () => {
+    startDraft.mockResolvedValue({ status: 'started', step: 'uploads' });
+    await pressStart('en');
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+    expect(router.push.mock.calls).toEqual([['/drives/wbp_cons_2024/apply?section=uploads']]);
+    cleanup();
+    vi.clearAllMocks();
+  });
+
   it('TC-R1-59-03 (unit) after the start the page goes to the first step', async () => {
-    const started = { status: 'started' as const, firstSection: 'personal' };
+    const started = { status: 'started' as const, step: 'personal' };
     for (const [lang, href] of [
       ['en', '/drives/wbp_cons_2024/apply?section=personal'],
       ['bn', '/bn/drives/wbp_cons_2024/apply?section=personal'],
@@ -327,7 +338,7 @@ describe('the start page', () => {
       vi.clearAllMocks();
     }
 
-    startDraft.mockResolvedValue({ status: 'started', firstSection: null });
+    startDraft.mockResolvedValue({ status: 'started', step: null });
     await pressStart('en');
     await waitFor(() => {
       expect(router.refresh).toHaveBeenCalledTimes(1);

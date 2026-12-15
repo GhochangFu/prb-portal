@@ -7,8 +7,18 @@ import { findReflowProblems } from '@prb/ui/testing';
 import type { Locator, Page, Request } from '@playwright/test';
 import { V1280, V390 } from '../../helpers';
 import { ORIGIN } from '../world';
-import { P1, P2, T1, expect, test } from './apply-world';
-import { NAME, NAME_BN, W, boxOf, cutTexts, draftD2, newEvents, stepper } from './layout-world';
+import { P1, P2, SVC_H, T1, expect, test } from './apply-world';
+import {
+  EDUCATION,
+  NAME,
+  NAME_BN,
+  W,
+  boxOf,
+  cutTexts,
+  draftD2,
+  newEvents,
+  stepper,
+} from './layout-world';
 
 /** The 3 pairs of the strip of the start page (P4: no category). */
 const STRIP3: [string, string][] = [
@@ -217,6 +227,43 @@ test.describe('the start page in layout A', () => {
     expect((await apply.draftCounts()).drafts).toBe(1);
     expect(await newEvents(apply, 'application.draft_started', before)).toBe(1);
     await tabB.close();
+  });
+
+  test('TC-R1-59-56 (review) a draft that exists: the page goes to the first step that is not complete', async ({
+    page,
+    drives,
+    apply,
+  }) => {
+    await drives.cand(page, P1);
+    await page.goto(W);
+    await expect(main(page).getByRole('button', { name: START })).toBeEnabled();
+    // Another tab starts the draft and saves step 1: the POST of this page answers 200.
+    expect((await apply.draft(page)).status()).toBe(201);
+    expect((await apply.save(page, 'personal', 1, {})).status()).toBe(200);
+    const answer = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().endsWith('/application'),
+    );
+    await main(page).getByRole('button', { name: START }).click();
+    expect((await answer).status()).toBe(200);
+    await expect(page).toHaveURL(`${ORIGIN}${W}?section=service`);
+    await expect(h2(page, 'Service')).toBeVisible();
+  });
+
+  test('TC-R1-59-57 (review) a draft that exists with each section complete: the page goes to the upload step', async ({
+    page,
+    drives,
+    apply,
+  }) => {
+    await drives.cand(page, P1);
+    await page.goto(W);
+    await expect(main(page).getByRole('button', { name: START })).toBeEnabled();
+    expect((await apply.draft(page)).status()).toBe(201);
+    expect((await apply.save(page, 'personal', 1, {})).status()).toBe(200);
+    expect((await apply.save(page, 'service', 2, SVC_H(3, 0, 0))).status()).toBe(200);
+    expect((await apply.save(page, 'education', 3, EDUCATION)).status()).toBe(200);
+    await main(page).getByRole('button', { name: START }).click();
+    await expect(page).toHaveURL(`${ORIGIN}${W}?section=uploads`);
+    await expect(h2(page, 'Photo, signature and documents')).toBeVisible();
   });
 
   test('TC-R1-59-06 a failed start: the page stays', async ({ page, drives, apply }) => {

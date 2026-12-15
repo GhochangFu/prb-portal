@@ -130,7 +130,7 @@ describe('the start of a draft in the browser', () => {
     const calls = answerAll(201, draftView());
     await expect(startDraft(CODE)).resolves.toStrictEqual({
       status: 'started',
-      firstSection: 'personal',
+      step: 'personal',
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`/candidate/v1/drives/${CODE}/application`);
@@ -145,7 +145,7 @@ describe('the start of a draft in the browser', () => {
     answerAll(200, draftView());
     await expect(startDraft(CODE)).resolves.toStrictEqual({
       status: 'started',
-      firstSection: 'personal',
+      step: 'personal',
     });
     for (const code of ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const) {
       answerAll(409, { error: code, requestId: 'r' });
@@ -174,14 +174,34 @@ describe('the start of a draft in the browser', () => {
       answerAll(status, draftView());
       await expect(startDraft(CODE), String(status)).resolves.toStrictEqual({
         status: 'started',
-        firstSection: 'personal',
+        step: 'personal',
       });
     }
     answerAll(201, {});
     await expect(startDraft(CODE)).resolves.toStrictEqual({
       status: 'started',
-      firstSection: null,
+      step: null,
     });
+  });
+
+  it('TC-R1-59-55 (api) (review) a 200 gives the first step that is not complete', async () => {
+    const ids = draftView().form.sections.map((section) => section.id);
+    const done = (count: number) =>
+      draftView(CODE, {
+        sections: ids.map((id, index) => ({
+          id,
+          state: index < count ? ('complete' as const) : ('not_started' as const),
+        })),
+      });
+    // The draft already exists (a second tab): the first section that is not complete.
+    answerAll(200, done(1));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started', step: ids[1] });
+    // Each section is complete: the upload step.
+    answerAll(200, done(ids.length));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started', step: 'uploads' });
+    // A 201 is a new draft: step 1.
+    answerAll(201, done(1));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started', step: ids[0] });
   });
 });
 
