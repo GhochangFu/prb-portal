@@ -152,7 +152,7 @@ function rowOf(container: HTMLElement, label: string): HTMLTableRowElement {
 }
 
 function cells(row: HTMLTableRowElement): string[] {
-  return Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent ?? '');
+  return Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent);
 }
 
 function pdf(bytes: number, name: string): File {
@@ -172,12 +172,10 @@ beforeEach(() => {
     onProgress(100);
     return Promise.resolve('ok');
   });
-  confirmUpload.mockImplementation((_code, _id, version) =>
-    Promise.resolve({
-      status: 'ok',
-      view: docsView({ 'document.caste_cert': true }, { 'document.caste_cert': CHECKED }),
-    }).then((answer) => ({ ...answer, view: { ...answer.view, version: version + 1 } })),
-  );
+  confirmUpload.mockImplementation((_code, _id, version) => {
+    const view = docsView({ 'document.caste_cert': true }, { 'document.caste_cert': CHECKED });
+    return Promise.resolve({ status: 'ok', view: { ...view, version: version + 1 } });
+  });
   spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) =>
     vi.spyOn(console, name),
   );
@@ -293,9 +291,9 @@ describe('the document table', () => {
     if (input === null) throw new Error('no input');
     fireEvent.change(input, { target: { files: [pdf(204800, 'caste.pdf')] } });
     await waitFor(() => {
-      expect(rowOf(container, 'Caste certificate').textContent).toContain('caste.pdf, 200 KB');
+      expect(rowOf(container, 'Caste certificate').textContent).toContain('Uploaded');
     });
-    expect(rowOf(container, 'Caste certificate').textContent).toContain('Uploaded');
+    expect(rowOf(container, 'Caste certificate').textContent).toContain('caste.pdf, 200 KB');
     expect(JSON.stringify(requestUploadLink.mock.calls)).not.toContain('caste.pdf');
     expect(JSON.stringify(confirmUpload.mock.calls)).not.toContain('caste.pdf');
     expect(requestUploadLink.mock.calls[0]?.[1]).toMatchObject({

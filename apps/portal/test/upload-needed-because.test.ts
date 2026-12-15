@@ -48,6 +48,10 @@ describe('neededBecauseOf', () => {
       'Category is OBC, SC or ST, or Service group is Ex-serviceman',
     );
     expect(en({ op: 'not', of: C })).toBe('Military service is No');
+    // A date value is a readable date.
+    expect(en({ op: 'gte', field: 'msp_from', value: '2020-01-15' })).toBe(
+      `${labelOf('msp_from', 'en')} is 15 January 2020 or more`,
+    );
     // `not` of a leaf is the opposite leaf.
     expect(en({ op: 'not', of: D })).toBe('Service group is not Ex-serviceman');
     expect(en({ op: 'not', of: { op: 'gte', field: 'service_years', value: 5 } })).toBe(
@@ -85,6 +89,7 @@ describe('neededBecauseOf', () => {
       { op: 'gte', field: 'service_years', value: 'five' },
       { op: 'eq', field: 'msp', value: 'Y' },
       { op: 'is_true', field: 'category' },
+      { op: 'lt', field: 'msp_from', value: '2020-02-30' },
     ];
     for (const condition of [...unreadable, ...bad]) {
       const text = en(condition);
