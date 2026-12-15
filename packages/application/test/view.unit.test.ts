@@ -528,7 +528,7 @@ describe('the entries', () => {
       'parseSubmitBody',
     ]);
     expect(Object.keys(mainEntry).sort()).toEqual([
-      'APPLICATION_NUMBER_LENGTH',
+      'APPLICATION_SEQUENCE_DIGITS',
       'ApplicationNumberError',
       'DEFAULT_DECLARATION_SETS',
       'PHOTO_LABEL',
@@ -542,6 +542,7 @@ describe('the entries', () => {
       'checkSection',
       'checklistOf',
       'declarationOf',
+      'driveYearOf',
       'effectiveValues',
       'formRulesOf',
       'formValuesOf',
