@@ -159,7 +159,7 @@ apps/api/
   src/application/draft.store.ts       + lock columns, lockDraft, markDraftSubmitted
   src/application/application.store.ts NEW  the only file with SQL for the table application
   src/application/snapshot.ts          NEW  parseSnapshot
-  src/application/upload-declarations.ts NEW storedUploadDeclarations (L9)
+  src/application/upload-declarations.ts NEW storedUploadDeclarations (L9)  [replaced: not built; see note]
   src/application/application-submit.service.ts  NEW
   src/application/application-draft.service.ts   submitted context, lock of the save
   src/application/application-files.service.ts   lock of the link and the confirm
@@ -198,6 +198,11 @@ apps/portal/
   e2e/profile/drives/submit-a11y.spec.ts  NEW  TC-55, -56, -57
 README.md, ROADMAP.md
 ```
+
+> **Replaced (owner decision of 2026-12-15, R1-60 PR #84).** `upload-declarations.ts` and the
+> columns `upload_declarations` are not built: the submit reads `application_draft.declarations`
+> of R1-60 with `storedDeclarationsOf` and writes `application.declarations`. See "After R1-60
+> (owner decision of 2026-12-15)".
 
 ## Commands
 
@@ -382,6 +387,12 @@ first text of this plan (commit fe5fb93). Review fix 6 of PR #83:
   -55 release or move the candidate of a row with the state `'submitted'` (10 tests of
   `@prb/summary`). New fixture columns are not enough for these tests: they must use other rows or
   other states, which changes the R1-04 test cases. See "Design conflicts", point 5.
+
+> **Replaced (owner decision of 2026-12-15, R1-60 PR #84).** The columns `upload_declarations` of
+> `application` and `application_draft` below (SQL and schema) are not built: the migration is
+> `0011_application_submit.sql`, the draft column is `application_draft.declarations` of R1-60 and
+> the application column is `application.declarations`. See "After R1-60 (owner decision of
+> 2026-12-15)". The text below stays as planned.
 
 ```sql
 -- R1-16 (lead decision L5): the final submit. 1 sequence for the application numbers of this
@@ -744,7 +755,7 @@ Write each `si2024` value in full in the JSON files (a key does not refer to ano
 
 **Files:**
 
-- Create: `apps/api/src/application/application.store.ts`, `snapshot.ts`, `upload-declarations.ts`, `application-submit.service.ts`; `apps/api/test/submit-world.ts`, `submit.test.ts`, `submit-refusals.test.ts`
+- Create: `apps/api/src/application/application.store.ts`, `snapshot.ts`, `upload-declarations.ts` (replaced by `application_draft.declarations`, #84: not built), `application-submit.service.ts`; `apps/api/test/submit-world.ts`, `submit.test.ts`, `submit-refusals.test.ts`
 - Modify: `apps/api/src/drives/profile-input.ts`, `apps/api/src/application/draft.store.ts`, `application-draft.service.ts`, `application-draft.controller.ts`, `application-draft.module.ts`, `apps/api/test/draft-world.ts`, `apps/api/package.json` (dev dependency `@prb/summary`, `workspace:*`)
 
 **Interfaces:**
@@ -821,7 +832,8 @@ export function parseSnapshot(value: unknown): ProfileSnapshot | null;
 /** The 4 eligibility values of a snapshot, or null when one is missing. */
 export function snapshotFactsOf(snapshot: ProfileSnapshot): ProfileFacts | null;
 
-// apps/api/src/application/upload-declarations.ts (L9, P17)
+// apps/api/src/application/upload-declarations.ts (L9, P17). Replaced by application_draft.declarations
+// of R1-60 (#84, owner decision 2026-12-15): not built.
 export interface UploadDeclaration {
   slot: 'photo' | 'signature';
   textKey: string;
