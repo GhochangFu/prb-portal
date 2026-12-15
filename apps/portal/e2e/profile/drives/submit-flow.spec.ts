@@ -269,7 +269,11 @@ test.describe('the final submit', () => {
     await expect(main(page).locator('#preview-checklist label').first()).toHaveText(
       'My name is ANANYA MONDAL DAS',
     );
-    await expect(main(page).locator('#rb-submit-notice')).toHaveCount(0);
+    // The message is also visible text above the answers (review round 2 fix 1); the focus
+    // stays on the heading.
+    await expect(main(page).locator('#rb-submit-notice')).toBeVisible();
+    await expect(main(page).locator('#rb-submit-notice')).toHaveText(message);
+    await expect(main(page).locator('#rb-apply-section-title')).toBeFocused();
     expect(await applicationRows()).toHaveLength(0);
     // The candidate ticks again: the submit goes through with the new name.
     await fillPreview(page, 'Kolkata');
