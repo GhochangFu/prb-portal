@@ -131,7 +131,10 @@ export function RulesWindow(props: RulesWindowProps): ReactElement {
         close();
       }}
       onClose={() => {
-        // A close that did not come from the window.
+        // A close that did not come from the window. In StrictMode the cleanup of the first effect
+        // run closes the dialog and the second run opens it again before this event runs: an
+        // open dialog ignores it (lead review).
+        if (dialogRef.current?.open === true) return;
         close();
       }}
     >

@@ -282,7 +282,9 @@ describe('the rules and samples window', () => {
     other.dispatchEvent(new Event('cancel', { cancelable: true }));
     other.remove();
     expect(d.onClose).toHaveBeenCalledTimes(0);
-    // A close of the browser (not from the window) gives the answer too.
+    // A close of the browser (not from the window) gives the answer too. The browser closes the
+    // dialog before the close event (an open dialog ignores the event: the StrictMode case).
+    own.removeAttribute('open');
     own.dispatchEvent(new Event('close'));
     expect(d.onClose).toHaveBeenCalledTimes(1);
     expect(d.onClose).toHaveBeenCalledWith(['photo']);
