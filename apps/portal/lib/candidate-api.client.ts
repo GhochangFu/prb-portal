@@ -422,6 +422,7 @@ export async function loadFileLink(driveCode: string, slot: string): Promise<str
 export type DeclarationSaveResult =
   | { status: 'ok'; view: DraftView }
   | { status: 'refused'; code: 'draft_changed' | 'declaration_outdated' | 'drive_not_open' }
+  | { status: 'profile_incomplete'; missingSections: MissingSection[] } // 409 profile_incomplete
   | { status: 'unauthorized' }
   | { status: 'failed' }; // each other answer, and a request with no answer
 
@@ -456,6 +457,9 @@ export async function saveDeclaration(
       return view === null ? { status: 'failed' } : { status: 'ok', view };
     }
     if (res.status === 409) {
+      if (isObject(answer) && answer.error === 'profile_incomplete') {
+        return { status: 'profile_incomplete', missingSections: missingSectionsOf(answer) };
+      }
       const code = refusalOf(answer, DECLARATION_REFUSALS);
       if (code !== undefined) return { status: 'refused', code };
     }

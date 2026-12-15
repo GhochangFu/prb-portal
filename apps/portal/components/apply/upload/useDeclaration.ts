@@ -8,6 +8,7 @@ import { DECLARATION_TEXTS, type DeclarationId, type DraftView } from '@prb/appl
 import { t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { sectionNames } from '../../drives/DriveCard';
 import { saveDeclaration, type DeclarationSaveResult } from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
 import { useUnmountSignal } from '../../../lib/use-unmount-signal';
@@ -68,6 +69,16 @@ export function useDeclaration(options: DeclarationOptions): DeclarationState {
         } else {
           setError(t(lang, 'upload.declaration.outdated'));
         }
+        return;
+      case 'profile_incomplete':
+        // The text of the profile (lead review); the page loads again and shows the link to the
+        // profile, as for a draft whose profile misses a value.
+        setError(
+          t(lang, 'drives.profileIncomplete', {
+            sections: sectionNames(result.missingSections, lang),
+          }),
+        );
+        router.refresh();
         return;
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
