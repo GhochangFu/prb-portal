@@ -6,6 +6,8 @@ import { deflateSync, crc32 } from 'node:zlib';
 import { J } from '@prb/files/test-support';
 import { t } from '@prb/ui';
 import type { APIResponse, Locator, Page } from '@playwright/test';
+import pg from 'pg';
+import { readState } from '../state';
 import { ORIGIN, type AccountInput } from '../world';
 import { APP, type Apply } from './apply-world';
 import type { CandValues, Drives } from './drives-world';
@@ -184,4 +186,33 @@ export function declarationPuts(page: Page): { url: string; body: unknown }[] {
 /** The photo or signature checkbox of the declaration. */
 export function declarationBox(page: Page, kind: 'photo' | 'signature'): Locator {
   return page.locator(`#rb-upload-${kind}-declaration`);
+}
+
+/** A JPEG document file of exactly n bytes (the makers of @prb/files/test-support). */
+export function jpegFile(n: number, name = 'scan.jpg'): TestFile {
+  return { name, mimeType: 'image/jpeg', buffer: Buffer.from(J(600, 800, n)) };
+}
+
+/**
+ * The number of rows of application_file, application_draft, audit_event and audit_change of the
+ * drive database whose JSON text contains `text` (as the superuser; the text is a parameter).
+ */
+export async function rowsWith(code: string, text: string): Promise<Record<string, number>> {
+  const admin = readState()?.env.PRB_E2E_ADMIN_URL;
+  if (admin === undefined || admin === '') throw new Error('PRB_E2E_ADMIN_URL is not set');
+  const url = new URL(admin);
+  url.pathname = `/prb_drive_${code}`;
+  const client = new pg.Client({ connectionString: url.toString() });
+  client.on('error', () => undefined);
+  await client.connect();
+  try {
+    const result = await client.query<Record<string, string>>(
+      'select (select count(*) from public.application_file t where row_to_json(t)::text like $1) as application_file, (select count(*) from public.application_draft t where row_to_json(t)::text like $1) as application_draft, (select count(*) from public.audit_event t where row_to_json(t)::text like $1) as audit_event, (select count(*) from public.audit_change t where row_to_json(t)::text like $1) as audit_change',
+      [`%${text}%`],
+    );
+    const row = result.rows[0] ?? {};
+    return Object.fromEntries(Object.entries(row).map(([table, n]) => [table, Number(n)]));
+  } finally {
+    await client.end();
+  }
 }

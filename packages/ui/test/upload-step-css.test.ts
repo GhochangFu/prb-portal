@@ -27,4 +27,17 @@ describe('the upload step rules of portal.css', () => {
     const chips = rulesWith(rules, '.rb-portal .rb-chips');
     expect(valueOf(chips, 'flex-wrap')).toBe('wrap');
   });
+
+  it('TC-R1-60-33 (CSS) the print boxes have the real size', () => {
+    const rules = parseRules(readText(PORTAL_CSS));
+    // 96 CSS px for each inch, 2.54 cm for each inch.
+    const px = (cm: number): string => ((cm / 2.54) * 96).toFixed(2);
+    expect([px(3.5), px(4.5), px(9.2), px(2.4)]).toEqual(['132.28', '170.08', '347.72', '90.71']);
+    const photo = rulesWith(rules, '.rb-portal .rb-crop-print-photo');
+    expect(valueOf(photo, 'width')).toContain(`${px(3.5)}px`);
+    expect(valueOf(photo, 'aspect-ratio')).toBe(`${px(3.5)} / ${px(4.5)}`);
+    const sign = rulesWith(rules, '.rb-portal .rb-crop-print-sign');
+    expect(valueOf(sign, 'width')).toContain(`${px(9.2)}px`);
+    expect(valueOf(sign, 'aspect-ratio')).toBe(`${px(9.2)} / ${px(2.4)}`);
+  });
 });
