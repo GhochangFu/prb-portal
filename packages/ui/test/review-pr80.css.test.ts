@@ -26,6 +26,8 @@ function valueFor(all: CssRule[], selector: string, property: string): string | 
 describe('fix 2: the date field on 1 line in the compact scope (review of #80)', () => {
   it('TC-R1-59-58 (unit) each box of a date field shrinks, never below a touch target', () => {
     const all = rules();
+    // A line break of a flex row comes before the shrink: the row does not wrap.
+    expect(valueFor(all, '.rb-portal .rb-compact .rb-dob', 'flex-wrap')).toBe('nowrap');
     // Day and month from 88 px, the year from 160 px (the widths of recipes.css), each can shrink.
     expect(valueFor(all, FIELD, 'flex')).toBe('0 1 var(--field-w-xs)');
     expect(valueFor(all, `${FIELD}:last-child`, 'flex-basis')).toBe('var(--field-w-sm)');

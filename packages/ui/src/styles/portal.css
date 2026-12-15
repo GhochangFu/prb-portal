@@ -1097,3 +1097,22 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
   min-height: var(--density-control-h);
   min-width: var(--density-control-h);
 }
+
+/* The date field in the compact scope (R1-59, review of #80, owner answer of 2026-12-15): the 3
+ * boxes stay on 1 line in a cell of the field grid. Each box starts from its width of recipes.css
+ * (day and month 88 px, year 160 px) and shrinks with the cell, never below a touch target. The
+ * date field outside the compact scope (the profile screen) does not change. */
+.rb-portal .rb-compact .rb-dob {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-compact .rb-dob > .rb-field {
+  flex: 0 1 var(--field-w-xs);
+  min-width: max(2.75rem, 44px);
+}
+.rb-portal .rb-compact .rb-dob > .rb-field:last-child {
+  flex-basis: var(--field-w-sm);
+}
+.rb-portal .rb-compact .rb-dob .rb-input {
+  max-width: none;
+}
