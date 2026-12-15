@@ -167,4 +167,25 @@ describe('the final submit at the same time', () => {
       expect(await driveEvents(w, DBW, 'application.file_refused')).toEqual([]);
     },
   );
+
+  it(
+    'TC-R1-16-33 (e) an upload link at the same time as the submit',
+    { timeout: 60_000 },
+    async () => {
+      const w = world();
+      setClock(w, T1);
+      const apps: [ApiApp, ApiApp] = [await w.c(), await w.c()];
+      const p1 = await draftD4(w, apps[0]);
+      const files = await fileRows(DBW, p1.id);
+      const links = (await driveEvents(w, DBW, 'application.file_link_issued')).length;
+      const [sent, linked] = await withSubmit(w, apps, p1, () =>
+        link(apps[1], p1.cookie, DBW, 'photo', F2),
+      );
+      expect(sent.status, sent.text).toBe(200);
+      // No link after the submit: no URL, no pending row, no audit row.
+      expectError(linked, 409, 'application_submitted');
+      expect(await fileRows(DBW, p1.id)).toStrictEqual(files);
+      expect(await driveEvents(w, DBW, 'application.file_link_issued')).toHaveLength(links);
+    },
+  );
 });
