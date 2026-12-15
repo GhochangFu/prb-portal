@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
+import { R1_16_KEYS } from './support/i18n-keys.js';
 
 type Messages = Record<string, string>;
 
@@ -14,6 +15,8 @@ function readMessages(lang: 'en' | 'bn'): Messages {
 
 /** The new keys of R1-59. */
 const NEW = ['apply.step.preview'];
+/** The keys that a later item adds (R1-16): the hash of the tree before R1-59 does not hold them. */
+const LATER = R1_16_KEYS;
 
 /** The keys that the item uses. */
 const USED = [
@@ -79,7 +82,9 @@ describe('the texts of the application form in layout A', () => {
       ['en', en],
       ['bn', bn],
     ] as const) {
-      const old = Object.entries(messages).filter(([key]) => !NEW.includes(key));
+      const old = Object.entries(messages).filter(
+        ([key]) => !NEW.includes(key) && !LATER.includes(key),
+      );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],
       );

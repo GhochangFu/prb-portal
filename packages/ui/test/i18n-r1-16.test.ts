@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
+import { CONSTABLE_2024, R1_16_KEYS, SI_2024 } from './support/i18n-keys.js';
 
 type Messages = Record<string, string>;
 
@@ -16,45 +17,8 @@ function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-const CONSTABLE_2024 = ['a', 'b', 'c', 'd', 'e'].map((id) => `declaration.constable2024.${id}`);
-const SI_2024 = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => `declaration.si2024.${id}`);
-
-/** The new keys of R1-16, in the order of the files. */
-const NEW = [
-  'preview.editGroup',
-  'preview.profileNote',
-  'preview.fileUploaded',
-  'preview.checklist.legend',
-  'preview.checklist.lead',
-  'preview.check.name',
-  'preview.check.field',
-  'preview.check.post',
-  'preview.check.photo',
-  'preview.check.signature',
-  'preview.declaration.title',
-  'preview.declaration.agree',
-  'preview.place',
-  'preview.lockNote',
-  'preview.submit',
-  'preview.error.checklist',
-  'preview.error.declaration',
-  'preview.error.place',
-  'preview.error.placeLong',
-  'preview.error.placeInvalid',
-  'submit.error.profile',
-  'submit.error.sections',
-  'submit.error.uploads',
-  'submit.error.notEligible',
-  'submit.error.failed',
-  'submit.locked',
-  'submitted.title',
-  'submitted.number',
-  'submitted.on',
-  'submitted.pay',
-  'submitted.payNote',
-  ...CONSTABLE_2024,
-  ...SI_2024,
-];
+/** The new keys of R1-16. */
+const NEW = R1_16_KEYS;
 
 /** The existing keys that the item uses with no change. */
 const USED = [
@@ -96,8 +60,14 @@ const MAIN_SHA256 = {
  * order of the item IDs). A new wording is a new set name.
  */
 const SET_SHA256 = {
-  constable2024: { en: 'pending', bn: 'pending' },
-  si2024: { en: 'pending', bn: 'pending' },
+  constable2024: {
+    en: '0f01785b000679db5bed4c9ca76cded31c82cd66f2c83b0bf7e6466260babc59',
+    bn: 'da2c8a690dbe57d9e0c6fc766932ac19ead468d8f10686cfe672a5eff164065d',
+  },
+  si2024: {
+    en: 'a243d61d432ffebe485245913b969ddb674c60636e0808d6c676475900789d83',
+    bn: '9e528292d81bc78835576cd4602dd9b7ddec1d6c0b4523e94b06fc1d338e30be',
+  },
 } as const;
 
 const en = readMessages('en');
