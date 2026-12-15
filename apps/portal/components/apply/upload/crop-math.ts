@@ -67,3 +67,38 @@ export function moveCrop(
     zoom,
   };
 }
+
+/** The turn of the source to the right, in degrees (R1-60, revamp §8.5). */
+export type Rotation = 0 | 90 | 180 | 270;
+
+/** The state of the crop dialog: the turn of the source and the crop of the turned source. */
+export interface CropView {
+  rotation: Rotation;
+  crop: CropState;
+}
+
+/** The size of the source after the rotation (90 and 270 change width and height). */
+export function rotatedSize(source: PixelSize, rotation: Rotation): PixelSize {
+  return rotation === 90 || rotation === 270
+    ? { widthPx: source.heightPx, heightPx: source.widthPx }
+    : { widthPx: source.widthPx, heightPx: source.heightPx };
+}
+
+/** Rotation 0 and initialCrop(source, target). */
+export function initialView(source: PixelSize, target: PixelSize): CropView {
+  return { rotation: 0, crop: initialCrop(source, target) };
+}
+
+/**
+ * by 90: to the right; by -90: to the left. The crop is initialCrop of the rotated size (P11):
+ * the zoom and the place are not kept, so 4 turns give exactly the start view.
+ */
+export function rotateView(
+  view: CropView,
+  by: 90 | -90,
+  source: PixelSize,
+  target: PixelSize,
+): CropView {
+  const rotation = ((view.rotation + by + 360) % 360) as Rotation;
+  return { rotation, crop: initialCrop(rotatedSize(source, rotation), target) };
+}

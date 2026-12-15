@@ -26,3 +26,9 @@ export { STATUSES, StatusBadge } from './StatusBadge.js';
 export type { Status } from './StatusBadge.js';
 export { VacancyCard } from './VacancyCard.js';
 export type { VacancyCardProps } from './VacancyCard.js';
+export {
+  SamplePhotoCorrect,
+  SamplePhotoMistakes,
+  SampleSignatureCorrect,
+  SampleSignatureWrong,
+} from './samples/index.js';

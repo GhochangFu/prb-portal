@@ -72,6 +72,37 @@ export class ApplicationDraftController {
     throw new NotFoundException();
   }
 
+  // The save of an upload declaration (R1-60 lead decision L2): 200 with the view.
+  @Put('declarations/:declarationId')
+  saveDeclaration(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Param('declarationId') declarationId: string,
+    @Body() body: unknown,
+  ): Promise<DraftView> {
+    return this.drafts.saveDeclaration(req, driveCode, declarationId, body);
+  }
+
+  @Get('declarations/:declarationId')
+  readDeclaration(): never {
+    throw new NotFoundException();
+  }
+
+  @Post('declarations/:declarationId')
+  postDeclaration(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('declarations/:declarationId')
+  patchDeclaration(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('declarations/:declarationId')
+  deleteDeclaration(): never {
+    throw new NotFoundException();
+  }
+
   // The other methods (R1-13 P9): NestJS runs no guard for a path with no route, so these
   // handlers let LoginGuard check the Origin and the session first. Then 404. No draft is ever
   // removed (owner decision: no withdraw).

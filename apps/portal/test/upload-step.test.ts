@@ -4,7 +4,12 @@
 // presses, the keyboard of the crop dialog, and the read-only files of a closed drive. jsdom has
 // no canvas, no createImageBitmap and no showModal: the tests give small fakes. The browser tests
 // (e2e/profile/drives/upload-*.spec.ts) use the real ones.
-import type { DraftFile, DraftView } from '@prb/application/form';
+import {
+  DECLARATION_TEXTS,
+  type DraftDocument,
+  type DraftFile,
+  type DraftView,
+} from '@prb/application/form';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,6 +73,32 @@ const DOCUMENT: DraftFile = {
   },
 };
 
+// The document as a row of the document table (R1-60, X9): needed for each applicant.
+const DOCUMENT_ROW: DraftDocument = {
+  slot: DOCUMENT.slot,
+  label: DOCUMENT.label,
+  needed: true,
+  requiredIf: null,
+  limits: DOCUMENT.limits,
+};
+// The 2 upload declarations at the current text version (R1-60, X9: "all saved").
+const BOTH = {
+  photo: {
+    textKey: DECLARATION_TEXTS.photo.textKey,
+    textVersion: DECLARATION_TEXTS.photo.textVersion,
+    lang: 'en' as const,
+    tickedAt: '2024-03-10T06:30:00.000Z',
+  },
+  signature: {
+    textKey: DECLARATION_TEXTS.signature.textKey,
+    textVersion: DECLARATION_TEXTS.signature.textVersion,
+    lang: 'en' as const,
+    tickedAt: '2024-03-10T06:30:00.000Z',
+  },
+};
+const OPEN_PHOTO = 'Open the photo rules and samples, then tick the declaration.';
+const OPEN_SIGNATURE = 'Open the signature rules and samples, then tick the declaration.';
+
 // The size of each JPEG of the fake canvas, by quality.
 let jpegSize: (quality: number) => number = () => 20000;
 let assign: ReturnType<typeof vi.fn>;
@@ -75,7 +106,7 @@ let createUrl: ReturnType<typeof vi.spyOn>;
 
 function withDocument(changes: Partial<DraftView> = {}): DraftView {
   const view = draftView(CODE, changes);
-  return { ...view, files: [...view.files, DOCUMENT], ...changes };
+  return { ...view, files: [...view.files, DOCUMENT], documents: [DOCUMENT_ROW], ...changes };
 }
 
 function checkedView(version: number, slots: readonly string[]): DraftView {
@@ -100,10 +131,22 @@ function box(container: HTMLElement, slot: string): HTMLElement {
   return found;
 }
 
+// The upload part of a slot: the FileUpload of a picture card, the row of a document (R1-60 P16).
 function upload(container: HTMLElement, slot: string): HTMLElement {
-  const found = box(container, slot).querySelector<HTMLElement>('.rb-upload');
-  if (found === null) throw new Error(`no upload ${slot}`);
+  const found =
+    box(container, slot).closest('tr') ?? box(container, slot).querySelector('.rb-upload');
+  if (!(found instanceof HTMLElement)) throw new Error(`no upload ${slot}`);
   return found;
+}
+
+// The state of the upload part: data-state of FileUpload; for a document row, from its content.
+function stateOf(container: HTMLElement, slot: string): string | null {
+  const part = upload(container, slot);
+  if (part.tagName !== 'TR') return part.getAttribute('data-state');
+  if (part.querySelector('progress') !== null) return 'uploading';
+  if (part.querySelector('.rb-error-msg') !== null) return 'error';
+  if (part.textContent.includes('Uploaded')) return 'done';
+  return 'empty';
 }
 
 function choose(container: HTMLElement, slot: string, file: File): void {
@@ -194,13 +237,16 @@ describe('the upload step', () => {
     if (form === null) throw new Error('no form');
     fireEvent.submit(form);
     const links = Array.from(view.container.querySelectorAll('.rb-errsum a'));
+    // R1-60 (X9): the title of the signature card, and the 2 declarations after their files.
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Add: Photograph', '#rb-upload-photo'],
-      ['Add: Signature', '#rb-upload-signature'],
+      [OPEN_PHOTO, '#rb-upload-photo-rules'],
+      ['Add: Full signature in longhand', '#rb-upload-signature'],
+      [OPEN_SIGNATURE, '#rb-upload-signature-rules'],
       ['Add: Madhyamik admit card', '#rb-upload-document.madhyamik_admit'],
     ]);
     // The link puts the focus on the chooser of the field.
-    fireEvent.click(links[1] as Element);
+    fireEvent.click(links[2] as Element);
     expect(document.activeElement).toBe(
       box(view.container, 'signature').querySelector('input[type="file"]'),
     );
@@ -209,7 +255,10 @@ describe('the upload step', () => {
     ).toBeTruthy();
     // Each file checked: the notice of P17, no error.
     cleanup();
-    const done = show(checkedView(4, ['photo', 'signature', DOCUMENT.slot]));
+    const done = show({
+      ...checkedView(4, ['photo', 'signature', DOCUMENT.slot]),
+      declarations: BOTH,
+    });
     const doneForm = done.container.querySelector('form');
     if (doneForm === null) throw new Error('no form');
     fireEvent.submit(doneForm);
@@ -217,7 +266,7 @@ describe('the upload step', () => {
     expect(done.container.querySelector('.rb-errsum')).toBeNull();
     for (const slot of ['photo', 'signature', DOCUMENT.slot]) {
       const field = upload(done.container, slot);
-      expect(field.getAttribute('data-state')).toBe('done');
+      expect(stateOf(done.container, slot)).toBe('done');
       expect(field.textContent).toContain('Replace');
       expect(field.textContent).not.toContain('Remove');
     }
@@ -244,7 +293,7 @@ describe('the upload step', () => {
     expect(upload(view.container, DOCUMENT.slot).textContent).toContain(
       'The Madhyamik admit card must be 100 KB to 300 KB. Your file is 99 KB.',
     );
-    expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('error');
+    expect(stateOf(view.container, DOCUMENT.slot)).toBe('error');
     // A source that is too small, and a picture that the browser cannot read.
     vi.stubGlobal(
       'createImageBitmap',
@@ -292,17 +341,16 @@ describe('the upload step', () => {
     expect(body?.sizeBytes).toBe(204800);
     expect(body?.sha256).toMatch(/^[A-Za-z0-9+/]{43}=$/);
     expect(confirmUpload).toHaveBeenCalledWith(CODE, LINK.uploadId, 4);
-    expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('error');
+    expect(stateOf(view.container, DOCUMENT.slot)).toBe('error');
     // "Try again" sends the file again with a new link; then the field is done.
     fireEvent.click(view.getByRole('button', { name: 'Try again: Madhyamik admit card' }));
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('done');
     });
     expect(requestUploadLink).toHaveBeenCalledTimes(2);
     expect(router.refresh).toHaveBeenCalledTimes(1);
-    expect(upload(view.container, DOCUMENT.slot).textContent).toContain(
-      'Madhyamik admit card, 200 KB',
-    );
+    // R1-60 P18: the row shows the name of the file that the browser gave.
+    expect(upload(view.container, DOCUMENT.slot).textContent).toContain('a.pdf, 200 KB');
   });
 
   it('TC-R1-15-63 (step) each failure of the link, the PUT and the confirm has its text', async () => {
@@ -438,13 +486,13 @@ describe('the upload step', () => {
     });
     answers[1]?.('ok');
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('done');
     });
     expect(requestUploadLink).toHaveBeenCalledTimes(2);
     expect(requestUploadLink.mock.calls[0]?.[1].contentType).toBe('image/jpeg');
     expect(requestUploadLink.mock.calls[0]?.[1].sizeBytes).toBe(20000);
     expect(confirmUpload.mock.calls.map((call) => call[2])).toEqual([4, 5]);
-    expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+    expect(stateOf(view.container, 'photo')).toBe('done');
     expect(view.container.querySelector('img.rb-file-preview')?.getAttribute('src')).toBe(
       'blob:test',
     );
@@ -462,7 +510,7 @@ describe('the upload step', () => {
     fireEvent.click(view.getByRole('button', { name: 'Use this signature' }));
     await waitFor(() => {
       expect(upload(view.container, 'signature').textContent).toContain(
-        'The Signature must be 10 KB to 30 KB. Your file is 8.8 KB.',
+        'The Full signature in longhand must be 10 KB to 30 KB. Your file is 8.8 KB.',
       );
     });
     expect(requestUploadLink).not.toHaveBeenCalled();
@@ -485,7 +533,7 @@ describe('the upload step', () => {
     await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
     fireEvent.click(view.getByRole('button', { name: 'Use this photo' }));
     await waitFor(() => {
-      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('uploading');
+      expect(stateOf(view.container, 'photo')).toBe('uploading');
     });
     expect(box(view.container, 'photo').querySelector('input[type="file"]')).toBeNull();
     expect(requestUploadLink).toHaveBeenCalledTimes(1);
@@ -497,7 +545,7 @@ describe('the upload step', () => {
     });
     answers[1]?.('ok');
     await waitFor(() => {
-      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, 'photo')).toBe('done');
     });
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(requestUploadLink.mock.calls.map((call) => call[1].slot)).toEqual([
@@ -513,11 +561,11 @@ describe('the upload step', () => {
     fireEvent.submit(form);
     for (const [slot, title] of [
       ['photo', 'Photograph'],
-      ['signature', 'Signature'],
+      ['signature', 'Full signature in longhand'],
       [DOCUMENT.slot, 'Madhyamik admit card'],
     ] as const) {
       const field = upload(view.container, slot);
-      expect(field.getAttribute('data-state')).toBe('error');
+      expect(stateOf(view.container, slot)).toBe('error');
       const message = field.querySelector('.rb-error-msg');
       expect(message?.textContent).toBe(`Add: ${title}`);
       const input = chooserOf(view.container, slot);
@@ -530,7 +578,7 @@ describe('the upload step', () => {
     chooser.focus();
     choose(view.container, DOCUMENT.slot, pdf(204800));
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('done');
     });
     expect(upload(view.container, DOCUMENT.slot).querySelector('.rb-error-msg')).toBeNull();
     expect(chooserOf(view.container, DOCUMENT.slot).hasAttribute('aria-invalid')).toBe(false);
@@ -540,13 +588,19 @@ describe('the upload step', () => {
     });
     expect(
       Array.from(view.container.querySelectorAll('.rb-errsum a')).map((a) => a.textContent),
-    ).toEqual(['Add: Photograph', 'Add: Signature', 'Add: Madhyamik admit card']);
-    expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('error');
+    ).toEqual([
+      'Add: Photograph',
+      OPEN_PHOTO,
+      'Add: Full signature in longhand',
+      OPEN_SIGNATURE,
+      'Add: Madhyamik admit card',
+    ]);
+    expect(stateOf(view.container, 'photo')).toBe('error');
     // The next "Save and continue" shows the files that are still missing.
     fireEvent.submit(form);
     expect(
       Array.from(view.container.querySelectorAll('.rb-errsum a')).map((a) => a.textContent),
-    ).toEqual(['Add: Photograph', 'Add: Signature']);
+    ).toEqual(['Add: Photograph', OPEN_PHOTO, 'Add: Full signature in longhand', OPEN_SIGNATURE]);
   });
 
   it('TC-R1-15-65 (step) gate D2: the focus stays in the field during a document upload and comes back to the chooser', async () => {
@@ -562,7 +616,7 @@ describe('the upload step', () => {
     chooserOf(view.container, DOCUMENT.slot).focus();
     choose(view.container, DOCUMENT.slot, pdf(204800));
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('uploading');
     });
     // No chooser while the file goes up: the field box has the focus, not the body.
     await waitFor(() => {
@@ -573,7 +627,7 @@ describe('the upload step', () => {
     });
     finish('ok');
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('done');
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
@@ -598,7 +652,7 @@ describe('the upload step', () => {
     retry.focus();
     fireEvent.click(retry);
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('uploading');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('uploading');
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(field);
@@ -609,7 +663,7 @@ describe('the upload step', () => {
     });
     finish('ok');
     await waitFor(() => {
-      expect(upload(view.container, DOCUMENT.slot).getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, DOCUMENT.slot)).toBe('done');
     });
     await waitFor(() => {
       expect(document.activeElement).toBe(chooserOf(view.container, DOCUMENT.slot));
@@ -660,7 +714,7 @@ describe('the upload step', () => {
     await waitFor(() => view.getByRole('button', { name: 'Use this photo' }));
     fireEvent.click(view.getByRole('button', { name: 'Use this photo' }));
     await waitFor(() => {
-      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, 'photo')).toBe('done');
     });
     expect(preview()?.getAttribute('src')).toBe('blob:test');
     // A refused file: the crop preview goes (the draft of this test has no checked photo).
@@ -723,7 +777,7 @@ describe('the upload step', () => {
     expect(view.container.querySelector('dialog')).toBeNull();
     blobs[0]?.();
     await waitFor(() => {
-      expect(upload(view.container, 'photo').getAttribute('data-state')).toBe('done');
+      expect(stateOf(view.container, 'photo')).toBe('done');
     });
     expect(status()).toBeNull();
     expect(requestUploadLink).toHaveBeenCalledTimes(1);
@@ -771,7 +825,11 @@ describe('the crop dialog', () => {
     expect(canvas.getAttribute('aria-label')).toBe('Crop area');
     const keys = document.getElementById(canvas.getAttribute('aria-describedby') ?? '');
     expect(keys?.textContent).toBe(
-      'Use the arrow keys to move the picture, + and - to zoom, and Enter to use it.',
+      'Use the arrow keys to move the picture, + and - to zoom, [ and ] to rotate, 0 to reset, and Enter to use it.',
+    );
+    const help = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
+    expect(help?.textContent).toBe(
+      'Move and zoom the picture until your face fits inside the oval and the frame.',
     );
     expect(view.container.querySelector('[style]')).toBeNull();
     fireEvent.keyDown(dialog, { key: '+' });
@@ -785,6 +843,9 @@ describe('the crop dialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.keyDown(canvas, { key: 'Enter' });
     expect(onConfirm).toHaveBeenCalledTimes(1);
+    // The 2nd argument is the picture of the crop: the source (no rotation).
+    expect(onConfirm.mock.calls[0]).toHaveLength(2);
+    expect(onConfirm.mock.calls[0]?.[1]).toEqual({ width: 1000, height: 1000 });
     const crop = onConfirm.mock.calls[0]?.[0] as { x: number; y: number; zoom: number };
     expect(crop.zoom).toBeCloseTo(1.25, 9);
     // The area of zoom 1.25 is 623.7 × 800 px in the middle; left by 1 %, up by 10 %.
@@ -805,6 +866,11 @@ describe('the crop dialog', () => {
     cleanup();
     const second = dialogWith(vi.fn(), vi.fn(), 'signature');
     expect(second.view.getByRole('dialog', { name: 'Crop the signature' })).toBe(second.dialog);
+    expect(
+      document.getElementById(second.dialog.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe(
+      'Move and zoom the picture until your whole signature fills the frame. Do not cut the tails or tops of letters.',
+    );
     expect(second.view.getByRole('button', { name: 'Use this signature' })).toBeTruthy();
     second.canvas.getBoundingClientRect = () =>
       ({ width: 276, height: 354, top: 0, left: 0, right: 276, bottom: 354 }) as DOMRect;
@@ -854,19 +920,32 @@ describe('the files of the page', () => {
       }),
     );
     const files = page.container.querySelector('.rb-files');
-    expect(files?.textContent).toContain('Madhyamik admit card');
-    expect(files?.textContent).toContain('20 KB');
+    // R1-60 (X9): a document is a row of the document table, with "Download".
+    const table = page.container.querySelector('table.rb-doctable');
+    expect(table?.textContent).toContain('Madhyamik admit card');
+    expect(table?.textContent).toContain('20 KB');
     await waitFor(() => {
-      expect(page.container.querySelectorAll('.rb-files img')).toHaveLength(2);
+      expect(files?.querySelectorAll('img')).toHaveLength(2);
     });
     expect(page.container.querySelector('input')).toBeNull();
-    expect(page.container.querySelector('main button, form')).toBeNull();
+    expect(page.container.querySelector('form')).toBeNull();
+    // The only buttons: "See the rules and samples" (R1-60) and "Download" (W10).
+    expect(
+      [...page.container.querySelectorAll('button')]
+        .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
+        // The button of the stepper on a phone (R1-59).
+        .filter((text) => text !== 'All steps'),
+    ).toEqual([
+      'See the rules and samples',
+      'See the rules and samples',
+      'Download Madhyamik admit card',
+    ]);
     expect(page.container.querySelector('[aria-current="step"] .rb-hstep-name')?.textContent).toBe(
       'Photo, signature and documents',
     );
     cleanup();
-    // No checked file: no part.
-    const none = render(createElement(ReadOnlyFiles, { lang: 'en', view: withDocument() }));
+    // No checked file, no declaration and no document: no part.
+    const none = render(createElement(ReadOnlyFiles, { lang: 'en', view: draftView(CODE) }));
     expect(none.container.innerHTML).toBe('');
   });
 
@@ -886,7 +965,19 @@ describe('the files of the page', () => {
     expect(none.state).toBe('In progress');
     expect(none.form).not.toBeNull();
     expect(shown(checkedView(2, ['photo'])).state).toBe('In progress');
-    expect(shown(checkedView(2, ['photo', 'signature', DOCUMENT.slot])).state).toBe('Completed');
+    // R1-60 P19 (X8): all files checked and no declaration is still in progress.
+    const files = checkedView(2, ['photo', 'signature', DOCUMENT.slot]);
+    expect(shown(files).state).toBe('In progress');
+    const tick = (id: 'photo' | 'signature') => ({
+      textKey: `upload.declaration.${id}`,
+      textVersion: 1,
+      lang: 'en' as const,
+      tickedAt: '2024-03-10T06:30:00.000Z',
+    });
+    expect(
+      shown({ ...files, declarations: { photo: tick('photo'), signature: tick('signature') } })
+        .state,
+    ).toBe('Completed');
   });
 
   it('TC-R1-15-59 (spec) the rules of a slot in each language', () => {

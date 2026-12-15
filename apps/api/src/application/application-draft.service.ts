@@ -24,7 +24,8 @@
 // view has the checked files of the account (readCheckedFiles).
 //
 // The log lines (planner decision P15): application_draft_started, application_draft_saved (result
-// changed or unchanged), application_draft_conflict, drive_config_unreadable (a
+// changed or unchanged), application_declaration_saved (R1-60: result changed or unchanged; the
+// declaration ID, never a value of the body), application_draft_conflict, drive_config_unreadable (a
 // version that is not readable: 404), drive_rule_text_missing, application_draft_unavailable (the
 // drive database does not answer: 503 drive_unavailable), application_draft_failed (another error
 // that is not an HttpException: 500). No line has a value of the form, of the profile or of the
@@ -40,12 +41,18 @@ import type { CandidateAccount } from '@prb/accounts';
 import {
   buildDraftView,
   checkSection,
+  declarationChangeOf,
+  isDeclarationId,
+  parseDeclarationBody,
   parseSaveBody,
+  storedDeclarationsOf,
   profileFormValues,
   type DraftView,
   type ProfileFormValues,
   type SectionCheck,
   auditValuesOf,
+  type DeclarationChange,
+  type DeclarationId,
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN, type DriveFacts } from '@prb/drives';
@@ -74,10 +81,17 @@ import {
   DriveUnavailableError,
   type DriveDb,
 } from './drive-connections.provider.js';
+import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import { readCurrentDrive, readDriveVersion, type CurrentDrive } from './drive-reader.js';
-import { insertDraft, readDraft, updateDraft, type DraftRow } from './draft.store.js';
+import {
+  insertDraft,
+  readDraft,
+  setDraftDeclarations,
+  updateDraft,
+  type DraftRow,
+} from './draft.store.js';
 import { readCheckedFiles } from './file.store.js';
-import { DRIVE_CONNECTIONS } from './tokens.js';
+import { DECLARATION_TEXT_VERSIONS, DRIVE_CONNECTIONS } from './tokens.js';
 
 const OBJECT_TYPE = 'application_draft';
 
@@ -92,7 +106,10 @@ export interface Drive {
 }
 
 // The row of a draft that the view needs.
-export type ViewRow = Pick<DraftRow, 'version' | 'fieldValues' | 'savedSections' | 'updatedAt'>;
+export type ViewRow = Pick<
+  DraftRow,
+  'version' | 'fieldValues' | 'savedSections' | 'updatedAt' | 'declarations'
+>;
 
 // The draft of the account of a request (planner decision P7).
 export interface DraftContext {
@@ -195,6 +212,7 @@ export class ApplicationDraftService {
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(DRIVE_CONNECTIONS) private readonly drives: DriveConnectionsHolder,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(DECLARATION_TEXT_VERSIONS) private readonly texts: DeclarationTextsHolder,
   ) {}
 
   /** POST: created true gives 201, false (the draft exists) gives 200. */
@@ -219,7 +237,7 @@ export class ApplicationDraftService {
         const known = profileFactsOf(input);
         const own = await this.draftDrive(req, drive, existing.configVersion);
         const window = windowOf(own.facts, now);
-        const view = await this.viewOf(req, db, account.id, own, window, existing, known);
+        const view = await this.viewOf(req, db, account, own, window, existing, known);
         return { created: false, view };
       }
       const facts = newDraftFactsOf(input);
@@ -262,10 +280,16 @@ export class ApplicationDraftService {
         },
         'application draft started',
       );
-      const row: ViewRow = { version: 1, fieldValues: values, savedSections: [], updatedAt: now };
+      const row: ViewRow = {
+        version: 1,
+        fieldValues: values,
+        savedSections: [],
+        updatedAt: now,
+        declarations: {},
+      };
       return {
         created: true,
-        view: await this.viewOf(req, db, account.id, drive, 'open', row, facts),
+        view: await this.viewOf(req, db, account, drive, 'open', row, facts),
       };
     });
   }
@@ -306,7 +330,7 @@ export class ApplicationDraftService {
     row: ViewRow = context.row,
   ): Promise<DraftView> {
     const { db, account, drive, window, facts } = context;
-    return this.viewOf(req, db, account.id, drive, window, row, facts);
+    return this.viewOf(req, db, account, drive, window, row, facts);
   }
 
   /**
@@ -403,6 +427,112 @@ export class ApplicationDraftService {
         fieldValues: check.stored,
         savedSections,
         updatedAt: now,
+        declarations: row.declarations,
+      };
+      return this.viewOfContext(req, context, saved);
+    });
+  }
+
+  /**
+   * PUT of an upload declaration (R1-60 lead decision L2). The order of the checks: the body
+   * (400), the drive (404), the draft (404), the 4 profile values (409; contextOf), the ID (404
+   * declaration_not_found; the ID is compared with the constant list and is never in SQL text),
+   * the window (409 drive_not_open), the text version (409 declaration_outdated), the same state
+   * (200, no write; planner decision P8), the version (409 draft_changed), the update with the
+   * audit event in 1 transaction.
+   */
+  saveDeclaration(
+    req: Request,
+    driveCode: string,
+    declarationId: string,
+    body: unknown,
+  ): Promise<DraftView> {
+    const parsed = parseDeclarationBody(body);
+    if (parsed === null) throw new BadRequestException();
+    return this.guarded(req, driveCode, async () => {
+      const requestId = requestIdOf(req);
+      const context = await this.contextOf(req, driveCode);
+      const { account, db, row } = context;
+      if (!isDeclarationId(declarationId)) {
+        throw new CodedHttpException(404, 'declaration_not_found');
+      }
+      const id: DeclarationId = declarationId;
+      if (context.window !== 'open') {
+        throw new CodedHttpException(409, 'drive_not_open');
+      }
+      const text = this.texts.get()[id];
+      if (parsed.textVersion !== text.textVersion) {
+        throw new CodedHttpException(409, 'declaration_outdated');
+      }
+      // The line has no value of the body and no text of the declaration (TC-R1-60-53).
+      const log = (event: string, fields: object = {}): void => {
+        this.logger.info(
+          { event, accountId: account.id, driveCode, declaration: id, ...fields, requestId },
+          event.replaceAll('_', ' '),
+        );
+      };
+      const changeOf = (stored: DraftRow): DeclarationChange =>
+        declarationChangeOf(
+          storedDeclarationsOf(stored.declarations),
+          id,
+          parsed,
+          text,
+          context.now,
+        );
+      const change = changeOf(row);
+      if (change.kind === 'unchanged') {
+        log('application_declaration_saved', { result: 'unchanged' });
+        return this.viewOfContext(req, context);
+      }
+      if (parsed.version !== row.version) {
+        log('application_draft_conflict');
+        throw draftChanged();
+      }
+      // P7: no oldValue key when nothing was stored.
+      const audit = auditContextOf(req, {
+        action: change.action,
+        objectType: OBJECT_TYPE,
+        objectId: account.id,
+        ...(change.oldValue === null ? {} : { oldValue: change.oldValue }),
+        newValue: change.newValue,
+      });
+      // undefined: another request came first (the update changed no row).
+      const version = await withAudit(
+        db,
+        audit,
+        async (trx) => {
+          const updated = await setDraftDeclarations(trx, {
+            candidateId: account.id,
+            expectedVersion: row.version,
+            declarations: change.next,
+            now: context.now,
+          });
+          if (updated === undefined) throw new VersionMoved();
+          return updated;
+        },
+        { isolationLevel: 'read committed' },
+      ).catch((error: unknown) => {
+        if (error instanceof VersionMoved) return undefined;
+        throw error;
+      });
+      if (version === undefined) {
+        // The same state on the moved draft gives its view, else 409.
+        const moved = await readDraft(db, account.id);
+        if (moved === undefined) throw new Error('the draft is not stored');
+        if (changeOf(moved).kind === 'unchanged') {
+          log('application_declaration_saved', { result: 'unchanged' });
+          return this.viewOfContext(req, context, moved);
+        }
+        log('application_draft_conflict');
+        throw draftChanged();
+      }
+      log('application_declaration_saved', { result: 'changed' });
+      const saved: ViewRow = {
+        version,
+        fieldValues: row.fieldValues,
+        savedSections: row.savedSections,
+        updatedAt: context.now,
+        declarations: { ...change.next },
       };
       return this.viewOfContext(req, context, saved);
     });
@@ -420,7 +550,7 @@ export class ApplicationDraftService {
     if (row === undefined) throw new Error('the draft is not stored');
     const own = await this.draftDrive(req, drive, row.configVersion);
     const window = windowOf(own.facts, this.runtime.now());
-    return this.viewOf(req, db, account.id, own, window, row, facts);
+    return this.viewOf(req, db, account, own, window, row, facts);
   }
 
   // The drive at the version of a draft: its form and rules. The current drive when the versions
@@ -472,17 +602,18 @@ export class ApplicationDraftService {
     }
   }
 
-  // The view of a row of the draft, with the checked files of the account (R1-15).
+  // The view of a row of the draft, with the checked files of the account (R1-15) and its name
+  // (R1-60 planner decision P5).
   private async viewOf(
     req: Request,
     db: DriveDb,
-    candidateId: string,
+    account: { id: string; name: string },
     drive: Drive,
     window: 'open' | 'upcoming' | 'closed',
     row: ViewRow,
     facts: ProfileFacts,
   ): Promise<DraftView> {
-    const files = (await readCheckedFiles(db, candidateId)).flatMap((file) =>
+    const files = (await readCheckedFiles(db, account.id)).flatMap((file) =>
       file.checkedAt === null
         ? []
         : [
@@ -502,6 +633,7 @@ export class ApplicationDraftService {
       profile: profileFormValues(facts, drive.rules),
       birthDate: facts.dateOfBirth,
       files,
+      applicantName: account.name,
       onTextError: (ruleId) => {
         this.logger.warn(
           {

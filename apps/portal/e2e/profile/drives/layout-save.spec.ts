@@ -127,8 +127,10 @@ test.describe('the save of a step in layout A', () => {
     await main(page).locator('[id="graduation_year"]').fill(String(EDUCATION.graduation_year));
     await main(page).getByRole('button', { name: SAVE }).click();
     await expect(h2(page, 'Photo, signature and documents')).toBeFocused();
-    // The live region of the page reads the saved text after the save of the last step.
-    await expect(page.locator('#rb-apply-live')).toHaveText(SAVED);
+    // R1-60 (P21): the upload step has a step card; the saved text is in its head, and the live
+    // region of the page stays empty.
+    await expect(stepCard(page).locator('.rb-stepcard-saved')).toHaveText(SAVED);
+    await expect(page.locator('#rb-apply-live')).toHaveText('');
     expect(await page.content()).not.toContain('You saved each step');
     await expect(main(page).locator('.rb-notice-success')).toHaveCount(0);
 

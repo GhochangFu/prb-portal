@@ -150,6 +150,8 @@ export interface ApplicationDraftTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date, never>;
   updated_at: ColumnType<Date, Date, Date>;
+  // R1-60 (lead decision L1, drive file 0010): the stored upload declarations.
+  declarations: ColumnType<Record<string, unknown>, string | undefined, string>; // JSON text in, object out
 }
 
 // R1-15 (lead decision L3, drive file 0008): 1 row for each upload link of a candidate.

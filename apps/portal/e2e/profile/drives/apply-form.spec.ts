@@ -187,7 +187,9 @@ test.describe('the form of a section', () => {
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
     await expect(steps(page).locator('.rb-hstep-state').nth(2)).toHaveText('Completed');
     await expect(heading(page, 'Photo, signature and documents')).toBeFocused();
-    await expect(region).toHaveText(SAVED);
+    // R1-60 (P21): the upload step has a step card too; the saved text is in its head.
+    await expect(region).toHaveText('');
+    await expect(main(page).locator('.rb-stepcard-saved')).toHaveText(SAVED);
     await expect(region).toHaveAttribute('data-test-mark', 'kept');
     const [row] = await apply.draftRows(DBW);
     expect(row?.version).toBe(4);

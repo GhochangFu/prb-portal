@@ -1,7 +1,7 @@
 // The texts of the upload error codes (R1-15). The API and the browser checks give the codes; the
 // portal makes the texts from upload.error.* of @prb/ui in the language of the page.
 import type { SlotLimits } from '@prb/application/form';
-import { t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
+import { formatNumber, t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
 
 /** Codes that have 1 text with no parameter. */
 const PLAIN_KEYS: Readonly<Record<string, MessageKey>> = {
@@ -31,6 +31,16 @@ const WRONG_TYPE_KEYS: Readonly<Record<string, MessageKey>> = {
 /** The text with Bengali digits on a Bengali page. */
 export function digits(text: string, lang: Lang): string {
   return lang === 'bn' ? toBengaliDigits(text) : text;
+}
+
+/**
+ * The size of a chosen or stored file with the unit of the chips (R1-60, lead review): KB below
+ * 1 MB, then MB with 1 decimal; `কেবি` and `এমবি` on a Bengali page.
+ */
+export function fileSizeText(bytes: number, lang: Lang): string {
+  const kb = Math.round(bytes / 1024);
+  if (kb < 1024) return t(lang, 'upload.size.kb', { size: formatNumber(kb, lang) });
+  return t(lang, 'upload.size.mb', { size: digits((bytes / (1024 * 1024)).toFixed(1), lang) });
 }
 
 /** KB (1 KB is 1024 bytes) with 1 decimal when the value is not whole. */

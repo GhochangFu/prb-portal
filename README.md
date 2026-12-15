@@ -3164,6 +3164,12 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     window when the tables are large. The admin group opens 4 more connections to the central
     database, and 2 to each ready drive database that a user reads (the read pools of the audit
     view). R1-28 adds no setting.
+20. **The deployment of R1-60.** The drive migration `0010_draft_declarations` adds 1 column with
+    a constant default (no table rewrite) and 2 checks (1 scan of `application_draft`). Run
+    `pnpm --filter @prb/db migrate` (outside an application window, point 1). Then **deploy the
+    API before the portal**: the portal needs the 3 new parts of the draft view (the declarations,
+    the applicant name and the documents), and the portal schema has no default for them, so a new
+    portal on an old API cannot show the upload step.
 
 ## Source control
 

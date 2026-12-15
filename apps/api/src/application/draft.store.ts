@@ -1,6 +1,7 @@
 // The store of the application draft (R1-14 lead decision L1): the only file with SQL for the
 // table application_draft of a drive database. Each query is a Kysely builder call with
 // parameters. prb_app can read, add and change a row; it cannot remove one.
+import type { DraftDeclarations } from '@prb/application';
 import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
 
 export interface DraftRow {
@@ -12,6 +13,8 @@ export interface DraftRow {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** The stored upload declarations (R1-60, drive file 0010). */
+  declarations: Record<string, unknown>;
 }
 
 export async function readDraft(
@@ -29,6 +32,7 @@ export async function readDraft(
       'version',
       'created_at',
       'updated_at',
+      'declarations',
     ])
     .where('candidate_id', '=', candidateId)
     .executeTakeFirst();
@@ -42,6 +46,7 @@ export async function readDraft(
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    declarations: row.declarations,
   };
 }
 
@@ -113,6 +118,32 @@ export async function bumpDraftVersion(
   const row = await trx
     .updateTable('application_draft')
     .set((eb) => ({ version: eb('version', '+', 1), updated_at: change.now }))
+    .where('candidate_id', '=', change.candidateId)
+    .where('version', '=', change.expectedVersion)
+    .returning('version')
+    .executeTakeFirst();
+  return row?.version;
+}
+
+/** update ... set declarations, version + 1, updated_at where candidate_id = ? and version = ?
+ * (the PUT of an upload declaration, R1-60). The new version, or undefined when the stored
+ * version is not expectedVersion. */
+export async function setDraftDeclarations(
+  trx: DriveTrx,
+  change: {
+    candidateId: string;
+    expectedVersion: number;
+    declarations: DraftDeclarations;
+    now: Date;
+  },
+): Promise<number | undefined> {
+  const row = await trx
+    .updateTable('application_draft')
+    .set((eb) => ({
+      declarations: JSON.stringify(change.declarations),
+      version: eb('version', '+', 1),
+      updated_at: change.now,
+    }))
     .where('candidate_id', '=', change.candidateId)
     .where('version', '=', change.expectedVersion)
     .returning('version')

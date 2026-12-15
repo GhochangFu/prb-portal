@@ -4,6 +4,7 @@ import { formFixtures } from './form.js';
 import { frameFixtures } from './frame.js';
 import { layoutFixtures } from './layout.js';
 import { primitiveFixtures } from './primitives.js';
+import { sampleFixtures } from './samples.js';
 import { shellFixtures } from './shell.js';
 import type { FixtureEntry, FixtureMap } from './types.js';
 
@@ -22,7 +23,10 @@ export function mergeFixtures(...maps: readonly FixtureMap[]): FixtureMap {
   return merged;
 }
 
-/** The fixtures of the gallery: one entry for each fixture name (38 names; the 7th map holds the layout-A fixtures of R1-58). */
+/**
+ * The fixtures of the gallery: one entry for each fixture name (49 names; the 7th map holds the
+ * layout-A fixtures of R1-58, the 8th the samples of R1-60).
+ */
 export const fixtures: FixtureMap = mergeFixtures(
   primitiveFixtures,
   shellFixtures,
@@ -31,4 +35,5 @@ export const fixtures: FixtureMap = mergeFixtures(
   contentFixtures,
   consoleFixtures,
   layoutFixtures,
+  sampleFixtures,
 );

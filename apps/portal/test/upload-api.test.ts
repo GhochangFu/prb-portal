@@ -1,6 +1,11 @@
 // The 3 upload calls of the browser to the candidate group C, and the PUT to the storage.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmUpload, loadFileLink, requestUploadLink } from '../lib/candidate-api.client.js';
+import {
+  confirmUpload,
+  loadFileLink,
+  requestUploadLink,
+  saveDeclaration,
+} from '../lib/candidate-api.client.js';
 import { putFile } from '../components/apply/upload/put.js';
 import { draftView } from './apply-fixtures.js';
 
@@ -129,6 +134,76 @@ describe('confirmUpload', () => {
     expect(await confirmUpload(CODE, 'u1', 1)).toStrictEqual({ status: 'network' });
     fetchMock.mockResolvedValueOnce(new Response('not json', { status: 200 }));
     expect(await confirmUpload(CODE, 'u1', 1)).toStrictEqual({ status: 'failed' });
+  });
+});
+
+describe('saveDeclaration', () => {
+  const PATH = `/candidate/v1/drives/${CODE}/application/declarations/photo`;
+  const DECLARATION = {
+    version: 6,
+    textVersion: 1,
+    lang: 'en' as 'en' | 'bn',
+    ticked: true,
+  };
+
+  it('TC-R1-60-22 (api) saveDeclaration sends 1 PUT and reads each answer', async () => {
+    const view = draftView(CODE, { version: 7 });
+    fetchMock.mockResolvedValueOnce(answer(200, view));
+    expect(await saveDeclaration(CODE, 'photo', DECLARATION)).toStrictEqual({
+      status: 'ok',
+      view,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(PATH, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: '{"version":6,"textVersion":1,"lang":"en","ticked":true}',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    // Exactly the 4 keys, also when the caller gives more.
+    fetchMock.mockResolvedValueOnce(answer(200, view));
+    const more = { ...DECLARATION, ticked: false, lang: 'bn' as const, extra: 1 };
+    await saveDeclaration(CODE, 'signature', more);
+    const [url, init] = fetchMock.mock.calls[1] ?? [];
+    expect(url).toBe(`/candidate/v1/drives/${CODE}/application/declarations/signature`);
+    expect(JSON.parse(init?.body as string)).toStrictEqual({
+      version: 6,
+      textVersion: 1,
+      lang: 'bn',
+      ticked: false,
+    });
+
+    const call = async (status: number, body: unknown) => {
+      fetchMock.mockResolvedValueOnce(answer(status, body));
+      return saveDeclaration(CODE, 'photo', DECLARATION);
+    };
+    expect(await call(200, {})).toStrictEqual({ status: 'failed' });
+    for (const code of ['draft_changed', 'declaration_outdated', 'drive_not_open']) {
+      expect(await call(409, { error: code, requestId: 'r' })).toStrictEqual({
+        status: 'refused',
+        code,
+      });
+    }
+    expect(await call(409, { error: 'other' })).toStrictEqual({ status: 'failed' });
+    // 409 profile_incomplete (lead review): the missing sections, as the save of a section.
+    expect(
+      await call(409, {
+        error: 'profile_incomplete',
+        missingSections: ['address'],
+        requestId: 'r',
+      }),
+    ).toStrictEqual({ status: 'profile_incomplete', missingSections: ['address'] });
+    expect(await call(401, { error: 'unauthorized' })).toStrictEqual({ status: 'unauthorized' });
+    expect(await call(503, { error: 'drive_unavailable' })).toStrictEqual({ status: 'failed' });
+    expect(await call(500, { error: 'internal_error' })).toStrictEqual({ status: 'failed' });
+    expect(await call(404, { error: 'declaration_not_found' })).toStrictEqual({
+      status: 'failed',
+    });
+    fetchMock.mockRejectedValueOnce(new TypeError('network'));
+    expect(await saveDeclaration(CODE, 'photo', DECLARATION)).toStrictEqual({ status: 'failed' });
+    fetchMock.mockResolvedValueOnce(new Response('not json', { status: 200 }));
+    expect(await saveDeclaration(CODE, 'photo', DECLARATION)).toStrictEqual({ status: 'failed' });
   });
 });
 

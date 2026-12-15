@@ -13,14 +13,17 @@ import type { ProfileFormValues } from '../src/types.js';
 import { buildDraftView, sectionStates } from '../src/view.js';
 import type { DraftView } from '../src/view.js';
 import { parseDraftView } from '../src/view-schema.js';
+import { documentRowsOf } from '../src/uploads.js';
 import {
   DRIVE_CODES,
   EDU_W,
+  docsDrive,
   editedDrive,
   obcSplitDrive,
   profileOf,
   repoDrive,
   rulesOf,
+  SVC_N,
   svcH,
 } from './support/drives.js';
 
@@ -63,6 +66,9 @@ const VIEW_KEYS = [
   'fee',
   'uploads',
   'files',
+  'declarations',
+  'documents',
+  'applicantName',
 ];
 
 interface ViewInput {
@@ -75,6 +81,8 @@ interface ViewInput {
   window?: 'open' | 'upcoming' | 'closed';
   onTextError?: (ruleId: string) => void;
   files?: { slot: string; sizeBytes: number; contentType: string; checkedAt: Date }[];
+  declarations?: unknown;
+  applicantName?: string;
 }
 
 function view(input: ViewInput = {}): DraftView {
@@ -89,10 +97,12 @@ function view(input: ViewInput = {}): DraftView {
       fieldValues: input.fieldValues ?? profile.values,
       savedSections: input.savedSections ?? [],
       updatedAt: UPDATED,
+      declarations: input.declarations ?? {},
     },
     profile,
     birthDate: input.birthDate ?? '1995-06-15',
     files: input.files ?? [],
+    applicantName: input.applicantName ?? 'ANANYA MONDAL',
     ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
   });
 }
@@ -123,10 +133,12 @@ describe('buildDraftView', () => {
       expect(draft.form).toEqual(drive.rules.form);
       expect(draft.form).not.toBe(drive.rules.form);
       expect(Object.isFrozen(draft.form)).toBe(false);
-      // `uploads` and `files` have the limits of the slots (the keys `documents`, `limits`).
+      // `uploads`, `files` and `documents` have the limits of the slots (the keys `documents`,
+      // `limits`) and the conditions of the documents (R1-60 P6).
       const rest: Partial<DraftView> = { ...draft };
       delete rest.uploads;
       delete rest.files;
+      delete rest.documents;
       const keys = keysOf(JSON.parse(JSON.stringify(rest)));
       for (const key of FORBIDDEN_KEYS) {
         expect(keys.has(key), `${code}: ${key}`).toBe(false);
@@ -291,6 +303,82 @@ describe('buildDraftView', () => {
   });
 });
 
+describe('the parts of R1-60', () => {
+  const DOCS_DRIVE = docsDrive();
+  const STORED = {
+    textKey: 'upload.declaration.photo',
+    textVersion: 1,
+    lang: 'bn',
+    tickedAt: '2024-03-10T06:30:00.000Z',
+  } as const;
+  const VALUES = { ...profileOf().values, ...SVC_N };
+
+  it('TC-R1-60-51 (pure) the view has declarations, documents and applicantName', () => {
+    const before = view({ drive: DOCS_DRIVE, version: 2, fieldValues: VALUES });
+    const draft = view({
+      drive: DOCS_DRIVE,
+      version: 2,
+      fieldValues: VALUES,
+      declarations: { photo: STORED },
+      applicantName: 'ANANYA MONDAL',
+    });
+    expect(draft.declarations).toEqual({ photo: STORED });
+    expect(draft.applicantName).toBe('ANANYA MONDAL');
+    expect(draft.documents).toEqual(documentRowsOf(DOCS_DRIVE.facts, DOCS_DRIVE.rules, VALUES));
+    expect(draft.documents.map((row) => [row.slot, row.needed])).toEqual([
+      ['document.madhyamik_admit', true],
+      ['document.caste_cert', false],
+      ['document.msp_cert', false],
+      ['document.exsm_cert', false],
+    ]);
+    // `files` does not change (L3).
+    expect(draft.files).toEqual(before.files);
+    expect(draft.files.map((file) => file.slot)).toEqual([
+      'photo',
+      'signature',
+      'document.madhyamik_admit',
+    ]);
+    expect(before.declarations).toEqual({});
+    // A drive with no document.
+    expect(view().documents).toEqual([]);
+  });
+
+  it('TC-R1-60-51 (pure) the view keeps only good stored declarations', () => {
+    const draft = view({
+      declarations: {
+        photo: STORED,
+        signature: { ...STORED, lang: 'hi' },
+        document: STORED,
+      },
+    });
+    expect(draft.declarations).toEqual({ photo: STORED });
+    expect(view({ declarations: null }).declarations).toEqual({});
+    expect(view({ declarations: [] }).declarations).toEqual({});
+  });
+
+  it('TC-R1-60-51 (schema) parseDraftView keeps the 3 parts; each is required', () => {
+    const draft = view({
+      drive: DOCS_DRIVE,
+      version: 2,
+      fieldValues: VALUES,
+      declarations: { photo: STORED },
+    });
+    const json = JSON.parse(JSON.stringify(draft)) as Record<string, unknown>;
+    expect(parseDraftView(json)).toEqual(draft);
+    expect(parseDraftView({ ...json, documents: undefined })).toBeNull();
+    expect(parseDraftView({ ...json, declarations: undefined })).toBeNull();
+    expect(parseDraftView({ ...json, applicantName: undefined })).toBeNull();
+    expect(
+      parseDraftView({ ...json, declarations: { photo: { ...STORED, tickedAt: 'today' } } }),
+    ).toBeNull();
+    expect(
+      parseDraftView({ ...json, declarations: { photo: { ...STORED, textVersion: 0 } } }),
+    ).toBeNull();
+    const documents = json.documents as Record<string, unknown>[];
+    expect(parseDraftView({ ...json, documents: [{ ...documents[0], needed: 'yes' }] })).toBeNull();
+  });
+});
+
 describe('sectionStates', () => {
   it('TC-R1-14-14 (states) not_started, incomplete and complete', () => {
     const draft = view({
@@ -423,28 +511,41 @@ describe('parseDraftView', () => {
 describe('the entries', () => {
   it('TC-R1-14-12 (view) ./form has the browser functions; . has all of ./form and the view', () => {
     expect(Object.keys(formEntry).sort()).toEqual([
+      'DECLARATION_IDS',
+      'DECLARATION_TEXTS',
       'checkSection',
+      'declarationChangeOf',
       'effectiveValues',
       'formRulesOf',
+      'isDeclarationId',
       'mergeSection',
+      'parseDeclarationBody',
       'parseDraftView',
       'parseSaveBody',
       'parseSlot',
+      'storedDeclarationsOf',
     ]);
     expect(Object.keys(mainEntry).sort()).toEqual([
+      'DECLARATION_IDS',
+      'DECLARATION_TEXTS',
       'PHOTO_LABEL',
       'SIGNATURE_LABEL',
       'auditValuesOf',
       'buildDraftView',
       'checkSection',
+      'declarationChangeOf',
+      'documentRowsOf',
       'effectiveValues',
       'formRulesOf',
+      'isDeclarationId',
       'mergeSection',
+      'parseDeclarationBody',
       'parseDraftView',
       'parseSaveBody',
       'parseSlot',
       'profileFormValues',
       'sectionStates',
+      'storedDeclarationsOf',
       'uploadSlotsOf',
     ]);
   });

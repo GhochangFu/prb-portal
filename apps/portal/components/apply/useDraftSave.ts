@@ -19,7 +19,6 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
 import { requestSettle } from './ApplyLive';
-import { savedTimeOf } from './display';
 import { UPLOADS_STEP, applyLogInHref, sectionHref } from '../../lib/drive-paths';
 import { readSectionValues } from './formValues';
 import { fieldErrorText } from './messages';
@@ -147,19 +146,10 @@ export function useDraftSave(options: {
     switch (result.status) {
       case 'saved': {
         const next = nextSection();
-        const saved = result.view;
-        const message =
-          saved.savedAt === null
-            ? undefined
-            : t(lang, 'apply.savedAt', { time: savedTimeOf(saved.savedAt, lang) });
-        // The form of the next step takes the focus (useSettleOnMount).
-        if (next === UPLOADS_STEP) {
-          // The upload step has no step card: the live region of the page reads the saved text.
-          requestSettle(message, false);
-        } else {
-          // The step card of the next step shows the saved text in its head (W4).
-          requestSettle(undefined, true);
-        }
+        // The form of the next step takes the focus (useSettleOnMount). The step card of the next
+        // step shows the saved text in its head (W4); the upload step has a step card too (R1-60
+        // P21).
+        requestSettle(undefined, true);
         router.push(sectionHref(view.driveCode, next, lang));
         router.refresh();
         // The page goes to the next step: this form stays busy and sends nothing more, so a

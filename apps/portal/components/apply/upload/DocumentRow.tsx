@@ -1,0 +1,328 @@
+'use client';
+// 1 row of the document table (R1-60, revamp §8.6, planner decision P16): the label, the "Needed
+// because" text, the file rules, the status and the action. A needed row of an open draft has its
+// own chooser with useUpload (no FileUpload): "Choose file", the progress, the error with "Try
+// again", and for an uploaded file "Download" and then "Replace" (a new file replaces the old one,
+// R1-15 L7). A row that is not needed shows "Not needed" and has no action. The browser file name
+// stays in the state of the row (P18): it is not sent and not logged.
+import type { DraftDocument, DraftFile, FormModel } from '@prb/application/form';
+import { formatNumber, Icon, t, type Lang } from '@prb/ui';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ChangeEvent,
+  type FocusEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { DownloadButton } from './DownloadButton';
+import { shownFileName } from './file-name';
+import { fileRulesText } from './file-rules';
+import { fileSizeText } from './messages';
+import { neededBecauseOf } from './needed-because';
+import { fieldIdOf } from './slot';
+import { checkDocumentSource } from './source';
+import { useUpload, type UploadQueue } from './useUpload';
+
+export interface DocumentRowProps {
+  lang: Lang;
+  driveCode: string;
+  form: FormModel;
+  document: DraftDocument;
+  /** The file of `view.files` with the slot of the document, if there is one. */
+  file: DraftFile | undefined;
+  /** false: no chooser (the read-only view); Download stays. */
+  editable: boolean;
+  /** The error of "Save and continue" for a missing file. */
+  missing?: string | undefined;
+  queue: UploadQueue;
+  versionOf: () => number;
+  setVersion: (next: number) => void;
+  onChecked: (slot: string) => void;
+  onError?: ((slot: string, message: string | undefined) => void) | undefined;
+  onDownloadFailed: () => void;
+}
+
+/** The file of a document with no file in the view: missing, with the limits of the document. */
+function missingFileOf(document: DraftDocument): DraftFile {
+  return {
+    slot: document.slot,
+    label: document.label,
+    required: true,
+    state: 'missing',
+    sizeBytes: null,
+    contentType: null,
+    checkedAt: null,
+    limits: document.limits,
+  };
+}
+
+function Cells(props: {
+  lang: Lang;
+  form: FormModel;
+  document: DraftDocument;
+  headId: string;
+  rulesId: string;
+  status: ReactNode;
+  action: ReactNode;
+}): ReactElement {
+  const { lang, form, document, headId, rulesId, status, action } = props;
+  return (
+    <tr>
+      <th scope="row" id={headId}>
+        {document.label[lang]}
+      </th>
+      <td data-label={t(lang, 'upload.docs.colNeeded')}>
+        {neededBecauseOf(document.requiredIf, form, lang)}
+      </td>
+      <td data-label={t(lang, 'upload.docs.colRules')} id={rulesId}>
+        {fileRulesText(document.limits, lang)}
+      </td>
+      <td data-label={t(lang, 'upload.docs.colStatus')}>{status}</td>
+      <td data-label={t(lang, 'upload.docs.colAction')}>{action}</td>
+    </tr>
+  );
+}
+
+function uploadedStatus(lang: Lang, name: string, size: number): ReactElement {
+  return (
+    <>
+      <p className="rb-upload-file">
+        <Icon name="check" />
+        <span>{t(lang, 'upload.fileLine', { name, size: fileSizeText(size, lang) })}</span>
+      </p>
+      <p>{t(lang, 'upload.docs.uploaded')}</p>
+    </>
+  );
+}
+
+/** A row with no chooser: not needed, or the read-only view. */
+function StaticRow(props: DocumentRowProps): ReactElement {
+  const { lang, driveCode, form, document, file, onDownloadFailed } = props;
+  const id = useId();
+  const title = document.label[lang];
+  let status: ReactNode = t(lang, 'upload.docs.notNeeded');
+  let action: ReactNode = null;
+  if (document.needed) {
+    if (file?.state === 'checked' && file.sizeBytes !== null) {
+      status = uploadedStatus(lang, shownFileName(title, file.contentType), file.sizeBytes);
+      action = (
+        <DownloadButton
+          lang={lang}
+          driveCode={driveCode}
+          slot={document.slot}
+          title={title}
+          onFailed={onDownloadFailed}
+        />
+      );
+    } else {
+      status = t(lang, 'upload.docs.notUploaded');
+    }
+  }
+  return (
+    <Cells
+      lang={lang}
+      form={form}
+      document={document}
+      headId={`${id}-head`}
+      rulesId={`${id}-rules`}
+      status={status}
+      action={action}
+    />
+  );
+}
+
+/** A needed row of an open draft: the chooser and the upload. */
+function UploadRow(props: DocumentRowProps): ReactElement {
+  const { lang, driveCode, form, document, missing, queue, versionOf, setVersion } = props;
+  const { onChecked, onError, onDownloadFailed } = props;
+  const file = props.file ?? missingFileOf(document);
+  const title = document.label[lang];
+  const id = useId();
+  const headId = `${id}-head`;
+  const rulesId = `${id}-rules`;
+  const errorId = `${id}-error`;
+  const upload = useUpload({
+    lang,
+    driveCode,
+    file,
+    title,
+    savedName: shownFileName(title, file.contentType),
+    queue,
+    versionOf,
+    setVersion,
+    onChecked,
+  });
+  const box = useRef<HTMLDivElement>(null);
+  // The box keeps the focus during the upload; the chooser takes it again at the end.
+  const refocus = useRef(false);
+
+  const shownError = upload.state === 'error' ? upload.error : undefined;
+  useEffect(() => {
+    onError?.(document.slot, shownError);
+  }, [onError, document.slot, shownError]);
+
+  const chooserInput = (): HTMLInputElement | null =>
+    box.current?.querySelector<HTMLInputElement>('input[type="file"]') ?? null;
+
+  useEffect(() => {
+    const focused = window.document.activeElement;
+    const here =
+      focused === null ||
+      focused === window.document.body ||
+      box.current?.contains(focused) === true;
+    if (upload.state === 'uploading') {
+      if (!here) return;
+      refocus.current = true;
+      if (focused !== box.current) box.current?.focus();
+      return;
+    }
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (here) chooserInput()?.focus();
+  }, [upload.state]);
+
+  const onChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const input = event.currentTarget;
+    const chosen = input.files?.[0];
+    // The same file can be chosen again.
+    input.value = '';
+    if (chosen === undefined) return;
+    const code = checkDocumentSource(file.limits, { type: chosen.type, sizeBytes: chosen.size });
+    if (code === null) upload.send(chosen, chosen.type, chosen.name);
+    else upload.refuse(code, chosen.size);
+  };
+
+  // A link of the error summary puts the focus on the box: the chooser takes it.
+  const onFocus = (event: FocusEvent<HTMLDivElement>): void => {
+    if (event.target === event.currentTarget && upload.state !== 'uploading') {
+      chooserInput()?.focus();
+    }
+  };
+
+  const missingNow = missing !== undefined && upload.state === 'empty';
+  const error = missingNow ? missing : shownError;
+  const uploaded =
+    upload.state === 'done' || (upload.state === 'empty' && file.state === 'checked');
+
+  const chooser = (label: string, hidden?: string): ReactElement => (
+    <label className="rb-btn rb-btn-secondary rb-btn-sm">
+      <Icon name="upload" />
+      {label}
+      {hidden === undefined ? null : (
+        <>
+          {' '}
+          <span className="rb-sr">{hidden}</span>
+        </>
+      )}
+      <input
+        type="file"
+        className="rb-sr"
+        accept={file.limits.contentTypes.join(',')}
+        name={document.slot}
+        aria-invalid={error === undefined ? undefined : 'true'}
+        aria-describedby={[headId, rulesId, ...(error === undefined ? [] : [errorId])].join(' ')}
+        onChange={onChange}
+      />
+    </label>
+  );
+
+  let status: ReactNode;
+  let action: ReactNode = null;
+  if (upload.state === 'uploading') {
+    const percent = Math.round(upload.progress);
+    status = (
+      <>
+        {upload.file === undefined ? null : (
+          <p className="rb-upload-file">
+            {t(lang, 'upload.uploading', {
+              name: upload.file.name,
+              size: fileSizeText(upload.file.size, lang),
+              percent: formatNumber(percent, lang),
+            })}
+          </p>
+        )}
+        <progress
+          className="rb-upload-progress"
+          max={100}
+          value={percent}
+          aria-label={t(lang, 'upload.progressLabel', { title })}
+        >
+          {formatNumber(percent, lang)}%
+        </progress>
+      </>
+    );
+  } else if (error !== undefined) {
+    status = (
+      <p className="rb-error-msg" id={errorId}>
+        <Icon name="alert" />
+        {error}
+      </p>
+    );
+    action = (
+      <>
+        {chooser(t(lang, 'upload.chooseFile'))}
+        {upload.state === 'error' && upload.canRetry ? (
+          <button
+            type="button"
+            className="rb-btn rb-btn-tertiary rb-btn-sm"
+            aria-label={t(lang, 'upload.tryAgainNamed', { title })}
+            onClick={upload.retry}
+          >
+            {t(lang, 'upload.tryAgain')}
+          </button>
+        ) : null}
+      </>
+    );
+  } else if (uploaded) {
+    const name = upload.file?.name ?? shownFileName(title, file.contentType);
+    status = uploadedStatus(lang, name, upload.file?.size ?? file.sizeBytes ?? 0);
+    action = (
+      <>
+        <DownloadButton
+          lang={lang}
+          driveCode={driveCode}
+          slot={document.slot}
+          title={title}
+          onFailed={onDownloadFailed}
+        />
+        {chooser(t(lang, 'upload.replace'), title)}
+      </>
+    );
+  } else {
+    status = t(lang, 'upload.docs.notUploaded');
+    action = chooser(t(lang, 'upload.chooseFile'));
+  }
+
+  return (
+    <Cells
+      lang={lang}
+      form={form}
+      document={document}
+      headId={headId}
+      rulesId={rulesId}
+      status={status}
+      action={
+        <div
+          id={fieldIdOf(document.slot)}
+          ref={box}
+          tabIndex={-1}
+          className="rb-actions"
+          onFocus={onFocus}
+        >
+          {action}
+        </div>
+      }
+    />
+  );
+}
+
+/** A row of the document table: a needed row of an open draft can upload. */
+export function DocumentRow(props: DocumentRowProps): ReactElement {
+  return props.editable && props.document.needed ? (
+    <UploadRow {...props} />
+  ) : (
+    <StaticRow {...props} />
+  );
+}
