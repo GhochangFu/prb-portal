@@ -87,7 +87,8 @@ export interface StripValues {
   advtNo: string;
   category?: string | undefined;
   /** Rupees: onlinePaise / 100. */
-  fee?: number | undefined;
+  /** Paise. */
+  feePaise?: number | undefined;
   lastDate: string;
 }
 
@@ -99,7 +100,7 @@ export function stripOfView(view: DraftView, lang: Lang): StripValues {
   return {
     advtNo: view.advertisementNo,
     category: category === '' ? undefined : category,
-    fee: view.fee === null ? undefined : view.fee.onlinePaise / 100,
+    feePaise: view.fee === null ? undefined : view.fee.onlinePaise,
     lastDate: view.closesAt,
   };
 }
@@ -108,7 +109,7 @@ export function stripOfView(view: DraftView, lang: Lang): StripValues {
 export function stripOfItem(item: DriveListItem): StripValues {
   return {
     advtNo: item.advertisementNo,
-    fee: item.fee === null ? undefined : item.fee.onlinePaise / 100,
+    feePaise: item.fee === null ? undefined : item.fee.onlinePaise,
     lastDate: item.closesAt,
   };
 }

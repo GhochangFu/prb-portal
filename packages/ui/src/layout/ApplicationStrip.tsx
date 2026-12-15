@@ -4,7 +4,7 @@
 // inside the `dd` with `aria-hidden`, because a `dl` can have no `span` child.
 import type { ReactElement, ReactNode } from 'react';
 import { Identifier } from '../primitives/Identifier.js';
-import { formatDateTime, formatMoney } from '../text/format.js';
+import { formatDateTime, formatMoney, formatPaise } from '../text/format.js';
 import { type Lang, type MessageKey, t } from '../text/i18n.js';
 
 export interface ApplicationStripProps {
@@ -14,6 +14,8 @@ export interface ApplicationStripProps {
   category?: string | undefined;
   /** Rupees. No value: no Fee pair. */
   fee?: number | undefined;
+  /** The fee in paise (17050 gives ₹170.50). Used in place of `fee` when both are given. */
+  feePaise?: number | undefined;
   lastDate: Date | string;
 }
 
@@ -23,12 +25,17 @@ export function ApplicationStrip({
   advtNo,
   category,
   fee,
+  feePaise,
   lastDate,
 }: ApplicationStripProps): ReactElement {
   const pairs: readonly { key: MessageKey; value: ReactNode }[] = [
     { key: 'frame.advtNo', value: <Identifier>{advtNo}</Identifier> },
     ...(category === undefined ? [] : [{ key: 'frame.category' as const, value: category }]),
-    ...(fee === undefined ? [] : [{ key: 'frame.fee' as const, value: formatMoney(fee, lang) }]),
+    ...(feePaise !== undefined
+      ? [{ key: 'frame.fee' as const, value: formatPaise(feePaise, lang) }]
+      : fee === undefined
+        ? []
+        : [{ key: 'frame.fee' as const, value: formatMoney(fee, lang) }]),
     { key: 'strip.lastDate', value: formatDateTime(lastDate, lang) },
   ];
   const last = pairs.length - 1;

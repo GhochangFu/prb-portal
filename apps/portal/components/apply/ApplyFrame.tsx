@@ -16,7 +16,7 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { helpLinksOf, stepperStepsOf, stripOfView, type StripValues } from './steps';
 
-export { currentSectionOf, stateOf } from './steps';
+export { currentSectionOf } from './steps';
 
 /** The breadcrumb and the title line: the only h1 and, with `strip`, the application strip. */
 export function ApplyHead({
@@ -45,7 +45,7 @@ export function ApplyHead({
             lang={lang}
             advtNo={strip.advtNo}
             category={strip.category}
-            fee={strip.fee}
+            feePaise={strip.feePaise}
             lastDate={strip.lastDate}
           />
         )}
