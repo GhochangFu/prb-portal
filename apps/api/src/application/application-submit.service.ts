@@ -64,8 +64,6 @@ import { lockDraft, markDraftSubmitted, readDraft } from './draft.store.js';
 import { readCheckedFiles } from './file.store.js';
 import { storedUploadDeclarations } from './upload-declarations.js';
 
-export type { DeclarationRecord } from './application.store.js';
-
 // The draft was submitted before the lock: the transaction rolls back (no audit event) and the
 // answer is the stored result.
 class AlreadySubmitted extends Error {

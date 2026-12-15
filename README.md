@@ -2014,9 +2014,10 @@ them to a total of 8 characters (`applicationNumberOf` of `@prb/application`, th
 format). The prefix is the first letter of each of the first 2 parts of the drive code that start
 with a letter: `wbp_cons_2024` gives `WC000001`. The number is unique in 1 drive only.
 
-**Limit:** a prefix of 2 letters gives 999,999 numbers for each drive. The function never cuts a
-digit: after the last number, each submit of that drive fails with `500` and the log line
-`application_draft_failed`, and the transaction writes nothing. Look for that log line.
+**Large drives:** a prefix of 2 letters gives 8 characters up to the value 999,999. A larger value
+makes a longer number (`WC1000000`): the function never cuts a digit and never fails for a large
+value (design §9.5 has more than 1,000,000 applications in 1 drive). The final format is an open
+question for the owner (PR #83).
 
 ### The 2 keys of the drive file
 

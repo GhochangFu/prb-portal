@@ -218,8 +218,9 @@ const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> 
   checklist_not_ticked: 'items',
 };
 
-// An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>).
-const LIST_ID = /^[a-z][a-z0-9_.]{0,127}$/;
+// An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>). The rules
+// accept upper-case letters in these IDs (otherId of @prb/rules), so the pattern does too.
+const LIST_ID = /^[A-Za-z][A-Za-z0-9_.]{0,127}$/;
 
 // The list of the code, with the IDs of a safe form only. undefined: the code has no list.
 function listOf(exception: CodedHttpException): Partial<Record<string, string[]>> {
