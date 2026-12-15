@@ -467,8 +467,8 @@ export function saverOf(c: ApiApp, cookie: string, code: string): DraftSaver {
   return saver;
 }
 
-// Registers the hooks of the test file (see useDriveListWorld). Before each test: no draft in a
-// drive database, and the watermark of the audit tables of each drive database.
+// Registers the hooks of the test file (see useDriveListWorld). Before each test: no draft, no
+// application and no outbox row in a drive database, application_no_seq at 1, and the watermark of the audit tables of each drive database.
 // telemetry (R1-15): the memory of the spans of the apps (see useAccountWorld).
 export function useDraftWorld(
   options: { telemetry?: { memory: TelemetryMemory }; queueRedis?: 'own' | 'same' } = {},
@@ -491,6 +491,10 @@ export function useDraftWorld(
     for (const database of await driveDatabases({ pg })) {
       await pg.guardOff(database, async (c) => {
         await c.query('delete from public.application_draft');
+        // R1-16 (planner decision P18): no application and no outbox row; numbers start at 1.
+        await c.query('delete from public.summary_outbox');
+        await c.query('delete from public.application');
+        await c.query('alter sequence public.application_no_seq restart with 1');
         watermarks.set(database, await watermarkOf(c));
       });
     }
