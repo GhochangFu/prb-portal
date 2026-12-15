@@ -1,6 +1,5 @@
 // The texts of a refused final submit (R1-16 Task 7): the notice of each code and the field errors,
 // in en and bn, and the call of the submit route with fetch as a mock.
-import type { DraftView } from '@prb/application/form';
 import { formatDateTime, t, type Lang } from '@prb/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -206,8 +205,8 @@ describe('the call of the submit route', () => {
     expect(url).toBe(PATH);
     expect(init?.method).toBe('POST');
     expect(init?.credentials).toBe('same-origin');
-    expect(JSON.parse(String(init?.body))).toEqual(BODY);
-    expect(Object.keys(JSON.parse(String(init?.body)) as object).sort()).toEqual([
+    expect(JSON.parse(init?.body as string)).toEqual(BODY);
+    expect(Object.keys(JSON.parse(init?.body as string) as object).sort()).toEqual([
       'checklist',
       'declaration',
       'language',

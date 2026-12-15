@@ -13,20 +13,31 @@ import {
   type StepperState,
   type StepperStep,
 } from '@prb/ui';
-import { UPLOADS_STEP, sectionHref } from '../../lib/drive-paths';
+import { PREVIEW_STEP, UPLOADS_STEP, sectionHref } from '../../lib/drive-paths';
 import { displayValue } from './display';
 
+/** true when each section and the upload step are complete: the preview step opens (R1-16). */
+export function previewOpenOf(view: DraftView): boolean {
+  return (
+    view.sections.every((section) => section.state === 'complete') &&
+    stateOf(view, UPLOADS_STEP) === 'complete'
+  );
+}
+
 /**
- * The current step: the query value when it is a section ID or 'uploads'; else the first section
- * that is not complete; else 'uploads'.
+ * The current step. A submitted application: PREVIEW_STEP (P13). Else the query value when it is a
+ * section ID or 'uploads', or 'preview' when the preview is open; else the first section that is
+ * not complete; else 'uploads' when it is not complete; else PREVIEW_STEP.
  */
 export function currentSectionOf(view: DraftView, sectionParam: string | undefined): string {
+  if (view.state === 'submitted') return PREVIEW_STEP;
   const ids = view.form.sections.map((section) => section.id);
   if (sectionParam !== undefined && (ids.includes(sectionParam) || sectionParam === UPLOADS_STEP)) {
     return sectionParam;
   }
   const open = view.sections.find((section) => section.state !== 'complete');
-  return open?.id ?? UPLOADS_STEP;
+  if (open !== undefined) return open.id;
+  return stateOf(view, UPLOADS_STEP) === 'complete' ? PREVIEW_STEP : UPLOADS_STEP;
 }
 
 /** The state of a section of the view, or of the upload step (from the files of the view). */
@@ -46,20 +57,27 @@ function pageSteps(view: DraftView): string[] {
 
 /**
  * The steps of the stepper: each section of the form, then the upload step, then "Preview and
- * submit" (always `locked`, no href). State (P2): `completed` for a complete step; else
- * `inProgress` for the current step or an `incomplete` step; else `notStarted`. A `completed` or
- * `inProgress` step that is not current has `href` = sectionHref(view.driveCode, id, lang) (OQ1,
- * owner answer of 2026-12-15, PR #80).
+ * submit". State (P2): `completed` for a complete step; else `inProgress` for the current step or
+ * an `incomplete` step; else `notStarted`. A `completed` or `inProgress` step that is not current
+ * has `href` = sectionHref(view.driveCode, id, lang) (OQ1, owner answer of 2026-12-15, PR #80).
+ * The last step (R1-16): `locked` until each step is complete; `inProgress` and current on the
+ * preview; else `notStarted` (no href). A submitted application: each step `completed`, no href,
+ * the last step current.
  * A `current` that is not a step makes the first step the current step.
  */
 export function stepperStepsOf(view: DraftView, current: string, lang: Lang): StepperStep[] {
+  const previewName = t(lang, 'apply.step.preview');
   const ids = pageSteps(view);
-  const currentId = ids.includes(current) ? current : ids[0];
+  if (view.state === 'submitted') {
+    return [
+      ...ids.map((id): StepperStep => ({ name: stepName(view, id, lang), state: 'completed' })),
+      { name: previewName, state: 'completed', current: true },
+    ];
+  }
+  const open = previewOpenOf(view);
+  const onPreview = open && current === PREVIEW_STEP;
+  const currentId = onPreview ? undefined : ids.includes(current) ? current : ids[0];
   const steps = ids.map((id): StepperStep => {
-    const name =
-      id === UPLOADS_STEP
-        ? t(lang, 'upload.stepTitle')
-        : (view.form.sections.find((section) => section.id === id)?.title[lang] ?? '');
     const state = stateOf(view, id);
     const isCurrent = id === currentId;
     const shown: StepperState =
@@ -69,20 +87,34 @@ export function stepperStepsOf(view: DraftView, current: string, lang: Lang): St
           ? 'inProgress'
           : 'notStarted';
     return {
-      name,
+      name: stepName(view, id, lang),
       state: shown,
       current: isCurrent,
       href:
         shown !== 'notStarted' && !isCurrent ? sectionHref(view.driveCode, id, lang) : undefined,
     };
   });
-  return [...steps, { name: t(lang, 'apply.step.preview'), state: 'locked', current: false }];
+  const last: StepperStep = !open
+    ? { name: previewName, state: 'locked', current: false }
+    : onPreview
+      ? { name: previewName, state: 'inProgress', current: true }
+      : { name: previewName, state: 'notStarted', current: false };
+  return [...steps, last];
+}
+
+/** The name of a page step: the title of the section, or of the upload step. */
+function stepName(view: DraftView, id: string, lang: Lang): string {
+  return id === UPLOADS_STEP
+    ? t(lang, 'upload.stepTitle')
+    : (view.form.sections.find((section) => section.id === id)?.title[lang] ?? '');
 }
 
 /** The number of the step (from 1) and the number of steps (sections + 2). */
 export function stepPositionOf(view: DraftView, current: string): { step: number; total: number } {
   const ids = pageSteps(view);
-  return { step: Math.max(0, ids.indexOf(current)) + 1, total: ids.length + 1 };
+  const total = ids.length + 1;
+  if (current === PREVIEW_STEP) return { step: total, total };
+  return { step: Math.max(0, ids.indexOf(current)) + 1, total };
 }
 
 export interface StripValues {

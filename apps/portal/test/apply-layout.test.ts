@@ -146,7 +146,8 @@ describe('the stepper of the application page', () => {
     const d = allChecked(withSections(['complete', 'complete', 'complete']));
     const stepsD = stepperStepsOf(d, 'uploads', 'en');
     expect(shape(stepsD)[3]).toEqual(['completed', true, undefined]);
-    expect(shape(stepsD)[4]).toEqual(['locked', false, undefined]);
+    // R1-16 (revamp §6.2 item 3): each step complete, so step 5 is not locked.
+    expect(shape(stepsD)[4]).toEqual(['notStarted', false, undefined]);
     checkOneCurrent(stepsD);
     expect(stepPositionOf(d, 'uploads')).toEqual({ step: 4, total: 5 });
 
@@ -154,7 +155,8 @@ describe('the stepper of the application page', () => {
     const e = withSections(['complete', 'complete', 'complete'], { files: [] });
     const stepsE = stepperStepsOf(e, 'education', 'en');
     expect(shape(stepsE)[3]).toEqual(['completed', false, H('uploads')]);
-    expect(shape(stepsE)[4]).toEqual(['locked', false, undefined]);
+    // R1-16 (revamp §6.2 item 3): each step complete, so step 5 is not locked.
+    expect(shape(stepsE)[4]).toEqual(['notStarted', false, undefined]);
     checkOneCurrent(stepsE);
 
     // (f)

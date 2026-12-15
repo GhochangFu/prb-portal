@@ -183,6 +183,10 @@ export function useDraftSave(options: {
         // The profile misses a value that the draft needs: the link to the profile shows.
         setProfileMissing(result.missingSections);
         break;
+      case 'submitted':
+        // The application was submitted in another window (R1-16): the page shows it.
+        router.refresh();
+        return true;
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
         return true;

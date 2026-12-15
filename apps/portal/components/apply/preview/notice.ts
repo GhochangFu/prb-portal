@@ -1,0 +1,155 @@
+// The texts of a final submit that the server refused (R1-16): a notice with links for a code that
+// is not about a field of the preview, and the field errors of the checklist, the declaration and
+// the place. The API gives the codes and the lists; the portal makes the texts in the language of
+// the page. No text holds a code or a status number.
+import { PLACE_MAX, type DraftView } from '@prb/application/form';
+import {
+  PORTAL_ROUTES,
+  formatDateTime,
+  formatNumber,
+  languageHref,
+  t,
+  type Lang,
+  type MessageKey,
+} from '@prb/ui';
+import type { SubmitResult } from '../../../lib/candidate-api.client';
+import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
+import { sectionNames } from '../../drives/DriveCard';
+
+export interface SubmitNotice {
+  text: string;
+  links: { href: string; text: string }[];
+}
+
+/**
+ * The notice of a submit that the server refused. undefined: the result has no notice (submitted,
+ * unauthorized, or a code that shows as a field error: checklist_not_ticked,
+ * declaration_not_ticked, place_*).
+ */
+export function submitNoticeOf(
+  lang: Lang,
+  view: DraftView,
+  result: SubmitResult,
+): SubmitNotice | undefined {
+  switch (result.status) {
+    case 'profile_incomplete':
+      return {
+        text: t(lang, 'submit.error.profile', {
+          sections: sectionNames(result.missingSections, lang),
+        }),
+        links: [
+          {
+            href: languageHref(PORTAL_ROUTES.profile, lang),
+            text: t(lang, 'apply.editProfile'),
+          },
+        ],
+      };
+    case 'section_incomplete': {
+      const sections = view.form.sections.filter((section) => result.sections.includes(section.id));
+      return {
+        text: t(lang, 'submit.error.sections', {
+          steps: sections.map((section) => section.title[lang]).join(', '),
+        }),
+        links: sections.map((section) => ({
+          href: sectionHref(view.driveCode, section.id, lang),
+          text: section.title[lang],
+        })),
+      };
+    }
+    case 'upload_incomplete': {
+      const stepTitle = t(lang, 'upload.stepTitle');
+      const names = result.slots.map(
+        (slot) => view.files.find((file) => file.slot === slot)?.label[lang] ?? stepTitle,
+      );
+      return {
+        text: t(lang, 'submit.error.uploads', { files: [...new Set(names)].join(', ') }),
+        links: [{ href: sectionHref(view.driveCode, UPLOADS_STEP, lang), text: stepTitle }],
+      };
+    }
+    case 'refused':
+      switch (result.code) {
+        case 'drive_not_open':
+          return plain(t(lang, 'apply.closed', { date: formatDateTime(view.closesAt, lang) }));
+        case 'draft_changed':
+          return plain(t(lang, 'apply.changed'));
+        case 'not_eligible':
+          return plain(t(lang, 'submit.error.notEligible'));
+        default:
+          return undefined;
+      }
+    case 'unavailable':
+      return plain(t(lang, 'apply.unavailable'));
+    case 'failed':
+      return plain(t(lang, 'submit.error.failed'));
+    default:
+      return undefined;
+  }
+}
+
+function plain(text: string): SubmitNotice {
+  return { text, links: [] };
+}
+
+/** The id of the box of a checklist item. */
+export function checkboxIdOf(itemId: string): string {
+  return `preview-check-${itemId}`;
+}
+
+/** The id of the declaration box and of the place field. */
+export const DECLARATION_ID = 'preview-declaration';
+export const PLACE_ID = 'preview-place';
+
+const PLACE_KEYS: Readonly<
+  Record<'place_required' | 'place_too_long' | 'place_invalid', MessageKey>
+> = {
+  place_required: 'preview.error.place',
+  place_too_long: 'preview.error.placeLong',
+  place_invalid: 'preview.error.placeInvalid',
+};
+
+/** The error of the place for a code of parsePlace or of the server. */
+export function placeErrorOf(
+  lang: Lang,
+  code: 'place_required' | 'place_too_long' | 'place_invalid',
+): { field: string; message: string } {
+  return {
+    field: PLACE_ID,
+    message: t(lang, PLACE_KEYS[code], { max: formatNumber(PLACE_MAX, lang) }),
+  };
+}
+
+/** The error of the checklist: the field is the box of the first item that is not ticked. */
+export function checklistErrorOf(
+  lang: Lang,
+  firstItem: string,
+): { field: string; message: string } {
+  return { field: checkboxIdOf(firstItem), message: t(lang, 'preview.error.checklist') };
+}
+
+/** The error of the declaration box. */
+export function declarationErrorOf(lang: Lang): { field: string; message: string } {
+  return { field: DECLARATION_ID, message: t(lang, 'preview.error.declaration') };
+}
+
+/** The field errors of a result: checklist_not_ticked, declaration_not_ticked, place_*. Else []. */
+export function submitErrorsOf(
+  lang: Lang,
+  view: DraftView,
+  result: SubmitResult,
+): { field: string; message: string }[] {
+  if (result.status === 'checklist_not_ticked') {
+    const first = result.items[0] ?? view.checklist[0]?.id ?? '';
+    return [checklistErrorOf(lang, first)];
+  }
+  if (result.status !== 'refused') return [];
+  switch (result.code) {
+    case 'declaration_not_ticked':
+      return [declarationErrorOf(lang)];
+    case 'place_required':
+    case 'place_too_long':
+    case 'place_invalid':
+      return [placeErrorOf(lang, result.code)];
+    default:
+      return [];
+  }
+}
