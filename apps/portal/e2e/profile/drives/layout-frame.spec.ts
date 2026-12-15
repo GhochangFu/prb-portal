@@ -349,6 +349,8 @@ test.describe('the layout-A frame of the application steps', () => {
     drives,
     apply,
   }) => {
+    // A draft, a log-in and axe: the limit of the other axe tests of this folder (review of #80).
+    test.setTimeout(120_000);
     const input = await draftD2(page, drives, apply, P1);
     await drives.setClock(AFTER_CLOSE);
     await world.logIn(page, input);
