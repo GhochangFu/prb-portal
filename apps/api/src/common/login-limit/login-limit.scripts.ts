@@ -86,3 +86,45 @@ redis.call('EXPIRE', KEYS[1], tonumber(ARGV[8]))
 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[8]))
 return {1, 0, delaySeconds, lockSeconds}
 `;
+
+// After a verified right password: the pair hash of this IP address is deleted, and count, lastAt
+// and lockedUntil of the account hash are deleted. epoch and pairUntil stay: a pair delay of
+// another IP address stays active.
+export const LOGIN_LIMIT_SUCCEED_LUA = `
+-- KEYS: 1 account hash, 2 pair hash
+redis.call('DEL', KEYS[2])
+redis.call('HDEL', KEYS[1], 'count', 'lastAt', 'lockedUntil')
+return 1
+`;
+
+// The full clear of a subject (staff unlock, 2FA reset, candidate password reset). epoch + 1 makes
+// each pair hash of the subject empty, with no key scan. count, lastAt, lockedUntil and pairUntil
+// are deleted. Result: 1 when a count in its window, an account lock or a pair delay was there,
+// else 0.
+export const LOGIN_LIMIT_UNLOCK_LUA = `
+-- KEYS: 1 account hash
+-- ARGV: 1 now ms, 2 window ms, 3 TTL s
+local now = tonumber(ARGV[1])
+local a = redis.call('HMGET', KEYS[1], 'count', 'lastAt', 'lockedUntil', 'pairUntil')
+local count = tonumber(a[1]) or 0
+local lastAt = tonumber(a[2]) or 0
+local lockedUntil = tonumber(a[3]) or 0
+local pairUntil = tonumber(a[4]) or 0
+local changed = 0
+if count > 0 and now < math.max(lastAt, lockedUntil) + tonumber(ARGV[2]) then changed = 1 end
+if lockedUntil > now or pairUntil > now then changed = 1 end
+redis.call('HINCRBY', KEYS[1], 'epoch', 1)
+redis.call('HDEL', KEYS[1], 'count', 'lastAt', 'lockedUntil', 'pairUntil')
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3]))
+return changed
+`;
+
+// Deletes the claim key only when it still has the token of this claim.
+export const LOGIN_LIMIT_RELEASE_LUA = `
+-- KEYS: 1 claim key
+-- ARGV: 1 token
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+`;

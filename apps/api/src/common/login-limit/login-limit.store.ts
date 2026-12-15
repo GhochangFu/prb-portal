@@ -4,10 +4,15 @@
 // hash (planner decision P6). The candidate runtime and the staff runtime each make 1 store with
 // their own key prefix, HMAC key and settings. Redis holds only keyed hashes (HMAC-SHA256) of a
 // subject and of an IP limit key, never the login text, the IP address or the account ID.
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { ipLimitKey } from '@prb/notify';
 import type { Redis } from 'ioredis';
-import { LOGIN_LIMIT_TAKE_LUA } from './login-limit.scripts.js';
+import {
+  LOGIN_LIMIT_RELEASE_LUA,
+  LOGIN_LIMIT_SUCCEED_LUA,
+  LOGIN_LIMIT_TAKE_LUA,
+  LOGIN_LIMIT_UNLOCK_LUA,
+} from './login-limit.scripts.js';
 
 export type LockScope = 'account_ip' | 'account';
 
@@ -16,9 +21,18 @@ export interface NewLock {
   seconds: number;
 }
 
+// Allowed: locks has the delays and locks that this take set ('account_ip' first).
 export type LimitTake =
-  // The delays and locks that this take set. 'account_ip' comes first.
   { allowed: true; locks: NewLock[] } | { allowed: false; retryAfterSeconds: number };
+
+export interface LoginLimitState {
+  lockedSeconds: number; // the rest of the account lock, rounded up, or 0
+  failures: number; // the account count in its window, or 0
+}
+
+export interface UnlockClaim {
+  release(): Promise<void>; // deletes the claim key only when it still has the token of this claim
+}
 
 export interface LoginLimitDeps {
   redis: Redis;
@@ -36,6 +50,18 @@ export interface LoginLimitDeps {
 export interface LoginLimit {
   // Takes 1 try on both counters before the hash (1 Lua script). A refused take changes nothing.
   take(subject: string, ip: string): Promise<LimitTake>;
+  // After a verified right password: the pair hash of this IP address is deleted, and count, lastAt
+  // and lockedUntil of the account hash are deleted. epoch and pairUntil stay. 1 script.
+  succeed(subject: string, ip: string): Promise<void>;
+  // The account counter only. A pair delay is not in it. Read only (1 HMGET, the window rule).
+  state(subject: string): Promise<LoginLimitState>;
+  // true when the account lock is active, or a pair delay of the subject is active (pairUntil).
+  lockActive(subject: string): Promise<boolean>;
+  // Always: epoch + 1, and count, lastAt, lockedUntil and pairUntil are deleted (1 script, no key
+  // scan). Gives true when a count in its window, an account lock or a pair delay was there.
+  unlockAll(subject: string): Promise<boolean>;
+  // SET <claim key> <random token> NX PX. undefined when another claim is there.
+  claimUnlock(subject: string): Promise<UnlockClaim | undefined>;
 }
 
 type ScriptArg = string | number;
@@ -43,39 +69,67 @@ type ScriptArg = string | number;
 // The commands that defineCommand adds to the Redis client.
 interface LimitCommands {
   loginLimitTake(...args: ScriptArg[]): Promise<unknown>;
+  loginLimitSucceed(...args: ScriptArg[]): Promise<unknown>;
+  loginLimitUnlock(...args: ScriptArg[]): Promise<unknown>;
+  loginLimitRelease(...args: ScriptArg[]): Promise<unknown>;
 }
 
 // The extra life of a key after the window and the longest lock. Only for the clean-up.
 const CLEAN_UP_SECONDS = 60;
 const MS = 1000;
+// The life of an unlock claim: 2 unlock requests at the same time give 1 claim (planner decision
+// P7). The claim ends by itself when its request stops before the release.
+const CLAIM_MS = 10_000;
 
 function hashOf(hmacKey: string, text: string): string {
   return createHmac('sha256', hmacKey).update(text).digest('hex');
 }
 
+type KeyDeps = Pick<LoginLimitDeps, 'hmacKey' | 'prefix'>;
+
+// The account key of a subject: the account counter, the epoch and pairUntil.
+function accountKeyOf(deps: KeyDeps, subject: string): string {
+  return `${deps.prefix}a:${hashOf(deps.hmacKey, `login-limit:account:${subject}`)}`;
+}
+
+// The claim key of the unlock of a subject.
+function claimKeyOf(deps: KeyDeps, subject: string): string {
+  return `${deps.prefix}u:${hashOf(deps.hmacKey, `login-limit:unlock:${subject}`)}`;
+}
+
 // The key names of a subject and an IP address (planner decision P2). For the store and the tests.
 export function loginLimitKeys(
-  deps: Pick<LoginLimitDeps, 'hmacKey' | 'prefix'>,
+  deps: KeyDeps,
   subject: string,
   ip: string,
 ): { account: string; pair: string; claim: string } {
-  const { hmacKey, prefix } = deps;
   const pair = JSON.stringify([subject, ipLimitKey(ip)]);
   return {
-    account: `${prefix}a:${hashOf(hmacKey, `login-limit:account:${subject}`)}`,
-    pair: `${prefix}p:${hashOf(hmacKey, `login-limit:pair:${pair}`)}`,
-    claim: `${prefix}u:${hashOf(hmacKey, `login-limit:unlock:${subject}`)}`,
+    account: accountKeyOf(deps, subject),
+    pair: `${deps.prefix}p:${hashOf(deps.hmacKey, `login-limit:pair:${pair}`)}`,
+    claim: claimKeyOf(deps, subject),
   };
 }
 
 function defineLimitCommands(redis: Redis): LimitCommands {
   redis.defineCommand('loginLimitTake', { numberOfKeys: 2, lua: LOGIN_LIMIT_TAKE_LUA });
+  redis.defineCommand('loginLimitSucceed', { numberOfKeys: 2, lua: LOGIN_LIMIT_SUCCEED_LUA });
+  redis.defineCommand('loginLimitUnlock', { numberOfKeys: 1, lua: LOGIN_LIMIT_UNLOCK_LUA });
+  redis.defineCommand('loginLimitRelease', { numberOfKeys: 1, lua: LOGIN_LIMIT_RELEASE_LUA });
   return redis as unknown as LimitCommands;
 }
 
 // An unexpected result of a script. The message is a code.
 function badResult(): Error {
   return new Error('unexpected_redis_result');
+}
+
+// A time or a count field of a hash. A missing field is 0.
+function fieldNumber(value: string | null | undefined): number {
+  if (value === null || value === undefined) return 0;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) throw badResult();
+  return parsed;
 }
 
 function isWholeNumber(value: unknown): value is number {
@@ -100,7 +154,8 @@ function takeResult(result: unknown): LimitTake {
 }
 
 export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
-  const commands = defineLimitCommands(deps.redis);
+  const { redis } = deps;
+  const commands = defineLimitCommands(redis);
   const windowMs = deps.windowSeconds * MS;
   // Planner decision P5. With the defaults: 1860 s.
   const ttlSeconds =
@@ -123,6 +178,52 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
         ttlSeconds,
       );
       return takeResult(result);
+    },
+
+    async succeed(subject, ip) {
+      const names = loginLimitKeys(deps, subject, ip);
+      await commands.loginLimitSucceed(names.account, names.pair);
+    },
+
+    async state(subject) {
+      const account = accountKeyOf(deps, subject);
+      const [count = 0, lastAt = 0, lockedUntil = 0] = (
+        await redis.hmget(account, 'count', 'lastAt', 'lockedUntil')
+      ).map(fieldNumber);
+      const at = nowMs();
+      if (count === 0 || at >= Math.max(lastAt, lockedUntil) + windowMs) {
+        return { lockedSeconds: 0, failures: 0 };
+      }
+      const lockedSeconds = lockedUntil > at ? Math.ceil((lockedUntil - at) / MS) : 0;
+      return { lockedSeconds, failures: count };
+    },
+
+    async lockActive(subject) {
+      const account = accountKeyOf(deps, subject);
+      const [lockedUntil = 0, pairUntil = 0] = (
+        await redis.hmget(account, 'lockedUntil', 'pairUntil')
+      ).map(fieldNumber);
+      const at = nowMs();
+      return lockedUntil > at || pairUntil > at;
+    },
+
+    async unlockAll(subject) {
+      const account = accountKeyOf(deps, subject);
+      const result = await commands.loginLimitUnlock(account, nowMs(), windowMs, ttlSeconds);
+      if (result !== 0 && result !== 1) throw badResult();
+      return result === 1;
+    },
+
+    async claimUnlock(subject) {
+      const claim = claimKeyOf(deps, subject);
+      const token = randomBytes(16).toString('base64url');
+      const set = await redis.set(claim, token, 'PX', CLAIM_MS, 'NX');
+      if (set === null) return undefined;
+      return {
+        async release() {
+          await commands.loginLimitRelease(claim, token);
+        },
+      };
     },
   };
 }
