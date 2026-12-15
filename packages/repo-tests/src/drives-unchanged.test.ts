@@ -47,6 +47,8 @@ function driveFiles(): string[] {
 describe('TC-R1-16-03 the files of drives/ do not change', () => {
   it('TC-R1-16-03 the files of drives/ do not change', () => {
     const files = driveFiles();
+    // An item that adds or changes a file of drives/ (for example R1-61 adds v2.json files) also
+    // updates HASHES and the count below in the same change.
     expect(files).toStrictEqual(Object.keys(HASHES).sort());
     expect(files).toHaveLength(13);
     for (const file of files) {
