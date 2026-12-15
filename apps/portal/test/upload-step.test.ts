@@ -898,7 +898,19 @@ describe('the files of the page', () => {
     expect(none.state).toBe('In progress');
     expect(none.form).not.toBeNull();
     expect(shown(checkedView(2, ['photo'])).state).toBe('In progress');
-    expect(shown(checkedView(2, ['photo', 'signature', DOCUMENT.slot])).state).toBe('Completed');
+    // R1-60 P19 (X8): all files checked and no declaration is still in progress.
+    const files = checkedView(2, ['photo', 'signature', DOCUMENT.slot]);
+    expect(shown(files).state).toBe('In progress');
+    const tick = (id: 'photo' | 'signature') => ({
+      textKey: `upload.declaration.${id}`,
+      textVersion: 1,
+      lang: 'en' as const,
+      tickedAt: '2024-03-10T06:30:00.000Z',
+    });
+    expect(
+      shown({ ...files, declarations: { photo: tick('photo'), signature: tick('signature') } })
+        .state,
+    ).toBe('Completed');
   });
 
   it('TC-R1-15-59 (spec) the rules of a slot in each language', () => {

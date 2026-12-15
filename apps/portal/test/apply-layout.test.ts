@@ -45,6 +45,21 @@ const startDraft = vi.mocked(client.startDraft);
 
 const CODE = 'wbp_cons_2024';
 const H = (id: string): string => `/drives/wbp_cons_2024/apply?section=${id}`;
+/** The 2 upload declarations at the current text version (R1-60 P19). */
+const BOTH_DECLARATIONS: DraftView['declarations'] = {
+  photo: {
+    textKey: 'upload.declaration.photo',
+    textVersion: 1,
+    lang: 'en',
+    tickedAt: '2024-03-10T06:30:00.000Z',
+  },
+  signature: {
+    textKey: 'upload.declaration.signature',
+    textVersion: 1,
+    lang: 'en',
+    tickedAt: '2024-03-10T06:30:00.000Z',
+  },
+};
 type State = 'complete' | 'incomplete' | 'not_started';
 
 function withSections(states: readonly State[], changes: Partial<DraftView> = {}): DraftView {
@@ -142,8 +157,10 @@ describe('the stepper of the application page', () => {
     expect(shape(stepsC)[2]).toEqual(['inProgress', true, undefined]);
     checkOneCurrent(stepsC);
 
-    // (d)
-    const d = allChecked(withSections(['complete', 'complete', 'complete']));
+    // (d) R1-60 P19 (X8): the upload step needs the 2 declarations too.
+    const d = allChecked(
+      withSections(['complete', 'complete', 'complete'], { declarations: BOTH_DECLARATIONS }),
+    );
     const stepsD = stepperStepsOf(d, 'uploads', 'en');
     expect(shape(stepsD)[3]).toEqual(['completed', true, undefined]);
     expect(shape(stepsD)[4]).toEqual(['locked', false, undefined]);
@@ -151,7 +168,10 @@ describe('the stepper of the application page', () => {
     expect(stepPositionOf(d, 'uploads')).toEqual({ step: 4, total: 5 });
 
     // (e)
-    const e = withSections(['complete', 'complete', 'complete'], { files: [] });
+    const e = withSections(['complete', 'complete', 'complete'], {
+      files: [],
+      declarations: BOTH_DECLARATIONS,
+    });
     const stepsE = stepperStepsOf(e, 'education', 'en');
     expect(shape(stepsE)[3]).toEqual(['completed', false, H('uploads')]);
     expect(shape(stepsE)[4]).toEqual(['locked', false, undefined]);
