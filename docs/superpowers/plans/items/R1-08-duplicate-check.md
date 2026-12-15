@@ -1683,14 +1683,18 @@ of `duplicate.check` has no drive." In `## Layout`: the line of `packages/duplic
 Design §7: "In each drive, only the first complete application stays valid. The system holds the
 others for a decision by the PRB admin." This rule needs applications (R1-16, M3).
 
+**Change of 2026-12-15 (owner answer OQ10 of #83):** R1-16 does not build the 3 parts below that
+name R1-16. An application is complete only after the server check of the payment (design §6.2
+step 3), so the rule cannot act at the submit. Roadmap item R1-68 (after R1-18) builds them.
+
 | Part                                                                                                                                                                                                                                                | Item           |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | The table `candidate_link` (1 row for each confirmed pair, with the entry, the staff member and the time).                                                                                                                                          | R1-08 (Task 1) |
 | `linkedAccountsOf(db, accountId)` of `@prb/duplicates`: the linked accounts of 1 account, also through other links.                                                                                                                                 | R1-08 (Task 5) |
 | The permission `duplicate.review` with the scope `drive` (it is in the catalogue of R1-07; this item does not change it).                                                                                                                           | R1-07          |
-| At the submit of an application: call `linkedAccountsOf`, find the complete applications of the linked accounts in the drive, keep the first one valid and hold the others.                                                                         | R1-16          |
-| A link that is made after 2 linked accounts have complete applications in 1 drive: hold the later applications. R1-16 decides how it learns of a new link (a read at each state change, or an outbox event that R1-16 adds). R1-08 writes no event. | R1-16          |
-| The state "held" of an application, the queue of held applications for each drive, and the decision of the PRB admin.                                                                                                                               | R1-16          |
+| At the submit of an application: call `linkedAccountsOf`, find the complete applications of the linked accounts in the drive, keep the first one valid and hold the others.                                                                         | R1-68          |
+| A link that is made after 2 linked accounts have complete applications in 1 drive: hold the later applications. R1-16 decides how it learns of a new link (a read at each state change, or an outbox event that R1-16 adds). R1-08 writes no event. | R1-68          |
+| The state "held" of an application, the queue of held applications for each drive, and the decision of the PRB admin.                                                                                                                               | R1-68          |
 
 ## Design conflicts
 
