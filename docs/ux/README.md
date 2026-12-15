@@ -174,8 +174,8 @@ flowchart TD
 > layout with vertical steps for the application form: a horizontal stepper, an application strip,
 > a field grid of 3, 2 or 1 columns and a side column. See
 > [the revamp design §6](../superpowers/specs/2026-12-12-candidate-ui-revamp-design.md#6-layout-a-in-detail).
-> The text below describes the layout before the revamp. It stays in use until R1-59 and R1-62 move
-> the screens.
+> The application form (start page and steps 1 to 3) uses layout A from R1-59. The text below
+> describes the layout before the revamp. It stays in use for the profile until R1-62 moves it.
 
 The owner said that the first screens were "not exactly professional looking at all", "specially
 the profile and Application form". All form steps (p11 to p15, p20, p21, p23) and the profile (p08)

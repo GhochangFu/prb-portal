@@ -2,6 +2,7 @@
 // The application page /drives/<code>/apply (R1-14): the page only reads (L11), the start panel,
 // the states with no form, and the frame with the sections and the summary. The 2 API files are
 // mocks.
+import { t } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,7 +110,7 @@ describe('the application page only reads', () => {
     ]);
     expect(view.getByText('CONLADYCON24')).toBeTruthy();
     expect(view.container.textContent).toContain('₹170');
-    expect(view.container.querySelector('.rb-rule-ok')?.textContent).toBe('Meets the rule');
+    expect(view.container.querySelector('.rb-badge-success')?.textContent).toBe('Meets the rule');
     const button = view.getByRole('button', { name: 'Start application' });
     expect(button.tagName).toBe('BUTTON');
     expect(view.queryByRole('link', { name: 'Start application' })).toBeNull();
@@ -152,9 +153,9 @@ describe('the states of the application page with no form', () => {
       view.getByText('If a detail in your profile is wrong, correct it and open this page again.'),
     ).toBeTruthy();
     expect(view.getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/profile');
-    const row = view.container.querySelector('.rb-checks > div');
-    expect(row?.querySelector('dt')?.textContent).toBe('State of domicile: West Bengal');
-    expect(row?.querySelector('.rb-rule-no')?.textContent).toBe('Does not meet the rule');
+    const row = view.container.querySelector('tbody tr');
+    expect(row?.querySelector('th')?.textContent).toMatch(/^State of domicile: West Bengal/);
+    expect(row?.querySelector('.rb-badge-danger')?.textContent).toBe('Does not meet the rule');
     expect(view.queryByRole('button', { name: 'Start application' })).toBeNull();
     expect(view.container.querySelector('form')).toBeNull();
     expect(view.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -362,31 +363,31 @@ describe('the frame of the application page', () => {
     expect(view.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([
       'WBP Constable / Lady Constable 2024',
     ]);
-    const steps = view.getByRole('navigation', { name: 'Steps of the application' });
+    const steps = view.getByRole('navigation', { name: 'Application steps' });
     const items = within(steps).getAllByRole('listitem');
-    // The sections, then the upload step (R1-15).
-    expect(items.map((item) => item.querySelector('.rb-vstep-name')?.textContent)).toEqual([
+    // The sections, then the upload step (R1-15), then the preview step (R1-59, always locked).
+    expect(items.map((item) => item.querySelector('.rb-hstep-name')?.textContent)).toEqual([
       'Personal details',
       'Service',
       'Education',
       'Photo, signature and documents',
+      'Preview and submit',
     ]);
     expect(items[0]?.getAttribute('aria-current')).toBe('step');
-    // The current section has no link; each other section has its link.
+    // A completed step and a step in progress (not current) are links (OQ1, owner answer of
+    // 2026-12-15): no step is completed or in progress.
     expect(
       within(steps)
-        .getAllByRole('link')
+        .queryAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual([
-      '/drives/wbp_cons_2024/apply?section=service',
-      '/drives/wbp_cons_2024/apply?section=education',
-      '/drives/wbp_cons_2024/apply?section=uploads',
-    ]);
-    const summary = view.getByRole('complementary');
+    ).toEqual([]);
+    const summary = view.container.querySelector('dl.rb-strip');
     for (const value of ['CONLADYCON24', 'General', '₹170', '5 April 2024, 11:59 pm']) {
-      expect(summary.textContent).toContain(value);
+      expect(summary?.textContent).toContain(value);
     }
-    expect(summary.textContent).toContain('WBP Constable / Lady Constable 2024');
+    expect(view.getByRole('heading', { level: 1 }).textContent).toBe(
+      'WBP Constable / Lady Constable 2024',
+    );
   });
 
   it('TC-R1-14-55 (page) the page opens the first section that is not complete, or the section of the query', async () => {
@@ -397,15 +398,15 @@ describe('the frame of the application page', () => {
     ];
     loadDraft.mockResolvedValue({ status: 'ok', value: draftView(CODE, { sections }) });
     let view = show(await applyPage('en', CODE, undefined));
-    let current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    let current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Education');
     cleanup();
     view = show(await applyPage('en', CODE, 'service'));
-    current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Service');
     cleanup();
     view = show(await applyPage('en', CODE, 'no_such_section'));
-    current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Education');
     cleanup();
     loadDraft.mockResolvedValue({
@@ -416,10 +417,26 @@ describe('the frame of the application page', () => {
     });
     // Each section complete: the upload step (R1-15).
     view = show(await applyPage('en', CODE, undefined));
-    current = view.container.querySelector('[aria-current="step"] .rb-vstep-name');
+    current = view.container.querySelector('[aria-current="step"] .rb-hstep-name');
     expect(current?.textContent).toBe('Photo, signature and documents');
     // A section that is complete shows "Completed".
     expect(view.container.textContent).toContain('Completed');
+  });
+
+  it('TC-R1-14-55 (page) (review) a completed step and a step in progress are links', async () => {
+    const sections = [
+      { id: 'personal', state: 'complete' as const },
+      { id: 'service', state: 'incomplete' as const },
+      { id: 'education', state: 'not_started' as const },
+    ];
+    loadDraft.mockResolvedValue({ status: 'ok', value: draftView(CODE, { sections }) });
+    const view = show(await applyPage('en', CODE, 'education'));
+    const steps = view.getByRole('navigation', { name: 'Application steps' });
+    expect(
+      within(steps)
+        .queryAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([`/drives/${CODE}/apply?section=personal`, `/drives/${CODE}/apply?section=service`]);
   });
 
   it('TC-R1-14-55 (page) the Bengali page has the Bengali names and the Bengali summary', async () => {
@@ -428,14 +445,20 @@ describe('the frame of the application page', () => {
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe(
       'পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪',
     );
-    const steps = view.getByRole('navigation', { name: 'আবেদনের ধাপগুলি' });
+    const steps = view.getByRole('navigation', { name: t('bn', 'frame.stepsLabel') });
     expect(
       within(steps)
         .getAllByRole('listitem')
-        .map((item) => item.querySelector('.rb-vstep-name')?.textContent),
-    ).toEqual(['ব্যক্তিগত তথ্য', 'পরিষেবা', 'শিক্ষা', 'ছবি, স্বাক্ষর ও নথি']);
-    expect(view.getByRole('complementary').textContent).toContain('সাধারণ');
-    expect(view.getByRole('complementary').textContent).toContain('₹১৭০');
+        .map((item) => item.querySelector('.rb-hstep-name')?.textContent),
+    ).toEqual([
+      'ব্যক্তিগত তথ্য',
+      'পরিষেবা',
+      'শিক্ষা',
+      'ছবি, স্বাক্ষর ও নথি',
+      t('bn', 'apply.step.preview'),
+    ]);
+    expect(view.container.querySelector('dl.rb-strip')?.textContent).toContain('সাধারণ');
+    expect(view.container.querySelector('dl.rb-strip')?.textContent).toContain('₹১৭০');
   });
 });
 
@@ -493,13 +516,15 @@ describe('the controls of the application form', () => {
 
   it('TC-R1-14-64 (page) (gate) a value of the profile is read-only, not required and has no mark', async () => {
     const view = show(await applyPageFor());
-    const input = view.container.querySelector<HTMLInputElement>('input[id="gender"]');
-    expect(input?.readOnly).toBe(true);
-    expect(input?.hasAttribute('required')).toBe(false);
-    expect(input?.hasAttribute('name')).toBe(false);
-    const label = view.container.querySelector('label[for="gender"]');
-    expect(label?.querySelector('.rb-req')).toBeNull();
-    expect(label?.querySelector('.rb-optional')).toBeNull();
+    // Layout A (R1-59): the profile value is a read-only field, not an input.
+    expect(view.container.querySelector('input[id="gender"]')).toBeNull();
+    const box = view.container.querySelector('[id="gender"]');
+    const field = box?.querySelector('.rb-rofield');
+    expect(field?.querySelector('.rb-label')?.textContent).toBe('Gender');
+    expect(field?.querySelector('.rb-rofield-value')?.textContent).toBe('Male');
+    expect(box?.querySelector('[name]')).toBeNull();
+    expect(box?.querySelector('.rb-req')).toBeNull();
+    expect(box?.querySelector('.rb-optional')).toBeNull();
   });
 });
 

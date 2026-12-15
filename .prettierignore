@@ -16,3 +16,5 @@ packages/drives/test/fixtures/*.canonical.json
 # The generated candidate files and runner reports of the drives (JSON.stringify text).
 drives/*/*.candidates.json
 drives/*/*.report.json
+# The recorded markup of a test baseline (R1-59, TC-R1-59-41): the test compares the bytes.
+apps/portal/test/baseline/

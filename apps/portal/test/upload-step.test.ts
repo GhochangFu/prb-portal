@@ -861,7 +861,7 @@ describe('the files of the page', () => {
     });
     expect(page.container.querySelector('input')).toBeNull();
     expect(page.container.querySelector('main button, form')).toBeNull();
-    expect(page.container.querySelector('[aria-current="step"] .rb-vstep-name')?.textContent).toBe(
+    expect(page.container.querySelector('[aria-current="step"] .rb-hstep-name')?.textContent).toBe(
       'Photo, signature and documents',
     );
     cleanup();
@@ -875,14 +875,15 @@ describe('the files of the page', () => {
       const page = render(
         createElement(ApplyScreen, { lang: 'en', view, sectionParam: 'uploads' }),
       );
-      const last = page.container.querySelectorAll('.rb-vstep-state');
-      const state = last[last.length - 1]?.textContent;
+      // The upload step is the 4th step; the last step is the locked preview step (R1-59).
+      const state = page.container.querySelectorAll('.rb-hstep-state')[3]?.textContent;
       const form = page.container.querySelector('#rb-apply-form');
       cleanup();
       return { state, form };
     };
     const none = shown(withDocument());
-    expect(none.state).toBe('Not started');
+    // The current upload step with no checked file is in progress (R1-59 planner decision P2).
+    expect(none.state).toBe('In progress');
     expect(none.form).not.toBeNull();
     expect(shown(checkedView(2, ['photo'])).state).toBe('In progress');
     expect(shown(checkedView(2, ['photo', 'signature', DOCUMENT.slot])).state).toBe('Completed');

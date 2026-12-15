@@ -27,6 +27,8 @@ const NEW_EN: Readonly<Record<string, string>> = {
   'side.faq': 'FAQ',
 };
 const NEW = Object.keys(NEW_EN);
+/** The keys that a later item adds (R1-59): the hash of the tree before R1-58 does not hold them. */
+const LATER = ['apply.step.preview'];
 
 /** The existing keys that the new components use. */
 const USED = [
@@ -69,7 +71,9 @@ describe('the texts of layout A', () => {
       ['en', en],
       ['bn', bn],
     ] as const) {
-      const old = Object.entries(messages).filter(([key]) => !NEW.includes(key));
+      const old = Object.entries(messages).filter(
+        ([key]) => !NEW.includes(key) && !LATER.includes(key),
+      );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         OLD_SHA256[lang],
       );

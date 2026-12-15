@@ -67,6 +67,8 @@ function smallButtons(page: Page): Promise<string[]> {
     for (const root of roots) {
       if (root === null) continue;
       for (const button of Array.from(root.querySelectorAll('button, label.rb-btn, a.rb-btn'))) {
+        // A control of the layout-A frame: TC-R1-59-19 checks it (44 x 44 px on a phone).
+        if (button.closest('.rb-hstepper') !== null) continue;
         const box = button.getBoundingClientRect();
         if (box.width === 0 && box.height === 0) continue;
         if (box.width < 48 || box.height < 48) {

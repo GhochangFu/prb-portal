@@ -66,10 +66,13 @@ export interface UploadFieldProps {
   versionOf: () => number;
   setVersion: (next: number) => void;
   onChecked: (slot: string) => void;
+  /** Tells the step the error text that the field shows now for an upload or a check; undefined when it shows none. */
+  onError?: ((slot: string, message: string | undefined) => void) | undefined;
 }
 
 export function UploadField(props: UploadFieldProps): ReactElement {
-  const { lang, driveCode, file, missing, queue, versionOf, setVersion, onChecked } = props;
+  const { lang, driveCode, file, missing, queue, versionOf, setVersion, onChecked, onError } =
+    props;
   const kind = kindOf(file.slot);
   const title = file.label[lang];
   const upload = useUpload({
@@ -114,6 +117,13 @@ export function UploadField(props: UploadFieldProps): ReactElement {
   useEffect(() => {
     if (upload.state === 'error') setCropped(undefined);
   }, [upload.state]);
+
+  // The error of an upload or a check that the field shows now: the error summary of the step
+  // shows it in the link of this field (R1-59 W6).
+  const shownError = upload.state === 'error' ? upload.error : undefined;
+  useEffect(() => {
+    onError?.(file.slot, shownError);
+  }, [onError, file.slot, shownError]);
 
   const chooser = (): HTMLInputElement | null =>
     box.current?.querySelector<HTMLInputElement>('input[type="file"]') ?? null;

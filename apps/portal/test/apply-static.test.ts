@@ -1,0 +1,37 @@
+// The static rules of the source files of the application page (R1-59): no layout code for a field
+// ID of a drive (TC-R1-59-25) and no console call (TC-R1-59-50, owner rule "Never log a candidate
+// value").
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const APPLY_DIR = fileURLToPath(new URL('../components/apply', import.meta.url));
+
+/** Each .ts and .tsx file under the folder. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const FILES = sourceFiles(APPLY_DIR);
+
+describe('the source files of the application page', () => {
+  it('TC-R1-59-25 (static) the layout has no code for a field ID of a drive', () => {
+    expect(FILES.length).toBeGreaterThan(10);
+    for (const file of FILES) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(
+        /\b(service_group|msp|nco|class_x_year|hs_passed|birth_date)\b/,
+      );
+    }
+  });
+
+  it('TC-R1-59-50 (static) no source file of the application page has a console call', () => {
+    for (const file of FILES) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/\bconsole\./);
+    }
+  });
+});

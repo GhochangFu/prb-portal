@@ -1,6 +1,7 @@
 'use client';
 // The horizontal stepper of layout A (R1-58, revamp §6.2 item 3). On a desktop: 1 bar with the
-// steps; a completed step shows a tick and is a link, the current step has the primary-soft
+// steps; a completed step shows a tick; a completed step and a step in progress are links (OQ1,
+// owner answer of 2026-12-15, PR #80); the current step has the primary-soft
 // background and a 3 px primary line at the bottom. On a phone: 1 line "Step 2 of 5: Service" and
 // an "All steps" button that opens the list. The current step can be completed (defect W5): it
 // keeps the tick and the text Completed, and it is not a link. The button works as the header menu:
@@ -19,7 +20,10 @@ export interface StepperStep {
   state: StepperState;
   /** Exactly 1 step is the current step. */
   current?: boolean | undefined;
-  /** Used only for a completed step that is not the current step. */
+  /**
+   * Used only for a step that is completed or in progress and is not the current step; a step not
+   * started and a locked step are never links.
+   */
   href?: string | undefined;
 }
 
@@ -117,7 +121,10 @@ export function HorizontalStepper({ lang, steps }: HorizontalStepperProps): Reac
               </span>
             </>
           );
-          const link = step.state === 'completed' && !isCurrent && step.href !== undefined;
+          const link =
+            (step.state === 'completed' || step.state === 'inProgress') &&
+            !isCurrent &&
+            step.href !== undefined;
           return (
             <li
               key={`${String(index)}-${step.name}`}

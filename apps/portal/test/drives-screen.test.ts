@@ -139,7 +139,7 @@ describe('the drive list page', () => {
     expect(view.getByText('You cannot apply to this advertisement.')).toBeTruthy();
     expect(view.container.querySelector('.rb-rule-no')?.textContent).toBe('Does not meet the rule');
     expect(
-      view.getByText('You are 28 years 6 months 17 days Your age is above the upper limit.'),
+      view.getByText('You are 28 years 6 months 17 days. Your age is above the upper limit.'),
     ).toBeTruthy();
   });
 
@@ -242,7 +242,7 @@ describe('the rows and the paths of the drive list', () => {
         id: 'a2',
         rule: AGE.text.en,
         result: 'fails',
-        value: 'You are 28 years 6 months 17 days Your age is above the upper limit.',
+        value: 'You are 28 years 6 months 17 days. Your age is above the upper limit.',
       },
       {
         id: 'a3',
@@ -256,6 +256,22 @@ describe('the rows and the paths of the drive list', () => {
     expect(rowsOf([AGE], 'bn')).toStrictEqual([
       { id: AGE.ruleId, rule: AGE.text.bn, result: 'meets', value: 'আপনার বয়স ২৮ বছর' },
     ]);
+  });
+
+  it('TC-R1-59-59 (unit) (review) rowsOf ends the value with a full stop before the reason', () => {
+    const over = { ...AGE, outcome: 'does_not_meet' as const, reason: 'over_age' as const };
+    expect(rowsOf([over], 'en')[0]?.value).toBe(
+      'You are 28 years 6 months 17 days. Your age is above the upper limit.',
+    );
+    expect(rowsOf([over], 'bn')[0]?.value).toBe('আপনার বয়স ২৮ বছর। আপনার বয়স ঊর্ধ্বসীমার বেশি।');
+    // A value that ends with its full stop keeps 1 full stop.
+    const ended = { ...over, value: { en: 'You are 31 years.', bn: 'আপনার বয়স ৩১ বছর।' } };
+    expect(rowsOf([ended], 'en')[0]?.value).toBe(
+      'You are 31 years. Your age is above the upper limit.',
+    );
+    expect(rowsOf([ended], 'bn')[0]?.value).toBe('আপনার বয়স ৩১ বছর। আপনার বয়স ঊর্ধ্বসীমার বেশি।');
+    // A value with no reason does not change.
+    expect(rowsOf([AGE], 'en')[0]?.value).toBe('You are 28 years 6 months 17 days');
   });
 
   it('R1-13 (support) the log-in path and the start path in each language', () => {

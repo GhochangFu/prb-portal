@@ -128,7 +128,10 @@ describe('the start of a draft in the browser', () => {
 
   it('TC-R1-14-61 (api) startDraft sends 1 POST with the body {} to the same origin', async () => {
     const calls = answerAll(201, draftView());
-    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started' });
+    await expect(startDraft(CODE)).resolves.toStrictEqual({
+      status: 'started',
+      step: 'personal',
+    });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`/candidate/v1/drives/${CODE}/application`);
     expect(calls[0]?.init?.method).toBe('POST');
@@ -140,7 +143,10 @@ describe('the start of a draft in the browser', () => {
 
   it('TC-R1-14-61 (api) the 5 results of startDraft', async () => {
     answerAll(200, draftView());
-    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started' });
+    await expect(startDraft(CODE)).resolves.toStrictEqual({
+      status: 'started',
+      step: 'personal',
+    });
     for (const code of ['drive_not_open', 'profile_incomplete', 'not_eligible'] as const) {
       answerAll(409, { error: code, requestId: 'r' });
       await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'refused', code });
@@ -162,11 +168,55 @@ describe('the start of a draft in the browser', () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('network')));
     await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'failed' });
   });
+
+  it('TC-R1-59-03 (api) startDraft gives the first section of the view', async () => {
+    for (const status of [201, 200]) {
+      answerAll(status, draftView());
+      await expect(startDraft(CODE), String(status)).resolves.toStrictEqual({
+        status: 'started',
+        step: 'personal',
+      });
+    }
+    answerAll(201, {});
+    await expect(startDraft(CODE)).resolves.toStrictEqual({
+      status: 'started',
+      step: null,
+    });
+  });
+
+  it('TC-R1-59-55 (api) (review) a 200 gives the first step that is not complete', async () => {
+    const ids = draftView().form.sections.map((section) => section.id);
+    const done = (count: number) =>
+      draftView(CODE, {
+        sections: ids.map((id, index) => ({
+          id,
+          state: index < count ? ('complete' as const) : ('not_started' as const),
+        })),
+      });
+    // The draft already exists (a second tab): the first section that is not complete.
+    answerAll(200, done(1));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started', step: ids[1] });
+    // Each section is complete: the upload step.
+    answerAll(200, done(ids.length));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started', step: 'uploads' });
+    // A 201 is a new draft: step 1.
+    answerAll(201, done(1));
+    await expect(startDraft(CODE)).resolves.toStrictEqual({ status: 'started', step: ids[0] });
+  });
 });
 
 describe('the save of a section in the browser', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('TC-R1-59-35 (api) (review) a 413 gives too_large, as 422 draft_too_large', async () => {
+    for (const body of [{ error: 'payload_too_large', requestId: 'r' }, {}, 'too large']) {
+      answerAll(413, body);
+      await expect(
+        saveDraftSection(CODE, 'service', { version: 2, values: {} }),
+      ).resolves.toStrictEqual({ status: 'too_large' });
+    }
   });
 
   const BODY = { version: 2, values: { service_group: 'N', nco: false, msp: false } };
@@ -227,7 +277,6 @@ describe('the save of a section in the browser', () => {
       [422, { error: 'draft_invalid', requestId: 'r' }],
       [422, { error: 'draft_invalid', fields: [{ fieldId: 1 }], requestId: 'r' }],
       [404, { error: 'draft_not_found', requestId: 'r' }],
-      [413, { error: 'payload_too_large', requestId: 'r' }],
       [500, { error: 'internal_error', requestId: 'r' }],
     ] as const) {
       answerAll(status, body);

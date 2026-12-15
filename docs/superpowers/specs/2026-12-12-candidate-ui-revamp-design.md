@@ -117,8 +117,10 @@ Order from the top:
    strip**: Advt. no. | Category | Fee | Last date. The last date has the warning colours.
 3. **Stepper**: 1 horizontal bar with all steps: number or tick, name, state ("Completed",
    "In progress", "Not started", "Locked"). The current step has the primary-soft background and a
-   3 px primary line at the bottom. A completed step shows a tick and is a link. The current step is
-   not a link. "Preview and submit" shows as "Locked" until R1-16 exists and all steps are complete.
+   3 px primary line at the bottom. A completed step shows a tick. A completed step and a step in
+   progress are links; the current step, a step not started and a locked step are not links (owner
+   answer of 2026-12-15, PR #80). "Preview and submit" shows as "Locked" until R1-16 exists and all
+   steps are complete.
    On a phone: 1 line "Step 2 of 5: Service" and a "All steps" button that opens the list.
 4. **Main grid**: the step card (flexible width) and a side column of 300 px.
    - **Step card**: head (step title, "Step n of N", and "Draft saved at 2:54 pm" at the right),

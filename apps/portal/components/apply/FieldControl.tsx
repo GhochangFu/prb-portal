@@ -1,15 +1,13 @@
 // The control of 1 field of the application form (R1-14, Application-form.md): radios for a yes/no
 // answer and for a short list, a select for a long list, the 3 boxes of a date, a number box and a
 // text box. No answer is selected before the candidate selects it (L4). A value of the profile is
-// a read-only box with no name, so it is never sent.
+// a read-only field with no name, so it is never sent.
 import type { DraftView } from '@prb/application/form';
 import { ChoiceGroup, DateOfBirth, SelectField, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { FieldConfig } from './display';
 import { ProfileValue } from './ProfileValue';
-
-/** A list of this many options or fewer shows as radios; a longer list is a select. */
-const MAX_RADIOS = 6;
+import { controlOf, inlineChoices, shownOptions } from './span';
 
 const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 
@@ -60,14 +58,12 @@ export function FieldControl({
         />
       );
     case 'pick_list': {
-      const allowed = Object.hasOwn(view.allowedOptions, field.id)
-        ? view.allowedOptions[field.id]
-        : undefined;
+      const shown = new Set(shownOptions(field, view).map((option) => option.code));
       const options = field.options
-        .filter((option) => allowed === undefined || allowed.includes(option.code))
+        .filter((option) => shown.has(option.code))
         .map((option) => ({ value: option.code, label: option.label[lang] }));
       const value = typeof stored === 'string' ? stored : undefined;
-      if (options.length <= MAX_RADIOS) {
+      if (controlOf(field, view) === 'radios') {
         return (
           <ChoiceGroup
             type="radio"
@@ -77,6 +73,7 @@ export function FieldControl({
             hint={hint}
             error={error}
             required={field.required}
+            inline={inlineChoices(field, view)}
             options={options}
             defaultValues={value === undefined ? undefined : [value]}
           />

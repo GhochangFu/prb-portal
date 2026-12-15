@@ -16,7 +16,9 @@ This file is written in ASD-STE100 Simplified Technical English.
   `HorizontalStepper`, `FieldGrid` and `FieldGridItem` (with `fieldSpan`, the span of a field from
   its type), `StepCard`, `GroupHeading`, `ReadOnlyField`, `SideColumn` (with `EligibilityCard` and
   `HelpCard`) and `WorkspaceLayout`. The root of each component has the class `rb-compact`: the
-  compact field and text sizes apply only inside it.
+  compact field and text sizes apply only inside it. R1-59 adds `EligibilityTable` (the table of
+  `EligibilityCard` alone, for the start card) and makes the Category and Fee pairs of
+  `ApplicationStrip` optional (a pair with no value does not show).
 - **Helpers** (`src/text/`): the translations (`t`), the formatters of numbers, money, dates and
   file sizes, the language paths, the display settings (2 session cookies) and the site settings.
 - **Styles** (`src/styles/`): plain CSS with custom properties. No inline `style` attribute: the

@@ -764,6 +764,16 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
   border-radius: var(--radius-lg);
 }
 
+/* The heading of a layout-A card (the start card of R1-59). */
+.rb-portal .rb-la-card > h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-la-card > h2 {
+  font-size: 1.125rem;
+}
+
 /* ---------- Step card, group heading, read-only field (R1-58 Task 10, revamp §6.2 item 4) ---------- */
 .rb-portal .rb-stepcard {
   background: var(--surface);
@@ -774,6 +784,10 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
 .rb-portal .rb-stepcard-body,
 .rb-portal .rb-stepcard-foot {
   padding: var(--density-card-pad);
+}
+/* A notice or an error summary at the top of the body of a step card (R1-59). */
+.rb-portal .rb-stepcard-body > :is(.rb-notice, .rb-errsum) {
+  margin: 0 0 0.75rem;
 }
 .rb-portal .rb-stepcard-head {
   display: flex;
@@ -935,10 +949,12 @@ html[lang='bn'] .rb-portal .rb-sidecard h2 {
   font-size: var(--density-help);
   color: var(--ink-muted);
 }
-/* The side column beside the card (from 1200 px) and on a phone is narrow: each result badge goes
+/* The side column beside the card (from 1200 px) and a phone are narrow: each result badge goes
  * under its rule text, so that the rule text gets the full width. The elements stay a table, with
- * the column heads for a screen reader (visually hidden); Chromium keeps the table roles. */
-@media (width >= 1200px), (width < 768px) {
+ * the column heads for a screen reader (visually hidden); Chromium keeps the table roles. The
+ * first block is for each table on a phone. The second block is for the side column: from 1200 px
+ * the rule applies only there, because the start card of R1-59 is wide and keeps the 2 columns. */
+@media (width < 768px) {
   .rb-portal .rb-sidetable thead {
     position: absolute;
     width: 1px;
@@ -965,6 +981,33 @@ html[lang='bn'] .rb-portal .rb-sidecard h2 {
     align-self: stretch;
   }
 }
+@media (width >= 1200px), (width < 768px) {
+  .rb-portal .rb-sidecol .rb-sidetable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .rb-portal .rb-sidecol .rb-sidetable tbody tr {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0.375rem 0;
+    border-top: var(--border-card) solid var(--line-soft);
+  }
+  .rb-portal .rb-sidecol .rb-sidetable tbody :is(th, td) {
+    padding: 0;
+    border-top: 0;
+    text-align: left;
+  }
+  /* The rule text takes the full width of the row; the badge keeps its own width. */
+  .rb-portal .rb-sidecol .rb-sidetable tbody th {
+    align-self: stretch;
+  }
+}
 /* A compact badge on 1 line (also in Bengali, where the base rule of the badge is larger). */
 .rb-portal .rb-sidetable .rb-badge,
 html[lang='bn'] .rb-portal .rb-sidetable .rb-badge {
@@ -978,6 +1021,14 @@ html[lang='bn'] .rb-portal .rb-sidetable .rb-badge {
   width: 0.875rem;
   height: 0.875rem;
   flex: none;
+}
+/* On a phone with large text (320 px, 120 %) a badge on 1 line can be wider than the side card
+ * (TC-R1-59-48): there its text wraps. */
+@media (width < 768px) {
+  .rb-portal .rb-sidetable .rb-badge,
+  html[lang='bn'] .rb-portal .rb-sidetable .rb-badge {
+    white-space: normal;
+  }
 }
 .rb-portal .rb-sidelinks {
   list-style: none;
@@ -1045,4 +1096,23 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
   gap: 0.5rem;
   min-height: var(--density-control-h);
   min-width: var(--density-control-h);
+}
+
+/* The date field in the compact scope (R1-59, review of #80, owner answer of 2026-12-15): the 3
+ * boxes stay on 1 line in a cell of the field grid. Each box starts from its width of recipes.css
+ * (day and month 88 px, year 160 px) and shrinks with the cell, never below a touch target. The
+ * date field outside the compact scope (the profile screen) does not change. */
+.rb-portal .rb-compact .rb-dob {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-compact .rb-dob > .rb-field {
+  flex: 0 1 var(--field-w-xs);
+  min-width: max(2.75rem, 44px);
+}
+.rb-portal .rb-compact .rb-dob > .rb-field:last-child {
+  flex-basis: var(--field-w-sm);
+}
+.rb-portal .rb-compact .rb-dob .rb-input {
+  max-width: none;
 }

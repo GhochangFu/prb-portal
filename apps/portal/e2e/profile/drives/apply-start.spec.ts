@@ -50,29 +50,32 @@ test.describe('the start of an application', () => {
     await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeVisible();
     // The focus is on the heading of the section (the button of the start is gone).
     await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeFocused();
+    // Layout A (§6.2 item 4): a value of the profile is a read-only field (a group named by its
+    // label), not a text box; it has no hint "From your profile.".
     for (const [label, value] of PROFILE_VALUES) {
-      const input = main.getByRole('textbox', { name: label, exact: true });
-      await expect(input, label).toHaveValue(value);
-      await expect(input, label).toHaveAttribute('readonly', '');
-      const hint = await input.getAttribute('aria-describedby');
-      expect(hint, label).not.toBeNull();
-      await expect(page.locator(`[id="${hint ?? ''}"]`), label).toHaveText('From your profile.');
+      const field = main.getByRole('group', { name: label, exact: true });
+      await expect(field, label).toContainText(value);
+      await expect(main.getByRole('textbox', { name: label, exact: true }), label).toHaveCount(0);
     }
+    await expect(main.getByText('From your profile.')).toHaveCount(0);
     await expect(main.getByRole('link', { name: 'Edit profile' })).toHaveAttribute(
       'href',
       '/profile',
     );
-    const steps = page.getByRole('navigation', { name: 'Steps of the application' });
-    await expect(steps.locator('.rb-vstep-name')).toHaveText([
+    const steps = page.getByRole('navigation', { name: 'Application steps', exact: true });
+    await expect(steps.locator('.rb-hstep-name')).toHaveText([
       'Personal details',
       'Service',
       'Education',
       'Photo, signature and documents',
+      'Preview and submit',
     ]);
-    const summary = page.getByRole('complementary', { name: 'Your application' });
-    for (const value of [NAME, 'CONLADYCON24', 'General', '₹170', '5 April 2024, 11:59 pm']) {
+    // The summary values are in the strip of the application (§6.2 item 2); NAME is the h1.
+    const summary = page.locator('main .rb-strip');
+    for (const value of ['CONLADYCON24', 'General', '₹170', '5 April 2024, 11:59 pm']) {
       await expect(summary, value).toContainText(value);
     }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(NAME);
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page).toHaveTitle(/^Personal details/);
     const axe = await new AxeBuilder({ page })
@@ -130,9 +133,9 @@ test.describe('the start of an application', () => {
     const main = page.getByRole('main');
     await expect(main.getByText('You cannot apply to this advertisement.')).toBeVisible();
     const row = main
-      .locator('.rb-checks > div')
-      .filter({ has: page.locator('.rb-rule-no', { hasText: 'Does not meet the rule' }) });
-    await expect(row.locator('dt')).toContainText('State of domicile');
+      .locator('tbody tr')
+      .filter({ has: page.locator('.rb-badge', { hasText: 'Does not meet the rule' }) });
+    await expect(row.locator('th')).toContainText('State of domicile');
     await expect(main.locator('form')).toHaveCount(0);
     await expect(main.getByRole('button', { name: 'Start application' })).toHaveCount(0);
     expect(await main.innerText()).not.toContain('domicile_ur');
