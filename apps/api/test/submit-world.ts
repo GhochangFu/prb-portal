@@ -278,3 +278,28 @@ export function useSubmitWorld(): () => ProfileWorld {
   });
   return world;
 }
+
+/** TC-R1-16-39: runs fn while a trigger of the drive database (made as the superuser) refuses
+ *  each audit event application.submitted. The trigger and its function go after fn. */
+export async function withFailingAudit<T>(
+  w: ProfileWorld,
+  code: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  await withAdmin(w.pg, driveDb(code), async (client) => {
+    await client.query(
+      "create function public.t_r1_16_fail() returns trigger language plpgsql as $$ begin raise exception 'test'; end $$",
+    );
+    await client.query(
+      "create trigger t_r1_16_fail before insert on public.audit_event for each row when (new.action = 'application.submitted') execute function public.t_r1_16_fail()",
+    );
+  });
+  try {
+    return await fn();
+  } finally {
+    await withAdmin(w.pg, driveDb(code), async (client) => {
+      await client.query('drop trigger if exists t_r1_16_fail on public.audit_event');
+      await client.query('drop function if exists public.t_r1_16_fail()');
+    });
+  }
+}
