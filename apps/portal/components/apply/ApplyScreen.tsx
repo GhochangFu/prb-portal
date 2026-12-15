@@ -9,12 +9,14 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.server';
-import { UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
+import { PREVIEW_STEP, UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
 import { ApplyLive } from './ApplyLive';
 import { DocumentTitle } from './DocumentTitle';
 import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
+import { PreviewStep } from './preview/PreviewStep';
+import { SubmittedScreen } from './preview/SubmittedScreen';
 import { ReadOnlyAnswers } from './ReadOnlyAnswers';
 import { SectionForm } from './SectionForm';
 import { stepPositionOf } from './steps';
@@ -62,10 +64,16 @@ export function ApplyScreen({
   view: DraftView;
   sectionParam: string | undefined;
 }): ReactElement {
+  // A submitted application: the same page for each URL (R1-16 planner decision P13).
+  if (view.state === 'submitted') return <SubmittedScreen lang={lang} view={view} />;
   const current = currentSectionOf(view, sectionParam);
   const section = view.form.sections.find((item) => item.id === current);
   const title =
-    current === UPLOADS_STEP ? t(lang, 'upload.stepTitle') : (section?.title[lang] ?? '');
+    current === UPLOADS_STEP
+      ? t(lang, 'upload.stepTitle')
+      : current === PREVIEW_STEP
+        ? t(lang, 'apply.step.preview')
+        : (section?.title[lang] ?? '');
   if (view.window !== 'open') {
     return (
       <ApplyFrame lang={lang} view={view} current={current} eligibility={[]}>
@@ -93,7 +101,15 @@ export function ApplyScreen({
   return (
     <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>
       <ApplyLive>
-        {current === UPLOADS_STEP ? (
+        {current === PREVIEW_STEP ? (
+          <PreviewStep
+            key={`preview:${String(view.version)}`}
+            lang={lang}
+            view={view}
+            step={position.step}
+            total={position.total}
+          />
+        ) : current === UPLOADS_STEP ? (
           <UploadStep
             key={current}
             lang={lang}

@@ -3,16 +3,18 @@
 // for each required file of the draft, in the order of the view. "Save and continue" checks that
 // each file is there: a missing file gives the error summary with a link to its field, and the
 // field shows the error too (Application-form.md). With each
-// file there, the step shows the notice upload.stepDone and stays (planner decision P17: R1-16
-// adds the next step). The uploads of the page run one after the other (useUploadQueue). R1-59
+// file there, the page goes to the preview step (R1-16) and the live region reads upload.stepDone.
+// The uploads of the page run one after the other (useUploadQueue). R1-59
 // W6: the link of a field in the summary has the error that the field shows now (UploadField
 // onError); a field with no error now keeps its "Add: <title>" text.
 import type { DraftView } from '@prb/application/form';
-import { ErrorSummary, FormSection, Notice, formatNumber, t, type Lang } from '@prb/ui';
+import { ErrorSummary, FormSection, formatNumber, t, type Lang } from '@prb/ui';
+import { useRouter } from 'next/navigation';
 import { useCallback, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
-import { useAnnounce, useSettleOnMount } from '../ApplyLive';
+import { PREVIEW_STEP, sectionHref } from '../../../lib/drive-paths';
+import { requestSettle, useSettleOnMount } from '../ApplyLive';
 import { fieldIdOf } from './slot';
 import { UploadField } from './UploadField';
 import { useUploadQueue } from './useUpload';
@@ -30,7 +32,7 @@ export function UploadStep({
   total?: number | undefined;
 }): ReactElement {
   const { queue, versionOf, setVersion } = useUploadQueue(view.version);
-  const announce = useAnnounce();
+  const router = useRouter();
   // The slots that this page checked (the view of the server can come later).
   const [checked, setChecked] = useState<readonly string[]>([]);
   const [errors, setErrors] = useState<readonly { field: string; slot: string; message: string }[]>(
@@ -38,7 +40,6 @@ export function UploadStep({
   );
   // The error that each field shows now (W6): the link of the field in the summary has it.
   const [current, setCurrent] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const [complete, setComplete] = useState(false);
   const title = t(lang, 'upload.stepTitle');
   useDocumentTitle([title, view.names[lang]], errors.length > 0, lang);
   // A save of the last section comes here: the focus goes to the heading.
@@ -67,7 +68,6 @@ export function UploadStep({
     // The old errors go first, so the error summary mounts again and takes the focus.
     flushSync(() => {
       setErrors([]);
-      setComplete(false);
     });
     const missing = view.files.filter(
       (file) => file.state !== 'checked' && !checked.includes(file.slot),
@@ -82,13 +82,13 @@ export function UploadStep({
       );
       return;
     }
-    setComplete(true);
-    announce(t(lang, 'upload.stepDone'));
+    requestSettle(t(lang, 'upload.stepDone'));
+    router.push(sectionHref(view.driveCode, PREVIEW_STEP, lang));
+    router.refresh();
   };
 
   return (
     <form id="rb-apply-form" tabIndex={-1} method="post" noValidate onSubmit={onSubmit}>
-      {complete ? <Notice tone="success">{t(lang, 'upload.stepDone')}</Notice> : null}
       <ErrorSummary
         lang={lang}
         errors={errors.map((error) => ({

@@ -1,0 +1,49 @@
+// The page of a submitted application (R1-16 planner decision P13): each URL of the application
+// page shows the confirmation, then the answers, the files and the declaration as text, with no
+// control and no Edit link.
+import type { DraftView } from '@prb/application/form';
+import { t, type Lang } from '@prb/ui';
+import type { ReactElement } from 'react';
+import { PREVIEW_STEP } from '../../../lib/drive-paths';
+import { ApplyFrame } from '../ApplyFrame';
+import { ApplyLive } from '../ApplyLive';
+import { DocumentTitle } from '../DocumentTitle';
+import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
+import { ReadOnlyFiles } from '../upload/ReadOnlyFiles';
+import { declarationTextOf } from './declarationText';
+import { SubmittedPanel } from './SubmittedPanel';
+
+export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
+  return (
+    <ApplyFrame lang={lang} view={view} current={PREVIEW_STEP} eligibility={[]}>
+      <ApplyLive>
+        <DocumentTitle parts={[t(lang, 'submitted.title'), view.names[lang]]} />
+        <SubmittedPanel lang={lang} view={view} />
+        <ReadOnlyAnswers
+          lang={lang}
+          view={view}
+          sections={view.form.sections.map((section) => section.id)}
+        />
+        <ReadOnlyFiles lang={lang} view={view} />
+        <section className="rb-panel" aria-labelledby="rb-apply-declaration">
+          <div className="rb-panel-head">
+            <h2 id="rb-apply-declaration">{t(lang, 'preview.declaration.title')}</h2>
+          </div>
+          <div className="rb-panel-body">
+            <ol className="rb-declare-list">
+              {view.declaration.items.map((item) => (
+                <li key={item.id}>{declarationTextOf(lang, view.declaration, item)}</li>
+              ))}
+            </ol>
+            <dl className="rb-kv">
+              <div>
+                <dt>{t(lang, 'preview.place')}</dt>
+                <dd>{view.place}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </ApplyLive>
+    </ApplyFrame>
+  );
+}
