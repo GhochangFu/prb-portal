@@ -159,10 +159,17 @@ export async function openRules(
   kind: 'photo' | 'signature',
   lang: 'en' | 'bn' = 'en',
 ): Promise<void> {
-  await card(page, kind, lang)
-    .getByRole('button', { name: t(lang, 'upload.rules.link'), exact: true })
-    .click();
-  await expect(rulesWindow(page, lang)).toBeVisible();
+  const link = card(page, kind, lang).getByRole('button', {
+    name: t(lang, 'upload.rules.link'),
+    exact: true,
+  });
+  const dialog = rulesWindow(page, lang);
+  // A click before hydration does nothing (the server HTML shows the cards first): click again
+  // until the window is open, as openPanels of TC-R1-58-43.
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await link.click();
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
 }
 
 /** Closes the rules window with its Close button and waits until it is gone. */
