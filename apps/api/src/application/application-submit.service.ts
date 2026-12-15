@@ -53,7 +53,7 @@ import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
-import { profileOf } from '../drives/profile-input.js';
+import { educationLevelOf, profileOf } from '../drives/profile-input.js';
 import { ApplicationDraftService, type Drive } from './application-draft.service.js';
 import {
   insertApplication,
@@ -234,6 +234,7 @@ export class ApplicationSubmitService {
       candidateId: accountId,
       name: snapshot.personal.name,
       columns: applicationColumnsOf(rules, effective, result.fee),
+      educationLevel: educationLevelOf(snapshot),
       district: snapshot.address?.permanent.district?.code ?? null,
       configVersion: current.version,
       rulesVersion: current.rulesVersion,

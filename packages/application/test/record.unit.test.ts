@@ -43,9 +43,13 @@ function fieldsOf(config: JsonObject): JsonObject[] {
 const KP3 = editedDrive('kp_si_2023', (config) => {
   const fields = fieldsOf(config);
   const second = fields.findIndex((field) => field.id === 'post_pref_2');
-  const third = { ...fields[second], id: 'post_pref_3', label: { en: 'Third', bn: 'তৃতীয়' } };
+  const third: JsonObject = {
+    ...fields[second],
+    id: 'post_pref_3',
+    label: { en: 'Third', bn: 'তৃতীয়' },
+    required: false,
+  };
   delete third.showIf;
-  third.required = false;
   fields.splice(second + 1, 0, third);
 });
 

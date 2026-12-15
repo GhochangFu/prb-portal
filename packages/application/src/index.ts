@@ -14,4 +14,4 @@ export {
 export { checklistOf } from './checklist.js';
 export { DEFAULT_DECLARATION_SETS, declarationOf } from './declaration.js';
 export { applicationColumnsOf, formValuesOf } from './record.js';
-export type { ApplicationColumns } from './record.js';
+export type { ApplicationColumns, FormColumns } from './record.js';

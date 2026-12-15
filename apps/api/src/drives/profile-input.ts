@@ -9,6 +9,7 @@ import type { CandidateAccount } from '@prb/accounts';
 import type { ProfileInput } from '@prb/eligibility';
 import {
   buildProfileView,
+  highestEducationLevel,
   readAddressMasters,
   readProfileRow,
   type ProfileView,
@@ -23,6 +24,11 @@ export interface ProfileSnapshot {
   address: ProfileView['address'];
   education: ProfileView['education'];
   languages: ProfileView['languages'];
+}
+
+/** The highest education level of a snapshot (the column education_level), else null. */
+export function educationLevelOf(snapshot: ProfileSnapshot): string | null {
+  return highestEducationLevel(snapshot.education);
 }
 
 /** The eligibility input and the snapshot of 1 read of the profile. `db`: prb_central as prb_app

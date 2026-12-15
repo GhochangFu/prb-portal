@@ -3,7 +3,7 @@
 // Each query is a Kysely builder call with parameters. The JSON columns go in as JSON text. The
 // row is inserted with the state 'submitted' and the payment state 'pending'; the R1-04 trigger of
 // the table writes the summary_outbox row in the same transaction.
-import type { ApplicationColumns } from '@prb/application';
+import type { ApplicationColumns, FormColumns } from '@prb/application';
 import { sql } from 'kysely';
 import { DOMICILE_COLUMN, GENDER_COLUMN } from '../drives/application-columns.js';
 import type { ProfileSnapshot } from '../drives/profile-input.js';
@@ -26,11 +26,8 @@ export interface ApplicationRow {
   candidateId: string;
   configVersion: number;
   rulesVersion: string;
-  /** The text columns and extra_fields: the values of formValuesOf. */
-  columns: Omit<
-    ApplicationColumns,
-    'isExServiceman' | 'isCivicVolunteer' | 'isHomeGuard' | 'isMsp' | 'fee'
-  >;
+  /** The text columns, post_preferences and extra_fields: the values of formValuesOf. */
+  columns: FormColumns;
   profileSnapshot: unknown;
   place: string;
   submittedAt: Date;
@@ -41,6 +38,8 @@ export interface NewApplication {
   candidateId: string;
   name: string;
   columns: ApplicationColumns;
+  /** The highest education level of the profile snapshot, else null. */
+  educationLevel: string | null;
   /** The permanent district code of a West Bengal address, else null. */
   district: string | null;
   configVersion: number;
@@ -78,8 +77,11 @@ export async function insertApplication(trx: DriveTrx, row: NewApplication): Pro
       is_civic_volunteer: columns.isCivicVolunteer,
       is_home_guard: columns.isHomeGuard,
       is_msp: columns.isMsp,
+      is_sports: columns.isSports,
       [DOMICILE_COLUMN]: columns.domicileState,
       post: columns.post,
+      post_preferences: columns.postPreferences,
+      education_level: row.educationLevel,
       fee: columns.fee,
       payment_state: 'pending',
       extra_fields: columns.extraFields,
@@ -119,6 +121,7 @@ export async function readApplication(
       'caste',
       DOMICILE_COLUMN,
       'post',
+      'post_preferences',
       'extra_fields',
       'profile_snapshot',
       'place',
@@ -150,6 +153,7 @@ export async function readApplication(
       caste: row.caste,
       domicileState: row[DOMICILE_COLUMN],
       post: row.post,
+      postPreferences: row.post_preferences,
       extraFields: row.extra_fields as ApplicationColumns['extraFields'],
     },
     profileSnapshot: row.profile_snapshot,

@@ -10,6 +10,25 @@ export interface EducationItem {
   rollNumber: string | null;
 }
 
+// The order of the levels, lowest first: other is below each named level.
+const LEVEL_ORDER: readonly string[] = [
+  'other',
+  'madhyamik',
+  'higher_secondary',
+  'graduation',
+  'post_graduation',
+] satisfies readonly EducationLevel[];
+
+// The highest level of an education list (the column education_level of a submitted application,
+// design §6.3), or null for an empty list.
+export function highestEducationLevel(items: readonly { level: string }[]): string | null {
+  let best: string | null = null;
+  for (const { level } of items) {
+    if (best === null || LEVEL_ORDER.indexOf(level) > LEVEL_ORDER.indexOf(best)) best = level;
+  }
+  return best;
+}
+
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 
 // The year in India (IST, UTC + 5 h 30 min) at the time now.
