@@ -107,6 +107,7 @@ export const R1_60_EN: Readonly<Record<string, string>> = {
   'sample.label.darkBackground': 'Dark background',
   'sample.label.initials': 'Initials only',
   'sample.label.tailsCut': 'Tails cut',
+  'upload.card.required': ' (required)',
 };
 
 /** The new keys of R1-60. */

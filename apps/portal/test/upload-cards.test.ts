@@ -373,7 +373,8 @@ describe('the photo card and the signature card', () => {
     const heading = photo.querySelector('h3');
     expect(photo.getAttribute('aria-labelledby')).toBe(heading?.id);
     expect(heading?.id).not.toBe('');
-    expect(textOf(heading)).toBe('Photograph*');
+    expect(textOf(heading)).toBe('Photograph* (required)');
+    expect(heading?.querySelector('.rb-sr')?.textContent).toBe(' (required)');
     expect(heading?.querySelector('.rb-req')?.getAttribute('aria-hidden')).toBe('true');
     const alt = photo.querySelector('p.rb-upload-card-alt');
     expect(alt?.getAttribute('lang')).toBe('bn');
@@ -425,7 +426,7 @@ describe('the photo card and the signature card', () => {
     // The signature card.
     const signature = cardOf(page.container, 'signature');
     const sHeading = signature.querySelector('h3');
-    expect(textOf(sHeading)).toBe('Full signature in longhand*');
+    expect(textOf(sHeading)).toBe('Full signature in longhand* (required)');
     expect(sHeading?.querySelector('.rb-req')?.getAttribute('aria-hidden')).toBe('true');
     const sAlt = signature.querySelector('p.rb-upload-card-alt');
     expect(textOf(sAlt)).toBe('পূর্ণাঙ্গ স্বাক্ষর');
