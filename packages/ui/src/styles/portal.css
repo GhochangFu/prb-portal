@@ -1686,8 +1686,9 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
     font-weight: var(--density-label-weight);
     color: var(--ink-muted);
   }
-  /* A row with no action: no empty "Action" line. */
-  .rb-portal .rb-doctable tbody td:empty {
+  /* A row with no action (also while a file uploads): no empty "Action" line. */
+  .rb-portal .rb-doctable tbody td:empty,
+  .rb-portal .rb-doctable tbody td:has(> .rb-actions:empty) {
     display: none;
   }
 }

@@ -12,7 +12,7 @@
 // R1-59 W6: the link of a file in the summary has the error that its field shows now.
 import type { DeclarationId, DraftFile, DraftView } from '@prb/application/form';
 import { ErrorSummary, Notice, StepCard, t, type Lang } from '@prb/ui';
-import { useCallback, useState, type ReactElement, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
 import { UPLOADS_STEP } from '../../../lib/drive-paths';
@@ -175,10 +175,19 @@ export function UploadStep({
       return;
     }
     setComplete(true);
-    announce(t(lang, 'upload.stepDone'));
   };
 
   const tickError = declarations.photo.error ?? declarations.signature.error;
+  // A tick that is still saving is not stored yet (item gate): the "saved" notice waits for its
+  // answer, and a failed tick takes the notice away.
+  const pending = declarations.photo.busy || declarations.signature.busy;
+  const done = complete && !pending && tickError === undefined;
+  useEffect(() => {
+    if (done) announce(t(lang, 'upload.stepDone'));
+  }, [done, announce, lang]);
+  useEffect(() => {
+    if (tickError !== undefined) setComplete(false);
+  }, [tickError]);
   return (
     <form id="rb-apply-form" tabIndex={-1} method="post" noValidate onSubmit={onSubmit}>
       <StepCard
@@ -196,7 +205,7 @@ export function UploadStep({
             {tickError}
           </Notice>
         )}
-        {complete ? <Notice tone="success">{t(lang, 'upload.stepDone')}</Notice> : null}
+        {done ? <Notice tone="success">{t(lang, 'upload.stepDone')}</Notice> : null}
         <ErrorSummary
           lang={lang}
           errors={errors.map((error) => ({

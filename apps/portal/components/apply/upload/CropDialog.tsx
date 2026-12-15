@@ -102,6 +102,7 @@ export function CropDialog(props: CropDialogProps): ReactElement {
   const titleId = useId();
   const helpId = useId();
   const keysId = useId();
+  const printId = useId();
   const sourceSize = { widthPx: source.width, heightPx: source.height };
   const [view, setView] = useState<CropView>(() => initialView(sourceSize, target));
   // The turned source: the crop, the 2 canvases and the JPEG of the host use it.
@@ -271,9 +272,9 @@ export function CropDialog(props: CropDialogProps): ReactElement {
             width={target.widthPx * VIEW_SCALE}
             height={target.heightPx * VIEW_SCALE}
             role="img"
-            aria-label={t(lang, 'upload.crop.printPreview')}
+            aria-labelledby={printId}
           />
-          <figcaption>{t(lang, 'upload.crop.printPreview')}</figcaption>
+          <figcaption id={printId}>{t(lang, 'upload.crop.printPreview')}</figcaption>
           <p className="rb-crop-print-note">{t(lang, 'upload.crop.previewSmaller')}</p>
         </figure>
         {caution === undefined ? null : (
