@@ -13,13 +13,13 @@ describe('parsePlace', () => {
 
     // 'ো' (U+09CB) is 2 code points in NFD and 1 in NFC.
     const nfd50 = ('ক'.repeat(47) + 'কো').normalize('NFD');
-    expect([...nfd50]).toHaveLength(50);
-    expect([...nfd50.normalize('NFC')]).toHaveLength(49);
+    expect(Array.from(nfd50)).toHaveLength(50);
+    expect(Array.from(nfd50.normalize('NFC'))).toHaveLength(49);
     const result = parsePlace(nfd50);
     expect(result).toStrictEqual({ ok: true, place: nfd50.normalize('NFC') });
     // The length is counted after NFC: 51 code points in NFD are 50 in NFC.
     const nfd51 = ('ক'.repeat(48) + 'কো').normalize('NFD');
-    expect([...nfd51]).toHaveLength(51);
+    expect(Array.from(nfd51)).toHaveLength(51);
     expect(parsePlace(nfd51)).toStrictEqual({ ok: true, place: nfd51.normalize('NFC') });
 
     expect(parsePlace('Kol\u0000kata')).toStrictEqual({ ok: false, code: 'place_invalid' });

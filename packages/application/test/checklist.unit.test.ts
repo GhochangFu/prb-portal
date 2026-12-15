@@ -100,13 +100,11 @@ describe('checklistOf', () => {
   });
 
   it('R1-16 the default list has no birth date box when the drive has no age rule', () => {
-    const noAge = editedDrive('wbp_cons_2024', (config) => {
-      const rules = config.rules as Record<string, unknown>;
-      delete rules.age;
-    });
+    const noAge = { ...repoDrive('wbp_cons_2024').rules };
+    delete noAge.age;
     const items = checklistOf({
       previewChecklist: null,
-      rules: noAge.rules,
+      rules: noAge,
       visibleFields: ['birth_date', 'gender', 'category', 'domicile_state'],
     });
     expect(idsOf(items)).toEqual([

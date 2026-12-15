@@ -22,7 +22,7 @@ const SI_VALUES = {
 
 function effectiveOf(drive: LoadedDrive, values: Record<string, unknown>) {
   const { effective, result } = effectiveValues(drive.rules, values, P1);
-  return { effective: effective as DraftValues, fee: result.fee };
+  return { effective, fee: result.fee };
 }
 
 describe('applicationColumnsOf', () => {

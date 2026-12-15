@@ -219,7 +219,7 @@ export class ApplicationDraftService {
         const known = profileFactsOf(input);
         const own = await this.draftDrive(req, drive, existing.configVersion);
         const window = windowOf(own.facts, now);
-        const view = await this.viewOf(req, db, account.id, own, window, existing, known);
+        const view = await this.viewOf(req, db, account, own, window, existing, known);
         return { created: false, view };
       }
       const facts = newDraftFactsOf(input);
@@ -265,7 +265,7 @@ export class ApplicationDraftService {
       const row: ViewRow = { version: 1, fieldValues: values, savedSections: [], updatedAt: now };
       return {
         created: true,
-        view: await this.viewOf(req, db, account.id, drive, 'open', row, facts),
+        view: await this.viewOf(req, db, account, drive, 'open', row, facts),
       };
     });
   }
@@ -306,7 +306,7 @@ export class ApplicationDraftService {
     row: ViewRow = context.row,
   ): Promise<DraftView> {
     const { db, account, drive, window, facts } = context;
-    return this.viewOf(req, db, account.id, drive, window, row, facts);
+    return this.viewOf(req, db, account, drive, window, row, facts);
   }
 
   /**
@@ -420,7 +420,7 @@ export class ApplicationDraftService {
     if (row === undefined) throw new Error('the draft is not stored');
     const own = await this.draftDrive(req, drive, row.configVersion);
     const window = windowOf(own.facts, this.runtime.now());
-    return this.viewOf(req, db, account.id, own, window, row, facts);
+    return this.viewOf(req, db, account, own, window, row, facts);
   }
 
   // The drive at the version of a draft: its form and rules. The current drive when the versions
@@ -476,13 +476,13 @@ export class ApplicationDraftService {
   private async viewOf(
     req: Request,
     db: DriveDb,
-    candidateId: string,
+    account: CandidateAccount,
     drive: Drive,
     window: 'open' | 'upcoming' | 'closed',
     row: ViewRow,
     facts: ProfileFacts,
   ): Promise<DraftView> {
-    const files = (await readCheckedFiles(db, candidateId)).flatMap((file) =>
+    const files = (await readCheckedFiles(db, account.id)).flatMap((file) =>
       file.checkedAt === null
         ? []
         : [
@@ -502,6 +502,8 @@ export class ApplicationDraftService {
       profile: profileFormValues(facts, drive.rules),
       birthDate: facts.dateOfBirth,
       files,
+      // The names of the profile come with the submit (R1-16 Task 5).
+      applicant: { name: account.name, fatherName: null, motherName: null },
       onTextError: (ruleId) => {
         this.logger.warn(
           {

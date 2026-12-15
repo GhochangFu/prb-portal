@@ -57,6 +57,12 @@ const DRAFT_KEYS = [
   'fee',
   'uploads',
   'files',
+  'applicationNo',
+  'submittedAt',
+  'place',
+  'applicant',
+  'checklist',
+  'declaration',
 ].sort();
 
 // A new account CAND(1995-06-15, male, UR, IN-WB).
@@ -84,6 +90,9 @@ describe('the start of an application draft', () => {
       window: 'open',
       savedAt: null,
       fee: { onlinePaise: 17000 },
+      applicationNo: null,
+      submittedAt: null,
+      place: null,
     });
     expect(body.values).toStrictEqual(P1_FORM);
     expect(Object.keys(body.values as object)).toEqual(PROFILE_KEYS);

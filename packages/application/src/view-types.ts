@@ -45,12 +45,43 @@ export interface DraftFile {
   limits: SlotLimits;
 }
 
+/** A box of the preview checklist (R1-16). */
+export interface ChecklistItem {
+  /** The ID of the box in the body: 'name', a field ID, 'post', 'photo' or 'signature'. */
+  id: string;
+  kind: 'name' | 'field' | 'post' | 'photo' | 'signature';
+  /** The form field of the value. null for name, photo and signature. */
+  fieldId: string | null;
+}
+
+/** An item of the declaration (R1-16). */
+export interface DeclarationItemView {
+  id: string;
+  /** null: the text is the portal text `declaration.<set>.<id>`. */
+  text: { en: string; bn: string } | null;
+  /** The yes/no field that chooses the wording (R1-61). Always null in R1-16. */
+  choiceField: string | null;
+}
+
+/** The declaration of the drive (R1-16, lead decision L2). */
+export interface DeclarationView {
+  source: 'drive' | 'default';
+  set: 'drive' | 'constable2024' | 'si2024';
+  items: DeclarationItemView[];
+}
+
 /** The answer of the draft routes. */
 export interface DraftView {
   driveCode: string;
   configVersion: number;
   version: number;
-  state: 'draft';
+  state: 'draft' | 'submitted';
+  /** null for a draft. */
+  applicationNo: string | null;
+  /** ISO. null for a draft. */
+  submittedAt: string | null;
+  /** The place of the declaration. null for a draft. */
+  place: string | null;
   names: { en: string; bn: string };
   advertisementNo: string;
   window: 'open' | 'upcoming' | 'closed';
@@ -66,4 +97,8 @@ export interface DraftView {
   fee: { onlinePaise: number } | null;
   uploads: UploadFacts;
   files: DraftFile[];
+  /** The names of the profile for the preview (P14). */
+  applicant: { name: string; fatherName: string | null; motherName: string | null };
+  checklist: ChecklistItem[];
+  declaration: DeclarationView;
 }

@@ -46,11 +46,28 @@ const ruleItem = z.object({
   params: z.record(z.string(), z.number()).nullable(),
 });
 
+const checklistItem = z.object({
+  id: z.string(),
+  kind: z.enum(['name', 'field', 'post', 'photo', 'signature']),
+  fieldId: z.string().nullable(),
+});
+
+const declaration = z.object({
+  source: z.enum(['drive', 'default']),
+  set: z.enum(['drive', 'constable2024', 'si2024']),
+  items: z.array(
+    z.object({ id: z.string(), text: localText.nullable(), choiceField: z.string().nullable() }),
+  ),
+});
+
 const draftView = z.object({
   driveCode: z.string(),
   configVersion: z.number().int().positive(),
   version: z.number().int().positive(),
-  state: z.literal('draft'),
+  state: z.enum(['draft', 'submitted']),
+  applicationNo: z.string().nullable(),
+  submittedAt: z.iso.datetime({ offset: true }).nullable(),
+  place: z.string().nullable(),
   names: localText,
   advertisementNo: z.string(),
   window: z.enum(['open', 'upcoming', 'closed']),
@@ -79,6 +96,13 @@ const draftView = z.object({
     }),
   }),
   files: z.array(draftFile),
+  applicant: z.object({
+    name: z.string(),
+    fatherName: z.string().nullable(),
+    motherName: z.string().nullable(),
+  }),
+  checklist: z.array(checklistItem),
+  declaration,
 });
 
 /** The form, when the rule engine accepts it; else null. */

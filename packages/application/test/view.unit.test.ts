@@ -522,8 +522,8 @@ describe('the entries', () => {
       'formRulesOf',
       'mergeSection',
       'parseDraftView',
-      'parseSaveBody',
       'parsePlace',
+      'parseSaveBody',
       'parseSlot',
       'parseSubmitBody',
     ]);

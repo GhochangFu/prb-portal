@@ -13,6 +13,11 @@ const CHECKLIST = [
 /** B0 of the test-case file. */
 const B0 = { version: 4, checklist: CHECKLIST, declaration: true, place: 'Kolkata' };
 
+/** B0 without the key. */
+function without(key: keyof typeof B0): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(B0).filter(([name]) => name !== key));
+}
+
 describe('parseSubmitBody', () => {
   it('TC-R1-16-21 the body of a submit', () => {
     expect(parseSubmitBody(B0)).toStrictEqual({
@@ -31,8 +36,7 @@ describe('parseSubmitBody', () => {
     ]) {
       expect(parseSubmitBody({ ...B0, ...extra }), Object.keys(extra)[0]).toBeNull();
     }
-    const { version: _version, ...noVersion } = B0;
-    expect(parseSubmitBody(noVersion)).toBeNull();
+    expect(parseSubmitBody(without('version'))).toBeNull();
     for (const version of [0, 1.5, '4', 2_147_483_648, -1]) {
       expect(parseSubmitBody({ ...B0, version }), String(version)).toBeNull();
     }
@@ -61,8 +65,7 @@ describe('parseSubmitBody', () => {
       'name',
     ]);
     expect(parseSubmitBody({ ...B0, checklist: [] })?.checklist).toEqual([]);
-    const { checklist: _checklist, ...noChecklist } = B0;
-    expect(parseSubmitBody(noChecklist)?.checklist).toEqual([]);
+    expect(parseSubmitBody(without('checklist'))?.checklist).toEqual([]);
     expect(parseSubmitBody({ ...B0, checklist: ['xyz'] })?.checklist).toEqual(['xyz']);
     for (const checklist of [
       'gender',
@@ -84,8 +87,7 @@ describe('parseSubmitBody', () => {
 
   it('TC-R1-16-27 the declaration of the body', () => {
     expect(parseSubmitBody({ ...B0, declaration: false })?.declaration).toBe(false);
-    const { declaration: _declaration, ...noDeclaration } = B0;
-    expect(parseSubmitBody(noDeclaration)?.declaration).toBe(false);
+    expect(parseSubmitBody(without('declaration'))?.declaration).toBe(false);
     expect(parseSubmitBody({ ...B0, declaration: 'true' })).toBeNull();
     expect(parseSubmitBody({ ...B0, declaration: 1 })).toBeNull();
     expect(parseSubmitBody({ ...B0, declaration: null })).toBeNull();
@@ -96,8 +98,7 @@ describe('parseSubmitBody', () => {
     expect(parseSubmitBody({ ...B0, place: null })).toBeNull();
     // The body check keeps the text; parsePlace checks it.
     expect(parseSubmitBody({ ...B0, place: '   ' })?.place).toBe('   ');
-    const { place: _place, ...noPlace } = B0;
-    expect(parseSubmitBody(noPlace)?.place).toBeUndefined();
+    expect(parseSubmitBody(without('place'))?.place).toBeUndefined();
     expect(parseSubmitBody({ ...B0, language: 'hi' })).toBeNull();
     expect(parseSubmitBody({ ...B0, language: 'bn' })?.language).toBe('bn');
     expect(parseSubmitBody({ ...B0, language: 'en' })?.language).toBe('en');

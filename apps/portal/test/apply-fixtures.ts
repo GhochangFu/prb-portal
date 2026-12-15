@@ -61,6 +61,33 @@ function missingFile(slot: string, label: { en: string; bn: string }, limits: ty
   };
 }
 
+/** The checklist of the preview of a drive of drives/ with no `previewChecklist` key (TC-R1-16-05). */
+function checklistOf(code: string): DraftView['checklist'] {
+  const file = driveFile(code);
+  const fields = file.rules.form.fields;
+  const shown = (id: string) =>
+    fields.some((field) => field.id === id && field.showIf === undefined);
+  const items: DraftView['checklist'] = [{ id: 'name', kind: 'name', fieldId: null }];
+  for (const id of ['birth_date', 'gender', 'category', 'domicile_state']) {
+    if (shown(id)) items.push({ id, kind: 'field', fieldId: id });
+  }
+  if (shown('post_option')) items.push({ id: 'post', kind: 'post', fieldId: 'post_option' });
+  items.push({ id: 'photo', kind: 'photo', fieldId: null });
+  items.push({ id: 'signature', kind: 'signature', fieldId: null });
+  return items;
+}
+
+/** The default declaration set of a drive of drives/ (L2, P2). */
+function declarationOf(code: string): DraftView['declaration'] {
+  const si = driveFile(code).rules.form.fields.some((field) => field.id === 'paper_language');
+  const ids = si ? ['a', 'b', 'c', 'd', 'e', 'f'] : ['a', 'b', 'c', 'd', 'e'];
+  return {
+    source: 'default',
+    set: si ? 'si2024' : 'constable2024',
+    items: ids.map((id) => ({ id, text: null, choiceField: null })),
+  };
+}
+
 /** A new draft of P1 in a drive of drives/ (version 1), with the changes. */
 export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = {}): DraftView {
   const file = driveFile(code);
@@ -70,6 +97,9 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
     configVersion: 1,
     version: 1,
     state: 'draft',
+    applicationNo: null,
+    submittedAt: null,
+    place: null,
     names: file.names,
     advertisementNo: file.advertisementNo,
     window: 'open',
@@ -115,6 +145,9 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
       missingFile('photo', { en: 'Photograph', bn: 'ছবি' }, PHOTO_LIMITS),
       missingFile('signature', { en: 'Signature', bn: 'স্বাক্ষর' }, SIGNATURE_LIMITS),
     ],
+    applicant: { name: 'ANANYA MONDAL', fatherName: null, motherName: null },
+    checklist: checklistOf(code),
+    declaration: declarationOf(code),
     ...changes,
   };
 }
