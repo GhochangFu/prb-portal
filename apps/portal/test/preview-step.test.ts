@@ -171,7 +171,8 @@ describe('the preview step', () => {
   it('TC-R1-16-18 place: length on the page', async () => {
     let page = show(viewD4());
     const place = placeOf(page.container);
-    expect(place.getAttribute('maxlength')).toBe('50');
+    // No native limit: it counts UTF-16 units before NFC; parsePlace counts code points after NFC.
+    expect(place.hasAttribute('maxlength')).toBe(false);
     expect(place.required).toBe(true);
     submitApplication.mockResolvedValue({ status: 'failed' });
     fill(page.container, 'A'.repeat(50));
@@ -182,6 +183,44 @@ describe('the preview step', () => {
     expect(submitApplication.mock.calls[0]?.[1].place).toBe('A'.repeat(50));
     cleanup();
     submitApplication.mockClear();
+
+    // 50 emoji: 100 UTF-16 units, 50 code points. The page sends them.
+    page = show(viewD4());
+    const emoji = '\u{1F600}'.repeat(50);
+    fill(page.container, emoji);
+    expect(placeOf(page.container).value).toBe(emoji);
+    fireEvent.submit(formOf(page.container));
+    await waitFor(() => {
+      expect(submitApplication).toHaveBeenCalledTimes(1);
+    });
+    expect(submitApplication.mock.calls[0]?.[1].place).toBe(emoji);
+    cleanup();
+    submitApplication.mockClear();
+
+    // 50 typed Bengali letters with U+09DC, U+09DD and U+09DF (NFC composition exclusions: each is
+    // 2 code points after NFC): 53 code points. The same error as the server, and no request.
+    const letters = '\u09DC\u09DD\u09DF' + '\u0995'.repeat(47);
+    expect(letters).toHaveLength(50);
+    expect(Array.from(letters.normalize('NFC'))).toHaveLength(53);
+    for (const [lang, typed] of [
+      ['en', letters],
+      ['bn', letters],
+      ['en', 'A'.repeat(51)],
+    ] as const) {
+      page = show(viewD4(), lang);
+      fill(page.container, typed);
+      expect(placeOf(page.container).value).toBe(typed);
+      fireEvent.submit(formOf(page.container));
+      const message = t(lang, 'preview.error.placeLong', {
+        max: lang === 'bn' ? '৫০' : '50',
+      });
+      expect(page.container.querySelector('#preview-place-error')?.textContent ?? '').toContain(
+        message,
+      );
+      expect(placeOf(page.container).getAttribute('aria-invalid')).toBe('true');
+      expect(submitApplication).not.toHaveBeenCalled();
+      cleanup();
+    }
 
     page = show(viewD4());
     fill(page.container, '   ');
