@@ -217,6 +217,11 @@ describe('R1-16 the drive migration 0010_application_submit', () => {
         code: '23514',
         constraint: 'application_draft_submitted_check',
       });
+      // Review fix 6: the foreign key to application.
+      expect(await failure(mark(draft, '999999999')), 'no application row').toEqual({
+        code: '23503',
+        constraint: 'application_draft_application_id_fkey',
+      });
       expect(
         await failure(
           withTestActor(client, () =>
