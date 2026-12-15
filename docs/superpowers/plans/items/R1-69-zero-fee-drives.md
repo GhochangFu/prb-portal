@@ -61,54 +61,54 @@ Points that the reviewers of this item must check:
 
 These are decisions of the lead agent. They are **not** owner approvals. The PR body lists the open points as questions for the owner.
 
-| No. | Decision |
-| --- | -------- |
+| No. | Decision                                                                                                                                                                                                                                                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | L1  | At the submit, `payment_state` = `not_required` when the online fee total of the candidate is 0, else `pending`; `state` stays `submitted`. A pure function `paymentStateOf` in `@prb/application`. No fee row (null `fee`) gives `pending`. The audit new value of `application.submitted` records the payment state. Only R1-69 writes `not_required`. |
-| L2  | Drive migration `0012`: the check `application_fee_payment_check`: for a row with `submitted_at` not null, (`fee` = 0) = (`payment_state` = `not_required`). The migration fails on a bad row; no backfill. No edit of an existing migration. No general value list check of `payment_state`. |
-| L3  | `DraftView` gets `paymentState: 'pending' \| 'not_required' \| 'paid' \| null` (null for a draft), read from the application row. The Zod schema gets the key. |
-| L4  | Confirmation: `paymentState` `not_required` gives no Pay button, no pay note, and the text of the new key `submitted.complete` (en + bn draft). Else no change. |
-| L5  | Strip: fee 0 gives the pair "Fee" with the value "No fee" (new key `frame.noFee`), never `₹0`. Drive card: fee 0 gives `drives.noFee` "No fee for your category". New keys only. |
-| L6  | Fixtures: the synthetic test drives `t_nofee_2024` (each fee row 0) and `t_mixfee_2024` (general 17000, SC/ST 0), built as `t_docs_2024`. No file of `drives/` is edited. |
-| L7  | No change of `.github/workflows/ci.yml`. Never log a candidate value. |
+| L2  | Drive migration `0012`: the check `application_fee_payment_check`: for a row with `submitted_at` not null, (`fee` = 0) = (`payment_state` = `not_required`). The migration fails on a bad row; no backfill. No edit of an existing migration. No general value list check of `payment_state`.                                                            |
+| L3  | `DraftView` gets `paymentState: 'pending' \| 'not_required' \| 'paid' \| null` (null for a draft), read from the application row. The Zod schema gets the key.                                                                                                                                                                                           |
+| L4  | Confirmation: `paymentState` `not_required` gives no Pay button, no pay note, and the text of the new key `submitted.complete` (en + bn draft). Else no change.                                                                                                                                                                                          |
+| L5  | Strip: fee 0 gives the pair "Fee" with the value "No fee" (new key `frame.noFee`), never `₹0`. Drive card: fee 0 gives `drives.noFee` "No fee for your category". New keys only.                                                                                                                                                                         |
+| L6  | Fixtures: the synthetic test drives `t_nofee_2024` (each fee row 0) and `t_mixfee_2024` (general 17000, SC/ST 0), built as `t_docs_2024`. No file of `drives/` is edited.                                                                                                                                                                                |
+| L7  | No change of `.github/workflows/ci.yml`. Never log a candidate value.                                                                                                                                                                                                                                                                                    |
 
 ## Decisions of the planner
 
-| No. | Decision | Reason |
-| --- | -------- | ------ |
-| P1  | The migration file is `0012_application_fee_payment.sql`. | The name says what the check guards. |
-| P2  | The check is null-safe: `submitted_at is null or (fee is not distinct from 0) = (payment_state is not distinct from 'not_required')`. Result for a submitted row: `fee` null with `pending` is accepted (TC-R1-69-13); `fee` null with `not_required` is refused; `fee` `0.00` with a null `payment_state` is refused. | With plain `=`, a null value makes the check "unknown", and PostgreSQL accepts the row. Then a submitted row could have `not_required` with no fee. L1 says: never `not_required` without a fee of 0. |
-| P3  | Before the `alter table`, a `do $$ ... $$` block counts the bad rows and raises `application_fee_payment_check: <n> submitted row(s) do not agree` with `errcode` `23514` and `constraint` `application_fee_payment_check`. | TC-R1-69-14 wants the constraint name and the count in the error. The message of `alter table` has no count. The runner gives the message as `detail`; it has no candidate value. `migration-scan.ts` accepts a `do $$` block. |
-| P4  | `payment.ts` is in the entry `@prb/application/form` (it imports only a type of `@prb/drives`). It has the constant `PAYMENT_STATES` = `['pending', 'not_required', 'paid']`; the view type and the Zod schema use it. | 1 place for the 3 values. The portal reads the type from `./form`. |
-| P5  | A submitted row whose stored `payment_state` is not 1 of the 3 values makes the read fail (`500`, log line `application_draft_failed` with the name of the error only). The API does not guess a state. | The view enum is strict. Only a direct SQL change can make such a row. |
-| P6  | `paymentState` is after `place` in the view. The portal schema has no default for it: deploy the API before the portal (as R1-60 P6). | An old API answer with no payment state must not look like a draft. |
-| P7  | `paymentStateOf(result.fee)` runs before `nextApplicationSeq`. | A bad amount (it throws) then uses no number of the sequence. |
-| P8  | No log line gets the payment state or the fee. | On a mixed drive, the payment state tells the fee class of the category (TC-R1-69-35). |
-| P9  | API fixtures: `t_nofee_2024` and `t_mixfee_2024` keep the window of `wbp_cons_2024` v1 (numbers `TN24000001`, `TM24000001`, clock `T1`). The drive list world removes each `t_*` drive before each test. | As `fileDrive` of `files-world.ts`. |
-| P10 | e2e fixture: `t_nofee_2024` has the dates of `wbp_cons_2024` v1 moved 3 years back (`opensAt` `2021-03-07T00:00:01+05:30`), its own names, and the clock `T_NOFEE` = `2021-03-10T06:30:00.000Z`. The first number is `TN21000001`. `t_mixfee_2024` is not recorded in e2e (no e2e case uses it). | The e2e world keeps a recorded drive. A drive in the window of `T1` adds a card to each drive list test (TC-R1-69-38). `t_docs_2024` uses 2022; 2021 keeps the 2 fixtures apart. The test-case file permits the move ("only the 2 year digits change"). |
-| P11 | The fee edits of the 2 fixtures are written 3 times: `packages/application/test/support/drives.ts`, `apps/api/test/zero-fee-world.ts`, `apps/portal/e2e/profile/drives/zero-fee-world.ts`. | The same pattern as `t_docs_2024`. The 3 test supports have no shared package. |
-| P12 | `apps/portal/components/apply/steps.ts` does not change: `stripOfView` and `stripOfItem` already keep `feePaise` `0`. TC-R1-69-26 pins it. `packages/summary`, `apps/worker`, the central migrations and `packages/db/src/schema.ts` do not change. | The outbox trigger of `0003` copies `payment_state` as text. |
-| P13 | The confirmation of a row with `paid` stays as now (the Pay button). R1-18 changes it when it writes `paid`. | L4 "Else unchanged". No code writes `paid` before R1-18. |
+| No. | Decision                                                                                                                                                                                                                                                                                                               | Reason                                                                                                                                                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | The migration file is `0012_application_fee_payment.sql`.                                                                                                                                                                                                                                                              | The name says what the check guards.                                                                                                                                                                                                                    |
+| P2  | The check is null-safe: `submitted_at is null or (fee is not distinct from 0) = (payment_state is not distinct from 'not_required')`. Result for a submitted row: `fee` null with `pending` is accepted (TC-R1-69-13); `fee` null with `not_required` is refused; `fee` `0.00` with a null `payment_state` is refused. | With plain `=`, a null value makes the check "unknown", and PostgreSQL accepts the row. Then a submitted row could have `not_required` with no fee. L1 says: never `not_required` without a fee of 0.                                                   |
+| P3  | Before the `alter table`, a `do $$ ... $$` block counts the bad rows and raises `application_fee_payment_check: <n> submitted row(s) do not agree` with `errcode` `23514` and `constraint` `application_fee_payment_check`.                                                                                            | TC-R1-69-14 wants the constraint name and the count in the error. The message of `alter table` has no count. The runner gives the message as `detail`; it has no candidate value. `migration-scan.ts` accepts a `do $$` block.                          |
+| P4  | `payment.ts` is in the entry `@prb/application/form` (it imports only a type of `@prb/drives`). It has the constant `PAYMENT_STATES` = `['pending', 'not_required', 'paid']`; the view type and the Zod schema use it.                                                                                                 | 1 place for the 3 values. The portal reads the type from `./form`.                                                                                                                                                                                      |
+| P5  | A submitted row whose stored `payment_state` is not 1 of the 3 values makes the read fail (`500`, log line `application_draft_failed` with the name of the error only). The API does not guess a state.                                                                                                                | The view enum is strict. Only a direct SQL change can make such a row.                                                                                                                                                                                  |
+| P6  | `paymentState` is after `place` in the view. The portal schema has no default for it: deploy the API before the portal (as R1-60 P6).                                                                                                                                                                                  | An old API answer with no payment state must not look like a draft.                                                                                                                                                                                     |
+| P7  | `paymentStateOf(result.fee)` runs before `nextApplicationSeq`.                                                                                                                                                                                                                                                         | A bad amount (it throws) then uses no number of the sequence.                                                                                                                                                                                           |
+| P8  | No log line gets the payment state or the fee.                                                                                                                                                                                                                                                                         | On a mixed drive, the payment state tells the fee class of the category (TC-R1-69-35).                                                                                                                                                                  |
+| P9  | API fixtures: `t_nofee_2024` and `t_mixfee_2024` keep the window of `wbp_cons_2024` v1 (numbers `TN24000001`, `TM24000001`, clock `T1`). The drive list world removes each `t_*` drive before each test.                                                                                                               | As `fileDrive` of `files-world.ts`.                                                                                                                                                                                                                     |
+| P10 | e2e fixture: `t_nofee_2024` has the dates of `wbp_cons_2024` v1 moved 3 years back (`opensAt` `2021-03-07T00:00:01+05:30`), its own names, and the clock `T_NOFEE` = `2021-03-10T06:30:00.000Z`. The first number is `TN21000001`. `t_mixfee_2024` is not recorded in e2e (no e2e case uses it).                       | The e2e world keeps a recorded drive. A drive in the window of `T1` adds a card to each drive list test (TC-R1-69-38). `t_docs_2024` uses 2022; 2021 keeps the 2 fixtures apart. The test-case file permits the move ("only the 2 year digits change"). |
+| P11 | The fee edits of the 2 fixtures are written 3 times: `packages/application/test/support/drives.ts`, `apps/api/test/zero-fee-world.ts`, `apps/portal/e2e/profile/drives/zero-fee-world.ts`.                                                                                                                             | The same pattern as `t_docs_2024`. The 3 test supports have no shared package.                                                                                                                                                                          |
+| P12 | `apps/portal/components/apply/steps.ts` does not change: `stripOfView` and `stripOfItem` already keep `feePaise` `0`. TC-R1-69-26 pins it. `packages/summary`, `apps/worker`, the central migrations and `packages/db/src/schema.ts` do not change.                                                                    | The outbox trigger of `0003` copies `payment_state` as text.                                                                                                                                                                                            |
+| P13 | The confirmation of a row with `paid` stays as now (the Pay button). R1-18 changes it when it writes `paid`.                                                                                                                                                                                                           | L4 "Else unchanged". No code writes `paid` before R1-18.                                                                                                                                                                                                |
 
 ## Changes to the test-case file (the lead agent makes them before the build)
 
-| TC | Change | Reason |
-| -- | ------ | ------ |
-| TC-R1-69-10 | After the `409` `profile_changed`, the test saves the section `personal` again (`PUT` with `{}`), reads the new digest, then sends `S`. | The stored category of the draft is not the category of the profile; without the save the answer is `409` `section_incomplete` (R1-14 section state). |
-| TC-R1-69-12 | 3 more rows: `fee` null with `not_required` fails; `fee` `0.00` with a null `payment_state` fails; `fee` `170.00` with a null `payment_state` is accepted. | P2. |
-| TC-R1-69-14 (b) | The result of `migrateAllDrives` is `status` `failed`, `migration` `0012_application_fee_payment`, `sqlState` `23514`, `detail` `application_fee_payment_check: 1 submitted row(s) do not agree`. | P3. |
-| TC-R1-69-15 | The last sentence does not apply: the plan adds no check on `candidate_summary.payment_state`. | L2. |
-| TC-R1-69-28 to -34, -36 | The e2e clock is `T_NOFEE`; the number is `TN21000001`; the date text is `Submitted on 10 March 2021, 12:00 pm`. The cases on `wbp_cons_2024` keep `T1`. | P10. |
-| TC-R1-69-32 | At `T_NOFEE` the card of `wbp_cons_2024` is an "upcoming" card; it shows `Fee for your category: ₹170`. The test also opens the list at `T1` with a new account: the card of `wbp_cons_2024` (open) shows `₹170` and no card of `t_nofee_2024` shows. | P10. The fee line of a card does not depend on the window. |
-| TC-R1-69-35 | The part "TC-R1-69-14 (b)" is checked in `packages/db` on the result of the runner (no API logger is in that path). | The migration runner is not a part of the API. |
+| TC                      | Change                                                                                                                                                                                                                                                | Reason                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-R1-69-10             | After the `409` `profile_changed`, the test saves the section `personal` again (`PUT` with `{}`), reads the new digest, then sends `S`.                                                                                                               | The stored category of the draft is not the category of the profile; without the save the answer is `409` `section_incomplete` (R1-14 section state). |
+| TC-R1-69-12             | 3 more rows: `fee` null with `not_required` fails; `fee` `0.00` with a null `payment_state` fails; `fee` `170.00` with a null `payment_state` is accepted.                                                                                            | P2.                                                                                                                                                   |
+| TC-R1-69-14 (b)         | The result of `migrateAllDrives` is `status` `failed`, `migration` `0012_application_fee_payment`, `sqlState` `23514`, `detail` `application_fee_payment_check: 1 submitted row(s) do not agree`.                                                     | P3.                                                                                                                                                   |
+| TC-R1-69-15             | The last sentence does not apply: the plan adds no check on `candidate_summary.payment_state`.                                                                                                                                                        | L2.                                                                                                                                                   |
+| TC-R1-69-28 to -34, -36 | The e2e clock is `T_NOFEE`; the number is `TN21000001`; the date text is `Submitted on 10 March 2021, 12:00 pm`. The cases on `wbp_cons_2024` keep `T1`.                                                                                              | P10.                                                                                                                                                  |
+| TC-R1-69-32             | At `T_NOFEE` the card of `wbp_cons_2024` is an "upcoming" card; it shows `Fee for your category: ₹170`. The test also opens the list at `T1` with a new account: the card of `wbp_cons_2024` (open) shows `₹170` and no card of `t_nofee_2024` shows. | P10. The fee line of a card does not depend on the window.                                                                                            |
+| TC-R1-69-35             | The part "TC-R1-69-14 (b)" is checked in `packages/db` on the result of the runner (no API logger is in that path).                                                                                                                                   | The migration runner is not a part of the API.                                                                                                        |
 
 ## Existing assertions that change
 
-| File | Change |
-| ---- | ------ |
-| `packages/application/test/view.unit.test.ts` | `VIEW_KEYS`: `'paymentState'` after `'place'`. The 2 tests `TC-R1-16-34` give `paymentState: 'pending'` in `submitted`. |
-| `packages/db/test/audit-default-rights.test.ts`, `delete-guard-runner.test.ts` (2 lists), `draft-declarations-migration.test.ts`, `summary-migrate.test.ts` (2 lists), `packages/test-world/src/support.test.ts` (2 lists) | Each list of drive migration names gets `0012_application_fee_payment` (or `0012_application_fee_payment.sql`) after `0011_application_submit`. |
-| `apps/portal/test/apply-fixtures.ts` | `draftView` gets `paymentState: null` (a fixture, no assertion). Each other test object of the type `DraftView` that `pnpm typecheck` names gets the key. |
-| `apps/portal/e2e/profile/drives/submit-world.ts` | `openPreview`, `submitAndWait` and `submitByRequest` get an optional last parameter `code` (default `DBW`); `bothFiles` is exported. No assertion changes. |
+| File                                                                                                                                                                                                                       | Change                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/application/test/view.unit.test.ts`                                                                                                                                                                              | `VIEW_KEYS`: `'paymentState'` after `'place'`. The 2 tests `TC-R1-16-34` give `paymentState: 'pending'` in `submitted`.                                    |
+| `packages/db/test/audit-default-rights.test.ts`, `delete-guard-runner.test.ts` (2 lists), `draft-declarations-migration.test.ts`, `summary-migrate.test.ts` (2 lists), `packages/test-world/src/support.test.ts` (2 lists) | Each list of drive migration names gets `0012_application_fee_payment` (or `0012_application_fee_payment.sql`) after `0011_application_submit`.            |
+| `apps/portal/test/apply-fixtures.ts`                                                                                                                                                                                       | `draftView` gets `paymentState: null` (a fixture, no assertion). Each other test object of the type `DraftView` that `pnpm typecheck` names gets the key.  |
+| `apps/portal/e2e/profile/drives/submit-world.ts`                                                                                                                                                                           | `openPreview`, `submitAndWait` and `submitByRequest` get an optional last parameter `code` (default `DBW`); `bothFiles` is exported. No assertion changes. |
 
 No other existing assertion changes. `TC-R1-16-20`, `TC-R1-16-37` and `TC-R1-16-38` pass with no change (TC-R1-69-08).
 
@@ -169,6 +169,7 @@ Commands (from the repository root):
 ### Task 1: The rule (`@prb/application`)
 
 **Files:**
+
 - Create: `packages/application/src/payment.ts`, `packages/application/test/payment.unit.test.ts`
 - Modify: `packages/application/src/form.ts`, `packages/application/test/support/drives.ts`
 
@@ -231,13 +232,15 @@ export function isApplicationComplete(state: string | null, paymentState: string
 }
 ```
 
-  `form.ts`: `export { PAYMENT_STATES, isApplicationComplete, isPaymentState, paymentStateOf } from './payment.js';` and `export type { PaymentState } from './payment.js';`. `support/drives.ts`: the 2 fixtures with `editedDrive('wbp_cons_2024', ...)` and `renamed(config, code)`; the edit sets `applicationFee = 0`, `processingCharge = 0`, `channels.online = 0` and keeps `channels.esahaj` `2300`.
+`form.ts`: `export { PAYMENT_STATES, isApplicationComplete, isPaymentState, paymentStateOf } from './payment.js';` and `export type { PaymentState } from './payment.js';`. `support/drives.ts`: the 2 fixtures with `editedDrive('wbp_cons_2024', ...)` and `renamed(config, code)`; the edit sets `applicationFee = 0`, `processingCharge = 0`, `channels.online = 0` and keeps `channels.esahaj` `2300`.
+
 - [ ] **Step 5: Run** `pnpm --dir packages/application test`. Expected: PASS; `payment.ts` has 100 % line coverage.
 - [ ] **Step 6: Commit** `feat(application): payment state of a zero-fee application (R1-69)`.
 
 ### Task 2: `paymentState` in the draft view
 
 **Files:**
+
 - Modify: `packages/application/src/view-types.ts`, `view-schema.ts`, `view.ts`, `packages/application/test/view.unit.test.ts`
 - Modify: `apps/api/src/application/application.store.ts`, `application-draft.service.ts`
 - Modify: `apps/portal/test/apply-fixtures.ts`
@@ -289,6 +292,7 @@ export interface SubmittedFacts {
     ```
 
     `contextOf` and `submittedView` put `paymentState` into their `submitted` object. No other change of the service.
+
   - `apps/portal/test/apply-fixtures.ts`: `draftView` gets `paymentState: null` after `place`.
 - [ ] **Step 5: Run** `pnpm --dir packages/application test`, `pnpm --dir packages/application run build`, `pnpm typecheck`, `pnpm --dir apps/api exec vitest run test/submit.test.ts`, `pnpm --dir apps/portal test`. Expected: PASS. Give `paymentState` to each test object that the type check names.
 - [ ] **Step 6: Commit** `feat: paymentState in the draft view (R1-69)`.
@@ -296,6 +300,7 @@ export interface SubmittedFacts {
 ### Task 3: Drive migration `0012`
 
 **Files:**
+
 - Create: `packages/db/migrations/drive/0012_application_fee_payment.sql`, `packages/db/test/application-fee-payment-migration.test.ts`
 - Modify: the lists of drive migration names ("Existing assertions that change")
 
@@ -343,6 +348,7 @@ alter table application
 ### Task 4: The submit writes the payment state (`apps/api`)
 
 **Files:**
+
 - Create: `apps/api/test/zero-fee-world.ts`, `zero-fee-submit.test.ts`, `zero-fee-concurrency.test.ts`, `zero-fee-logs.test.ts`, `packages/repo-tests/src/zero-fee-source.test.ts`
 - Modify: `apps/api/src/application/application.store.ts`, `application-submit.service.ts`, `packages/repo-tests/src/drives-unchanged.test.ts`
 
@@ -370,21 +376,39 @@ export const ZM = 't_mixfee_2024';
 /** PS: as P1 with the category SC. The name is set with setAccountName. */
 export const PS: CandValues = { dob: '1995-06-15', gender: 'male', category: 'SC', state: 'IN-WB' };
 
-interface FeeRow { id: string; applicationFee: number; processingCharge: number; channels: Record<string, number> }
-function feeRows(config: Record<string, unknown>): FeeRow[];   // config.rules.fee.rows
-function zero(row: FeeRow): void {                              // channels.esahaj stays 2300
+interface FeeRow {
+  id: string;
+  applicationFee: number;
+  processingCharge: number;
+  channels: Record<string, number>;
+}
+function feeRows(config: Record<string, unknown>): FeeRow[]; // config.rules.fee.rows
+function zero(row: FeeRow): void {
+  // channels.esahaj stays 2300
   row.applicationFee = 0;
   row.processingCharge = 0;
   row.channels.online = 0;
 }
 export const FEE_DRIVES = {
-  t_nofee_2024: (config) => { feeRows(config).forEach(zero); },
-  t_mixfee_2024: (config) => { feeRows(config).filter((row) => row.id !== 'fee_full').forEach(zero); },
+  t_nofee_2024: (config) => {
+    feeRows(config).forEach(zero);
+  },
+  t_mixfee_2024: (config) => {
+    feeRows(config)
+      .filter((row) => row.id !== 'fee_full')
+      .forEach(zero);
+  },
 } as const;
 /** Records the fixture as version 1 with testDrive of draft-world.ts (as fileDrive). */
 export function feeDrive(w: ProfileWorld, code: keyof typeof FEE_DRIVES): Promise<void>;
 /** D4 on a drive: cand, the name when given, then fillDraft(c, made, code, D4_SECTIONS). */
-export function draftOn(w: ProfileWorld, c: ApiApp, code: string, values?: CandValues, name?: string): Promise<Cand & { version: number }>;
+export function draftOn(
+  w: ProfileWorld,
+  c: ApiApp,
+  code: string,
+  values?: CandValues,
+  name?: string,
+): Promise<Cand & { version: number }>;
 ```
 
 Each test file uses `useSubmitWorld()`, sets the clock to `T1`, and calls `feeDrive` for the fixtures that it uses.
@@ -417,6 +441,7 @@ Each test file uses `useSubmitWorld()`, sets the clock to `T1`, and calls `feeDr
 
   `packages/repo-tests/src/drives-unchanged.test.ts`:
   - `TC-R1-69-37 no published drive file is edited`: the same check as `TC-R1-16-03` (the list of 13 files and each SHA-256 of `HASHES`). A guard: it passes before the code.
+
 - [ ] **Step 2: Run** `pnpm --dir apps/api exec vitest run test/zero-fee-submit.test.ts test/zero-fee-concurrency.test.ts test/zero-fee-logs.test.ts` and `pnpm --dir packages/repo-tests exec vitest run src/zero-fee-source.test.ts`. Expected: FAIL. Each submit on `t_nofee_2024` gives `500` (the store writes `pending` with the fee `0.00`, and the check `application_fee_payment_check` refuses the row). TC-16 and TC-17: `new_value` has no `paymentState`. TC-06: the store holds `'pending'`. TC-08, TC-21 and the hash test of TC-37 pass (they pin the behaviour that must not change).
 - [ ] **Step 3: Commit** `test(red): TC-R1-69-06 to TC-R1-69-11, TC-R1-69-15 to TC-R1-69-22, TC-R1-69-35, TC-R1-69-37`.
 - [ ] **Step 4: Write the code.** The 2 changes of "Interfaces". In the store, change the file comment and the comment of `insertApplication` (the payment state comes from the service). In the service, add 1 line to the file comment: the payment state is `paymentStateOf` of the fee of the engine (R1-69); no log line has it. Do not change a log line.
@@ -426,15 +451,16 @@ Each test file uses `useSubmitWorld()`, sets the clock to `T1`, and calls `feeDr
 ### Task 5: Texts and the strip (`packages/ui`)
 
 **Files:**
+
 - Modify: `packages/ui/i18n/en.json`, `packages/ui/i18n/bn.json`, `packages/ui/src/layout/ApplicationStrip.tsx`, `packages/ui/test/components/ApplicationStrip.test.tsx`
 - Create: `packages/ui/test/i18n-r1-69.test.ts`
 
 **Interface (the new keys; each after the named key, in both files):**
 
-| Key | After | en | bn (draft for the Bengali reader of the Board) |
-| --- | ----- | -- | ---------------------------------------------- |
-| `frame.noFee` | `frame.fee` | `No fee` | `ফি নেই` |
-| `drives.noFee` | `drives.fee` | `No fee for your category` | `আপনার শ্রেণির জন্য কোনো ফি নেই` |
+| Key                  | After               | en                                                                       | bn (draft for the Bengali reader of the Board)              |
+| -------------------- | ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `frame.noFee`        | `frame.fee`         | `No fee`                                                                 | `ফি নেই`                                                    |
+| `drives.noFee`       | `drives.fee`        | `No fee for your category`                                               | `আপনার শ্রেণির জন্য কোনো ফি নেই`                              |
 | `submitted.complete` | `submitted.payNote` | `Your application is complete. No fee is required for this application.` | `আপনার আবেদন সম্পূর্ণ হয়েছে। এই আবেদনের জন্য কোনো ফি লাগবে না।` |
 
 - [ ] **Step 1: Write the failing tests.**
@@ -462,13 +488,15 @@ const feeValue =
 ...(feeValue === undefined ? [] : [{ key: 'frame.fee' as const, value: feeValue }]),
 ```
 
-  Change the JSDoc of `fee` and `feePaise`: "0 shows 'No fee'".
+Change the JSDoc of `fee` and `feePaise`: "0 shows 'No fee'".
+
 - [ ] **Step 5: Run** `pnpm --dir packages/ui test`. Expected: PASS (the key parity tests of `i18n-r1-58` and `i18n-r1-60` pass). `git diff main -- packages/ui/i18n | grep '^-[^-]'` gives no line (no existing key or value changed).
 - [ ] **Step 6: Commit** `feat(ui): the strip shows "No fee" for a fee of 0 (R1-69)`.
 
 ### Task 6: Confirmation and drive card (`apps/portal`)
 
 **Files:**
+
 - Modify: `apps/portal/components/apply/preview/SubmittedPanel.tsx`, `apps/portal/components/drives/DriveCard.tsx`, `packages/repo-tests/src/zero-fee-source.test.ts`
 - Create: `apps/portal/test/zero-fee-screen.test.ts`
 
@@ -488,29 +516,33 @@ const feeValue =
 // SubmittedPanel.tsx (the file comment gets: R1-69, a zero-fee application is complete)
 const complete = view.paymentState === 'not_required';
 // after the "Submitted on" paragraph:
-{complete ? (
-  <p>{t(lang, 'submitted.complete')}</p>
-) : (
-  <>
-    <p>
-      <Button variant="primary" inactive describedBy={PAY_NOTE_ID}>
-        {t(lang, 'submitted.pay')}
-      </Button>
-    </p>
-    <p id={PAY_NOTE_ID}>{t(lang, 'submitted.payNote')}</p>
-  </>
-)}
+{
+  complete ? (
+    <p>{t(lang, 'submitted.complete')}</p>
+  ) : (
+    <>
+      <p>
+        <Button variant="primary" inactive describedBy={PAY_NOTE_ID}>
+          {t(lang, 'submitted.pay')}
+        </Button>
+      </p>
+      <p id={PAY_NOTE_ID}>{t(lang, 'submitted.payNote')}</p>
+    </>
+  );
+}
 ```
 
 ```tsx
 // DriveCard.tsx
-{drive.fee === null ? null : (
-  <p>
-    {drive.fee.onlinePaise === 0
-      ? t(lang, 'drives.noFee')
-      : t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}
-  </p>
-)}
+{
+  drive.fee === null ? null : (
+    <p>
+      {drive.fee.onlinePaise === 0
+        ? t(lang, 'drives.noFee')
+        : t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}
+    </p>
+  );
+}
 ```
 
 - [ ] **Step 5: Run** `pnpm --dir packages/ui run build`, `pnpm --dir apps/portal test`, `pnpm --dir packages/repo-tests test`. Expected: PASS.
@@ -521,6 +553,7 @@ const complete = view.paymentState === 'not_required';
 These tests are the acceptance tests of Tasks 2 to 6. This task has no product code. Each test must pass at its first run. If a test fails, it shows a defect: commit the failing test as `test(red): TC-R1-69-<nn>`, then repair the code in a `fix:` commit.
 
 **Files:**
+
 - Create: `apps/portal/e2e/profile/drives/zero-fee-world.ts`, `zero-fee-flow.spec.ts`, `zero-fee-a11y.spec.ts`
 - Modify: `apps/portal/e2e/profile/drives/submit-world.ts` (optional `code` parameters; export `bothFiles`)
 
@@ -543,7 +576,7 @@ export interface Zero {
   /** D4z: a new account, the 3 sections of D3, the 2 files and the 2 upload declarations on Z0. */
   draft(page: Page, who?: CandValues): Promise<AccountInput>;
 }
-export const test = base.extend<{ zero: Zero }>({ /* ... */ });
+export const test = base.extend<{ zero: Zero }>({/* ... */});
 ```
 
 `zero.drive()` is a copy of `docsFiles` and `docsDrive` of `upload-world.ts` with this edit:
@@ -586,6 +619,7 @@ edit: (edited) => {
 ### Task 8: Documents and the full run
 
 **Files:**
+
 - Modify: `README.md`
 
 - [ ] **Step 1: Documents.** `README.md`:
@@ -605,16 +639,16 @@ edit: (edited) => {
 
 ## Test case map
 
-| Task | Test cases |
-| ---- | ---------- |
-| 1 | TC-R1-69-01, -02, -03, -04, -05, -37 (fee rows) |
-| 2 | TC-R1-69-20 (unit, schema) |
-| 3 | TC-R1-69-12, -13, -14, -35 (migration) |
-| 4 | TC-R1-69-06, -07, -08, -09, -10, -11, -15, -16, -17, -18, -19, -20 (API), -21, -22, -35 (API), -37 (hashes) |
-| 5 | TC-R1-69-25 |
-| 6 | TC-R1-69-06 (portal), -23, -24, -26, -27 |
-| 7 | TC-R1-69-28, -29, -30, -31, -32, -33, -34, -36, -38 |
-| 8 | TC-R1-69-39 |
+| Task | Test cases                                                                                                  |
+| ---- | ----------------------------------------------------------------------------------------------------------- |
+| 1    | TC-R1-69-01, -02, -03, -04, -05, -37 (fee rows)                                                             |
+| 2    | TC-R1-69-20 (unit, schema)                                                                                  |
+| 3    | TC-R1-69-12, -13, -14, -35 (migration)                                                                      |
+| 4    | TC-R1-69-06, -07, -08, -09, -10, -11, -15, -16, -17, -18, -19, -20 (API), -21, -22, -35 (API), -37 (hashes) |
+| 5    | TC-R1-69-25                                                                                                 |
+| 6    | TC-R1-69-06 (portal), -23, -24, -26, -27                                                                    |
+| 7    | TC-R1-69-28, -29, -30, -31, -32, -33, -34, -36, -38                                                         |
+| 8    | TC-R1-69-39                                                                                                 |
 
 ## Open questions for the owner (PR body)
 
