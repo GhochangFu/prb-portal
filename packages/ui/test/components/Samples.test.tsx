@@ -109,7 +109,7 @@ describe('the sample illustrations', () => {
       expect(sign.querySelectorAll('path')).toHaveLength(1);
       expect(sign.querySelectorAll('text[font-family]')).toHaveLength(0);
       expect(sign.querySelectorAll('.rb-sample-cross')).toHaveLength(0);
-      const stroke = one(sign as unknown as ParentNode, 'path', SVGPathElement);
+      const stroke = one(sign as unknown as ParentNode, 'path', Element);
       expect(stroke.getAttribute('fill')).toBe('none');
       expect(stroke.getAttribute('d')?.length ?? 0).toBeGreaterThan(100);
 
@@ -128,7 +128,7 @@ describe('the sample illustrations', () => {
       // The colour of a frame, a cross and its disc comes from the class (theme tokens).
       for (const svg of [photo, wrong, sign, signWrong]) {
         const themed = all<Element>(
-          svg as unknown as ParentNode,
+          svg,
           '.rb-sample-frame, .rb-sample-cross, .rb-sample-markground',
         );
         for (const element of themed) {
@@ -136,7 +136,7 @@ describe('the sample illustrations', () => {
           expect(element.hasAttribute('fill'), element.outerHTML).toBe(false);
         }
         // Each cross is a g.rb-sample-mark with 1 disc and 1 cross.
-        for (const mark of all<Element>(svg as unknown as ParentNode, '.rb-sample-mark')) {
+        for (const mark of all<Element>(svg, '.rb-sample-mark')) {
           expect(mark.tagName).toBe('g');
           expect(mark.querySelectorAll('circle.rb-sample-markground')).toHaveLength(1);
           expect(mark.querySelectorAll('path.rb-sample-cross')).toHaveLength(1);

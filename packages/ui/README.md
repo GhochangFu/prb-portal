@@ -19,6 +19,11 @@ This file is written in ASD-STE100 Simplified Technical English.
   compact field and text sizes apply only inside it. R1-59 adds `EligibilityTable` (the table of
   `EligibilityCard` alone, for the start card) and makes the Category and Fee pairs of
   `ApplicationStrip` optional (a pair with no value does not show).
+- **Sample illustrations** (`src/content/samples/`, R1-60, revamp design §8.8): `SamplePhotoCorrect`,
+  `SamplePhotoMistakes`, `SampleSignatureCorrect` and `SampleSignatureWrong`, 4 inline SVGs with
+  `role="img"` and a `title` (no person, no photograph, no font); the frames and the red crosses use
+  the theme colours. R1-60 also gives `FileUpload` 3 optional props: `replaceLabel`, `headless`
+  and `describedBy`.
 - **Helpers** (`src/text/`): the translations (`t`), the formatters of numbers, money, dates and
   file sizes, the language paths, the display settings (2 session cookies) and the site settings.
 - **Styles** (`src/styles/`): plain CSS with custom properties. No inline `style` attribute: the
@@ -30,7 +35,7 @@ This file is written in ASD-STE100 Simplified Technical English.
   Open item before go-live: the Board gives the helpline number, the hours and the e-mail address
   (owner answer Q3 on PR #32, 2026-12-08). Until then these 3 values in `site-settings.json` are
   empty, and the footer does not show the helpline line. Do not put a placeholder number.
-- **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component (45 fixtures). The
+- **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component (49 fixtures). The
   test-only app `apps/ui-gallery` renders them for the accessibility, contrast, reflow and CSP
   tests. Its route `POST /display` answers 303 to the fixture with the chosen text size and theme
   in the query (the gallery sets no cookie).

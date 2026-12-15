@@ -38,6 +38,15 @@ export interface FileUploadProps {
    * announces the file (the text of the state done does).
    */
   preview?: ReactNode;
+  /** The text of the chooser in the state done. The default is `t(lang, 'upload.replace')`. */
+  replaceLabel?: string | undefined;
+  /**
+   * `true`: the host shows the title and the rules. The title stays for the screen reader only
+   * (class `rb-sr`, no `*`), and there is no list of rules.
+   */
+  headless?: boolean | undefined;
+  /** More ids for `aria-describedby` of the chooser, after the ids of the zone. */
+  describedBy?: string | undefined;
 }
 
 const CHOOSE: Readonly<Record<FileUploadKind, MessageKey>> = {
@@ -55,13 +64,14 @@ const THUMB: Readonly<Record<FileUploadKind, IconName>> = {
 export function FileUpload(props: FileUploadProps): ReactElement {
   const { kind, title, lang = 'en', spec, accept, required = false, name, state, file } = props;
   const { progress, error, onChoose, onRemove, removable = true, onRetry, preview } = props;
+  const { replaceLabel, headless = false, describedBy: moreIds } = props;
   const id = useId();
   if (progress !== undefined && !(progress >= 0 && progress <= 100)) {
     throw new RangeError('progress must be 0 to 100');
   }
   const titleId = `${id}-title`;
   // The rules of the slot are a part of the description of the chooser (Accessibility.md).
-  const specId = spec === undefined || spec.length === 0 ? undefined : `${id}-spec`;
+  const specId = headless || spec === undefined || spec.length === 0 ? undefined : `${id}-spec`;
   const errorId = state === 'error' && error !== undefined ? `${id}-error` : undefined;
   const size = file === undefined ? '' : formatFileSize(file.size, lang);
 
@@ -81,7 +91,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         name={name}
         required={needed}
         aria-invalid={errorId === undefined ? undefined : 'true'}
-        aria-describedby={describedBy(titleId, specId, errorId)}
+        aria-describedby={describedBy(titleId, specId, errorId, moreIds)}
         onChange={choose}
       />
     </label>
@@ -122,7 +132,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
       );
     actions = (
       <div className="rb-actions">
-        {chooser(t(lang, 'upload.replace'), false)}
+        {chooser(replaceLabel ?? t(lang, 'upload.replace'), false)}
         {removable ? (
           <button type="button" className="rb-btn rb-btn-tertiary rb-btn-sm" onClick={onRemove}>
             {t(lang, 'upload.remove')}
@@ -160,9 +170,9 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         {preview ?? <Icon name={THUMB[kind]} />}
       </div>
       <div className="rb-upload-body">
-        <p className="rb-upload-title" id={titleId}>
+        <p className={headless ? 'rb-upload-title rb-sr' : 'rb-upload-title'} id={titleId}>
           {title}
-          {required ? (
+          {required && !headless ? (
             <span className="rb-req" aria-hidden="true">
               *
             </span>
