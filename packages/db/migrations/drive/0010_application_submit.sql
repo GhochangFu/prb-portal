@@ -20,8 +20,9 @@ alter table application
   add constraint application_checklist_check check (jsonb_typeof(checklist) = 'array'),
   add constraint application_upload_declarations_check
     check (jsonb_typeof(upload_declarations) = 'array'),
-  -- The submit sets submitted_at and each submit column together. The rows of the tests of
-  -- R1-04 have the state 'submitted' and no submit column: the check reads submitted_at.
+  -- The submit sets submitted_at and each submit column together. The check reads submitted_at,
+  -- not the state: R1-04 permits a row with the state 'submitted' to lose its candidate (the
+  -- release of TC-R1-04-26, -36, -37, -53, -55), and a submitted application has a candidate.
   add constraint application_submitted_check check (
     submitted_at is null
     or (candidate_id is not null and config_version is not null and rules_version is not null
@@ -32,9 +33,9 @@ alter table application_draft
   add column submitted_at        timestamptz,
   add column application_id      bigint,
   add column upload_declarations jsonb,
-  -- No foreign key to application: a foreign key stops a TRUNCATE of application (the tests of
-  -- R1-03 and R1-42) and adds system triggers. The submit sets application_id in the transaction
-  -- of the insert of the application row.
+  -- The submit sets application_id in the transaction of the insert of the application row.
+  add constraint application_draft_application_id_fkey
+    foreign key (application_id) references application (id),
   add constraint application_draft_application_id_key unique (application_id),
   add constraint application_draft_submitted_check
     check ((submitted_at is null) = (application_id is null)),

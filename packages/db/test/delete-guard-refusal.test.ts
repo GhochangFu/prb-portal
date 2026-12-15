@@ -202,7 +202,8 @@ describe('R1-42 refusal without the context', () => {
 
   it('TC-R1-42-10 the superuser cannot truncate without the context', async () => {
     await withClient('su', DRIVE_A, async (c) => {
-      await expectRefused(c.query('truncate application'));
+      // R1-16 (review fix 6): application_draft has a foreign key to application.
+      await expectRefused(c.query('truncate application, application_draft'));
     });
     expect(
       await count(DRIVE_A, (k) =>

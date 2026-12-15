@@ -40,7 +40,9 @@ afterAll(async () => {
 
 const DISABLE_ALL: BrokenState = {
   file: '9231_test_disable_all',
-  sql: 'alter table application disable trigger all; alter table audit_event disable trigger audit_stamp;',
+  // R1-16 (review fix 6): 'user', not 'all': the system triggers of the foreign key of
+  // application_draft can be turned off only by a superuser.
+  sql: 'alter table application disable trigger user; alter table audit_event disable trigger audit_stamp;',
   problems: [
     { table_name: 'application', problem: 'audit_delete_guard' },
     { table_name: 'application', problem: 'audit_row' },

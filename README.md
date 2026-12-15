@@ -2000,7 +2000,7 @@ After the submit, the draft is locked:
 - the columns of `application`: `config_version`, `rules_version`, `profile_snapshot`, `place`,
   `declaration`, `checklist`, `upload_declarations` and `submitted_at`. When `submitted_at` is set,
   each of these columns except `upload_declarations` must be set;
-- the columns of `application_draft`: `submitted_at`, `application_id` (unique, no foreign key)
+- the columns of `application_draft`: `submitted_at`, `application_id` (unique, a foreign key to `application`)
   and `upload_declarations` (R1-60 writes them; R1-16 only reads them and copies them when the
   draft has them);
 - the function and the trigger `application_draft_lock` (`before update` on `application_draft`).
