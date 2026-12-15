@@ -2,7 +2,9 @@
 // The preview step of the application page (R1-16, revamp §10, ux §5.2): 1 StepCard with the
 // answers of each step and their Edit links, the checklist, the declaration, the place, and
 // "Submit application". A refusal of the server shows a notice that takes the focus
-// (div#rb-submit-notice: the Notice of @prb/ui cannot take the focus).
+// (div#rb-submit-notice: the Notice of @prb/ui cannot take the focus). After draft_changed and
+// profile_changed the preview mounts again: the same notice shows their message, with no focus
+// (the heading has it, and the live region reads the message).
 import type { DraftView } from '@prb/application/form';
 import { ErrorSummary, Icon, Notice, StepCard, TextField, t, type Lang } from '@prb/ui';
 import { useEffect, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
@@ -52,14 +54,16 @@ export function PreviewStep({
   // An error or a refusal notice: the title starts with "Error:" (ux §10 2.4.2).
   useDocumentTitle(
     [title, view.names[lang]],
-    submit.errors.length > 0 || submit.notice !== undefined,
+    submit.errors.length > 0 || submit.notice !== undefined || submit.carried !== undefined,
     lang,
   );
-  // After a save or an Edit link that comes here, the focus goes to the heading.
-  useSettleOnMount();
+  // After a save or an Edit link that comes here, the focus goes to the heading. After
+  // draft_changed or profile_changed the message also shows in the notice (submit.carried).
+  useSettleOnMount(undefined, submit.carry);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const noticeRef = useRef<HTMLDivElement>(null);
   const notice = submit.notice;
+  const noticeText = notice?.text ?? submit.carried;
   useEffect(() => {
     if (notice !== undefined) noticeRef.current?.focus();
   }, [notice]);
@@ -106,13 +110,14 @@ export function PreviewStep({
         primaryLabel={t(lang, 'preview.submit')}
         busy={submit.busy}
       >
-        {notice === undefined ? null : (
+        {noticeText === undefined ? null : (
           // The box takes the focus, and a screen reader reads it then: the notice has no live
-          // role, so it is read 1 time (a11y review nit 6).
+          // role, so it is read 1 time (a11y review nit 6). The carried message takes no focus:
+          // the live region reads it.
           <div id={NOTICE_ID} className="rb-notice-wrap" tabIndex={-1} ref={noticeRef}>
             <Notice tone="danger">
-              <p>{notice.text}</p>
-              {notice.links.length === 0 ? null : (
+              <p>{noticeText}</p>
+              {notice === undefined || notice.links.length === 0 ? null : (
                 <ul>
                   {notice.links.map((link) => (
                     <li key={link.href}>
