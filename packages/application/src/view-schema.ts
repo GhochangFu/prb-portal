@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { formRulesOf } from './form-rules.js';
 import type { FormModel } from './types.js';
+import type { DraftDeclarations } from './declarations.js';
 import type { DraftView } from './view-types.js';
 
 const localText = z.object({ en: z.string(), bn: z.string() });
@@ -32,6 +33,22 @@ const draftFile = z.object({
   sizeBytes: z.number().int().nonnegative().nullable(),
   contentType: z.string().nullable(),
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
+  limits,
+});
+
+const storedDeclaration = z.object({
+  textKey: z.string(),
+  textVersion: z.number().int().positive(),
+  lang: z.enum(['en', 'bn']),
+  tickedAt: z.iso.datetime({ offset: true }),
+});
+
+// requiredIf is each JSON object (planner decision P6): the portal reads it with checks.
+const draftDocument = z.object({
+  slot: z.string(),
+  label: localText,
+  needed: z.boolean(),
+  requiredIf: z.record(z.string(), z.unknown()).nullable(),
   limits,
 });
 
@@ -79,6 +96,13 @@ const draftView = z.object({
     }),
   }),
   files: z.array(draftFile),
+  // R1-60: no default (planner decision P6); the API is deployed before the portal.
+  declarations: z.object({
+    photo: storedDeclaration.optional(),
+    signature: storedDeclaration.optional(),
+  }),
+  documents: z.array(draftDocument),
+  applicantName: z.string(),
 });
 
 /** The form, when the rule engine accepts it; else null. */
@@ -98,5 +122,14 @@ export function parseDraftView(value: unknown): DraftView | null {
     return null;
   }
   const form = formOf(result.data.form);
-  return form === null ? null : { ...result.data, form };
+  if (form === null) {
+    return null;
+  }
+  // A missing declaration has no key (not the key with undefined).
+  const { photo, signature } = result.data.declarations;
+  const declarations: DraftDeclarations = {
+    ...(photo === undefined ? {} : { photo }),
+    ...(signature === undefined ? {} : { signature }),
+  };
+  return { ...result.data, form, declarations };
 }

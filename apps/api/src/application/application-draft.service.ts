@@ -92,7 +92,10 @@ export interface Drive {
 }
 
 // The row of a draft that the view needs.
-export type ViewRow = Pick<DraftRow, 'version' | 'fieldValues' | 'savedSections' | 'updatedAt'>;
+export type ViewRow = Pick<
+  DraftRow,
+  'version' | 'fieldValues' | 'savedSections' | 'updatedAt' | 'declarations'
+>;
 
 // The draft of the account of a request (planner decision P7).
 export interface DraftContext {
@@ -219,7 +222,7 @@ export class ApplicationDraftService {
         const known = profileFactsOf(input);
         const own = await this.draftDrive(req, drive, existing.configVersion);
         const window = windowOf(own.facts, now);
-        const view = await this.viewOf(req, db, account.id, own, window, existing, known);
+        const view = await this.viewOf(req, db, account, own, window, existing, known);
         return { created: false, view };
       }
       const facts = newDraftFactsOf(input);
@@ -262,10 +265,16 @@ export class ApplicationDraftService {
         },
         'application draft started',
       );
-      const row: ViewRow = { version: 1, fieldValues: values, savedSections: [], updatedAt: now };
+      const row: ViewRow = {
+        version: 1,
+        fieldValues: values,
+        savedSections: [],
+        updatedAt: now,
+        declarations: {},
+      };
       return {
         created: true,
-        view: await this.viewOf(req, db, account.id, drive, 'open', row, facts),
+        view: await this.viewOf(req, db, account, drive, 'open', row, facts),
       };
     });
   }
@@ -306,7 +315,7 @@ export class ApplicationDraftService {
     row: ViewRow = context.row,
   ): Promise<DraftView> {
     const { db, account, drive, window, facts } = context;
-    return this.viewOf(req, db, account.id, drive, window, row, facts);
+    return this.viewOf(req, db, account, drive, window, row, facts);
   }
 
   /**
@@ -403,6 +412,7 @@ export class ApplicationDraftService {
         fieldValues: check.stored,
         savedSections,
         updatedAt: now,
+        declarations: row.declarations,
       };
       return this.viewOfContext(req, context, saved);
     });
@@ -420,7 +430,7 @@ export class ApplicationDraftService {
     if (row === undefined) throw new Error('the draft is not stored');
     const own = await this.draftDrive(req, drive, row.configVersion);
     const window = windowOf(own.facts, this.runtime.now());
-    return this.viewOf(req, db, account.id, own, window, row, facts);
+    return this.viewOf(req, db, account, own, window, row, facts);
   }
 
   // The drive at the version of a draft: its form and rules. The current drive when the versions
@@ -472,17 +482,18 @@ export class ApplicationDraftService {
     }
   }
 
-  // The view of a row of the draft, with the checked files of the account (R1-15).
+  // The view of a row of the draft, with the checked files of the account (R1-15) and its name
+  // (R1-60 planner decision P5).
   private async viewOf(
     req: Request,
     db: DriveDb,
-    candidateId: string,
+    account: { id: string; name: string },
     drive: Drive,
     window: 'open' | 'upcoming' | 'closed',
     row: ViewRow,
     facts: ProfileFacts,
   ): Promise<DraftView> {
-    const files = (await readCheckedFiles(db, candidateId)).flatMap((file) =>
+    const files = (await readCheckedFiles(db, account.id)).flatMap((file) =>
       file.checkedAt === null
         ? []
         : [
@@ -502,6 +513,7 @@ export class ApplicationDraftService {
       profile: profileFormValues(facts, drive.rules),
       birthDate: facts.dateOfBirth,
       files,
+      applicantName: account.name,
       onTextError: (ruleId) => {
         this.logger.warn(
           {

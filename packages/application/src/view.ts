@@ -5,7 +5,8 @@ import type { LocalText, RuleConfig } from '@prb/rules';
 import { effectiveValues } from './merge.js';
 import { ownValue } from './own.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
-import { uploadSlotsOf } from './uploads.js';
+import { storedDeclarationsOf } from './declarations.js';
+import { documentRowsOf, uploadSlotsOf } from './uploads.js';
 import type { DraftFile, DraftRuleItem, DraftView } from './view-types.js';
 
 export type { DraftRuleItem, DraftView } from './view-types.js';
@@ -160,10 +161,14 @@ export function buildDraftView(input: {
     fieldValues: Readonly<Record<string, unknown>>;
     savedSections: readonly string[];
     updatedAt: Date;
+    /** The stored column; storedDeclarationsOf keeps only the good entries. */
+    declarations: unknown;
   };
   profile: ProfileFormValues;
   birthDate: string;
   files: readonly CheckedFile[];
+  /** The name of the account (planner decision P5). */
+  applicantName: string;
   onTextError?: (ruleId: string) => void;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files } = input;
@@ -193,5 +198,8 @@ export function buildDraftView(input: {
     fee: 'rowId' in result.fee ? { onlinePaise: result.fee.online } : null,
     uploads: JSON.parse(JSON.stringify(facts.uploads)) as UploadFacts,
     files: filesOf(facts, rules, effective, files),
+    declarations: storedDeclarationsOf(draft.declarations),
+    documents: documentRowsOf(facts, rules, effective),
+    applicantName: input.applicantName,
   };
 }

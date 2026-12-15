@@ -12,6 +12,8 @@ export interface DraftRow {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** The stored upload declarations (R1-60, drive file 0010). */
+  declarations: Record<string, unknown>;
 }
 
 export async function readDraft(
@@ -29,6 +31,7 @@ export async function readDraft(
       'version',
       'created_at',
       'updated_at',
+      'declarations',
     ])
     .where('candidate_id', '=', candidateId)
     .executeTakeFirst();
@@ -42,6 +45,7 @@ export async function readDraft(
     version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    declarations: row.declarations,
   };
 }
 

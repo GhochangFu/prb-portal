@@ -15,5 +15,27 @@ export { checkSection } from './check.js';
 export type { SectionCheck } from './check.js';
 export { formRulesOf } from './form-rules.js';
 export { parseDraftView } from './view-schema.js';
-export type { DraftFile, DraftRuleItem, DraftView, SlotLimits, UploadSlot } from './view-types.js';
+export type {
+  DraftDocument,
+  DraftFile,
+  DraftRuleItem,
+  DraftView,
+  SlotLimits,
+  UploadSlot,
+} from './view-types.js';
 export { parseSlot } from './uploads.js';
+export {
+  DECLARATION_IDS,
+  DECLARATION_TEXTS,
+  isDeclarationId,
+  parseDeclarationBody,
+  storedDeclarationsOf,
+} from './declarations.js';
+export type {
+  DeclarationBody,
+  DeclarationId,
+  DeclarationText,
+  DeclarationTexts,
+  DraftDeclarations,
+  StoredDeclaration,
+} from './declarations.js';

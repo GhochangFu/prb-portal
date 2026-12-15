@@ -17,13 +17,10 @@ const STORED = {
 
 /** GOOD with 1 key changed (undefined removes the key). */
 function body(key: keyof typeof GOOD, value: unknown): Record<string, unknown> {
-  const copy: Record<string, unknown> = { ...GOOD };
-  if (value === undefined) {
-    delete copy[key];
-  } else {
-    copy[key] = value;
-  }
-  return copy;
+  const copy: Record<string, unknown> = { ...GOOD, [key]: value };
+  return value === undefined
+    ? Object.fromEntries(Object.entries(copy).filter(([name]) => name !== key))
+    : copy;
 }
 
 describe('the upload declarations', () => {

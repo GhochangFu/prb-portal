@@ -77,15 +77,20 @@ describe('R1-60 the column declarations of application_draft', () => {
         await constraintOf(withTestActor(client, () => setDeclarations(client, 'cand-45a', '[]'))),
         "'[]'",
       ).toBe('application_draft_declarations_check');
-      // {"x":"..."} is 8 bytes plus the value: 2041 x gives 2049 bytes of JSON text.
-      const big = JSON.stringify({ x: 'x'.repeat(2041) });
-      expect(Buffer.byteLength(big)).toBe(2049);
+      // The check counts the text of jsonb: `{"x": "..."}` is 9 bytes plus the value.
+      const sized = (bytes: number): string => JSON.stringify({ x: 'x'.repeat(bytes - 9) });
       expect(
-        await constraintOf(withTestActor(client, () => setDeclarations(client, 'cand-45a', big))),
+        await constraintOf(
+          withTestActor(client, () => setDeclarations(client, 'cand-45a', sized(2049))),
+        ),
         '2049 bytes',
       ).toBe('application_draft_declarations_size');
-      const limit = JSON.stringify({ x: 'x'.repeat(2040) });
+      const limit = sized(2048);
       await withTestActor(client, () => setDeclarations(client, 'cand-45b', limit));
+      const stored = await client.query<{ bytes: number }>(
+        "select octet_length(declarations::text) as bytes from application_draft where candidate_id = 'cand-45b'",
+      );
+      expect(stored.rows).toEqual([{ bytes: 2048 }]);
     });
   });
 
