@@ -1686,9 +1686,9 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
     font-weight: var(--density-label-weight);
     color: var(--ink-muted);
   }
-  /* A row with no action (also while a file uploads): no empty "Action" line. */
-  .rb-portal .rb-doctable tbody td:empty,
-  .rb-portal .rb-doctable tbody td:has(> .rb-actions:empty) {
+  /* A row with no action: no empty "Action" line. The cell of a row that uploads stays: it holds
+   * the focus of the row while the file goes up (TC-R1-15-67). */
+  .rb-portal .rb-doctable tbody td:empty {
     display: none;
   }
 }
