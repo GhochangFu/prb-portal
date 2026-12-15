@@ -6,7 +6,7 @@
 // draft (404 draft_not_found), a submitted draft (200 with the stored result, no write), the
 // window (409 drive_not_open), the version (409 draft_changed), the profile (409
 // profile_incomplete), the form sections (409 section_incomplete), the uploads (409
-// upload_incomplete), the rules of the current published version (409 not_eligible), the
+// upload_incomplete), the rules of the version of the draft (409 not_eligible), the
 // checklist (400 for an ID that is not a box; 422 checklist_not_ticked), the declaration (422
 // declaration_not_ticked), the place (422 place_required, place_too_long, place_invalid).
 //
@@ -14,7 +14,10 @@
 // comes before each check that reads the draft, so 2 submits, or a save and a submit, cannot both
 // write. Then the number of the sequence of the drive, the insert of the application row (the
 // R1-04 trigger writes the summary_outbox row), the mark of the draft, and 1 audit event
-// application.submitted with the id of the new row. No value of the body goes into a form
+// application.submitted with the id of the new row. The form, the rules, the checklist and the
+// declaration are those of the version of the draft (owner decision OQ3 (b), design §8.4): a new
+// published version changes a draft only through the corrigendum re-check (R1-54). The window is
+// the window of the current version (versionDrive). No value of the body goes into a form
 // column: the columns come from the stored draft and the profile of the central database. The
 // profile snapshot is the profile that the server reads in the submit.
 //
@@ -81,6 +84,7 @@ type Profile = Awaited<ReturnType<typeof profileOf>>;
 interface Submitted {
   applicationId: string;
   draftVersion: number;
+  configVersion: number;
   audit: Record<string, unknown>;
 }
 
@@ -127,7 +131,7 @@ export class ApplicationSubmitService {
           done = await withAudit(
             db,
             audit,
-            (trx) => this.write(trx, { current, parsed, accountId: account.id, profile, now }),
+            (trx) => this.write(trx, { req, current, parsed, accountId: account.id, profile, now }),
             {
               isolationLevel: 'read committed',
               objectId: (result) => result.applicationId,
@@ -139,7 +143,7 @@ export class ApplicationSubmitService {
           log('application_submit_repeated');
           return await this.drafts.submittedView(req, current, db, account.id, error.draftVersion);
         }
-        log('application_submitted', { configVersion: current.version });
+        log('application_submitted', { configVersion: done.configVersion });
         return await this.drafts.submittedView(req, current, db, account.id, done.draftVersion);
       } catch (error) {
         if (error instanceof CodedHttpException) {
@@ -163,6 +167,7 @@ export class ApplicationSubmitService {
   private async write(
     trx: DriveTrx,
     input: {
+      req: Request;
       current: Drive;
       parsed: SubmitBody;
       accountId: string;
@@ -170,16 +175,18 @@ export class ApplicationSubmitService {
       now: Date;
     },
   ): Promise<Submitted> {
-    const { current, parsed, accountId, profile, now } = input;
+    const { req, parsed, accountId, profile, now } = input;
     const row = await lockDraft(trx, accountId);
     if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
     if (row.submittedAt !== null) throw new AlreadySubmitted(row.version);
-    if (windowOf(current.facts, now) !== 'open') {
+    // The drive at the version of the draft, with the window of the current version.
+    const drive = await this.drafts.versionDrive(req, input.current, row.configVersion);
+    if (windowOf(drive.facts, now) !== 'open') {
       throw new CodedHttpException(409, 'drive_not_open');
     }
     if (parsed.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
     const facts = newDraftFactsOf(profile.input);
-    const { rules } = current;
+    const { rules } = drive;
     const formProfile = profileFormValues(facts, rules);
     const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
     const states = sectionStates(rules, row.savedSections, row.fieldValues, formProfile, result);
@@ -187,19 +194,19 @@ export class ApplicationSubmitService {
     if (sections.length > 0) {
       throw new CodedHttpException(409, 'section_incomplete', { lists: { sections } });
     }
-    await this.checkUploads(trx, current, accountId, effective);
+    await this.checkUploads(trx, drive, accountId, effective);
     if (result.overall !== 'eligible') {
       throw new CodedHttpException(409, 'not_eligible', {
         lists: { rules: [...result.failedRules, ...result.unknownRules] },
       });
     }
-    const checklist = this.checkedList(current, parsed, result.visibleFields);
+    const checklist = this.checkedList(drive, parsed, result.visibleFields);
     if (!parsed.declaration) throw new CodedHttpException(422, 'declaration_not_ticked');
     const place = parsePlace(parsed.place);
     if (!place.ok) throw new CodedHttpException(422, place.code);
     const seq = await nextApplicationSeq(trx);
-    const applicationNo = applicationNumberOf(applicationPrefixOf(current.code), seq);
-    const declarationView = declarationOf(current.facts, rules);
+    const applicationNo = applicationNumberOf(applicationPrefixOf(drive.code), seq);
+    const declarationView = declarationOf(drive.facts, rules);
     const declaration: DeclarationRecord = {
       source: declarationView.source,
       set: declarationView.set,
@@ -216,8 +223,8 @@ export class ApplicationSubmitService {
       columns: applicationColumnsOf(rules, effective, result.fee),
       educationLevel: educationLevelOf(snapshot),
       district: snapshot.address?.permanent.district?.code ?? null,
-      configVersion: current.version,
-      rulesVersion: current.rulesVersion,
+      configVersion: drive.version,
+      rulesVersion: drive.rulesVersion,
       profileSnapshot: snapshot,
       place: place.place,
       declaration,
@@ -228,18 +235,19 @@ export class ApplicationSubmitService {
     const marked = await markDraftSubmitted(trx, {
       candidateId: accountId,
       applicationId,
-      configVersion: current.version,
-      rulesVersion: current.rulesVersion,
+      configVersion: drive.version,
+      rulesVersion: drive.rulesVersion,
       now,
     });
     if (!marked) throw new Error('the draft is not locked');
     return {
       applicationId,
       draftVersion: row.version,
+      configVersion: drive.version,
       audit: {
         applicationNo,
-        configVersion: current.version,
-        rulesVersion: current.rulesVersion,
+        configVersion: drive.version,
+        rulesVersion: drive.rulesVersion,
         place: place.place,
         checklist,
         declaration,
