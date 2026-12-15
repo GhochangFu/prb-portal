@@ -244,7 +244,8 @@ test.describe('the final submit', () => {
     await expect(main(page).locator('#preview-place')).toHaveValue('Kolkata');
     await expect(page).toHaveURL(ORIGIN + PREVIEW);
     await expect(main(page).getByText('WC24000001')).toHaveCount(0);
-    const text = await main(page).innerText();
+    // The notice holds no status number and no code (review nit: only the text of the notice).
+    const text = await notice.innerText();
     expect(text).not.toContain('409');
     expect(text).not.toContain('profile_incomplete');
   });
