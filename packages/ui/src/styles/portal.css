@@ -1691,3 +1691,11 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
     display: none;
   }
 }
+
+/* The read-only upload panel of a closed drive (R1-60) is outside `rb-compact`: its small buttons
+ * ("See the rules and samples", "Download") keep the touch target of a phone (revamp §6.3). */
+@media (width < 768px) {
+  .rb-portal .rb-upload-readonly .rb-btn {
+    min-height: max(2.75rem, var(--target-min));
+  }
+}

@@ -28,7 +28,7 @@ export function ReadOnlyFiles({
   const ticked = DECLARATION_IDS.filter((id) => tickedOf(view, id));
   if (pictures.length === 0 && ticked.length === 0 && view.documents.length === 0) return null;
   return (
-    <section className="rb-panel" aria-labelledby="rb-apply-files">
+    <section className="rb-panel rb-upload-readonly" aria-labelledby="rb-apply-files">
       <div className="rb-panel-head">
         <h2 id="rb-apply-files">{t(lang, 'upload.stepTitle')}</h2>
       </div>
