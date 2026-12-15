@@ -212,9 +212,10 @@ function profileFactsOf(input: ProfileInput): ProfileFacts {
   return { dateOfBirth: input.dateOfBirth, gender, category, permanentStateCode };
 }
 
-// The profile values of a start that makes a new draft: the required sections of the profile are
-// complete (as R1-13), else 409 profile_incomplete with the missing sections.
-function newDraftFactsOf(input: ProfileInput): ProfileFacts {
+// The profile values of a start that makes a new draft and of the final submit: the required
+// sections of the profile are complete (as R1-13), else 409 profile_incomplete with the missing
+// sections.
+export function newDraftFactsOf(input: ProfileInput): ProfileFacts {
   const missingSections = missingSectionsOf(input.completeSections);
   if (REQUIRED_SECTIONS.some((section) => missingSections.includes(section))) {
     throw new CodedHttpException(409, 'profile_incomplete', { missingSections });

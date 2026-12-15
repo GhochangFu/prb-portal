@@ -40,12 +40,7 @@ import {
 } from '@prb/application';
 import { withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import {
-  REQUIRED_SECTIONS,
-  missingSectionsOf,
-  windowOf,
-  type ProfileFacts,
-} from '@prb/eligibility';
+import { windowOf } from '@prb/eligibility';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
@@ -54,7 +49,11 @@ import { sessionAccountOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { educationLevelOf, profileOf } from '../drives/profile-input.js';
-import { ApplicationDraftService, type Drive } from './application-draft.service.js';
+import {
+  ApplicationDraftService,
+  newDraftFactsOf,
+  type Drive,
+} from './application-draft.service.js';
 import {
   insertApplication,
   nextApplicationSeq,
@@ -79,23 +78,6 @@ class AlreadySubmitted extends Error {
 
 // 1 read of the profile: the eligibility input and the snapshot.
 type Profile = Awaited<ReturnType<typeof profileOf>>;
-
-// The profile of the submit: the required sections and the 4 values of the eligibility, else 409
-// profile_incomplete with the missing sections (planner decision P12).
-function submitFactsOf(profile: Profile): ProfileFacts {
-  const { input } = profile;
-  const missingSections = missingSectionsOf(input.completeSections);
-  const { gender, category, permanentStateCode } = input;
-  if (
-    REQUIRED_SECTIONS.some((section) => missingSections.includes(section)) ||
-    gender === null ||
-    category === null ||
-    permanentStateCode === null
-  ) {
-    throw new CodedHttpException(409, 'profile_incomplete', { missingSections });
-  }
-  return { dateOfBirth: input.dateOfBirth, gender, category, permanentStateCode };
-}
 
 // The result of the transaction.
 interface Submitted {
@@ -198,7 +180,7 @@ export class ApplicationSubmitService {
       throw new CodedHttpException(409, 'drive_not_open');
     }
     if (parsed.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
-    const facts = submitFactsOf(profile);
+    const facts = newDraftFactsOf(profile.input);
     const { rules } = current;
     const formProfile = profileFormValues(facts, rules);
     const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
