@@ -4,7 +4,8 @@ import { effectiveValues } from '../src/merge.js';
 import { applicationColumnsOf, formValuesOf } from '../src/record.js';
 import type { DraftValues } from '../src/types.js';
 import type { LoadedDrive } from './support/drives.js';
-import { EDU_W, profileOf, repoDrive, svcH } from './support/drives.js';
+import { EDU_W, editedDrive, profileOf, repoDrive, rulesOf, svcH } from './support/drives.js';
+import type { JsonObject } from './support/drives.js';
 
 const P1 = profileOf();
 const CONS = repoDrive('wbp_cons_2024');
@@ -19,6 +20,45 @@ const SI_VALUES = {
   hs_year: 2013,
   graduation_year: 2016,
 };
+
+const KP = repoDrive('kp_si_2023');
+const KP_VALUES = {
+  ...P1.values,
+  departmental: false,
+  previous_attempts: 0,
+  post_option: 'ALL3',
+  post_pref_2: 'AB',
+  paper_language: 'BN',
+  class_x_year: 2011,
+  hs_year: 2013,
+  graduation_year: 2016,
+};
+
+// The fields of the form of a JSON copy.
+function fieldsOf(config: JsonObject): JsonObject[] {
+  return (rulesOf(config).form as { fields: JsonObject[] }).fields;
+}
+
+// kp_si_2023 with a third preference after the second one, shown with no condition.
+const KP3 = editedDrive('kp_si_2023', (config) => {
+  const fields = fieldsOf(config);
+  const second = fields.findIndex((field) => field.id === 'post_pref_2');
+  const third = { ...fields[second], id: 'post_pref_3', label: { en: 'Third', bn: 'তৃতীয়' } };
+  delete third.showIf;
+  third.required = false;
+  fields.splice(second + 1, 0, third);
+});
+
+// wbp_cons_2024 with a yes/no sports claim field in the section service.
+const CONS_SPORTS = editedDrive('wbp_cons_2024', (config) => {
+  fieldsOf(config).push({
+    id: 'sports',
+    section: 'service',
+    type: 'yes_no',
+    label: { en: 'Sports quota', bn: 'ক্রীড়া কোটা' },
+    required: false,
+  });
+});
 
 function effectiveOf(drive: LoadedDrive, values: Record<string, unknown>) {
   const { effective, result } = effectiveValues(drive.rules, values, P1);
@@ -77,10 +117,54 @@ describe('applicationColumnsOf', () => {
     expect(columns.isHomeGuard).toBe(false);
   });
 
+  it('R1-16 P6 the post preferences: the post, then each preference field in order', () => {
+    const of = (drive: LoadedDrive, values: Record<string, unknown>) => {
+      const { effective, fee } = effectiveOf(drive, values);
+      return applicationColumnsOf(drive.rules, effective, fee);
+    };
+    expect(of(CONS, CONS_VALUES).postPreferences).toBeNull();
+    expect(of(SI, SI_VALUES).postPreferences).toEqual(['UB']);
+    const kp = of(KP, KP_VALUES);
+    expect(kp.post).toBe('ALL3');
+    expect(kp.postPreferences).toEqual(['ALL3', 'AB']);
+    expect(kp.extraFields).not.toHaveProperty('post_pref_2');
+    expect(kp.extraFields).not.toHaveProperty('post_option');
+    // A hidden second preference: only the post.
+    const one = of(KP, { ...KP_VALUES, post_option: 'UB' });
+    expect(one.postPreferences).toEqual(['UB']);
+    expect(one.extraFields).not.toHaveProperty('post_pref_2');
+    // 3 preferences in order; a third preference after a gap stays in extra_fields.
+    expect(of(KP3, { ...KP_VALUES, post_pref_3: 'SGT' }).postPreferences).toEqual([
+      'ALL3',
+      'AB',
+      'SGT',
+    ]);
+    const gap = of(KP3, { ...KP_VALUES, post_option: 'UB', post_pref_3: 'SGT' });
+    expect(gap.postPreferences).toEqual(['UB']);
+    expect(gap.extraFields.post_pref_3).toBe('SGT');
+  });
+
+  it('R1-16 P6 the sports flag: false with no sports claim field', () => {
+    const { effective, fee } = effectiveOf(CONS, CONS_VALUES);
+    expect(applicationColumnsOf(CONS.rules, effective, fee).isSports).toBe(false);
+    const flag = (sports: boolean) => {
+      const made = effectiveOf(CONS_SPORTS, { ...CONS_VALUES, sports });
+      const columns = applicationColumnsOf(CONS_SPORTS.rules, made.effective, made.fee);
+      return [columns.isSports, columns.extraFields.sports];
+    };
+    expect(flag(true)).toEqual([true, true]);
+    expect(flag(false)).toEqual([false, false]);
+  });
+
   it('R1-16 P6 the round trip', () => {
     for (const [drive, values] of [
       [CONS, CONS_VALUES],
       [SI, SI_VALUES],
+      [KP, KP_VALUES],
+      [KP, { ...KP_VALUES, post_option: 'UB' }],
+      [KP3, { ...KP_VALUES, post_pref_3: 'SGT' }],
+      [KP3, { ...KP_VALUES, post_option: 'UB', post_pref_3: 'SGT' }],
+      [CONS_SPORTS, { ...CONS_VALUES, sports: true }],
     ] as const) {
       const { effective, fee } = effectiveOf(drive, values);
       const back = formValuesOf(drive.rules, applicationColumnsOf(drive.rules, effective, fee));

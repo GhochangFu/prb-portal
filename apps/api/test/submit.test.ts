@@ -106,6 +106,12 @@ describe('the final submit', () => {
       is_ex_serviceman: false,
       payment_state: 'pending',
       place: 'Kolkata',
+      // Design §6.3: the typed columns. wbp_cons_2024 has no post field and no sports claim
+      // field; the profile of P1 has Madhyamik and Higher Secondary.
+      post: null,
+      post_preferences: null,
+      education_level: 'higher_secondary',
+      is_sports: false,
     });
     expect((row?.extra_fields as Row).service_years).toBe(3);
     const draft = await draftRow(w, DBW, p1.id);
@@ -199,6 +205,18 @@ describe('the final submit', () => {
         }),
       ).applicationNo,
     ).toBe('WS000001');
+    // The post and the post preferences of wbp_si_2024 (1 preference); 1 source for each value.
+    const si = await applicationOf(w, DBS, p1s.id);
+    expect(si).toMatchObject({
+      post: 'UB',
+      post_preferences: ['UB'],
+      education_level: 'higher_secondary',
+      is_sports: false,
+    });
+    expect(si?.extra_fields as Row).not.toHaveProperty('post_option');
+    expect((si?.extra_fields as Row).paper_language).toBe('BN');
+    const read = expectOk(await readDraft(c, p1s.cookie, DBS));
+    expect(read.values as Row).toMatchObject({ post_option: 'UB', paper_language: 'BN' });
     const failure = await withLogin(w.pg, MIGRATOR, driveDb(DBW), (client) =>
       client.query("insert into application (application_no, name) values ('WC000001', 'X')").then(
         () => undefined,
