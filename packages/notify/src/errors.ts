@@ -15,7 +15,8 @@ export type NotifyErrorCode =
   | 'duplicate_template'
   | 'duplicate_dlt_template_id'
   | 'template_variable_mismatch'
-  | 'invalid_job_payload';
+  | 'invalid_job_payload'
+  | 'invalid_job_id';
 
 // An error of the notify code. The message is the code: it never holds a value of a caller.
 export class NotifyError extends Error {
