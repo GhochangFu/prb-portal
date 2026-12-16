@@ -127,11 +127,6 @@ function isUsableSuperAdmin(account: StaffAccount, at: Date): boolean {
 }
 
 // A super admin never changes the own account.
-// The account has a 2FA (a secret, or a finished enrolment).
-function hasTotp(account: StaffAccount): boolean {
-  return account.totpSecretEnc !== null || account.totpEnabledAt !== null;
-}
-
 function notSelf(call: AdminCall, id: string): void {
   if (call.actor.id === id) throw refused(409, 'self_change_refused');
 }
@@ -405,8 +400,8 @@ export class StaffAdminService {
   }
 
   // 404, 409 self_change_refused, 409 no_change (no 2FA), 422 reason_required. The secret, the
-  // recovery codes and the stored TOTP step go, and each session of the account ends (also at a 409
-  // no_change: see thenEndSessions). The password does not change.
+  // recovery codes and the stored TOTP step go, and each session and each trusted device of the
+  // account ends (also at a 409 no_change: see thenEndSessions). The password does not change.
   resetTotp(call: AdminCall, id: string, reason?: string): Promise<void> {
     return this.guarded(call, async () => {
       notSelf(call, id);
@@ -419,35 +414,30 @@ export class StaffAdminService {
         reason: why,
         reasonRequired: true,
       });
-      // All trusted devices of the account end before the change too (R1-70): an error there stops
-      // the reset with no change, so a retry still finds the 2FA and revokes. The 2FA reset keeps
-      // the password hash, so the binding to the hash would not end the old trusts.
-      const read = await findStaffById(db, id);
-      if (read !== undefined && hasTotp(read)) await this.runtime.loginTrust.revokeAll(id);
-      await this.thenEndSessions(id, () =>
-        withAudit(db, context, async (trx) => {
-          const target = await this.target(trx, id);
-          if (!hasTotp(target)) throw noChange();
-          if (!(await clearTotp(trx, { id, now: now() }))) {
-            throw new Error('staff_totp_not_cleared');
-          }
-        }),
-      );
+      try {
+        await this.thenEndSessions(id, () =>
+          withAudit(db, context, async (trx) => {
+            const target = await this.target(trx, id);
+            if (target.totpSecretEnc === null && target.totpEnabledAt === null) throw noChange();
+            if (!(await clearTotp(trx, { id, now: now() }))) {
+              throw new Error('staff_totp_not_cleared');
+            }
+          }),
+        );
+      } catch (error) {
+        // 409 no_change (the 2FA is already gone, after all checks): the trusted devices still end
+        // (an end can run again), so a retry repairs an end that failed after the commit. No new
+        // audit event: it repeats the end of a reset that has its audit row. An error gives 500.
+        if (error instanceof CodedHttpException && error.code === 'no_change') {
+          await this.endTrusts(call, id);
+        }
+        throw error;
+      }
       // The next enrolment starts with no stored TOTP step of the old secret.
       await this.runtime.totpSteps.clear(id);
-      // All trusted devices of the account end again (R1-70), after the sessions (planner decision
-      // P5): a login can have made a new trust between the first end and the commit.
-      await this.runtime.loginTrust.revokeAll(id);
-      this.logger.info(
-        {
-          event: 'staff_login_trust_revoked',
-          accountId: call.actor.id,
-          targetId: id,
-          by: 'totp_reset',
-          requestId: call.requestId,
-        },
-        'staff login trust revoked',
-      );
+      // All trusted devices of the account end (R1-70), after the sessions (planner decision P5).
+      // The 2FA reset keeps the password hash, so the binding to the hash would not end them.
+      await this.endTrusts(call, id);
       // A new 2FA also clears the login lock (R1-46), with 1 audit event when a lock or a count
       // was there.
       const before = await this.loginLockOf(id);
@@ -559,6 +549,21 @@ export class StaffAdminService {
       throw error;
     }
     await this.runtime.sessions.endAll(id);
+  }
+
+  // All trusted devices of the account end (R1-70), with 1 log line.
+  private async endTrusts(call: AdminCall, id: string): Promise<void> {
+    await this.runtime.loginTrust.revokeAll(id);
+    this.logger.info(
+      {
+        event: 'staff_login_trust_revoked',
+        accountId: call.actor.id,
+        targetId: id,
+        by: 'totp_reset',
+        requestId: call.requestId,
+      },
+      'staff login trust revoked',
+    );
   }
 
   // The login lock of the account: the account counter of step 1, the pair delays of step 1 (of

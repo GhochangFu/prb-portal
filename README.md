@@ -1304,10 +1304,12 @@ device of the change gets a new trust with its new session token), the candidate
 the staff password change (`PUT /admin/v1/me/password`; the device of the change gets a new
 trust), the staff 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and the break-glass command
 `reset-super-admin-2fa` (staff, see [Database operations](#database-operations-runbook) point 12).
-The 2FA reset and the break-glass command keep the password hash, so they also end the trusts
-before the change: an error there stops the change (`500`, or exit code 1) with no change, and a
-retry still finds the 2FA. The end after the change still runs (a login can make a new trust
-meanwhile); its error also gives `500` or exit code 1, and the old trusts are already ended.
+The 2FA reset and the break-glass command keep the password hash, so the binding to the hash does
+not end the old trusts: the order is each check (a refusal ends no trust and writes nothing in
+Redis), the TOTP change, then the end of the trusts. An error of that end gives `500` or exit code
+1 after the change; a retry finds no 2FA (`409` `no_change`, or the command error `no_change`) and,
+since all checks passed, still ends the trusts (an end can run again), with its log line and no
+new audit row.
 Each revocation writes 1 log line (`login_trust_revoked`, `staff_login_trust_revoked` or the output line
 `staff_login_trust_revoked_cli`) and no new audit row: the change already writes its audit row. The
 5th wrong try with 1 trust (see above) ends only that trust. A change of the mobile number, the
@@ -3703,8 +3705,8 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     Redis that does not answer gives exit code 1 and no change. For an active super admin with
     that e-mail, it removes the authenticator secret and the recovery codes, and writes 1 audit
     event `staff.totp_reset_cli` (actor `system`), and ends all trusted devices of the account
-    (R1-70; no audit row; also before the transaction, so a Redis error there gives exit code 1
-    and no change). Then, when Redis has a count, a lock or a delay
+    (R1-70; no audit row; after the transaction, so a Redis error there gives exit code 1 after the
+    change, and a run again ends the trusts at `no_change`). Then, when Redis has a count, a lock or a delay
     of the login limit of the account (R1-46) or tries of its second factor, it writes 1 audit
     event `staff.login_unlock` with `new_value` `{ "by": "totp_reset_cli" }` (actor `system`) and
     clears them: the account counter, each delay of 1 IP address, the audit marks and the
@@ -3714,12 +3716,14 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     login the person enrols the authenticator again. The output is 1 JSON line for each change:
     `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}`,
     `{"event":"staff_login_trust_revoked_cli","account":"<id>","email":"<masked e-mail>"}` (when
-    the 2FA was removed) and
+    the 2FA was removed or was already gone) and
     `{"event":"staff_login_unlock_cli","account":"<id>","email":"<masked e-mail>"}`. An account
-    with no 2FA but with a login limit gets only the clear (and its line). An unknown e-mail,
-    another role, a disabled account, or an account with no 2FA and no login limit gives exit
-    code 1, 1 JSON line `{"error":"<code>"}` on the error output (`staff_not_found`,
-    `not_super_admin`, `staff_not_active` or `no_change`) and no change.
+    with no 2FA but with a login limit gets the end of the trusts and the clear (and their lines).
+    An unknown e-mail, another role, a disabled account, or an account with no 2FA and no login
+    limit gives exit code 1, 1 JSON line `{"error":"<code>"}` on the error output
+    (`staff_not_found`, `not_super_admin`, `staff_not_active` or `no_change`) and no change in
+    PostgreSQL; at `no_change` (an active super admin) the trusts still end, with their output line.
+    The other refusals write nothing in Redis.
 
 13. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
     `maxmemory-policy noeviction`, as in point 11. The generation keys `staff:sess:gen:<h>` have
