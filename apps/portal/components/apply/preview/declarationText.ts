@@ -20,6 +20,20 @@ const SET_KEYS: Readonly<Record<string, Readonly<Record<string, MessageKey>>>> =
     e: 'declaration.si2024.e',
     f: 'declaration.si2024.f',
   },
+  // R1-61 P13: item d of a v2 set has a choiceField; its texts are d.yes, d.no and d.none.
+  constable2024_v2: {
+    a: 'declaration.constable2024_v2.a',
+    b: 'declaration.constable2024_v2.b',
+    c: 'declaration.constable2024_v2.c',
+    e: 'declaration.constable2024_v2.e',
+  },
+  si2024_v2: {
+    a: 'declaration.si2024_v2.a',
+    b: 'declaration.si2024_v2.b',
+    c: 'declaration.si2024_v2.c',
+    e: 'declaration.si2024_v2.e',
+    f: 'declaration.si2024_v2.f',
+  },
 };
 
 /**
