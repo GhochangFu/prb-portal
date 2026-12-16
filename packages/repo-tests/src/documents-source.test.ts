@@ -77,7 +77,7 @@ describe('the tests of R1-17', () => {
       for (const match of source.matchAll(/['"`]TC-R1-17-(\d\d)\b/g)) named.add(match[1] ?? '');
     }
     const ids = [
-      ...Array.from({ length: 63 }, (_, index) => String(index + 1).padStart(2, '0')),
+      ...Array.from({ length: 64 }, (_, index) => String(index + 1).padStart(2, '0')),
       '90',
     ];
     expect(ids.filter((id) => !named.has(id))).toEqual([]);

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ApplicationListItem } from '@prb/summary/applications-response';
+import { ApplicationItemCard } from '../components/applications/ApplicationItemCard.js';
 import { ApplicationPdfLink } from '../components/apply/preview/ApplicationPdfLink.js';
 import { pdfAnswerOf, pdfNoteKey, pdfPath } from '../components/apply/preview/pdfLink.js';
 
@@ -215,5 +217,141 @@ describe('the download link of the application PDF', () => {
       await Promise.resolve();
     });
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+// TC-R1-17-64 (lead request of 2026-12-16): the card of a complete application on "My
+// applications" (R1-23) offers the download of the application PDF with the behaviour of the link
+// on the confirmation page.
+const COMPLETE: ApplicationListItem = {
+  driveCode: 'wbp_cons_2024',
+  names: {
+    en: 'WBP Constable / Lady Constable 2024',
+    bn: 'পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪',
+  },
+  applicationNo: 'WC000001',
+  state: 'submitted',
+  paymentState: 'not_required',
+  changedAt: '2024-03-10T06:30:00.000Z',
+  nextAction: { kind: 'download', href: '/drives/wbp_cons_2024/apply?section=submitted' },
+};
+
+const CARD_TEXTS = {
+  en: 'Download the application',
+  bn: 'আবেদনপত্র ডাউনলোড করুন',
+} as const;
+
+describe('the download of the application PDF on My applications', () => {
+  it('TC-R1-17-64 the 2 translation files have the text of the card action', () => {
+    const en = messages('en');
+    const bn = messages('bn');
+    expect(en['applications.action.download']).toBe(CARD_TEXTS.en);
+    expect(bn['applications.action.download']).toBe(CARD_TEXTS.bn);
+    expect(bn['applications.action.download']).not.toMatch(/[A-Za-z]/);
+    // The key of R1-23 does not change.
+    expect(en['applications.action.view']).toBe('View the application');
+  });
+
+  it('TC-R1-17-64 the card of a complete application links to the PDF route and shows the text of each answer', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(
+      createElement('div', null, [
+        createElement(ApplicationItemCard, { key: 1, lang: 'en', item: COMPLETE }),
+        createElement(ApplicationItemCard, {
+          key: 2,
+          lang: 'en',
+          item: { ...COMPLETE, driveCode: 'kp_cons_2024', applicationNo: 'KC000007' },
+        }),
+      ]),
+    );
+    const cards = Array.from(container.querySelectorAll('article'));
+    expect(cards).toHaveLength(2);
+    const card = cards[0] as HTMLElement;
+    const links = Array.from(card.querySelectorAll('a'));
+    expect(links).toHaveLength(1);
+    const link = links[0] as HTMLAnchorElement;
+    expect(link.textContent).toBe(`${CARD_TEXTS.en} ${COMPLETE.names.en}`);
+    expect(link.textContent.startsWith('Download the application')).toBe(true);
+    expect(link.textContent).not.toContain('View the application');
+    expect(link.getAttribute('href')).toBe(PATH);
+    expect(link.getAttribute('data-ready')).toBe('true');
+    expect(link.className).toBe('rb-btn rb-btn-primary');
+    expect(link.querySelector('svg.rb-icon')?.getAttribute('aria-hidden')).toBe('true');
+    // The status of each card has its own id; it is empty until an answer.
+    const noteId = link.getAttribute('aria-describedby') ?? '';
+    const otherId = cards[1]?.querySelector('a')?.getAttribute('aria-describedby') ?? '';
+    expect(noteId).not.toBe('');
+    expect(otherId).not.toBe(noteId);
+    const status = (): string => {
+      const note = card.querySelector(`[id="${noteId}"]`);
+      expect(note?.getAttribute('role')).toBe('status');
+      return note?.textContent ?? '';
+    };
+    expect(status()).toBe('');
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await act(async () => {
+      fireEvent.click(link);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(PATH, {
+      redirect: 'manual',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    await settle();
+    expect(status()).toBe(TEXTS.en['pdf.notReady']);
+    expect(cards[1]?.querySelector('[role="status"]')?.textContent).toBe('');
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await act(async () => {
+      fireEvent.click(link);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(status()).toBe(TEXTS.en['pdf.unavailable']);
+  });
+
+  it('TC-R1-17-64 the Bengali card has the Bengali text and the same PDF route (no language part)', async () => {
+    const assign = vi.fn();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { href: window.location.href, assign, reload });
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(
+      createElement(ApplicationItemCard, { lang: 'bn', item: COMPLETE }),
+    );
+    const link = container.querySelector('a');
+    if (link === null) throw new Error('no link');
+    expect(link.textContent).toBe(`${CARD_TEXTS.bn} ${COMPLETE.names.bn}`);
+    expect(link.getAttribute('href')).toBe(PATH);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await act(async () => {
+      fireEvent.click(link);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(TEXTS.bn['pdf.notReady']);
+    fetchMock.mockResolvedValueOnce({ type: 'opaqueredirect', status: 0 } as Response);
+    await act(async () => {
+      fireEvent.click(link);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(assign).toHaveBeenCalledWith(PATH);
+  });
+
+  it('TC-R1-17-64 a card with another action has no PDF link', () => {
+    const { container } = render(
+      createElement(ApplicationItemCard, {
+        lang: 'en',
+        item: { ...COMPLETE, paymentState: 'pending', nextAction: { kind: 'pay', inactive: true } },
+      }),
+    );
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).not.toContain('Download the application');
   });
 });

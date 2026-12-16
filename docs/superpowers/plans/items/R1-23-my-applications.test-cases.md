@@ -204,3 +204,13 @@ row has `deleted` true and `candidate_id` null".
   wbp_cons_2024 (category UR), so that submit writes `pending`.
 - R1-23 L1 (drive with no readable configuration): a second page view writes no second
   `applications_drive_config_unreadable` line (lead fix 2).
+
+## Edits after R1-17 adds the application PDF (lead request of 2026-12-16, TC-R1-17-64)
+
+- The action of a complete application: "View the application" (key `applications.action.view`)
+  to its confirmation page -> "Download the application" (new key `applications.action.download`
+  of R1-17; the key `applications.action.view` stays) to the PDF route
+  `/candidate/v1/drives/<code>/application/pdf` (no language part, also on `/bn/applications`), with
+  the behaviour of the PDF link of R1-17 (TC-R1-17-38): before the PDF exists a click shows "The
+  form is not ready yet. Try again in a minute." in a status text of the card and the page stays.
+  This changes TC-R1-23-23, -29, -31, -34, -35, -37 and -39.

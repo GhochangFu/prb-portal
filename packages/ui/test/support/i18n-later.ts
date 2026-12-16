@@ -138,4 +138,6 @@ export const R1_17_KEYS: readonly string[] = [
   'pdf.note',
   'pdf.notReady',
   'pdf.unavailable',
+  // TC-R1-17-64 (lead request of 2026-12-16): the PDF action of a card on My applications.
+  'applications.action.download',
 ];
