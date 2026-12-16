@@ -268,6 +268,9 @@ export class StaffLoginService {
         throw new UnauthorizedException();
       }
       await loginLimit.succeed(subject, input.ip);
+      // The right password removed the delays and locks of the take: an error after this point
+      // records none (item gate).
+      record.done = true;
       // A locked second factor also refuses step 1, but only after the right password: a wrong
       // password gives 401 as for each other account, so the answer does not show the lock.
       const seconds = await secondFactorTries.lockedSeconds(subject);

@@ -81,7 +81,8 @@ export class StaffPasswordService {
       const current = input.currentPassword.normalize('NFC');
       const password = input.newPassword.normalize('NFC');
       const subject = staffAccountSubject(account.id);
-      // The try is taken before the hash: a locked account runs no hash.
+      // The try is taken before the hash. A refused try verifies the dummy hash, so its time is
+      // the time of a wrong current password.
       const take = await loginLimit.take(subject, input.ip);
       if (!take.allowed) {
         await hasher.verify(hasher.dummyHash, current);
@@ -95,18 +96,24 @@ export class StaffPasswordService {
       // hash work (as at step 1 of the login).
       // The new delays and locks of the take are recorded on each path that does not end in
       // succeed: the wrong current password, and an error after the take (planner decision P6).
-      let settled = false;
+      // record.done: the locks are recorded (1 time), or succeed removed them.
+      const record = { done: false };
+      const recordOnce = async (): Promise<void> => {
+        if (record.done) return;
+        record.done = true;
+        await this.recordLocks(input, take);
+      };
       try {
         const verified = await hasher.verify(account.passwordHash, current);
         if (!verified || firstPasswordExpired(account, now())) {
-          settled = true;
-          await this.refuseCurrent(input, take);
+          await this.refuseCurrent(input, recordOnce);
         }
         await loginLimit.succeed(subject, input.ip);
-        settled = true;
+        record.done = true;
       } catch (error) {
-        // Best effort: an error of the record is dropped, and the first error goes on.
-        if (!settled) await this.recordLocks(input, take).catch(() => undefined);
+        // Best effort: an error of the record is dropped, and the first error goes on. A failed
+        // audit write of the wrong current password also comes here, before its record.
+        await recordOnce().catch(() => undefined);
         throw error;
       }
       try {
@@ -168,7 +175,7 @@ export class StaffPasswordService {
       auditOf: (action: AuditAction) => AuditContext;
       requestId: string | null;
     },
-    take: LimitTake,
+    recordLocks: () => Promise<void>,
   ): Promise<never> {
     const { db, loginMetrics } = this.runtime;
     const { account } = input.state;
@@ -182,7 +189,7 @@ export class StaffPasswordService {
     await withAudit(db, input.auditOf({ action: 'staff.password_change_failed', ...failure }), () =>
       Promise.resolve(),
     );
-    await this.recordLocks(input, take);
+    await recordLocks();
     throw new CodedHttpException(422, 'current_password_wrong');
   }
 
