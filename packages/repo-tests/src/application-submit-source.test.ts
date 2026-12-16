@@ -63,6 +63,7 @@ describe('the format of the application number', () => {
     expect(files.filter((file) => /\bapplication_no\b/.test(code(file)))).toEqual([
       STORE,
       'packages/db/src/schema.ts',
+      'packages/documents/src/jobs/rows.ts',
       'packages/documents/src/labels.ts',
       'packages/documents/src/library/application-pdf-standard.ts',
       'packages/documents/src/model.ts',
