@@ -50,6 +50,8 @@ describe('R1-61 D5 at the final submit', () => {
   it('TC-R1-61-55 the final submit refuses an incomplete profile', async () => {
     const { w, c } = await setup();
     const old = await completeDraft(await legacyAccount(w, c, 'old'));
+    // The draft rows of summary_outbox (R1-04 draft summary) come before the submit.
+    const before = await countsOf(w, DBW, old.id);
     const res = await submit(c, old.cookie, DBW, B0(old.version));
     expect(res.status, res.text).toBe(409);
     expect(res.body).toEqual({
@@ -58,10 +60,8 @@ describe('R1-61 D5 at the final submit', () => {
       requestId: expect.any(String) as string,
     });
     expect(await driveRows(w, DBW, 'application')).toHaveLength(0);
-    expect(await driveRows(w, DBW, 'summary_outbox')).toHaveLength(0);
-    const counts = await countsOf(w, DBW, old.id);
-    expect(counts.application).toBe(0);
-    expect(counts.outbox).toBe(0);
+    // 0 application rows, 0 new summary_outbox rows, no audit row, the same draft version.
+    expect(await countsOf(w, DBW, old.id)).toStrictEqual(before);
     expect(await driveEvents(w, DBW, 'application.submitted')).toHaveLength(0);
     expect((await draftRow(w, DBW, old.id))?.submitted_at).toBeNull();
     const lines = refusedLines();

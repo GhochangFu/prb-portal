@@ -3,7 +3,8 @@
 // draft use it. The Aadhaar number is not decrypted.
 //
 // The profile snapshot of the final submit (R1-16 planner decision P7): the profile view of the
-// same read without the Aadhaar value and without the complete sections. The application draft
+// same read without the Aadhaar value and without the complete and the pending sections (R1-61
+// P9; personal and the education items have the new keys of R1-61). The application draft
 // also takes the names of the applicant from it.
 import type { CandidateAccount } from '@prb/accounts';
 import type { ProfileInput } from '@prb/eligibility';
@@ -60,6 +61,8 @@ export async function profileOf(
       category: view.personal.category,
       permanentStateCode: view.address?.permanent.state.code ?? null,
       completeSections: view.completeSections,
+      // R1-61 D5 (P9): the sections that the final submit still needs.
+      pendingSections: view.pendingSections,
     },
     snapshot: {
       profileVersion: view.version,

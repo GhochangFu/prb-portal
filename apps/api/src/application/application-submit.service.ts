@@ -5,14 +5,15 @@
 // The order of the checks (TC-R1-16-31): the body (400), the drive (404 drive_not_found), the
 // draft (404 draft_not_found), a submitted draft (200 with the stored result, no write), the
 // window (409 drive_not_open), the version (409 draft_changed), the profile (409
-// profile_incomplete), the checklist values that the preview showed (409 profile_changed: the
-// digest of the body is not the digest of the values of the profile and the draft now; owner
-// decision OQ6), the form sections (409 section_incomplete), the uploads (409
-// upload_incomplete), the 2 upload declarations of R1-60 (422 upload_declarations_missing: a
-// declaration that is not stored or that has an old text version; owner decision 2026-12-15:
-// R1-60 owns them), the rules of the version of the draft (409 not_eligible), the
-// checklist (400 for an ID that is not a box; 422 checklist_not_ticked), the declaration (422
-// declaration_not_ticked), the place (422 place_required, place_too_long, place_invalid).
+// profile_incomplete: the start rule, then the pending sections of rule D5, R1-61 P9), the
+// checklist values that the preview showed (409 profile_changed: the digest of the body is not
+// the digest of the values of the profile and the draft now; owner decision OQ6), the form
+// sections (409 section_incomplete), the uploads (409 upload_incomplete), the 2 upload
+// declarations of R1-60 (422 upload_declarations_missing: a declaration that is not stored or
+// that has an old text version; owner decision 2026-12-15: R1-60 owns them), the rules of the
+// version of the draft (409 not_eligible), the checklist (400 for an ID that is not a box; 422
+// checklist_not_ticked), the declaration (422 declaration_not_ticked), the place (422
+// place_required, place_too_long, place_invalid).
 //
 // 1 transaction (withAudit, read committed): the lock of the draft row (select ... for update)
 // comes before each check that reads the draft, so 2 submits, or a save and a submit, cannot both
@@ -67,6 +68,7 @@ import { auditContextOf } from '../audit/request-audit.js';
 import { educationLevelOf, profileOf } from '../drives/profile-input.js';
 import {
   ApplicationDraftService,
+  draftProfileOf,
   newDraftFactsOf,
   type Drive,
 } from './application-draft.service.js';
@@ -201,6 +203,13 @@ export class ApplicationSubmitService {
     }
     if (parsed.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
     const facts = newDraftFactsOf(profile.input);
+    // Rule D5 (R1-61 P9): a profile section that the final submit needs (the marital status,
+    // marks or a grade) gives the same refusal as an incomplete profile.
+    if (profile.input.pendingSections.length > 0) {
+      throw new CodedHttpException(409, 'profile_incomplete', {
+        missingSections: [...profile.input.pendingSections],
+      });
+    }
     const { rules } = drive;
     const formProfile = profileFormValues(facts, rules);
     const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
@@ -209,11 +218,13 @@ export class ApplicationSubmitService {
       previewChecklist: drive.facts.previewChecklist,
       rules,
       visibleFields: result.visibleFields,
+      community: profile.snapshot.personal.community,
     });
     const digest = checklistDigestOf({
       checklist: items,
       values: effective,
       applicant: { name: profile.snapshot.personal.name },
+      profile: draftProfileOf(profile.snapshot),
     });
     if (digest !== parsed.checklistDigest) throw new CodedHttpException(409, 'profile_changed');
     const states = sectionStates(rules, row.savedSections, row.fieldValues, formProfile, result);
