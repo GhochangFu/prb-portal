@@ -1,8 +1,10 @@
 // R1-23: the next action of an application on "My applications" (design 6.4). A pure function of
-// the values of the candidate summary and of the drive window: no import, no database, no clock.
-// "Complete" = state submitted and payment state not_required or paid (shared values of R1-69).
+// the values of the candidate summary and of the drive window: no database, no clock.
+// "Complete" = state submitted and payment state not_required or paid (shared values of R1-69,
+// isApplicationComplete of @prb/application/form).
 // No payment now (owner decision of 2026-12-15): a fee that is due gives an inactive action only.
 // An unknown state or payment state gives no action; it does not throw.
+import { isApplicationComplete } from '@prb/application/form';
 
 export interface NextActionInput {
   driveCode: string;
@@ -19,13 +21,6 @@ export type NextAction =
   | { kind: 'download'; href: string }
   | { kind: 'pay'; inactive: true }
   | { kind: 'none' };
-
-// TODO(R1-69, PR #90): remove this adapter after #90 merges and import isApplicationComplete from
-// '@prb/application/form' (same name and signature). Lead note of 2026-12-16: R1-23 must not keep
-// its own rule for "complete".
-function isApplicationComplete(state: string | null, paymentState: string | null): boolean {
-  return state === 'submitted' && (paymentState === 'not_required' || paymentState === 'paid');
-}
 
 /** The kind of an application from the summary values: the 1 rule of the state text and of the
  * next action. Exact match only; each other pair is 'other'. */

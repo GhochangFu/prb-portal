@@ -30,6 +30,7 @@
     "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
+    "@prb/application": "workspace:*",
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/telemetry": "workspace:*",

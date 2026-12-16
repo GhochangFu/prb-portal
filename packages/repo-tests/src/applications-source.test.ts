@@ -35,7 +35,7 @@ const DRIVE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024
 describe('the sources of My applications', () => {
   it('TC-R1-23-10 the next-action module has no database and no clock; the reader builds no SQL text; the route reads no drive database', () => {
     const nextAction = 'packages/summary/src/next-action.ts';
-    expect(importsOf(text(nextAction))).toStrictEqual([]);
+    expect(importsOf(text(nextAction))).toStrictEqual(['@prb/application/form']);
     for (const word of ['new Date(', 'Date.now(', 'process.', 'sql']) {
       expect(text(nextAction), word).not.toContain(word);
     }

@@ -212,19 +212,11 @@ test.describe('the page My applications', () => {
     await expect(cons).toBeVisible();
     await expect(page.locator('main article')).toHaveCount(1);
     await expect(cons.locator('.rb-id')).toHaveText('WC24000001');
-    expect(['pending', 'not_required']).toContain(state);
-    // After R1-69 is on main, keep only the not_required branch.
-    if (state === 'not_required') {
-      await expect(cons.getByText('Submitted – complete', { exact: true })).toBeVisible();
-      await expect(downloadLink(page)).toHaveAttribute('href', CONF);
-      await expect(payButton(page)).toHaveCount(0);
-    } else {
-      await expect(cons.getByText('Submitted – fee not paid', { exact: true })).toBeVisible();
-      const pay = cons.getByRole('button', { name: 'Pay the fee', exact: true });
-      await expect(pay).toBeVisible();
-      await expect(pay).toHaveAttribute('aria-disabled', 'true');
-      await expect(cons.getByRole('link')).toHaveCount(0);
-    }
+    // The drive has no fee (owner decision of 2026-12-15): the submit of R1-69 writes not_required.
+    expect(state).toBe('not_required');
+    await expect(cons.getByText('Submitted – complete', { exact: true })).toBeVisible();
+    await expect(downloadLink(page)).toHaveAttribute('href', CONF);
+    await expect(payButton(page)).toHaveCount(0);
   });
 
   test('TC-R1-23-48 a real draft reaches the page through the summary copy', async ({
