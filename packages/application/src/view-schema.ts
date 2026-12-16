@@ -3,6 +3,7 @@
 // the enums stay strict. The form is checked with the rule engine (parseRuleConfig).
 import { z } from 'zod';
 import { formRulesOf } from './form-rules.js';
+import { PAYMENT_STATES } from './payment.js';
 import type { FormModel } from './types.js';
 import type { DraftDeclarations } from './declarations.js';
 import type { DraftView } from './view-types.js';
@@ -85,6 +86,8 @@ const draftView = z.object({
   applicationNo: z.string().nullable(),
   submittedAt: z.iso.datetime({ offset: true }).nullable(),
   place: z.string().nullable(),
+  // No default (R1-69 P6): an answer with no payment state is not a view.
+  paymentState: z.enum(PAYMENT_STATES).nullable(),
   names: localText,
   advertisementNo: z.string(),
   window: z.enum(['open', 'upcoming', 'closed']),

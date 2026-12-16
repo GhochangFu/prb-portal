@@ -35,7 +35,7 @@ export const CHECKS = [
 
 /** The 2 files of D4: a photo of 138 x 177 and a signature of 350 x 90, inside the KB limits.
  *  Then the 2 upload declarations of R1-60 (the submit needs them; owner decision 2026-12-15). */
-async function bothFiles(page: Page, upload: Upload, code: string): Promise<void> {
+export async function bothFiles(page: Page, upload: Upload, code: string): Promise<void> {
   expect((await upload.apiUpload(page, 'photo', J(138, 177, 20480), code)).status()).toBe(200);
   expect((await upload.apiUpload(page, 'signature', J(350, 90, 15360), code)).status()).toBe(200);
   expect((await tickByApi(page, 'photo', code)).status()).toBe(200);
@@ -97,18 +97,35 @@ export function submitButton(page: Page, name = 'Submit application'): Locator {
 export type PageName = 'PREVIEW' | 'ERRORS' | 'NOTICE' | 'CONF' | 'READONLY';
 export const PAGES: readonly PageName[] = ['PREVIEW', 'ERRORS', 'NOTICE', 'CONF', 'READONLY'];
 
-/** Clicks "Submit application" (the text of the language) and gives the status of the answer of S. */
-export async function submitAndWait(page: Page, name = 'Submit application'): Promise<number> {
+/** The route of the submit of a drive (S for wbp_cons_2024). */
+function submitPath(code: string): string {
+  return `/candidate/v1/drives/${code}/application/submit`;
+}
+
+/** Clicks "Submit application" (the text of the language) and gives the status of the answer of
+ *  the submit of the drive (S by default; R1-69 adds `code`). */
+export async function submitAndWait(
+  page: Page,
+  name = 'Submit application',
+  code: string = DBW,
+): Promise<number> {
+  const path = submitPath(code);
   const answer = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === S && response.request().method() === 'POST',
+    (response) =>
+      new URL(response.url()).pathname === path && response.request().method() === 'POST',
   );
   await submitButton(page, name).click();
   return (await answer).status();
 }
 
-/** Opens the preview of W (or `/bn` + W) and waits for the heading of the step. */
-export async function openPreview(page: Page, lang: 'en' | 'bn' = 'en'): Promise<void> {
-  await page.goto(`${lang === 'bn' ? '/bn' : ''}${PREVIEW}`);
+/** Opens the preview of W (or `/bn` + W; R1-69: of the drive `code`) and waits for the heading of
+ *  the step. */
+export async function openPreview(
+  page: Page,
+  lang: 'en' | 'bn' = 'en',
+  code: string = DBW,
+): Promise<void> {
+  await page.goto(`${lang === 'bn' ? '/bn' : ''}/drives/${code}/apply?section=preview`);
   await expect(main(page).locator('#rb-apply-section-title')).toBeVisible();
   await expect(checkboxes(page).first()).toBeVisible();
 }
@@ -134,12 +151,13 @@ export async function submitted(
   return input;
 }
 
-/** The POST of the submit of the draft of W through page.request (200), as another window does:
- *  the digest of the checklist values of its view (owner decision OQ6). */
-export async function submitByRequest(page: Page): Promise<void> {
-  const draft = await page.request.get(`/candidate/v1/drives/${DBW}/application`);
+/** The POST of the submit of the draft of W (R1-69: of the drive `code`) through page.request
+ *  (200), as another window does: the digest of the checklist values of its view (owner decision
+ *  OQ6). */
+export async function submitByRequest(page: Page, code: string = DBW): Promise<void> {
+  const draft = await page.request.get(`/candidate/v1/drives/${code}/application`);
   const view = (await draft.json()) as DraftView;
-  const res = await page.request.post(S, {
+  const res = await page.request.post(submitPath(code), {
     headers: { origin: ORIGIN },
     data: {
       version: view.version,

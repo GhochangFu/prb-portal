@@ -25,6 +25,9 @@
 // column: the columns come from the stored draft and the profile of the central database. The
 // profile snapshot is the profile that the server reads in the submit.
 //
+// The payment state of the row is paymentStateOf of the fee of the engine (R1-69): 'not_required'
+// for an online fee total of 0, else 'pending'. The audit event records it; no log line has it.
+//
 // The log lines: application_submitted, application_submit_repeated, application_submit_refused
 // (the code), and the lines of the common error path of the draft service. No line has a value
 // of the form, of the profile, the place, a declaration or the checklist digest.
@@ -40,6 +43,7 @@ import {
   effectiveValues,
   parsePlace,
   parseSubmitBody,
+  paymentStateOf,
   profileFormValues,
   sectionStates,
   storedDeclarationsOf,
@@ -231,6 +235,8 @@ export class ApplicationSubmitService {
     if (!parsed.declaration) throw new CodedHttpException(422, 'declaration_not_ticked');
     const place = parsePlace(parsed.place);
     if (!place.ok) throw new CodedHttpException(422, place.code);
+    // R1-69 P7: before the number, so a bad amount (it throws) uses no number of the sequence.
+    const paymentState = paymentStateOf(result.fee);
     const seq = await nextApplicationSeq(trx);
     const applicationNo = applicationNumberOf(
       applicationPrefixOf(drive.code),
@@ -260,6 +266,7 @@ export class ApplicationSubmitService {
       declaration,
       checklist,
       declarations,
+      paymentState,
       now,
     });
     const marked = await markDraftSubmitted(trx, {
@@ -276,6 +283,7 @@ export class ApplicationSubmitService {
       configVersion: drive.version,
       audit: {
         applicationNo,
+        paymentState,
         configVersion: drive.version,
         rulesVersion: drive.rulesVersion,
         place: place.place,

@@ -60,6 +60,8 @@ const DRAFT_KEYS = [
   'applicationNo',
   'submittedAt',
   'place',
+  // R1-69: the payment state of the application (null for a draft).
+  'paymentState',
   'applicant',
   'checklist',
   'declaration',
