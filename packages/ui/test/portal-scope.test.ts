@@ -520,4 +520,12 @@ describe('the screen rules of R1-62 (CSS)', () => {
       'max(3rem, var(--target-min))',
     );
   });
+
+  it('TC-R1-62-35 (css) a link on its own line of an account card keeps the target size', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    const link = rulesWith(rules, '.rb-portal .rb-account-link');
+    expect(valueOf(link, 'display')).toBe('inline-flex');
+    expect(valueOf(link, 'align-items')).toBe('center');
+    expect(valueOf(link, 'min-height')).toBe('var(--target-min)');
+  });
 });
