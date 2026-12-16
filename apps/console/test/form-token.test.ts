@@ -19,6 +19,7 @@ const ACTIONS = [
   'publish',
   'recheck-approve',
   'recheck-refuse',
+  'withdraw',
 ] as const;
 
 describe('the form token of the drive actions', () => {

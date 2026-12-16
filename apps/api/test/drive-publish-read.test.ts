@@ -34,6 +34,9 @@ const ENTRY_KEYS = [
   'refusalReason',
   'state',
   'version',
+  'withdrawalReason',
+  'withdrawnAt',
+  'withdrawnBy',
 ];
 // The drive codes of `G`, in the order of the code.
 const ALL_CODES = [

@@ -14,7 +14,7 @@ decides each hold (`release` or `cancel`) with a reason. Each data change is in 
 **Architecture:** The item has 8 parts.
 
 - **`@prb/db` (change).** Drive migration `0016_application_hold.sql` (the table
-  `application_hold`). Central migration `0021_hold_check_work.sql` (the table `hold_check_work`
+  `application_hold`). Central migration `0024_hold_check_work.sql` (the table `hold_check_work`
   and the trigger `hold_check_enqueue` on `candidate_link`).
 - **`@prb/audit` (small change).** 2 new functions: `addAuditEvent` and `withAuditContext`. A
   transaction of the rule writes 0 to n audit events. `withAudit` writes exactly 1.
@@ -80,7 +80,7 @@ From `docs/superpowers/plans/2026-12-05-release-1-build-plan.md`. Each task obey
 
 Limits of this item (lead agent decisions):
 
-- Migration numbers: drive `0016` and central `0021` only. Do not change an existing migration
+- Migration numbers: drive `0016` and central `0024` only. Do not change an existing migration
   file. Before the merge request, the lead agent checks `main` for a higher number.
 - `apps/api/src/application/application-submit.service.ts`: R1-61 and R1-17 also change this file.
   The change of this item is 1 import line, 1 call, 1 field of the result and 1 log call (Task 6).
@@ -106,7 +106,7 @@ line. The related line 3 ("Someone changes data with direct SQL") is owned by R1
 | No. | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | **New package `@prb/holds`.** The rule runs in the API (submit, decision) and in the worker (re-check). `apps/api/src/application/application.store.ts` cannot serve the worker. Copy the 5 configuration files of `packages/duplicates` (`package.json`, `tsconfig.json`, `tsconfig.build.json`, `turbo.json`, `vitest.config.ts`). Dependencies: `@prb/accounts`, `@prb/application`, `@prb/audit`, `@prb/duplicates`, `kysely`. Dev dependencies as `packages/duplicates`. `holdPlanOf` is in this package, not in `@prb/application` (the test-case file gives the place as a proposed value): `@prb/application` has a browser entry and no database code.                                             |
-| D2  | **Central and drive.** Central migration `0021` adds the trigger `hold_check_enqueue` on `candidate_link`: 1 work row for each of the 2 accounts at an insert, and at an update that sets `unlinked_at`. The function runs with the rights of the caller (as `duplicate_check_enqueue` of `0010`). `apps/api/src/duplicate` and `packages/duplicates/src` do not change.                                                                                                                                                                                                                                                                                                                                    |
+| D2  | **Central and drive.** Central migration `0024` adds the trigger `hold_check_enqueue` on `candidate_link`: 1 work row for each of the 2 accounts at an insert, and at an update that sets `unlinked_at`. The function runs with the rights of the caller (as `duplicate_check_enqueue` of `0010`). `apps/api/src/duplicate` and `packages/duplicates/src` do not change.                                                                                                                                                                                                                                                                                                                                    |
 | D3  | **Locks (drive database, advisory, transaction scope).** `HOLD_ACCOUNT_LOCK = 7268`: 1 key for each account, `pg_advisory_xact_lock(7268, hashtext(<account id>))`. `HOLD_RULE_LOCK = [7269, 1]`: 1 key for each drive database. The order is always: account keys (in ascending order of the hash), then the rule key. (a) The submit takes the key of its own account, then reads the links, then takes the rule key only if the account has a linked account. A submit of an account with no link never waits for another account. (b) The worker takes the account key of each account of the group, then the rule key. (c) The decision takes only the rule key. The keys `7262` to `7267` are in use. |
 | D4  | **Why the submit reads the links after its account key.** A link that commits before the read is in the read. A link that commits after the read has work rows, and the worker waits for the account key, so it sees the application row of the submit. 2 linked accounts that submit at the same time both take the rule key: the second sees the committed row of the first (read committed).                                                                                                                                                                                                                                                                                                             |
 | D5  | **The rule is 1 function for all triggers.** `applyHoldRule` reads the members with `select ... for update`, calls `holdPlanOf`, and applies the plan. So in a submit transaction the rule can hold the application of the other account, when that application has the later `submitted_at` (TC-R1-68-31).                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -125,7 +125,7 @@ line. The related line 3 ("Someone changes data with direct SQL") is owned by R1
 
 1. **Existing tests that change** (each in the task that causes it; list them in the PR body):
    - Lists of applied migrations (Task 1): each test file with `'0019_candidate_link_reason'` gets
-     `'0021_hold_check_work'` after it, and each file with `'0014_draft_summary_outbox'` gets
+     `'0024_hold_check_work'` after it, and each file with `'0014_draft_summary_outbox'` gets
      `'0016_application_hold'` after it. Find them with
      `grep -rn "'0019_candidate_link_reason'\|'0014_draft_summary_outbox'" packages apps --include=*.ts`.
      R1-61 (`0020`) and R1-17 (`0015`) change the same lines: expect a merge conflict in these
@@ -155,7 +155,7 @@ line. The related line 3 ("Someone changes data with direct SQL") is owned by R1
 
 ```
 packages/db/migrations/drive/0016_application_hold.sql        new
-packages/db/migrations/central/0021_hold_check_work.sql       new
+packages/db/migrations/central/0024_hold_check_work.sql       new
 packages/db/test/application-hold-migration.test.ts           new (TC-R1-68-12..15)
 packages/{audit,db,summary,test-world,repo-tests}/...         change: lists of applied migrations
 packages/audit/src/with-audit.ts, src/index.ts                change (addAuditEvent, withAuditContext)
@@ -233,12 +233,12 @@ Each commit message ends with the 2 attribution lines that the lead agent gives.
 
 ---
 
-## Task 1: The migrations `0016_application_hold` and `0021_hold_check_work`
+## Task 1: The migrations `0016_application_hold` and `0024_hold_check_work`
 
 **Files:**
 
 - Create: `packages/db/migrations/drive/0016_application_hold.sql`
-- Create: `packages/db/migrations/central/0021_hold_check_work.sql`
+- Create: `packages/db/migrations/central/0024_hold_check_work.sql`
 - Create: `packages/db/test/application-hold-migration.test.ts`
 - Modify: the lists of applied migrations (Notes 1), `packages/db/test/audit-triggers.test.ts`
   (the key map: `application_hold: ['id']`, `hold_check_work: ['id']`; the table lists),
@@ -310,7 +310,7 @@ grant select on application_hold to prb_read;
 ```
 
 ```sql
--- 0021_hold_check_work.sql
+-- 0024_hold_check_work.sql
 -- R1-68: the work items of the hold re-check. A new link and an unlink of candidate_link write 1
 -- row for each of the 2 accounts, in the transaction of the change (an outbox row in PostgreSQL,
 -- design §15). The worker sets processed_at. Only packages/holds/src reads and changes this table.
@@ -384,8 +384,8 @@ state, paymentState, submittedAt)` inserts 1 submitted `application` row as the 
 null, decision_reason = null`: `23514`. `chainProblems()` is
     `{ audit_event: 0, audit_change: 0 }`.
   - `it('TC-R1-68-15 the central migration adds hold_check_work and its trigger, and a second run applies nothing')`:
-    a central database with each central file before `0021_hold_check_work`. The first run gives
-    `0` with `central: applied 1` and `  0021_hold_check_work`; the second `central: applied 0`.
+    a central database with each central file before `0024_hold_check_work`. The first run gives
+    `0` with `central: applied 1` and `  0024_hold_check_work`; the second `central: applied 0`.
     `audit_trigger_problems()` gives `[]`. As `prb_app`: `delete from hold_check_work` and
     `update hold_check_work set account_id = <random uuid>` each fail with `42501`;
     `has_column_privilege('prb_app', 'public.hold_check_work', 'processed_at', 'UPDATE')` is
@@ -409,7 +409,7 @@ null, decision_reason = null`: `23514`. `chainProblems()` is
       `packages/test-world`, `packages/repo-tests`. Expected: all pass. If a test fails because of
       a list or a count of migrations, tables or triggers that "Files" does not name, add the new
       names there.
-- [ ] **Step 6: Commit.** `feat(db): application_hold (drive 0016) and hold_check_work (central 0021)`
+- [ ] **Step 6: Commit.** `feat(db): application_hold (drive 0016) and hold_check_work (central 0024)`
 
 ## Task 2: `@prb/audit`: more than 1 event in a transaction
 
@@ -1999,7 +1999,7 @@ problem` has the link `Enter the reason`, the summary has the focus, and `holdRo
       `/decision`, `held`, `cancelled`, `open`, `released`, `lifted`, `hold-check`,
       `hold_check_work`, `application_hold`, `application.held`, `application.hold_changed`,
       `application.hold_lifted`, `application.hold_decided`, `application_hold.list_read`,
-      `application_hold.read`, `hold.check`, `0016_application_hold`, `0021_hold_check_work`,
+      `application_hold.read`, `hold.check`, `0016_application_hold`, `0024_hold_check_work`,
       `application_held`, `hold_check_failed`, `hold_admin_error`. The section
       `## The admin console` contains `/holds`. No line of `.env.example` matches `/hold/i`.
 - [ ] **Step 2: Run and see the failure.** In `packages/repo-tests`:
@@ -2045,7 +2045,7 @@ The lead agent lists these in the PR body. Each edit keeps the Then of the test 
 
 | No. | Test case                       | Old                                                                               | New                                                                                                                                                                         | Reason                                                                                                                                                                     |
 | --- | ------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E1  | TC-R1-68-12, -15                | "migrations up to `0015`" / "up to `0020`"                                        | each file before `0016_application_hold` / before `0021_hold_check_work` on the branch                                                                                      | `0015` (R1-17) and `0020` (R1-61) are not on `main`.                                                                                                                       |
+| E1  | TC-R1-68-12, -15                | "migrations up to `0015`" / "up to `0020`"                                        | each file before `0016_application_hold` / before `0024_hold_check_work` on the branch                                                                                      | `0015` (R1-17) and `0020` (R1-61) are not on `main`.                                                                                                                       |
 | E2  | TC-R1-68-13, -14                | Given: `W68`, `A1`-`A2` linked, 2 submits                                         | Given: 2 seeded application rows and 1 seeded open hold row in a drive database of `packages/db/test`                                                                       | The migration task needs its failing tests before the submit code exists. The checks are database checks only.                                                             |
 | E3  | TC-R1-68-14                     | parts (a) to (i)                                                                  | plus (j): an update of a decided hold fails with `23514`                                                                                                                    | Planner decision D9 (a decided hold never changes), as the gate addition TC-R1-50-41.                                                                                      |
 | E4  | TC-R1-68-68                     | "revokes `UPDATE (state)` on `application` from `prb_app`"                        | revokes `UPDATE` on the table `application` from `prb_app`, then grants it again                                                                                            | `prb_app` has the table right `UPDATE` on `application` (drive `0001`, `0004`). PostgreSQL ignores the revoke of a column right when the table right exists.               |

@@ -137,7 +137,7 @@ describe('the decision of an entry', () => {
       new_value: { status: 'duplicate' },
       reason: R1,
     });
-    // R1-68 (central 0021): the new link makes 1 work row of the hold re-check for each account.
+    // R1-68 (central 0024): the new link makes 1 work row of the hold re-check for each account.
     expect(await changesOf(w, event)).toStrictEqual([
       { table_name: 'duplicate_entry', operation: 'UPDATE' },
       { table_name: 'candidate_link', operation: 'INSERT' },

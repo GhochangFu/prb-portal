@@ -16,7 +16,14 @@ export {
   refuseVersion,
   runTestCandidates,
   storeRecheck,
+  withdrawVersion,
 } from './publish/store.js';
+export {
+  RECHECK_EXPORT_BATCH,
+  findRecheckExport,
+  readRecheckExportItems,
+} from './publish/recheck-export.js';
+export type { RecheckExportItem, RecheckExportList } from './publish/recheck-export.js';
 export { labelsOf } from './publish/labels.js';
 export type { ConfigLabels, LabelText } from './publish/labels.js';
 export { seatMatrixView } from './publish/seat-matrix-view.js';

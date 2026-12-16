@@ -89,7 +89,7 @@ function statementsOf(log: string): string[] {
     .map((record) => record.text);
 }
 
-// The 11 routes of the configuration publish, in G3 with kp_si_2023 version 2 prepared by SA3.
+// The routes of the configuration publish (11 of R1-29, route 12 of R1-55, route 13 of R1-56), in G3 with kp_si_2023 version 2 prepared by SA3.
 interface RouteCase {
   n: number;
   method: 'get' | 'post';
@@ -128,6 +128,13 @@ const ROUTES: RouteCase[] = [
     method: 'post',
     path: actOf(CODE, 2, 'recheck/refuse'),
     body: () => Promise.resolve({ reason: 'The fee row does not match the order' }),
+  },
+  { n: 12, method: 'get', path: `${versionOf(CODE, 2)}/recheck/export?list=fee_changes` },
+  {
+    n: 13,
+    method: 'post',
+    path: `${versionOf(SI, 2)}/withdraw`,
+    body: () => Promise.resolve({ reason: 'The advertisement is cancelled by order 7/2026' }),
   },
 ];
 
@@ -178,7 +185,7 @@ describe('permissions', () => {
         ['SM', 403, 'password_change_required'],
         ['PU1', 403, 'forbidden'],
       ];
-      if (n >= 5 && n <= 8) cases.push(['PA1', 403, 'forbidden']);
+      if ((n >= 5 && n <= 8) || n === 13) cases.push(['PA1', 403, 'forbidden']);
       if (n === 10 || n === 11) cases.push(['SA1', 403, 'forbidden']);
       for (const [name, status, error] of cases) {
         const res = await send(name);
@@ -453,8 +460,8 @@ describe('errors', () => {
     } finally {
       await w.central((c) =>
         c.query(
-          // The column grant of migration 0012.
-          'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at) on public.drive_config_publish to prb_app',
+          // The column grants of the migrations 0012 and 0023.
+          'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at, withdrawn_by, withdrawn_at, withdrawal_reason) on public.drive_config_publish to prb_app',
         ),
       );
     }

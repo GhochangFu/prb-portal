@@ -30,12 +30,14 @@ export type PublishState =
   | 'awaiting_recheck'
   | 'recheck_refused'
   | 'published'
-  | 'superseded';
+  | 'superseded'
+  | 'withdrawn';
 
 /**
  * 1 version of a drive with its publish state. A person is a staff account ID. `publishedBy` and
  * `publishedAt`: who asked to publish the version, and when. `liveAt`: the time the version became
- * live (the first publish, or the approval of its re-check), else `null`.
+ * live (the first publish, or the approval of its re-check), else `null`. `withdrawnBy`,
+ * `withdrawnAt` and `withdrawalReason` (R1-56): set only in the state `withdrawn`.
  */
 export interface VersionEntry {
   version: number;
@@ -50,6 +52,9 @@ export interface VersionEntry {
   publishedBy: string | null;
   publishedAt: Date | null;
   liveAt: Date | null;
+  withdrawnBy: string | null;
+  withdrawnAt: Date | null;
+  withdrawalReason: string | null;
 }
 
 /** 1 drive of the drive list of the console (route 1). */

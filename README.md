@@ -2713,30 +2713,31 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
 
 ### The pages of the console
 
-| Page                                  | Content                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                                                                                                                                             |
-| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                    |
-| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                         |
-| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                       |
-| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                              |
-| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                   |
-| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                           |
-| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                              |
-| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                            |
-| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls.                                                                                                               |
-| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                    |
-| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                                                                                                                                             |
-| `/audit-log`                          | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                      |
-| `/audit-log/event`                    | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                     |
-| `/audit-log/chains`                   | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                                                                                                                                    |
-| `/audit-log/export`                   | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                        |
-| `/duplicates`                         | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).          |
-| `/duplicates/<id>`                    | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason. |
-| `/holds`                              | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                           |
-| `/holds/<code>/<id>`                  | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                      |
-| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                    |
-| `/`                                   | The home page with the navigation of the role.                                                                                                                                                                                                                                                                  |
+| Page                                         | Content                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                                   | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                                                                                                                                                                                               |
+| `/sign-in/code`                              | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                                                                      |
+| `/sign-in/set-up`                            | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                                                                           |
+| `/sign-in/recovery-codes`                    | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                                                                         |
+| `/account/password`                          | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                                                                                |
+| `/dashboard`                                 | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                                                                     |
+| `/drives`                                    | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                                                                             |
+| `/drives/<code>`                             | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                                                                                |
+| `/drives/<code>/compare`                     | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                                                                              |
+| `/drives/<code>/versions/<n>`                | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. An approved version also has the form "Withdraw this version" with a reason (`config.publish`, R1-56); a withdrawn version shows who withdrew it, when and why. |
+| `/drives/<code>/versions/<n>/publish`        | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                                                                      |
+| `/drives/<code>/versions/<n>/recheck`        | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin. Under each list with 1 entry or more: a link to the download of the full list.                                                                                                                                                                                                |
+| `/drives/<code>/versions/<n>/recheck/export` | The CSV file of 1 full re-check list (`?list=not_eligible` or `?list=fee_changes`, R1-55). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                          |
+| `/audit-log`                                 | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                                                                        |
+| `/audit-log/event`                           | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                                                                       |
+| `/audit-log/chains`                          | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                                                                                                                                                                                      |
+| `/audit-log/export`                          | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                                          |
+| `/duplicates`                                | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).                                                            |
+| `/duplicates/<id>`                           | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason.                                                   |
+| `/holds`                                     | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                             |
+| `/holds/<code>/<id>`                         | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                                                                        |
+| `/sign-out`                                  | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                                                                      |
+| `/`                                          | The home page with the navigation of the role.                                                                                                                                                                                                                                                                                                                    |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
   `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
@@ -3048,7 +3049,7 @@ the 2 tables, the rule in a drive database (`applyHoldRule`, `holdCheckOfAccount
   only `valid_application_id`, `status`, `decided_at`, `decided_by` and `decision_reason`; it
   cannot delete. The trigger `application_hold_decided_once` refuses each change of a hold that
   is not `open` (`23514`), also with SQL. The audit triggers of R1-03 cover the table.
-- `hold_check_work` (central migration `0021_hold_check_work`): `id`, `account_id`, `created_at`,
+- `hold_check_work` (central migration `0024_hold_check_work`): `id`, `account_id`, `created_at`,
   `processed_at`. The trigger `hold_check_enqueue` on `candidate_link` writes 1 work row for each
   of the 2 accounts of a new link and of an unlink, in the transaction of the link or the unlink.
 
@@ -3399,11 +3400,23 @@ cannot remove a row.
 3. **Publish.** A super admin publishes the approved version. The first published version of a
    drive is live at once: state `published`. A version after a published version is a
    corrigendum: see [The corrigendum re-check](#the-corrigendum-re-check).
+4. **Withdraw (R1-56).** A super admin (`config.publish`) can withdraw a version in the state
+   `approved`, with a reason: state `withdrawn`. Use it when an approved version must not be
+   published. Each super admin can withdraw, also the super admin who prepared or approved the
+   version. The drive does not have to be `ready`. A withdrawn version is not in progress, so the
+   next version of the drive can be prepared. A withdrawn version can be prepared again; this
+   clears the withdraw fields and starts a new 2-person approval. The withdraw and its audit event
+   are in 1 transaction.
 
 The states of a version: `recorded` (no publish row), `prepared`, `approved`, `refused`,
-`awaiting_recheck`, `recheck_refused`, `published` and `superseded`. A drive has at most 1
-published version and at most 1 version in progress (`prepared`, `approved` or
+`awaiting_recheck`, `recheck_refused`, `published`, `superseded` and `withdrawn`. A drive has at
+most 1 published version and at most 1 version in progress (`prepared`, `approved` or
 `awaiting_recheck`).
+
+The central migration `0023_drive_config_withdraw` adds the state `withdrawn` and 3 columns to
+`drive_config_publish`: `withdrawn_by` (a staff account), `withdrawn_at` and `withdrawal_reason`
+(1 to 1000 characters). The 3 columns are all set in the state `withdrawn` and all empty in each
+other state. `prb_app` can change only these 3 columns of the new ones.
 
 **A drive is in the drive list of the candidates (`GET /candidate/v1/drives`) only when it is in
 the state `ready` and has a published version** (`listReadyDrives` of `@prb/drive-config/read`).
@@ -3433,6 +3446,17 @@ The re-check does not change an application and sends no message. The answer of 
 route and the console page show at most 1000 entries of each list, with the counts of the
 complete list. The stored list is complete.
 
+**Download of a full list (R1-55).** A user with `config.read` for the drive can download 1 full
+list of the newest re-check list of a version as a CSV file: `not_eligible` (the applications
+that are not eligible now) or `fee_changes` (the fee differences). The console page shows a link
+under each list with 1 entry or more. The file has all entries of the list, in the order of the
+application ID. Each download writes 1 audit event before the first byte of the file. At most 2
+downloads run at the same time in 1 process of the admin group: a third gets `429`
+`too_many_requests` with `Retry-After: 5`. A download that stops after the first byte writes 1
+log line `recheck_export_failed`. The line has only the request ID, the account ID, the drive
+code, the version, the list, the count of the lines sent and the error code, never a value of an
+application.
+
 The list keeps a marker of the applications: their count and the highest application ID. The
 approval reads the marker again:
 
@@ -3449,8 +3473,9 @@ approves or refuses an empty list.
 
 ### Routes of the configuration publish
 
-The 11 routes are in the admin group, under `/admin/v1/drives` (R1-29). For a route with a drive
-in the path, the guard checks the permission for that drive before the route runs.
+The 13 routes are in the admin group, under `/admin/v1/drives` (R1-29; routes 12 and 13: R1-55
+and R1-56). For a route with a drive in the path, the guard checks the permission for that drive
+before the route runs.
 
 | Route                                                                | Permission            | Body or answer                                                                                       |
 | -------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -3465,10 +3490,30 @@ in the path, the guard checks the permission for that drive before the route run
 | `GET /admin/v1/drives/:driveCode/versions/:version/recheck`          | `config.read`         | The newest re-check list of the version.                                                             |
 | `POST /admin/v1/drives/:driveCode/versions/:version/recheck/approve` | `corrigendum.approve` | `{ "reason"? }`                                                                                      |
 | `POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse`  | `corrigendum.approve` | `{ "reason" }`                                                                                       |
+| `GET /admin/v1/drives/:driveCode/versions/:version/recheck/export`   | `config.read`         | `?list=not_eligible` or `?list=fee_changes`. The CSV file of the full list (see below).              |
+| `POST /admin/v1/drives/:driveCode/versions/:version/withdraw`        | `config.publish`      | `{ "reason" }`. Only from `approved`; the answer has `state` `withdrawn`.                            |
 
 - A version of the 2 version routes has `publishedBy` and `publishedAt` (who asked to publish
   the version, and when) and `liveAt` (when the version became live: the first publish, or the
-  approval of its re-check list; `null` while it is not live).
+  approval of its re-check list; `null` while it is not live). It also has `withdrawnBy`
+  (`{ "id", "name" }`), `withdrawnAt` and `withdrawalReason` (R1-56; `null` when the version is
+  not `withdrawn`).
+- The export route (R1-55) answers `200` with `Content-Type: text/csv; charset=utf-8`,
+  `Content-Disposition: attachment; filename="recheck-<code>-v<version>-<not-eligible|fee-changes>.csv"`
+  and `Cache-Control: no-store`. The file starts with a BOM and the header line, and each line
+  ends with CRLF. The header of `not_eligible` is `application_id,status,age_result,failed_rules`
+  (`failed_rules`: the rule IDs, joined with `;`). The header of `fee_changes` is
+  `application_id,status,channel,old_fee_paise,old_fee_code,new_fee_paise,new_fee_code,difference_paise`.
+  A text cell that starts with `=`, `+`, `-`, `@` (or their full-width forms), a tab or a
+  carriage return gets a leading `'` (the cell rule of the audit export); the 3 paise columns are
+  plain integers. The checks come in this order: a query key other than `list` (`400`), the form
+  of the drive code and a drive with no row (`404` `drive_not_found`), the version (`400`), the
+  value of `list` (`400`), a version that is not recorded (`404` `version_not_found`), a version
+  with no re-check list (`404` `recheck_not_found`). An error after the first byte stops the file
+  with no JSON added.
+- The withdraw route needs a reason, as the 2 refuse routes: no reason or only white space gives
+  `422` `reason_required`. The reason is stored as it is sent (no trim). A version that is not in
+  the state `approved` gives `409` `invalid_state` with `state`.
 - `labels` of 1 version: `{ "fields": { "<id>": { "en", "bn" } }, "documents": { ... } }`, the
   labels of each field and each document of the configuration of that version. The console shows
   them in place of the IDs in the table of the test candidates (an ID with no label shows the ID).
@@ -3484,21 +3529,23 @@ in the path, the guard checks the permission for that drive before the route run
 - An error of PostgreSQL gives 1 log line `config_publish_failed` and `500`. An application port
   that breaks its contract gives 1 log line `recheck_port_invalid` and `500`.
 
-| Action                           | When                                                                             |
-| -------------------------------- | -------------------------------------------------------------------------------- |
-| `drive_config.drives_read`       | A read of the drive list (no data change)                                        |
-| `drive_config.versions_read`     | A read of the versions of 1 drive (no data change)                               |
-| `drive_config.version_read`      | A read of 1 version (no data change)                                             |
-| `drive_config.compared`          | A compare of 2 versions (no data change); the object is `<code>/<from>..<to>`    |
-| `drive_config.recheck_read`      | A read of a re-check list (no data change)                                       |
-| `drive_config.prepared`          | A prepare                                                                        |
-| `drive_config.approved`          | An approval by the second super admin                                            |
-| `drive_config.refused`           | A refusal by the second super admin                                              |
-| `drive_config.published`         | A publish: the first version, a corrigendum, or a new list after `recheck_stale` |
-| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin                                   |
-| `drive_config.recheck_refused`   | The refusal of a re-check list by a PRB admin                                    |
-| `drive_config.recorded`          | `drive-config record` of a new version                                           |
-| `drive_config.test_set_recorded` | `drive-config record` of the missing test set of a recorded version              |
+| Action                           | When                                                                                                            |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `drive_config.drives_read`       | A read of the drive list (no data change)                                                                       |
+| `drive_config.versions_read`     | A read of the versions of 1 drive (no data change)                                                              |
+| `drive_config.version_read`      | A read of 1 version (no data change)                                                                            |
+| `drive_config.compared`          | A compare of 2 versions (no data change); the object is `<code>/<from>..<to>`                                   |
+| `drive_config.recheck_read`      | A read of a re-check list (no data change)                                                                      |
+| `drive_config.prepared`          | A prepare                                                                                                       |
+| `drive_config.approved`          | An approval by the second super admin                                                                           |
+| `drive_config.refused`           | A refusal by the second super admin                                                                             |
+| `drive_config.published`         | A publish: the first version, a corrigendum, or a new list after `recheck_stale`                                |
+| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin                                                                  |
+| `drive_config.recheck_refused`   | The refusal of a re-check list by a PRB admin                                                                   |
+| `drive_config.recheck_exported`  | A download of a full re-check list (no data change); `new_value` has `list`, `rows`, `fileName` and `recheckId` |
+| `drive_config.withdrawn`         | The withdraw of an approved version (R1-56), with the reason                                                    |
+| `drive_config.recorded`          | `drive-config record` of a new version                                                                          |
+| `drive_config.test_set_recorded` | `drive-config record` of the missing test set of a recorded version                                             |
 
 The object of a version is `drive_config` `<code>/<version>`.
 
@@ -3517,6 +3564,7 @@ The object of a version is `drive_config` `<code>/<version>`.
 | `test_candidates_missing` | 422    | The version has no stored test set. Run `record` for the same file again (runbook 9)               |
 | `test_candidates_failed`  | 422    | The stored test candidates do not pass with this version                                           |
 | `recheck_unavailable`     | 503    | The application source cannot be read. Try again later                                             |
+| `too_many_requests`       | 429    | 2 downloads of a re-check list already run in this process. `Retry-After: 5`                       |
 
 The codes `drive_not_found` (`404`) and `drive_not_ready` (`409`: the drive is not in the state
 `ready`) are also used. The prepare, the publish and the approval of a re-check list need a ready

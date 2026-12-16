@@ -158,7 +158,7 @@ describe('the unlink of a confirmed duplicate', () => {
     expect(res.status).toBe(200);
     expect(await w.auditCounts()).toStrictEqual({
       event: before.event + 1,
-      // R1-68 (central 0021): plus 2 work rows of the hold re-check.
+      // R1-68 (central 0024): plus 2 work rows of the hold re-check.
       change: before.change + 4,
     });
     const events = await unlinkEvents(w);

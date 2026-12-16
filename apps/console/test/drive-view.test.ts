@@ -13,12 +13,14 @@ import {
   noticeOf,
   readNotice,
   reasonError,
+  recheckExportHref,
   REASON_MAX,
   stateWord,
+  doneNotice,
   versionControls,
 } from '../lib/drive-view.js';
 import type { MeView, VersionView } from '../lib/admin-api.server.js';
-import { TEXT } from '../lib/messages.js';
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT } from '../lib/messages.js';
 
 const GENERIC = 'The action cannot be done now. Try again later.';
 const CHANGED =
@@ -230,6 +232,52 @@ describe('drive configuration texts and formats', () => {
       expect(formErrorOf(notice), notice).toBeUndefined();
     }
     expect(formErrorOf(undefined)).toBeUndefined();
+  });
+
+  it('TC-R1-56-16 (texts) the state word and the notices of the withdraw', () => {
+    expect(stateWord('withdrawn')).toBe('Withdrawn');
+    expect(stateWord('weird')).toBe('Unknown');
+    expect(DRIVE_WORDS.versionState.withdrawn).toBe('Withdrawn');
+    expect(doneNotice('withdraw', { state: 'withdrawn' })).toBe('withdrawn');
+    expect(readNotice({ notice: 'withdrawn' })).toEqual({ notice: 'withdrawn' });
+    expect(readNotice({ notice: 'withdrawal_reason_required' })).toEqual({
+      notice: 'withdrawal_reason_required',
+    });
+    expect(formErrorOf('withdrawal_reason_required')).toEqual({
+      form: 'withdraw',
+      error: 'reason_required',
+    });
+    // The 2 reason notices of R1-29 stay with the refusal form.
+    expect(formErrorOf('reason_required')).toEqual({ form: 'refuse', error: 'reason_required' });
+    expect(DRIVE_TEXT.withdrawVersion).toBe('Withdraw this version');
+    expect(DRIVE_TEXT.withdrawalReason).toBe('Reason for the withdrawal');
+    expect(DRIVE_TEXT.withdrawHint).toBe(
+      'The version will not be published. You can prepare it again later.',
+    );
+    expect(DRIVE_TEXT.withdrawnDone).toBe('The version is withdrawn.');
+    expect(DRIVE_TEXT.withdrawalReasonRequired).toBe('Enter the reason for the withdrawal');
+    expect(DRIVE_TEXT.withdrawnBy).toBe('Withdrawn by');
+    expect(DRIVE_TEXT.withdrawnAt).toBe('Withdrawn at');
+    // The R1-29 texts that the withdraw uses do not change.
+    expect(TEXT.reasonRequired).toBe('Enter the reason for the refusal');
+    expect(TEXT.reasonTooLong).toBe('The reason must be 1000 characters or fewer');
+    expect(reasonError('')).toBe('reason_required');
+    expect(reasonError('ক'.repeat(1001))).toBe('reason_too_long');
+  });
+
+  it('TC-R1-55-15 (texts) the 2 link texts and the link path', () => {
+    expect(DRIVE_TEXT.recheckDownloadNotEligible).toBe(
+      'Download the full list of applications that are not eligible now (CSV)',
+    );
+    expect(DRIVE_TEXT.recheckDownloadFeeChanges).toBe(
+      'Download the full list of fee differences (CSV)',
+    );
+    expect(recheckExportHref('kp_cons_2024', 2, 'fee_changes')).toBe(
+      '/drives/kp_cons_2024/versions/2/recheck/export?list=fee_changes',
+    );
+    expect(recheckExportHref('kp_cons_2024', 999999, 'not_eligible')).toBe(
+      '/drives/kp_cons_2024/versions/999999/recheck/export?list=not_eligible',
+    );
   });
 });
 
