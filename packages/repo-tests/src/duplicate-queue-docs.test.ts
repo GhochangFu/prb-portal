@@ -33,7 +33,10 @@ function sectionOf(heading: string): string {
 
 describe('the README of the duplicate queue screen', () => {
   it('TC-R1-26-80 the README names the queue page, the new query keys, the new answer keys and the read rule, and .env.example has no new setting', () => {
-    const rows = ROWS.filter((cells) => cells[0] === '`duplicate.read`');
+    // The row of the catalogue table (the audit action table has a row with the same first cell).
+    const rows = ROWS.filter(
+      (cells) => cells[0] === '`duplicate.read`' && cells[1]?.startsWith('all') === true,
+    );
     expect(rows).toHaveLength(1);
     const [row] = rows;
     expect(row?.[1]).toMatch(/^all\b/);
