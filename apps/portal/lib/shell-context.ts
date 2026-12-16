@@ -36,13 +36,16 @@ export function readShellContext(
 
 /**
  * `home` on the home page (`/` or `/bn`, with or without a query); `applications` on the page My
- * applications (R1-23 P9); no current item elsewhere.
+ * applications (R1-23 P9); `dashboard` and `adverts` on the dashboard and on the drive list (R1-62
+ * P9), each on its exact page in each language; no current item elsewhere (the application page
+ * of a drive has none).
  */
 export function currentNavOf(path: string): PortalNavKey | undefined {
   const pathname = path.split(/[?#]/, 1)[0];
   if (pathname === '/' || pathname === '/bn') return 'home';
-  if (pathname === PORTAL_ROUTES.applications || pathname === `/bn${PORTAL_ROUTES.applications}`) {
-    return 'applications';
+  for (const key of ['applications', 'dashboard', 'adverts'] as const) {
+    const route = PORTAL_ROUTES[key];
+    if (pathname === route || pathname === `/bn${route}`) return key;
   }
   return undefined;
 }
