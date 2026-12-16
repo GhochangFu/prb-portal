@@ -492,6 +492,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@prb/duplicates':
         specifier: workspace:*
         version: link:../../packages/duplicates
