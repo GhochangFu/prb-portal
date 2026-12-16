@@ -1,5 +1,6 @@
 // 1 application of the page My applications (R1-23): the drive name, the application number, the
-// state, the time of the last change and the next action. A draft has no number (R1-23 L16). "Pay
+// state, the time of the last change and the next action. A draft has no number (R1-23 L16) and
+// no extra line: its badge says it is not submitted (lead fix 3 of 2026-12-16). "Pay
 // the fee" is inactive with its reason, as on the confirmation of R1-16 (owner decision of
 // 2026-12-15: no payment now). React writes each value as text.
 import type { ApplicationListItem } from '@prb/summary/applications-response';
@@ -11,7 +12,8 @@ import { stateKeyOf, stateToneOf } from './state-text';
 // Planner decision P2: the API gives the kind, the portal gives the text.
 const ACTION_KEYS: Readonly<Record<'continue' | 'download', MessageKey>> = {
   continue: 'applications.action.continue',
-  download: 'applications.action.download',
+  // Until R1-17 adds the PDF the link opens the confirmation page (owner decision of 2026-12-16).
+  download: 'applications.action.view',
 };
 
 function ActionFoot({
@@ -70,16 +72,12 @@ export function ApplicationItemCard({
             {t(lang, stateKeyOf(item.state, item.paymentState))}
           </span>
         </div>
-        <p className="rb-card-meta">
-          {item.applicationNo === null ? (
-            t(lang, 'card.notSubmitted')
-          ) : (
-            <>
-              {`${t(lang, 'submitted.number')} `}
-              <Identifier>{item.applicationNo}</Identifier>
-            </>
-          )}
-        </p>
+        {item.applicationNo === null ? null : (
+          <p className="rb-card-meta">
+            {`${t(lang, 'submitted.number')} `}
+            <Identifier>{item.applicationNo}</Identifier>
+          </p>
+        )}
         <p className="rb-small rb-muted">
           {t(lang, item.state === 'draft' ? 'applications.started' : 'applications.changed', {
             date: formatDateTime(item.changedAt, lang),

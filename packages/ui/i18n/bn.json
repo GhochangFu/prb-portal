@@ -553,7 +553,7 @@
   "applications.state.feeDue": "জমা দেওয়া হয়েছে – ফি দেওয়া হয়নি",
   "applications.state.other": "প্রক্রিয়াধীন",
   "applications.action.continue": "আবেদন চালিয়ে যান",
-  "applications.action.download": "আবেদন ডাউনলোড করুন",
+  "applications.action.view": "আবেদন দেখুন",
   "applications.changed": "শেষ পরিবর্তন: {date}",
   "applications.empty.title": "আপনার এখনও কোনো আবেদন নেই।",
   "applications.empty.body": "আপনি একটি আবেদন শুরু করলে তা এখানে দেখা যাবে।",

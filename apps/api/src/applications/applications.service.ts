@@ -6,7 +6,8 @@
 //
 // The log lines (no account ID and no row value: owner log rule):
 // applications_drive_config_unreadable (a drive with no readable published configuration; the row
-// shows with the drive code as the name and no action), applications_failed (an error of the
+// shows with the drive code as the name and no action; at most once per drive code and read code
+// per process), applications_failed (an error of the
 // database or of Redis, then 500).
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
@@ -23,6 +24,9 @@ import { applicationItemOf, type DriveInfo } from './application-item.js';
 
 @Injectable()
 export class ApplicationsService {
+  /** Drive code and read code already logged: 1 warn line each per process (lead fix 2). */
+  private readonly unreadableLogged = new Set<string>();
+
   constructor(
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
@@ -51,6 +55,9 @@ export class ApplicationsService {
           drives.set(driveCode, read.facts);
           continue;
         }
+        const logKey = `${driveCode}:${read.code}`;
+        if (this.unreadableLogged.has(logKey)) continue;
+        this.unreadableLogged.add(logKey);
         this.logger.warn(
           { event: 'applications_drive_config_unreadable', driveCode, code: read.code, requestId },
           'applications drive config unreadable',
