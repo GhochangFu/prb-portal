@@ -1,6 +1,10 @@
 // The documents sweep (R1-17 lead decision L6): each minute it adds the job `application-pdf` for
 // each submitted application with no application PDF, and the job `confirmation` for each complete
 // application with fewer than 2 confirmation rows. The sweep is the only trigger of the 2 jobs.
+// It reads the table document_todo (item gate R2): a trigger on application adds a row when the
+// application is submitted or complete, and a trigger deletes it in the transaction of the insert
+// of the job. So the cost of a run follows the backlog, not the count of the applications of a
+// drive.
 // The job IDs come from the data, so a second run adds no second job. A drive that fails and an
 // add that fails do not stop the run (the form of runPrintSweep of @prb/files/jobs).
 // A job that keeps failing never writes its row, so its application stays in the todo list. A

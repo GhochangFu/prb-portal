@@ -1,5 +1,5 @@
 // R1-17: the repository holds no PDF, no test of the item is skipped, and only the files of the
-// plan have the SQL of the 2 tables of the item.
+// plan have the SQL of the 3 tables of the item.
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
@@ -86,7 +86,9 @@ describe('the tests of R1-17', () => {
   it('TC-R1-17-63 the SQL of the item is in the files of the plan', () => {
     // The audit object type of a row (objectType: 'application_document') is a name, not SQL.
     const files = productSources().filter((file) =>
-      /\bapplication_(?:document|message)\b/.test(code(file).replace(/objectType:\s*'[^']*'/g, '')),
+      /\b(?:application_(?:document|message)|document_todo)\b/.test(
+        code(file).replace(/objectType:\s*'[^']*'/g, ''),
+      ),
     );
     // The API reads the document rows through readCurrentDocument of @prb/documents (F15).
     expect(files).toEqual(['packages/db/src/schema.ts', 'packages/documents/src/jobs/rows.ts']);

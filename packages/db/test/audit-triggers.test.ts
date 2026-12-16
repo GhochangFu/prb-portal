@@ -176,6 +176,7 @@ const KEYS: Record<string, string[]> = {
   application_file: ['id'],
   application_document: ['id'],
   application_message: ['id'],
+  document_todo: ['application_id', 'kind'],
   drive_column: ['column_name'],
   schema_migration: ['name'],
   audit_copy: ['table_name', 'day'],
@@ -228,7 +229,62 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
+  // R1-17 item gate R2: the insert of the job deletes its todo row (after insert, for each row;
+  // enabled always).
+  application_document: [
+    {
+      name: 'document_todo',
+      enabled: 'A',
+      type: 5,
+      row: true,
+      before: false,
+      insert: true,
+      update: false,
+      delete: false,
+      truncate: false,
+      fn: 'document_todo_done',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
+  // R1-17 item gate R2: the insert of the job deletes its todo row (after insert, for each row;
+  // enabled always).
+  application_message: [
+    {
+      name: 'document_todo',
+      enabled: 'A',
+      type: 5,
+      row: true,
+      before: false,
+      insert: true,
+      update: false,
+      delete: false,
+      truncate: false,
+      fn: 'document_todo_done',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
   application: [
+    // R1-17 item gate R2: the todo list of the documents sweep (after insert or update, for each
+    // row; enabled always).
+    {
+      name: 'document_todo',
+      enabled: 'A',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'document_todo_add',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
     {
       name: 'summary_outbox',
       enabled: 'O',
@@ -668,6 +724,7 @@ describe('the data triggers', () => {
           'application_draft',
           'application_file',
           'application_message',
+          'document_todo',
           'drive_column',
           'schema_migration',
           'audit_copy',
@@ -682,6 +739,7 @@ describe('the data triggers', () => {
           'audit_change',
           'audit_copy',
           'audit_event',
+          'document_todo',
           'drive_column',
           'schema_migration',
           'summary_outbox',

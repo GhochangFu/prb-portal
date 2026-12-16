@@ -215,12 +215,20 @@ export interface ApplicationMessageTable {
   queued_at: ColumnType<Date, Date, never>;
 }
 
+// R1-17 item gate R2: the todo list of the documents sweep (filled by the trigger document_todo).
+export interface DocumentTodoTable {
+  application_id: string;
+  kind: 'application_pdf' | 'confirmation';
+  created_at: ColumnType<Date, never, never>;
+}
+
 export interface DriveDatabase {
   application: ApplicationTable;
   application_draft: ApplicationDraftTable;
   application_file: ApplicationFileTable;
   application_document: ApplicationDocumentTable;
   application_message: ApplicationMessageTable;
+  document_todo: DocumentTodoTable;
   drive_column: DriveColumnTable;
   schema_migration: SchemaMigrationTable;
   audit_event: AuditEventTable;

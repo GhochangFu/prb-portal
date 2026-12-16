@@ -256,6 +256,8 @@ describe('withAudit', () => {
         audit_change: both,
         audit_copy: both,
         audit_event: both,
+        // R1-17 item gate R2: the todo list of the documents sweep; triggers change it.
+        document_todo: ['SELECT'],
         drive_column: ['SELECT'],
         schema_migration: [],
         summary_outbox: ['SELECT'],
@@ -270,6 +272,7 @@ describe('withAudit', () => {
         audit_change: [],
         audit_copy: [],
         audit_event: [],
+        document_todo: [],
         drive_column: [],
         schema_migration: [],
         summary_outbox: [],

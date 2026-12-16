@@ -240,7 +240,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
     memory.clear();
     await audit.guardOff(DATABASE, (client) =>
       client.query(
-        'delete from application_message; delete from application_document; delete from application_draft; delete from application; delete from application_file',
+        'delete from document_todo; delete from application_message; delete from application_document; delete from application_draft; delete from application; delete from application_file',
       ),
     );
     await audit.guardOff('prb_central', (client) =>

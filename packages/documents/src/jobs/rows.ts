@@ -1,11 +1,13 @@
-// The SQL of the document jobs for application, application_document and application_message
-// (R1-17 planner decision P16): fixed `sql` templates, each value a parameter.
+// The SQL of the document jobs for application, application_document, application_message and
+// document_todo (R1-17 planner decision P16; item gate R2): fixed `sql` templates, each value a
+// parameter.
 //
-// Module boundaries (design §5.1, gate finding F15): application_document and application_message
-// belong to this module; other modules read them only through readCurrentDocument (exported from
-// `@prb/documents`). The reads of the table application of a drive here follow the precedent of
-// @prb/summary and @prb/duplicates (they read the application table of a drive) and of
-// @prb/files/jobs (it reads application_file of the drive for the print job).
+// Module boundaries (design §5.1, gate finding F15): application_document, application_message
+// and document_todo belong to this module; other modules read them only through
+// readCurrentDocument (exported from `@prb/documents`). The reads of the table application of a
+// drive here follow the precedent of @prb/summary and @prb/duplicates (they read the application
+// table of a drive) and of @prb/files/jobs (it reads application_file of the drive for the print
+// job).
 import type { FormColumns } from '@prb/application';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { z } from 'zod';
@@ -163,37 +165,44 @@ export async function insertMessages(
 }
 
 /**
- * The IDs of the submitted applications with no application_pdf row, oldest first, after the ID
- * `afterId` (the keyset cursor of the sweep; '0' for the start).
+ * The IDs of the submitted applications with a todo row 'application_pdf' and no application_pdf
+ * row, oldest first, after the ID `afterId` (the keyset cursor of the sweep; '0' for the start).
+ * The sweep reads the todo list (item gate R2): its cost follows the backlog, not the size of the
+ * drive. The triggers of migration 0015 add and delete the todo rows.
  */
 export async function readPdfTodo(
   db: Kysely<unknown>,
   limit: number,
   afterId = '0',
 ): Promise<string[]> {
-  const result = await sql<{ id: string }>`select a.id::text as id from application a
-    where a.id > ${afterId}::bigint and a.submitted_at is not null
+  const result = await sql<{ id: string }>`select t.application_id::text as id
+    from document_todo t join application a on a.id = t.application_id
+    where t.kind = 'application_pdf' and t.application_id > ${afterId}::bigint
+      and a.submitted_at is not null
       and not exists (select 1 from application_document d
-                       where d.application_id = a.id and d.kind = 'application_pdf')
-    order by a.id limit ${limit}`.execute(db);
+                       where d.application_id = t.application_id and d.kind = 'application_pdf')
+    order by t.application_id limit ${limit}`.execute(db);
   return result.rows.map((row) => row.id);
 }
 
 /**
- * The IDs of the complete applications with fewer than 2 confirmation rows, oldest first, after
- * the ID `afterId` (the keyset cursor of the sweep; '0' for the start).
+ * The IDs of the complete applications with a todo row 'confirmation' and fewer than 2
+ * confirmation rows, oldest first, after the ID `afterId` (the keyset cursor of the sweep; '0' for
+ * the start).
  */
 export async function readConfirmationTodo(
   db: Kysely<unknown>,
   limit: number,
   afterId = '0',
 ): Promise<string[]> {
-  const result = await sql<{ id: string }>`select a.id::text as id from application a
-    where a.id > ${afterId}::bigint and a.submitted_at is not null and a.state = 'submitted'
+  const result = await sql<{ id: string }>`select t.application_id::text as id
+    from document_todo t join application a on a.id = t.application_id
+    where t.kind = 'confirmation' and t.application_id > ${afterId}::bigint
+      and a.submitted_at is not null and a.state = 'submitted'
       and a.payment_state in ('not_required', 'paid')
       and (select count(*) from application_message m
-            where m.application_id = a.id and m.kind = 'confirmation') < 2
-    order by a.id limit ${limit}`.execute(db);
+            where m.application_id = t.application_id and m.kind = 'confirmation') < 2
+    order by t.application_id limit ${limit}`.execute(db);
   return result.rows.map((row) => row.id);
 }
 
