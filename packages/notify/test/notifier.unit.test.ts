@@ -170,3 +170,37 @@ describe('notifier', () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('R1-17 the job ID of the caller', () => {
+  it('TC-R1-17-49 (notifier) enqueue uses a job ID of the caller', async () => {
+    const { J1, add, notifier } = setup();
+    const jobId = '0b6f6a1e-0000-4000-8000-000000000001';
+    const result = await notifier.enqueue(
+      smsInput({
+        templateCode: 'application_complete_sms_en',
+        variables: { applicationNo: 'WC24000001' },
+        purpose: 'application_confirmation',
+        jobId,
+      }),
+    );
+    expect(result).toEqual({ jobId });
+    expect(add).toHaveBeenCalledTimes(1);
+    const [, data, options] = add.mock.calls[0] ?? [];
+    expect(options?.jobId).toBe(jobId);
+    expect(options?.priority).toBe(10);
+    if (data === undefined) throw new Error('no job data');
+    expect(decryptJobPayload(J1, jobId, data)).toMatchObject({
+      templateCode: 'application_complete_sms_en',
+      variables: { applicationNo: 'WC24000001' },
+      purpose: 'application_confirmation',
+    });
+  });
+
+  it('TC-R1-17-49 (notifier) a job ID that is not a lower-case UUID is refused', async () => {
+    const { add, notifier } = setup();
+    for (const jobId of ['x', '', '0B6F6A1E-0000-4000-8000-000000000001']) {
+      await expectNotifyError(() => notifier.enqueue(smsInput({ jobId })), 'invalid_job_id');
+    }
+    expect(add).not.toHaveBeenCalled();
+  });
+});
