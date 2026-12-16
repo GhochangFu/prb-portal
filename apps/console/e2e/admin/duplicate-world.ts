@@ -466,14 +466,17 @@ export function duplicateWorld(world: World, playwright: { request: APIRequest }
       }
       await dup.summary([
         { drive: 'kpsi26', applicationId: 1, candidate: of(1), state: 'submitted' },
-        { drive: 'wbpc26', applicationId: 4, candidate: of(4), state: 'draft' },
-        { drive: 'kpsi26', applicationId: 5, candidate: of(5), state: 'draft' },
+        { drive: 'wbpc26', applicationId: 4, candidate: of(4), state: 'submitted' },
+        { drive: 'kpsi26', applicationId: 5, candidate: of(5), state: 'submitted' },
         { drive: 'kpsi26', applicationId: 6, candidate: of(6), state: 'submitted' },
         { drive: 'kpsi26', applicationId: 7, candidate: of(7), state: 'submitted' },
         { drive: 'wbpc26', applicationId: 8, candidate: of(8), state: 'submitted' },
         { drive: 'wbps26', applicationId: 9, candidate: of(9), state: 'submitted' },
         { drive: 'wbpc26', applicationId: 10, candidate: of(10), state: null },
-        { drive: 'kpsi26', applicationId: 11, candidate: of(11), state: 'draft' },
+        { drive: 'kpsi26', applicationId: 11, candidate: of(11), state: 'submitted' },
+        // R1-23 drafts (negative id): they do not count for the drive filter (TC-R1-26-82).
+        { drive: 'kpsi26', applicationId: -2, candidate: of(2), state: 'draft' },
+        { drive: 'wbpc26', applicationId: -12, candidate: of(12), state: 'draft' },
       ]);
       const ids = q as Record<QueueName, string>;
       await dup.decide('PU4', ids.Q7, 'duplicate');

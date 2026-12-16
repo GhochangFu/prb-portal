@@ -201,14 +201,18 @@ export async function fq(w: DuplicateWorld): Promise<Fq> {
   }
   await seedSummary(w, [
     { drive: 'kpsi26', applicationId: 1, account: of(1), state: 'submitted' },
-    { drive: 'wbpc26', applicationId: 4, account: of(4), state: 'draft' },
-    { drive: 'kpsi26', applicationId: 5, account: of(5), state: 'draft' },
+    { drive: 'wbpc26', applicationId: 4, account: of(4), state: 'submitted' },
+    { drive: 'kpsi26', applicationId: 5, account: of(5), state: 'submitted' },
     { drive: 'kpsi26', applicationId: 6, account: of(6), state: 'submitted' },
     { drive: 'kpsi26', applicationId: 7, account: of(7), state: 'submitted' },
     { drive: 'wbpc26', applicationId: 8, account: of(8), state: 'submitted' },
     { drive: CREATING, applicationId: 9, account: of(9), state: 'submitted' },
     { drive: 'wbpc26', applicationId: 10, account: of(10), state: null },
-    { drive: 'kpsi26', applicationId: 11, account: of(11), state: 'draft' },
+    { drive: 'kpsi26', applicationId: 11, account: of(11), state: 'submitted' },
+    // R1-23 drafts (negative id, state draft): they do not count for the drive filter (owner
+    // answer Q-drive of 2026-12-16, TC-R1-26-82).
+    { drive: 'kpsi26', applicationId: -2, account: of(2), state: 'draft' },
+    { drive: 'wbpc26', applicationId: -12, account: of(12), state: 'draft' },
   ]);
   const ids = q as Record<QueueName, string>;
 

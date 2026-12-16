@@ -100,6 +100,23 @@ describe('the list, the filters and the count of the duplicate queue', () => {
     expectList(await dl(f.m, { cookie }, '?drive=wbpc26'), qs(f, ['Q2', 'Q4', 'Q5']), '(b)');
   });
 
+  it('TC-R1-26-82 a draft (negative id) does not put a pair in the drive filter; a submitted application does', async () => {
+    const w = world();
+    const f = await fq(w);
+    const { cookie } = await signIn(w, f, 'PU4');
+
+    // a12 has only a draft in wbpc26: Q6 (a11, a12) is not in the wbpc26 list.
+    expectList(await dl(f.m, { cookie }, '?drive=wbpc26'), qs(f, ['Q2', 'Q4', 'Q5']), '(a)');
+    // a2 has only a draft in kpsi26: Q9 (a2, a4) is not in the kpsi26 list of its state.
+    expectList(
+      await dl(f.m, { cookie }, '?status=not_duplicate&drive=kpsi26'),
+      qs(f, ['Q8']),
+      '(b)',
+    );
+    // a11 has a submitted application in kpsi26: Q6 is in the kpsi26 list.
+    expect(ids(await dl(f.m, { cookie }, '?drive=kpsi26')), '(c)').toContain(f.q.Q6);
+  });
+
   it('TC-R1-26-15 the age filter takes a pair at the exact limit and not 1 ms later', async () => {
     const w = world();
     const f = await fq(w);

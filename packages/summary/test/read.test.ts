@@ -400,6 +400,20 @@ describe('hasApplicationIn (R1-26)', () => {
     ]);
   });
 
+  it('TC-R1-26-82 (fragment) hasApplicationIn does not count a draft (negative id), only a submitted application', async () => {
+    await sw.change(CENTRAL, 'kpsi26', async (trx) => {
+      await upsertSummaryValues(trx, 'kpsi26', [
+        { ...summary(-7, U[3], 'draft'), application_no: null },
+      ]);
+    });
+    expect((await found('kpsi26')).map((row) => row.found)).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
   it('TC-R1-26-18 (fragment) the drive code is a parameter', async () => {
     const before = await summaryRows();
     expect((await found("kpsi26' OR '1'='1")).map((row) => row.found)).toStrictEqual([
