@@ -36,6 +36,15 @@ describe('EmptyState', () => {
     expect(textOf(host.querySelector('.rb-empty h3'))).toBe(title);
   });
 
+  it('TC-R1-23-33 (level) headingLevel 2 gives an h2; the default stays h3', () => {
+    const host = markup(<EmptyState title={title} body={body} headingLevel={2} />);
+    expect(textOf(host.querySelector('.rb-empty h2'))).toBe(title);
+    expect(host.querySelector('.rb-empty h3')).toBeNull();
+    expect(
+      markup(<EmptyState title={title} body={body} />).querySelector('.rb-empty h3'),
+    ).not.toBeNull();
+  });
+
   it('TC-R1-38-66 (fixture) the empty-state fixture', () => {
     const host = markup(contentFixtures['empty-state']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('.rb-empty h3')).not.toBeNull();

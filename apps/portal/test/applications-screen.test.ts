@@ -228,6 +228,13 @@ describe('the page My applications', () => {
     expect(bnLinks[0]?.getAttribute('href')).toBe('/bn/drives');
   });
 
+  it('TC-R1-23-33 (empty) the empty-state title is an h2 under the h1 (axe heading-order)', () => {
+    const view = show('en', []);
+    const title = view.getByRole('heading', { name: 'You have no applications yet.' });
+    expect(title.tagName).toBe('H2');
+    expect(view.container.querySelector('h3')).toBeNull();
+  });
+
   it('TC-R1-23-38 (page) no session redirects to the log-in page with the return path', async () => {
     await expect(applicationsPage('en')).rejects.toThrow(
       'redirect /log-in?returnTo=%2Fapplications',
