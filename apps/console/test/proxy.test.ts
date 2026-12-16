@@ -145,6 +145,34 @@ describe('proxy.ts: the session check', () => {
     expect(getMeMock).not.toHaveBeenCalled();
   });
 
+  it('TC-R1-25-64 (proxy) a write method on a helpdesk path gives 405 before any call', async () => {
+    const id = '0b7f3c1e-2d4a-4b5c-8d6e-7f8091a2b3c4';
+    const cases: [string, string[]][] = [
+      [`/helpdesk/candidates/${id}`, ['PUT', 'PATCH', 'DELETE', 'POST']],
+      [`/helpdesk/candidates/${id}/files/kpsi26/photo`, ['PUT', 'PATCH', 'DELETE', 'POST']],
+      ['/helpdesk', ['PUT', 'DELETE', 'POST', 'PATCH']],
+      ['/helpdesk/search', ['PUT', 'PATCH', 'DELETE']],
+    ];
+    for (const [path, methods] of cases) {
+      for (const method of methods) {
+        for (const cookies of [{}, session]) {
+          const res = await proxy(request(path, { method, cookies }));
+          const label = `${method} ${path}`;
+          expect(res.status, label).toBe(405);
+          expect(res.headers.get('allow'), label).toBe('GET, HEAD');
+          expect(await res.text(), label).toBe('');
+          expect(res.headers.get('cache-control'), label).toBe('no-store');
+          expect(isNext(res), label).toBe(false);
+        }
+      }
+    }
+    // The search route takes its POST (the route checks the session itself), and the other
+    // paths keep their methods.
+    expect(isNext(await proxy(request('/helpdesk/search', { method: 'POST' })))).toBe(true);
+    expect(isNext(await proxy(request('/helpdesky', { method: 'POST' })))).toBe(true);
+    expect(getMeMock).not.toHaveBeenCalled();
+  });
+
   it('TC-R1-24-25 (proxy) a cookie of a wrong form or an ended session gives 303 with the notice and clears the cookie', async () => {
     const check = (res: NextResponse): void => {
       expect(res.status).toBe(303);

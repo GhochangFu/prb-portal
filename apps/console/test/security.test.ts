@@ -46,3 +46,14 @@ describe('the Permissions-Policy header', () => {
     expect(policy).toBe('camera=(), microphone=(), geolocation=()');
   });
 });
+
+describe('the headers of the helpdesk pages', () => {
+  it('TC-R1-25-61 (config) the helpdesk paths get Referrer-Policy no-referrer after the entry of each path', async () => {
+    const entries = (await nextConfig.headers?.()) ?? [];
+    const sources = entries.map((entry) => entry.source);
+    // The last entry wins for the same header (the e2e test TC-R1-25-60 checks the answer).
+    expect(sources).toEqual(['/:path*', '/helpdesk/:path*']);
+    const helpdesk = entries.find((entry) => entry.source === '/helpdesk/:path*');
+    expect(helpdesk?.headers).toEqual([{ key: 'Referrer-Policy', value: 'no-referrer' }]);
+  });
+});
