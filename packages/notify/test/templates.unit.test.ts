@@ -101,6 +101,11 @@ const SMS_TEXTS: Record<string, string> = {
     'Your WBPRB registration number is {#var#}. Keep it for your login. - WBPRB',
   account_security_notice_sms:
     'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk. - WBPRB',
+  // R1-17: the confirmation of a complete application.
+  application_complete_sms_en:
+    'Your application {#var#} is complete. Download the application form from the WBPRB portal. - WBPRB',
+  application_complete_sms_bn:
+    'আপনার আবেদন {#var#} সম্পূর্ণ হয়েছে। WBPRB পোর্টাল থেকে আবেদনপত্র ডাউনলোড করুন। - WBPRB',
 };
 const SMS_IDS: Record<string, string> = {
   otp_registration_sms: '1007000000000000011',
@@ -108,6 +113,8 @@ const SMS_IDS: Record<string, string> = {
   otp_contact_change_sms: '1007000000000000013',
   account_registered_sms: '1007000000000000014',
   account_security_notice_sms: '1007000000000000015',
+  application_complete_sms_en: '1007000000000000016',
+  application_complete_sms_bn: '1007000000000000017',
 };
 const EMAIL_SUBJECTS: Record<string, string> = {
   otp_registration_email: 'WBPRB: your OTP for registration',
@@ -115,6 +122,8 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   otp_contact_change_email: 'WBPRB: your OTP for a change of contact details',
   account_registered_email: 'WBPRB: your registration number',
   account_security_notice_email: 'WBPRB: your account was changed',
+  application_complete_email_en: 'WBPRB: application {{applicationNo}} is complete',
+  application_complete_email_bn: 'WBPRB: আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে',
 };
 
 const BN_TEXT = 'আপনার পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ OTP হল {#var#}। এটি ৫ মিনিট বৈধ।';
@@ -280,7 +289,8 @@ describe('the template registry', () => {
         expect(message.dltTemplateId).toBe(template.dltTemplateId);
         expect(message.header).toBe('WBPRBT');
         expect(message.entityId).toBe(ENTITY_ID);
-        expect(message.unicode).toBe(false);
+        // R1-17: only a Bengali text is a Unicode SMS.
+        expect(message.unicode).toBe(template.code.endsWith('_bn'));
       }
     }
 
@@ -292,6 +302,9 @@ describe('the template registry', () => {
       expect(Object.keys(template)).not.toContain('header');
       expect(Object.keys(template)).not.toContain('entityId');
       expect(template.subject).toBe(EMAIL_SUBJECTS[template.code]);
+      // R1-17: the confirmation e-mail has its own text and the drive name (its test is
+      // confirmation-templates.unit.test.ts).
+      if (template.code.startsWith('application_complete_')) continue;
       // The body is the SMS text of the same purpose, with {{name}} and without ' - WBPRB'.
       const smsCode = template.code.slice(0, -'_email'.length) + '_sms';
       const smsText = SMS_TEXTS[smsCode] ?? '';
@@ -321,8 +334,9 @@ describe('the template registry', () => {
     expect(() => {
       validateTemplates(TEMPLATES);
     }).not.toThrow();
-    expect(SMS_TEMPLATES).toHaveLength(5);
-    expect(EMAIL_TEMPLATES).toHaveLength(5);
+    // R1-17 adds 2 SMS and 2 e-mail templates (the confirmation of a complete application).
+    expect(SMS_TEMPLATES).toHaveLength(7);
+    expect(EMAIL_TEMPLATES).toHaveLength(7);
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe('1007000000000000014');
     expect(ids.account_security_notice_sms).toBe('1007000000000000015');

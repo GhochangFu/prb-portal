@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { R1_16_KEYS, R1_23_KEYS } from './support/i18n-keys.js';
-import { R1_60_KEYS, R1_61_KEYS, R1_69_KEYS } from './support/i18n-later.js';
+import { R1_17_KEYS, R1_60_KEYS, R1_61_KEYS, R1_69_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -17,7 +17,14 @@ function readMessages(lang: 'en' | 'bn'): Messages {
 /** The new keys of R1-59. */
 const NEW = ['apply.step.preview'];
 /** The keys that later items add (R1-60, R1-16): the hash of main before R1-59 does not hold them. */
-const LATER = [...R1_60_KEYS, ...R1_16_KEYS, ...R1_23_KEYS, ...R1_61_KEYS, ...R1_69_KEYS];
+const LATER = [
+  ...R1_60_KEYS,
+  ...R1_16_KEYS,
+  ...R1_17_KEYS,
+  ...R1_23_KEYS,
+  ...R1_61_KEYS,
+  ...R1_69_KEYS,
+];
 
 /** The keys that the item uses. */
 const USED = [

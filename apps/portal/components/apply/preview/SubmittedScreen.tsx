@@ -11,6 +11,7 @@ import { DocumentTitle } from '../DocumentTitle';
 import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
 import { ReadOnlyFiles } from '../upload/ReadOnlyFiles';
 import { declarationTextOf } from './declarationText';
+import { ApplicationPdfLink } from './ApplicationPdfLink';
 import { SubmittedPanel } from './SubmittedPanel';
 
 export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
@@ -19,6 +20,7 @@ export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView })
       <ApplyLive>
         <DocumentTitle parts={[t(lang, 'submitted.title'), view.names[lang]]} />
         <SubmittedPanel lang={lang} view={view} />
+        <ApplicationPdfLink lang={lang} driveCode={view.driveCode} />
         <ReadOnlyAnswers
           lang={lang}
           view={view}
