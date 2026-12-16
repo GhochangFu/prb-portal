@@ -79,13 +79,14 @@ describe('the documents of the trusted devices', () => {
       'staff_login_trust_error',
       'login_trust_revoked',
       'staff_login_trust_revoked',
-      'staff_login_trust_revoked_cli',
     ]) {
       expect(
         rows.some((row) => row.startsWith(`| \`${event}\``)),
         event,
       ).toBe(true);
     }
+    // The output line of the break-glass command (runbook point 12), not a log line of the API.
+    expect(readme).toContain('{"event":"staff_login_trust_revoked_cli","account":"<id>"');
     const metric = rows.find((row) => row.startsWith('| `prb.login.trusted`'));
     expect(metric).toBeDefined();
     expect(metric).toContain('`group`');
