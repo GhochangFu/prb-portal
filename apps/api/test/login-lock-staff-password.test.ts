@@ -4,7 +4,16 @@ import type { StaffPasswordHasher } from '@prb/staff';
 import { createTelemetryMemory, startTelemetry } from '@prb/telemetry';
 import { describe, expect, it } from 'vitest';
 import { recordingHasher } from './login-lock-staff-world.js';
-import { IPA, IPB, Q4, Q9, eventsOf, expectError, useStaffWorld } from './staff-world.js';
+import {
+  IPA,
+  IPB,
+  Q4,
+  Q9,
+  eventsOf,
+  expectError,
+  useStaffWorld,
+  withBlockedAudit,
+} from './staff-world.js';
 
 const world = useStaffWorld();
 
@@ -123,5 +132,28 @@ describe('the staff change of password with the login limit', () => {
     } finally {
       await telemetry.shutdown();
     }
+  });
+
+  it('TC-R1-46-43 (audit error) a failed write of staff.password_change_failed still records the lock', async () => {
+    const w = world();
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, pu1, { ip: IPA });
+    const change = (currentPassword: string) =>
+      m.send('put', PASSWORD_ROUTE, {
+        cookie,
+        ip: IPA,
+        body: { currentPassword, newPassword: Q9 },
+      });
+    for (let n = 0; n < 4; n += 1) {
+      expectError(await change(`${Q4}x`), 422, 'current_password_wrong');
+    }
+    // The 5th take sets the delay; the audit write of the wrong current password fails.
+    const fifth = await withBlockedAudit(w, 'staff.password_change_failed', () => change(`${Q4}x`));
+    expectError(fifth, 500, 'internal_error');
+    const locked = await w.auditEvents('staff.login_locked');
+    expect(locked).toHaveLength(1);
+    expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
+    expect(eventsOf(m, 'staff_login_locked')).toHaveLength(1);
   });
 });

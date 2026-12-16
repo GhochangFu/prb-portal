@@ -280,4 +280,29 @@ describe('staff step 1 with the login limit', () => {
     );
     expect(points).toHaveLength(4);
   });
+
+  it('TC-R1-46-40 (error after succeed) a right password that clears the delay and then fails records no lock', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    for (let n = 0; n < 4; n += 1) {
+      const { res } = await w.step1(m, sa1, { password: Q2, ip: IPA });
+      expectError(res, 401, 'unauthorized');
+    }
+    // The 5th take sets the delay, the right password clears it, then the pending store fails.
+    const runtime = m.runtime();
+    const create = runtime.pending.create.bind(runtime.pending);
+    runtime.pending.create = () => Promise.reject(new Error('pending_failed'));
+    try {
+      const { res } = await w.step1(m, sa1, { ip: IPA });
+      expectError(res, 500, 'internal_error');
+    } finally {
+      runtime.pending.create = create;
+    }
+    expect(await w.auditEvents('staff.login_locked')).toHaveLength(0);
+    expect(eventsOf(m, 'staff_login_locked')).toHaveLength(0);
+    // No delay is there: the next right password goes on.
+    const { res } = await w.step1(m, sa1, { ip: IPA });
+    expect(res.status).toBe(200);
+  });
 });
