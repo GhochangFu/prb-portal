@@ -24,14 +24,14 @@ const DISPOSITION = 'attachment; filename="recheck-kp_cons_2024-v2-fee-changes.c
 const RECHECK_PAGE = '/drives/kp_cons_2024/versions/2/recheck';
 const NO_ACCESS = 'You do not have access to this page';
 
-function get(
-  query: string,
-  { cookie = SESSION, code = 'kp_cons_2024', version = '2' } = {} as {
-    cookie?: string | null;
-    code?: string;
-    version?: string;
-  },
-): Promise<Response> {
+interface Target {
+  cookie?: string | null;
+  code?: string;
+  version?: string;
+}
+
+function get(query: string, target: Target = {}): Promise<Response> {
+  const { cookie = SESSION, code = 'kp_cons_2024', version = '2' } = target;
   const headers = new Headers({
     'user-agent': 'prb-test/1.0',
     'x-forwarded-for': '203.0.113.7',
@@ -47,7 +47,7 @@ function get(
 const encoder = new TextEncoder();
 
 describe('GET /drives/:code/versions/:version/recheck/export', () => {
-  let writes: ReturnType<typeof vi.spyOn>;
+  let writes: { mock: { calls: unknown[][] } };
 
   beforeEach(() => {
     openMock.mockReset();

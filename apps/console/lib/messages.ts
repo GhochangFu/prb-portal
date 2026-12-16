@@ -290,6 +290,7 @@ export const DRIVE_TEXT = {
   recheckDownloadNotEligible:
     'Download the full list of applications that are not eligible now (CSV)',
   recheckDownloadFeeChanges: 'Download the full list of fee differences (CSV)',
+  recheckDownloadBadLink: 'The download link is not valid',
   // The withdraw of an approved version (R1-56). withdrawVersion: the heading and the button.
   withdrawVersion: 'Withdraw this version',
   withdrawalReason: 'Reason for the withdrawal',
