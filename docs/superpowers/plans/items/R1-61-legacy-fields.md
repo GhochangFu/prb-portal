@@ -4,7 +4,7 @@
 
 **Goal:** The profile gets the legacy fields (marital status, husband's name, religion, community, marks or grade, name hint, state confirmation) with rule D5. The 3 drives of 2024 get a `v2` file with the legacy fields, the help texts and the full legacy preview checklist. The preview shows the group "From your profile" and declaration (d) takes its wording from the answer of the form.
 
-**Architecture:** The rules of the new profile fields are pure functions of `@prb/profile/rules`; the browser and the server call the same functions. The central migration `0020` adds 5 nullable columns to `candidate_profile`. The profile view gets a second indicator, `pendingSections`; the start rule (`completeSections`, `REQUIRED_SECTIONS`) does not change, and the final submit refuses with `409 profile_incomplete` when `pendingSections` is not empty. The drive fields are data in new files `drives/<code>/v2.*`; the `v1` files do not change. The existing key `previewChecklist` accepts 7 profile pseudo IDs; `@prb/application` makes the boxes, the digest and the declaration set from them.
+**Architecture:** The rules of the new profile fields are pure functions of `@prb/profile/rules`; the browser and the server call the same functions. The central migration `0024` adds 5 nullable columns to `candidate_profile`. The profile view gets a second indicator, `pendingSections`; the start rule (`completeSections`, `REQUIRED_SECTIONS`) does not change, and the final submit refuses with `409 profile_incomplete` when `pendingSections` is not empty. The drive fields are data in new files `drives/<code>/v2.*`; the `v1` files do not change. The existing key `previewChecklist` accepts 7 profile pseudo IDs; `@prb/application` makes the boxes, the digest and the declaration set from them.
 
 **Tech Stack:** TypeScript, NestJS (`apps/api`), Next.js and React (`apps/portal`), Kysely, PostgreSQL, Zod, Vitest (integration tests with the test containers of `@prb/testing`), Playwright with axe, pino.
 
@@ -50,7 +50,7 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 ## Decisions of the planner
 
 - **P1. Names.** All proposed names of the test-case file are accepted with no change: the body and view keys, the 5 columns, `marks` and `grade`, `confirmPermanentStateCode`, `pendingSections`, the codes `marks_out_of_range` and `too_many_decimals`, the 6 `v2` field IDs, the text keys, the sets `constable2024_v2` and `si2024_v2`.
-- **P2. Central migration `0020_profile_legacy_fields.sql`.** On `main` and on each remote branch the central files are `0001` to `0013`, `0017_summary_draft` and `0019_candidate_link_reason`. `0020` sorts after each of them.
+- **P2. Central migration `0024_profile_legacy_fields.sql`.** On `main` and on each remote branch the central files were `0001` to `0013`, `0017_summary_draft` and `0019_candidate_link_reason`; the file was first `0020`. Note 2026-12-16: `main` got `0023_drive_config_withdraw` (R1-55/R1-56), so the file is now `0024`, which sorts after each central file of `main`.
 - **P3. Husband's name.** `checkName` gets a second parameter `max` (default: the current `NAME_MAX`). The husband's name uses `45`. When the marital status is `unmarried`, a husband's name that is not `null` gives `not_allowed`. For each other marital status (also a value that is not valid) the name rule runs on a name that is not `null`.
 - **P4. Marks.** The range check runs first (`marks_out_of_range`), then the decimals check (`too_many_decimals`: `Number(marks.toFixed(2)) !== marks`). A value that is not finite gives `marks_out_of_range`.
 - **P5. Education difference.** `sectionDiff` compares the education items in the 6-key form (a missing `marks` or `grade` key is `null`). The `oldValue` of the audit event holds the old items in the 6-key form.
@@ -100,7 +100,7 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/profile/src/rules/`           | Modify `codes.ts`, `name.ts`, `personal.ts`, `education.ts`, `address.ts`, `forms.ts`, `index.ts`                                                                                                                               |
 | `packages/profile/src/profile/`         | Modify `view.ts`, `changes.ts`, `store.ts`; create `pending.ts`                                                                                                                                                                 |
-| `packages/db/migrations/central/`       | Create `0020_profile_legacy_fields.sql`                                                                                                                                                                                         |
+| `packages/db/migrations/central/`       | Create `0024_profile_legacy_fields.sql`                                                                                                                                                                                         |
 | `packages/ui/`                          | Modify `i18n/en.json`, `i18n/bn.json`, `src/form/SelectField.tsx`, `test/support/i18n-later.ts`; create `test/i18n-r1-61.test.ts`                                                                                               |
 | `apps/api/src/profile/`                 | Modify `profile.service.ts` (the `emptyRow`, `changedRow` helpers and the 3 save functions)                                                                                                                                     |
 | `packages/drives/`                      | Modify `src/preview.ts`, `src/index.ts`, `test/acceptance/*`, `browser/report-suite.ts`                                                                                                                                         |
@@ -271,21 +271,21 @@ Rules of `checkPersonal`, after the 4 existing checks, in this order (1 error fo
 
 ---
 
-### Task 2: Central migration `0020`, the view with `pendingSections`, the store and the difference
+### Task 2: Central migration `0024`, the view with `pendingSections`, the store and the difference
 
 **Owns:** TC-R1-61-26, -31, -32, -33, -35, -52. **Depends on:** Task 1.
 
 **Files:**
 
-- Create: `packages/db/migrations/central/0020_profile_legacy_fields.sql`, `packages/profile/src/profile/pending.ts`
+- Create: `packages/db/migrations/central/0024_profile_legacy_fields.sql`, `packages/profile/src/profile/pending.ts`
 - Modify: `packages/profile/src/profile/view.ts`, `changes.ts`, `store.ts`, `packages/profile/src/index.ts`
 - Test: create `packages/db/test/profile-legacy-fields.test.ts`, `packages/profile/test/legacy-view.unit.test.ts`; modify `packages/profile/test/profile-view.unit.test.ts`, `profile-changes.unit.test.ts`, `profile-store.test.ts` (new keys)
-- Modify (the list of central migration names gets `'0020_profile_legacy_fields'` after `'0019_candidate_link_reason'`): `packages/audit/test/anchor-migration.test.ts`; `packages/db/test/audit-default-rights.test.ts`, `audit-redaction.test.ts`, `candidate-account.test.ts`, `delete-guard-runner.test.ts`, `duplicate-check.test.ts`, `notification-log.test.ts`, `staff-account.test.ts`, `summary-migrate.test.ts`; `packages/repo-tests/src/duplicate-queue-docs.test.ts`, `profile-migration.test.ts`; `packages/summary/test/rebuild.test.ts`; `packages/test-world/src/support.test.ts`. Find each list with `grep -rln "0019_candidate_link_reason" packages apps --include=*.ts`. A test that counts the applied files (`central: applied 1`) keeps its count only if it runs the files before a named file; read each test before the change.
+- Modify (the list of central migration names gets `'0024_profile_legacy_fields'` after `'0019_candidate_link_reason'`): `packages/audit/test/anchor-migration.test.ts`; `packages/db/test/audit-default-rights.test.ts`, `audit-redaction.test.ts`, `candidate-account.test.ts`, `delete-guard-runner.test.ts`, `duplicate-check.test.ts`, `notification-log.test.ts`, `staff-account.test.ts`, `summary-migrate.test.ts`; `packages/repo-tests/src/duplicate-queue-docs.test.ts`, `profile-migration.test.ts`; `packages/summary/test/rebuild.test.ts`; `packages/test-world/src/support.test.ts`. Find each list with `grep -rln "0019_candidate_link_reason" packages apps --include=*.ts`. A test that counts the applied files (`central: applied 1`) keeps its count only if it runs the files before a named file; read each test before the change.
 
 **Interfaces:**
 
 ```sql
--- 0020_profile_legacy_fields.sql (the style of 0008_candidate_profile.sql)
+-- 0024_profile_legacy_fields.sql (the style of 0008_candidate_profile.sql)
 alter table candidate_profile
   add column marital_status text,
   add column husband_name text,
@@ -332,7 +332,7 @@ export function pendingSectionsOf(input: {
 ```
 
 - [ ] **Step 1: Write the failing migration test** `packages/db/test/profile-legacy-fields.test.ts` (the world and helpers of `packages/db/test/candidate-profile.test.ts`):
-  - `TC-R1-61-35 the migration keeps the old rows`: migrate with the files before `0020` (the helper that `duplicate-check.test.ts` uses for `filesBefore`); insert the row `OLD` (version 5); run `migrate`; assert the 5 columns exist with `is_nullable = 'YES'`; the row has `null` in each; `version`, `updated_at`, `education` and each other column are equal to the values before; a second `migrate` applies 0 files; `audit_trigger_problems()` gives 0 rows; then, as the migration login, `update candidate_profile set religion = 'islam'` gives 1 `audit_change` row whose `old_value` and `new_value` hold the key `religion`.
+  - `TC-R1-61-35 the migration keeps the old rows`: migrate with the files before `0024` (the helper that `duplicate-check.test.ts` uses for `filesBefore`); insert the row `OLD` (version 5); run `migrate`; assert the 5 columns exist with `is_nullable = 'YES'`; the row has `null` in each; `version`, `updated_at`, `education` and each other column are equal to the values before; a second `migrate` applies 0 files; `audit_trigger_problems()` gives 0 rows; then, as the migration login, `update candidate_profile set religion = 'islam'` gives 1 `audit_change` row whose `old_value` and `new_value` hold the key `religion`.
   - `TC-R1-61-52 database checks and direct SQL audit`: with `FULL` values and category `OBC`: the 4 updates of the test case each reject with the PostgreSQL code `23514` and the row is equal to the row before; update (5) succeeds and gives 1 `audit_change` row `UPDATE` with `db_user` = the login, the old and new values of `marital_status` and `husband_name`; the chain check gives `ok`. (Review Focus line 3: `direct update is audited`.)
   - `R1-61 P2 the application login has the rights of the new columns`: as `prb_app`, an `update` of each new column succeeds; as `prb_read`, a `select` of each new column succeeds.
 - [ ] **Step 2: Write the failing view tests** `packages/profile/test/legacy-view.unit.test.ts` with the rows `OLD` and `FULL` of the test-case file:
@@ -340,11 +340,11 @@ export function pendingSectionsOf(input: {
   - `TC-R1-61-31`: the 5 new keys of `personal` are `null`; `completeSections` `toEqual(['personal','contact','address','education','languages'])`; `pendingSections` `toEqual(['personal','education'])`.
   - `TC-R1-61-32`: (a) `[]`; (b) `['personal']`; (c) `['education']`; (d) `[]`; (e) `personal` is in neither list.
   - `TC-R1-61-33`: `[]`.
-- [ ] **Step 3: Run and see the failure.** Run: `pnpm --filter @prb/db exec vitest run test/profile-legacy-fields.test.ts` and `pnpm --filter @prb/profile exec vitest run test/legacy-view.unit.test.ts`. Expected: FAIL (no file `0020`; no key `pendingSections`).
-- [ ] **Step 4: Commit.** `git commit -m "test(red): TC-R1-61-26, -31 to -33, -35, -52 migration 0020, pending sections"`
-- [ ] **Step 5: Write the migration, `pending.ts`, and the changes of `view.ts`, `store.ts`, `changes.ts`.** Add `'0020_profile_legacy_fields'` to each list of the Files block. Change the 3 existing profile tests for the new keys.
+- [ ] **Step 3: Run and see the failure.** Run: `pnpm --filter @prb/db exec vitest run test/profile-legacy-fields.test.ts` and `pnpm --filter @prb/profile exec vitest run test/legacy-view.unit.test.ts`. Expected: FAIL (no file `0024`; no key `pendingSections`).
+- [ ] **Step 4: Commit.** `git commit -m "test(red): TC-R1-61-26, -31 to -33, -35, -52 migration 0024, pending sections"`
+- [ ] **Step 5: Write the migration, `pending.ts`, and the changes of `view.ts`, `store.ts`, `changes.ts`.** Add `'0024_profile_legacy_fields'` to each list of the Files block. Change the 3 existing profile tests for the new keys.
 - [ ] **Step 6: Run and see the pass.** Run the 2 commands of Step 3, then `pnpm --filter @prb/profile exec vitest run test/profile-view.unit.test.ts test/profile-changes.unit.test.ts test/profile-store.test.ts`, then `pnpm --filter @prb/repo-tests exec vitest run src/profile-migration.test.ts`. Run each other changed list test one file at a time. Expected: PASS.
-- [ ] **Step 7: Commit.** `git commit -m "feat(profile): central migration 0020, new columns, pendingSections"`
+- [ ] **Step 7: Commit.** `git commit -m "feat(profile): central migration 0024, new columns, pendingSections"`
 
 ---
 
@@ -854,8 +854,8 @@ export function ProfileGroup(props: { profile: DraftProfile; lang: Lang }): Reac
 - Modify: `README.md`, `ROADMAP.md`
 
 - [ ] **Step 1: Coverage.** Run `pnpm --filter <name> test` for `@prb/profile`, `@prb/drives`, `@prb/eligibility`, `@prb/application`, `@prb/ui`, `@prb/db`, `api`, `portal`, one at a time. The line coverage of each is 80 % or more. For a line with no test: write a failing test first, commit it as `test(red)`, then repair.
-- [ ] **Step 2: Check the migration number.** `git fetch origin main && git ls-tree --name-only origin/main packages/db/migrations/central/`. If `main` has a file `0020_*` or a later number, rename this file to the next free number that sorts after each existing file, change each list of names, and run the tests of Task 2 again.
-- [ ] **Step 3: README.** Add a section "Legacy fields (R1-61)": the new profile keys and their rules; `pendingSections` and rule D5 (start rule not changed; `409 profile_incomplete` at the submit); the migration `0020_profile_legacy_fields`; the `v2` drive files and the rule "a published version does not change"; the profile pseudo IDs of `previewChecklist`; the `_v2` declaration sets; the operator steps for a drive: `drive-config record drives/<code>/v2.json`, the publish with 2 persons, and the refresh of `v_application` with the new keys (P16); the log rule.
+- [ ] **Step 2: Check the migration number.** `git fetch origin main && git ls-tree --name-only origin/main packages/db/migrations/central/`. If `main` has a file `0024_*` or a later number, rename this file to the next free number that sorts after each existing file, change each list of names, and run the tests of Task 2 again.
+- [ ] **Step 3: README.** Add a section "Legacy fields (R1-61)": the new profile keys and their rules; `pendingSections` and rule D5 (start rule not changed; `409 profile_incomplete` at the submit); the migration `0024_profile_legacy_fields`; the `v2` drive files and the rule "a published version does not change"; the profile pseudo IDs of `previewChecklist`; the `_v2` declaration sets; the operator steps for a drive: `drive-config record drives/<code>/v2.json`, the publish with 2 persons, and the refresh of `v_application` with the new keys (P16); the log rule.
 - [ ] **Step 4: ROADMAP.** Set the row R1-61: state `review`, the plan link, the PR link. Add the row of the known gap (L1). Add a note to the row R1-33 (operations): "after the publish of a new drive version, refresh `v_application` with the new form keys (`refreshFlatViews`); no operator command yet (R1-61 known limit)". Do not change another row.
 - [ ] **Step 5: Static checks.** `pnpm lint && pnpm typecheck && pnpm format:check`. Commit: `git commit -m "docs: legacy fields in the README; R1-61 in review"`.
 - [ ] **Step 6: PR body.** Use `.github/pull_request_template.md`. Include: the lead decisions L1, L2; the planner decisions P1 to P22; the list of the changed existing tests; the list of each new Bengali text for the translation review; the sections "Known gaps", "Design conflicts" and the changes to the test-case file; the note that no `v1` file changed (the 13 hashes).

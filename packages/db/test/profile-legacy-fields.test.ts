@@ -1,4 +1,4 @@
-// R1-61 central migration 0020_profile_legacy_fields: the 5 new nullable columns of
+// R1-61 central migration 0024_profile_legacy_fields: the 5 new nullable columns of
 // candidate_profile (marital status, husband's name, religion, other religion, community), their
 // checks and their rights (TC-R1-61-35, TC-R1-61-52, R1-61 P2). packages/db has no API: the rows
 // are made by SQL as prb_migrator with the test actor. The chain check of R1-03 is the same SQL
@@ -18,7 +18,7 @@ import { testFolder } from './support/folders.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 const CENTRAL = 'prb_central';
-const MIGRATION = '0020_profile_legacy_fields';
+const MIGRATION = '0024_profile_legacy_fields';
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const CENTRAL_DIR = fileURLToPath(new URL('../migrations/central/', import.meta.url));
@@ -140,7 +140,7 @@ async function chainProblems(): Promise<Record<string, number>> {
   });
 }
 
-describe('R1-61 central migration 0020 (the legacy profile fields)', () => {
+describe('R1-61 central migration 0024 (the legacy profile fields)', () => {
   it('TC-R1-61-35 the migration keeps the old rows', async () => {
     await world.stateR();
     const before = await testFolder('central', {}, undefined, { only: await filesBefore() });

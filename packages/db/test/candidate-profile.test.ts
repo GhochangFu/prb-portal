@@ -370,7 +370,7 @@ const COLUMNS: Record<string, Column[]> = {
     ['education', 'jsonb', false],
     ['languages', 'jsonb', false],
     ...STAMPS,
-    // R1-61 (0020): the legacy fields, added at the end of the table.
+    // R1-61 (0024): the legacy fields, added at the end of the table.
     ['marital_status', 'text', true],
     ['husband_name', 'text', true],
     ['religion', 'text', true],
@@ -531,7 +531,7 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
       ...addressConstraints('perm'),
       ['candidate_profile_pkey', 'PRIMARY KEY (account_id)'],
       ['candidate_profile_version_check', 'CHECK ((version >= 1))'],
-      // R1-61 (0020): the checks of the legacy fields.
+      // R1-61 (0024): the checks of the legacy fields.
       [
         'candidate_profile_community_check',
         "CHECK (((community IS NULL) OR (community = ANY (ARRAY['garwali'::text, 'gorkha'::text])) OR ((community = 'rajbansi'::text) AND (category = 'SC'::text))))",

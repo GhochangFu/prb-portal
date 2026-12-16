@@ -2325,7 +2325,7 @@ stored snapshot without the new keys is read with `null` for them.
 
 ### The migration
 
-The central migration `0020_profile_legacy_fields` adds 5 nullable columns to `candidate_profile`:
+The central migration `0024_profile_legacy_fields` adds 5 nullable columns to `candidate_profile`:
 `marital_status`, `husband_name`, `religion`, `religion_other` and `community`, with CHECK
 constraints that accept each old row (all 5 columns `null`). The trigger `audit_row` covers the
 new columns; the column rights of `prb_app` (update) and `prb_read` (select) are the same as for the

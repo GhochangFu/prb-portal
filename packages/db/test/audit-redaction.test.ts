@@ -321,7 +321,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
-        '0020_profile_legacy_fields',
+        '0024_profile_legacy_fields',
       ],
     });
   });

@@ -137,7 +137,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
-        '0020_profile_legacy_fields',
+        '0024_profile_legacy_fields',
       ],
     });
 

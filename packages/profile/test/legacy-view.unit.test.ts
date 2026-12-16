@@ -1,6 +1,6 @@
 // R1-61 Task 2: the profile view with the legacy fields and `pendingSections` (D5), and the
 // difference of an education change with the 6-key items (planner decisions P5 and P7). OLD is a
-// row that was written before the migration 0020: its education items have no marks key and no
+// row that was written before the migration 0024: its education items have no marks key and no
 // grade key. FULL has all the legacy values.
 import { describe, expect, it } from 'vitest';
 import {
