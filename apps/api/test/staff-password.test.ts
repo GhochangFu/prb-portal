@@ -227,8 +227,11 @@ describe('the password change and the first password', () => {
       expectError(await change(m, cookie, wrong, Q9), 422, 'current_password_wrong');
     }
     expect((await staffRow(w, seeded.account.id))?.password_must_change).toBe(false);
-    const locked = await w.step1(m, { ...seeded, password: current }, { ip: '203.0.113.24' });
+    // The delay is for the IP address of the changes (IPA) only.
+    const locked = await w.step1(m, { ...seeded, password: current }, { ip: IPA });
     expectError(locked.res, 429, 'too_many_requests');
+    const other = await w.step1(m, { ...seeded, password: current }, { ip: '203.0.113.24' });
+    expect(other.res.status).toBe(200);
   });
 
   it('TC-R1-07-84 (audit) each wrong current password writes staff.password_change_failed, and the lock staff.login_locked', async () => {
@@ -260,7 +263,7 @@ describe('the password change and the first password', () => {
     expect(locked).toHaveLength(1);
     expectActor(locked[0] ?? {}, seeded.account, IPA, last);
     expect(locked[0]).toMatchObject({ object_type: 'staff_account', object_id: seeded.account.id });
-    expect(locked[0]?.new_value).toStrictEqual({ emailMasked: 'pu***@prb.example.test' });
+    expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
     // The log lines: 5 failures (info) and 1 lock (warn), with the account ID.
     const lines = eventsOf(m, 'staff_password_change_failed');
     expect(lines).toHaveLength(5);

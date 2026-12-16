@@ -313,6 +313,38 @@ describe('the tries and the IP limit', () => {
     expect(staffAccountSubject('x')).toBe('account:x');
   });
 
+  it('TC-R1-46-44 (store) the second-factor store gives its state and clears it', async () => {
+    const store = tries('staff:try:2f:');
+    const subject = staffAccountSubject(randomUUID());
+    const other = staffAccountSubject(randomUUID());
+    at(0);
+    expect(await store.state(subject)).toEqual({ lockedSeconds: 0, failures: 0 });
+    for (let count = 0; count < 3; count += 1) {
+      await store.take(subject);
+      await store.fail(subject);
+    }
+    expect(await store.state(subject)).toEqual({ lockedSeconds: 0, failures: 3 });
+    for (let count = 0; count < 2; count += 1) {
+      await store.take(subject);
+      await store.fail(subject);
+    }
+    for (let count = 0; count < 2; count += 1) {
+      await store.take(other);
+      await store.fail(other);
+    }
+    at(100);
+    expect(await store.state(subject)).toEqual({ lockedSeconds: 800, failures: 5 });
+    at(899);
+    expect((await store.state(other)).failures).toBe(2);
+    at(900);
+    expect((await store.state(other)).failures).toBe(0);
+    at(100);
+    await store.clear(subject);
+    expect(await store.state(subject)).toEqual({ lockedSeconds: 0, failures: 0 });
+    expect(await store.lockedSeconds(subject)).toBe(0);
+    expect(await redis.keys('staff:try:2f:*')).toHaveLength(1);
+  });
+
   it('TC-R1-07-22 (store) 20 requests of 1 IP address pass, the 21st does not, another address passes, +600 s passes', async () => {
     const limit = createStaffIpLimit({ redis, hmacKey, limit: 20, windowSeconds: 600, now });
     for (let count = 0; count < 20; count += 1) {

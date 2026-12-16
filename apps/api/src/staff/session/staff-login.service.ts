@@ -3,9 +3,12 @@
 // account (design §5.1) and an expired first password (design §16) give the same error, after the
 // same hash work: a login with no account verifies the dummy hash. Step 2: a TOTP
 // code of the authenticator app (RFC 6238, the steps s-1 to s+1, each step 1 time) or a recovery
-// code. Only step 2 makes a session. The lock of the password and the lock of the second factor
-// count the tries of each account (and of an e-mail with no account) in Redis, and the IP limit
-// counts the login requests of 1 IP address. A login writes no PostgreSQL row, except the rehash of
+// code. Only step 2 makes a session. The login limit of the password (R1-46) counts the tries of
+// each account (and of an e-mail with no account) in Redis: a growing delay for the account and 1 IP
+// address, and a short lock of the account for all IP addresses. A refused step 1 verifies the dummy
+// hash, so its work is the same. Each new delay or lock writes 1 audit event staff.login_locked
+// with { scope, seconds }. The lock of the second factor counts the wrong codes of each account, and
+// the IP limit counts the login requests of 1 IP address. A login writes no PostgreSQL row, except the rehash of
 // an old password hash, the use of a recovery code and the audit events (design §14 point 1). Each
 // session has exactly 1 login event: staff.login for a TOTP code, or the event of the change in
 // the same transaction (staff.recovery_code_used, staff.totp_enrolled). With no data change also
@@ -41,6 +44,7 @@ import type { AuditAction } from '../../audit/request-audit.js';
 import { canLogIn } from '../access-rule.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
+import type { LimitTake, NewLock } from '../../common/login-limit/login-limit.store.js';
 import { staffAccountSubject, staffEmailSubject, type AttemptTake } from './attempts.store.js';
 import type { PendingRecord } from './pending.store.js';
 
@@ -175,7 +179,8 @@ export class StaffLoginService {
   private async checkPassword(
     input: { email: string; password: string } & StaffLoginContext,
   ): Promise<{ pendingToken: string; next: 'totp' | 'enrol' }> {
-    const { db, hasher, sessions, pending, passwordTries, secondFactorTries } = this.runtime;
+    const { db, hasher, sessions, pending, loginLimit, loginMetrics, secondFactorTries } =
+      this.runtime;
     // The NFC form. The route already refused more than 256 code points.
     const password = input.password.normalize('NFC');
     const fields = {
@@ -195,57 +200,120 @@ export class StaffLoginService {
     const account = fresh !== undefined && fresh.id === known?.id ? fresh : undefined;
     const subject =
       account === undefined ? staffEmailSubject(input.email) : staffAccountSubject(account.id);
-    // The try is taken before the hash: a locked login runs no hash.
-    enforce(await passwordTries.take(subject));
-    const verified =
-      account === undefined
-        ? await hasher.verify(hasher.dummyHash, password).then(() => false)
-        : await hasher.verify(account.passwordHash, password);
-    // A first password is a one-time password (design §16): after its end it is refused as a
-    // wrong password, after the same hash work.
-    const expired =
-      verified && account !== undefined && firstPasswordExpired(account, this.runtime.now());
-    // A vle_operator account never logs in to the admin group (design §5.1: the VLE requests are
-    // in the candidate group). It is refused as a wrong password, after the same hash work.
-    if (account === undefined || !verified || !canLogIn(account) || expired) {
-      const { locked } = await passwordTries.fail(subject);
-      const accountField = account === undefined ? {} : { accountId: account.id };
-      const reason = expired ? { reason: 'first_password_expired' } : {};
+    const accountField = account === undefined ? {} : { accountId: account.id };
+    // The try counts at the take, before the hash (planner decision P6).
+    const take = await loginLimit.take(subject, input.ip);
+    if (!take.allowed) {
+      // The same hash work as an allowed try: the dummy hash.
+      await hasher.verify(hasher.dummyHash, password);
       this.logger.info(
-        { event: 'staff_login_failed', ...accountField, ...fields, ...reason },
-        'staff login failed',
+        {
+          event: 'staff_login_refused',
+          emailMasked: fields.emailMasked,
+          ...accountField,
+          requestId: input.requestId,
+        },
+        'staff login refused',
       );
-      // 1 audit event on both paths, so the work of an e-mail with no account is the same. The
-      // value has only the masked e-mail, never the e-mail of a login with no account.
-      const failure = {
-        objectType: STAFF_OBJECT_TYPE,
-        objectId: account === undefined ? null : account.id,
-        newValue: { emailMasked: fields.emailMasked, ...reason },
-      };
-      const contextOf = (action: string): AuditContext =>
+      loginMetrics.refused();
+      throw new CodedHttpException(429, 'too_many_requests', {
+        retryAfterSeconds: take.retryAfterSeconds,
+      });
+    }
+    const failure = {
+      objectType: STAFF_OBJECT_TYPE,
+      objectId: account === undefined ? null : account.id,
+    };
+    const contextOf = (action: string, newValue: Record<string, unknown>): AuditContext =>
+      account === undefined
+        ? input.anonymousAuditOf({ action, ...failure, newValue })
+        : input.auditOf(account, { action, ...failure, newValue });
+    // The locks of the take are recorded 1 time.
+    const record = { done: false };
+    const recordLocks = async (): Promise<void> => {
+      record.done = true;
+      await this.recordLocks(take, {
+        emailMasked: fields.emailMasked,
+        accountField,
+        requestId: input.requestId,
+        contextOf: (lock) => contextOf('staff.login_locked', { ...lock }),
+      });
+    };
+    try {
+      const verified =
         account === undefined
-          ? input.anonymousAuditOf({ action, ...failure })
-          : input.auditOf(account, { action, ...failure });
-      await withAudit(db, contextOf('staff.login_failed'), () => Promise.resolve());
-      if (locked) {
-        this.logger.warn(
-          { event: 'staff_login_locked', ...accountField, ...fields },
-          'staff login locked',
+          ? await hasher.verify(hasher.dummyHash, password).then(() => false)
+          : await hasher.verify(account.passwordHash, password);
+      // A first password is a one-time password (design §16): after its end it is refused as a
+      // wrong password, after the same hash work.
+      const expired =
+        verified && account !== undefined && firstPasswordExpired(account, this.runtime.now());
+      // A vle_operator account never logs in to the admin group (design §5.1: the VLE requests are
+      // in the candidate group). It is refused as a wrong password, after the same hash work.
+      if (account === undefined || !verified || !canLogIn(account) || expired) {
+        const reason = expired ? { reason: 'first_password_expired' } : {};
+        this.logger.info(
+          { event: 'staff_login_failed', ...accountField, ...fields, ...reason },
+          'staff login failed',
         );
-        await withAudit(db, contextOf('staff.login_locked'), () => Promise.resolve());
+        // 1 audit event on both paths, so the work of an e-mail with no account is the same. The
+        // value has only the masked e-mail, never the e-mail of a login with no account.
+        await withAudit(
+          db,
+          contextOf('staff.login_failed', { emailMasked: fields.emailMasked, ...reason }),
+          () => Promise.resolve(),
+        );
+        loginMetrics.failure('password');
+        await recordLocks();
+        throw new UnauthorizedException();
       }
-      throw new UnauthorizedException();
+      await loginLimit.succeed(subject, input.ip);
+      // A locked second factor also refuses step 1, but only after the right password: a wrong
+      // password gives 401 as for each other account, so the answer does not show the lock.
+      const seconds = await secondFactorTries.lockedSeconds(subject);
+      if (seconds > 0) {
+        throw new CodedHttpException(429, 'too_many_requests', { retryAfterSeconds: seconds });
+      }
+      await this.rehash(account, password, input);
+      const { token } = await pending.create(account.id, generation);
+      return { pendingToken: token, next: account.totpEnabledAt === null ? 'enrol' : 'totp' };
+    } catch (error) {
+      // An error after the take: the new delays and locks of the take are still recorded (best
+      // effort, planner decision P6), and the first error goes on.
+      if (!record.done && !(error instanceof HttpException)) {
+        await recordLocks().catch(() => undefined);
+      }
+      throw error;
     }
-    await passwordTries.succeed(subject);
-    // A locked second factor also refuses step 1, but only after the right password: a wrong
-    // password gives 401 as for each other account, so the answer does not show the lock.
-    const seconds = await secondFactorTries.lockedSeconds(subject);
-    if (seconds > 0) {
-      throw new CodedHttpException(429, 'too_many_requests', { retryAfterSeconds: seconds });
+  }
+
+  // The new delays and locks of a take: for each, 1 log line staff_login_locked (no IP address),
+  // 1 audit event staff.login_locked with { scope, seconds } and 1 count of prb.login.locks.
+  async recordLocks(
+    take: LimitTake,
+    input: {
+      emailMasked?: string;
+      accountField: { accountId?: string };
+      requestId: string | null;
+      contextOf: (lock: NewLock) => AuditContext;
+    },
+  ): Promise<void> {
+    if (!take.allowed) return;
+    for (const lock of take.locks) {
+      this.logger.warn(
+        {
+          event: 'staff_login_locked',
+          ...(input.emailMasked === undefined ? {} : { emailMasked: input.emailMasked }),
+          ...input.accountField,
+          scope: lock.scope,
+          seconds: lock.seconds,
+          requestId: input.requestId,
+        },
+        'staff login locked',
+      );
+      await withAudit(this.runtime.db, input.contextOf(lock), () => Promise.resolve());
+      this.runtime.loginMetrics.lock(lock.scope);
     }
-    await this.rehash(account, password, input);
-    const { token } = await pending.create(account.id, generation);
-    return { pendingToken: token, next: account.totpEnabledAt === null ? 'enrol' : 'totp' };
   }
 
   private async checkSecondFactor(
@@ -315,6 +383,7 @@ export class StaffLoginService {
   ): Promise<never> {
     const { db, pending, secondFactorTries } = this.runtime;
     const { locked } = await secondFactorTries.fail(staffAccountSubject(account.id));
+    this.runtime.loginMetrics.failure('second_factor');
     const fields = { accountId: account.id, ip: input.ip, requestId: input.requestId };
     this.logger.info(
       { event: 'staff_second_factor_failed', ...fields },
