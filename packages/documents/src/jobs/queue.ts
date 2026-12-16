@@ -41,7 +41,10 @@ const JOB_ID_PREFIX: Readonly<Record<DocumentJobName, string>> = {
 
 /**
  * jobId `pdf-<driveCode>-<applicationId>` or `confirmation-<driveCode>-<applicationId>` (1 job of
- * each application in the queue), 5 attempts, exponential backoff from 5000 ms.
+ * each application in the queue), 5 attempts, exponential backoff from 5000 ms. A failed job is
+ * never removed (item gate run 3, G1): the sweep reads it and leaves a job of a permanent error
+ * failed. A removed job would be added again by the next run of the sweep. At most 2 failed jobs
+ * stay for each application.
  */
 export function documentJobOptions(
   job: DocumentJobName,
@@ -51,13 +54,13 @@ export function documentJobOptions(
   attempts: number;
   backoff: { type: 'exponential'; delay: number };
   removeOnComplete: { count: number };
-  removeOnFail: { count: number };
+  removeOnFail: false;
 } {
   return {
     jobId: `${JOB_ID_PREFIX[job]}-${data.driveCode}-${data.applicationId}`,
     attempts: 5,
     backoff: { type: 'exponential', delay: 5000 },
     removeOnComplete: { count: 1000 },
-    removeOnFail: { count: 5000 },
+    removeOnFail: false,
   };
 }

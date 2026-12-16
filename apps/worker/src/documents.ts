@@ -4,7 +4,11 @@
 // job adds its messages with the notifier of @prb/notify on the queue `notification`. Without the
 // file settings it starts nothing and writes 1 warn line.
 import { createChromiumRenderer } from '@prb/documents';
-import { documentJobOptions, type DocumentJobData } from '@prb/documents/jobs';
+import {
+  documentJobOptions,
+  PERMANENT_DOCUMENT_ERRORS,
+  type DocumentJobData,
+} from '@prb/documents/jobs';
 import type { FileStore } from '@prb/files';
 import {
   createNotifier,
@@ -20,6 +24,9 @@ import type { WorkerConfig } from './config.js';
 import { createDocumentsProcessor } from './processors/documents.processor.js';
 import { DOCUMENT_JOBS, DOCUMENTS_SWEEP_INTERVAL_MS, QUEUES } from './queues.js';
 import type { WorkerOptions } from './worker.js';
+
+/** The failed reasons (the codes) of a job that a retry cannot fix. */
+const PERMANENT: ReadonlySet<string> = new Set(PERMANENT_DOCUMENT_ERRORS);
 
 export interface Documents {
   workers: Worker[];
@@ -80,9 +87,12 @@ export function startDocuments(
   const documentsQueue = new Queue(QUEUES.documents, { connection, ...common });
   const sweepQueue = new Queue(QUEUES.documentsSweep, { connection, ...common });
   // The application still has no row (or fewer than 2 message rows). A failed job of its ID: retry
-  // it with all its attempts. A completed job of its ID ran before the application was ready (for
-  // example before the payment was complete): replace it. BullMQ does not add a job with an ID
-  // that it keeps, so a plain add would do nothing.
+  // it with all its attempts, unless it failed with a permanent error (its failedReason is the
+  // code; item gate run 3, G1): a retry cannot fix it, so it stays failed and nothing runs or logs
+  // again. A failed job is never removed (documentJobOptions), so the sweep keeps seeing it. A
+  // completed job of its ID ran before the application was ready (for example before the payment
+  // was complete): replace it. BullMQ does not add a job with an ID that it keeps, so a plain add
+  // would do nothing.
   const adder =
     (name: typeof DOCUMENT_JOBS.applicationPdf | typeof DOCUMENT_JOBS.confirmation) =>
     async (data: DocumentJobData): Promise<boolean> => {
@@ -93,6 +103,7 @@ export function startDocuments(
         return true;
       }
       if (await job.isFailed()) {
+        if (PERMANENT.has(job.failedReason)) return false;
         await job.retry('failed', { resetAttemptsMade: true, resetAttemptsStarted: true });
         return true;
       }

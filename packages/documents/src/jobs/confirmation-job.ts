@@ -11,7 +11,7 @@ import { errorFields, openAuditDatabases, withAudit } from '@prb/audit';
 import { readConfigVersion } from '@prb/drive-config/read';
 import { NotifyError, type EnqueueInput, type Notifier } from '@prb/notify';
 import type { Kysely } from 'kysely';
-import { DocumentJobError, isPermanentDocumentError } from './errors.js';
+import { DocumentJobError, documentJobErrorOf, isPermanentDocumentError } from './errors.js';
 import type { DocumentsLogger } from './pdf-job.js';
 import { parseDocumentJobData, type DocumentJobData } from './queue.js';
 import { countMessages, insertMessages, languageOf, readDocumentApplication } from './rows.js';
@@ -150,7 +150,7 @@ export async function runConfirmation(
       await databases.close().catch(() => undefined);
     }
   } catch (raw) {
-    const error = raw instanceof DocumentJobError ? raw : new DocumentJobError('internal_error');
+    const error = documentJobErrorOf(raw);
     // A NotifyError: the line has its code (a fixed code, never a value).
     const code = raw instanceof NotifyError ? raw.code : error.code;
     const line = { ...fields, errorCode: code, errorName: errorFields(raw).errorName };

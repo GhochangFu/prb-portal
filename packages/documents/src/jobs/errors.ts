@@ -1,5 +1,6 @@
 // The errors of the document jobs (R1-17). The message of an error is its code: it never holds a
 // value, a key or a part of the HTML.
+import { TemplateError } from '../template/render.js';
 
 export type DocumentJobErrorCode =
   | 'bad_job_data'
@@ -17,6 +18,10 @@ export type DocumentJobErrorCode =
   | 'renderer_unavailable'
   | 'notify_disabled'
   | 'account_not_found'
+  // The template of the drive does not render (TemplateError): each attempt fails the same way.
+  | 'template_invalid'
+  // The view of the application is not a submitted view (documentModelOf): it repeats too.
+  | 'view_not_submitted'
   // Each other error (for example of the database): a fixed code, never its message.
   | 'internal_error';
 
@@ -39,6 +44,8 @@ export const PERMANENT_DOCUMENT_ERRORS = [
   'print_copy_missing',
   'checksum_mismatch',
   'account_not_found',
+  'template_invalid',
+  'view_not_submitted',
 ] as const satisfies readonly DocumentJobErrorCode[];
 
 /** True for a DocumentJobError whose code is in PERMANENT_DOCUMENT_ERRORS. */
@@ -47,4 +54,17 @@ export function isPermanentDocumentError(error: unknown): error is DocumentJobEr
     error instanceof DocumentJobError &&
     (PERMANENT_DOCUMENT_ERRORS as readonly DocumentJobErrorCode[]).includes(error.code)
   );
+}
+
+/**
+ * The DocumentJobError of an error of a job: itself, `template_invalid` for a TemplateError,
+ * `view_not_submitted` for Error('view_not_submitted') of documentModelOf, else `internal_error`.
+ */
+export function documentJobErrorOf(error: unknown): DocumentJobError {
+  if (error instanceof DocumentJobError) return error;
+  if (error instanceof TemplateError) return new DocumentJobError('template_invalid');
+  if (error instanceof Error && error.message === 'view_not_submitted') {
+    return new DocumentJobError('view_not_submitted');
+  }
+  return new DocumentJobError('internal_error');
 }

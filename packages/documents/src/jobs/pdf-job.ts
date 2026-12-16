@@ -27,7 +27,7 @@ import { findTemplate, LIBRARY } from '../library/index.js';
 import { documentModelOf, sourceDigestOf } from '../model.js';
 import { PdfRenderError, type PdfRenderer } from '../renderer.js';
 import type { DocumentTemplate } from '../template/types.js';
-import { DocumentJobError, isPermanentDocumentError } from './errors.js';
+import { DocumentJobError, documentJobErrorOf, isPermanentDocumentError } from './errors.js';
 import { parseDocumentJobData, type DocumentJobData } from './queue.js';
 import {
   findDocument,
@@ -204,7 +204,7 @@ export async function runApplicationPdf(
       await databases.close().catch(() => undefined);
     }
   } catch (raw) {
-    const error = raw instanceof DocumentJobError ? raw : new DocumentJobError('internal_error');
+    const error = documentJobErrorOf(raw);
     // The name of the error, never its message (errorFields of @prb/audit).
     const code = error.code;
     const line = { ...fields, errorCode: code, errorName: errorFields(raw).errorName };
