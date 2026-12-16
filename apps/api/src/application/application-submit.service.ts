@@ -57,6 +57,7 @@ import {
 import { withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
+import { NO_HOLD_CHANGE, holdCheckOfAccount, type HoldRuleResult } from '@prb/holds';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
@@ -100,6 +101,7 @@ interface Submitted {
   draftVersion: number;
   configVersion: number;
   audit: Record<string, unknown>;
+  hold: HoldRuleResult;
 }
 
 @Injectable()
@@ -159,6 +161,18 @@ export class ApplicationSubmitService {
           return await this.drafts.submittedView(req, current, db, account, error.draftVersion);
         }
         log('application_submitted', { configVersion: done.configVersion });
+        for (const held of done.hold.held) {
+          this.logger.info(
+            {
+              event: 'application_held',
+              driveCode,
+              holdId: held.holdId,
+              trigger: held.trigger,
+              requestId: requestIdOf(req),
+            },
+            'application held',
+          );
+        }
         return await this.drafts.submittedView(req, current, db, account, done.draftVersion);
       } catch (error) {
         if (error instanceof CodedHttpException) {
@@ -277,7 +291,19 @@ export class ApplicationSubmitService {
       now,
     });
     if (!marked) throw new Error('the draft is not locked');
+    // R1-68: the first complete application of the linked accounts stays valid (design §7).
+    const hold =
+      paymentState === 'not_required'
+        ? await holdCheckOfAccount(trx, {
+            central: this.runtime.db,
+            accountId,
+            trigger: 'submit',
+            now,
+            requestId: requestIdOf(req),
+          })
+        : NO_HOLD_CHANGE;
     return {
+      hold,
       applicationId,
       draftVersion: row.version,
       configVersion: drive.version,

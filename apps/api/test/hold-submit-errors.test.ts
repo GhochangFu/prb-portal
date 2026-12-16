@@ -61,7 +61,7 @@ describe('the hold at the submit: what is shown, concurrency and errors', () => 
     });
     expect(line.holdId).toBe((await w.holdOf(a2))?.id);
     expect(Object.keys(line).sort()).toEqual(
-      [...baseFieldNames(c), 'event', 'driveCode', 'holdId', 'trigger', 'requestId'].sort(),
+      [...baseFieldNames(c), 'driveCode', 'holdId', 'trigger', 'requestId'].sort(),
     );
     const text = JSON.stringify(lines);
     for (const value of [

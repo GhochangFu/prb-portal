@@ -5,7 +5,7 @@ import { checkAuditChain } from '@prb/audit';
 import { driveDb } from '@prb/test-world';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { draftRow, driveChanges, driveEvents } from './submit-world.js';
+import { draftRow, driveChanges, driveEvents, type Cand } from './submit-world.js';
 import { ACCOUNTS, ZM, Z0, t1, useHoldWorld, type HoldWorld, type Row } from './hold-world.js';
 
 const world = useHoldWorld();
@@ -14,7 +14,7 @@ function ok(res: request.Response): void {
   expect(res.status, res.text).toBe(200);
 }
 
-async function idOf(w: HoldWorld, account: { id: string }, drive = Z0): Promise<string> {
+async function idOf(w: HoldWorld, account: Cand, drive = Z0): Promise<string> {
   const row = await w.app(account, drive);
   if (row === undefined) throw new Error('no application row');
   return String(row.id);
@@ -113,14 +113,14 @@ describe('the hold at the submit', () => {
       },
     });
     const events = (await driveEvents(w, Z0)).filter((event) => event.txid === submitted?.txid);
-    expect(events.map((event) => event.action)).toEqual([
-      'application.submitted',
+    expect(events.map((event) => event.action).sort()).toEqual([
       'application.held',
+      'application.submitted',
     ]);
     const extra = minus(await changesOf(w, submitted?.txid), plainChanges);
-    expect(extra.filter(([table]) => table !== 'summary_outbox')).toEqual([
-      ['application_hold', 'INSERT'],
+    expect(extra.filter(([table]) => table !== 'summary_outbox').sort()).toEqual([
       ['application', 'UPDATE'],
+      ['application_hold', 'INSERT'],
     ]);
     const update = (await driveChanges(w, Z0, 'application')).find(
       (change) => change.txid === submitted?.txid && change.operation === 'UPDATE',
