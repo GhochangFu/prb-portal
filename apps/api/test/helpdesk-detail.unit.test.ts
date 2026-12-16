@@ -5,10 +5,12 @@
 import { readFile, readdir } from 'node:fs/promises';
 import type { ProfileView } from '@prb/profile';
 import type { Logger } from 'pino';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { withAudit } from '@prb/audit';
+import { readCandidateApplications, readDashboardDrives } from '@prb/summary';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditAction } from '../src/audit/request-audit.js';
 import type { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
-import type { FileRow } from '../src/application/file.store.js';
+import { readCheckedFiles, type FileRow } from '../src/application/file.store.js';
 import {
   CANDIDATE_ID_PATTERN,
   HELPDESK_DRIVE_TIMEOUT_MS,
@@ -22,12 +24,29 @@ import type { StaffRuntime } from '../src/staff/staff.runtime.js';
 const H1_ID = '7d0c4a52-2f1e-4a8b-9c3d-5e6f7a8b9c0d';
 const REGISTERED_AT = new Date('2026-12-08T10:00:00.000Z');
 
+// The state of the transaction double: open while fn runs; commits counts the ends of fn.
+const audit = vi.hoisted(() => ({ open: false, commits: 0 }));
+
 // The transaction double of withAudit: fn runs with an empty object, no database.
 vi.mock('@prb/audit', async (original) => ({
   ...(await original<typeof import('@prb/audit')>()),
-  withAudit: vi.fn((_db: unknown, _context: unknown, fn: (trx: unknown) => Promise<unknown>) =>
-    fn({}),
+  withAudit: vi.fn(
+    async (_db: unknown, _context: unknown, fn: (trx: unknown) => Promise<unknown>) => {
+      audit.open = true;
+      try {
+        return await fn({});
+      } finally {
+        audit.open = false;
+        audit.commits += 1;
+      }
+    },
   ),
+}));
+vi.mock('../src/application/file.store.js', () => ({
+  readCheckedFiles: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock('../src/application/drive-reader.js', () => ({
+  readCurrentDrive: vi.fn(() => Promise.resolve({ ok: false })),
 }));
 vi.mock('@prb/summary', async (original) => ({
   ...(await original<typeof import('@prb/summary')>()),
@@ -79,12 +98,16 @@ function viewOfH1(): ProfileView {
   } as unknown as ProfileView;
 }
 
-function serviceWith(view: ProfileView): HelpdeskService {
+function serviceWith(
+  view: ProfileView,
+  get: (driveCode: string) => Promise<unknown> = () => Promise.resolve({}),
+): { service: HelpdeskService; warn: ReturnType<typeof vi.fn> } {
   const runtime = { db: {} } as unknown as StaffRuntime;
-  const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn() } as unknown as Logger;
+  const warn = vi.fn();
+  const logger = { error: vi.fn(), warn, info: vi.fn() } as unknown as Logger;
   const profiles = { read: vi.fn(() => Promise.resolve(view)) } as unknown as HelpdeskProfileReader;
-  const drives = { get: vi.fn() } as unknown as DriveConnectionsHolder;
-  return new HelpdeskService(runtime, logger, profiles, drives);
+  const drives = { get: vi.fn(get) } as unknown as DriveConnectionsHolder;
+  return { service: new HelpdeskService(runtime, logger, profiles, drives), warn };
 }
 
 function callOfSA1(): HelpdeskCall {
@@ -129,7 +152,7 @@ describe('the profile of the helpdesk detail', () => {
 
   it('TC-R1-25-10 the service passes the profile view through with no change', async () => {
     const view = viewOfH1();
-    const detail = await serviceWith(view).candidate(callOfSA1(), H1_ID);
+    const detail = await serviceWith(view).service.candidate(callOfSA1(), H1_ID);
     expect(detail.profile).toStrictEqual(viewOfH1());
     expect(Object.keys(detail.profile)).toEqual(Object.keys(viewOfH1()));
     expect((detail.profile.personal as Record<string, unknown>).maritalStatus).toBe('unmarried');
@@ -157,6 +180,83 @@ describe('the profile of the helpdesk detail', () => {
         expect(text.includes(key), `${name}: ${key}`).toBe(false);
       }
     }
+  });
+});
+
+describe('the drive reads of the helpdesk detail', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    audit.open = false;
+    audit.commits = 0;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('TC-R1-25-41 (unit) a hanging or failing drive does not hold the central transaction and gives files null', async () => {
+    vi.useFakeTimers();
+    const changedAt = new Date('2026-12-16T09:00:00.000Z');
+    const row = (driveCode: string) => ({
+      driveCode,
+      applicationNo: null,
+      applicationState: 'draft',
+      paymentState: null,
+      changedAt,
+    });
+    vi.mocked(readCandidateApplications).mockResolvedValueOnce([
+      row('kpsi26'),
+      row('wbpc26'),
+      row('zz01'),
+    ]);
+    vi.mocked(readDashboardDrives).mockResolvedValueOnce([
+      { driveCode: 'kpsi26', calculatedAt: null },
+      { driveCode: 'wbpc26', calculatedAt: null },
+      { driveCode: 'zz01', calculatedAt: null },
+    ]);
+    vi.mocked(readCheckedFiles).mockResolvedValue([
+      fileRow('photo', 'image/jpeg', 38211, '2026-12-15T05:00:00.000Z'),
+    ]);
+    const openAtGet: boolean[] = [];
+    const { service, warn } = serviceWith(viewOfH1(), (driveCode) => {
+      openAtGet.push(audit.open);
+      if (driveCode === 'wbpc26') return new Promise(() => undefined); // hangs
+      if (driveCode === 'zz01') return Promise.reject(new Error('any error'));
+      return Promise.resolve({});
+    });
+    const pending = service.candidate(callOfSA1(), H1_ID);
+    await vi.advanceTimersByTimeAsync(HELPDESK_DRIVE_TIMEOUT_MS);
+    const detail = await pending;
+    // The drives are read after the commit of the audit event (1 transaction, ended).
+    expect(audit.commits).toBe(1);
+    expect(openAtGet).toEqual([false, false, false]);
+    expect(detail.applications.map((item) => [item.driveCode, item.files?.length ?? null])).toEqual(
+      [
+        ['kpsi26', 1],
+        ['wbpc26', null],
+        ['zz01', null],
+      ],
+    );
+    expect(warn.mock.calls.map(([fields]) => fields as Record<string, unknown>)).toEqual(
+      [
+        {
+          event: 'helpdesk_drive_unavailable',
+          driveCode: 'wbpc26',
+          requestId: callOfSA1().requestId,
+          errorName: 'DriveTimeoutError',
+        },
+        {
+          event: 'helpdesk_drive_unavailable',
+          driveCode: 'zz01',
+          requestId: callOfSA1().requestId,
+          errorName: 'Error',
+        },
+      ].sort((a, b) => (a.driveCode < b.driveCode ? -1 : 1)),
+    );
+    // The audit value: the drive codes of the answer.
+    const options = vi.mocked(withAudit).mock.calls[0]?.[3] as
+      { newValue?: (detail: unknown) => unknown } | undefined;
+    expect(options?.newValue?.(detail)).toStrictEqual({ drives: ['kpsi26', 'wbpc26', 'zz01'] });
   });
 });
 
