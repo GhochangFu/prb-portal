@@ -338,6 +338,8 @@ describe('the version trigger and the outbox trigger', () => {
         ['audit_delete_guard', 'O'],
         ['audit_row', 'O'],
         ['audit_truncate', 'O'],
+        // R1-17 item gate R2: the todo list of the documents sweep (enabled always).
+        ['document_todo', 'A'],
         ['summary_outbox', 'O'],
         ['summary_outbox_delete', 'O'],
         ['summary_version', 'O'],
@@ -924,6 +926,7 @@ describe('the version trigger and the outbox trigger', () => {
         'audit_delete_guard',
         'audit_row',
         'audit_truncate',
+        'document_todo',
         'summary_outbox',
         'summary_outbox_delete',
         'summary_version',
@@ -946,6 +949,22 @@ describe('the version trigger and the outbox trigger', () => {
         'audit_row',
         'audit_truncate',
       ]);
+      // R1-17: the tables application_document and application_message have the audit triggers
+      // and the trigger document_todo, which deletes a todo row (item gate R2); the table
+      // document_todo has only the audit triggers. No trigger keeps a counter.
+      for (const table of ['application_document', 'application_message']) {
+        expect(namesOn(triggers, table), `${code} ${table}`).toEqual([
+          'audit_delete_guard',
+          'audit_row',
+          'audit_truncate',
+          'document_todo',
+        ]);
+      }
+      expect(namesOn(triggers, 'document_todo'), code).toEqual([
+        'audit_delete_guard',
+        'audit_row',
+        'audit_truncate',
+      ]);
       expect(namesOn(triggers, 'summary_outbox'), code).toEqual([
         'audit_delete_guard',
         'audit_row',
@@ -962,11 +981,14 @@ describe('the version trigger and the outbox trigger', () => {
         code,
       ).toEqual([
         'application',
+        'application_document',
         'application_draft',
         'application_file',
+        'application_message',
         'audit_change',
         'audit_copy',
         'audit_event',
+        'document_todo',
         'drive_column',
         'schema_migration',
         'summary_outbox',

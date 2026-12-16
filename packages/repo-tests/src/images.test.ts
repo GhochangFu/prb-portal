@@ -41,3 +41,12 @@ describe.each(apps.filter((app) => app === 'portal' || app === 'console'))(
     });
   },
 );
+
+// R1-17 (lead decision L1): the worker image has Chromium for the application PDF, and the
+// setting PDF_CHROMIUM_PATH names it. The check runs as the user of the image.
+describe.each(apps.filter((app) => app === 'worker'))('worker image %s', (app) => {
+  it('TC-R1-17-61 (image) runs Chromium as the user of the image', () => {
+    expect(run(app, '/usr/bin/chromium --version >/dev/null 2>&1; echo $?').trim()).toBe('0');
+    expect(run(app, 'echo "$PDF_CHROMIUM_PATH"').trim()).toBe('/usr/bin/chromium');
+  });
+});

@@ -13,7 +13,8 @@ const T1 = '2024-03-10T06:30:00.000Z';
 const LAST = '2024-04-05T18:29:59.999Z';
 const AFTER = '2024-04-05T18:30:00.000Z';
 const CODE = 'wbp_cons_2024';
-const CONF = `/drives/${CODE}/apply?section=submitted`;
+// The PDF route of the drive (R1-17, item gate run 3 G2): the href of the action download.
+const PDF = `/candidate/v1/drives/${CODE}/application/pdf`;
 
 async function factsOf(code: string): Promise<DriveFacts> {
   const text = await readFile(join(DEFAULT_DRIVES_ROOT, code, 'v1.json'), 'utf8');
@@ -68,7 +69,7 @@ describe('applicationItemOf', () => {
       state: 'submitted',
       paymentState: 'not_required',
       changedAt: '2024-03-10T06:30:00.000Z',
-      nextAction: { kind: 'download', href: CONF },
+      nextAction: { kind: 'download', href: PDF },
     });
     // A draft has no application number.
     expect(applicationItemOf(DRAFT, facts, now).applicationNo).toBeNull();
@@ -78,7 +79,7 @@ describe('applicationItemOf', () => {
     expect(none.nextAction).toStrictEqual({ kind: 'none' });
     expect(applicationItemOf(SUBMITTED, undefined, now).nextAction).toStrictEqual({
       kind: 'download',
-      href: CONF,
+      href: PDF,
     });
     // An unknown state keeps its application number.
     const held = applicationItemOf({ ...SUBMITTED, applicationState: 'held' }, facts, now);

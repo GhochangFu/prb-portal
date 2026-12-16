@@ -1,5 +1,6 @@
-// The SQL of the print jobs for application_file (R1-15, planner decision P10): fixed `sql`
-// templates, each value a parameter. Only the 2 files of P10 have SQL for this table.
+// The SQL of the jobs for application_file (R1-15 planner decision P10; R1-17: the read of the
+// images of the application PDF): fixed `sql` templates, each value a parameter. Only the 2 files
+// of P10 have SQL for this table.
 import { sql, type Kysely, type Transaction } from 'kysely';
 
 /** The columns of a row that the print job needs. */
@@ -73,4 +74,48 @@ export async function readPrintTodo(db: Kysely<unknown>, limit: number): Promise
     where state = 'checked' and print_state = 'none' and slot in ('photo', 'signature')
     order by id limit ${limit}`.execute(db);
   return result.rows.map((row) => row.id);
+}
+
+/** A checked photo or signature row, for the application PDF of R1-17. */
+export interface ApplicationImageRow {
+  slot: 'photo' | 'signature';
+  objectKey: string;
+  sizeBytes: number;
+  sha256: string;
+  printState: 'none' | 'made' | 'skipped' | 'failed';
+  printKey: string | null;
+  printSizeBytes: number | null;
+  printSha256: string | null;
+}
+
+interface ApplicationImageResult {
+  slot: ApplicationImageRow['slot'];
+  object_key: string;
+  size_bytes: number;
+  sha256: string;
+  print_state: ApplicationImageRow['printState'];
+  print_key: string | null;
+  print_size_bytes: number | null;
+  print_sha256: string | null;
+}
+
+/** The checked photo and signature rows of a candidate (0 to 2 rows, photo first). */
+export async function readApplicationImages(
+  db: Kysely<unknown>,
+  candidateId: string,
+): Promise<ApplicationImageRow[]> {
+  const result = await sql<ApplicationImageResult>`select slot, object_key, size_bytes, sha256,
+      print_state, print_key, print_size_bytes, print_sha256
+    from application_file where candidate_id = ${candidateId} and state = 'checked'
+      and slot in ('photo', 'signature') order by slot`.execute(db);
+  return result.rows.map((row) => ({
+    slot: row.slot,
+    objectKey: row.object_key,
+    sizeBytes: row.size_bytes,
+    sha256: row.sha256,
+    printState: row.print_state,
+    printKey: row.print_key,
+    printSizeBytes: row.print_size_bytes,
+    printSha256: row.print_sha256,
+  }));
 }

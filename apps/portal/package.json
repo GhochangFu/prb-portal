@@ -33,6 +33,7 @@
     "@prb/audit": "workspace:*",
     "@prb/bot-check": "workspace:*",
     "@prb/db": "workspace:*",
+    "@prb/documents": "workspace:*",
     "@prb/drive-config": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/test-world": "workspace:*",
@@ -47,6 +48,7 @@
     "jsdom": "31.0.1",
     "kysely": "^0.29.9",
     "otp": "workspace:*",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",
     "testcontainers": "^12.2.2"
   }

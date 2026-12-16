@@ -15,6 +15,8 @@ export const QUEUES = {
   duplicateCheck: 'duplicate-check',
   filePrint: 'file-print',
   filePrintSweep: 'file-print-sweep',
+  documents: 'documents',
+  documentsSweep: 'documents-sweep',
 } as const;
 
 // The audit jobs: audit-link on the queue `audit-link`, the other 2 on the queue `audit`. Each
@@ -43,3 +45,13 @@ export const DUPLICATE_CHECK_INTERVAL_MS = 5000;
 // also the ID of its job scheduler. The sweep adds the jobs that the API could not add.
 export const FILE_JOBS = { printCopy: 'print-copy', sweep: 'file-print-sweep' } as const;
 export const FILE_PRINT_SWEEP_INTERVAL_MS = 60_000;
+
+// The document jobs (R1-17 lead decision L6): application-pdf and confirmation on the queue
+// `documents`, and the sweep on the queue `documents-sweep`. The name of the sweep is also the ID
+// of its job scheduler. The sweep is the only trigger of the 2 document jobs.
+export const DOCUMENT_JOBS = {
+  applicationPdf: 'application-pdf',
+  confirmation: 'confirmation',
+  sweep: 'documents-sweep',
+} as const;
+export const DOCUMENTS_SWEEP_INTERVAL_MS = 60_000;

@@ -23,6 +23,7 @@
   "dependencies": {
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
+    "@prb/documents": "workspace:*",
     "@prb/duplicates": "workspace:*",
     "@prb/files": "workspace:*",
     "@prb/http": "workspace:*",

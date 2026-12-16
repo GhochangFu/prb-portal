@@ -109,6 +109,7 @@ describe('loadWorkerConfig', () => {
         smtpRequireTls: false,
       },
       files: null,
+      documents: { chromiumPath: undefined, renderTimeoutMs: 30000 },
       telemetry: loadTelemetryConfig(env()),
     });
     for (const days of [1, 3650, 36500]) {
