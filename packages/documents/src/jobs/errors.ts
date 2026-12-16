@@ -7,7 +7,7 @@ export type DocumentJobErrorCode =
   | 'config_unreadable'
   | 'snapshot_unreadable'
   | 'template_not_found'
-  | 'image_missing'
+  | 'print_copy_missing'
   | 'print_copy_not_ready'
   | 'file_missing'
   | 'checksum_mismatch'
@@ -36,7 +36,7 @@ export const PERMANENT_DOCUMENT_ERRORS = [
   'bad_job_data',
   'snapshot_unreadable',
   'template_not_found',
-  'image_missing',
+  'print_copy_missing',
   'checksum_mismatch',
   'account_not_found',
 ] as const satisfies readonly DocumentJobErrorCode[];

@@ -588,8 +588,8 @@ describe('runApplicationPdf', () => {
     const { applicationId, candidateId } = await w.seed({ printState: 'none' });
     const { deps, renderer, store } = setup(w);
     await errorOf(runApplicationPdf(deps, job(applicationId), run()));
-    await w.setPrintState(candidateId, 'photo', 'failed');
-    await w.setPrintState(candidateId, 'signature', 'failed');
+    await w.setPrintState(candidateId, 'photo', 'made');
+    await w.setPrintState(candidateId, 'signature', 'made');
     store.failPut = 1;
     await errorOf(runApplicationPdf(deps, job(applicationId), run()));
     renderer.failNext(1, new Error('boom'));

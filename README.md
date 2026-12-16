@@ -2200,9 +2200,10 @@ candidate with no e-mail address gets a row `skipped` for the e-mail.
 - Each PDF is the object `documents/<drive code>/<26 random base32 characters>`. A new PDF is made
   only when the data of the application, the images or the template changed (`source_digest`); the
   download gives the row with the highest `id`.
-- The worker role needs `PutObject` on `documents/*` and `GetObject` on `files/*` and `print/*`
-  (the print copies of the photo and the signature; when a print copy failed, the checked
-  original).
+- The worker role needs `PutObject` on `documents/*` and `GetObject` on `print/*` (the print
+  copies of the photo and the signature). The PDF uses only print copies (design §12.1, §12.3):
+  when a print copy failed or was skipped, the job stops with the permanent error
+  `print_copy_missing` and makes no PDF.
 - The API role (candidate group) signs `GetObject` links for `documents/*`.
 
 ### The download route

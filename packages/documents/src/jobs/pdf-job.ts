@@ -138,19 +138,24 @@ function viewOf(
   });
 }
 
-/** The key, the size and the checksum of the image that the PDF uses (lead decision L6, P8). */
+/**
+ * The key, the size and the checksum of the print copy that the PDF uses (design §12.1, §12.3;
+ * lead decision on DC5): 'waiting' while the print job has not run, 'missing' when the print job
+ * failed or skipped the file. Only print copies: Chromium so decodes only images that the print
+ * job re-encoded, never the bytes that the candidate uploaded (gate finding F3).
+ */
 function imageSource(
   row: ApplicationImageRow,
-): { key: string; sizeBytes: number; sha256: string } | undefined {
+): { key: string; sizeBytes: number; sha256: string } | 'waiting' | 'missing' {
   if (row.printState === 'made') {
     if (row.printKey === null || row.printSizeBytes === null || row.printSha256 === null) {
-      return undefined;
+      return 'waiting';
     }
     return { key: row.printKey, sizeBytes: row.printSizeBytes, sha256: row.printSha256 };
   }
-  if (row.printState === 'none') return undefined;
-  // `failed` and `skipped`: the checked original.
-  return { key: row.objectKey, sizeBytes: row.sizeBytes, sha256: row.sha256 };
+  if (row.printState === 'none') return 'waiting';
+  // `failed` and `skipped`: no print copy is ever made.
+  return 'missing';
 }
 
 function sha256Base64(bytes: Uint8Array): string {
@@ -258,11 +263,14 @@ async function runOnDrive(
   const photoRow = rows.find((item) => item.slot === 'photo');
   const signatureRow = rows.find((item) => item.slot === 'signature');
   if (photoRow === undefined || signatureRow === undefined) {
-    throw new DocumentJobError('image_missing');
+    throw new DocumentJobError('print_copy_missing');
   }
   const photo = imageSource(photoRow);
   const signature = imageSource(signatureRow);
-  if (photo === undefined || signature === undefined) {
+  if (photo === 'missing' || signature === 'missing') {
+    throw new DocumentJobError('print_copy_missing');
+  }
+  if (photo === 'waiting' || signature === 'waiting') {
     deps.logger.info(
       { ...fields, event: 'application_pdf_waiting', errorCode: 'print_copy_not_ready' },
       'application pdf waiting',
