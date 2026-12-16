@@ -1,5 +1,7 @@
 // The management of the staff accounts (R1-07, design 10 and 14, permission staff.manage): the
-// list, 1 account, create, disable and enable, the role, the grants and the 2FA reset. R1-07 has no
+// list, 1 account (with its login lock, R1-46), create, disable and enable, the role, the grants,
+// the 2FA reset and the login unlock (R1-46). The login unlock and the 2FA reset clear the login
+// lock in Redis after 1 audit event staff.login_unlock: a failed audit write keeps the lock. R1-07 has no
 // password reset (design §16 asks for an OTP; plan Q3). Each change is 1 withAudit transaction
 // with the actor context of the super admin and a reason. Each check that reads a row for a
 // decision is inside that transaction, and a refusal is an error that rolls back: a refused request
@@ -421,7 +423,67 @@ export class StaffAdminService {
       );
       // The next enrolment starts with no stored TOTP step of the old secret.
       await this.runtime.totpSteps.clear(id);
+      // A new 2FA also clears the login lock (R1-46), with 1 audit event when a lock or a count
+      // was there.
+      const before = await this.loginLockOf(id);
+      if (before.failures > 0 || before.lockedSeconds > 0) {
+        await this.clearLoginLock(call, id, before, { by: 'totp_reset' }, why);
+      }
     });
+  }
+
+  // 409 self_change_refused, 422 reason_required, 404, 409 no_change (no count and no lock, or
+  // another unlock of the account runs now). 1 audit event staff.login_unlock, then the account
+  // counter, each delay of 1 IP address (the epoch) and the second-factor lock are cleared.
+  loginUnlock(call: AdminCall, id: string, reason?: string): Promise<void> {
+    return this.guarded(call, async () => {
+      notSelf(call, id);
+      const why = reasonOf(reason);
+      if ((await findStaffById(this.runtime.db, id)) === undefined) throw staffNotFound();
+      const claim = await this.runtime.loginLimit.claimUnlock(staffAccountSubject(id));
+      if (claim === undefined) throw noChange();
+      try {
+        const before = await this.loginLockOf(id);
+        if (before.failures === 0 && before.lockedSeconds === 0) throw noChange();
+        await this.clearLoginLock(call, id, before, { by: 'unlock' }, why);
+      } finally {
+        await claim.release().catch(() => undefined);
+      }
+    });
+  }
+
+  // The audit event staff.login_unlock first (planner decision P7: an error keeps the lock), then
+  // the clear in Redis and 1 log line (no reason text).
+  private async clearLoginLock(
+    call: AdminCall,
+    id: string,
+    before: LoginLockView,
+    newValue: { by: 'unlock' | 'totp_reset' },
+    reason: string,
+  ): Promise<void> {
+    const { db, loginLimit, secondFactorTries } = this.runtime;
+    const context = call.auditOf({
+      action: 'staff.login_unlock',
+      objectType: STAFF_OBJECT_TYPE,
+      objectId: id,
+      oldValue: { ...before },
+      newValue,
+      reason,
+      reasonRequired: true,
+    });
+    await withAudit(db, context, () => Promise.resolve());
+    const subject = staffAccountSubject(id);
+    await loginLimit.unlockAll(subject);
+    await secondFactorTries.clear(subject);
+    this.logger.info(
+      {
+        event: 'staff_login_unlock',
+        accountId: call.actor.id,
+        targetId: id,
+        requestId: call.requestId,
+      },
+      'staff login unlock',
+    );
   }
 
   private async changeRoleOnce(

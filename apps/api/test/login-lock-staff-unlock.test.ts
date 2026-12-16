@@ -9,7 +9,6 @@ import {
   IPA,
   IPB,
   Q2,
-  Q4,
   SECOND_FACTOR,
   STAFF,
   eventsOf,

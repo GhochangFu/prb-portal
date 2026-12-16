@@ -1,5 +1,5 @@
-// The management routes of the staff accounts (R1-07): only with the permission staff.manage
-// (super_admin). The target ID comes only from the path (not a UUID: 400). The actor is the
+// The management routes of the staff accounts (R1-07, and the login unlock of R1-46): only with the
+// permission staff.manage (super_admin). The target ID comes only from the path (not a UUID: 400). The actor is the
 // account that StaffGuard read for this request, and the audit context comes from auditContextOf.
 // StaffGuard already checked req.ip, the Origin of the console and the Content-Type.
 import {
@@ -130,5 +130,17 @@ export class StaffAdminController {
     @Req() req: Request,
   ): Promise<void> {
     return this.admin.resetTotp(callOf(req), id, body.reason);
+  }
+
+  // The login unlock (R1-46): 204, or 409 no_change when no count and no lock is there.
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/login-unlock')
+  @HttpCode(204)
+  loginUnlock(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.admin.loginUnlock(callOf(req), id, body.reason);
   }
 }
