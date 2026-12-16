@@ -20,7 +20,12 @@ export type NextAction =
   | { kind: 'pay'; inactive: true }
   | { kind: 'none' };
 
-const COMPLETE_PAYMENT: readonly string[] = ['not_required', 'paid'];
+// TODO(R1-69, PR #90): remove this adapter after #90 merges and import isApplicationComplete from
+// '@prb/application/form' (same name and signature). Lead note of 2026-12-16: R1-23 must not keep
+// its own rule for "complete".
+function isApplicationComplete(state: string | null, paymentState: string | null): boolean {
+  return state === 'submitted' && (paymentState === 'not_required' || paymentState === 'paid');
+}
 
 /** The kind of an application from the summary values: the 1 rule of the state text and of the
  * next action. Exact match only; each other pair is 'other'. */
@@ -32,7 +37,7 @@ export function applicationKindOf(
 ): ApplicationKind {
   if (state === 'draft') return 'draft';
   if (state !== 'submitted' || paymentState === null) return 'other';
-  if (COMPLETE_PAYMENT.includes(paymentState)) return 'complete';
+  if (isApplicationComplete(state, paymentState)) return 'complete';
   return paymentState === 'pending' ? 'feeDue' : 'other';
 }
 
