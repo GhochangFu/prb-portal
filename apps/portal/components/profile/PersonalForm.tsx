@@ -67,8 +67,7 @@ export function PersonalForm({ lang, version, personal }: PersonalFormProps): Re
             label: t(lang, 'profile.field.name'),
             value: (
               <>
-                {personal.name}
-                <span className="rb-dd-sub">{t(lang, 'profile.hint.name')}</span>
+                {personal.name} <span className="rb-dd-sub">{t(lang, 'profile.hint.name')}</span>
               </>
             ),
           },

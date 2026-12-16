@@ -3,13 +3,18 @@
 // value shows "Not given". React writes each value as text.
 import type { DraftAddress, DraftMaster, DraftProfile } from '@prb/application/form';
 import { formatDate, t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { formatMobile } from '../../profile/format';
 
 interface Row {
   key: string;
   label: string;
-  value: string;
+  value: ReactNode;
+}
+
+/** The names of the religion and community lists stay English on the Bengali page (P17, WCAG 3.1.2). */
+function english(lang: Lang, value: string): ReactNode {
+  return lang === 'bn' ? <span lang="en">{value}</span> : value;
 }
 
 /** The text of a code of a closed list: the key `<prefix>.<code>`, else the code itself. */
@@ -73,12 +78,22 @@ function addressRows(lang: Lang, prefix: string, title: string, address: DraftAd
 function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
   const { personal, contact, address, education, languages } = profile;
   const notGiven = t(lang, 'profile.notGiven');
-  const religion = ((): string => {
+  const religion = ((): ReactNode => {
     if (personal.religion === null) return '';
     const name = choiceOf(lang, 'profile.religion', personal.religion);
-    return personal.religionOther === null
-      ? name
-      : t(lang, 'profile.read.religionOther', { religion: name, text: personal.religionOther });
+    if (personal.religionOther === null) return english(lang, name);
+    // Only the name of the list is English: the text of the candidate keeps the page language.
+    const [before = '', after = ''] = t(lang, 'profile.read.religionOther', {
+      religion: '\u0000',
+      text: personal.religionOther,
+    }).split('\u0000');
+    return (
+      <>
+        {before}
+        {english(lang, name)}
+        {after}
+      </>
+    );
   })();
   const rows: Row[] = [
     { key: 'name', label: t(lang, 'profile.field.name'), value: personal.name },
@@ -131,7 +146,9 @@ function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
       key: 'community',
       label: t(lang, 'profile.field.community'),
       value:
-        personal.community === null ? '' : choiceOf(lang, 'profile.community', personal.community),
+        personal.community === null
+          ? ''
+          : english(lang, choiceOf(lang, 'profile.community', personal.community)),
     },
     { key: 'mobile', label: t(lang, 'profile.field.mobile'), value: formatMobile(contact.mobile) },
     { key: 'email', label: t(lang, 'profile.field.email'), value: contact.email },

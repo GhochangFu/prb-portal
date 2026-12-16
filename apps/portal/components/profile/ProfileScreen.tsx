@@ -236,16 +236,19 @@ export function ProfileScreen({
             <>
               {item.board}, {digits(item.year)}
               {item.rollNumber === null ? null : (
-                <span className="rb-dd-sub">
-                  {t(lang, 'profile.field.rollNumber')} <Identifier>{item.rollNumber}</Identifier>
-                </span>
-              )}
+                <>
+                  {' '}
+                  <span className="rb-dd-sub">
+                    {t(lang, 'profile.field.rollNumber')} <Identifier>{item.rollNumber}</Identifier>
+                  </span>
+                </>
+              )}{' '}
               <span className="rb-dd-sub">
                 {t(lang, 'profile.field.marks')}{' '}
                 {item.marks === null
                   ? notGiven
                   : t(lang, 'profile.read.marks', { marks: digits(item.marks) })}
-              </span>
+              </span>{' '}
               <span className="rb-dd-sub">
                 {t(lang, 'profile.field.grade')} {item.grade ?? notGiven}
               </span>
@@ -313,7 +316,7 @@ export function ProfileScreen({
                   label: t(lang, 'profile.field.name'),
                   value: (
                     <>
-                      {personal.name}
+                      {personal.name}{' '}
                       <span className="rb-dd-sub">{t(lang, 'profile.hint.name')}</span>
                     </>
                   ),
@@ -352,7 +355,7 @@ export function ProfileScreen({
                 label: t(lang, 'profile.field.mobile'),
                 value: (
                   <>
-                    {formatMobile(contact.mobile)}
+                    {formatMobile(contact.mobile)}{' '}
                     <span className="rb-dd-sub">{t(lang, 'profile.help.mobile')}</span>
                   </>
                 ),
@@ -361,7 +364,7 @@ export function ProfileScreen({
                 label: t(lang, 'profile.field.email'),
                 value: (
                   <>
-                    {contact.email}
+                    {contact.email}{' '}
                     <span className="rb-dd-sub">{t(lang, 'profile.help.email')}</span>
                   </>
                 ),

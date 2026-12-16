@@ -248,10 +248,10 @@ describe('the read view of the legacy values', () => {
     expect(rowValue(root, 'personal', "Candidate's name")).toBe(
       `ANANYA MONDAL ${t('en', 'profile.hint.name')}`,
     );
-    expect(rowValue(root, 'contact', 'Mobile number')).toContain(
+    expect(rowValue(root, 'contact', t('en', 'profile.field.mobile'))).toContain(
       ` ${t('en', 'profile.help.mobile')}`,
     );
-    expect(rowValue(root, 'contact', 'Email address')).toContain(
+    expect(rowValue(root, 'contact', t('en', 'profile.field.email'))).toContain(
       ` ${t('en', 'profile.help.email')}`,
     );
     const education = root.querySelector('#education')?.textContent ?? '';

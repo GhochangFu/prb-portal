@@ -8,6 +8,7 @@ import {
   type DraftView,
 } from '@prb/application/form';
 import { t, type Lang, type MessageKey } from '@prb/ui';
+import { createElement, type ReactNode } from 'react';
 import { displayValue } from '../display';
 
 /** In English, the label with a lower-case first letter when its second letter is lower case. */
@@ -93,4 +94,21 @@ export function checklistTextOf(lang: Lang, view: DraftView, item: ChecklistItem
     case 'signature':
       return t(lang, 'preview.check.signature');
   }
+}
+
+/**
+ * The box text as a node: the same text as checklistTextOf, with the name of the community in a
+ * span lang="en" on the Bengali page (design 9.4.1: the list names stay English; WCAG 3.1.2).
+ */
+export function checklistNodeOf(lang: Lang, view: DraftView, item: ChecklistItem): ReactNode {
+  const text = checklistTextOf(lang, view, item);
+  if (lang !== 'bn' || item.kind !== 'profile' || profileKeyOf(item.id) !== 'community') {
+    return text;
+  }
+  const value = profileValueOf(lang, view, item);
+  if (value === t(lang, 'profile.notGiven')) return text;
+  const [before = '', after = ''] = t(lang, 'preview.check.profile.community', {
+    value: '\u0000',
+  }).split('\u0000');
+  return [before, createElement('span', { key: 'name', lang: 'en' }, value), after];
 }

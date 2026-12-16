@@ -10,7 +10,7 @@ import { ErrorSummary, Icon, Notice, StepCard, TextField, t, type Lang } from '@
 import { useEffect, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
 import { useSettleOnMount } from '../ApplyLive';
-import { checklistTextOf } from './checklistText';
+import { checklistNodeOf } from './checklistText';
 import { declarationTextOf } from './declarationText';
 import { DECLARATION_ID, PLACE_ID, checkboxIdOf } from './notice';
 import { PreviewGroups } from './PreviewGroups';
@@ -161,7 +161,7 @@ export function PreviewStep({
                   aria-invalid={invalid(item.id) ? 'true' : undefined}
                   aria-describedby={invalid(item.id) ? checklistErrorId : undefined}
                 />
-                <span>{checklistTextOf(lang, view, item)}</span>
+                <span>{checklistNodeOf(lang, view, item)}</span>
               </label>
             ))}
           </div>
