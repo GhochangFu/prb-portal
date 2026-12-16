@@ -8,6 +8,8 @@
 // The a11y review: the text of an answer is cleared and set again after 100 ms (as ApplyLive), so
 // a screen reader reads the same answer again; the download does not change the text; 1 request
 // at a time (as DownloadButton), and the link keeps the focus.
+// The card of a complete application on "My applications" (R1-23) has the same link with its own
+// text and status (TC-R1-17-64, lead request of 2026-12-16).
 import { Icon, t, type Lang } from '@prb/ui';
 import { useEffect, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import { probePdf } from '../../../lib/candidate-api.client';
@@ -15,17 +17,19 @@ import { pdfAnswerOf, pdfNoteKey, pdfPath, type PdfAnswer } from './pdfLink';
 
 const NOTE_ID = 'rb-pdf-note';
 
-export function ApplicationPdfLink({
-  lang,
-  driveCode,
-}: {
-  lang: Lang;
-  driveCode: string;
-}): ReactElement {
+interface PdfLinkState {
+  href: string;
+  /** null: no answer yet; '' for 100 ms before the text of an answer. */
+  answer: PdfAnswer | '' | null;
+  /** True after the first effect: the click handler is in place. */
+  ready: boolean;
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+}
+
+/** The state and the click handler of a PDF link of a drive. */
+function usePdfLink(driveCode: string): PdfLinkState {
   const href = pdfPath(driveCode);
-  // null: the note; '' for 100 ms before the text of an answer.
   const [answer, setAnswer] = useState<PdfAnswer | '' | null>(null);
-  // The link has data-ready after the first effect: the click handler is in place.
   const [ready, setReady] = useState(false);
   const running = useRef(false);
   const timer = useRef<number | undefined>(undefined);
@@ -68,6 +72,17 @@ export function ApplicationPdfLink({
     })();
   };
 
+  return { href, answer, ready, onClick };
+}
+
+export function ApplicationPdfLink({
+  lang,
+  driveCode,
+}: {
+  lang: Lang;
+  driveCode: string;
+}): ReactElement {
+  const { href, answer, ready, onClick } = usePdfLink(driveCode);
   return (
     <section className="rb-panel">
       <div className="rb-panel-body">
@@ -88,5 +103,43 @@ export function ApplicationPdfLink({
         </p>
       </div>
     </section>
+  );
+}
+
+/**
+ * The action of the card of a complete application on "My applications": "Download the
+ * application <drive name>" with the behaviour of ApplicationPdfLink. The status of the card is
+ * empty until an answer (no note on each card); its id holds the drive code, so each card has its
+ * own.
+ */
+export function ApplicationPdfAction({
+  lang,
+  driveCode,
+  name,
+}: {
+  lang: Lang;
+  driveCode: string;
+  /** The drive name, for the accessible name of the link. */
+  name: string;
+}): ReactElement {
+  const { href, answer, ready, onClick } = usePdfLink(driveCode);
+  const noteId = `rb-app-pdf-${driveCode}`;
+  return (
+    <div className="rb-card-foot">
+      <a
+        className="rb-btn rb-btn-primary"
+        href={href}
+        onClick={onClick}
+        aria-describedby={noteId}
+        {...(ready ? { 'data-ready': 'true' } : {})}
+      >
+        <Icon name="download" />
+        {t(lang, 'applications.action.download')}
+        <span className="rb-sr"> {name}</span>
+      </a>
+      <p id={noteId} className="rb-small" role="status">
+        {answer === '' || answer === null ? '' : t(lang, pdfNoteKey(answer))}
+      </p>
+    </div>
   );
 }
