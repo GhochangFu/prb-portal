@@ -66,3 +66,17 @@ export function duplicateTokenOk(
 ): boolean {
   return tokenOk(duplicateTokenOf(sessionToken, entryId, action), given);
 }
+
+// The form token of the helpdesk search (R1-25, planner decision P15): bound to the session only.
+// The search changes no data; the token keeps a form of another site from running a search (and
+// writing an audit event) with the cookie of the browser.
+
+/** base64url(HMAC-SHA256(key = session token, 'helpdesk-search')). */
+export function helpdeskTokenOf(sessionToken: string): string {
+  return createHmac('sha256', sessionToken).update('helpdesk-search').digest('base64url');
+}
+
+/** true only for a text that is the helpdesk token of the session. */
+export function helpdeskTokenOk(sessionToken: string, given: unknown): boolean {
+  return tokenOk(helpdeskTokenOf(sessionToken), given);
+}

@@ -213,7 +213,9 @@ test('TC-R1-26-74 the queue and a confirm work with the keyboard alone', async (
   await pressTo(page, 'Tab', 'Code');
   await page.keyboard.type(await world.code('PU4'));
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/duplicates$/);
+  // R1-25: the first page of PU4 is the helpdesk search (its grant helpdesk.search in wbpc26).
+  await expect(page).toHaveURL(/\/helpdesk$/);
+  await page.goto('/duplicates');
 
   // The Tab order of /duplicates.
   const order = await pressTo(page, 'Tab', view);

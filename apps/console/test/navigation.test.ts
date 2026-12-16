@@ -73,11 +73,12 @@ describe('console navigation', () => {
   });
 
   it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration, the duplicate check and the audit log', () => {
-    // R1-28 adds the audit log, R1-26 the duplicate check.
-    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'duplicates', 'audit']);
+    // R1-28 adds the audit log, R1-26 the duplicate check, R1-25 the helpdesk search.
+    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'helpdesk', 'duplicates', 'audit']);
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'helpdesk',
       'duplicates',
       'audit',
     ]);
@@ -87,8 +88,8 @@ describe('console navigation', () => {
       'duplicates',
       'audit',
     ]);
-    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
-    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['helpdesk', 'duplicates']);
   });
 
   it('TC-R1-29-69 the navigation entry of the drive configuration follows config.read', () => {
@@ -101,6 +102,7 @@ describe('console navigation', () => {
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'helpdesk',
       'duplicates',
       'audit',
     ]);
@@ -110,8 +112,8 @@ describe('console navigation', () => {
       'duplicates',
       'audit',
     ]);
-    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
-    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['helpdesk', 'duplicates']);
     expect(consoleNavigation({ role: 'vle_operator', permissions: [] }, BUILT_FUNCTIONS)).toEqual(
       [],
     );
@@ -129,14 +131,31 @@ describe('console navigation', () => {
       permissions: [grant('duplicate.check', null, { revokedAt: '2026-12-15T09:00:00.000Z' })],
     };
     const all = ['dashboard', 'drives', 'duplicates', 'audit'];
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(all);
+    // R1-25: SA1 also has the helpdesk search; PU1 and PU4 of R1-24 have helpdesk.search.
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
+      'dashboard',
+      'drives',
+      'helpdesk',
+      'duplicates',
+      'audit',
+    ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);
-    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
-    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['helpdesk', 'duplicates']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
     expect(consoleNavigation(PU5, BUILT_FUNCTIONS)).toEqual([]);
     expect(consoleNavigation(PU7, BUILT_FUNCTIONS)).toEqual([]);
     expect(consoleNavigation(BOSS, BUILT_FUNCTIONS)).toEqual([]);
-    expect(firstPath({ ...PU4, passwordMustChange: false }, '/')).toBe('/duplicates');
+    expect(firstPath({ ...PU4, passwordMustChange: false }, '/')).toBe('/helpdesk');
+    expect(
+      firstPath(
+        {
+          role: 'prb_user',
+          permissions: [grant('duplicate.check', null)],
+          passwordMustChange: false,
+        },
+        '/',
+      ),
+    ).toBe('/duplicates');
     // The rule of the key is allows() of @prb/staff with duplicate.read (no second copy).
     expect(
       vi
@@ -196,7 +215,8 @@ describe('console navigation', () => {
   });
 
   it('TC-R1-24-34 (first path) an account with no built function goes to /', () => {
-    expect(firstPath({ ...PU1, passwordMustChange: false }, '/')).toBe('/');
+    // R1-25: PU1 (helpdesk.search) now has a built function; PU2 has none.
+    expect(firstPath({ ...PU2, passwordMustChange: false }, '/')).toBe('/');
   });
 
   it('TC-R1-24-80 (lang) a Bengali text gets bn, an English text no lang', () => {

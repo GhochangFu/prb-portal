@@ -46,7 +46,7 @@ import {
   type TreeDrive,
 } from '@prb/drive-config/test-support';
 import { startAuditWorld } from '@prb/test-world';
-import { adminTestEnv, startOwnRedis } from '@prb/testing';
+import { adminTestEnv, startObjectStore, startOwnRedis } from '@prb/testing';
 import { createApp, loadApiConfig } from 'api/app';
 import { applicationSourceModule } from 'api/application-source';
 import type { Kysely } from 'kysely';
@@ -224,13 +224,30 @@ async function start(
   stops: (() => Promise<unknown>)[],
 ): Promise<Record<string, string>> {
   // allSettled: a container that started is stopped also when the other did not start.
-  const [auditStart, redisStart] = await Promise.allSettled([startAuditWorld(), startOwnRedis()]);
+  // R1-25: the store S (SeaweedFS) of the candidate files of the helpdesk.
+  const [auditStart, redisStart, filesStart] = await Promise.allSettled([
+    startAuditWorld(),
+    startOwnRedis(),
+    startObjectStore(),
+  ]);
+  if (filesStart.status === 'fulfilled') stops.unshift(() => filesStart.value.stop());
   if (redisStart.status === 'fulfilled') stops.unshift(() => redisStart.value.stop());
   if (auditStart.status === 'fulfilled') stops.unshift(() => auditStart.value.stop());
   if (auditStart.status === 'rejected') throw auditStart.reason;
   if (redisStart.status === 'rejected') throw redisStart.reason;
+  if (filesStart.status === 'rejected') throw filesStart.reason;
   const audit = auditStart.value;
   const redis = redisStart.value;
+  const files = filesStart.value;
+  // M reads the settings FILES_S3_* from process.env at the first use of the store.
+  Object.assign(process.env, {
+    FILES_S3_BUCKET: files.filesBucket,
+    FILES_S3_ENDPOINT: files.endpoint,
+    FILES_S3_PUBLIC_ENDPOINT: files.endpoint,
+    FILES_S3_REGION: files.region,
+    FILES_S3_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
+    FILES_S3_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
+  });
   await audit.stateA(...READY_DRIVES);
   // The registry of E. No row goes through a trigger (a test set-up, not a change of the portal).
   await audit.guardOff(CENTRAL, async (c) => {

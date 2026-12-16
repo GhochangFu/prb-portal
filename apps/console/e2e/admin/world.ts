@@ -51,7 +51,19 @@ const OTHER_DRIVES = ['drive_a', 'drive_b'];
 const FIRST_PASSWORD_TTL_MS = 259_200_000;
 
 export type SeedName =
-  'SA1' | 'SA2' | 'SA3' | 'PA1' | 'PA2' | 'PA3' | 'PU1' | 'PU4' | 'PU5' | 'PU7' | 'SB' | 'VO1';
+  | 'SA1'
+  | 'SA2'
+  | 'SA3'
+  | 'PA1'
+  | 'PA2'
+  | 'PA3'
+  | 'PU1'
+  | 'PU4'
+  | 'PU5'
+  | 'PU6'
+  | 'PU7'
+  | 'SB'
+  | 'VO1';
 export type Row = Record<string, unknown>;
 // A page, or a request context of its own ({ request }): its cookies are those of its context.
 export type Requester = Pick<Page, 'request'>;
@@ -158,6 +170,15 @@ export const SEEDS: Record<SeedName, AccountSeed> = {
     enrolled: true,
     mustChange: false,
     grants: [{ code: 'duplicate.review', driveCode: 'kpsi26' }],
+  },
+  // R1-25: a PRB user whose only grant is helpdesk.search in wbpc26.
+  PU6: {
+    email: 'pu6@prb.example.test',
+    name: 'SUMAN BERA',
+    role: 'prb_user',
+    enrolled: true,
+    mustChange: false,
+    grants: [{ code: 'helpdesk.search', driveCode: 'wbpc26' }],
   },
   PU7: {
     email: 'pu7@prb.example.test',

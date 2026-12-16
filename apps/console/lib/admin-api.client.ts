@@ -211,3 +211,49 @@ export async function loadStatistics(
   if (res.status !== 200) return errorOf(res, body);
   return isStatistics(body) ? { status: 'ok', value: body } : errorOf(res, undefined);
 }
+
+// The helpdesk search (R1-25, planner decision P11). The search form sends the JSON body to the
+// console route POST /helpdesk/search (not to the admin group): the route checks the form token
+// and calls the admin group. The search text is only in the body, never in a URL.
+import type { HelpdeskSearchAnswer } from './admin-api.server';
+
+export type HelpdeskSearchCall =
+  | { status: 'ok'; value: HelpdeskSearchAnswer }
+  | { status: 'ended' } // 401: the session ended
+  | { status: 'forbidden' } // 403
+  | { status: 'failed'; requestId: string | undefined }; // each other answer, or no answer
+
+function isSearchAnswer(body: unknown): body is HelpdeskSearchAnswer {
+  return (
+    isObject(body) &&
+    typeof body.kind === 'string' &&
+    typeof body.more === 'boolean' &&
+    Array.isArray(body.items) &&
+    body.items.every(isObject)
+  );
+}
+
+/** POST /helpdesk/search with the checked body and the form token. */
+export async function postHelpdeskSearch(
+  body: Record<string, string>,
+): Promise<HelpdeskSearchCall> {
+  let res: Response;
+  try {
+    res = await fetch('/helpdesk/search', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { status: 'failed', requestId: undefined };
+  }
+  const parsed = await bodyOf(res);
+  if (res.status === 401) return { status: 'ended' };
+  if (res.status === 403) return { status: 'forbidden' };
+  if (res.status === 200 && isSearchAnswer(parsed)) return { status: 'ok', value: parsed };
+  const requestId =
+    isObject(parsed) && typeof parsed.requestId === 'string' ? parsed.requestId : undefined;
+  return { status: 'failed', requestId };
+}

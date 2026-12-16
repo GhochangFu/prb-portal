@@ -497,6 +497,39 @@ export function actDuplicate(
   return post(path, token, forward, body);
 }
 
+// ---- The helpdesk search (R1-25). The search text goes only in the POST body: never in a URL or
+// a log line. ----
+
+/** 1 item of the search answer (the mobile number and the e-mail address are masked). */
+export interface HelpdeskItem {
+  candidateId: string;
+  registrationNo: string;
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+  applications: number;
+  lastActivityAt: string | null;
+}
+
+/** The answer of POST /admin/v1/helpdesk/search. */
+export interface HelpdeskSearchAnswer {
+  kind: string;
+  items: HelpdeskItem[];
+  more: boolean;
+}
+
+const HELPDESK_SEARCH_PATH = '/admin/v1/helpdesk/search';
+
+/** 1 POST of /admin/v1/helpdesk/search with post(). The log line has only the path. */
+export function searchHelpdesk(
+  token: string,
+  forward: Forward & { origin: string | null },
+  body: Record<string, string>,
+): Promise<{ status: number; body: unknown } | { network: true }> {
+  return post(HELPDESK_SEARCH_PATH, token, forward, body);
+}
+
 // ---- The audit log view (R1-28). ----
 
 /** The answers of the audit routes that the pages of a drive list do not have. */
