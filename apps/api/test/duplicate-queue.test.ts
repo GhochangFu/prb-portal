@@ -79,7 +79,8 @@ async function readyDrives(w: DuplicateWorld): Promise<string[]> {
   return w.central(async (c) =>
     (
       await c.query<{ drive_code: string }>(
-        `select drive_code from public.drive_database where state = 'ready' order by drive_code collate "C"`,
+        'select drive_code from public.drive_database where state = $1 order by drive_code collate "C"',
+        ['ready'],
       )
     ).rows.map((row) => row.drive_code),
   );

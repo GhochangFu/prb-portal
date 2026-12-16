@@ -1,6 +1,9 @@
 // The duplicate queue of the admin group (R1-08, design §7, §10, §14): the list of the entries,
-// 1 entry and the decision of an entry, and the unlink of a confirmed duplicate (R1-50). Each read
-// is 1 withAudit with no data change (design §14 point 1, plan P13). An answer has only the data of
+// 1 entry and the decision of an entry, and the unlink of a confirmed duplicate (R1-50). R1-26: the
+// list has the filters drive and olderThanDays, the count of the filter (total) and the codes of
+// the ready drives (drives). Each read is 1 withAudit with no data change (design §14 point 1,
+// plan P13); the event of a list read has the filter and the counts, never a candidate value or
+// the cursor text. An answer has only the data of
 // the task: no account UUID, no mobile number, no e-mail address and no hash. A database error
 // gives 1 log line and 500 with no detail.
 import { randomUUID } from 'node:crypto';
@@ -15,6 +18,7 @@ import { findAccountIdentities, type AccountIdentity } from '@prb/accounts';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import {
   DUPLICATE_ENTRY_OBJECT_TYPE,
+  countEntries,
   decideEntry,
   findEntry,
   insertLink,
@@ -23,22 +27,25 @@ import {
   type DuplicateDecision,
   type DuplicateEntry,
   type DuplicateStatus,
+  type EntryFilter,
   type MatchFields,
   type UnlinkReasonCode,
 } from '@prb/duplicates';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { readParentNames, type ParentNames } from '@prb/profile';
 import { findStaffById, type StaffAccount } from '@prb/staff';
+import { hasApplicationIn, readDashboardDrives } from '@prb/summary';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
-import { decodeCursor, encodeCursor } from './cursor.js';
+import { decodeCursor, encodeCursor, type CursorFilter } from './cursor.js';
 import type { ListQueryDto } from './duplicate.dto.js';
 import { checkReason, checkUnlinkInput } from './reason.js';
 
 export const DEFAULT_LIMIT = 50;
+export const DAY_MS = 86_400_000;
 
 export interface DuplicateCall {
   actor: StaffAccount;
@@ -64,6 +71,8 @@ export interface QueueItem {
 export interface QueuePage {
   items: QueueItem[];
   nextCursor: string | null;
+  total: number; // the entries of the filter, all pages
+  drives: string[]; // the codes of the ready drives, in "C" order
 }
 
 export interface EntryAccount extends QueueAccount {
@@ -157,58 +166,102 @@ export class DuplicateService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // 400 for a cursor that is changed, broken or of another status. 1 audit event
-  // duplicate.list_read.
+  // 400 for a cursor that is changed, broken or of another filter, for a cursor whose cutoff is
+  // later than the cutoff of now (planner decision D5), and for a drive that is not ready (thrown
+  // in the transaction: no audit row). 1 audit event duplicate.list_read with the filter, the
+  // limit, the page kind and the counts (D8). The count and the page use the same filter and the
+  // same cutoff (D7).
   list(call: DuplicateCall, query: ListQueryDto): Promise<QueuePage> {
     return this.guarded(call, async () => {
-      const status = (query.status ?? 'open') as DuplicateStatus;
+      const filter: CursorFilter = {
+        status: (query.status ?? 'open') as DuplicateStatus,
+        drive: query.drive ?? null,
+        olderThanDays: query.olderThanDays === undefined ? null : Number(query.olderThanDays),
+      };
       const limit = query.limit === undefined ? DEFAULT_LIMIT : Number(query.limit);
-      const position =
-        query.cursor === undefined
-          ? null
-          : decodeCursor(query.cursor, {
-              status,
-              drive: null,
-              olderThanDays: null,
-            });
+      const now = this.runtime.now();
+      const position = query.cursor === undefined ? null : decodeCursor(query.cursor, filter);
       if (position === undefined) throw new BadRequestException();
+      const cutoff = this.cutoffOf(filter, position?.cutoffText ?? null, now);
+      const { drive } = filter;
+      const where: EntryFilter = {
+        status: filter.status,
+        ...(cutoff === null ? {} : { detectedUntil: cutoff }),
+        ...(drive === null ? {} : { accountMatch: (account) => hasApplicationIn(account, drive) }),
+      };
       const context = call.auditOf({
         action: 'duplicate.list_read',
         objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
       });
-      return withAudit(this.runtime.db, context, async (trx) => {
-        const rows = await listEntries(trx, {
-          status,
-          limit: limit + 1,
-          ...(position === null
-            ? {}
-            : { after: { detectedAtText: position.detectedAtText, id: position.id } }),
-        });
-        const page = rows.slice(0, limit);
-        const { identities, parents } = await accountsOfEntries(trx, page);
-        const items = page.map((entry): QueueItem => {
-          const [a, b] = accountsOf(entry, identities);
-          return {
-            id: entry.id,
-            status: entry.status,
-            detectedAt: entry.detectedAt.toISOString(),
-            score: entry.score,
-            accounts: [queueAccount(a, parents), queueAccount(b, parents)],
-          };
-        });
-        const last = page.at(-1);
-        const nextCursor =
-          rows.length > limit && last !== undefined
-            ? encodeCursor({
-                filter: { status, drive: null, olderThanDays: null },
-                cutoffText: null,
-                detectedAtText: last.detectedAtText,
-                id: last.id,
-              })
-            : null;
-        return { items, nextCursor };
-      });
+      return withAudit(
+        this.runtime.db,
+        context,
+        async (trx): Promise<QueuePage> => {
+          const drives = (await readDashboardDrives(trx)).map((drive) => drive.driveCode);
+          if (drive !== null && !drives.includes(drive)) {
+            throw new BadRequestException();
+          }
+          const total = await countEntries(trx, where);
+          const rows = await listEntries(trx, {
+            ...where,
+            limit: limit + 1,
+            ...(position === null
+              ? {}
+              : { after: { detectedAtText: position.detectedAtText, id: position.id } }),
+          });
+          const page = rows.slice(0, limit);
+          const { identities, parents } = await accountsOfEntries(trx, page);
+          const items = page.map((entry): QueueItem => {
+            const [a, b] = accountsOf(entry, identities);
+            return {
+              id: entry.id,
+              status: entry.status,
+              detectedAt: entry.detectedAt.toISOString(),
+              score: entry.score,
+              accounts: [queueAccount(a, parents), queueAccount(b, parents)],
+            };
+          });
+          const last = page.at(-1);
+          const nextCursor =
+            rows.length > limit && last !== undefined
+              ? encodeCursor({
+                  filter,
+                  cutoffText: cutoff === null ? null : cutoff.toISOString(),
+                  detectedAtText: last.detectedAtText,
+                  id: last.id,
+                })
+              : null;
+          return { items, nextCursor, total, drives };
+        },
+        {
+          newValue: (result) => ({
+            filter: {
+              status: filter.status,
+              ...(drive === null ? {} : { drive }),
+              ...(filter.olderThanDays === null ? {} : { olderThanDays: filter.olderThanDays }),
+            },
+            limit,
+            page: position === null ? 'first' : 'next',
+            returned: result.items.length,
+            total: result.total,
+          }),
+        },
+      );
     });
+  }
+
+  // The latest detected_at of the age filter, or null with no age filter. The first page makes it
+  // from now; a next page uses the cutoff of its cursor, which must not be later than the cutoff
+  // of now (a made cursor can only make the list smaller): else 400.
+  private cutoffOf(filter: CursorFilter, cursorCutoff: string | null, now: Date): Date | null {
+    if (filter.olderThanDays === null) return null;
+    const current = new Date(now.getTime() - filter.olderThanDays * DAY_MS);
+    if (cursorCutoff === null) return current;
+    const cutoff = new Date(cursorCutoff);
+    if (Number.isNaN(cutoff.getTime()) || cutoff.getTime() > current.getTime()) {
+      throw new BadRequestException();
+    }
+    return cutoff;
   }
 
   // 404 duplicate_not_found (no audit row). 1 audit event duplicate.read. The accounts have their

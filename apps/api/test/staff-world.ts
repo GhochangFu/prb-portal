@@ -381,9 +381,10 @@ export function expectActor(
 }
 
 // Runs fn while a trigger refuses each insert of an audit_event row with the action (a failed
-// audit write). The trigger, its function and its table are removed after fn.
+// audit write). The trigger, its function and its table are removed after fn. It needs only the
+// superuser connection of the world (R1-26 uses it with the duplicate world).
 export async function withBlockedAudit<T>(
-  w: StaffWorld,
+  w: Pick<StaffWorld, 'central'>,
   action: string,
   fn: () => Promise<T>,
 ): Promise<T> {
