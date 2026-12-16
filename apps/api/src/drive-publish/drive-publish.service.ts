@@ -38,6 +38,7 @@ import {
   readVersionConfig,
   refuseRecheck,
   refuseVersion,
+  withdrawVersion,
   runTestCandidates,
   seatMatrixView,
   storeRecheck,
@@ -119,7 +120,8 @@ const STATUS: Record<Refusal['code'], number> = {
   test_candidates_failed: 422,
 };
 
-function coded(code: Refusal['code']): CodedHttpException {
+// The HTTP error of a refusal code of the store (also for the export of R1-55).
+export function coded(code: Refusal['code']): CodedHttpException {
   return new CodedHttpException(STATUS[code], code);
 }
 
@@ -128,7 +130,7 @@ function driveNotFound(): CodedHttpException {
 }
 
 // 404 drive_not_found before any query when the text is not a drive code.
-function checkDriveCode(driveCode: string): void {
+export function checkDriveCode(driveCode: string): void {
   if (!DRIVE_CODE_PATTERN.test(driveCode)) throw driveNotFound();
 }
 
@@ -411,6 +413,43 @@ export class DrivePublishService {
           }),
       );
       return { driveCode, version, state: 'refused' };
+    });
+  }
+
+  // Route 13 (R1-56): a super admin withdraws an approved version with a reason (1 person is
+  // enough). The version goes to withdrawn; it is no longer in progress, and it needs a new prepare
+  // and a new approval of a second person. The published version does not change.
+  withdraw(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    body: { reason?: string | undefined },
+  ): Promise<StateBody> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    const reason = requiredReason(body.reason);
+    return this.guarded(call, driveCode, version, async () => {
+      await this.change(
+        call,
+        driveCode,
+        version,
+        {
+          action: 'drive_config.withdrawn',
+          oldValue: { state: 'approved' },
+          newValue: { state: 'withdrawn' },
+          reason,
+          reasonRequired: true,
+        },
+        (trx) =>
+          withdrawVersion(trx, {
+            driveCode,
+            version,
+            actorId: call.actor.id,
+            reason,
+            now: this.runtime.now(),
+          }),
+      );
+      return { driveCode, version, state: 'withdrawn' };
     });
   }
 
@@ -718,7 +757,7 @@ export class DrivePublishService {
     const { publishedVersion, versions } = result;
     const ids = new Set<string>();
     for (const entry of versions) {
-      for (const id of [entry.preparedBy, entry.decidedBy, entry.publishedBy]) {
+      for (const id of [entry.preparedBy, entry.decidedBy, entry.publishedBy, entry.withdrawnBy]) {
         if (id !== null) ids.add(id);
       }
     }
@@ -739,6 +778,9 @@ export class DrivePublishService {
       publishedBy: person(entry.publishedBy),
       publishedAt: iso(entry.publishedAt),
       liveAt: iso(entry.liveAt),
+      withdrawnBy: person(entry.withdrawnBy),
+      withdrawnAt: iso(entry.withdrawnAt),
+      withdrawalReason: entry.withdrawalReason,
     });
     return {
       driveCode,

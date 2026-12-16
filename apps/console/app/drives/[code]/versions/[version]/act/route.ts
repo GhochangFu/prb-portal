@@ -1,6 +1,6 @@
 // POST /drives/:code/versions/:version/act: the action forms of the drive configuration (R1-29,
-// design §8.4) send here: prepare, approve, refuse, publish, and the re-check decision of a PRB
-// admin. The handler checks the path, the session cookie, the action and the form token of that
+// design §8.4) send here: prepare, approve, refuse, publish, the re-check decision of a PRB
+// admin, and the withdraw of an approved version (R1-56). The handler checks the path, the session cookie, the action and the form token of that
 // action (a token of another action is refused), sends 1 call to the admin group, and answers 303
 // to the page with a notice of a closed list, or a plain page with no detail (design §16). No redirect target has a hash, an actor or a token. The
 // console decides no permission: the admin group checks each call (and the Origin of the browser).
@@ -19,6 +19,7 @@ import {
   noticeOf,
   reasonError,
   type DriveNotice,
+  type ReasonNotice,
 } from '../../../../../../lib/drive-view';
 import { formTokenOk } from '../../../../../../lib/form-token.server';
 import { TEXT } from '../../../../../../lib/messages';
@@ -35,6 +36,7 @@ const ACTIONS: readonly DriveAction[] = [
   'publish',
   'recheck-approve',
   'recheck-refuse',
+  'withdraw',
 ];
 const CONTENT_HASH = /^[0-9a-f]{64}$/;
 
@@ -78,6 +80,7 @@ function bodyOf(action: DriveAction, form: FormData | null): Record<string, stri
     }
     case 'refuse':
     case 'recheck-refuse':
+    case 'withdraw':
       return { reason };
     case 'recheck-approve':
       return reason === '' ? {} : { reason };
@@ -85,6 +88,17 @@ function bodyOf(action: DriveAction, form: FormData | null): Record<string, stri
     case 'publish':
       return {};
   }
+}
+
+// The notice of a reason that is not valid, for the form of the action: a too long reason of the
+// approval of a re-check shows at the field of the approval form, and a missing reason of a
+// withdraw has its own text (R1-56).
+function reasonNoticeOf(action: DriveAction, error: ReasonNotice): DriveNotice {
+  if (action === 'recheck-approve' && error === 'reason_too_long') {
+    return 'approval_reason_too_long';
+  }
+  if (action === 'withdraw' && error === 'reason_required') return 'withdrawal_reason_required';
+  return error;
 }
 
 export async function POST(
@@ -112,9 +126,9 @@ export async function POST(
   const withNotice = (notice: DriveNotice, target = page): Response =>
     seeOther(`${target}?notice=${notice}`);
 
-  if (action === 'refuse' || action === 'recheck-refuse') {
+  if (action === 'refuse' || action === 'recheck-refuse' || action === 'withdraw') {
     const error = reasonError(field(form, 'reason'));
-    if (error !== null) return withNotice(error, formPage);
+    if (error !== null) return withNotice(reasonNoticeOf(action, error), formPage);
   }
   const body = bodyOf(action, form);
   if (body === undefined) return notFound();
@@ -147,9 +161,7 @@ export async function POST(
       return seeOther(`${page}?notice=${known.notice}&v=${String(known.version)}`);
     }
     if (!isReasonNotice(known.notice)) return withNotice(known.notice);
-    // A too long reason of the approval of a re-check shows at the field of the approval form.
-    const tooLongApproval = action === 'recheck-approve' && known.notice === 'reason_too_long';
-    return withNotice(tooLongApproval ? 'approval_reason_too_long' : known.notice, formPage);
+    return withNotice(reasonNoticeOf(action, known.notice), formPage);
   }
   if (status === 403) return noAccess();
   if (status === 404) return notFound();

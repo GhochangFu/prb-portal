@@ -154,6 +154,14 @@ export interface PublishWorld extends StaffWorld {
   prepareAs(name: PublishName, code: string, version: number): Promise<void>;
   approveAs(name: PublishName, code: string, version: number): Promise<void>;
   publishAs(name: PublishName, code: string, version: number): Promise<void>;
+  // Route 13 (R1-56): the withdraw of a version with the reason, with the session of the account.
+  // Gives the answer (the race tests need the refused answers too).
+  withdrawAs(
+    name: PublishName,
+    version: number,
+    reason: string,
+    code?: string,
+  ): Promise<request.Response>;
   // `SA1` prepares version n, `SA2` approves it, `SA1` publishes it.
   P(code: string, version: number): Promise<void>;
   g1(): Promise<void>; // G1 of the test-case file
@@ -464,6 +472,8 @@ export function usePublishWorld(): () => PublishWorld {
         await act(name, code, version, 'approve', { contentHash: await hashOf(code, version) });
       },
       publishAs: (name, code, version) => act(name, code, version, 'publish', {}),
+      withdrawAs: (name, version, reason, code = CODE) =>
+        w.send(name, 'post', `${versionOf(code, version)}/withdraw`, { body: { reason } }),
       async P(code, version) {
         await w.prepareAs('SA1', code, version);
         await w.approveAs('SA2', code, version);

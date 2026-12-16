@@ -238,4 +238,106 @@ describe('POST /drives/:code/versions/:version/act', () => {
     actMock.mockResolvedValueOnce({ status: 400, body: { error: 'bad_request' } });
     expect((await post(form('prepare'))).status).toBe(500);
   });
+  it('TC-R1-56-15 the act route with the action withdraw', async () => {
+    const REASON = 'The advertisement is cancelled by order 7/2026';
+    const locations: string[] = [];
+    const redirect = (res: Response): string => {
+      const location = res.headers.get('location') ?? '';
+      locations.push(location);
+      return location;
+    };
+
+    // (a) The right token and a reason: 1 call with exactly the reason.
+    actMock.mockResolvedValueOnce({
+      status: 200,
+      body: { driveCode: CODE, version: 2, state: 'withdrawn' },
+    });
+    const done = await post(form('withdraw', { reason: REASON }));
+    expect(done.status).toBe(303);
+    expect(redirect(done)).toBe(`${PAGE}?notice=withdrawn`);
+    expect(actMock).toHaveBeenCalledTimes(1);
+    const [, , code, version, action, body] = actMock.mock.calls[0] ?? [];
+    expect([code, version, action]).toEqual([CODE, '2', 'withdraw']);
+    expect(body).toStrictEqual({ reason: REASON });
+
+    // (b) The token of another action, or no token: the 403 page, no call.
+    actMock.mockClear();
+    for (const token of [
+      formTokenOf(SESSION, CODE, '2', 'approve'),
+      formTokenOf(SESSION, CODE, '2', 'publish'),
+      undefined,
+    ]) {
+      const fields: Record<string, string> = { action: 'withdraw', reason: REASON };
+      if (token !== undefined) fields.token = token;
+      const res = await post(fields);
+      expect(res.status, String(token)).toBe(403);
+      expect(await res.text()).toContain(NO_ACCESS);
+    }
+
+    // (c) No reason: the notice of the missing withdrawal reason, no call.
+    for (const reason of ['', '   ']) {
+      const res = await post(form('withdraw', { reason }));
+      expect(res.status, JSON.stringify(reason)).toBe(303);
+      expect(redirect(res)).toBe(`${PAGE}?notice=withdrawal_reason_required`);
+    }
+
+    // (d) 1001 code points: the notice reason_too_long, no call.
+    const long = await post(form('withdraw', { reason: 'ক'.repeat(1001) }));
+    expect(long.status).toBe(303);
+    expect(redirect(long)).toBe(`${PAGE}?notice=reason_too_long`);
+
+    // (g) The token of withdraw does not send another action.
+    const approve = await post({
+      action: 'approve',
+      contentHash: HASH,
+      token: formTokenOf(SESSION, CODE, '2', 'withdraw'),
+    });
+    expect(approve.status).toBe(403);
+    expect(await approve.text()).toContain(NO_ACCESS);
+    expect(actMock).not.toHaveBeenCalled();
+
+    // (e) The answers of M (edit E3: invalid_state gives the notice changed).
+    actMock.mockResolvedValueOnce({
+      status: 409,
+      body: { error: 'invalid_state', state: 'published' },
+    });
+    const changed = await post(form('withdraw', { reason: REASON }));
+    expect(changed.status).toBe(303);
+    expect(redirect(changed)).toBe(`${PAGE}?notice=changed`);
+
+    actMock.mockResolvedValueOnce({ status: 422, body: { error: 'reason_required' } });
+    const required = await post(form('withdraw', { reason: REASON }));
+    expect(redirect(required)).toBe(`${PAGE}?notice=withdrawal_reason_required`);
+
+    actMock.mockResolvedValueOnce({ status: 403, body: { error: 'forbidden' } });
+    const forbidden = await post(form('withdraw', { reason: REASON }));
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.text()).toContain(NO_ACCESS);
+
+    actMock.mockResolvedValueOnce({ status: 500, body: { error: 'x', detail: 'select * from t' } });
+    actMock.mockResolvedValueOnce({ network: true });
+    for (const name of ['500', 'network']) {
+      const res = await post(form('withdraw', { reason: REASON }));
+      expect([500, 503], name).toContain(res.status);
+      const text = await res.text();
+      expect(text, name).toContain(GENERIC);
+      expect(text, name).not.toMatch(/select|ECONNREFUSED|127\.0\.0\.1|api-internal|_/);
+    }
+
+    // (f) 401: the sign-in path.
+    actMock.mockResolvedValueOnce({ status: 401, body: { error: 'unauthorized' } });
+    const ended = await post(form('withdraw', { reason: REASON }));
+    expect(ended.status).toBe(303);
+    expect(redirect(ended)).toBe('/sign-in/ended?returnTo=%2Fdrives%2Fkp_cons_2024%2Fversions%2F2');
+
+    // No redirect target holds the token, a UUID or the reason.
+    const token = formTokenOf(SESSION, CODE, '2', 'withdraw');
+    for (const location of locations) {
+      expect(location).not.toContain(token);
+      expect(location).not.toContain(SESSION);
+      expect(location).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+      expect(location).not.toContain('advertisement');
+      expect(location).not.toContain(encodeURIComponent(REASON));
+    }
+  });
 });

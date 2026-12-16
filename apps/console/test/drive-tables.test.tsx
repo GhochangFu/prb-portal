@@ -443,9 +443,125 @@ const ENTRY: VersionEntry = {
   publishedBy: null,
   publishedAt: null,
   liveAt: null,
+  withdrawnBy: null,
+  withdrawnAt: null,
+  withdrawalReason: null,
 };
 
+function hrefsOf(html: string): string[] {
+  return Array.from(html.matchAll(/<a [^>]*href="([^"]*)"/g), (match) => match[1] ?? '');
+}
+
+const FEE_LINK = 'Download the full list of fee differences (CSV)';
+const NOT_ELIGIBLE_LINK = 'Download the full list of applications that are not eligible now (CSV)';
+const FEE_HREF = '/drives/kp_cons_2024/versions/2/recheck/export?list=fee_changes';
+const NOT_ELIGIBLE_HREF = '/drives/kp_cons_2024/versions/2/recheck/export?list=not_eligible';
+
+describe('the download links of a re-check (R1-55)', () => {
+  const fees = RECHECK.feeChanges;
+  const four = [...fees, { ...fees[0], applicationId: 'A-0007' }] as RecheckView['feeChanges'];
+
+  it('TC-R1-55-15 a download link under each list with a count above 0', () => {
+    // (a) No entry that is not eligible, 4 fee differences.
+    const a = renderToStaticMarkup(
+      <RecheckTables
+        recheck={{
+          ...RECHECK,
+          notEligibleCount: 0,
+          notEligible: [],
+          feeChangedCount: 4,
+          feeChanges: four,
+        }}
+      />,
+    );
+    expect(hrefsOf(a)).toEqual([FEE_HREF]);
+    expect(a.match(/<a /g)).toHaveLength(1);
+    const link = `<a href="${FEE_HREF}">${FEE_LINK}</a>`;
+    expect(a).toContain(link);
+    // The link comes after the fee table; the not-eligible section has "None" and no link.
+    expect(a.indexOf(link)).toBeGreaterThan(a.lastIndexOf('</table>'));
+    const notEligibleSection = a.slice(0, a.indexOf('id="recheck-fees"'));
+    expect(textOf(notEligibleSection)).toContain('None');
+    expect(notEligibleSection).not.toContain('export');
+
+    // (b) 2 entries that are not eligible, no fee difference.
+    const b = renderToStaticMarkup(
+      <RecheckTables
+        recheck={{
+          ...RECHECK,
+          notEligibleCount: 2,
+          notEligible: RECHECK.notEligible.slice(0, 2),
+          feeChangedCount: 0,
+          feeChanges: [],
+        }}
+      />,
+    );
+    expect(hrefsOf(b)).toEqual([NOT_ELIGIBLE_HREF]);
+    expect(b).toContain(`<a href="${NOT_ELIGIBLE_HREF}">${NOT_ELIGIBLE_LINK}</a>`);
+    expect(b.slice(b.indexOf('id="recheck-fees"'))).not.toContain('<a ');
+
+    // (c) 1001 fee differences, 1000 in the answer: the cut text and the fee link.
+    const thousand = Array.from({ length: 1000 }, (_, i) => ({
+      ...fees[0],
+      applicationId: `A-${String(i).padStart(5, '0')}`,
+    })) as RecheckView['feeChanges'];
+    const c = renderToStaticMarkup(
+      <RecheckTables
+        recheck={{
+          ...RECHECK,
+          notEligibleCount: 0,
+          notEligible: [],
+          feeChangedCount: 1001,
+          feeChanges: thousand,
+        }}
+      />,
+    );
+    expect(textOf(c)).toContain('The first 1000 are shown.');
+    expect(hrefsOf(c)).toEqual([FEE_HREF]);
+
+    // (d) A refused list keeps the link.
+    const d = renderToStaticMarkup(
+      <RecheckTables
+        recheck={{
+          ...RECHECK,
+          state: 'refused',
+          notEligibleCount: 0,
+          notEligible: [],
+          feeChangedCount: 4,
+          feeChanges: four,
+        }}
+      />,
+    );
+    expect(hrefsOf(d)).toEqual([FEE_HREF]);
+
+    // Both lists: 2 links. No link holds a token, a hash or an ID.
+    const both = renderToStaticMarkup(<RecheckTables recheck={RECHECK} />);
+    expect(hrefsOf(both)).toEqual([NOT_ELIGIBLE_HREF, FEE_HREF]);
+    for (const href of [a, b, c, d, both].flatMap(hrefsOf)) {
+      expect(href).not.toMatch(/token|[0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    }
+  });
+});
+
 describe('the version table of a drive', () => {
+  it('TC-R1-56-16 (table) VersionTable shows Withdrawn', () => {
+    const html = renderToStaticMarkup(
+      <VersionTable
+        code="kp_cons_2024"
+        versions={[
+          {
+            ...ENTRY,
+            state: 'withdrawn',
+            withdrawnBy: { id: 'sa3', name: 'সৌরভ পাল' },
+            withdrawnAt: '2026-12-16T10:15:00+05:30',
+            withdrawalReason: 'বিজ্ঞাপন বাতিল',
+          },
+        ]}
+      />,
+    );
+    expect(bodyRows(html)[0]).toContain('Withdrawn');
+  });
+
   it('TC-R1-29-73 (cells) the state word, the persons and the publish time', () => {
     const html = renderToStaticMarkup(
       <VersionTable

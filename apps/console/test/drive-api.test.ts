@@ -154,4 +154,178 @@ describe('calls of the console server for the drive configuration', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it('TC-R1-56-15 (api) act with the action withdraw', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        Response.json(
+          { driveCode: 'kp_cons_2024', version: 2, state: 'withdrawn' },
+          { status: 200 },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = await load();
+    const result = await api.act(TOKEN, FORWARD, 'kp_cons_2024', '2', 'withdraw', { reason: 'x' });
+    expect(result).toEqual({
+      status: 200,
+      body: { driveCode: 'kp_cons_2024', version: 2, state: 'withdrawn' },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as Call;
+    expect(String(url)).toBe(`${ADMIN_API_URL}/admin/v1/drives/kp_cons_2024/versions/2/withdraw`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe('{"reason":"x"}');
+  });
+
+  it('TC-R1-55-16 (api) openRecheckExport', async () => {
+    const CSV_TYPE = 'text/csv; charset=utf-8';
+    const DISPOSITION = 'attachment; filename="recheck-kp_cons_2024-v2-fee-changes.csv"';
+    const BODY = 'application_id,status\r\nA-0001,submitted\r\n';
+    const writes = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(BODY, {
+          status: 200,
+          headers: { 'content-type': CSV_TYPE, 'content-disposition': DISPOSITION },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = await load();
+    const opened = await api.openRecheckExport(
+      TOKEN,
+      FORWARD,
+      'kp_cons_2024',
+      '2',
+      'fee_changes',
+      new AbortController().signal,
+    );
+    expect(opened.status).toBe('ok');
+    if (opened.status !== 'ok') return;
+    expect(opened.contentType).toBe(CSV_TYPE);
+    expect(opened.contentDisposition).toBe(DISPOSITION);
+    expect(await new Response(opened.body).text()).toBe(BODY);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as Call;
+    expect(String(url)).toBe(
+      `${ADMIN_API_URL}/admin/v1/drives/kp_cons_2024/versions/2/recheck/export?list=fee_changes`,
+    );
+    const headers = new Headers(init.headers);
+    expect([...headers.keys()].sort()).toEqual(['cookie', 'user-agent', 'x-forwarded-for']);
+    expect(headers.get('cookie')).toBe(`__Host-prb_staff=${TOKEN}`);
+    expect(headers.get('user-agent')).toBe('prb-test/1.0');
+    expect(headers.get('x-forwarded-for')).toBe('203.0.113.7');
+    expect(init.cache).toBe('no-store');
+    expect(init.method ?? 'GET').toBe('GET');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+
+    // The not-eligible list has its own query value.
+    await api.openRecheckExport(
+      TOKEN,
+      FORWARD,
+      'kp_cons_2024',
+      '2',
+      'not_eligible',
+      new AbortController().signal,
+    );
+    const [second] = fetchMock.mock.calls[1] as unknown as Call;
+    expect(String(second)).toBe(
+      `${ADMIN_API_URL}/admin/v1/drives/kp_cons_2024/versions/2/recheck/export?list=not_eligible`,
+    );
+
+    // A 200 with another file name, another type or no disposition is not a file of the API.
+    for (const answerHeaders of [
+      { 'content-type': CSV_TYPE, 'content-disposition': 'attachment; filename="x.csv"' },
+      {
+        'content-type': CSV_TYPE,
+        'content-disposition': 'attachment; filename="recheck-kp_cons_2024-v2-other.csv"',
+      },
+      { 'content-type': 'text/html; charset=utf-8', 'content-disposition': DISPOSITION },
+      { 'content-type': CSV_TYPE },
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(BODY, { status: 200, headers: answerHeaders }))),
+      );
+      const result = await api.openRecheckExport(
+        TOKEN,
+        FORWARD,
+        'kp_cons_2024',
+        '2',
+        'fee_changes',
+        new AbortController().signal,
+      );
+      expect(result, JSON.stringify(answerHeaders)).toEqual({ status: 'unavailable' });
+    }
+
+    const cases: [Response | Error, string][] = [
+      [Response.json({ error: 'bad_request', requestId: 'r' }, { status: 400 }), 'bad_request'],
+      [Response.json({ error: 'unauthorized', requestId: 'r' }, { status: 401 }), 'unauthorized'],
+      [Response.json({ error: 'forbidden', requestId: 'r' }, { status: 403 }), 'forbidden'],
+      [Response.json({ error: 'recheck_not_found', requestId: 'r' }, { status: 404 }), 'not_found'],
+      [
+        Response.json({ error: 'too_many_requests', requestId: 'r' }, { status: 429 }),
+        'unavailable',
+      ],
+      [
+        Response.json({ error: 'internal_error', detail: 'select * from t' }, { status: 500 }),
+        'unavailable',
+      ],
+      [new TypeError('connect ECONNREFUSED 127.0.0.1:3101'), 'unavailable'],
+    ];
+    for (const [answer, status] of cases) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer))),
+      );
+      const result = await api.openRecheckExport(
+        TOKEN,
+        FORWARD,
+        'kp_cons_2024',
+        '2',
+        'fee_changes',
+        new AbortController().signal,
+      );
+      expect(result, status).toEqual({ status });
+    }
+
+    // A bad code or version makes no request.
+    const none = vi.fn(() => Promise.resolve(new Response('x', { status: 200 })));
+    vi.stubGlobal('fetch', none);
+    for (const [code, version] of [
+      ["ZZ'--", '2'],
+      ['kp_cons_2024/../x', '2'],
+      ['kp_cons_2024', '02'],
+    ] as [string, string][]) {
+      expect(
+        await api.openRecheckExport(
+          TOKEN,
+          FORWARD,
+          code,
+          version,
+          'fee_changes',
+          new AbortController().signal,
+        ),
+      ).toEqual({ status: 'not_found' });
+    }
+    expect(none).not.toHaveBeenCalled();
+
+    // The log has the path only: no body text, no query and no header value.
+    const logged = writes.mock.calls.map((call) => String(call[0])).join('');
+    expect(logged).toContain('admin_api_unavailable');
+    for (const secret of [
+      'A-0001',
+      'application_id',
+      'list=',
+      'fee_changes',
+      TOKEN,
+      'prb-test/1.0',
+      '203.0.113.7',
+      'recheck-kp_cons_2024',
+      'select',
+      'ECONNREFUSED',
+    ]) {
+      expect(logged).not.toContain(secret);
+    }
+  });
 });

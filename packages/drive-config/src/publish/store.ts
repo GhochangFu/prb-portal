@@ -1,6 +1,6 @@
 // The publish store of the configuration versions for the prb_app login (R1-29, design §8.3,
 // §8.4): the version list, prepare, approve, refuse, the first publish, the re-check list of a
-// corrigendum and its approval by a PRB admin. Each function that changes a row takes a
+// corrigendum and its approval by a PRB admin, and the withdraw of an approved version (R1-56). Each function that changes a row takes a
 // transaction of withAudit (@prb/audit) and gives a refusal as a result: the caller then throws in
 // the callback, so a refusal writes nothing. Such a function first takes the transaction lock of
 // the drive and then reads the rows again, so 2 requests on 1 drive run one after the other. Each
@@ -64,7 +64,7 @@ type PlainCode = Exclude<
   { state: PublishState } | { version: number } | { detail: string }
 >['code'];
 
-function refuse(code: PlainCode): Refused {
+export function refuse(code: PlainCode): Refused {
   return { ok: false, code };
 }
 
@@ -81,7 +81,7 @@ function isVersion(version: number): boolean {
 }
 
 /** The pattern checks before any query. */
-function badInput(driveCode: string, version: number): Refused | null {
+export function badInput(driveCode: string, version: number): Refused | null {
   if (!DRIVE_CODE_PATTERN.test(driveCode)) {
     return refuse('drive_not_found');
   }
@@ -116,7 +116,7 @@ async function lockDrive(trx: Trx, driveCode: string): Promise<void> {
   );
 }
 
-async function driveStateOf(db: Db, driveCode: string): Promise<DriveState | undefined> {
+export async function driveStateOf(db: Db, driveCode: string): Promise<DriveState | undefined> {
   const result = await sql<{
     state: DriveState;
   }>`select state from drive_database where drive_code = ${driveCode}`.execute(db);
@@ -129,7 +129,7 @@ interface VersionRow {
   rules_version: string;
 }
 
-async function versionRow(
+export async function versionRow(
   db: Db,
   driveCode: string,
   version: number,
@@ -327,8 +327,12 @@ export async function listVersions(
     published_by: string | null;
     published_at: Date | null;
     live_at: Date | null;
+    withdrawn_by: string | null;
+    withdrawn_at: Date | null;
+    withdrawal_reason: string | null;
   }>`select v.version, p.state, v.content_hash, v.recorded_at, p.prepared_by, p.prepared_at,
-      p.decided_by, p.decided_at, p.refusal_reason, p.published_by, p.published_at, p.live_at
+      p.decided_by, p.decided_at, p.refusal_reason, p.published_by, p.published_at, p.live_at,
+      p.withdrawn_by, p.withdrawn_at, p.withdrawal_reason
     from drive_config_version v
     left join drive_config_publish p on p.drive_code = v.drive_code and p.version = v.version
     where v.drive_code = ${driveCode}
@@ -346,6 +350,9 @@ export async function listVersions(
     publishedBy: row.published_by,
     publishedAt: row.published_at,
     liveAt: row.live_at,
+    withdrawnBy: row.withdrawn_by,
+    withdrawnAt: row.withdrawn_at,
+    withdrawalReason: row.withdrawal_reason,
   }));
   const publishedVersion = versions.find((entry) => entry.state === 'published')?.version ?? null;
   return { ok: true, publishedVersion, versions };
@@ -494,10 +501,11 @@ export async function prepareVersion(
       trx,
     );
   } else {
-    // From `refused` or `recheck_refused`: a new 2-person approval.
+    // From `refused`, `recheck_refused` or `withdrawn` (R1-56, D13): a new 2-person approval.
     await sql`update drive_config_publish set state = 'prepared', content_hash = ${row.content_hash},
         prepared_by = ${actorId}, prepared_at = ${now}, decided_by = null, decided_at = null,
-        refusal_reason = null, published_by = null, published_at = null, live_at = null
+        refusal_reason = null, published_by = null, published_at = null, live_at = null,
+        withdrawn_by = null, withdrawn_at = null, withdrawal_reason = null
       where drive_code = ${driveCode} and version = ${version}`.execute(trx);
   }
   return { ok: true, state: 'prepared', contentHash: row.content_hash, from: state };
@@ -573,6 +581,43 @@ export async function refuseVersion(
       decided_at = ${now}, refusal_reason = ${reason}
     where drive_code = ${driveCode} and version = ${version}`.execute(trx);
   return { ok: true, state: 'refused' };
+}
+
+/** The most code points of a withdrawal reason (table check of migration 0023). */
+const MAX_REASON = 1000;
+
+/**
+ * A super admin withdraws an approved version, with a reason (R1-56, lead decisions D9 to D11): the
+ * version is not in progress after it, so the next version can be prepared. 1 person is enough (the
+ * preparer and the approver can also withdraw), and the state of the drive does not matter. A
+ * reason that is empty or has more than 1000 code points is an error of the caller (the API checks
+ * the reason first): the function throws a RangeError before any query.
+ */
+export async function withdrawVersion(
+  trx: Trx,
+  input: { driveCode: string; version: number; actorId: string; reason: string; now: Date },
+): Promise<Outcome<{ state: 'withdrawn' }>> {
+  const { driveCode, version, actorId, reason, now } = input;
+  const length = Array.from(reason).length;
+  if (length < 1 || length > MAX_REASON) {
+    throw new RangeError('withdrawal_reason_length');
+  }
+  const bad = badInput(driveCode, version);
+  if (bad !== null) {
+    return bad;
+  }
+  await lockDrive(trx, driveCode);
+  const context = await contextOf(trx, driveCode, version);
+  if (!context.ok) {
+    return context;
+  }
+  if (context.state !== 'approved') {
+    return invalidState(context.state);
+  }
+  await sql`update drive_config_publish set state = 'withdrawn', withdrawn_by = ${actorId},
+      withdrawn_at = ${now}, withdrawal_reason = ${reason}
+    where drive_code = ${driveCode} and version = ${version}`.execute(trx);
+  return { ok: true, state: 'withdrawn' };
 }
 
 /**
