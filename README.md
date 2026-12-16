@@ -2278,8 +2278,11 @@ candidate with no e-mail address gets a row `skipped` for the e-mail.
 `Location` set to a signed link (`READ_LINK_TTL_SECONDS`, file name `<application number>.pdf`,
 `Cache-Control: no-store`). Codes: `404` `drive_not_found`, `404` `application_not_found` (no
 submitted application of the account), `404` `pdf_not_ready` (no PDF yet), `503`
-`storage_unavailable` (a bad file setting or a signing error). The route writes no audit event; it
-writes the log line `application_pdf_link_issued` with the account, the drive and the application.
+`storage_unavailable` (a bad file setting or a signing error). Each signed link (the `302`) writes
+1 audit event `application.pdf_downloaded` with no data change: the candidate, the object
+`application` and its ID, no value, no key and no link (owner decision of 2026-12-16). A refusal
+writes no audit event. The route writes the log line `application_pdf_link_issued` with the
+account, the drive and the application.
 
 ### Audit and log events
 

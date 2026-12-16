@@ -7,11 +7,13 @@
 //
 // The order of the checks: the session (401), the drive (404 drive_not_found), the submitted
 // application of the account (404 application_not_found), the document (404 pdf_not_ready), the
-// link (503 storage_unavailable for a store or settings error). The route writes no row and no
-// audit event (P11, design conflict DC4): 1 log line application_pdf_link_issued with no key, no
-// link and no number.
+// link (503 storage_unavailable for a store or settings error). The route changes no row. Each
+// signed link (the 302) writes 1 audit event application.pdf_downloaded through withAudit with no
+// data change (owner decision of 2026-12-16, Q7 = DC4 (b)): the candidate, the object application
+// and its ID, no value. A refusal writes no event. 1 log line application_pdf_link_issued with no
+// key, no link and no number.
 import { Inject, Injectable } from '@nestjs/common';
-import { errorFields } from '@prb/audit';
+import { errorFields, withAudit } from '@prb/audit';
 import { ConfigError } from '@prb/config';
 import { readCurrentDocument } from '@prb/documents/read';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
@@ -20,6 +22,7 @@ import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { sessionOf } from '../account/request.js';
+import { auditContextOf } from '../audit/request-audit.js';
 import { ApplicationDraftService } from './application-draft.service.js';
 import { PDF_FILE_STORE } from './application-pdf.tokens.js';
 import { readApplication } from './application.store.js';
@@ -73,6 +76,16 @@ export class ApplicationPdfService {
           retryAfterSeconds: RETRY_SECONDS,
         });
       }
+      // The audit event of the download: no key, no link and no number in the row.
+      await withAudit(
+        db,
+        auditContextOf(req, {
+          action: 'application.pdf_downloaded',
+          objectType: 'application',
+          objectId: application.id,
+        }),
+        () => Promise.resolve(),
+      );
       this.logger.info(
         {
           event: 'application_pdf_link_issued',

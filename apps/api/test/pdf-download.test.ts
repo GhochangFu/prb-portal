@@ -186,7 +186,7 @@ describe('the download of the application PDF', () => {
     expect((await fetch(first)).status).toBe(403);
     const after = await countsOf(w, DBW, p1.id);
     // Owner decision of 2026-12-16 (Q7, DC4 (b)): 1 audit event for each download, no data change.
-    expect(after.events).toBe(before.events + 3);
+    expect(after.events).toBe((before.events ?? 0) + 3);
     expect(after.changes).toBe(before.changes);
     expect(await pdfEvents(w, p1.applicationId)).toHaveLength(3);
     expect(eventsOf(c, 'application_pdf_link_issued')).toHaveLength(3);
@@ -208,7 +208,7 @@ describe('the download of the application PDF', () => {
 
     const link = redirectOf(await pdf(c, p1.cookie, DBW));
     const after = await countsOf(w, DBW, p1.id);
-    expect(after.events).toBe(before.events + 1);
+    expect(after.events).toBe((before.events ?? 0) + 1);
     expect(after.changes).toBe(before.changes);
     const events = await pdfEvents(w, p1.applicationId);
     expect(events).toHaveLength(1);
