@@ -14,8 +14,10 @@ import {
   formErrorText,
   pairActions,
   pairRows,
+  queueFields,
   queueHref,
   queueQuery,
+  queueState,
   readFormError,
   readPairNotice,
   REASON_MAX,
@@ -411,5 +413,61 @@ describe('the functions of the duplicate pages', () => {
     const codes = Array.from((list ?? '').matchAll(/'([a-z_]+)'/g), (m) => m[1]);
     expect(codes.length).toBeGreaterThan(0);
     expect([...UNLINK_CODES]).toEqual(codes);
+  });
+
+  it('TC-R1-26-83 (unit) the queue state of a pair page query: only the parsed values; the back link uses the query first, then the Referer', () => {
+    const K = `${'A'.repeat(20)}.0123456789abcdef`;
+    // (a) valid values: the fields of queueHref, in its order.
+    expect(queueFields(queueState({ age: '7', status: 'open' }))).toEqual([
+      ['status', 'open'],
+      ['age', '7'],
+    ]);
+    expect(
+      queueFields(queueState({ status: 'duplicate', drive: 'kpsi26', age: '30', cursor: K })),
+    ).toEqual([
+      ['status', 'duplicate'],
+      ['drive', 'kpsi26'],
+      ['age', '30'],
+      ['cursor', K],
+    ]);
+    // Each invalid value is dropped; the valid values stay.
+    expect(queueFields(queueState({ status: 'x', age: '7' }))).toEqual([
+      ['status', 'open'],
+      ['age', '7'],
+    ]);
+    expect(queueFields(queueState({ drive: '//evil.example', status: 'not_duplicate' }))).toEqual([
+      ['status', 'not_duplicate'],
+    ]);
+    // (b) only hostile values, (c) a key 2 times, no value, the default: no field.
+    for (const params of [
+      {
+        drive: '//evil.example',
+        status: 'x',
+        age: 'https://evil.example/',
+        cursor: 'a\r\nSet-Cookie: x=1',
+      },
+      { status: 'https://evil.example/duplicates?status=open' },
+      { drive: 'kpsi26\r\nLocation: //evil.example' },
+      { status: ['open', 'duplicate'], age: ['7', '30'] },
+      { status: 'open' },
+      { notice: 'confirmed', form: 'confirm', error: 'reason_required' },
+      {},
+    ]) {
+      expect(queueState(params), JSON.stringify(params)).toBeNull();
+      expect(queueFields(queueState(params))).toEqual([]);
+    }
+
+    // The back link: the query of the pair page first, the Referer second, else /duplicates.
+    const referer = 'http://127.0.0.1:3102/duplicates?status=duplicate';
+    expect(backHref(referer, { notice: 'confirmed', status: 'open', age: '7' })).toBe(
+      '/duplicates?status=open&age=7',
+    );
+    expect(backHref(null, { notice: 'confirmed', drive: 'kpsi26' })).toBe(
+      '/duplicates?status=open&drive=kpsi26',
+    );
+    expect(backHref(referer, { notice: 'confirmed' })).toBe('/duplicates?status=duplicate');
+    expect(backHref(referer, { drive: '//evil.example' })).toBe('/duplicates?status=duplicate');
+    expect(backHref(null, { notice: 'confirmed', drive: '//evil.example' })).toBe('/duplicates');
+    expect(backHref(null, {})).toBe('/duplicates');
   });
 });

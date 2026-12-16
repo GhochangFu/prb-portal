@@ -358,4 +358,40 @@ describe('the components of the pair page', () => {
       expect(texts(html, /<p>(.*?)<\/p>/g), notice).toEqual([text]);
     }
   });
+
+  it('TC-R1-26-83 (form) the action form sends the queue filters in hidden fields', () => {
+    const html = renderToStaticMarkup(
+      <PairActionForm
+        url={`/duplicates/${ID_1}/act`}
+        action="confirm"
+        token="T"
+        id="confirm-reason"
+        fieldLabel="Reason for the confirm"
+        label="Confirm: same person"
+        variant="primary"
+        queue={[
+          ['status', 'open'],
+          ['age', '7'],
+        ]}
+      />,
+    );
+    expect(html).toContain('type="hidden" name="status" value="open"');
+    expect(html).toContain('type="hidden" name="age" value="7"');
+    expect(html).toContain('name="token" value="T"');
+    // With no filter: no hidden field of the queue.
+    const plain = renderToStaticMarkup(
+      <PairActionForm
+        url={`/duplicates/${ID_1}/act`}
+        action="confirm"
+        token="T"
+        id="confirm-reason"
+        fieldLabel="Reason for the confirm"
+        label="Confirm: same person"
+        variant="primary"
+      />,
+    );
+    for (const name of ['status', 'drive', 'age', 'cursor']) {
+      expect(plain).not.toContain(`name="${name}"`);
+    }
+  });
 });

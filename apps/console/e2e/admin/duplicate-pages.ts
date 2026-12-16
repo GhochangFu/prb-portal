@@ -4,13 +4,29 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
- * The test of the URL of a pair page: the path /duplicates/<id> and, with a notice, only the query
- * ?notice=<notice> (without a notice: no query). A function, not a RegExp made from a value
- * (semgrep detect-non-literal-regexp).
+ * The test of the URL of a pair page: the path /duplicates/<id> and, with a notice, the query
+ * ?notice=<notice>; with the queue filters, also these keys and values (TC-R1-26-83). No other
+ * key; without a notice and filters: no query. A function that compares URLSearchParams, not a
+ * RegExp made from a value (semgrep detect-non-literal-regexp).
  */
-export function pairUrl(id: string, notice?: string): (url: URL) => boolean {
-  const search = notice === undefined ? '' : `?notice=${notice}`;
-  return (url) => url.pathname === `/duplicates/${id}` && url.search === search;
+export function pairUrl(
+  id: string,
+  notice?: string,
+  queue: Readonly<Record<string, string>> = {},
+): (url: URL) => boolean {
+  const expected = new URLSearchParams(queue);
+  if (notice !== undefined) expected.set('notice', notice);
+  return (url) =>
+    url.pathname === `/duplicates/${id}` &&
+    sameQuery(url.searchParams, expected) &&
+    (expected.size > 0 || url.search === '');
+}
+
+/** The 2 queries have the same keys and values (each key 1 time), in any order. */
+export function sameQuery(actual: URLSearchParams, expected: URLSearchParams): boolean {
+  const sorted = (query: URLSearchParams): string =>
+    JSON.stringify([...query.entries()].sort(([a], [b]) => a.localeCompare(b)));
+  return sorted(actual) === sorted(expected);
 }
 
 /** The link "View the pair of <reg 1> and <reg 2>" of the list. */

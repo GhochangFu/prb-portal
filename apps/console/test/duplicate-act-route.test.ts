@@ -269,4 +269,83 @@ describe('POST /duplicates/:id/act', () => {
       expect(body).toContain(`Request ID: ${REQUEST_ID}`);
     }
   });
+
+  it('TC-R1-26-83 (route) each 303 keeps only the parsed queue filters of the form', async () => {
+    const K = `${'A'.repeat(20)}.0123456789abcdef`;
+    const queue = { status: 'open', age: '7' };
+    // The success notice: the filters after the notice, in the order of queueHref.
+    actMock.mockResolvedValueOnce({ status: 200, body: { id: ID, status: 'duplicate' } });
+    const done = await post(form('confirm', { reason: R1, age: '7', status: 'open' }));
+    expect(done.status).toBe(303);
+    expect(done.headers.get('location')).toBe(`${PAGE}?notice=confirmed&status=open&age=7`);
+    // The token of the action is the same with the filters: the call is made.
+    expect(actMock).toHaveBeenCalledTimes(1);
+    expect(actMock).toHaveBeenLastCalledWith(SESSION, FORWARD, ID, 'confirm', {
+      decision: 'duplicate',
+      reason: R1,
+    });
+
+    // All 4 values.
+    actMock.mockResolvedValueOnce({ status: 200, body: { id: ID, status: 'not_duplicate' } });
+    const all = await post(
+      form('refuse', { reason: R1, status: 'duplicate', drive: 'kpsi26', age: '30', cursor: K }),
+    );
+    expect(all.headers.get('location')).toBe(
+      `${PAGE}?notice=refused&status=duplicate&drive=kpsi26&age=30&cursor=${K}`,
+    );
+
+    // Hostile values are dropped; a valid value next to them stays.
+    const hostile = {
+      drive: '//evil.example',
+      status: 'x',
+      age: 'https://evil.example/',
+      cursor: 'a\r\nSet-Cookie: x=1',
+    };
+    actMock.mockResolvedValueOnce({ status: 200, body: { id: ID, status: 'duplicate' } });
+    const bad = await post(form('confirm', { reason: R1, ...hostile }));
+    expect(bad.headers.get('location')).toBe(`${PAGE}?notice=confirmed`);
+    actMock.mockResolvedValueOnce({ status: 200, body: { id: ID, status: 'duplicate' } });
+    const mixed = await post(form('confirm', { reason: R1, ...hostile, age: '7' }));
+    expect(mixed.headers.get('location')).toBe(`${PAGE}?notice=confirmed&status=open&age=7`);
+    actMock.mockResolvedValueOnce({ status: 200, body: { id: ID, status: 'duplicate' } });
+    const url = await post(
+      form('confirm', { reason: R1, status: 'https://evil.example/duplicates?status=open' }),
+    );
+    expect(url.headers.get('location')).toBe(`${PAGE}?notice=confirmed`);
+
+    // The form error before the call, and the form error and the notice of the admin group.
+    const empty = await post(form('confirm', { reason: '', ...queue }));
+    expect(empty.headers.get('location')).toBe(
+      `${PAGE}?form=confirm&error=reason_required&status=open&age=7`,
+    );
+    actMock.mockResolvedValueOnce({ status: 422, body: { error: 'reason_too_long' } });
+    const long = await post(form('confirm', { reason: R1, ...queue }));
+    expect(long.headers.get('location')).toBe(
+      `${PAGE}?form=confirm&error=reason_too_long&status=open&age=7`,
+    );
+    actMock.mockResolvedValueOnce({ status: 409, body: { error: 'duplicate_already_decided' } });
+    const decided = await post(form('confirm', { reason: R1, ...queue }));
+    expect(decided.headers.get('location')).toBe(
+      `${PAGE}?notice=already-decided&status=open&age=7`,
+    );
+    // The session end: the pair page with the filters in returnTo.
+    actMock.mockResolvedValueOnce({ status: 401, body: { error: 'unauthorized' } });
+    const ended = await post(form('confirm', { reason: R1, ...queue }));
+    expect(ended.headers.get('location')).toBe(
+      `/sign-in/ended?returnTo=${encodeURIComponent(`${PAGE}?status=open&age=7`)}`,
+    );
+    const noCookie = await post(form('confirm', { reason: R1, ...queue }), { cookie: null });
+    expect(noCookie.headers.get('location')).toBe(
+      `/sign-in/ended?returnTo=${encodeURIComponent(`${PAGE}?status=open&age=7`)}`,
+    );
+
+    // Each Location is a relative path of the pair page, with no hostile text.
+    for (const answer of [done, all, bad, mixed, url, empty, long, decided]) {
+      const location = answer.headers.get('location') ?? '';
+      expect(location.startsWith(`${PAGE}?`), location).toBe(true);
+      for (const absent of ['//', 'evil', '\r', '\n', 'Set-Cookie']) {
+        expect(location.includes(absent), `${location} ${absent}`).toBe(false);
+      }
+    }
+  });
 });

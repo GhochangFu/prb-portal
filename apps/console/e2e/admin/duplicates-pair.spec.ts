@@ -4,7 +4,7 @@
 // test starts with dup.reset() (duplicate-world.ts) and ends with it too.
 import { type Locator, type Page } from '@playwright/test';
 import { R1, RB, T26, U1, duplicateWorld, type SeedCandidate } from './duplicate-world';
-import { field, openPair, pairLink, pairUrl } from './duplicate-pages';
+import { field, openPair, pairLink, pairUrl, sameQuery } from './duplicate-pages';
 import { expect, test } from './fixtures';
 import { navLinks, signInInBrowser, tableOf, tableTexts } from './pages';
 import type { SeedName, World } from './world';
@@ -408,4 +408,37 @@ test('TC-R1-26-68 an unlink after another unlink shows the current state', async
   await expect(valueOf(unlink, 'Reason')).toHaveText('Wrong data');
   await expectNoForm(page);
   expect(await world.auditEvents('duplicate.unlink')).toHaveLength(1);
+});
+
+test('TC-R1-26-83 "Back to the queue" keeps the queue filters after a confirm', async ({
+  page,
+  world,
+  playwright,
+}) => {
+  test.setTimeout(90_000);
+  const dup = duplicateWorld(world, playwright);
+  await dup.reset();
+  const [c1, c2] = [await dup.named('C1'), await dup.named('C2')];
+  const id = await dup.entry(c1, c2, { detectedAt: '2026-12-08T10:00:00.000Z' });
+  await signIn(page, world, 'PU4');
+  await page.goto('/duplicates?status=open&age=7');
+  const [p1, p2] = inOrder(c1, c2);
+  await openPair(page, pairLink(page, p1.registrationNo, p2.registrationNo), id);
+
+  await field(page, 'Reason for the confirm').fill(R1);
+  await page.getByRole('button', { name: 'Confirm: same person' }).click();
+  const queue = { status: 'open', age: '7' };
+  await expect(page).toHaveURL(pairUrl(id, 'confirmed', queue));
+  await expectNotice(page, 'The 2 accounts are linked.');
+
+  const back = page.getByRole('link', { name: 'Back to the queue' });
+  const href = new URL((await back.getAttribute('href')) ?? '', page.url());
+  expect(href.origin).toBe(new URL(page.url()).origin);
+  expect(href.pathname).toBe('/duplicates');
+  expect(sameQuery(href.searchParams, new URLSearchParams(queue))).toBe(true);
+  await back.click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/duplicates' && sameQuery(url.searchParams, new URLSearchParams(queue)),
+  );
 });
