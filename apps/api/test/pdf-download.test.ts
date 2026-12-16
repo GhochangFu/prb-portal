@@ -236,6 +236,25 @@ describe('the download of the application PDF', () => {
     expect(counts).toStrictEqual({ application: 1, document: 1 });
   });
 
+  // This test runs before the test that stops the store server: just after a restart the store
+  // can answer a write with 500 (startServer waits only for an answer), and this test uploads.
+  it('TC-R1-17-32 the other methods of the path give 404 with a session, and no route is public', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    for (const method of ['post', 'put', 'patch', 'delete'] as const) {
+      expect((await pdf(c, p1.cookie, DBW, { method })).status, method).toBe(404);
+      expect([401, 403]).toContain((await pdf(c, undefined, DBW, { method })).status);
+    }
+    const reflector = new Reflector();
+    const proto = ApplicationPdfController.prototype as unknown as Record<string, unknown>;
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      const handler = proto[name];
+      if (name === 'constructor' || typeof handler !== 'function') continue;
+      expect(reflector.get<boolean | undefined>(IS_PUBLIC, handler), name).toBeUndefined();
+    }
+    expect(reflector.get<boolean | undefined>(IS_PUBLIC, ApplicationPdfController)).toBeUndefined();
+  });
+
   it('TC-R1-17-60 a store setting error gives 503 with no detail', async () => {
     const { w, c } = await setup();
     const p1 = await submittedCand(w, c);
@@ -260,22 +279,5 @@ describe('the download of the application PDF', () => {
     usePdfStore(c);
     await stopStore();
     redirectOf(await pdf(c, p1.cookie, DBW));
-  });
-
-  it('TC-R1-17-32 the other methods of the path give 404 with a session, and no route is public', async () => {
-    const { w, c } = await setup();
-    const p1 = await submittedCand(w, c);
-    for (const method of ['post', 'put', 'patch', 'delete'] as const) {
-      expect((await pdf(c, p1.cookie, DBW, { method })).status, method).toBe(404);
-      expect([401, 403]).toContain((await pdf(c, undefined, DBW, { method })).status);
-    }
-    const reflector = new Reflector();
-    const proto = ApplicationPdfController.prototype as unknown as Record<string, unknown>;
-    for (const name of Object.getOwnPropertyNames(proto)) {
-      const handler = proto[name];
-      if (name === 'constructor' || typeof handler !== 'function') continue;
-      expect(reflector.get<boolean | undefined>(IS_PUBLIC, handler), name).toBeUndefined();
-    }
-    expect(reflector.get<boolean | undefined>(IS_PUBLIC, ApplicationPdfController)).toBeUndefined();
   });
 });

@@ -42,14 +42,32 @@ function readObjects(bytes: Uint8Array): Map<number, PdfObject> {
   return objects;
 }
 
-function refOf(dict: string, key: string): number | undefined {
-  const match = new RegExp(`/${key}\\s+(\\d+) 0 R`).exec(dict);
+// The fixed keys that the reader follows: 1 literal pattern each (no RegExp from a value).
+const REF_PATTERNS = {
+  Pages: /\/Pages\s+(\d+) 0 R/,
+  FontDescriptor: /\/FontDescriptor\s+(\d+) 0 R/,
+  ToUnicode: /\/ToUnicode\s+(\d+) 0 R/,
+  Contents: /\/Contents\s+(\d+) 0 R/,
+  Resources: /\/Resources\s+(\d+) 0 R/,
+  Font: /\/Font\s+(\d+) 0 R/,
+} as const;
+const INLINE_PATTERNS = {
+  Resources: /\/Resources\s*<<([^<>]*)>>/,
+  Font: /\/Font\s*<<([^<>]*)>>/,
+} as const;
+
+function refOf(dict: string, key: keyof typeof REF_PATTERNS): number | undefined {
+  const match = REF_PATTERNS[key].exec(dict);
   return match === null ? undefined : Number(match[1]);
 }
 
 /** The text of an inline dictionary `/<key> << ... >>` (no nested dictionary inside), or of its object. */
-function subDict(objects: Map<number, PdfObject>, dict: string, key: string): string {
-  const inline = new RegExp(`/${key}\\s*<<([^<>]*)>>`).exec(dict);
+function subDict(
+  objects: Map<number, PdfObject>,
+  dict: string,
+  key: keyof typeof INLINE_PATTERNS,
+): string {
+  const inline = INLINE_PATTERNS[key].exec(dict);
   if (inline !== null) return inline[1] ?? '';
   const ref = refOf(dict, key);
   return ref === undefined ? '' : (objects.get(ref)?.dict ?? '');
