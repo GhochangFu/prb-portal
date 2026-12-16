@@ -6,7 +6,14 @@
 // names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
-import { type AppConfig, ConfigError, loadConfig, namesOf, portalOriginSchema } from '@prb/config';
+import {
+  type AppConfig,
+  ConfigError,
+  loadConfig,
+  namesOf,
+  portalOriginSchema,
+  requireTrustProxyHops,
+} from '@prb/config';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
 import { type AadhaarKeyRing, loadAadhaarKeyRing } from '@prb/profile';
 import { loadStaffConfig, type StaffConfig } from '@prb/staff';
@@ -88,6 +95,12 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
 
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   const names = namesOf(() => loadConfig(env));
+  // The API reads the client address: TRUST_PROXY_HOPS has no default in production (R1-46).
+  names.push(
+    ...namesOf(() => {
+      requireTrustProxyHops(env);
+    }),
+  );
   if (env.API_GROUP !== 'candidate') {
     if (env.API_GROUP === 'admin') names.push(...namesOf(() => loadStaffConfig(env)));
     names.push(...namesOf(() => loadTelemetryConfig(env)));

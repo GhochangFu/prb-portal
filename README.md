@@ -513,7 +513,7 @@ The hash text writes a number the way PostgreSQL `jsonb` does. For example, `1e2
 | `AUDIT_RETENTION_DAYS`                                 | 1 to 36500. No default. Days to keep each copy, counted from the end of its IST day.                                                 |
 | `AUDIT_LINK_INTERVAL_SECONDS`                          | 10 to 3600. Default 60.                                                                                                              |
 | `AUDIT_UNLINKED_MAX_AGE_MINUTES`                       | 5 to 10080. Default 60. Age in minutes × 60 must be more than the interval in seconds. A 1-hour interval needs an age of 61 or more. |
-| `TRUST_PROXY_HOPS`                                     | 0 to 10. Default 0. Setting of the API.                                                                                              |
+| `TRUST_PROXY_HOPS`                                     | 0 to 10. Default 0, but no default in production. Setting of the API and the OTP service.                                            |
 
 A bad setting stops the worker. The message names the variables and never shows a value.
 
@@ -526,6 +526,17 @@ the IP address of a proxy. The login limit of R1-46 counts per IP address too: a
 too high lets a client choose its IP address and so avoid the delay of 1 IP address; a number that
 is too low makes all clients 1 IP address, so the delay of 1 attacker stops each user. With a CDN
 or WAF and then a load balancer (design §16.1) the number is 2.
+
+With `NODE_ENV=production`, the API (both groups) and the OTP service do not start when
+`TRUST_PROXY_HOPS` is not set: the message names `TRUST_PROXY_HOPS` (R1-46 owner review). The
+default 0 is only for development and test. Before a deployment:
+
+1. Lock the origin: only the CDN or WAF and the load balancer can reach the API and the OTP
+   service (a security group or a firewall rule of the hosts). A client that reaches the origin
+   directly can write any `X-Forwarded-For` entry.
+2. Count the proxies that add an `X-Forwarded-For` entry in front of the services, and set
+   `TRUST_PROXY_HOPS` to that number (2 with a CDN or WAF and then a load balancer). Use the same
+   value for the API and the OTP service.
 
 ### Retention
 
