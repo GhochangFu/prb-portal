@@ -12,6 +12,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DrivePublishModule } from './drive-publish/drive-publish.module.js';
 import { DriveListModule } from './drives/drive-list.module.js';
 import { DuplicateModule } from './duplicate/duplicate.module.js';
+import { HoldModule } from './hold/hold.module.js';
 import { MastersModule } from './masters/masters.module.js';
 import { AdminMetaModule, CandidateMetaModule } from './meta/meta.controller.js';
 import { ProfileModule } from './profile/profile.module.js';
@@ -33,5 +34,12 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     ApplicationFilesModule,
     ApplicationsModule,
   ],
-  admin: [AdminMetaModule, DuplicateModule, DashboardModule, DrivePublishModule, AuditViewModule],
+  admin: [
+    AdminMetaModule,
+    DuplicateModule,
+    DashboardModule,
+    DrivePublishModule,
+    AuditViewModule,
+    HoldModule,
+  ],
 };

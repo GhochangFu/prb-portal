@@ -3,7 +3,7 @@
 // changes the table application (the column state only: submitted <-> held, held -> cancelled;
 // conflict C1 of the item plan). Each statement is a fixed text with parameters. Each write runs
 // in an audit transaction of the caller (withAudit or withAuditContext).
-import { sql, type Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { HoldMember } from './plan.js';
 
 // The advisory locks of the hold rule (planner decision D3). 1 key for each account:
@@ -180,4 +180,124 @@ export async function setDecidedState<DB>(
   const result = await sql`update public.application set state = ${input.state}
     where id = ${input.applicationId}::bigint and state = 'held'`.execute(trx);
   if (result.numAffectedRows !== 1n) throw invalid();
+}
+
+// 1 side of a hold in the queue: the held application or the valid application.
+export interface HoldSide {
+  applicationId: string;
+  applicationNo: string;
+  submittedAt: Date;
+  candidateId: string;
+  name: string; // application.name: the name at the submit
+}
+
+// 1 hold row with its 2 applications (the queue of the PRB admin).
+export interface HoldRow {
+  id: string;
+  heldAt: Date;
+  heldAtText: string; // the database text with microseconds, for the cursor
+  trigger: HoldTrigger;
+  status: HoldStatus;
+  decidedAt: Date | null;
+  decidedBy: string | null;
+  decisionReason: string | null;
+  held: HoldSide;
+  valid: HoldSide;
+}
+
+interface HoldSqlRow {
+  id: string;
+  held_at: Date;
+  held_at_text: string;
+  trigger: HoldTrigger;
+  status: HoldStatus;
+  decided_at: Date | null;
+  decided_by: string | null;
+  decision_reason: string | null;
+  held_id: string;
+  held_no: string;
+  held_submitted_at: Date;
+  held_candidate_id: string;
+  held_name: string;
+  valid_id: string;
+  valid_no: string;
+  valid_submitted_at: Date;
+  valid_candidate_id: string;
+  valid_name: string;
+}
+
+const HOLD_COLUMNS = sql`h.id::text as id, h.held_at,
+  pg_catalog.to_char(h.held_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+    as held_at_text,
+  h.trigger, h.status, h.decided_at, h.decided_by::text as decided_by, h.decision_reason,
+  a.id::text as held_id, a.application_no as held_no, a.submitted_at as held_submitted_at,
+  a.candidate_id as held_candidate_id, a.name as held_name,
+  v.id::text as valid_id, v.application_no as valid_no, v.submitted_at as valid_submitted_at,
+  v.candidate_id as valid_candidate_id, v.name as valid_name`;
+
+const HOLD_FROM = sql`public.application_hold h
+  join public.application a on a.id = h.application_id
+  join public.application v on v.id = h.valid_application_id`;
+
+function toHold(row: HoldSqlRow): HoldRow {
+  return {
+    id: row.id,
+    heldAt: row.held_at,
+    heldAtText: row.held_at_text,
+    trigger: row.trigger,
+    status: row.status,
+    decidedAt: row.decided_at,
+    decidedBy: row.decided_by,
+    decisionReason: row.decision_reason,
+    held: {
+      applicationId: row.held_id,
+      applicationNo: row.held_no,
+      submittedAt: row.held_submitted_at,
+      candidateId: row.held_candidate_id,
+      name: row.held_name,
+    },
+    valid: {
+      applicationId: row.valid_id,
+      applicationNo: row.valid_no,
+      submittedAt: row.valid_submitted_at,
+      candidateId: row.valid_candidate_id,
+      name: row.valid_name,
+    },
+  };
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The open holds in the order held_at, id, after the position (the cursor of the queue).
+export async function listOpenHolds<DB>(
+  db: Kysely<DB> | Transaction<DB>,
+  input: { limit: number; after?: { heldAtText: string; id: string } },
+): Promise<HoldRow[]> {
+  const after =
+    input.after === undefined
+      ? sql`true`
+      : sql`(h.held_at, h.id) > (${input.after.heldAtText}::timestamptz, ${input.after.id}::uuid)`;
+  const result = await sql<HoldSqlRow>`select ${HOLD_COLUMNS} from ${HOLD_FROM}
+    where h.status = 'open' and ${after}
+    order by h.held_at, h.id limit ${input.limit}`.execute(db);
+  return result.rows.map(toHold);
+}
+
+// The number of the open holds.
+export async function countOpenHolds<DB>(db: Kysely<DB> | Transaction<DB>): Promise<number> {
+  const result = await sql<{ total: number }>`select count(*)::int as total
+    from public.application_hold where status = 'open'`.execute(db);
+  return result.rows[0]?.total ?? 0;
+}
+
+// The hold with the ID (any status), or undefined. Not a UUID: undefined.
+export async function findHold<DB>(
+  db: Kysely<DB> | Transaction<DB>,
+  id: string,
+): Promise<HoldRow | undefined> {
+  if (!UUID_PATTERN.test(id)) return undefined;
+  const result = await sql<HoldSqlRow>`select ${HOLD_COLUMNS} from ${HOLD_FROM}
+    where h.id = ${id}::uuid`.execute(db);
+  const row = result.rows[0];
+  return row === undefined ? undefined : toHold(row);
 }

@@ -64,10 +64,7 @@ describe('the users of the hold tables', () => {
       (file) => file.startsWith(HOLDS_SOURCE) || file.startsWith(API_SOURCE),
     );
     expect(own.length).toBeGreaterThan(2);
-    // Task 9 of the item plan adds the API module.
-    if (existsSync(join(repoRoot, API_SOURCE))) {
-      expect(own.some((file) => file.startsWith(API_SOURCE))).toBe(true);
-    }
+    expect(own.some((file) => file.startsWith(API_SOURCE))).toBe(true);
     const unsafe = own.flatMap((file) => {
       const text = readFileSync(join(repoRoot, file), 'utf8');
       return FORBIDDEN.filter((word) => text.includes(word)).map((word) => `${file}: ${word}`);

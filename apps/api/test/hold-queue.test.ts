@@ -195,7 +195,7 @@ describe('the queue of the held applications of a drive', () => {
     const d = await hl(m, encodeURIComponent("t_nofee_2024' OR '1'='1"), { cookie });
     expect([400, 404]).toContain(d.status);
     expect(['bad_request', 'drive_not_found']).toContain((d.body as { error: string }).error);
-    expect(d.text).not.toMatch(/OR|select|where/i);
+    expect(d.text).not.toMatch(/ OR |'|\bselect\b|\bwhere\b/i);
     plain(d);
     // (f)
     const f = await hl(m, Z0, { cookie }, { drive: ZM });
