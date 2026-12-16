@@ -119,7 +119,8 @@ const STATUS: Record<Refusal['code'], number> = {
   test_candidates_failed: 422,
 };
 
-function coded(code: Refusal['code']): CodedHttpException {
+// The HTTP error of a refusal code of the store (also for the export of R1-55).
+export function coded(code: Refusal['code']): CodedHttpException {
   return new CodedHttpException(STATUS[code], code);
 }
 
@@ -128,7 +129,7 @@ function driveNotFound(): CodedHttpException {
 }
 
 // 404 drive_not_found before any query when the text is not a drive code.
-function checkDriveCode(driveCode: string): void {
+export function checkDriveCode(driveCode: string): void {
   if (!DRIVE_CODE_PATTERN.test(driveCode)) throw driveNotFound();
 }
 

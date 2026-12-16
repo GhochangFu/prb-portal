@@ -8,9 +8,9 @@
 // or a repeated key: 400; a drive code that does not have the form of a drive code: 404
 // drive_not_found; a version that does not have the form of a version: 400; then the reason (422).
 // The actor is the account that StaffGuard read for this request.
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
 import { requestIdOf } from '@prb/http';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { RequirePermission, StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
@@ -28,6 +28,7 @@ import {
   type VersionListBody,
 } from './drive-publish.dto.js';
 import { DrivePublishService, type PublishCall } from './drive-publish.service.js';
+import { RecheckExportService } from './recheck-export.service.js';
 
 function callOf(req: Request): PublishCall {
   const staff = staffOf(req);
@@ -41,7 +42,10 @@ function callOf(req: Request): PublishCall {
 
 @Controller('admin/v1/drives')
 export class DrivePublishController {
-  constructor(@Inject(DrivePublishService) private readonly publish: DrivePublishService) {}
+  constructor(
+    @Inject(DrivePublishService) private readonly publish: DrivePublishService,
+    @Inject(RecheckExportService) private readonly exports: RecheckExportService,
+  ) {}
 
   @StaffSession()
   @Get()
@@ -136,6 +140,20 @@ export class DrivePublishController {
   ): Promise<RecheckBody> {
     noQuery(req);
     return this.publish.recheck(callOf(req), driveCode, version);
+  }
+
+  // Route 12 (R1-55): the CSV file of 1 full list of the newest re-check list. The service writes
+  // the answer (a stream).
+  @RequirePermission('config.read', { kind: 'drive', drive: 'driveCode' })
+  @Get(':driveCode/versions/:version/recheck/export')
+  async recheckExport(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const query = queryOf(req, ['list']);
+    await this.exports.stream(callOf(req), driveCode, version, query, res);
   }
 
   @RequirePermission('corrigendum.approve', { kind: 'drive', drive: 'driveCode' })
