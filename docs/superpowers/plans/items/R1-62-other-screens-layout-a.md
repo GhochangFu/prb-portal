@@ -493,9 +493,7 @@ export function loaded(page: Page): Promise<void>;
 /** Clicks the header button (default name 'Menu') until aria-expanded is 'true'. */
 export function openMenu(page: Page, name?: string): Promise<void>;
 /** The footer and main boxes of e2e/frame.spec.ts (TC-R1-58-24). */
-export function bottomOf(
-  page: Page,
-): Promise<{
+export function bottomOf(page: Page): Promise<{
   footerTop: number;
   footerBottom: number;
   mainBottom: number;
