@@ -691,10 +691,25 @@ importers:
         version: 8.23.1
 
   packages/documents:
-    devDependencies:
+    dependencies:
+      '@prb/application':
+        specifier: workspace:*
+        version: link:../application
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@prb/config':
+        specifier: workspace:*
+        version: link:../config
       '@prb/drives':
         specifier: workspace:*
         version: link:../drives
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../files
+      '@prb/ui':
+        specifier: workspace:*
+        version: link:../ui
 
   packages/drive-config:
     dependencies:

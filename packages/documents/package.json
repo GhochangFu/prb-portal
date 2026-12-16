@@ -29,7 +29,12 @@
     "test": "pnpm run build && vitest run --coverage",
     "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
-  "devDependencies": {
-    "@prb/drives": "workspace:*"
+  "dependencies": {
+    "@prb/application": "workspace:*",
+    "@prb/audit": "workspace:*",
+    "@prb/config": "workspace:*",
+    "@prb/drives": "workspace:*",
+    "@prb/files": "workspace:*",
+    "@prb/ui": "workspace:*"
   }
 }
