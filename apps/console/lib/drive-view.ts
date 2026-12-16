@@ -74,7 +74,8 @@ export function formErrorOf(notice: DriveNotice | undefined): FormError | undefi
 }
 
 // The states from which a super admin can prepare the version.
-const PREPARE_FROM = ['recorded', 'refused', 'recheck_refused'];
+// A withdrawn version can be prepared again (R1-56, D13).
+const PREPARE_FROM = ['recorded', 'refused', 'recheck_refused', 'withdrawn'];
 
 /**
  * The controls of a version page for the staff member: `prepare`, `decide` (approve and refuse),

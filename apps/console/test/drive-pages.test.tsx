@@ -411,7 +411,9 @@ describe('the withdraw of an approved version (R1-56)', () => {
     const approved = await pageHtml(SA1, APPROVED);
     expect(formsOf(approved)).toEqual([own('withdraw')]);
     const form = formHtml(approved, 'withdraw') ?? '';
-    expect(form).toMatch(/^<form method="post" action="\/drives\/kp_cons_2024\/versions\/2\/act"/);
+    const formTag = /^<form[^>]*>/.exec(form)?.[0] ?? '';
+    expect(formTag).toContain('method="post"');
+    expect(formTag).toContain('action="/drives/kp_cons_2024/versions/2/act"');
     const textarea = /<textarea[^>]*>/.exec(form)?.[0] ?? '';
     expect(textarea).toContain('id="withdraw-reason"');
     expect(textarea).toContain('name="reason"');
