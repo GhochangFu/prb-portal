@@ -76,6 +76,11 @@ test.describe('the download link of the application PDF', () => {
     await link.click();
     await expect(pdfNote(page)).toHaveText(t('en', 'pdf.notReady'));
     await expect(page).toHaveURL(`${ORIGIN}${CONF}`);
+    // The a11y review: the focus stays on the link, the text is a status, and axe finds nothing.
+    await expect(link).toBeFocused();
+    await expect(pdfNote(page)).toHaveAttribute('role', 'status');
+    await settled(page);
+    expect(await axeViolations(page)).toStrictEqual([]);
 
     await makePdf(input.mobile);
     // No signed link of the PDF object on the page (the previews of the photo and the signature

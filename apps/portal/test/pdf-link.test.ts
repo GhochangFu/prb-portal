@@ -29,7 +29,7 @@ const TEXTS = {
     'pdf.form.signature': 'Signature',
   },
   bn: {
-    'pdf.download': 'আবেদনপত্র ডাউনলোড করুন (PDF)',
+    'pdf.download': 'আবেদনপত্র ডাউনলোড করুন (পিডিএফ)',
     'pdf.note': 'জমা দেওয়ার প্রায় এক মিনিটের মধ্যে পোর্টাল আবেদনপত্রটি তৈরি করে।',
     'pdf.notReady': 'আবেদনপত্রটি এখনও তৈরি হয়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
     'pdf.unavailable': 'এখন আবেদনপত্রটি পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।',
@@ -42,6 +42,13 @@ const TEXTS = {
 } as const;
 
 const PATH = '/candidate/v1/drives/wbp_cons_2024/application/pdf';
+
+/** The text of an answer comes 100 ms after the text is cleared (as ApplyLive). */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  });
+}
 
 afterEach(() => {
   cleanup();
@@ -88,6 +95,9 @@ describe('the download link of the application PDF', () => {
     expect(link.getAttribute('href')).toBe(PATH);
     expect(link.textContent).toBe(TEXTS.en['pdf.download']);
     expect(link.getAttribute('data-ready')).toBe('true');
+    // A secondary button with the download icon (as the acknowledgement slip, the a11y review).
+    expect(link.className).toBe('rb-btn rb-btn-secondary');
+    expect(link.querySelector('svg.rb-icon')?.getAttribute('aria-hidden')).toBe('true');
     const status = (): string => container.querySelector('[role="status"]')?.textContent ?? '';
     expect(status()).toBe(TEXTS.en['pdf.note']);
     expect(container.innerHTML).not.toContain('X-Amz-');
@@ -108,15 +118,60 @@ describe('the download link of the application PDF', () => {
       credentials: 'same-origin',
       cache: 'no-store',
     });
+    await settle();
+    expect(status()).toBe(TEXTS.en['pdf.notReady']);
+    // The same answer again: the text is cleared, then set again, so a screen reader reads it.
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await click();
+    expect(status()).toBe('');
+    await settle();
     expect(status()).toBe(TEXTS.en['pdf.notReady']);
     // A fetch that throws: unavailable.
     fetchMock.mockRejectedValueOnce(new TypeError('network'));
     await click();
+    await settle();
     expect(status()).toBe(TEXTS.en['pdf.unavailable']);
     // 503: unavailable.
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
     await click();
+    await settle();
     expect(status()).toBe(TEXTS.en['pdf.unavailable']);
+  });
+
+  it('TC-R1-17-38 a second click during a request sends no second request', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { container } = render(
+      createElement(ApplicationPdfLink, { lang: 'en', driveCode: 'wbp_cons_2024' }),
+    );
+    const link = container.querySelector('a');
+    if (link === null) throw new Error('no link');
+    await act(async () => {
+      fireEvent.click(link);
+      fireEvent.click(link);
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answer(new Response(null, { status: 404 }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(TEXTS.en['pdf.notReady']);
+    // The request ended: the next click sends a request.
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await act(async () => {
+      fireEvent.click(link);
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('TC-R1-17-38 an opaque redirect starts the download and 401 reloads the page', async () => {
@@ -133,6 +188,14 @@ describe('the download link of the application PDF', () => {
     expect(link.textContent).toBe(TEXTS.bn['pdf.download']);
     expect(container.querySelector('[role="status"]')?.textContent).toBe(TEXTS.bn['pdf.note']);
 
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await act(async () => {
+      fireEvent.click(link);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(TEXTS.bn['pdf.notReady']);
     fetchMock.mockResolvedValueOnce({ type: 'opaqueredirect', status: 0 } as Response);
     await act(async () => {
       fireEvent.click(link);
@@ -141,6 +204,9 @@ describe('the download link of the application PDF', () => {
     });
     expect(assign).toHaveBeenCalledWith(PATH);
     expect(reload).not.toHaveBeenCalled();
+    // The download does not change the text: no second reading of the note.
+    await settle();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(TEXTS.bn['pdf.notReady']);
 
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
     await act(async () => {
@@ -149,6 +215,5 @@ describe('the download link of the application PDF', () => {
       await Promise.resolve();
     });
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(TEXTS.bn['pdf.note']);
   });
 });
