@@ -379,6 +379,9 @@ importers:
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
+      '@prb/summary':
+        specifier: workspace:*
+        version: link:../../packages/summary
       '@prb/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1052,6 +1055,9 @@ importers:
 
   packages/summary:
     dependencies:
+      '@prb/application':
+        specifier: workspace:*
+        version: link:../application
       '@prb/audit':
         specifier: workspace:*
         version: link:../audit

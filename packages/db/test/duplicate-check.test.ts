@@ -276,9 +276,10 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-50, R1-29, R1-28 and R1-26: the unlink file (0011), the publish file (0012), the read
-    // index file (0013) and the link reason file (0019) sort after the duplicate file.
-    expect(first.lines).toContain('central: applied 5');
+    // R1-50, R1-29, R1-28, R1-23 and R1-26: the unlink file (0011), the publish file (0012), the
+    // read index file (0013), the summary draft file (0017) and the link reason file (0019) sort
+    // after the duplicate file.
+    expect(first.lines).toContain('central: applied 6');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
@@ -635,9 +636,9 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-29, R1-28 and R1-26: the publish file (0012), the read index file (0013) and the link
-    // reason file (0019) sort after the unlink file.
-    expect(first.lines).toContain('central: applied 4');
+    // R1-29, R1-28, R1-23 and R1-26: the publish file (0012), the read index file (0013), the
+    // summary draft file (0017) and the link reason file (0019) sort after the unlink file.
+    expect(first.lines).toContain('central: applied 5');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {

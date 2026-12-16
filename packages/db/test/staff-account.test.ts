@@ -203,6 +203,7 @@ describe('R1-07 the central staff tables', () => {
         '0011_candidate_unlink',
         '0012_drive_config_publish',
         '0013_audit_read_index',
+        '0017_summary_draft',
         '0019_candidate_link_reason',
       ],
     });

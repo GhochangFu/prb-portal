@@ -105,6 +105,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0011_candidate_unlink',
       '0012_drive_config_publish',
       '0013_audit_read_index',
+      '0017_summary_draft',
       '0019_candidate_link_reason',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -125,6 +126,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0010_draft_declarations',
             '0011_application_submit',
             '0012_application_fee_payment',
+            '0014_draft_summary_outbox',
           ],
         },
       ],
@@ -178,6 +180,7 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0011_candidate_unlink' &&
           r.name !== '0012_drive_config_publish' &&
           r.name !== '0013_audit_read_index' &&
+          r.name !== '0017_summary_draft' &&
           r.name !== '0019_candidate_link_reason',
       ),
     ).toEqual(historyBefore.central);
@@ -193,7 +196,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0009_audit_read_index' &&
           r.name !== '0010_draft_declarations' &&
           r.name !== '0011_application_submit' &&
-          r.name !== '0012_application_fee_payment',
+          r.name !== '0012_application_fee_payment' &&
+          r.name !== '0014_draft_summary_outbox',
       ),
     ).toEqual(historyBefore.drive);
 

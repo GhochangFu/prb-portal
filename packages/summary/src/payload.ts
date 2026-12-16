@@ -1,11 +1,14 @@
 // The payload of an outbox row. The parser accepts only the 9 keys of the drive trigger. A bad
 // payload gives a SummaryError with the code only: the payload holds personal data.
+// R1-23 (owner decision 2026-12-15, item plan L11, L13): the payload of a draft has the negative
+// draft id, the state 'draft' and no application number. A negative id comes only with the state
+// 'draft', and a null number only with a negative id.
 import { z } from 'zod';
 import { SummaryError } from './errors.js';
 
 export interface SummaryPayload {
-  applicationId: number;
-  applicationNo: string;
+  applicationId: number; // negative: the key of a draft (-draft id)
+  applicationNo: string | null; // null only for a draft
   candidateId: string | null;
   applicationState: string | null;
   paymentState: string | null;
@@ -20,18 +23,24 @@ export interface SummaryPayload {
 
 const positiveInteger = z.number().int().min(1);
 
-const schema = z.strictObject({
-  application_id: positiveInteger,
-  // The drive schema allows an empty application number (no check), so the parser does too.
-  application_no: z.string(),
-  candidate_id: z.string().min(1).nullable(),
-  application_state: z.string().nullable(),
-  payment_state: z.string().nullable(),
-  current_stage: z.string().nullable(),
-  changed_at: z.string().refine((text) => !Number.isNaN(Date.parse(text))),
-  version: positiveInteger,
-  deleted: z.boolean(),
-});
+const schema = z
+  .strictObject({
+    application_id: z
+      .number()
+      .int()
+      .refine((id) => id !== 0),
+    // The drive schema allows an empty application number (no check), so the parser does too.
+    application_no: z.string().nullable(),
+    candidate_id: z.string().min(1).nullable(),
+    application_state: z.string().nullable(),
+    payment_state: z.string().nullable(),
+    current_stage: z.string().nullable(),
+    changed_at: z.string().refine((text) => !Number.isNaN(Date.parse(text))),
+    version: positiveInteger,
+    deleted: z.boolean(),
+  })
+  .refine((p) => p.application_id > 0 || p.application_state === 'draft')
+  .refine((p) => p.application_no !== null || p.application_id < 0);
 
 export function parseSummaryPayload(value: unknown): SummaryPayload {
   const result = schema.safeParse(value);
