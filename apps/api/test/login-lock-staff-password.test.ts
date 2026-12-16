@@ -1,5 +1,7 @@
 // The staff change of password and the login limit (R1-46): a wrong current password counts on
 // the counters of step 1, with the IP address of the request.
+import type { StaffPasswordHasher } from '@prb/staff';
+import { createTelemetryMemory, startTelemetry } from '@prb/telemetry';
 import { describe, expect, it } from 'vitest';
 import { recordingHasher } from './login-lock-staff-world.js';
 import { IPA, IPB, Q4, Q9, eventsOf, expectError, useStaffWorld } from './staff-world.js';
@@ -57,5 +59,69 @@ describe('the staff change of password with the login limit', () => {
     const other = (await w.step1(m, pu1, { ip: IPB })).res;
     expect(other.status).toBe(200);
     expect(other.body).toStrictEqual({ next: 'totp' });
+  });
+
+  it('TC-R1-46-43 (error) a take that sets the delay and then fails in the verify still records the lock', async () => {
+    const w = world();
+    const pu1 = await w.seed('PU1');
+    const memory = createTelemetryMemory();
+    const telemetry = startTelemetry(
+      { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
+      { serviceName: 'prb-api-admin', exporter: 'memory', memory },
+    );
+    try {
+      // The verify fails while fail.on is true (after the login).
+      const fail = { on: false };
+      const m = await w.m({
+        telemetry,
+        hasher: (inner: StaffPasswordHasher): StaffPasswordHasher => ({
+          ...inner,
+          hash: (password) => inner.hash(password),
+          verify: (stored, password) =>
+            fail.on ? Promise.reject(new Error('verify_failed')) : inner.verify(stored, password),
+          needsRehash: (stored) => inner.needsRehash(stored),
+        }),
+      });
+      const cookie = await w.login(m, pu1, { ip: IPA });
+      const change = (currentPassword: string) =>
+        m.send('put', PASSWORD_ROUTE, {
+          cookie,
+          ip: IPA,
+          body: { currentPassword, newPassword: Q9 },
+        });
+      for (let n = 0; n < 4; n += 1) {
+        expectError(await change(`${Q4}x`), 422, 'current_password_wrong');
+      }
+      fail.on = true;
+      const fifth = await change(`${Q4}x`);
+      expectError(fifth, 500, 'internal_error');
+      fail.on = false;
+
+      // The 5th take set the delay: 1 audit event, 1 log line and 1 count, after the error.
+      const locked = await w.auditEvents('staff.login_locked');
+      expect(locked).toHaveLength(1);
+      expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
+      expect(locked[0]?.request_id).toBe(fifth.headers['x-request-id']);
+      const lines = eventsOf(m, 'staff_login_locked');
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({
+        accountId: pu1.account.id,
+        scope: 'account_ip',
+        seconds: 60,
+      });
+      expect(lines[0]).not.toHaveProperty('ip');
+      const locks = (await memory.points()).filter(
+        (point) => point.service === 'prb-api-admin' && point.metric === 'prb.login.locks',
+      );
+      expect(locks.map(({ attributes, sum }) => ({ attributes, sum }))).toEqual([
+        { attributes: { group: 'staff', scope: 'account_ip' }, sum: 1 },
+      ]);
+      // The delay is there.
+      const refused = await change(Q4);
+      expectError(refused, 429, 'too_many_requests');
+      expect(refused.headers['retry-after']).toBe('60');
+    } finally {
+      await telemetry.shutdown();
+    }
   });
 });

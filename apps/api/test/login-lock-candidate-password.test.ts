@@ -1,12 +1,16 @@
 // The login limit of the candidates (R1-46) in the change of password and in the password reset:
 // the change uses the counters of the login with the IP address of the request, and the reset
 // clears each counter of the account and writes account.login_unlock when a lock was there.
+import { createTelemetryMemory, startTelemetry } from '@prb/telemetry';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import type { PasswordHasher } from '../src/account/account.runtime.js';
 import {
   P1,
   P2,
   P3,
+  TELEMETRY_OFF,
+  eventsOf,
   expectError,
   useAccountWorld,
   type AccountWorld,
@@ -108,6 +112,65 @@ describe('the login limit of the candidates: change of password and password res
       new_value: { scope: 'account_ip', seconds: 60 },
       request_id: fifth?.headers['x-request-id'],
     });
+  });
+
+  it('TC-R1-46-29 (error) a take that sets the delay and then fails in the verify still records the lock', async () => {
+    const w = world();
+    w.configure(BOT_FREE);
+    const a1 = await w.seedA1();
+    const memory = createTelemetryMemory();
+    const telemetry = startTelemetry(TELEMETRY_OFF, {
+      serviceName: 'prb-api-candidate',
+      exporter: 'memory',
+      memory,
+    });
+    try {
+      // The verify fails while failing is true (after the login).
+      const fail = { on: false };
+      const c = await w.c({
+        telemetry,
+        hasher: (inner: PasswordHasher): PasswordHasher => ({
+          ...inner,
+          hash: (password) => inner.hash(password),
+          verify: (stored, password) =>
+            fail.on ? Promise.reject(new Error('verify_failed')) : inner.verify(stored, password),
+          needsRehash: (stored) => inner.needsRehash(stored),
+        }),
+      });
+      const k1 = await w.login(c, '9876500001', P1, IPA);
+      for (let i = 0; i < 4; i += 1) {
+        const res = await change(c, k1, { currentPassword: P2, newPassword: P3 }, IPA);
+        expectError(res, 422, 'current_password_wrong');
+      }
+      fail.on = true;
+      const fifth = await change(c, k1, { currentPassword: P2, newPassword: P3 }, IPA);
+      expectError(fifth, 500, 'internal_error');
+      fail.on = false;
+
+      // The 5th take set the delay: 1 row, 1 log line and 1 count, after the error.
+      const rows = await w.auditEvents('account.login_locked');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        actor_id: a1.id,
+        object_id: a1.id,
+        new_value: { scope: 'account_ip', seconds: 60 },
+        request_id: fifth.headers['x-request-id'],
+      });
+      const lines = eventsOf(c, 'login_locked');
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ accountId: a1.id, scope: 'account_ip', seconds: 60 });
+      expect(lines[0]).not.toHaveProperty('ip');
+      const locks = (await memory.points()).filter(
+        (point) => point.service === 'prb-api-candidate' && point.metric === 'prb.login.locks',
+      );
+      expect(locks.map(({ attributes, sum }) => ({ attributes, sum }))).toEqual([
+        { attributes: { group: 'candidate', scope: 'account_ip' }, sum: 1 },
+      ]);
+      // The delay is there.
+      expectRefused(await change(c, k1, { currentPassword: P1, newPassword: P3 }, IPA), 60);
+    } finally {
+      await telemetry.shutdown();
+    }
   });
 
   it('TC-R1-46-30 a password reset clears each counter and writes account.login_unlock when a lock was there', async () => {
