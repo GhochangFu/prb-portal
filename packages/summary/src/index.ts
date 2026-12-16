@@ -20,3 +20,8 @@ export { parseApplicationsResponse } from './applications-response.js';
 export type { ApplicationListItem, ApplicationsResponse } from './applications-response.js';
 export { readCandidateApplications } from './applications-read.js';
 export type { CandidateApplicationRow } from './applications-read.js';
+export {
+  applicationsByNoStatement,
+  findApplicationsByNo,
+  readApplicationsOfCandidates,
+} from './helpdesk-read.js';

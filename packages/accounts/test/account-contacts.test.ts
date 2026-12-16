@@ -58,13 +58,14 @@ describe('findAccountContacts', () => {
       by: 'registrationNo',
       registrationNo: a1.registrationNo,
     });
+    expect(found[0]?.registeredAt).toBeInstanceOf(Date);
     expect(found).toStrictEqual([
       {
         id: a1.id,
         registrationNo: a1.registrationNo,
         name: A1.name,
         dateOfBirth: A1.dateOfBirth,
-        registeredAt: expect.any(Date),
+        registeredAt: found[0]?.registeredAt,
         mobile: A1.mobile,
         email: A1.email,
       },
@@ -129,7 +130,7 @@ describe('findAccountContacts', () => {
     await seedAccount(world, A1);
     await world.pg.guardOff(CENTRAL, async (admin) => {
       await admin.query(
-        "insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad((100000 + g)::text, 7, '0'), 'PERSON NUMBER', case when g <= $1 then date '2003-08-14' else date '1990-01-01' + (g % 4000) end, (7000000000 + g)::text, 'p' || g || '@example.test', 'x', now(), now(), now() from pg_catalog.generate_series(1, $1 + 3000) g",
+        "insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad((100000 + g)::text, 7, '0'), 'PERSON NUMBER', case when g <= $1 then date '2003-08-14' else date '1990-01-01' + (g % 4000) end, (7000000000 + g)::text, 'p' || g || '@example.test', '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', now(), now(), now() from pg_catalog.generate_series(1, $1 + 3000) g",
         [ACCOUNT_CONTACT_DATE_LIMIT + 5],
       );
       await admin.query('analyze candidate_account');

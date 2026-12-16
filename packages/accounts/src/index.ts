@@ -17,13 +17,16 @@ export { REGISTRATION_NO_PATTERN, registrationNumber } from './registration-numb
 export { hashPassword, needsRehash, verifyPassword } from './password-hash.js';
 export type { Argon2Params } from './password-hash.js';
 export {
+  ACCOUNT_CONTACT_DATE_LIMIT,
   ACCOUNT_OBJECT_TYPE,
   AccountConflictError,
   AccountStoreError,
   accountHasEmail,
   accountHasMobile,
+  accountContactsStatement,
   accountsBornOnStatement,
   findAccountById,
+  findAccountContacts,
   findAccountByLogin,
   findAccountIdentities,
   findAccountsBornOn,
@@ -31,7 +34,12 @@ export {
   updateContact,
   updatePasswordHash,
 } from './store.js';
-export type { AccountIdentity, CandidateAccount } from './store.js';
+export type {
+  AccountContact,
+  AccountContactKey,
+  AccountIdentity,
+  CandidateAccount,
+} from './store.js';
 export { createAccountRecipientDirectory, createStoreRecipientDirectory } from './directory.js';
 export {
   LOGIN_LIMIT_CLEAN_UP_SECONDS,
