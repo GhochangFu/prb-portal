@@ -30,9 +30,9 @@ export async function readOutboxBatch(
 // milliseconds, and the summary row must equal the drive row. deleted is true only for the
 // payload of a delete (item plan L6); a drive row of the rebuild has false.
 export interface SummaryValues {
-  application_id: number | string;
+  application_id: number | string; // negative: a draft (R1-23, item plan L11)
   candidate_id: string | null;
-  application_no: string;
+  application_no: string | null; // null only for a draft
   application_state: string | null;
   payment_state: string | null;
   current_stage: string | null;
@@ -190,6 +190,43 @@ export async function readApplicationBatch(
   return result.rows;
 }
 
+// R1-23 (item plan L15): the drafts that are not submitted, with a draft id higher than lastId (the
+// text of a bigint), in the order of id, as the values of the insert payload of drive migration
+// 0014: the negative draft id, no number, the state 'draft', changed_at the created_at, version 1.
+// draft_id is the draft id (the text of a bigint) for the next batch. No transaction and no lock.
+export async function readDraftBatch(
+  db: Kysely<unknown>,
+  lastId: string,
+  batchSize: number,
+): Promise<{ draftId: string; row: ApplicationSummaryRow }[]> {
+  const result = await sql<ApplicationSummaryRow & { draft_id: string }>`select
+      d.id::text as draft_id, (-d.id)::text as application_id, d.candidate_id,
+      null::text as application_no, 'draft' as application_state, null::text as payment_state,
+      null::text as current_stage, pg_catalog.to_jsonb(d.created_at) #>> '{}' as changed_at,
+      '1' as version, false as deleted
+    from public.application_draft d
+    where d.submitted_at is null and d.id > ${lastId}::bigint
+    order by d.id
+    limit ${batchSize}`.execute(db);
+  return result.rows.map(({ draft_id, ...row }) => ({ draftId: draft_id, row }));
+}
+
+// R1-23 (item plan L14 (b)): of the given candidates, those that a summary row of an application
+// (a positive id) holds in the drive. A draft row must not take such a candidate: the copy and the
+// rebuild write the draft row with candidate_id null instead.
+export async function candidatesOfApplications(
+  trx: Transaction<unknown>,
+  driveCode: string,
+  candidateIds: readonly string[],
+): Promise<Set<string>> {
+  if (candidateIds.length === 0) return new Set();
+  const result = await sql<{ candidate_id: string }>`select s.candidate_id
+    from public.candidate_summary s
+    where s.drive_code = ${driveCode} and s.application_id > 0
+      and s.candidate_id = any(${candidateIds}::text[])`.execute(trx);
+  return new Set(result.rows.map((row) => row.candidate_id));
+}
+
 // For the sent rows of a rebuild batch, after the writes: the count of the rows whose summary row
 // has a higher version (newer).
 export async function countNewerSummaryRows(
@@ -213,8 +250,11 @@ export interface SummaryKey {
   version: string;
 }
 
+// The lowest lastId of readSummaryKeys: lower than each key, also the negative key of a draft.
+export const FIRST_SUMMARY_KEY = '-9223372036854775808';
+
 // The summary rows of the drive with deleted false and an application id higher than lastId (the
-// text of a bigint), in the order of application_id. The rebuild reads them after its batches, to
+// text of a bigint), in the order of application_id. The drafts (negative ids) come first. The rebuild reads them after its batches, to
 // find the rows that have no application (item plan L6). No transaction and no lock.
 export async function readSummaryKeys(
   db: Kysely<unknown>,
@@ -232,14 +272,20 @@ export async function readSummaryKeys(
 }
 
 // The ids (the text of a bigint) of the applications of the drive database that exist, of the
-// given ids. No transaction and no lock: the rebuild does not write to the drive database.
+// given ids. A negative id is a draft (R1-23, item plan L15): it exists while the draft exists and
+// is not submitted. No transaction and no lock: the rebuild does not write to the drive database.
 export async function existingApplicationIds(
   db: Kysely<unknown>,
   ids: readonly string[],
 ): Promise<Set<string>> {
   const result = await sql<{ id: string }>`select a.id::text as id
     from public.application a
-    where a.id = any(${ids}::bigint[])`.execute(db);
+    where a.id = any(${ids}::bigint[])
+    union all
+    select (-d.id)::text as id
+    from public.application_draft d
+    where d.id = any(select -k.id from pg_catalog.unnest(${ids}::bigint[]) as k(id) where k.id < 0)
+      and d.submitted_at is null`.execute(db);
   return new Set(result.rows.map((row) => row.id));
 }
 

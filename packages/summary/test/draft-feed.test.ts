@@ -96,9 +96,13 @@ function deleteDraft(candidateId: string): Promise<void> {
   });
 }
 
-async function copy(): Promise<SummaryCopyEntry> {
+async function copy(batchSize?: number): Promise<SummaryCopyEntry> {
   const { logger } = recordingLogger();
-  const result = await runSummaryCopy({ centralDatabaseUrl: world.appUrl, logger });
+  const result = await runSummaryCopy({
+    centralDatabaseUrl: world.appUrl,
+    logger,
+    ...(batchSize === undefined ? {} : { batchSize }),
+  });
   const entry = result.entries.find((e) => e.drive === DRIVE);
   if (entry === undefined) throw new Error('no entry for drive_a');
   return entry;
@@ -298,6 +302,22 @@ describe('R1-23 the draft feed (owner decision 2026-12-15)', () => {
     expect(await rowOf(-draftId)).toMatchObject({ candidate_id: null, deleted: true });
   });
 
+  // Item plan L14 (a): with batches of 2 the first batch has the start of the draft and the
+  // application of the same candidate, and not the end of the draft.
+  it('TC-R1-23-44 (batch of 2) the start of the draft and the application in 1 batch commit', async () => {
+    const draftId = await startDraft(P1);
+    const applicationId = await submit(P1, 'A-0001');
+
+    const entry = await copy(2);
+    expect(entry.status).toBe('copied');
+    expect(entry.processed).toBe(3);
+
+    expect(await rowsOfCandidate(P1)).toMatchObject([
+      { application_id: applicationId, application_state: 'submitted', deleted: false },
+    ]);
+    expect(await rowOf(-draftId)).toMatchObject({ candidate_id: null, deleted: true });
+  });
+
   it('TC-R1-23-45 an application payload copied before the draft payload keeps its candidate', async () => {
     const draftId = await startDraft(P1);
     const applicationId = await submit(P1, 'A-0001');
@@ -391,6 +411,30 @@ describe('R1-23 the draft feed (owner decision 2026-12-15)', () => {
     ]);
     expect(await rowsOfCandidate(P3)).toStrictEqual([]);
     expect(await rebuild()).toMatchObject({ written: 0, deleted: 0 });
+  });
+
+  // Item plan L14 (b) in the rebuild: an application of the candidate without the submit of the
+  // draft (for example a row of an import). The draft row does not take the candidate.
+  it('TC-R1-23-46 (guard) the rebuild gives a draft row no candidate of an application', async () => {
+    const draftId = await startDraft(P1);
+    await sw.change(DRIVE_A, 'A-0001', async (trx) => {
+      await sql`insert into application (application_no, name, candidate_id, state, stage)
+        values (${'A-0001'}, ${'Test applicant'}, ${P1}, ${'submitted'}, ${'application'})`.execute(
+        trx,
+      );
+    });
+    await world.guardOff(DRIVE_A, async (admin) => {
+      await admin.query(
+        'update summary_outbox set processed_at = now() where processed_at is null',
+      );
+    });
+
+    expect(await rebuild()).toMatchObject({ status: 'rebuilt' });
+
+    expect(await rowsOfCandidate(P1)).toMatchObject([
+      { application_no: 'A-0001', application_state: 'submitted' },
+    ]);
+    expect(await rowOf(-draftId)).toMatchObject({ candidate_id: null, deleted: false });
   });
 
   it('TC-R1-23-49 the submit ends the draft row (lead answer L17)', async () => {

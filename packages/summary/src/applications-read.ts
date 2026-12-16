@@ -6,7 +6,7 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 export interface CandidateApplicationRow {
   driveCode: string;
-  applicationNo: string;
+  applicationNo: string | null; // null: a draft (R1-23, item plan L16)
   applicationState: string | null;
   paymentState: string | null;
   changedAt: Date;
@@ -20,7 +20,7 @@ export async function readCandidateApplications(
 ): Promise<CandidateApplicationRow[]> {
   const result = await sql<{
     drive_code: string;
-    application_no: string;
+    application_no: string | null;
     application_state: string | null;
     payment_state: string | null;
     changed_at: Date;

@@ -26,7 +26,7 @@ export interface SummarySeed {
   driveCode: string;
   applicationId: number;
   candidateId: string | null;
-  applicationNo: string;
+  applicationNo: string | null; // null: a draft (negative id, R1-23 L16)
   state: string | null;
   paymentState: string | null;
   changedAt: string;
@@ -72,7 +72,8 @@ export function apps(c: ApiApp, cookie: string | undefined): Promise<request.Res
   return c.send('get', APPLICATIONS, cookie === undefined ? {} : { cookie });
 }
 
-/** R1 to R5 of the test-case file for the 2 account IDs. R3 has applicationNo 'WS-DRAFT-0001'. */
+/** R1 to R5 of the test-case file for the 2 account IDs. R3 is a draft row as the draft feed makes
+ *  it (R1-23 L16): the negative draft id and no application number. */
 export function rows(
   p1: string,
   p3: string,
@@ -98,9 +99,9 @@ export function rows(
     },
     R3: {
       driveCode: 'wbp_si_2024',
-      applicationId: 1,
+      applicationId: -1,
       candidateId: p1,
-      applicationNo: 'WS-DRAFT-0001',
+      applicationNo: null,
       state: 'draft',
       paymentState: null,
       changedAt: t1Plus(2),

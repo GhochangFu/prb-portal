@@ -3,7 +3,7 @@
 // audit event in that database. The window, the drive state, the profile and the advisory
 // eligibility decide the start.
 import { describe, expect, it } from 'vitest';
-import { eventsOf, expectError, IPA } from './account-world.js';
+import { eventsOf, expectError, IPA, type Row } from './account-world.js';
 import {
   APP,
   P1,
@@ -119,7 +119,18 @@ describe('the start of an application draft', () => {
     });
     expect(row?.field_values).toStrictEqual(P1_FORM);
     expect(await driveRows(w, DBW, 'application')).toEqual([]);
-    expect(await driveRows(w, DBW, 'summary_outbox')).toEqual([]);
+    // R1-23 (owner decision 2026-12-15, drive 0014): the start writes 1 outbox row of the draft
+    // key (the negative draft id).
+    const outbox = await driveRows(w, DBW, 'summary_outbox');
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]?.application_id).toBe(`-${String(row?.id)}`);
+    expect(outbox[0]?.payload).toMatchObject({
+      application_no: null,
+      candidate_id: p1.id,
+      application_state: 'draft',
+      version: 1,
+      deleted: false,
+    });
     for (const code of OTHER_DRIVES) {
       expect(await driveRows(w, code, 'application_draft'), code).toEqual([]);
       expect(await driveEvents(w, code), code).toEqual([]);
@@ -146,10 +157,18 @@ describe('the start of an application draft', () => {
       configVersion: 1,
       values: P1_FORM,
     });
+    // R1-23 (drive 0014): the outbox row of the draft is the second change.
     const changes = await driveChanges(w, DBW);
-    expect(changes).toHaveLength(1);
+    expect(changes).toHaveLength(2);
     expect(changes[0]).toMatchObject({
       table_name: 'application_draft',
+      operation: 'INSERT',
+      actor_role: 'candidate',
+      actor_id: p1.id,
+      request_id: res.headers['x-request-id'],
+    });
+    expect(changes[1]).toMatchObject({
+      table_name: 'summary_outbox',
       operation: 'INSERT',
       actor_role: 'candidate',
       actor_id: p1.id,
@@ -186,8 +205,13 @@ describe('the start of an application draft', () => {
         (row) => row.actor_id === made.id,
       );
       expect(changes.map((row) => row.operation)).toEqual(['INSERT']);
+      // R1-23 (drive 0014): 1 outbox row for the 1 draft.
+      const outbox = (await driveRows(w, DBW, 'summary_outbox')).filter(
+        (o) => (o.payload as Row).candidate_id === made.id,
+      );
+      expect(outbox).toHaveLength(1);
     }
-    expect(await driveRows(w, DBW, 'summary_outbox')).toEqual([]);
+    expect(await driveRows(w, DBW, 'summary_outbox')).toHaveLength(20);
     expect(eventsOf(c, 'application_draft_failed')).toEqual([]);
   });
 

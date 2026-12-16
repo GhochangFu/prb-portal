@@ -110,7 +110,7 @@ describe('GET /candidate/v1/applications', () => {
       applicationNo: null,
       nextAction: { kind: 'continue', href: '/drives/wbp_si_2024/apply' },
     });
-    for (const text of ['WC000002', 'WS000003', 'WS-DRAFT-0001', p3.id]) {
+    for (const text of ['WC000002', 'WS000003', p3.id]) {
       expect(res.text).not.toContain(text);
     }
   });
@@ -289,9 +289,9 @@ describe('GET /candidate/v1/applications', () => {
     await seedSummary(w, [
       {
         driveCode: 't_gone_2024',
-        applicationId: 1,
+        applicationId: -1,
         candidateId: p1.id,
-        applicationNo: 'TG-DRAFT-0001',
+        applicationNo: null,
         state: 'draft',
         paymentState: null,
         changedAt: T1,

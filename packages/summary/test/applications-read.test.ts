@@ -22,7 +22,7 @@ interface Seed {
   driveCode: string;
   applicationId: number;
   candidateId: string | null;
-  applicationNo: string;
+  applicationNo: string | null; // null: a draft (negative id, R1-23 L16)
   state: string | null;
   paymentState: string | null;
   changedAt: string;
@@ -82,9 +82,9 @@ const ROWS: readonly Seed[] = [
   },
   {
     driveCode: DB,
-    applicationId: 1,
+    applicationId: -1,
     candidateId: 'cand-a',
-    applicationNo: 'BB000001',
+    applicationNo: null,
     state: 'draft',
     paymentState: null,
     changedAt: at(T1, 2),
@@ -133,7 +133,7 @@ describe('readCandidateApplications', () => {
     expect(await readCandidateApplications(db, 'cand-a')).toStrictEqual([
       {
         driveCode: DB,
-        applicationNo: 'BB000001',
+        applicationNo: null,
         applicationState: 'draft',
         paymentState: null,
         changedAt: new Date(at(T1, 2)),

@@ -319,6 +319,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0011_candidate_unlink',
         '0012_drive_config_publish',
         '0013_audit_read_index',
+        '0017_summary_draft',
       ],
     });
   });
