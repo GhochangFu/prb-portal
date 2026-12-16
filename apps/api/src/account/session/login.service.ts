@@ -2,11 +2,13 @@
 // registration number. A wrong login text and a wrong password give the same error, after the same
 // hash work: a login with no account verifies the dummy hash. The login limit (R1-46) counts the
 // tries of an account and of a login text with no account in the same way, in Redis: a growing
-// delay for 1 subject and 1 IP address, and a short lock of the subject for all IP addresses. A
-// refused login verifies the dummy hash too, and gets 429 with Retry-After. A login writes no
-// PostgreSQL row, except the rehash of an old password hash (owner answer Q13) and 1 audit row
-// account.login_locked for the first new delay or lock of a subject and a scope in the window. The log lines have a masked login text, never
-// the password, the hash or the token; the lines of the limit have no IP address.
+// delay for 1 subject and 1 IP address, and a short lock of the subject for all IP addresses. The
+// lock does not refuse a device with a valid trust of the account (R1-70); a trusted try is still a
+// try, and the pair delay still applies. A refused login verifies the dummy hash too, and gets 429
+// with Retry-After. A login writes no PostgreSQL row, except the rehash of an old password hash
+// (owner answer Q13) and 1 audit row account.login_locked for the first new delay or lock of a
+// subject and a scope in the window. The log lines have a masked login text, never the password,
+// the hash, the token or a trust cookie value; the lines of the limit have no IP address.
 import {
   HttpException,
   Inject,
@@ -26,6 +28,7 @@ import { CodedHttpException, LOGGER } from '@prb/http';
 import { maskRecipient } from '@prb/notify';
 import type { Logger } from 'pino';
 import { auditLockOnce, type NewLock } from '../../common/login-limit/login-limit.store.js';
+import type { TrustAccount } from '../../common/login-trust/login-trust.store.js';
 import type { AuditAction } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
@@ -34,6 +37,8 @@ import { accountSubject, loginSubject } from './login-attempts.store.js';
 export interface LoginResult {
   token: string;
   registrationNumber: string;
+  // The value of the new trust cookie (R1-70); absent when the trust write failed or was refused.
+  trustValue?: string;
 }
 
 export interface LoginInput {
@@ -44,6 +49,8 @@ export interface LoginInput {
   // The session token of the cookie of the request, if any. It is never used again: it ends after
   // the new session exists (ASVS 3.3).
   previousToken?: string;
+  // The checked token of the trust cookie of the request (trustTokenOf, R1-70), if any.
+  trustToken?: string;
   // The audit context of a write of the account of the login (the rehash). The actor is the
   // account of accountId.
   auditOf: (accountId: string, action: AuditAction) => AuditContext;
@@ -95,7 +102,7 @@ export class LoginService {
   }
 
   private async check(input: LoginInput): Promise<LoginResult> {
-    const { hasher, sessions, loginLimit, loginMetrics } = this.runtime;
+    const { hasher, sessions, loginLimit, loginMetrics, loginTrust } = this.runtime;
     // The NFC form, with no length rule (pre-flight ruling S4): a password of another length just
     // does not verify.
     const password = input.password.normalize('NFC');
@@ -111,6 +118,11 @@ export class LoginService {
     const generation = await sessions.generation(
       known === undefined ? loginSubject(input.login) : known.id,
     );
+    // The trust generation (R1-70, planner decision P5) is read before the hash of the account,
+    // for the same reason: a revocation after this read makes the new trust of this login refused.
+    const trustGeneration = await loginTrust.generation(
+      known === undefined ? loginSubject(input.login) : known.id,
+    );
     const fresh = await findAccountByLogin(this.runtime.db, input.login);
     // The login text gives another account (or none) after the read of the generation: the
     // generation is not the generation of that account, so the login is a wrong login.
@@ -122,9 +134,18 @@ export class LoginService {
       ...(account === undefined ? {} : { accountId: account.id }),
       requestId: input.requestId,
     };
+    // The trust of the device (R1-70): with a trust cookie, 1 check also for a login text with no
+    // account (the subject and the dummy hash; the result is false), so the work is the same. An
+    // error gives 500: the trust never opens a lock on an error.
+    const trustAccount: TrustAccount =
+      account === undefined
+        ? { id: loginSubject(input.login), passwordHash: hasher.dummyHash }
+        : { id: account.id, passwordHash: account.passwordHash };
+    const trusted =
+      input.trustToken !== undefined && (await loginTrust.check(input.trustToken, trustAccount));
     // The try is taken before the hash. A refused login verifies the dummy hash: the same hash
-    // work as the other paths.
-    const take = await loginLimit.take(subject, input.ip);
+    // work as the other paths. A trusted take is not refused by the account lock only.
+    const take = await loginLimit.take(subject, input.ip, { trusted });
     if (!take.allowed) {
       await hasher.verify(hasher.dummyHash, password);
       this.logger.info({ event: 'login_refused', ...limitFields }, 'login refused');
@@ -132,6 +153,13 @@ export class LoginService {
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
       });
+    }
+    if (take.passedAccountLock === true && account !== undefined) {
+      this.logger.info(
+        { event: 'login_lock_trusted', accountId: account.id, requestId: input.requestId },
+        'login lock trusted',
+      );
+      loginMetrics.trusted();
     }
     // The new delays and locks of the take are recorded on each path that does not end in
     // succeed: the wrong password, and an error after the take (planner decision P6).
@@ -145,6 +173,11 @@ export class LoginService {
       if (account === undefined || !verified) {
         this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
         loginMetrics.failure('password');
+        // The trusted-try limit (planner decision P7): the 5th wrong password with 1 trust in the
+        // window ends that trust.
+        if (trusted && account !== undefined && input.trustToken !== undefined) {
+          await this.failTrust(input.trustToken, account.id, input.requestId);
+        }
         settled = true;
         await record();
         throw new UnauthorizedException();
@@ -156,7 +189,7 @@ export class LoginService {
       if (!settled) await record().catch(() => undefined);
       throw error;
     }
-    await this.rehash(account, password, input);
+    const storedHash = await this.rehash(account, password, input);
     const created = await sessions.create(account.id, generation);
     if (created === undefined) {
       // A password reset, a password change or a change of mobile ended the sessions of the
@@ -170,8 +203,61 @@ export class LoginService {
     }
     const { token } = created;
     await this.endPrevious(input);
+    const trustValue = await this.issueTrust(
+      { id: account.id, passwordHash: storedHash },
+      trustGeneration,
+      input,
+    );
     this.logger.info({ event: 'login_succeeded', accountId: account.id, ...fields }, 'login');
-    return { token, registrationNumber: account.registrationNo };
+    return {
+      token,
+      registrationNumber: account.registrationNo,
+      ...(trustValue === undefined ? {} : { trustValue }),
+    };
+  }
+
+  // 1 wrong password with a valid trust. The trust ends at the maxFailures-th call in the window.
+  private async failTrust(
+    token: string,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    if (await this.runtime.loginTrust.fail(token, accountId)) {
+      this.logger.info(
+        { event: 'login_trust_revoked', accountId, by: 'trusted_failures', requestId },
+        'login trust revoked',
+      );
+    }
+  }
+
+  // A new trust of the device after the session exists (R1-70). It replaces the trust of the
+  // cookie of the request when that trust is of the same account. undefined: no trust cookie (a
+  // revocation came after the read of the generation, or an error: 1 log line, and the login
+  // still succeeds).
+  private async issueTrust(
+    account: TrustAccount,
+    generation: string,
+    input: LoginInput,
+  ): Promise<string | undefined> {
+    try {
+      const made = await this.runtime.loginTrust.create({
+        account,
+        generation,
+        ...(input.trustToken === undefined ? {} : { replaces: input.trustToken }),
+      });
+      return made?.value;
+    } catch (error) {
+      this.logger.error(
+        {
+          event: 'login_trust_error',
+          ...errorFields(error),
+          accountId: account.id,
+          requestId: input.requestId,
+        },
+        'login trust error',
+      );
+      return undefined;
+    }
   }
 
   // For each new delay or lock of a take: 1 log line login_locked and 1 count, and 1 audit row
@@ -219,15 +305,17 @@ export class LoginService {
   // A new hash with the settings when the stored hash has lower settings (owner answer Q13). The
   // write changes the row only when the stored hash is still the hash that the login verified.
   // password_changed_at does not change. A failure gives 1 log line and does not stop the login.
+  // Gives the stored hash after the rehash: the new hash when it wrote one, else the hash that the
+  // login read (the binding of the trust, planner decision P6).
   private async rehash(
     account: CandidateAccount,
     password: string,
     input: LoginInput,
-  ): Promise<void> {
+  ): Promise<string> {
     const { hasher, db, now } = this.runtime;
     const fields = { accountId: account.id, requestId: input.requestId };
     try {
-      if (!hasher.needsRehash(account.passwordHash)) return;
+      if (!hasher.needsRehash(account.passwordHash)) return account.passwordHash;
       const passwordHash = await hasher.hash(password);
       const context = input.auditOf(account.id, {
         action: 'account.password_rehash',
@@ -245,15 +333,17 @@ export class LoginService {
         // No row changed: the error rolls back the audit row too.
         if (!changed) throw new RehashSkipped();
       });
+      return passwordHash;
     } catch (error) {
       if (error instanceof RehashSkipped) {
         this.logger.info({ event: 'password_rehash_skipped', ...fields }, 'rehash skipped');
-        return;
+        return account.passwordHash;
       }
       this.logger.error(
         { event: 'password_rehash_failed', ...fields, ...errorFields(error) },
         'rehash failed',
       );
+      return account.passwordHash;
     }
   }
 }
