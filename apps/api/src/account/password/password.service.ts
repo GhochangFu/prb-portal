@@ -1,7 +1,8 @@
 // The password change of a candidate with a session (design 16, owner answer Q9). The current
 // password uses the counters of the login limit (R1-46) with the subject of the account and the IP
 // address of the request: a refused change verifies the dummy hash and gives 429, and each new
-// delay or lock of a wrong current password writes 1 audit row account.login_locked. A new
+// delay or lock of a wrong current password (or of a take whose check then fails with an error)
+// writes 1 audit row account.login_locked. A new
 // password equal to the current password gives 422 password_same, and an account has at most 3 changes in 1 IST day
 // (owner review 2 I1). The write changes the hash only when the stored hash is still the hash that
 // a check verified, in withAudit (the audit trigger writes the marker, never the hash); after a
@@ -113,9 +114,10 @@ export class PasswordService {
         retryAfterSeconds: take.retryAfterSeconds,
       });
     }
-    const verified = await hasher.verify(account.passwordHash, current);
-    if (!verified) {
-      loginMetrics.failure('password');
+    // The new delays and locks of the take are recorded on each path that does not end in
+    // succeed: the wrong current password, and an error after the take (planner decision P6).
+    let settled = false;
+    const record = async (): Promise<void> => {
       // For each new delay or lock: 1 log line, 1 audit row and 1 count.
       for (const { scope, seconds } of take.locks) {
         this.logger.warn(
@@ -131,9 +133,22 @@ export class PasswordService {
         await withAudit(db, context, () => Promise.resolve());
         loginMetrics.lock(scope);
       }
-      throw currentPasswordWrong();
+    };
+    try {
+      const verified = await hasher.verify(account.passwordHash, current);
+      if (!verified) {
+        loginMetrics.failure('password');
+        settled = true;
+        await record();
+        throw currentPasswordWrong();
+      }
+      await loginLimit.succeed(subject, ip);
+      settled = true;
+    } catch (error) {
+      // Best effort: an error of the record is dropped, and the first error goes on.
+      if (!settled) await record().catch(() => undefined);
+      throw error;
     }
-    await loginLimit.succeed(subject, ip);
     // The new password is not the current password (owner review 2 I1 (a)): the NFC forms are
     // compared after the check of the current password and before the rules and the hash.
     if (input.newPassword.normalize('NFC') === current) {

@@ -3,7 +3,7 @@
 // of step 1 (R1-46: the subject of the account and the IP address of the request): it writes 1
 // audit event staff.password_change_failed and 1 log line, and a try that sets a delay or a lock
 // also writes staff.login_locked with { scope, seconds } and the log line staff_login_locked, as
-// step 1 of the login does. A change that the limit refuses verifies the dummy hash (the same hash
+// step 1 of the login does (also when the check fails with an error after the take). A change that the limit refuses verifies the dummy hash (the same hash
 // work) and gives 429. A first password after its end is a wrong
 // current password. The new password obeys the staff password rules and is not the current
 // password. The write changes the hash only when the stored hash is still the hash that the check
@@ -93,11 +93,22 @@ export class StaffPasswordService {
       }
       // A first password after its end is refused as a wrong current password, after the same
       // hash work (as at step 1 of the login).
-      const verified = await hasher.verify(account.passwordHash, current);
-      if (!verified || firstPasswordExpired(account, now())) {
-        await this.refuseCurrent(input, take);
+      // The new delays and locks of the take are recorded on each path that does not end in
+      // succeed: the wrong current password, and an error after the take (planner decision P6).
+      let settled = false;
+      try {
+        const verified = await hasher.verify(account.passwordHash, current);
+        if (!verified || firstPasswordExpired(account, now())) {
+          settled = true;
+          await this.refuseCurrent(input, take);
+        }
+        await loginLimit.succeed(subject, input.ip);
+        settled = true;
+      } catch (error) {
+        // Best effort: an error of the record is dropped, and the first error goes on.
+        if (!settled) await this.recordLocks(input, take).catch(() => undefined);
+        throw error;
       }
-      await loginLimit.succeed(subject, input.ip);
       try {
         checkStaffPassword(password, account);
       } catch (error) {
@@ -171,21 +182,41 @@ export class StaffPasswordService {
     await withAudit(db, input.auditOf({ action: 'staff.password_change_failed', ...failure }), () =>
       Promise.resolve(),
     );
-    if (take.allowed) {
-      for (const lock of take.locks) {
-        this.logger.warn(
-          { event: 'staff_login_locked', ...fields, scope: lock.scope, seconds: lock.seconds },
-          'staff login locked',
-        );
-        await withAudit(
-          db,
-          input.auditOf({ action: 'staff.login_locked', ...failure, newValue: { ...lock } }),
-          () => Promise.resolve(),
-        );
-        loginMetrics.lock(lock.scope);
-      }
-    }
+    await this.recordLocks(input, take);
     throw new CodedHttpException(422, 'current_password_wrong');
+  }
+
+  // For each new delay or lock of the take: the log line staff_login_locked (no IP address), 1
+  // audit event staff.login_locked with { scope, seconds } and 1 count of prb.login.locks.
+  private async recordLocks(
+    input: {
+      state: StaffRequestState;
+      auditOf: (action: AuditAction) => AuditContext;
+      requestId: string | null;
+    },
+    take: LimitTake,
+  ): Promise<void> {
+    if (!take.allowed) return;
+    const { db, loginMetrics } = this.runtime;
+    const { account } = input.state;
+    const fields = { accountId: account.id, requestId: input.requestId };
+    for (const lock of take.locks) {
+      this.logger.warn(
+        { event: 'staff_login_locked', ...fields, scope: lock.scope, seconds: lock.seconds },
+        'staff login locked',
+      );
+      await withAudit(
+        db,
+        input.auditOf({
+          action: 'staff.login_locked',
+          objectType: STAFF_OBJECT_TYPE,
+          objectId: account.id,
+          newValue: { ...lock },
+        }),
+        () => Promise.resolve(),
+      );
+      loginMetrics.lock(lock.scope);
+    }
   }
 
   // An HttpException goes to the caller. Any other error (the store, Redis, the hasher) gives 1
