@@ -279,6 +279,7 @@ export class DuplicateService {
               accountB: entry.accountB,
               entryId: entry.id,
               linkedBy: call.actor.id,
+              reason,
               now: at,
             });
           }
