@@ -49,6 +49,9 @@ function field(form: FormData | null, name: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+// The statuses of a gateway in front of the admin group when the admin group does not answer.
+const NO_ANSWER = new Set([502, 503, 504]);
+
 function isAction(value: string): value is DuplicateAction {
   return (DUPLICATE_ACTIONS as readonly string[]).includes(value);
 }
@@ -138,7 +141,7 @@ export async function POST(
       return plain(404, DUPLICATE_TEXT.notFound, undefined, requestId);
     case 'failed':
       return plain(
-        'network' in answer ? 503 : 500,
+        'network' in answer || NO_ANSWER.has(answer.status) ? 503 : 500,
         DUPLICATE_TEXT.actionFailedTitle,
         DUPLICATE_TEXT.actionFailed,
         requestId,
