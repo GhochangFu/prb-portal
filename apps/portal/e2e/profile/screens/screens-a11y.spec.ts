@@ -481,10 +481,14 @@ test.describe('accessibility of the changed screens', () => {
       for (const message of messages) expect.soft(message, value).not.toContain(value);
       expect.soft(logs.includes(value), `log ${value}`).toBe(false);
     }
-    // The mobile number as a whole number (no digit next to it).
-    const mobile = new RegExp(`(?<!\\d)${input.mobile}(?!\\d)`);
-    for (const message of messages) expect.soft(message, 'mobile').not.toMatch(mobile);
-    expect.soft(mobile.test(logs), 'log mobile').toBe(false);
+    // The mobile number as a whole number (no digit next to it). A fixed regex reads each run
+    // of digits; no regex is built from a value (SAST rule detect-non-literal-regexp).
+    const hasMobile = (text: string): boolean => {
+      const runs: readonly string[] = text.match(/\d+/g) ?? [];
+      return runs.includes(input.mobile);
+    };
+    for (const message of messages) expect.soft(hasMobile(message), 'mobile').toBe(false);
+    expect.soft(hasMobile(logs), 'log mobile').toBe(false);
     expect(urls.length).toBeGreaterThan(0);
     for (const url of urls) {
       if (url.startsWith('data:') || url.startsWith('blob:')) continue;
