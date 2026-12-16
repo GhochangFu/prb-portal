@@ -1,6 +1,7 @@
 // The helpers of the candidate tests of the trusted devices (R1-70): the form of the trust cookie,
-// a cookie jar for each device, the lock of an account from 20 addresses, and a spy that records
-// the Redis commands of an app (the name and the key count, never a value).
+// a cookie jar for each device, the lock of an account from 20 addresses, the 3 requests of a
+// password reset, and a spy that records the Redis commands of an app (the name and the key count,
+// never a value).
 import type request from 'supertest';
 import { expect, vi } from 'vitest';
 import { SESSION_COOKIE } from '../src/account/session/session.store.js';
@@ -9,6 +10,13 @@ import {
   STAFF_PENDING_COOKIE,
   STAFF_SESSION_COOKIE,
 } from '../src/staff/session/staff-session.store.js';
+import {
+  CODE_PATTERN,
+  RESET_COMPLETE,
+  RESET_OTP,
+  RESET_VERIFY,
+  SECURITY_DLT_ID,
+} from './account-flows.js';
 import { P2, SESSION, setCookiesOf, type AccountWorld, type ApiApp } from './account-world.js';
 import { ipn, runtimeOf } from './login-lock-world.js';
 
@@ -182,4 +190,35 @@ export function redisCommands(app: ApiApp): RedisCommands {
       spy.mockRestore();
     },
   };
+}
+
+// The 3 requests of a password reset (OTP, verify, complete) on the device, from ip. The world
+// needs a running W (w.startW()). Gives the 3 answers.
+export async function resetOn(
+  app: ApiApp,
+  w: AccountWorld,
+  device: Jar,
+  login: string,
+  mobile: string,
+  newPassword: string,
+  ip: string,
+): Promise<request.Response[]> {
+  const before = w.fs.sent.length;
+  const otp = await sendOn(app, device, 'post', RESET_OTP, { body: { login }, ip });
+  expect(otp.status).toBe(202);
+  await w.idle();
+  const message = w.fs.sent
+    .slice(before)
+    .filter((m) => m.to === `+91${mobile}` && m.dltTemplateId !== SECURITY_DLT_ID)
+    .at(-1);
+  const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
+  if (code === undefined) throw new Error('no OTP message for the recipient');
+  const verify = await sendOn(app, device, 'post', RESET_VERIFY, { body: { login, code }, ip });
+  expect(verify.status).toBe(200);
+  const { verificationToken } = verify.body as { verificationToken: string };
+  const done = await sendOn(app, device, 'post', RESET_COMPLETE, {
+    body: { login, verificationToken, newPassword },
+    ip,
+  });
+  return [otp, verify, done];
 }
