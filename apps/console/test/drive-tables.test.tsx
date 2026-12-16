@@ -544,6 +544,24 @@ describe('the download links of a re-check (R1-55)', () => {
 });
 
 describe('the version table of a drive', () => {
+  it('TC-R1-56-16 (table) VersionTable shows Withdrawn', () => {
+    const html = renderToStaticMarkup(
+      <VersionTable
+        code="kp_cons_2024"
+        versions={[
+          {
+            ...ENTRY,
+            state: 'withdrawn',
+            withdrawnBy: { id: 'sa3', name: 'সৌরভ পাল' },
+            withdrawnAt: '2026-12-16T10:15:00+05:30',
+            withdrawalReason: 'বিজ্ঞাপন বাতিল',
+          },
+        ]}
+      />,
+    );
+    expect(bodyRows(html)[0]).toContain('Withdrawn');
+  });
+
   it('TC-R1-29-73 (cells) the state word, the persons and the publish time', () => {
     const html = renderToStaticMarkup(
       <VersionTable

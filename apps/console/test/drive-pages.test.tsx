@@ -352,6 +352,8 @@ describe('the form token of each action form', () => {
       own('prepare'),
     ]);
     expect(await versionForms(SA2, VIEW)).toEqual([own('approve'), own('refuse')]);
+    // R1-56: the version page of SA1 in approved has the withdraw form after the publish control.
+    expect(await versionForms(SA1, { ...VIEW, state: 'approved' })).toEqual([own('withdraw')]);
 
     signedIn(SA1);
     vi.mocked(getVersion).mockResolvedValue({
@@ -368,5 +370,126 @@ describe('the form token of each action form', () => {
         renderToStaticMarkup(await recheckPage.default({ params, searchParams: searchOf() })),
       ),
     ).toEqual([own('recheck-approve'), own('recheck-refuse')]);
+  });
+});
+
+describe('the withdraw of an approved version (R1-56)', () => {
+  const WITHDRAWN: VersionView = {
+    ...VIEW,
+    state: 'withdrawn',
+    decidedBy: { id: 'sa2', name: 'TAPAS GHOSH' },
+    decidedAt: '2026-12-15T10:00:00+05:30',
+    withdrawnBy: { id: 'sa3', name: 'সৌরভ পাল' },
+    withdrawnAt: '2026-12-16T10:15:00+05:30',
+    withdrawalReason: 'বিজ্ঞাপন বাতিল',
+  };
+  const APPROVED: VersionView = {
+    ...VIEW,
+    state: 'approved',
+    decidedBy: { id: 'sa2', name: 'TAPAS GHOSH' },
+    decidedAt: '2026-12-15T10:00:00+05:30',
+  };
+  const STATES: VersionView[] = [APPROVED, VIEW, { ...VIEW, state: 'awaiting_recheck' }, WITHDRAWN];
+
+  async function pageHtml(staff: MeView, view: VersionView, notice?: string): Promise<string> {
+    signedIn(staff);
+    vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: view });
+    return renderToStaticMarkup(
+      await versionPage.default({ params, searchParams: searchOf(notice) }),
+    );
+  }
+
+  // The HTML of the form whose hidden action is `action`, or undefined.
+  function formHtml(html: string, action: string): string | undefined {
+    return Array.from(html.matchAll(/<form[^>]*>.*?<\/form>/g), (match) => match[0]).find((form) =>
+      form.includes(`name="action" value="${action}"`),
+    );
+  }
+
+  it('TC-R1-56-16 the withdraw form only for config.publish and only in approved; the rows of a withdrawn version (Review Focus line 4)', async () => {
+    // SA1 and approved: exactly 1 withdraw form, after the publish control.
+    const approved = await pageHtml(SA1, APPROVED);
+    expect(formsOf(approved)).toEqual([own('withdraw')]);
+    const form = formHtml(approved, 'withdraw') ?? '';
+    expect(form).toMatch(/^<form method="post" action="\/drives\/kp_cons_2024\/versions\/2\/act"/);
+    const textarea = /<textarea[^>]*>/.exec(form)?.[0] ?? '';
+    expect(textarea).toContain('id="withdraw-reason"');
+    expect(textarea).toContain('name="reason"');
+    expect(textarea).toContain('required=""');
+    expect(textarea).not.toContain('aria-invalid');
+    expect(form).toMatch(/<label class="rb-label" for="withdraw-reason">Reason for the withdrawal/);
+    expect(form).toContain('The version will not be published. You can prepare it again later.');
+    const hintId = /<p[^>]*id="([^"]*)"[^>]*>The version will not be published/.exec(form)?.[1];
+    expect(hintId).toBeDefined();
+    expect(textarea).toContain(`aria-describedby="${hintId ?? ''}"`);
+    expect(form).toMatch(
+      /<button type="submit" class="rb-btn rb-btn-danger"[^>]*>Withdraw this version<\/button>/,
+    );
+    expect(approved).toContain('<h2 id="withdraw-heading">Withdraw this version</h2>');
+    const publishLink = approved.indexOf('href="/drives/kp_cons_2024/versions/2/publish"');
+    expect(publishLink).toBeGreaterThan(-1);
+    expect(approved.indexOf(form)).toBeGreaterThan(publishLink);
+    // An approved version has none of the 3 rows of a withdraw.
+    const approvedRows = detailsOf(approved);
+    for (const label of ['Withdrawn by', 'Withdrawn at', 'Reason for the withdrawal']) {
+      expect(approvedRows).not.toHaveProperty(label);
+    }
+
+    // SA1 in each other state, and PA1 in each state: no withdraw form.
+    for (const view of STATES.slice(1)) {
+      expect(formHtml(await pageHtml(SA1, view), 'withdraw'), view.state).toBeUndefined();
+    }
+    for (const view of STATES) {
+      expect(formHtml(await pageHtml(PA1, view), 'withdraw'), view.state).toBeUndefined();
+    }
+    // A withdrawn version can be prepared again (D13).
+    expect(formsOf(await pageHtml(SA1, WITHDRAWN))).toEqual([own('prepare')]);
+
+    // A withdrawn version: the state word, who, when and the reason (Bengali in lang="bn").
+    const withdrawn = await pageHtml(PA1, WITHDRAWN);
+    const rows = detailsOf(withdrawn);
+    expect(rows.State).toBe('Withdrawn');
+    expect(rows['Withdrawn by']).toBe('সৌরভ পাল');
+    expect(rows['Withdrawn at']).toBe('16 December 2026, 10:15:00 am IST');
+    expect(rows['Reason for the withdrawal']).toBe('বিজ্ঞাপন বাতিল');
+    expect(withdrawn).toMatch(/<dd><span lang="bn">বিজ্ঞাপন বাতিল<\/span><\/dd>/);
+    // The 3 rows come after the state row.
+    const labels = Object.keys(rows);
+    expect(labels.slice(0, 4)).toEqual([
+      'State',
+      'Withdrawn by',
+      'Withdrawn at',
+      'Reason for the withdrawal',
+    ]);
+
+    // The notice of a missing reason (no JavaScript): the error at the withdraw field.
+    const missing = await pageHtml(SA1, APPROVED, 'withdrawal_reason_required');
+    expect(missing).toContain('There is a problem');
+    expect(missing).toMatch(
+      /<a href="#withdraw-reason"[^>]*>Enter the reason for the withdrawal<\/a>/,
+    );
+    const missingField = /<textarea[^>]*>/.exec(formHtml(missing, 'withdraw') ?? '')?.[0] ?? '';
+    expect(missingField).toContain('aria-invalid="true"');
+    expect(missingField).toMatch(/aria-describedby="[^"]*withdraw-reason-error[^"]*"/);
+    expect(missing).not.toContain('role="status"');
+    signedIn(SA1);
+    vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: APPROVED });
+    expect(await versionTitle('withdrawal_reason_required')).toBe(`Error: ${VERSION_TITLE}`);
+    // A too long reason on an approved page belongs to the withdraw form.
+    const long = await pageHtml(SA1, APPROVED, 'reason_too_long');
+    expect(long).toMatch(
+      /<a href="#withdraw-reason"[^>]*>The reason must be 1000 characters or fewer<\/a>/,
+    );
+    expect(await versionTitle('reason_too_long')).toBe(`Error: ${VERSION_TITLE}`);
+    // PA1 has no withdraw form: no "Error: " and no error.
+    signedIn(PA1);
+    expect(await versionTitle('withdrawal_reason_required')).toBe(VERSION_TITLE);
+    expect(await pageHtml(PA1, APPROVED, 'withdrawal_reason_required')).not.toContain(
+      'There is a problem',
+    );
+
+    // The notice after the withdraw.
+    const done = await pageHtml(SA1, WITHDRAWN, 'withdrawn');
+    expect(done).toMatch(/role="status"[^>]*>.*The version is withdrawn\./);
   });
 });
