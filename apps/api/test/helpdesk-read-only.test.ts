@@ -131,4 +131,22 @@ describe('the helpdesk changes no data', () => {
     // The GET of the same link still works.
     expect((await L(m, cookie, ids.H1, 'kpsi26', 'photo')).status).toBe(200);
   });
+
+  it('TC-R1-25-35 (HEAD detail) HEAD on the detail route gives 405 with no data and no event', async () => {
+    const w = world();
+    const ids = await w.hw();
+    const { m, cookie } = await w.signedIn('SA1');
+    const counts = await w.counts();
+    const res = await call(m, 'head', `${CANDIDATES}/${ids.H1}`, { cookie });
+    expect(res.status).toBe(405);
+    expect(res.body).toStrictEqual({});
+    expect(res.headers['content-length'] ?? '0').toBe('0');
+    expect(await w.counts()).toStrictEqual(counts);
+    expect(await w.helpdeskEvents()).toEqual([]);
+    // The GET of the same detail still works and writes its event.
+    expect((await call(m, 'get', `${CANDIDATES}/${ids.H1}`, { cookie })).status).toBe(200);
+    expect((await w.helpdeskEvents()).map((row) => row.action)).toEqual([
+      'helpdesk.candidate_read',
+    ]);
+  });
 });
