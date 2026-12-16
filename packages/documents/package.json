@@ -36,6 +36,7 @@
     "@prb/drives": "workspace:*",
     "@prb/files": "workspace:*",
     "@prb/ui": "workspace:*",
+    "playwright-core": "1.65.1",
     "zod": "^4.6.7"
   }
 }
