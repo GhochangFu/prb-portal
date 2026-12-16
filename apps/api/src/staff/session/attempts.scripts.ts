@@ -1,6 +1,5 @@
-// The Redis scripts of the staff login lock (R1-07, planner decision P12): a copy of the scripts
-// of the candidate login lock (apps/api/src/account/session/login-attempts.scripts.ts) with other
-// names. They are fixed texts: each value is a KEYS or an ARGV entry. Each script runs atomically
+// The Redis scripts of the staff login lock (R1-07, planner decision P12): first a copy of the
+// scripts of the candidate login lock of R1-06 (removed by R1-46) with other names. They are fixed texts: each value is a KEYS or an ARGV entry. Each script runs atomically
 // in Redis. The hash staff:try:pw:<h> or staff:try:2f:<h> has the fields count, windowStart and
 // lockedUntil (epoch milliseconds of the service clock). The clock of the service decides each
 // end: the Redis TTL only removes old keys. A script never converts a time to a text: the service

@@ -1,7 +1,7 @@
 // The settings of the console server. This is the only file of app, components and lib that reads
 // process.env.
 import 'server-only';
-import { ConfigError } from '@prb/config';
+import { ConfigError, loadTrustProxyHops } from '@prb/config';
 
 export interface ConsoleEnv {
   /** ADMIN_API_URL: the origin of the admin group of the API. The browser never gets it. */
@@ -37,4 +37,14 @@ let loaded: ConsoleEnv | undefined;
 export function consoleEnv(): ConsoleEnv {
   loaded ??= loadConsoleEnv(process.env);
   return loaded;
+}
+
+/**
+ * TRUST_PROXY_HOPS of process.env: the number of trusted proxies in front of the console (R1-46
+ * owner review), with the rule of the API (@prb/config): 0 to 10, default 0, no default in
+ * production. A bad or missing value gives a ConfigError with the name only. Read at each use (a
+ * small check), so it needs no ADMIN_API_URL.
+ */
+export function consoleTrustProxyHops(): number {
+  return loadTrustProxyHops(process.env);
 }

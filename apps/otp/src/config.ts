@@ -6,7 +6,13 @@
 // prb_otp_dir. Its port comes from OTP_PORT, so that 1 .env file serves the API and the OTP
 // service (lead change L10).
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
-import { ConfigError, namesOf, portalOriginSchema } from '@prb/config';
+import {
+  ConfigError,
+  namesOf,
+  portalOriginSchema,
+  requireTrustProxyHops,
+  trustProxyHopsSchema,
+} from '@prb/config';
 import type { LogLevel } from '@prb/http';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
 import { loadTelemetryConfig, type TelemetryConfig } from '@prb/telemetry';
@@ -62,12 +68,8 @@ function schemaOf(env: NodeJS.ProcessEnv) {
       return ['postgres:', 'postgresql:'].includes(url.protocol) && url.hostname !== '';
     }),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug']),
-    // A whole number from 0 to 10. The default is 0 (no proxy: X-Forwarded-For is not used).
-    TRUST_PROXY_HOPS: z
-      .string()
-      .regex(/^[0-9]{1,2}$/)
-      .refine((value) => Number(value) <= 10)
-      .optional(),
+    // A whole number from 0 to 10. The default is 0, but not in production (@prb/config).
+    TRUST_PROXY_HOPS: trustProxyHopsSchema(),
     PORTAL_ORIGIN: portalOriginSchema(env),
   });
 }
@@ -78,6 +80,11 @@ export function loadOtpAppConfig(env: NodeJS.ProcessEnv): OtpAppConfig {
   const variables = result.success
     ? []
     : [...new Set(result.error.issues.map((issue) => String(issue.path[0])))];
+  variables.push(
+    ...namesOf(() => {
+      requireTrustProxyHops(env);
+    }),
+  );
   variables.push(...namesOf(() => loadOtpConfig(env)));
   variables.push(...namesOf(() => loadBotCheckConfig(env)));
   variables.push(...namesOf(() => loadTelemetryConfig(env)));

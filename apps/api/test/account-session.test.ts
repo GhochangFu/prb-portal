@@ -164,12 +164,12 @@ function runtimeOf(app: ApiApp): AccountRuntime {
   return app.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
 }
 
-// The take of a try of the login lock of C runs the race step after the take: the login read the
+// The take of a try of the login limit of C runs the race step after the take: the login read the
 // account before it.
 function raceAfterTake(app: ApiApp, race: Race): void {
-  const { attempts } = runtimeOf(app);
-  const take = attempts.take.bind(attempts);
-  attempts.take = async (...args: Parameters<typeof take>) => {
+  const { loginLimit } = runtimeOf(app);
+  const take = loginLimit.take.bind(loginLimit);
+  loginLimit.take = async (...args: Parameters<typeof take>) => {
     const result = await take(...args);
     await runRace(race);
     return result;

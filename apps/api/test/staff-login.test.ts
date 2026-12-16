@@ -132,8 +132,11 @@ describe('login step 1', () => {
       object_id: vo1.account.id,
       new_value: { emailMasked: 'vo***@prb.example.test' },
     });
-    expect(await w.auditEvents('staff.login_locked')).toHaveLength(1);
-    // Each refusal counts as a failure: the 6th try is locked.
+    const lockedVo = await w.auditEvents('staff.login_locked');
+    expect(lockedVo).toHaveLength(1);
+    expect(lockedVo[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
+    // Each refusal counts as a failure: the 6th try from the same IP address within 60 s is
+    // delayed.
     expectError((await w.step1(m, vo1)).res, 429, 'too_many_requests');
     expect(await w.auditEvents('staff.login')).toEqual([]);
     expect(await staffSessionKeys(w)).toEqual([]);
@@ -178,8 +181,11 @@ describe('login step 1', () => {
       reason: 'first_password_expired',
     });
     expectNoSecret(m.logs.text, [sa1.password]);
-    // Each refusal counts as a failure: 5 tries write 1 staff.login_locked, the 6th is locked.
-    expect(await w.auditEvents('staff.login_locked')).toHaveLength(1);
+    // Each refusal counts as a failure: 5 tries write 1 staff.login_locked, the 6th from the same
+    // IP address within 60 s is delayed.
+    const lockedExpired = await w.auditEvents('staff.login_locked');
+    expect(lockedExpired).toHaveLength(1);
+    expect(lockedExpired[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
     expectError((await w.step1(m, sa1)).res, 429, 'too_many_requests');
     expect(await staffSessionKeys(w)).toEqual([]);
   });
@@ -202,7 +208,7 @@ describe('login step 1', () => {
       expectError(await m.send('post', SESSION, { body }), 400, 'bad_request');
     }
     expect(calls.verify).toBe(0);
-    expect(await w.keys('staff:try:*')).toEqual([]);
+    expect(await w.keys('staff:lim:*')).toEqual([]);
 
     expectError(
       await m.send('post', SESSION, { body: { email, password: 'é'.repeat(256) } }),
@@ -222,7 +228,7 @@ describe('login step 1', () => {
     expect(calls.verify).toBe(1);
   });
 
-  it('TC-R1-07-21 5 wrong passwords lock the account for 900 s', async () => {
+  it('TC-R1-07-21 5 wrong passwords delay step 1 for 60 s', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
     const calls = { verify: 0 };
@@ -235,24 +241,33 @@ describe('login step 1', () => {
     expect(calls.verify).toBe(5);
     const locked = eventsOf(m, 'staff_login_locked');
     expect(locked).toHaveLength(1);
-    expect(locked[0]).toMatchObject({ emailMasked: 'sa***@prb.example.test' });
+    expect(locked[0]).toMatchObject({
+      emailMasked: 'sa***@prb.example.test',
+      scope: 'account_ip',
+      seconds: 60,
+    });
+    expect(locked[0]).not.toHaveProperty('ip');
     expectNoSecret(m.logs.text, [Q1, Q2]);
 
     w.at(5);
     const early = (await w.step1(m, sa1)).res;
     expectError(early, 429, 'too_many_requests');
-    expect(early.headers['retry-after']).toBe('899');
-    expect(calls.verify).toBe(5);
-    w.at(903);
+    expect(early.headers['retry-after']).toBe('59');
+    // The refused try verifies the dummy hash.
+    expect(calls.verify).toBe(6);
+    w.at(63);
     const late = (await w.step1(m, sa1)).res;
     expectError(late, 429, 'too_many_requests');
     expect(late.headers['retry-after']).toBe('1');
-    w.at(904);
+    w.at(64);
     const { res, pending } = await w.step1(m, sa1);
     expect(res.status).toBe(200);
     expect(pending).toBeDefined();
-    // After the 200, the count of failures is 0.
-    expect(await w.keys('staff:try:pw:*')).toEqual([]);
+    // After the 200, the pair counter is gone and the account counter has no count.
+    expect(await w.keys('staff:lim:p:*')).toEqual([]);
+    for (const key of await w.keys('staff:lim:a:*')) {
+      expect(await w.redis.hget(key, 'count')).toBeNull();
+    }
   });
 
   it('TC-R1-07-19 (audit) a failed step 1 writes 1 audit event staff.login_failed, with no e-mail of an unknown login', async () => {
@@ -332,8 +347,9 @@ describe('login step 1', () => {
     if (last === undefined) throw new Error('no answer');
     expectActor(locked[0] ?? {}, sa1.account, IPA, last);
     expect(locked[0]).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
-    expect(locked[0]?.new_value).toStrictEqual({ emailMasked: 'sa***@prb.example.test' });
-    // An e-mail with no account: the lock event has no actor and only the masked e-mail.
+    expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
+    // An e-mail with no account: the lock event has no actor and no object, its new_value has only
+    // the scope and the seconds (R1-46), and no audit row has the e-mail.
     for (let second = 6; second < 11; second += 1) {
       w.at(second);
       const res = await m.send('post', SESSION, {
@@ -348,7 +364,7 @@ describe('login step 1', () => {
       actor_role: 'anonymous',
       object_id: null,
     });
-    expect(lockedUnknown?.new_value).toStrictEqual({ emailMasked: 'no***@prb.example.test' });
+    expect(lockedUnknown?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
     expect(JSON.stringify(await w.auditEvents())).not.toContain('nobody@');
   });
 
@@ -394,7 +410,7 @@ describe('login step 1', () => {
       expect(setCookiesOf(res)).toEqual([]);
     }
     expect(calls.verify).toBe(0);
-    expect(await w.keys('staff:try:*')).toEqual([]);
+    expect(await w.keys('staff:lim:*')).toEqual([]);
   });
 
   it('TC-R1-07-24 SQL text in the e-mail or in X-Forwarded-For gives 400 and changes no row', async () => {

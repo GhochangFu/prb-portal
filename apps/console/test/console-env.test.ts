@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ConfigError } from '@prb/config';
-import { describe, expect, it } from 'vitest';
-import { loadConsoleEnv } from '../lib/console-env.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { consoleTrustProxyHops, loadConsoleEnv } from '../lib/console-env.js';
 
 /** The error of loadConsoleEnv for an environment, or undefined. */
 function errorOf(env: NodeJS.ProcessEnv): unknown {
@@ -49,5 +49,42 @@ describe('console settings', () => {
     expect(text).toContain('/admin/v1/dashboard/drives');
     expect(text).toContain('X-Prb-Background');
     expect(text).toContain('pnpm --filter console dev:origin');
+  });
+});
+
+describe('console TRUST_PROXY_HOPS', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('TC-R1-46-71 (env) the console reads TRUST_PROXY_HOPS, with no default in production', () => {
+    const errorOfHops = (): unknown => {
+      try {
+        consoleTrustProxyHops();
+        return undefined;
+      } catch (error) {
+        return error;
+      }
+    };
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('TRUST_PROXY_HOPS', undefined);
+    expect(consoleTrustProxyHops()).toBe(0);
+    for (const value of ['0', '1', '2', '10']) {
+      vi.stubEnv('TRUST_PROXY_HOPS', value);
+      expect(consoleTrustProxyHops()).toBe(Number(value));
+    }
+    for (const value of ['', '-1', '11', '1.5', 'abc']) {
+      vi.stubEnv('TRUST_PROXY_HOPS', value);
+      const error = errorOfHops();
+      expect(error, value).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).variables).toEqual(['TRUST_PROXY_HOPS']);
+    }
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('TRUST_PROXY_HOPS', undefined);
+    const error = errorOfHops();
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).variables).toEqual(['TRUST_PROXY_HOPS']);
+    vi.stubEnv('TRUST_PROXY_HOPS', '2');
+    expect(consoleTrustProxyHops()).toBe(2);
   });
 });

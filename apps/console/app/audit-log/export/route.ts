@@ -14,6 +14,7 @@ import {
   readAuditPageQuery,
 } from '../../../lib/audit-view';
 import { AUDIT_TEXT, TEXT } from '../../../lib/messages';
+import { consoleTrustProxyHops } from '../../../lib/console-env';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from '../../../lib/request-info';
 import { endedPath } from '../../../lib/session-ended';
 import { requestIdOfRequest } from '../../../lib/staff-context';
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest): Promise<Response> {
 
   const token = request.cookies.get(STAFF_COOKIE)?.value;
   if (token === undefined || !TOKEN_PATTERN.test(token)) return seeOther(endedPath(list()));
-  const client = clientIpOf(request.headers.get('x-forwarded-for'));
+  const client = clientIpOf(request.headers.get('x-forwarded-for'), consoleTrustProxyHops());
   const forward = {
     ip: client.ok ? client.ip : undefined,
     userAgent: request.headers.get('user-agent') ?? undefined,

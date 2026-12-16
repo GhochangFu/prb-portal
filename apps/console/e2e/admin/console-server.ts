@@ -32,6 +32,9 @@ async function main(): Promise<void> {
   const env: NodeJS.ProcessEnv = { ...process.env };
   // NODE_OPTIONS of the runner can hold a loader: next runs with Node.js only.
   delete env.NODE_OPTIONS;
+  // The proxy of 1 origin is the 1 trusted proxy in front of the console (R1-46: next start runs
+  // with NODE_ENV=production, where TRUST_PROXY_HOPS has no default).
+  env.TRUST_PROXY_HOPS = '1';
   if (dev) {
     const copy = spawnSync(
       process.execPath,

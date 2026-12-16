@@ -71,6 +71,7 @@ describe('main.js', () => {
       env: {
         PATH: process.env.PATH,
         NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '2',
         API_GROUP: 'candidate',
         PORT: '39125',
         CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,

@@ -150,7 +150,7 @@ async function candidateSteps(w: AccountWorld): Promise<void> {
     body: { login: A1.mobile, password: `${A1.password}-wrong` },
   });
   expectError(wrong, 401, 'unauthorized');
-  expect(await ra.keys('login:try:*')).not.toEqual([]);
+  expect(await ra.keys('login:lim:*')).not.toEqual([]);
 
   const login = await c.send('post', SESSION, {
     body: { login: A1.mobile, password: A1.password },

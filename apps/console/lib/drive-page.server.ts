@@ -17,6 +17,7 @@ import {
   type VersionList,
   type VersionView,
 } from './admin-api.server';
+import { consoleTrustProxyHops } from './console-env';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from './request-info';
 import { endedPath } from './session-ended';
 import { requestIdOfRequest, staffOfRequest } from './staff-context';
@@ -46,7 +47,7 @@ export async function pageCall(path: string): Promise<PageCall> {
   const get = (name: string): string | null => requestHeaders.get(name);
   const token = (await cookies()).get(STAFF_COOKIE)?.value;
   if (token === undefined || !TOKEN_PATTERN.test(token)) redirect(endedPath(path));
-  const client = clientIpOf(get('x-forwarded-for'));
+  const client = clientIpOf(get('x-forwarded-for'), consoleTrustProxyHops());
   return {
     token,
     forward: {
