@@ -134,13 +134,19 @@ describe('the boundary of the duplicate pages', () => {
       files.filter((file) => file.text.includes('/admin/v1/duplicates')).map((file) => file.name),
     ).toEqual(['lib/admin-api.server.ts']);
 
-    // The client form of the pair page (Task 12) loads the functions of the pages, and no .server
-    // module.
+    // The client form of the pair page loads the functions of the pages, and no .server module.
+    const roots = files
+      .filter((file) => file.name.startsWith('components/') || /^'use client';/.test(file.text))
+      .map((file) => file.name);
+    expect(roots).toContain('components/duplicates/PairActionForm.tsx');
     const form = join(appRoot, 'components/duplicates/PairActionForm.tsx');
-    if (existsSync(form)) {
-      const loaded = Array.from(browserFiles([form]), (path) => relative(appRoot, path));
-      expect(loaded).toContain('lib/duplicate-view.ts');
-      expect(loaded.filter((name) => /\.server\.tsx?$/.test(name))).toEqual([]);
-    }
+    const loaded = Array.from(browserFiles(roots.map((name) => join(appRoot, name))), (path) =>
+      relative(appRoot, path),
+    );
+    expect(Array.from(browserFiles([form]), (path) => relative(appRoot, path))).toContain(
+      'lib/duplicate-view.ts',
+    );
+    expect(loaded).toContain('lib/duplicate-view.ts');
+    expect(loaded.filter((name) => /\.server\.tsx?$/.test(name))).toEqual([]);
   });
 });
