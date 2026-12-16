@@ -1,6 +1,6 @@
 // 1 drive of the list (R1-13, ux p09 and p10): the name, the advertisement number, the date line,
-// the fee for the category, the result of each eligibility rule, and the action. React writes each
-// value as text.
+// the fee for the category (R1-69: "No fee for your category" for a fee of 0), the result of each
+// eligibility rule, and the action. React writes each value as text.
 import type { DriveListItem, ProfileSection } from '@prb/eligibility';
 import {
   Button,
@@ -55,7 +55,11 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           {after}
         </p>
         {drive.fee === null ? null : (
-          <p>{t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}</p>
+          <p>
+            {drive.fee.onlinePaise === 0
+              ? t(lang, 'drives.noFee')
+              : t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}
+          </p>
         )}
         {incomplete ? null : <EligibilityList lang={lang} rows={rowsOf(rules, lang)} />}
         {overall === 'not_eligible' ? (
