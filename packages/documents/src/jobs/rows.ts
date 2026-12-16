@@ -113,3 +113,57 @@ export async function insertDocument(
     returning id::text as id`.execute(trx);
   return result.rows[0]?.id;
 }
+
+/** The count of the confirmation rows of the application (0 to 2). */
+export async function countMessages(db: Kysely<unknown>, applicationId: string): Promise<number> {
+  const result = await sql<{ count: number }>`select count(*)::int as count
+    from application_message
+    where application_id = ${applicationId}::bigint and kind = 'confirmation'`.execute(db);
+  return result.rows[0]?.count ?? 0;
+}
+
+/** The count of the new rows (0 to 2): insert ... on conflict (application_id, kind, channel) do nothing. */
+export async function insertMessages(
+  trx: Transaction<unknown>,
+  applicationId: string,
+  rows: readonly {
+    channel: 'sms' | 'email';
+    state: 'queued' | 'skipped';
+    jobId: string | null;
+    templateCode: string;
+    queuedAt: Date;
+  }[],
+): Promise<number> {
+  let count = 0;
+  for (const row of rows) {
+    const result = await sql<{ id: string }>`insert into application_message (application_id,
+        kind, channel, state, job_id, template_code, queued_at)
+      values (${applicationId}::bigint, 'confirmation', ${row.channel}, ${row.state},
+        ${row.jobId}::uuid, ${row.templateCode}, ${row.queuedAt})
+      on conflict (application_id, kind, channel) do nothing
+      returning id::text as id`.execute(trx);
+    count += result.rows.length;
+  }
+  return count;
+}
+
+/** The IDs of the submitted applications with no application_pdf row, oldest first. */
+export async function readPdfTodo(db: Kysely<unknown>, limit: number): Promise<string[]> {
+  const result = await sql<{ id: string }>`select a.id::text as id from application a
+    where a.submitted_at is not null
+      and not exists (select 1 from application_document d
+                       where d.application_id = a.id and d.kind = 'application_pdf')
+    order by a.id limit ${limit}`.execute(db);
+  return result.rows.map((row) => row.id);
+}
+
+/** The IDs of the complete applications with fewer than 2 confirmation rows, oldest first. */
+export async function readConfirmationTodo(db: Kysely<unknown>, limit: number): Promise<string[]> {
+  const result = await sql<{ id: string }>`select a.id::text as id from application a
+    where a.submitted_at is not null and a.state = 'submitted'
+      and a.payment_state in ('not_required', 'paid')
+      and (select count(*) from application_message m
+            where m.application_id = a.id and m.kind = 'confirmation') < 2
+    order by a.id limit ${limit}`.execute(db);
+  return result.rows.map((row) => row.id);
+}

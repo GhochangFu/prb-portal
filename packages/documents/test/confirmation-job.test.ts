@@ -49,7 +49,7 @@ function driveNames(): { en: string; bn: string } {
 interface FakeNotifier extends Notifier {
   inputs: EnqueueInput[];
   /** The next enqueue throws this error. */
-  failNext?: Error;
+  failNext?: Error | undefined;
 }
 
 function fakeNotifier(): FakeNotifier {
@@ -505,7 +505,8 @@ describe('runConfirmation', () => {
       'confirmation_skipped',
     ]);
     const queued = lines(w, 'confirmation_queued')[0]?.fields;
-    expect(queued).toMatchObject({ driveCode: DRIVE, applicationId, jobId: expect.any(String) });
+    expect(queued).toMatchObject({ driveCode: DRIVE, applicationId });
+    expect(typeof queued?.jobId).toBe('string');
     expect(queued).not.toHaveProperty('templateCode');
   });
 

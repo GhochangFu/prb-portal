@@ -99,7 +99,7 @@ describe('confirmationMessagesOf', () => {
 
     const long = messagesOf(A1, 'ক'.repeat(250));
     const driveName = long[1]?.input?.variables.driveName ?? '';
-    expect([...driveName]).toHaveLength(200);
+    expect(Array.from(driveName)).toHaveLength(200);
     expect(driveName).toBe('ক'.repeat(200));
     checkInputs(long);
   });

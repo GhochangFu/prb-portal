@@ -5,3 +5,15 @@ export { documentJobOptions, parseDocumentJobData } from './queue.js';
 export type { DocumentJobData, DocumentJobName } from './queue.js';
 export { runApplicationPdf } from './pdf-job.js';
 export type { DocumentsLogger, PdfJobDeps, PdfJobResult } from './pdf-job.js';
+export {
+  CONFIRMATION_PURPOSE,
+  confirmationJobId,
+  confirmationMessagesOf,
+  runConfirmation,
+} from './confirmation-job.js';
+export type {
+  ConfirmationJobDeps,
+  ConfirmationJobResult,
+  ConfirmationMessage,
+} from './confirmation-job.js';
+export { DOCUMENTS_SWEEP_LIMIT, runDocumentsSweep } from './sweep-job.js';
