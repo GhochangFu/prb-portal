@@ -114,8 +114,8 @@ function oneOf<T extends string>(list: readonly T[], value: string): T | undefin
 }
 
 /**
- * The values of the query of /duplicates and the query of GET /admin/v1/duplicates, or the filter
- * error. An empty value is "any". A key that is not known is ignored and not sent.
+ * The values of the query of /duplicates and the query of the list route of the admin group, or
+ * the filter error. An empty value is "any". A key that is not known is ignored and not sent.
  */
 export function queueQuery(
   params: Params,
