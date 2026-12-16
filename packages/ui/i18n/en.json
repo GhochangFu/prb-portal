@@ -547,5 +547,9 @@
   "pdf.form.advertisementNo": "Advertisement number",
   "pdf.form.submittedOn": "Submitted on",
   "pdf.form.photo": "Photograph",
-  "pdf.form.signature": "Signature"
+  "pdf.form.signature": "Signature",
+  "pdf.download": "Download the application form (PDF)",
+  "pdf.note": "The portal makes the form in about a minute after you submit.",
+  "pdf.notReady": "The form is not ready yet. Try again in a minute.",
+  "pdf.unavailable": "We cannot get the form now. Try again later."
 }

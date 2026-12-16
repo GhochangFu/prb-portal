@@ -65,6 +65,8 @@ describe('translation files', () => {
       // letters: they show the capital and small letters of a longhand signature.
       'upload.signature.exampleA',
       'upload.signature.exampleB',
+      // R1-17: the file type PDF of the download link stays in Latin letters.
+      'pdf.download',
     ]);
     const latin = Object.entries(bn)
       .filter(([key]) => !allow.has(key))
