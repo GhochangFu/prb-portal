@@ -113,3 +113,21 @@ describe('loadApiConfig, login limit', () => {
     expect(loadApiConfig({ ...s7(), LOGIN_DELAY_BASE_SECONDS: '0' }).staff).toBeDefined();
   });
 });
+
+describe('loadApiConfig, TRUST_PROXY_HOPS in production', () => {
+  it('TC-R1-46-70 (api) the 2 groups do not start in production with no TRUST_PROXY_HOPS', () => {
+    for (const env of [s1(), s7()]) {
+      const error = failure(() => loadApiConfig({ ...env, NODE_ENV: 'production' }));
+      expect(error.variables, env.API_GROUP).toEqual(['TRUST_PROXY_HOPS']);
+      for (const value of Object.values(env)) {
+        if (value.length >= 8) expect(error.message).not.toContain(value);
+      }
+      for (const hops of ['0', '2']) {
+        const config = loadApiConfig({ ...env, NODE_ENV: 'production', TRUST_PROXY_HOPS: hops });
+        expect(config.trustProxyHops, env.API_GROUP).toBe(Number(hops));
+      }
+      // Outside production the default stays 0.
+      expect(loadApiConfig(env).trustProxyHops).toBe(0);
+    }
+  });
+});

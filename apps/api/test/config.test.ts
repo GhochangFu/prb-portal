@@ -204,7 +204,12 @@ describe('loadApiConfig, candidate accounts', () => {
       expect(config.candidate?.portalOrigin).toBe(origin);
     }
     const production = failure(() =>
-      loadApiConfig({ ...env, NODE_ENV: 'production', PORTAL_ORIGIN: 'http://localhost:3101' }),
+      loadApiConfig({
+        ...env,
+        NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '2',
+        PORTAL_ORIGIN: 'http://localhost:3101',
+      }),
     );
     expect(production.variables).toEqual(['PORTAL_ORIGIN']);
     expectNoValue(production, ['http://localhost:3101', ...secretsOf(env)]);
@@ -272,7 +277,9 @@ describe('loadApiConfig, candidate accounts', () => {
 
   it('TC-R1-06-04 the fake adapter is refused when NODE_ENV is production', () => {
     const env = { ...s1(), BOT_CHECK_ADAPTER: 'fake' };
-    const error = failure(() => loadApiConfig({ ...env, NODE_ENV: 'production' }));
+    const error = failure(() =>
+      loadApiConfig({ ...env, NODE_ENV: 'production', TRUST_PROXY_HOPS: '2' }),
+    );
     expect(error.variables).toEqual(['BOT_CHECK_ADAPTER']);
     for (const nodeEnv of ['development', 'test']) {
       expect(loadApiConfig({ ...env, NODE_ENV: nodeEnv }).candidate?.botCheck.adapter).toBe('fake');
@@ -333,7 +340,11 @@ describe('loadApiConfig, Aadhaar key ring', () => {
   });
 
   it('TC-R1-12-02 (m) the candidate group does not start with no key in production', () => {
-    const full: Record<string, string> = { ...s1(), NODE_ENV: 'production' };
+    const full: Record<string, string> = {
+      ...s1(),
+      NODE_ENV: 'production',
+      TRUST_PROXY_HOPS: '2',
+    };
     const error = failure(() => loadApiConfig(without(full, 'AADHAAR_ENC_KEYS')));
     expect(error.variables).toEqual(['AADHAAR_ENC_KEYS']);
     // No part of 8 characters of a key of the list.
