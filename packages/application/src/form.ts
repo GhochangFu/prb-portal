@@ -15,6 +15,13 @@ export { checkSection } from './check.js';
 export type { SectionCheck } from './check.js';
 export { formRulesOf } from './form-rules.js';
 export { parseDraftView } from './view-schema.js';
+export {
+  PAYMENT_STATES,
+  isApplicationComplete,
+  isPaymentState,
+  paymentStateOf,
+} from './payment.js';
+export type { PaymentState } from './payment.js';
 export type {
   ChecklistItem,
   DeclarationItemView,

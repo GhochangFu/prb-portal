@@ -1,9 +1,15 @@
 // The store of the submitted application (R1-16 lead decisions L5, L6): the only file of the API
 // with SQL for the table application and the sequence application_no_seq of a drive database.
 // Each query is a Kysely builder call with parameters. The JSON columns go in as JSON text. The
-// row is inserted with the state 'submitted' and the payment state 'pending'; the R1-04 trigger of
-// the table writes the summary_outbox row in the same transaction.
-import type { ApplicationColumns, DraftDeclarations, FormColumns } from '@prb/application';
+// row is inserted with the state 'submitted' and the payment state that the submit service gives
+// (R1-69: paymentStateOf of the fee); the R1-04 trigger of the table writes the summary_outbox
+// row in the same transaction.
+import type {
+  ApplicationColumns,
+  DraftDeclarations,
+  FormColumns,
+  paymentStateOf,
+} from '@prb/application';
 import { sql } from 'kysely';
 import { DOMICILE_COLUMN, GENDER_COLUMN } from '../drives/application-columns.js';
 import type { ProfileSnapshot } from '../drives/profile-input.js';
@@ -32,6 +38,8 @@ export interface ApplicationRow {
   /** The copied upload declarations of R1-60, as stored. */
   declarations: unknown;
   submittedAt: Date;
+  /** As stored (R1-69). The draft service checks it. */
+  paymentState: string | null;
 }
 
 export interface NewApplication {
@@ -51,6 +59,8 @@ export interface NewApplication {
   checklist: string[];
   /** The 2 upload declarations of the draft (R1-60), at the current text versions. */
   declarations: DraftDeclarations;
+  /** paymentStateOf of the fee of the candidate (R1-69). No literal state in the store. */
+  paymentState: ReturnType<typeof paymentStateOf>;
   now: Date;
 }
 
@@ -64,7 +74,7 @@ export async function nextApplicationSeq(trx: DriveTrx): Promise<number> {
   return Number(seq);
 }
 
-/** Inserts the row with state 'submitted' and payment_state 'pending'. The id of the row. */
+/** Inserts the row with state 'submitted' and the payment state of the service. The id of the row. */
 export async function insertApplication(trx: DriveTrx, row: NewApplication): Promise<string> {
   const { columns } = row;
   const made = await trx
@@ -85,7 +95,7 @@ export async function insertApplication(trx: DriveTrx, row: NewApplication): Pro
       post_preferences: columns.postPreferences,
       education_level: row.educationLevel,
       fee: columns.fee,
-      payment_state: 'pending',
+      payment_state: row.paymentState,
       extra_fields: columns.extraFields,
       candidate_id: row.candidateId,
       state: 'submitted',
@@ -128,6 +138,7 @@ export async function readApplication(
       'place',
       'declarations',
       'submitted_at',
+      'payment_state',
     ])
     .where('candidate_id', '=', candidateId)
     .where('submitted_at', 'is not', null)
@@ -162,5 +173,6 @@ export async function readApplication(
     place: row.place,
     declarations: row.declarations,
     submittedAt: row.submitted_at,
+    paymentState: row.payment_state,
   };
 }

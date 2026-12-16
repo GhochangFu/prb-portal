@@ -49,6 +49,7 @@ import {
   formValuesOf,
   declarationChangeOf,
   isDeclarationId,
+  isPaymentState,
   parseDeclarationBody,
   parseSaveBody,
   storedDeclarationsOf,
@@ -59,6 +60,7 @@ import {
   auditValuesOf,
   type DeclarationChange,
   type DeclarationId,
+  type PaymentState,
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN, type DriveFacts } from '@prb/drives';
@@ -138,6 +140,14 @@ function applicantOf(personal: Applicant): Applicant {
   return { name: personal.name, fatherName: personal.fatherName, motherName: personal.motherName };
 }
 
+/** The values of a submitted application that the view needs (R1-16, R1-69). */
+export interface SubmittedFacts {
+  applicationNo: string;
+  submittedAt: Date;
+  place: string;
+  paymentState: PaymentState;
+}
+
 // The draft of the account of a request (planner decision P7).
 export interface DraftContext {
   account: CandidateAccount;
@@ -153,7 +163,7 @@ export interface DraftContext {
   // R1-16: a submitted draft is locked; its context comes from the application row.
   state: 'draft' | 'submitted';
   /** Only for the state 'submitted'. */
-  submitted?: { applicationNo: string; submittedAt: Date; place: string };
+  submitted?: SubmittedFacts;
   // The time of the request: 1 read of the service clock (the window uses it too).
   now: Date;
 }
@@ -398,6 +408,7 @@ export class ApplicationDraftService {
           applicationNo: application.applicationNo,
           submittedAt: application.submittedAt,
           place: application.place,
+          paymentState: read.paymentState,
         },
       };
     }
@@ -679,6 +690,7 @@ export class ApplicationDraftService {
       applicationNo: application.applicationNo,
       submittedAt: application.submittedAt,
       place: application.place,
+      paymentState: submitted.paymentState,
     });
   }
 
@@ -690,8 +702,13 @@ export class ApplicationDraftService {
     const snapshot = parseSnapshot(application.profileSnapshot);
     const facts = snapshot === null ? null : snapshotFactsOf(snapshot);
     if (snapshot === null || facts === null) throw new Error('the snapshot is not readable');
+    // R1-69 P5: the API does not guess a payment state that the view does not know.
+    if (!isPaymentState(application.paymentState)) {
+      throw new Error('the payment state is not readable');
+    }
     return {
       application,
+      paymentState: application.paymentState,
       drive,
       facts,
       fieldValues: formValuesOf(drive.rules, application.columns),
@@ -764,7 +781,7 @@ export class ApplicationDraftService {
     row: ViewRow,
     facts: ProfileFacts,
     applicant: Applicant,
-    submitted?: { applicationNo: string; submittedAt: Date; place: string },
+    submitted?: SubmittedFacts,
   ): Promise<DraftView> {
     const files = (await readCheckedFiles(db, account.id)).flatMap((file) =>
       file.checkedAt === null

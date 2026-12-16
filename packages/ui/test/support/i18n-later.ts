@@ -118,3 +118,11 @@ export const R1_60_EN: Readonly<Record<string, string>> = {
 
 /** The new keys of R1-60. */
 export const R1_60_KEYS: readonly string[] = Object.keys(R1_60_EN);
+
+/** The new keys of R1-69 (zero-fee drives, lead decisions L4, L5). */
+export const R1_69_KEYS: readonly string[] = [
+  'frame.noFee',
+  'drives.noFee',
+  'drives.lastDateNoFee',
+  'submitted.complete',
+];
