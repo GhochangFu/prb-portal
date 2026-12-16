@@ -2536,7 +2536,7 @@ session. The browser never names the role, the permission or the scope.
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage` and `config.publish`.                                                                                                                             |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                                                          |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                                        |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -2544,29 +2544,33 @@ The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/ca
 grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a grant of
 `duplicate.check` has no drive.
 
-| Code                  | Scopes of a grant           | Roles                         |
-| --------------------- | --------------------------- | ----------------------------- |
-| `staff.manage`        | all (no grant)              | `super_admin`                 |
-| `audit.read`          | all (no grant)              | `super_admin`, `prb_admin`    |
-| `audit.export`        | all (no grant)              | `super_admin`                 |
-| `dashboard.read`      | all (no grant)              | `super_admin`, `prb_admin`    |
-| `results.confirm`     | drive                       | `super_admin`, `prb_admin`    |
-| `helpdesk.search`     | drive                       | `super_admin`, `prb_user`     |
-| `verification.work`   | drive, board, venue         | `super_admin`, `prb_user`     |
-| `document.check`      | drive, board, venue         | `super_admin`, `prb_user`     |
-| `interview.marks`     | drive, venue                | `super_admin`, `prb_user`     |
-| `payment.reconcile`   | drive                       | `super_admin`, `prb_user`     |
-| `caste_change.review` | drive                       | `super_admin`, `prb_user`     |
-| `duplicate.review`    | drive                       | `super_admin`, `prb_user`     |
-| `duplicate.check`     | all (a grant with no drive) | `super_admin`, `prb_user`     |
-| `duplicate.unlink`    | all (no grant)              | `super_admin`, `prb_admin`    |
-| `esahaj.kiosk`        | drive                       | `super_admin`, `vle_operator` |
-| `config.publish`      | drive (no grant)            | `super_admin`                 |
-| `config.read`         | drive (no grant)            | `super_admin`, `prb_admin`    |
-| `corrigendum.approve` | drive (no grant)            | `prb_admin`                   |
+| Code                  | Scopes of a grant                                                                | Roles                                  |
+| --------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
+| `staff.manage`        | all (no grant)                                                                   | `super_admin`                          |
+| `audit.read`          | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `audit.export`        | all (no grant)                                                                   | `super_admin`                          |
+| `dashboard.read`      | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `results.confirm`     | drive                                                                            | `super_admin`, `prb_admin`             |
+| `helpdesk.search`     | drive                                                                            | `super_admin`, `prb_user`              |
+| `verification.work`   | drive, board, venue                                                              | `super_admin`, `prb_user`              |
+| `document.check`      | drive, board, venue                                                              | `super_admin`, `prb_user`              |
+| `interview.marks`     | drive, venue                                                                     | `super_admin`, `prb_user`              |
+| `payment.reconcile`   | drive                                                                            | `super_admin`, `prb_user`              |
+| `caste_change.review` | drive                                                                            | `super_admin`, `prb_user`              |
+| `duplicate.review`    | drive                                                                            | `super_admin`, `prb_user`              |
+| `duplicate.check`     | all (a grant with no drive)                                                      | `super_admin`, `prb_user`              |
+| `duplicate.unlink`    | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `duplicate.read`      | all (no grant; a `prb_user` has it through an active grant of `duplicate.check`) | `super_admin`, `prb_admin`, `prb_user` |
+| `esahaj.kiosk`        | drive                                                                            | `super_admin`, `vle_operator`          |
+| `config.publish`      | drive (no grant)                                                                 | `super_admin`                          |
+| `config.read`         | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
+| `corrigendum.approve` | drive (no grant)                                                                 | `prb_admin`                            |
 
-No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29) or
-`audit.export` (R1-28): only the built-in rules of the roles apply. A grant to a `prb_user` gives `422` `permission_not_allowed`.
+No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29),
+`audit.export` (R1-28) or `duplicate.read` (R1-26): only the built-in rules of the roles apply.
+`duplicate.read` is the read of the duplicate queue (the list and 1 pair): a `prb_user` has it
+only while the account has an active grant of `duplicate.check`; a stored grant row with the code
+`duplicate.read` gives nothing. A grant to a `prb_user` gives `422` `permission_not_allowed`.
 
 ### Routes of the staff management
 
@@ -2704,26 +2708,28 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
 
 ### The pages of the console
 
-| Page                                  | Content                                                                                                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                               |
-| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                      |
-| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                           |
-| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                         |
-| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                |
-| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                     |
-| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                             |
-| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                |
-| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                              |
-| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. |
-| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                      |
-| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                               |
-| `/audit-log`                          | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                        |
-| `/audit-log/event`                    | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                       |
-| `/audit-log/chains`                   | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                      |
-| `/audit-log/export`                   | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                          |
-| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                      |
-| `/`                                   | The home page with the navigation of the role.                                                                                                                                                    |
+| Page                                  | Content                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                                                                                                                                             |
+| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                    |
+| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                         |
+| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                       |
+| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                              |
+| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                   |
+| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                           |
+| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                              |
+| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                            |
+| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls.                                                                                                               |
+| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                    |
+| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                                                                                                                                             |
+| `/audit-log`                          | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                      |
+| `/audit-log/event`                    | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                     |
+| `/audit-log/chains`                   | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                                                                                                                                    |
+| `/audit-log/export`                   | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                        |
+| `/duplicates`                         | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).          |
+| `/duplicates/<id>`                    | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason. |
+| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                    |
+| `/`                                   | The home page with the navigation of the role.                                                                                                                                                                                                                                                                  |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
   `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
@@ -2743,6 +2749,17 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
   figures each 60 s while the page is visible. This automatic refresh sends the header
   `X-Prb-Background: 1` (see [Routes of the dashboard](#routes-of-the-dashboard)). Only a refresh that the user starts is
   announced in the live region; the automatic refresh is not announced.
+- The duplicate pages (R1-26) work with no JavaScript. A key of the query of `/duplicates` given 2
+  times or a bad value shows "The filter is not valid" and makes no call; a key that is not known
+  is ignored. The forms of `/duplicates/<id>` post to the route `/duplicates/<id>/act` with a form
+  token that is bound to the session, the pair and the action. The route checks the reason (1 to
+  1000 code points, not only white space) and sends 1 call to the admin group with only the fields
+  of the action; then it answers `303` to the pair page with a notice (`?notice=confirmed`,
+  `refused`, `unlinked`, `already-decided`, `not-linked`) or with the form errors. The console
+  shows an action only when the role has its permission, and the admin group checks each call
+  again: a refusal of the admin group gives the `403` page. An error of the admin group gives a
+  plain page "The action cannot be done now" with the request ID (`500`, or `503` when the admin
+  group does not answer).
 
 ### Routes of the dashboard
 
@@ -2869,17 +2886,47 @@ that rule, the state "held" and the decision of the PRB admin are not built yet 
 
 ### Routes of the duplicate queue
 
-Each route is in the admin group and needs the permission `duplicate.check` (scope all). The entry
-ID comes only from the path: not a UUID gives `400`. The 2 accounts and the actor come from the
-server, never from the body.
+Each route is in the admin group. The 2 `GET` routes need the permission `duplicate.read` (R1-26:
+a super admin, a PRB admin, and a PRB user with an active grant of `duplicate.check`); the
+decision needs `duplicate.check` (scope all), so a PRB admin reads the queue but does not decide.
+The entry ID comes only from the path: not a UUID gives `400`. The 2 accounts and the actor come
+from the server, never from the body. The console pages of the queue are `/duplicates` and
+`/duplicates/<id>` (see [The pages of the console](#the-pages-of-the-console)).
 
-| Route                                    | Body or query                                                                                              | Answer                                                                                                                                                                          |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`       | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name, fatherName, motherName }] }], nextCursor }`                                                      |
-| `GET /admin/v1/duplicates/:id`           | —                                                                                                          | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time) and `decision` |
-| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces) | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                      |
+| Route                                    | Body or query                                                                                                                  | Answer                                                                                                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`, `drive`, `olderThanDays` | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name, fatherName, motherName }] }], nextCursor, total, drives }`                                                 |
+| `GET /admin/v1/duplicates/:id`           | —                                                                                                                              | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time), `decision` and `unlink` |
+| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces)                     | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                                |
 
 A decided entry takes no second decision. A new check does not open a decided pair again.
+
+The list (R1-26):
+
+- The order is oldest first: `detected_at`, then `id`. The page size is 50 (`limit` 1 to 100).
+- `drive`: the code of a ready drive (the list `drives` of the answer, in "C" order); another code
+  gives `400`. A pair matches when 1 of its 2 accounts has a submitted application in the drive
+  that is not deleted. A draft (R1-23: a summary row with a negative id) does not count. The filter
+  reads the candidate summary, which can be some seconds late.
+- `olderThanDays`: `1 to 365` (no leading zero). A pair matches when its `detected_at` is not later
+  than the clock of the admin group minus the days. The first page makes this cutoff; the cutoff
+  stays in the cursor, so the next pages use the same cutoff. A cursor of another filter gives
+  `400`.
+- `total`: the count of all the pairs of the filter (all pages), read in the same transaction.
+- The audit event `duplicate.list_read` has the `new_value`
+  `{ filter: { status, drive?, olderThanDays? }, limit, page: "first" | "next", returned, total }`
+  (no cursor and no candidate value). `duplicate.read` is the event of 1 pair.
+
+The pair:
+
+- `decision`: `{ decision, reason, decidedAt, decidedBy: { name } }`, or `null` for an open pair.
+  For an unlinked pair, `decision` is the confirm that made the link (`reason` is `null` for a link
+  made before the migration `0019_candidate_link_reason`).
+- `unlink`: `{ reasonCode, reason, unlinkedAt, unlinkedBy: { name } }` for an unlinked pair, else
+  `null`.
+- The migration `0019_candidate_link_reason` adds the column `candidate_link.link_reason` (1 to
+  1000 code points, or null): the reason of the confirm, set only at the insert of the link. No
+  backfill: a link made before it has `null`.
 
 | Error code                  | Status | Cause                                                        |
 | --------------------------- | ------ | ------------------------------------------------------------ |
@@ -2924,7 +2971,8 @@ and does not open it again: the pair keeps its entry with the status `not_duplic
 Runbook:
 
 - To find the entry ID of a link: read the `object_id` of the `duplicate.decide` event in the
-  audit log, or a super admin reads the queue with `status=duplicate`. The queue screen is R1-26.
+  audit log, or a super admin or a PRB admin opens `/duplicates?status=duplicate` in the console
+  (R1-26) and the pair page of the link, which has the form of the unlink.
 - A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`. The trigger
   `candidate_link_unlink_once` refuses each change of a set unlink (`23514`), also with SQL.
 - All unlinks run one after the other (a transaction advisory lock with the key `7267, 1`), so

@@ -55,7 +55,8 @@ describe('the cursor of the audit list', () => {
     expect(decodeAuditCursor('abc.0123456789abcdef', digest)).toBeNull();
     expect(decodeAuditCursor(cursor, filterDigest({ ...F, db: 'kpsi26' }))).toBeNull();
     const queue = encodeCursor({
-      status: 'open',
+      filter: { status: 'open', drive: null, olderThanDays: null },
+      cutoffText: null,
       detectedAtText: '2026-12-09T10:00:00.123456Z',
       id: '3f1c2b9e-7d4a-4c1e-9b2f-0a1b2c3d4e5f',
     });

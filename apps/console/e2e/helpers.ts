@@ -1,7 +1,7 @@
 // Shared values and helpers of the console e2e tests (test-case file, "Shared values").
 import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { AXE_TAGS } from '@prb/ui/testing';
 
 export const V1280 = { width: 1280, height: 800 };
@@ -24,8 +24,18 @@ export function displayCookies(values: { theme?: Theme; size?: '90' | '100' | '1
   ];
 }
 
+/** The least time limit of a test that runs axe (ms): on a busy CI runner axe can take near 30 s. */
+export const AXE_TEST_TIMEOUT = 60_000;
+
+/** Raises the time limit of the running test to AXE_TEST_TIMEOUT. A longer limit, or none, stays. */
+export function allowAxeTime(): void {
+  const info = test.info();
+  if (info.timeout !== 0 && info.timeout < AXE_TEST_TIMEOUT) info.setTimeout(AXE_TEST_TIMEOUT);
+}
+
 /** `axe` of the test-case file: 0 violations, with the ids in the message when it fails. */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
+  allowAxeTime();
   const result = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
   const found = result.violations.map(
     (v) => `${v.id}: ${v.nodes.map((node) => node.target.join(' ')).join(', ')}`,

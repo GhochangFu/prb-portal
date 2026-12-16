@@ -170,7 +170,8 @@ describe('the body of an unlink', () => {
     same((await unlinkEvents(w, e89))[0]?.reason, BENGALI_REASON);
     const read = await dg(m, e89, { cookie: pu4.cookie });
     expect(read.status).toBe(200);
-    same((read.body as { decision: { reason: string } }).decision.reason, BENGALI_REASON);
+    // R1-26 (planner decision D10): the reason of the unlink is in unlink; decision is the confirm.
+    same((read.body as { unlink: { reason: string } }).unlink.reason, BENGALI_REASON);
     const names = await namesOf();
     expect(names).toStrictEqual(namesBefore);
     expect(names).toStrictEqual(

@@ -1,5 +1,6 @@
-// The routes of the duplicate queue (R1-08) in the admin group: only with the permission
-// duplicate.check (scope all). The unlink route (R1-50) needs the permission duplicate.unlink
+// The routes of the duplicate queue (R1-08) in the admin group. The 2 read routes need the
+// permission duplicate.read (R1-26: a prb_admin, or a prb_user with a grant of duplicate.check);
+// the decision needs duplicate.check (scope all). The unlink route (R1-50) needs the permission duplicate.unlink
 // (scope all). The entry ID comes only from the path (not a UUID: 400). The actor is the account
 // that StaffGuard read for this request, and the audit context comes from auditContextOf.
 // StaffGuard already checked req.ip, the Origin of the console and the Content-Type.
@@ -43,13 +44,13 @@ function callOf(req: Request): DuplicateCall {
 export class DuplicateController {
   constructor(@Inject(DuplicateService) private readonly duplicates: DuplicateService) {}
 
-  @RequirePermission('duplicate.check', { kind: 'all' })
+  @RequirePermission('duplicate.read', { kind: 'all' })
   @Get()
   list(@Query() query: ListQueryDto, @Req() req: Request): Promise<QueuePage> {
     return this.duplicates.list(callOf(req), query);
   }
 
-  @RequirePermission('duplicate.check', { kind: 'all' })
+  @RequirePermission('duplicate.read', { kind: 'all' })
   @Get(':id')
   get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<EntryView> {
     return this.duplicates.get(callOf(req), id);

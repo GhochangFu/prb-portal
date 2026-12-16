@@ -77,3 +77,59 @@ describe('the users of the duplicate tables', () => {
     expect(profile).toEqual([]);
   });
 });
+
+// R1-26 (design §16, legacy 1): the read functions of the queue (the store, the summary read
+// functions and the API module) use only parameters.
+const QUEUE_GROUPS = [STORE_FILE, 'packages/summary/src/read.ts', API_SOURCE];
+const DYNAMIC = [
+  'sql.raw(',
+  'sql.lit(',
+  'sql.ref(',
+  'sql.id(',
+  'sql.table(',
+  'sql.join(',
+  '.unsafe(',
+];
+const SQL_START = /[`'"]\s*(select|insert|update|delete|with)\b/i;
+const SQL_TAG = /sql(<[^>]*>)?`\s*(select|insert|update|delete|with)\b/i;
+// The end of a type argument of the sql tag on more than 1 line: `}>\`select`.
+const SQL_TAG_END = /^\s*\}>`\s*(select|insert|update|delete|with)\b/i;
+
+describe('the read functions of the duplicate queue', () => {
+  it('TC-R1-26-06 the read functions of the queue use only parameters', () => {
+    const files = sourceFiles().filter((file) =>
+      QUEUE_GROUPS.some((group) => (group.endsWith('/') ? file.startsWith(group) : file === group)),
+    );
+    expect(files).toContain(STORE_FILE);
+    expect(files).toContain('packages/summary/src/read.ts');
+    expect(files).toContain(`${API_SOURCE}duplicate.service.ts`);
+
+    const dynamic = files.flatMap((file) => {
+      const text = readFileSync(join(repoRoot, file), 'utf8');
+      return DYNAMIC.filter((word) => text.includes(word)).map((word) => `${file}: ${word}`);
+    });
+    expect(dynamic).toEqual([]);
+
+    const summaryText = files
+      .filter((file) => file.startsWith(API_SOURCE))
+      .concat(sourceFiles().filter((file) => file.startsWith(DUPLICATES_SOURCE)))
+      .filter((file) =>
+        codeLinesOf(readFileSync(join(repoRoot, file), 'utf8')).some(({ text }) =>
+          text.includes('candidate_summary'),
+        ),
+      );
+    expect(summaryText).toEqual([]);
+
+    const outsideTag = files.flatMap((file) =>
+      codeLinesOf(readFileSync(join(repoRoot, file), 'utf8'))
+        .filter(({ text }) => SQL_START.test(text))
+        .filter(({ text }) => !SQL_TAG.test(text) && !SQL_TAG_END.test(text))
+        .map(({ line, text }) => `${file}:${String(line)}: ${text.trim()}`),
+    );
+    expect(outsideTag).toEqual([]);
+
+    const service = readFileSync(join(repoRoot, `${API_SOURCE}duplicate.service.ts`), 'utf8');
+    expect(service).toContain('hasApplicationIn(');
+    expect(service).toContain('countEntries(');
+  });
+});

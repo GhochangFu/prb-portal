@@ -1,7 +1,7 @@
 // Shared values and helpers of the e2e tests of the portal (test-case file, "Shared values").
 import AxeBuilder from '@axe-core/playwright';
 import { AXE_TAGS } from '@prb/ui/testing';
-import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export const V1600 = { width: 1600, height: 900 };
 export const V1280 = { width: 1280, height: 800 };
@@ -37,8 +37,18 @@ export async function setDisplayCookies(
   await context.addCookies(cookies);
 }
 
+/** The least time limit of a test that runs axe (ms): on a busy CI runner axe can take near 30 s. */
+export const AXE_TEST_TIMEOUT = 60_000;
+
+/** Raises the time limit of the running test to AXE_TEST_TIMEOUT. A longer limit, or none, stays. */
+export function allowAxeTime(): void {
+  const info = test.info();
+  if (info.timeout !== 0 && info.timeout < AXE_TEST_TIMEOUT) info.setTimeout(AXE_TEST_TIMEOUT);
+}
+
 /** The axe violations of the page, as short texts (id and the first target of each node). */
 export async function axeViolations(page: Page): Promise<string[]> {
+  allowAxeTime();
   const result = await new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
   return result.violations.flatMap((v) =>
     v.nodes.map((node) => `${v.id}: ${node.target.map(String).join(' ')}`),

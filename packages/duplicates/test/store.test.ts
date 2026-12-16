@@ -4,11 +4,14 @@
 import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import { rejection } from '@prb/test-world';
+import { sql, type RawBuilder } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   claimWork,
+  countEntries,
   decideEntry,
   findEntry,
+  findLinkOfEntry,
   insertEntries,
   insertLink,
   linkedAccountsOf,
@@ -68,7 +71,12 @@ async function seedEntry(x: string, y: string, now: Date = T0): Promise<string> 
 }
 
 // The decision duplicate of the entry and its link (in 1 withAudit).
-async function confirm(entryId: string, staff: string, now: Date): Promise<DuplicateEntry> {
+async function confirm(
+  entryId: string,
+  staff: string,
+  now: Date,
+  reason: string = R1,
+): Promise<DuplicateEntry> {
   return withAudit(world.db, SYSTEM_CONTEXT, async (trx) => {
     const entry = await decideEntry(trx, {
       id: entryId,
@@ -84,6 +92,7 @@ async function confirm(entryId: string, staff: string, now: Date): Promise<Dupli
       accountB: entry.accountB,
       entryId: entry.id,
       linkedBy: staff,
+      reason,
       now,
     });
     return entry;
@@ -226,6 +235,7 @@ describe('the duplicate store', () => {
       account_b: ub,
       entry_id: entryId,
       linked_by: staff,
+      link_reason: R1, // R1-26 (0019)
     });
   });
 
@@ -547,5 +557,148 @@ describe('the unlink of a link (R1-50)', () => {
       unlink_reason: null,
     });
     expect(await findEntry(world.db, entryId)).toMatchObject({ status: 'duplicate' });
+  });
+});
+
+describe('the queue of R1-26: the filter, the count and the link of an entry', () => {
+  // A test condition on 1 account: the account is in the list.
+  const inList =
+    (ids: readonly string[]) =>
+    (account: RawBuilder<unknown>): RawBuilder<unknown> =>
+      sql`${account} = any(${ids}::uuid[])`;
+
+  // 1 open entry with the ID (in withAudit).
+  async function seedEntryWithId(x: string, y: string, id: string, now: Date): Promise<void> {
+    const count = await withAudit(world.db, SYSTEM_CONTEXT, (trx) =>
+      insertEntries(trx, { rows: [{ id, ...pairOf(x, y), score: 95, fields: FIELDS }], now }),
+    );
+    expect(count).toBe(1);
+  }
+
+  it('TC-R1-26-81 (store) insertLink writes the reason of the confirm, and findLinkOfEntry gives the link', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const u5 = await seedCandidate(world, 'C5');
+    const staff = await seedStaff(world);
+    const reason = 'কি'.repeat(500);
+    const entryId = await seedEntry(u1, u2);
+    await confirm(entryId, staff, at(600), reason);
+    const open = await seedEntry(u1, u5);
+
+    const link = await findLinkOfEntry(world.db, entryId);
+    expect(link).toStrictEqual({
+      linkedAt: at(600),
+      linkedBy: staff,
+      linkReason: reason,
+      unlinkedAt: null,
+      unlinkedBy: null,
+      unlinkReasonCode: null,
+      unlinkReason: null,
+    });
+    expect(Buffer.from(link?.linkReason ?? '', 'utf8').equals(Buffer.from(reason, 'utf8'))).toBe(
+      true,
+    );
+    expect(await findLinkOfEntry(world.db, open)).toBeUndefined();
+    expect(await findLinkOfEntry(world.db, 'abc')).toBeUndefined();
+  });
+
+  it('TC-R1-26-28 (store) after an unlink the link keeps the confirm and has the unlink', async () => {
+    const u1 = await seedCandidate(world, 'C1');
+    const u2 = await seedCandidate(world, 'C2');
+    const staff = await seedStaff(world);
+    const entryId = await seedEntry(u1, u2);
+    await confirm(entryId, staff, at(600));
+    unlinked(await unlink(entryId, staff, at(1200)));
+
+    expect(await findLinkOfEntry(world.db, entryId)).toStrictEqual({
+      linkedAt: at(600),
+      linkedBy: staff,
+      linkReason: R1,
+      unlinkedAt: at(1200),
+      unlinkedBy: staff,
+      unlinkReasonCode: 'different_person',
+      unlinkReason: U1,
+    });
+  });
+
+  it('TC-R1-26-15 (store) detectedUntil takes an entry at the exact time and not 1 ms later', async () => {
+    const [u1, u2, u3, u4, u5, u6] = [
+      await seedCandidate(world, 'C1'),
+      await seedCandidate(world, 'C2'),
+      await seedCandidate(world, 'C3'),
+      await seedCandidate(world, 'C4'),
+      await seedCandidate(world, 'C5'),
+      await seedCandidate(world, 'C6'),
+    ];
+    const t = at(0);
+    const exact = await seedEntry(u1, u2, t);
+    await seedEntry(u3, u4, new Date(t.getTime() + 1));
+    const older = await seedEntry(u5, u6, at(-86_400));
+
+    const filter = { status: 'open', detectedUntil: t } as const;
+    const list = await listEntries(world.db, { ...filter, limit: 10 });
+    expect(list.map((e) => e.id)).toStrictEqual([older, exact]);
+    expect(await countEntries(world.db, filter)).toBe(2);
+  });
+
+  it('TC-R1-26-14 (store) accountMatch takes an entry when 1 of its 2 accounts matches, 1 time', async () => {
+    const [u1, u2, u3, u4, u5, u6] = [
+      await seedCandidate(world, 'C1'),
+      await seedCandidate(world, 'C2'),
+      await seedCandidate(world, 'C3'),
+      await seedCandidate(world, 'C4'),
+      await seedCandidate(world, 'C5'),
+      await seedCandidate(world, 'C6'),
+    ];
+    const both = await seedEntry(u1, u2, at(0));
+    const [, bigger = ''] = [u3, u4].sort();
+    const onlyB = await seedEntry(u3, u4, at(1));
+    await seedEntry(u5, u6, at(2));
+    const filter = { status: 'open', accountMatch: inList([u1, u2, bigger]) } as const;
+
+    const list = await listEntries(world.db, { ...filter, limit: 10 });
+    expect(list.map((e) => e.id)).toStrictEqual([both, onlyB]);
+    expect(await countEntries(world.db, filter)).toBe(2);
+    const none = { status: 'duplicate', accountMatch: inList([u1, u2, bigger]) } as const;
+    expect(await listEntries(world.db, { ...none, limit: 10 })).toStrictEqual([]);
+    expect(await countEntries(world.db, none)).toBe(0);
+  });
+
+  it('TC-R1-26-22 (store) the order is detected_at, then id, and the position works with microseconds', async () => {
+    const names = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'] as const;
+    const u: string[] = [];
+    for (const name of names) u.push(await seedCandidate(world, name));
+    const h = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-00000000000${String(n)}`);
+    const t = new Date('2026-12-01T00:00:00.000Z');
+    // Inserted in the order H3, H1, H4, H2.
+    for (const index of [2, 0, 3, 1]) {
+      await seedEntryWithId(u[index * 2] ?? '', u[index * 2 + 1] ?? '', h[index] ?? '', t);
+    }
+    await asAdmin(world, (admin) =>
+      admin.query(
+        "update duplicate_entry set detected_at = '2026-12-01T00:00:00.000001Z' where id = $1",
+        [h[3]],
+      ),
+    );
+
+    const seen: string[] = [];
+    let after: { detectedAtText: string; id: string } | undefined;
+    for (let page = 0; page < 5; page += 1) {
+      const rows = await listEntries(world.db, {
+        status: 'open',
+        limit: 1,
+        ...(after === undefined ? {} : { after }),
+      });
+      if (rows.length === 0) break;
+      const [row] = rows;
+      if (row === undefined) break;
+      seen.push(row.id);
+      after = { detectedAtText: row.detectedAtText, id: row.id };
+    }
+    expect(seen).toStrictEqual(h);
+    expect(after?.detectedAtText).toBe('2026-12-01T00:00:00.000001Z');
+    if (after === undefined) throw new Error('no position');
+    expect(await listEntries(world.db, { status: 'open', limit: 1, after })).toStrictEqual([]);
+    expect(await countEntries(world.db, { status: 'open' })).toBe(4);
   });
 });

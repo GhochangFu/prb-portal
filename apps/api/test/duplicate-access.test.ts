@@ -122,7 +122,8 @@ describe('the access to the duplicate routes', () => {
     const { e12 } = await withE12(w);
     const m = await w.admin();
     const cookies: string[] = [];
-    for (const name of ['PA1', 'PU1', 'PU5'] as const) {
+    // R1-26 (Q4 A): PA1 reads the queue, so it is not in this loop (see below).
+    for (const name of ['PU1', 'PU5'] as const) {
       cookies.push((await loggedIn(w, name, m)).cookie);
     }
     const vo1 = await w.staff('VO1');
@@ -142,6 +143,23 @@ describe('the access to the duplicate routes', () => {
       }
       for (const res of await all3(m, e12, { cookie: vo1Cookie })) expect(res.status).toBe(401);
     });
+
+    // R1-26 (Q4 A): PA1 reads the list and the pair, and cannot decide.
+    const pa1 = await loggedIn(w, 'PA1', m);
+    const before = await w.auditCounts();
+    const [list, pair, decision] = await all3(m, e12, { cookie: pa1.cookie });
+    expect(list?.status).toBe(200);
+    expect(pair?.status).toBe(200);
+    expect(decision?.status).toBe(403);
+    expect(decision?.body).toStrictEqual({
+      error: 'forbidden',
+      requestId: decision?.headers['x-request-id'],
+    });
+    expect((await w.entries()).find((one) => one.id === e12)?.status).toBe('open');
+    expect(await w.links()).toHaveLength(0);
+    const after = await w.auditCounts();
+    expect(after.event - before.event).toBe(2);
+    expect(after.change - before.change).toBe(0);
   });
 
   it('TC-R1-08-48 the Origin rule and the media type of a decision', async () => {
@@ -202,8 +220,10 @@ describe('the access to the duplicate routes', () => {
     );
     for (const route of routes) {
       expect(route.isPublic).toBe(false);
-      expect(route.access).toStrictEqual([
-        { kind: 'permission', code: 'duplicate.check', scope: { kind: 'all' } },
+      // R1-26: the 2 read routes have duplicate.read; the decision keeps duplicate.check.
+      const code = route.method === 'GET' ? 'duplicate.read' : 'duplicate.check';
+      expect(route.access, route.path).toStrictEqual([
+        { kind: 'permission', code, scope: { kind: 'all' } },
       ]);
     }
   });

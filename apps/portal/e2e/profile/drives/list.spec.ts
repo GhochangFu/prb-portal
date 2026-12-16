@@ -1,6 +1,7 @@
 // The drive list page in the browser (R1-13): the list from the navigation, a drive that the
 // candidate cannot apply to, a profile that is not complete, and the cache header.
 import AxeBuilder from '@axe-core/playwright';
+import { allowAxeTime } from '../../helpers';
 import { P1, P2, T1, expect, test } from './drives-world';
 
 // The 3 open drives of T1, in the order of TC-R1-13-01.
@@ -47,6 +48,7 @@ test.describe('the drive list page', () => {
       'Last date to apply and pay: 29 March 2024, 11:59 pm',
     );
     await expect(page.locator('h1')).toHaveCount(1);
+    allowAxeTime();
     const axe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

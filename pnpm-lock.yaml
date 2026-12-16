@@ -228,12 +228,18 @@ importers:
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
+      '@prb/accounts':
+        specifier: workspace:*
+        version: link:../../packages/accounts
       '@prb/audit':
         specifier: workspace:*
         version: link:../../packages/audit
       '@prb/drive-config':
         specifier: workspace:*
         version: link:../../packages/drive-config
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../../packages/profile
       '@prb/summary':
         specifier: workspace:*
         version: link:../../packages/summary

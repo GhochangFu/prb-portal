@@ -3,6 +3,7 @@
 // form, and no draft from a prefetch or a repeated open.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { allowAxeTime } from '../../helpers';
 import { ORIGIN } from '../world';
 import { DBW, P1, P2, T1, expect, test } from './apply-world';
 
@@ -78,6 +79,7 @@ test.describe('the start of an application', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(NAME);
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page).toHaveTitle(/^Personal details/);
+    allowAxeTime();
     const axe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

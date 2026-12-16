@@ -98,6 +98,7 @@ describe('the support of the test world', () => {
       '0012_drive_config_publish',
       '0013_audit_read_index',
       '0017_summary_draft',
+      '0019_candidate_link_reason',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

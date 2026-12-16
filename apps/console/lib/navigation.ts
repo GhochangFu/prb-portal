@@ -6,7 +6,12 @@ import { allows, type GrantView, type Target } from '@prb/staff/catalogue';
 import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 
 /** The functions that have a page. Later items add their keys. */
-export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = ['dashboard', 'drives', 'audit'];
+export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
+  'dashboard',
+  'drives',
+  'duplicates',
+  'audit',
+];
 
 export interface MeLike {
   role: string;
@@ -26,7 +31,8 @@ const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }
   seats: { role: 'super_admin' },
   helpdesk: 'helpdesk.search',
   payments: 'payment.reconcile',
-  duplicates: 'duplicate.check',
+  // R1-26: the read of the queue; allows() gives it to a PRB user through a grant of duplicate.check.
+  duplicates: 'duplicate.read',
   templates: { role: 'super_admin' },
   staff: 'staff.manage',
   audit: 'audit.read',
