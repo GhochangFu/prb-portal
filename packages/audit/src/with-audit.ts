@@ -46,7 +46,8 @@ function text(value: string | null | undefined): string | null {
 // and the transaction rolls back. With the option objectId (R1-16 P8), the object_id of the
 // audit_event row is made from the result of fn (for example the id of a new row).
 export interface WithAuditOptions<T = unknown> {
-  isolationLevel?: 'read committed';
+  // repeatable read: 1 snapshot for all reads of fn (R1-25, the helpdesk detail).
+  isolationLevel?: 'read committed' | 'repeatable read';
   // The new_value of the audit_event row, made from the result of fn. When it is given,
   // context.newValue is not used. The value must be plain JSON, as context.newValue.
   newValue?: (result: T) => unknown;

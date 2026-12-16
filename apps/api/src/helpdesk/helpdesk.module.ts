@@ -10,6 +10,7 @@ import { FileStoreHolder } from '../application/file-store.provider.js';
 import { DRIVE_CONNECTIONS, FILE_STORE } from '../application/tokens.js';
 import { HelpdeskController } from './helpdesk.controller.js';
 import { HelpdeskService } from './helpdesk.service.js';
+import { HelpdeskProfileReader } from './profile-read.js';
 import { HELPDESK_KEYS } from './tokens.js';
 
 @Module({})
@@ -20,6 +21,7 @@ export class HelpdeskModule {
       controllers: [HelpdeskController],
       providers: [
         HelpdeskService,
+        HelpdeskProfileReader,
         { provide: HELPDESK_KEYS, useValue: keys },
         { provide: DRIVE_CONNECTIONS, useFactory: () => new DriveConnectionsHolder() },
         { provide: FILE_STORE, useFactory: () => new FileStoreHolder() },

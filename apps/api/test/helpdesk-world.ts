@@ -34,7 +34,7 @@ import { seedSummary } from './applications-world.js';
 import { testDrive } from './draft-world.js';
 import { rootPut, useFilesWorld } from './files-world.js';
 import { LogCapture } from './helpers.js';
-import { AA2, type ProfileWorld } from './profile-world.js';
+import { AA3, type ProfileWorld } from './profile-world.js';
 import { stepOf } from './staff-totp.js';
 import {
   CONSOLE_ORIGIN,
@@ -120,7 +120,7 @@ export const HW: Record<HName, HAccount> = {
 
 // The Aadhaar number of H1 (stored with k1) and of H3 (stored, then its key ID set to k9).
 export const H1_AADHAAR = '234567890124';
-export const H3_AADHAAR = AA2;
+export const H3_AADHAAR = AA3;
 // The drive that is ready but does not answer (TC-R1-25-41).
 export const CLOSED_DRIVE = 'kpc26';
 

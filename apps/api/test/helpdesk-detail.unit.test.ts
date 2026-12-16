@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import type { ProfileView } from '@prb/profile';
 import type { Logger } from 'pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AuditAction } from '../src/audit/request-audit.js';
 import type { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
 import type { FileRow } from '../src/application/file.store.js';
 import {
@@ -24,31 +25,35 @@ const REGISTERED_AT = new Date('2026-12-08T10:00:00.000Z');
 // The transaction double of withAudit: fn runs with an empty object, no database.
 vi.mock('@prb/audit', async (original) => ({
   ...(await original<typeof import('@prb/audit')>()),
-  withAudit: vi.fn(
-    async (_db: unknown, _context: unknown, fn: (trx: unknown) => Promise<unknown>) => fn({}),
+  withAudit: vi.fn((_db: unknown, _context: unknown, fn: (trx: unknown) => Promise<unknown>) =>
+    fn({}),
   ),
 }));
 vi.mock('@prb/summary', async (original) => ({
   ...(await original<typeof import('@prb/summary')>()),
-  readDashboardDrives: vi.fn(async () => [
-    { driveCode: 'kpsi26', calculatedAt: null },
-    { driveCode: 'wbpc26', calculatedAt: null },
-  ]),
-  readCandidateApplications: vi.fn(async () => []),
+  readDashboardDrives: vi.fn(() =>
+    Promise.resolve([
+      { driveCode: 'kpsi26', calculatedAt: null },
+      { driveCode: 'wbpc26', calculatedAt: null },
+    ]),
+  ),
+  readCandidateApplications: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock('@prb/accounts', async (original) => ({
   ...(await original<typeof import('@prb/accounts')>()),
-  findAccountContacts: vi.fn(async () => [
-    {
-      id: H1_ID,
-      registrationNo: 'WBPRB26R0000001',
-      name: 'ANANYA MONDAL',
-      dateOfBirth: '2003-08-14',
-      registeredAt: REGISTERED_AT,
-      mobile: '9876543210',
-      email: 'ananya.mondal@example.com',
-    },
-  ]),
+  findAccountContacts: vi.fn(() =>
+    Promise.resolve([
+      {
+        id: H1_ID,
+        registrationNo: 'WBPRB26R0000001',
+        name: 'ANANYA MONDAL',
+        dateOfBirth: '2003-08-14',
+        registeredAt: REGISTERED_AT,
+        mobile: '9876543210',
+        email: 'ananya.mondal@example.com',
+      },
+    ]),
+  ),
 }));
 
 // The view of H1 with 1 more key in personal and 1 more section (the fields of R1-61).
@@ -77,7 +82,7 @@ function viewOfH1(): ProfileView {
 function serviceWith(view: ProfileView): HelpdeskService {
   const runtime = { db: {} } as unknown as StaffRuntime;
   const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn() } as unknown as Logger;
-  const profiles = { read: vi.fn(async () => view) } as unknown as HelpdeskProfileReader;
+  const profiles = { read: vi.fn(() => Promise.resolve(view)) } as unknown as HelpdeskProfileReader;
   const drives = { get: vi.fn() } as unknown as DriveConnectionsHolder;
   return new HelpdeskService(runtime, logger, profiles, drives);
 }
@@ -86,7 +91,12 @@ function callOfSA1(): HelpdeskCall {
   return {
     actor: { id: '0b5a1c3e-1111-4222-8333-444455556666', role: 'super_admin' },
     grants: [],
-    auditOf: (action) => ({ ...action, actorId: 'sa1', actorRole: 'super_admin', ip: null }),
+    auditOf: (action: AuditAction) => ({
+      ...action,
+      actorId: 'sa1',
+      actorRole: 'super_admin',
+      ip: null,
+    }),
     requestId: '3f2a1b0c-0000-4000-8000-000000000001',
   } as unknown as HelpdeskCall;
 }

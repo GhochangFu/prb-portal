@@ -2,12 +2,14 @@
 // session; the service keeps only the drives that helpdesk.search allows. The search text is only
 // in the POST body (never in a URL, a log line or the audit log): the body is the raw text of
 // helpdeskSearchBody, with no DTO class and no @Body() (planner decision P4). A query parameter
-// gives 400.
+// gives 400. The detail carries only the candidate ID in the path (planner decision P5).
 import {
   BadRequestException,
   Controller,
+  Get,
   HttpCode,
   Inject,
+  Param,
   PayloadTooLargeException,
   Post,
   Req,
@@ -18,7 +20,13 @@ import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
-import { HelpdeskService, type HelpdeskCall, type SearchAnswer } from './helpdesk.service.js';
+import { CANDIDATE_ID_PATTERN } from './files-read.js';
+import {
+  HelpdeskService,
+  type CandidateDetail,
+  type HelpdeskCall,
+  type SearchAnswer,
+} from './helpdesk.service.js';
 import { HELPDESK_BODY_MAX_BYTES, parseSearchBody } from './search-input.js';
 
 // As callOf of dashboard.controller.ts (not exported there).
@@ -53,5 +61,16 @@ export class HelpdeskController {
     const input = parseSearchBody(raw);
     if (input === null) throw new BadRequestException();
     return this.helpdesk.search(callOf(req), input);
+  }
+
+  @StaffSession()
+  @Get('candidates/:candidateId')
+  candidate(
+    @Param('candidateId') candidateId: string,
+    @Req() req: Request,
+  ): Promise<CandidateDetail> {
+    noQuery(req);
+    if (!CANDIDATE_ID_PATTERN.test(candidateId)) throw new BadRequestException();
+    return this.helpdesk.candidate(callOf(req), candidateId.toLowerCase());
   }
 }
