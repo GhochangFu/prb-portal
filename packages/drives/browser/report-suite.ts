@@ -44,10 +44,10 @@ interface DriveRun {
   processType: string;
 }
 
-/** Runs each drive in 1 loop with no `await` and no global `process`. */
-function runAll(files: Record<string, string>): DriveRun[] {
+/** Runs each drive of 1 version (1 or 2) in 1 loop with no `await` and no global `process`. */
+function runAll(files: Record<string, string>, version: 1 | 2 = 1): DriveRun[] {
   const encoder = new TextEncoder();
-  const configs = filesNamed(files, 'v1.json');
+  const configs = filesNamed(files, `v${String(version)}.json`);
   const openPoints = files[`${PREFIX}open-points.json`];
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'process');
   const runs: DriveRun[] = [];
@@ -57,14 +57,16 @@ function runAll(files: Record<string, string>): DriveRun[] {
     }
     for (const [code, config] of configs) {
       const report = runDrive({
-        configPath: `drives/${code}/v1.json`,
+        configPath: `drives/${code}/v${String(version)}.json`,
         config: encoder.encode(config),
-        candidates: encoder.encode(files[`${PREFIX}${code}/v1.candidates.json`] ?? ''),
+        candidates: encoder.encode(
+          files[`${PREFIX}${code}/v${String(version)}.candidates.json`] ?? '',
+        ),
         openPoints: openPoints === undefined ? null : encoder.encode(openPoints),
       });
       runs.push({
         code,
-        committed: files[`${PREFIX}${code}/v1.report.json`] ?? '',
+        committed: files[`${PREFIX}${code}/v${String(version)}.report.json`] ?? '',
         actual: reportText(report),
         status: report.status,
         processType: typeof process,
@@ -107,10 +109,7 @@ export function defineReportSuite(options: SuiteOptions): void {
   });
 
   it(`TC-R1-61-78 the browser reports of v2 (${options.timeZone})`, () => {
-    const runs = (runAll as (files: Record<string, string>, version: number) => DriveRun[])(
-      driveFiles(),
-      2,
-    );
+    const runs = runAll(driveFiles(), 2);
     expect(runs.map((run) => run.code)).toStrictEqual([
       'kp_cons_2024',
       'wbp_cons_2024',
