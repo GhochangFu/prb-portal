@@ -43,7 +43,10 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
   const dateLine =
     drive.window === 'open'
-      ? t(lang, 'drives.lastDate', { date: formatDateTime(drive.closesAt, lang) })
+      ? // R1-69 (owner answer Q5 of 2026-12-16): a zero-fee drive has no payment step.
+        t(lang, drive.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate', {
+          date: formatDateTime(drive.closesAt, lang),
+        })
       : t(lang, 'drives.opensOn', { date: formatDateTime(drive.opensAt, lang) });
   return (
     <article className="rb-card">

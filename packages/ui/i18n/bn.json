@@ -171,6 +171,7 @@
   "drives.empty": "এখন কোনো বিজ্ঞপ্তি খোলা নেই।",
   "drives.advertisementNo": "বিজ্ঞপ্তি নম্বর {number}",
   "drives.lastDate": "আবেদন ও ফি জমার শেষ তারিখ: {date}",
+  "drives.lastDateNoFee": "আবেদনের শেষ তারিখ: {date}",
   "drives.opensOn": "{date} তারিখে খুলবে",
   "drives.fee": "আপনার শ্রেণির ফি: {amount}",
   "drives.noFee": "আপনার শ্রেণির জন্য কোনো ফি নেই",

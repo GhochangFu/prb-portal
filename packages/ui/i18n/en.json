@@ -171,6 +171,7 @@
   "drives.empty": "No advertisement is open now.",
   "drives.advertisementNo": "Advertisement no. {number}",
   "drives.lastDate": "Last date to apply and pay: {date}",
+  "drives.lastDateNoFee": "Last date to apply: {date}",
   "drives.opensOn": "Opens on {date}",
   "drives.fee": "Fee for your category: {amount}",
   "drives.noFee": "No fee for your category",
