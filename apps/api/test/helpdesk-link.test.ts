@@ -210,6 +210,30 @@ describe('the staff read link', () => {
     expect(await w.helpdeskEvents()).toEqual([]);
   });
 
+  it('TC-R1-25-47 (deleted) no link when the application of the candidate in the drive is deleted', async () => {
+    const { w, ids, files, m, cookie } = await signedIn('SA1');
+    // As the copy job of R1-04 (a test change, no trigger runs): the summary row of H1 in kpsi26
+    // is deleted (a deleted row has no candidate ID); its checked files stay in the drive database.
+    await w.pg.guardOff('prb_central', async (c) => {
+      await c.query(
+        "update public.candidate_summary set deleted = true, candidate_id = null where drive_code = 'kpsi26' and candidate_id = $1",
+        [ids.H1],
+      );
+    });
+    expect(await fileRows('kpsi26', ids.H1)).toHaveLength(5);
+    const before = await w.counts();
+    const random = await L(m, cookie, '11111111-1111-4111-8111-111111111111', 'kpsi26', 'photo');
+    expectError(random, 404, 'file_not_found');
+    for (const slot of ['photo', 'signature', 'document.madhyamik_admit']) {
+      const res = await L(m, cookie, ids.H1, 'kpsi26', slot);
+      // The same answer as for an unknown candidate.
+      expectError(res, 404, 'file_not_found');
+      expect(res.text).not.toContain(files.FP.objectKey);
+    }
+    expect(await w.counts()).toStrictEqual(before);
+    expect(await w.helpdeskEvents()).toEqual([]);
+  });
+
   it('TC-R1-25-48 no object of the store is public', async () => {
     const { files } = await signedIn('SA1');
     const { endpoint, filesBucket } = objectStore();
