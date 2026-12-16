@@ -203,7 +203,12 @@ describe('R1-42 refusal without the context', () => {
   it('TC-R1-42-10 the superuser cannot truncate without the context', async () => {
     await withClient('su', DRIVE_A, async (c) => {
       // R1-16 (review fix 6): application_draft has a foreign key to application.
-      await expectRefused(c.query('truncate application, application_draft'));
+      // R1-17: application_document and application_message also have one.
+      await expectRefused(
+        c.query(
+          'truncate application, application_document, application_draft, application_message',
+        ),
+      );
     });
     expect(
       await count(DRIVE_A, (k) =>
@@ -400,18 +405,24 @@ describe('R1-42 all audited tables (the guard)', () => {
       ],
       [DRIVE_A]: [
         'application',
+        'application_document',
         'application_draft',
         'application_file',
+        'application_message',
         'audit_copy',
+        'document_todo',
         'drive_column',
         'schema_migration',
         'summary_outbox',
       ],
       [driveDb('drive_n')]: [
         'application',
+        'application_document',
         'application_draft',
         'application_file',
+        'application_message',
         'audit_copy',
+        'document_todo',
         'drive_column',
         'schema_migration',
         'summary_outbox',

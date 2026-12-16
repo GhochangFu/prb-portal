@@ -558,5 +558,15 @@
   "applications.empty.title": "You have no applications yet.",
   "applications.empty.body": "When you start an application, it shows here.",
   "applications.empty.action": "See the advertisements",
-  "applications.started": "Started: {date}"
+  "applications.started": "Started: {date}",
+  "pdf.form.title": "Application form",
+  "pdf.form.advertisementNo": "Advertisement number",
+  "pdf.form.submittedOn": "Submitted on",
+  "pdf.form.photo": "Photograph",
+  "pdf.form.signature": "Signature",
+  "pdf.download": "Download the application form (PDF)",
+  "pdf.note": "The portal makes the form in about a minute after you submit.",
+  "pdf.notReady": "The form is not ready yet. Try again in a minute.",
+  "pdf.unavailable": "We cannot get the form now. Try again later.",
+  "applications.action.download": "Download the application"
 }

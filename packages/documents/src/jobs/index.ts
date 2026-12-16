@@ -1,0 +1,25 @@
+// The entry ./jobs of @prb/documents: the job functions of the worker (R1-17).
+export {
+  DocumentJobError,
+  documentJobErrorOf,
+  isPermanentDocumentError,
+  PERMANENT_DOCUMENT_ERRORS,
+} from './errors.js';
+export type { DocumentJobErrorCode } from './errors.js';
+export { documentJobOptions, parseDocumentJobData } from './queue.js';
+export type { DocumentJobData, DocumentJobName } from './queue.js';
+export { runApplicationPdf } from './pdf-job.js';
+export type { DocumentsLogger, PdfJobDeps, PdfJobResult } from './pdf-job.js';
+export {
+  CONFIRMATION_PURPOSE,
+  confirmationJobId,
+  confirmationMessagesOf,
+  runConfirmation,
+} from './confirmation-job.js';
+export type {
+  ConfirmationJobDeps,
+  ConfirmationJobResult,
+  ConfirmationMessage,
+} from './confirmation-job.js';
+export { DOCUMENTS_SWEEP_LIMIT, runDocumentsSweep } from './sweep-job.js';
+export type { SweepCursors } from './sweep-job.js';

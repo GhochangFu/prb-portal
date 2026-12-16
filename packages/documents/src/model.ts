@@ -1,0 +1,146 @@
+// The document model of an application: the texts of the PDF, made from the view of the submitted
+// application (R1-17). The value rules are copies of displayValue (apps/portal/components/apply/
+// display.ts) and of declarationTextOf (declarationText.ts), because a package cannot import a
+// file of the portal (planner decision P15).
+import { createHash } from 'node:crypto';
+import type { DeclarationItemView, DeclarationView, DraftView, FormModel } from '@prb/application';
+import { canonicalJson, type JsonValue } from '@prb/audit';
+import {
+  formatDate,
+  formatDateTime,
+  t,
+  toBengaliDigits,
+  type Lang,
+  type MessageKey,
+} from '@prb/ui/text';
+import { labelsOf } from './labels.js';
+
+export interface ApplicationDocumentModel {
+  application_no: string;
+  drive_name: string;
+  advertisement_no: string;
+  name: string;
+  father_name: string;
+  mother_name: string;
+  submitted_on: string;
+  place: string;
+  sections: { title: string; rows: { label: string; value: string }[] }[];
+  declarations: { text: string }[];
+  label: Record<string, string>;
+}
+
+type FieldConfig = FormModel['fields'][number];
+
+/** The text of a stored value (the rule of displayValue of the portal). */
+function valueText(field: FieldConfig, value: unknown, language: Lang): string {
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+    return '';
+  }
+  switch (field.type) {
+    case 'pick_list': {
+      const option = field.options.find((item) => item.code === value);
+      return option === undefined ? String(value) : option.label[language];
+    }
+    case 'yes_no':
+      if (typeof value === 'boolean') return t(language, value ? 'apply.yes' : 'apply.no');
+      return String(value);
+    case 'date':
+      try {
+        return typeof value === 'string' ? formatDate(value, language) : String(value);
+      } catch {
+        return String(value);
+      }
+    case 'number':
+      return language === 'bn' ? toBengaliDigits(String(value)) : String(value);
+    case 'text':
+      return String(value);
+  }
+}
+
+/** The portal texts of the default declaration sets, by set and item ID. */
+const SET_KEYS: Readonly<Record<string, Readonly<Record<string, MessageKey>>>> = {
+  constable2024: {
+    a: 'declaration.constable2024.a',
+    b: 'declaration.constable2024.b',
+    c: 'declaration.constable2024.c',
+    d: 'declaration.constable2024.d',
+    e: 'declaration.constable2024.e',
+  },
+  si2024: {
+    a: 'declaration.si2024.a',
+    b: 'declaration.si2024.b',
+    c: 'declaration.si2024.c',
+    d: 'declaration.si2024.d',
+    e: 'declaration.si2024.e',
+    f: 'declaration.si2024.f',
+  },
+};
+
+/** The text of a declaration item (the rule of declarationTextOf of the portal), or ''. */
+function declarationText(
+  language: Lang,
+  declaration: DeclarationView,
+  item: DeclarationItemView,
+): string {
+  if (item.text !== null) return item.text[language];
+  const keys = Object.hasOwn(SET_KEYS, declaration.set) ? SET_KEYS[declaration.set] : undefined;
+  const key = keys !== undefined && Object.hasOwn(keys, item.id) ? keys[item.id] : undefined;
+  return key === undefined ? '' : t(language, key);
+}
+
+/** The view must have the state 'submitted'. Throws Error('view_not_submitted'). */
+export function documentModelOf(view: DraftView, language: Lang): ApplicationDocumentModel {
+  if (
+    view.state !== 'submitted' ||
+    view.applicationNo === null ||
+    view.submittedAt === null ||
+    view.place === null
+  ) {
+    throw new Error('view_not_submitted');
+  }
+  const visible = new Set(view.visibleFields);
+  const notGiven = t(language, 'profile.notGiven');
+  const sections = view.form.sections.map((section) => ({
+    title: section.title[language],
+    rows: view.form.fields
+      .filter((field) => field.section === section.id && visible.has(field.id))
+      .map((field) => {
+        const text = valueText(field, view.values[field.id], language);
+        return { label: field.label[language], value: text === '' ? notGiven : text };
+      }),
+  }));
+  const declarations = view.declaration.items
+    .map((item) => ({ text: declarationText(language, view.declaration, item) }))
+    .filter((item) => item.text !== '');
+  return {
+    application_no: view.applicationNo,
+    drive_name: view.names[language],
+    advertisement_no: view.advertisementNo,
+    name: view.applicant.name,
+    father_name: view.applicant.fatherName ?? '',
+    mother_name: view.applicant.motherName ?? '',
+    submitted_on: formatDateTime(view.submittedAt, language),
+    place: view.place,
+    sections,
+    declarations,
+    label: { ...labelsOf(language) },
+  };
+}
+
+/** SHA-256 hex of canonicalJson (of @prb/audit) of the input (P9). */
+export function sourceDigestOf(input: {
+  model: ApplicationDocumentModel;
+  images: { photo: string; signature: string };
+  template: { code: string; version: number };
+  language: Lang;
+}): string {
+  // A copy of the model as a JSON object (the interface has no index signature).
+  const model: { [key: string]: JsonValue } = { ...input.model, label: { ...input.model.label } };
+  const source = {
+    model,
+    images: { photo: input.images.photo, signature: input.images.signature },
+    template: { code: input.template.code, version: input.template.version },
+    language: input.language,
+  };
+  return createHash('sha256').update(canonicalJson(source), 'utf8').digest('hex');
+}

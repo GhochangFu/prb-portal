@@ -355,6 +355,7 @@ describe('R1-42 the migration runner', () => {
             '0011_application_submit',
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0015_application_document',
           ],
         },
         {
@@ -369,6 +370,7 @@ describe('R1-42 the migration runner', () => {
             '0011_application_submit',
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0015_application_document',
           ],
         },
       ],

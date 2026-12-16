@@ -128,6 +128,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0011_application_submit',
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0015_application_document',
           ],
         },
       ],
@@ -199,7 +200,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0010_draft_declarations' &&
           r.name !== '0011_application_submit' &&
           r.name !== '0012_application_fee_payment' &&
-          r.name !== '0014_draft_summary_outbox',
+          r.name !== '0014_draft_summary_outbox' &&
+          r.name !== '0015_application_document',
       ),
     ).toEqual(historyBefore.drive);
 

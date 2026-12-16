@@ -174,6 +174,9 @@ const KEYS: Record<string, string[]> = {
   application: ['id'],
   application_draft: ['id'],
   application_file: ['id'],
+  application_document: ['id'],
+  application_message: ['id'],
+  document_todo: ['application_id', 'kind'],
   drive_column: ['column_name'],
   schema_migration: ['name'],
   audit_copy: ['table_name', 'day'],
@@ -274,7 +277,62 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
+  // R1-17 item gate R2: the insert of the job deletes its todo row (after insert, for each row;
+  // enabled always).
+  application_document: [
+    {
+      name: 'document_todo',
+      enabled: 'A',
+      type: 5,
+      row: true,
+      before: false,
+      insert: true,
+      update: false,
+      delete: false,
+      truncate: false,
+      fn: 'document_todo_done',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
+  // R1-17 item gate R2: the insert of the job deletes its todo row (after insert, for each row;
+  // enabled always).
+  application_message: [
+    {
+      name: 'document_todo',
+      enabled: 'A',
+      type: 5,
+      row: true,
+      before: false,
+      insert: true,
+      update: false,
+      delete: false,
+      truncate: false,
+      fn: 'document_todo_done',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
   application: [
+    // R1-17 item gate R2: the todo list of the documents sweep (after insert or update, for each
+    // row; enabled always).
+    {
+      name: 'document_todo',
+      enabled: 'A',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'document_todo_add',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
     {
       name: 'summary_outbox',
       enabled: 'O',
@@ -710,8 +768,11 @@ describe('the data triggers', () => {
       [DRIVE]: {
         data: [
           'application',
+          'application_document',
           'application_draft',
           'application_file',
+          'application_message',
+          'document_todo',
           'drive_column',
           'schema_migration',
           'audit_copy',
@@ -719,11 +780,14 @@ describe('the data triggers', () => {
         ],
         all: [
           'application',
+          'application_document',
           'application_draft',
           'application_file',
+          'application_message',
           'audit_change',
           'audit_copy',
           'audit_event',
+          'document_todo',
           'drive_column',
           'schema_migration',
           'summary_outbox',
@@ -840,10 +904,10 @@ describe('the data triggers', () => {
 
     // R1-42: a migration file sets the audit context before it truncates a data table. R1-16
     // (review fix 6): application_draft has a foreign key to application, so the statement also
-    // names application_draft.
+    // names application_draft. R1-17: application_document and application_message also have one.
     const dir = await testFolder('drive', {
       '9207_test_truncate':
-        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_draft",
+        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_document, application_draft, application_message",
     });
     expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
 

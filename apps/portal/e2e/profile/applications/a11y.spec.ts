@@ -110,7 +110,8 @@ test.describe('accessibility of the page My applications', () => {
     }
     expect(stops[0]).toMatch(/^a:Continue the application/);
     expect(stops[1]).toBe('button:Pay the fee');
-    expect(stops[2]).toMatch(/^a:View the application/);
+    // R1-17 (TC-R1-17-64): the action of a complete application downloads the application PDF.
+    expect(stops[2]).toMatch(/^a:Download the application/);
 
     // Enter on Pay the fee changes nothing.
     await page.keyboard.press('Shift+Tab');

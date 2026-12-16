@@ -57,6 +57,8 @@ export interface DriveFacts {
   previewChecklist: string[] | null;
   /** `null`: the file has no `declaration`. */
   declaration: DeclarationFacts | null;
+  /** R1-17: the templates that the drive file names. Absent: the file has no `templates`. */
+  templates?: { applicationPdf?: string };
 }
 
 /** 1 item of the declaration of a drive. */

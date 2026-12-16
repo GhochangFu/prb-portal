@@ -1,11 +1,13 @@
 // The settings of the worker: the settings of all services (@prb/config), the settings of the
 // audit jobs (@prb/audit), the settings of the summary jobs (@prb/summary) and the settings of the
-// notifications (@prb/notify) and the file settings (@prb/files). A bad setting gives 1 ConfigError
-// that names the variables of all, never a value. When SMS_ADAPTER and EMAIL_ADAPTER are both not set, the notification worker
+// notifications (@prb/notify), the file settings (@prb/files) and the settings of the PDF renderer
+// (@prb/documents). A bad setting gives 1 ConfigError that names the variables of all, never a
+// value. When SMS_ADAPTER and EMAIL_ADAPTER are both not set, the notification worker
 // is off: `notify` is null and no other notify setting is read. Thus the audit and summary jobs
 // also run where no real adapter exists yet (open point O7).
 import { ConfigError, loadConfig, type AppConfig } from '@prb/config';
 import { loadAuditJobsConfig, type AuditJobsConfig } from '@prb/audit';
+import { loadDocumentsConfig, type DocumentsConfig } from '@prb/documents';
 import { loadFilesConfig, type FilesConfig } from '@prb/files';
 import { loadNotifyConfig, type NotifyConfig } from '@prb/notify';
 import { loadSummaryJobsConfig, type SummaryJobsConfig } from '@prb/summary';
@@ -18,6 +20,8 @@ export type WorkerConfig = AppConfig & {
   notify: NotifyConfig | null;
   // Null: the print worker is off (no FILES_S3_BUCKET, plan decision P11).
   files: FilesConfig | null;
+  // PDF_CHROMIUM_PATH and PDF_RENDER_TIMEOUT_MS (R1-17).
+  documents: DocumentsConfig;
   // OTEL_EXPORTER_OTLP_ENDPOINT, TELEMETRY_EXPORTER, OTEL_METRIC_EXPORT_INTERVAL (R1-40).
   telemetry: TelemetryConfig;
 };
@@ -57,6 +61,7 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     ...variablesOf(() => loadSummaryJobsConfig(env)),
     ...variablesOf(() => loadNotify(env)),
     ...variablesOf(() => loadFiles(env)),
+    ...variablesOf(() => loadDocumentsConfig(env)),
     ...variablesOf(() => loadTelemetryConfig(env)),
   ];
   if (variables.length > 0) throw new ConfigError(variables);
@@ -66,6 +71,7 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     summary: loadSummaryJobsConfig(env),
     notify: loadNotify(env),
     files: loadFiles(env),
+    documents: loadDocumentsConfig(env),
     telemetry: loadTelemetryConfig(env),
   };
 }
