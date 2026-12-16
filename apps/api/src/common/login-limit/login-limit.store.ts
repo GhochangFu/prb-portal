@@ -51,10 +51,15 @@ export interface LoginLimit {
   // Takes 1 try on both counters before the hash (1 Lua script). A refused take changes nothing.
   take(subject: string, ip: string): Promise<LimitTake>;
   // After a verified right password: the pair hash of this IP address is deleted, and count, lastAt
-  // and lockedUntil of the account hash are deleted. epoch and pairUntil stay. 1 script.
+  // and lockedUntil of the account hash are deleted. epoch and pairUntil stay: the take of this
+  // request was allowed, so the delay of this IP address had ended, and a pairUntil after now is a
+  // delay of another IP address. A reset of pairUntil would hide that delay. 1 script.
   succeed(subject: string, ip: string): Promise<void>;
   // The account counter only. A pair delay is not in it. Read only (1 HMGET, the window rule).
   state(subject: string): Promise<LoginLimitState>;
+  // The rest of the latest pair delay of the subject (pairUntil), rounded up, or 0. Read only. A
+  // delay of any IP address counts: the staff view and the staff unlock use it (owner review).
+  delayedSeconds(subject: string): Promise<number>;
   // true when the account lock is active, or a pair delay of the subject is active (pairUntil).
   lockActive(subject: string): Promise<boolean>;
   // Always: epoch + 1, and count, lastAt, lockedUntil and pairUntil are deleted (1 script, no key
@@ -196,6 +201,13 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
       }
       const lockedSeconds = lockedUntil > at ? Math.ceil((lockedUntil - at) / MS) : 0;
       return { lockedSeconds, failures: count };
+    },
+
+    async delayedSeconds(subject) {
+      const account = accountKeyOf(deps, subject);
+      const pairUntil = fieldNumber(await redis.hget(account, 'pairUntil'));
+      const at = nowMs();
+      return pairUntil > at ? Math.ceil((pairUntil - at) / MS) : 0;
     },
 
     async lockActive(subject) {

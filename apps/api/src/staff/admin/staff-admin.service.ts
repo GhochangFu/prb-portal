@@ -61,9 +61,10 @@ export interface StaffPermissionView {
   venueCode: string | null;
 }
 
-// The login lock of 1 account (R1-46): the longer rest of the account lock of step 1 and of the
-// lock of the second factor (rounded up), and the sum of the 2 counts in their windows. A delay of
-// 1 IP address alone is not in lockedSeconds.
+// The login lock of 1 account (R1-46): the longest rest of the account lock of step 1, of the
+// delays of step 1 for 1 IP address and of the lock of the second factor (rounded up), and the sum
+// of the 2 counts in their windows. A delay of 1 IP address alone shows in lockedSeconds (owner
+// review of 2026-12-16), so the unlock clears it.
 export interface LoginLockView {
   lockedSeconds: number;
   failures: number;
@@ -536,13 +537,16 @@ export class StaffAdminService {
     await this.runtime.sessions.endAll(id);
   }
 
-  // The login lock of the account: the account counter of step 1 and the second factor.
+  // The login lock of the account: the account counter of step 1, the pair delays of step 1 (of
+  // each IP address) and the second factor. lockedSeconds is the longest rest of the 3 (R1-46 owner
+  // review: a pair delay alone shows, and the unlock clears it).
   private async loginLockOf(id: string): Promise<LoginLockView> {
     const subject = staffAccountSubject(id);
     const a = await this.runtime.loginLimit.state(subject);
+    const delayed = await this.runtime.loginLimit.delayedSeconds(subject);
     const b = await this.runtime.secondFactorTries.state(subject);
     return {
-      lockedSeconds: Math.max(a.lockedSeconds, b.lockedSeconds),
+      lockedSeconds: Math.max(a.lockedSeconds, delayed, b.lockedSeconds),
       failures: a.failures + b.failures,
     };
   }

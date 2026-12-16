@@ -2501,9 +2501,11 @@ writes no row and no audit row.
 - `GET /admin/v1/staff`, `GET /admin/v1/staff/:id`: the accounts with `id`, `email`, `name`,
   `role`, `status`, `totpEnabled`, `passwordMustChange` and the active grants (`grantId`, `code`,
   `driveCode`, `boardCode`, `venueCode`). `GET /admin/v1/staff/:id` also has `loginLock`
-  `{ "lockedSeconds", "failures" }` (R1-46): the longer rest of the account lock of step 1 and of
-  the lock of the second factor, and the sum of their counts in their windows (a delay of 1 IP
-  address alone is not in it). No hash, no secret and no recovery code. An unknown ID
+  `{ "lockedSeconds", "failures" }` (R1-46): the longest rest of the account lock of step 1, of a
+  delay of step 1 for 1 IP address and of the lock of the second factor, and the sum of the counts
+  of step 1 and of the second factor in their windows. A delay of 1 IP address alone shows in
+  `lockedSeconds` (for example after a right password from another address, which deletes the
+  count but not that delay). No hash, no secret and no recovery code. An unknown ID
   gives `404` `staff_not_found` (no audit row). Each read writes 1 audit event with no data
   change: `staff.list_read`, or `staff.read` with the account as the object.
 - `POST /admin/v1/staff`, body `{ "email", "name", "role", "reason" }`: `201`
@@ -2535,7 +2537,7 @@ writes no row and no audit row.
 - `POST /admin/v1/staff/:id/login-unlock`, body `{ "reason" }` (R1-46): `204`. It clears the
   account counter of step 1, each delay of 1 IP address of the account and the lock of the second
   factor, after 1 audit event `staff.login_unlock` (a failed audit write gives `500` and the lock
-  stays). No count and no lock (`loginLock` with 2 zeros) gives `409` `no_change`; 2 unlocks at
+  stays). No count, no delay and no lock (`loginLock` with 2 zeros) gives `409` `no_change`; 2 unlocks at
   the same time give 1 `204` and 1 `409` `no_change`. A 2FA reset also clears the lock (with 1
   event `staff.login_unlock` `{ "by": "totp_reset" }` when a count or a lock was there).
 - A super admin cannot disable, change the role of, reset the 2FA of, or unlock the login of the

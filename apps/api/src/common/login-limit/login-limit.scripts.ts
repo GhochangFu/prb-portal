@@ -89,7 +89,9 @@ return {1, 0, delaySeconds, lockSeconds}
 
 // After a verified right password: the pair hash of this IP address is deleted, and count, lastAt
 // and lockedUntil of the account hash are deleted. epoch and pairUntil stay: a pair delay of
-// another IP address stays active.
+// another IP address stays active. pairUntil is not reset when this pair set it: the take of the
+// right password was allowed, so the delay of this pair had ended (pairUntil <= now), except in the
+// rare race of planner point 6. Only a key scan could find the end of the other delays.
 export const LOGIN_LIMIT_SUCCEED_LUA = `
 -- KEYS: 1 account hash, 2 pair hash
 redis.call('DEL', KEYS[2])
