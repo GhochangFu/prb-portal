@@ -2,6 +2,7 @@
 // super admin with a reason, 1 audit row staff.login_unlock, the refusals, the access check, 2
 // unlocks at the same time, a failed audit write, and the unlock at the 2FA reset.
 import { randomUUID } from 'node:crypto';
+import { createStaffLoginUnlock } from '@prb/staff';
 import { describe, expect, it } from 'vitest';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
 import { IPC, ipn, step1Of, wrongCodes } from './login-lock-staff-world.js';
@@ -380,5 +381,50 @@ describe('the login unlock of a staff account', () => {
     expect(all[1]?.old_value).toStrictEqual({ lockedSeconds: 50, failures: 0 });
     expect(all[1]?.new_value).toStrictEqual({ by: 'totp_reset' });
     expect((await w.step1(m, pu2, { ip: IPA })).res.status).toBe(200);
+  });
+
+  it('TC-R1-46-74 (api) the clear of the break-glass command uses the keys of the API: the account lock, the pair delays and the second factor go', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const pu2 = await w.seed('PU2');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPC });
+    w.at(0);
+    await secondFactorLock(w, m, pu1);
+    await lockLikeGiven(w, m, pu1);
+    w.at(70);
+    const runtime = m.runtime();
+    const { config } = runtime;
+    const login = createStaffLoginUnlock(
+      runtime.redis,
+      {
+        hmacKey: config.sessionHmacKey,
+        windowSeconds: config.loginFailureWindowSeconds,
+        lockSeconds: config.loginLockSeconds,
+        accountLockSeconds: config.loginAccountLockSeconds,
+      },
+      runtime.now,
+    );
+    expect(await login.held(pu1.account.id)).toBe(true);
+    expect(await login.held(pu2.account.id)).toBe(false);
+    await login.clear(pu1.account.id);
+    expect(await login.held(pu1.account.id)).toBe(false);
+    const read = await m.send('get', `${STAFF}/${pu1.account.id}`, { cookie, ip: IPC });
+    expect((read.body as { loginLock: unknown }).loginLock).toStrictEqual({
+      lockedSeconds: 0,
+      failures: 0,
+    });
+    // The pair delay of IPA, the account lock and the second-factor lock are gone.
+    const again = await w.step1(m, pu1, { ip: IPA });
+    expect(again.res.status).toBe(200);
+    expect(again.res.body).toStrictEqual({ next: 'totp' });
+    // The marks went too: the next lock writes its audit row.
+    const rows = (await w.auditEvents('staff.login_locked')).length;
+    w.at(80);
+    for (let n = 0; n < 5; n += 1) {
+      expectError(await step1Of(m, pu1.account.email, Q2, IPB), 401, 'unauthorized');
+    }
+    expect(await w.auditEvents('staff.login_locked')).toHaveLength(rows + 1);
   });
 });

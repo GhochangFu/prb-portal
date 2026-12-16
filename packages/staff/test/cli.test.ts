@@ -1,8 +1,12 @@
 // The command create-super-admin (R1-07) on a real database: runStaffCli with the env of the
-// migrator login. The command makes the first super admin in 1 withAudit transaction.
+// migrator login. The command makes the first super admin in 1 withAudit transaction. The command
+// reset-super-admin-2fa also clears the login limit in a Redis of its own (TC-R1-46-74).
+import { createHmac } from 'node:crypto';
 import { verifyPassword } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
+import { startOwnRedis, type OwnRedis } from '@prb/testing';
 import { withAdmin } from '@prb/test-world';
+import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -28,12 +32,20 @@ import {
 const FIRST_PASSWORD_LINE = /^first password: ([A-HJ-NP-Za-km-z2-9]{20})$/;
 
 let world: StaffWorld;
+let ownRedis: OwnRedis;
+let redis: Redis;
+// The HMAC key of the key names of the login limit (STAFF_SESSION_HMAC_KEY of the API).
+const HMAC_KEY = 'cli-test-staff-session-hmac-key-0123456789';
 
 beforeAll(async () => {
   world = await startStaffWorld();
+  ownRedis = await startOwnRedis();
+  redis = new Redis(ownRedis.url);
 });
 
 afterAll(async () => {
+  redis.disconnect();
+  await ownRedis.stop();
   await world.pg.stop();
 });
 
@@ -44,6 +56,7 @@ beforeEach(async () => {
       'delete from staff_recovery_code; delete from staff_permission_grant; delete from staff_account',
     );
   });
+  await redis.flushall();
 });
 
 interface Run {
@@ -53,12 +66,17 @@ interface Run {
 }
 
 // now: the time of the command (default: the clock).
-async function run(args: readonly string[], now?: Date): Promise<Run> {
+async function run(args: readonly string[], now?: Date, env: NodeJS.ProcessEnv = {}): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
   const code = await runStaffCli(
     args,
-    { MIGRATION_DATABASE_URL: world.pg.migratorUrl },
+    {
+      MIGRATION_DATABASE_URL: world.pg.migratorUrl,
+      REDIS_URL: ownRedis.url,
+      STAFF_SESSION_HMAC_KEY: HMAC_KEY,
+      ...env,
+    },
     {
       out: (line) => out.push(line),
       err: (line) => err.push(line),
@@ -425,5 +443,153 @@ describe('reset-super-admin-2fa', () => {
     }
     expect(await totpOf(pa.id)).toEqual({ secret: true, enabled: true, unused: 2 });
     expect(await totpOf(off.id)).toEqual({ secret: true, enabled: true, unused: 2 });
+  });
+
+  // The key names of the login limit of an account, made here from the rules of the API (R1-46):
+  // HMAC-SHA256 with STAFF_SESSION_HMAC_KEY of a fixed text with the subject account:<id>.
+  function limitKeys(id: string): {
+    account: string;
+    marks: [string, string];
+    secondFactor: string;
+  } {
+    const subject = `account:${id}`;
+    const h = (text: string) => createHmac('sha256', HMAC_KEY).update(text).digest('hex');
+    return {
+      account: `staff:lim:a:${h(`login-limit:account:${subject}`)}`,
+      marks: [
+        `staff:lim:m:${h(`login-limit:mark:${JSON.stringify([subject, 'account_ip'])}`)}`,
+        `staff:lim:m:${h(`login-limit:mark:${JSON.stringify([subject, 'account'])}`)}`,
+      ],
+      secondFactor: `staff:try:2f:${h(`staff-subject:${subject}`)}`,
+    };
+  }
+
+  // The state of the API after 20 wrong step 1 at T0 (an account lock of 60 s, a pair delay of
+  // 900 s), the 2 audit marks and 5 wrong codes of the second factor (a lock of 900 s).
+  async function lockLogin(id: string): Promise<void> {
+    const t0 = T0.getTime();
+    const keys = limitKeys(id);
+    await redis.hset(keys.account, {
+      count: '20',
+      lastAt: String(t0),
+      lockedUntil: String(t0 + 60_000),
+      pairUntil: String(t0 + 900_000),
+      epoch: '3',
+    });
+    for (const mark of keys.marks) await redis.set(mark, String(t0 + 900_000));
+    await redis.hset(keys.secondFactor, {
+      count: '5',
+      windowStart: String(t0),
+      lockedUntil: String(t0 + 900_000),
+    });
+  }
+
+  async function auditAfter(id: number): Promise<Record<string, unknown>[]> {
+    return adminRows((admin) =>
+      admin.query<Record<string, unknown>>(
+        'select action, actor_id, actor_role, object_id::text as object_id, new_value from audit_event where id > $1 order by id',
+        [id],
+      ),
+    );
+  }
+
+  it('TC-R1-46-74 [break-glass CLI] the command also clears the login limit of the super admin, with 1 staff.login_unlock', async () => {
+    const at = new Date(T0.getTime() + 10_000);
+    // (a) 2FA and a login limit: both go.
+    const sa = await enrolled('super_admin', 'sa1@prb.example.test');
+    await lockLogin(sa.id);
+    let before = await maxIds();
+    const both = await run(['reset-super-admin-2fa', '--email', 'sa1@prb.example.test'], at);
+    expect(both.code).toBe(0);
+    expect(both.err).toEqual([]);
+    expect(both.out.map((line) => JSON.parse(line) as unknown)).toEqual([
+      { event: 'staff_totp_reset_cli', account: sa.id, email: 'sa***@prb.example.test' },
+      { event: 'staff_login_unlock_cli', account: sa.id, email: 'sa***@prb.example.test' },
+    ]);
+    expect(await totpOf(sa.id)).toEqual({ secret: false, enabled: false, unused: 0 });
+    const keys = limitKeys(sa.id);
+    // The epoch + 1 empties each pair hash; the count, the lock and pairUntil go.
+    expect(await redis.hgetall(keys.account)).toEqual({ epoch: '4' });
+    expect(await redis.exists(...keys.marks, keys.secondFactor)).toBe(0);
+    const system = { actor_id: null, actor_role: 'system', object_id: sa.id };
+    expect(await auditAfter(before.event)).toEqual([
+      { action: 'staff.totp_reset_cli', ...system, new_value: null },
+      { action: 'staff.login_unlock', ...system, new_value: { by: 'totp_reset_cli' } },
+    ]);
+
+    // (b) No 2FA, but a login limit: only the clear and its audit event.
+    const bare = await seedStaff(world, 'super_admin', 'sa2@prb.example.test');
+    await lockLogin(bare.id);
+    before = await maxIds();
+    const unlockOnly = await run(['reset-super-admin-2fa', '--email', 'sa2@prb.example.test'], at);
+    expect(unlockOnly.code).toBe(0);
+    expect(unlockOnly.out.map((line) => JSON.parse(line) as unknown)).toEqual([
+      { event: 'staff_login_unlock_cli', account: bare.id, email: 'sa***@prb.example.test' },
+    ]);
+    expect(await redis.hgetall(limitKeys(bare.id).account)).toEqual({ epoch: '4' });
+    expect(await auditAfter(before.event)).toEqual([
+      {
+        action: 'staff.login_unlock',
+        actor_id: null,
+        actor_role: 'system',
+        object_id: bare.id,
+        new_value: { by: 'totp_reset_cli' },
+      },
+    ]);
+    // A 2nd run has nothing to change: no_change.
+    const again = await run(['reset-super-admin-2fa', '--email', 'sa2@prb.example.test'], at);
+    expect(again.code).toBe(1);
+    expect(again.err).toEqual(['{"error":"no_change"}']);
+
+    // (c) Another role with a login limit: refused, and Redis does not change.
+    const pa = await enrolled('prb_admin', 'pa1@prb.example.test');
+    await lockLogin(pa.id);
+    const paKeys = limitKeys(pa.id);
+    const paState = await redis.hgetall(paKeys.account);
+    const counted = await counts();
+    const refused = await run(['reset-super-admin-2fa', '--email', 'pa1@prb.example.test'], at);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toEqual(['{"error":"not_super_admin"}']);
+    expect(await redis.hgetall(paKeys.account)).toEqual(paState);
+    expect(await redis.exists(...paKeys.marks, paKeys.secondFactor)).toBe(3);
+    expect(await counts()).toEqual(counted);
+
+    // (d) Redis has no key name with an account ID or an e-mail.
+    for (const key of await redis.keys('*')) {
+      for (const text of [sa.id, bare.id, pa.id, '@prb.example.test']) {
+        expect(key).not.toContain(text);
+      }
+    }
+  });
+
+  it('TC-R1-46-74 [break-glass CLI settings] no REDIS_URL, no STAFF_SESSION_HMAC_KEY or a Redis that does not answer: exit 1 and no change', async () => {
+    const sa = await enrolled('super_admin', 'sa1@prb.example.test');
+    await lockLogin(sa.id);
+    const keys = limitKeys(sa.id);
+    const state = await redis.hgetall(keys.account);
+    for (const [env, line] of [
+      [{ REDIS_URL: undefined }, 'Invalid or missing settings: REDIS_URL'],
+      [
+        { STAFF_SESSION_HMAC_KEY: undefined },
+        'Invalid or missing settings: STAFF_SESSION_HMAC_KEY',
+      ],
+      [{ REDIS_URL: 'redis://:redis-pw-cli@127.0.0.1:1' }, undefined],
+    ] as const) {
+      const before = await counts();
+      const result = await run(
+        ['reset-super-admin-2fa', '--email', 'sa1@prb.example.test'],
+        T0,
+        env,
+      );
+      expect(result.code).toBe(1);
+      expect(result.out).toEqual([]);
+      expect(result.err).toHaveLength(1);
+      if (line !== undefined) expect(result.err).toEqual([line]);
+      expect(result.err.join('\n')).not.toContain('redis-pw-cli');
+      expect(result.err.join('\n')).not.toContain(HMAC_KEY);
+      expect(await counts()).toEqual(before);
+      expect(await totpOf(sa.id)).toEqual({ secret: true, enabled: true, unused: 2 });
+      expect(await redis.hgetall(keys.account)).toEqual(state);
+    }
   });
 });

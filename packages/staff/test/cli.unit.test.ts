@@ -15,8 +15,16 @@ const RESET_USAGE = 'usage: reset-super-admin-2fa --email <email>';
 // The usage line of no command or an unknown command: the 2 commands.
 const ALL_USAGE =
   'usage: create-super-admin --email <email> --name <name> | reset-super-admin-2fa --email <email>';
-// A URL of a server that is never used: the fake bootstrap does not connect.
-const ENV = { MIGRATION_DATABASE_URL: 'postgres://prb_migrator:pw-unit@127.0.0.1:1/prb_central' };
+// URLs of servers that are never used: the fake bootstrap and the fake reset do not connect. The
+// reset also reads REDIS_URL and STAFF_SESSION_HMAC_KEY (TC-R1-46-74).
+const HMAC_KEY = 'unit-staff-session-hmac-key-0123456789';
+const ENV = {
+  MIGRATION_DATABASE_URL: 'postgres://prb_migrator:pw-unit@127.0.0.1:1/prb_central',
+  REDIS_URL: 'redis://:redis-pw-unit@127.0.0.1:1',
+  STAFF_SESSION_HMAC_KEY: HMAC_KEY,
+};
+type ResetResult = { id: string; totpReset: boolean; loginUnlock: boolean };
+const RESET_ID = '00000000-0000-4000-8000-000000000002';
 
 interface BootstrapInput {
   email: string;
@@ -30,6 +38,7 @@ interface Run {
   calls: BootstrapInput[];
   ends: Date[]; // firstPasswordExpiresAt of each call
   resets: string[]; // the e-mail of each call of the fake 2FA reset
+  logins: boolean[]; // for each call of the fake reset: a login unlock was given
 }
 
 type Bootstrap = NonNullable<StaffCliDeps['bootstrap']>;
@@ -54,12 +63,18 @@ async function run(
   args: readonly string[],
   env: NodeJS.ProcessEnv = ENV,
   result?: () => Promise<{ id: string; firstPassword: string }>,
+  resetResult: ResetResult | (() => Promise<ResetResult>) = {
+    id: RESET_ID,
+    totpReset: true,
+    loginUnlock: false,
+  },
 ): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
   const calls: BootstrapInput[] = [];
   const ends: Date[] = [];
   const resets: string[] = [];
+  const logins: boolean[] = [];
   const code = await runStaffCli(
     args,
     env,
@@ -71,12 +86,13 @@ async function run(
       bootstrap: fakeBootstrap(calls, ends, result),
       resetTotp: (_db, input) => {
         resets.push(input.email);
-        return Promise.resolve({ id: '00000000-0000-4000-8000-000000000002' });
+        logins.push(input.login !== undefined);
+        return typeof resetResult === 'function' ? resetResult() : Promise.resolve(resetResult);
       },
       now: () => NOW,
     },
   );
-  return { code, out, err, calls, ends, resets };
+  return { code, out, err, calls, ends, resets, logins };
 }
 
 function command(email: string | undefined, name: string | undefined): string[] {
@@ -294,5 +310,58 @@ describe('runStaffCli', () => {
     ]);
     // A create-super-admin option is not an option of this command.
     expect(ok.calls).toEqual([]);
+  });
+
+  it('TC-R1-46-74 [reset-super-admin-2fa] the command reads REDIS_URL and STAFF_SESSION_HMAC_KEY first and writes 1 line for each change', async () => {
+    const reset = ['reset-super-admin-2fa', '--email', 'SA1@prb.example.test'];
+    // (a) A missing or bad setting: exit 1, the names only, and no reset.
+    for (const [env, names] of [
+      [{ ...ENV, REDIS_URL: undefined }, 'REDIS_URL'],
+      [{ ...ENV, REDIS_URL: 'http://127.0.0.1:1' }, 'REDIS_URL'],
+      [{ ...ENV, STAFF_SESSION_HMAC_KEY: undefined }, 'STAFF_SESSION_HMAC_KEY'],
+      [{ ...ENV, STAFF_SESSION_HMAC_KEY: 'short' }, 'STAFF_SESSION_HMAC_KEY'],
+      [{ ...ENV, STAFF_LOGIN_FAILURE_WINDOW_SECONDS: '59' }, 'STAFF_LOGIN_FAILURE_WINDOW_SECONDS'],
+    ] as const) {
+      const refused = await run(reset, env);
+      expect(refused.code).toBe(1);
+      expect(refused.out).toEqual([]);
+      expect(refused.err).toEqual([`Invalid or missing settings: ${names}`]);
+      expect(refused.resets).toEqual([]);
+    }
+    // (b) The reset gets the login unlock. The 2FA and the login limit: 2 lines.
+    const both = await run(reset, ENV, undefined, {
+      id: RESET_ID,
+      totpReset: true,
+      loginUnlock: true,
+    });
+    expect(both.code).toBe(0);
+    expect(both.logins).toEqual([true]);
+    expect(both.out).toEqual([
+      `{"event":"staff_totp_reset_cli","account":"${RESET_ID}","email":"sa***@prb.example.test"}`,
+      `{"event":"staff_login_unlock_cli","account":"${RESET_ID}","email":"sa***@prb.example.test"}`,
+    ]);
+    // (c) Only the login limit (no 2FA): 1 line.
+    const unlockOnly = await run(reset, ENV, undefined, {
+      id: RESET_ID,
+      totpReset: false,
+      loginUnlock: true,
+    });
+    expect(unlockOnly.out).toEqual([
+      `{"event":"staff_login_unlock_cli","account":"${RESET_ID}","email":"sa***@prb.example.test"}`,
+    ]);
+    // (d) An error of Redis: the line has no URL, no password and no HMAC key.
+    const failed = await run(reset, ENV, undefined, () =>
+      Promise.reject(
+        new Error(`connect ECONNREFUSED redis://:redis-pw-unit@127.0.0.1:1 key ${HMAC_KEY}`),
+      ),
+    );
+    expect(failed.code).toBe(1);
+    expect(failed.err).toEqual(['unexpected error: connect ECONNREFUSED redis://*** key ***']);
+    // (e) No line has the Redis URL, its password or the HMAC key.
+    for (const line of [...both.out, ...unlockOnly.out]) {
+      for (const secret of ['redis-pw-unit', HMAC_KEY, '127.0.0.1']) {
+        expect(line).not.toContain(secret);
+      }
+    }
   });
 });
