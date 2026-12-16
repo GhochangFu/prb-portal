@@ -8,7 +8,7 @@
 import { Notice } from '@prb/ui';
 import { useEffect, useRef, type ReactElement } from 'react';
 import { actionMessage, type DriveNotice } from '../../lib/drive-view';
-import { TEXT } from '../../lib/messages';
+import { DRIVE_TEXT, TEXT } from '../../lib/messages';
 
 const TEXTS: Readonly<Record<Exclude<DriveNotice, 'in_progress'>, string>> = {
   prepared: TEXT.noticePrepared,
@@ -29,6 +29,8 @@ const TEXTS: Readonly<Record<Exclude<DriveNotice, 'in_progress'>, string>> = {
   candidates_failed: TEXT.candidatesFailed,
   not_ready: TEXT.driveNotReady,
   unreadable: TEXT.versionUnreadable,
+  withdrawn: DRIVE_TEXT.withdrawnDone,
+  withdrawal_reason_required: DRIVE_TEXT.withdrawalReasonRequired,
 };
 
 // The notices of a completed action.
@@ -40,6 +42,7 @@ const DONE: readonly DriveNotice[] = [
   'awaiting_recheck',
   'recheck_approved',
   'recheck_refused',
+  'withdrawn',
 ];
 
 function textOf(notice: DriveNotice, version: number | undefined): string {

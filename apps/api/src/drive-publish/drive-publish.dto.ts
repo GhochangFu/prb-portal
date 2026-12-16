@@ -45,7 +45,9 @@ export interface DrivesBody {
 
 // 1 version of a drive with its publish state (route 2). The times are ISO 8601. publishedBy and
 // publishedAt: who asked to publish the version, and when. liveAt: the time the version became live
-// (the first publish, or the approval of its re-check by a PRB admin), else null.
+// (the first publish, or the approval of its re-check by a PRB admin), else null. withdrawnBy,
+// withdrawnAt and withdrawalReason: who withdrew the approved version, when and why (R1-56), else
+// null.
 export interface VersionItem {
   version: number;
   state: PublishState;
@@ -59,6 +61,9 @@ export interface VersionItem {
   publishedBy: Person | null;
   publishedAt: string | null;
   liveAt: string | null;
+  withdrawnBy: Person | null;
+  withdrawnAt: string | null;
+  withdrawalReason: string | null;
 }
 
 export interface VersionListBody {
@@ -101,7 +106,7 @@ export interface CompareBody {
   sections: CompareSections;
 }
 
-// The answer of a state change (routes 5 to 8, 10, 11).
+// The answer of a state change (routes 5 to 8, 10, 11, 13).
 export interface StateBody {
   driveCode: string;
   version: number;
