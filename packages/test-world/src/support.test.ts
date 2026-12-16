@@ -97,6 +97,7 @@ describe('the support of the test world', () => {
       '0011_candidate_unlink',
       '0012_drive_config_publish',
       '0013_audit_read_index',
+      '0015_candidate_link_reason',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

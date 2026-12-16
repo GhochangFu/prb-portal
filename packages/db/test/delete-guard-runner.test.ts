@@ -334,6 +334,7 @@ describe('R1-42 the migration runner', () => {
         '0011_candidate_unlink',
         '0012_drive_config_publish',
         '0013_audit_read_index',
+        '0015_candidate_link_reason',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

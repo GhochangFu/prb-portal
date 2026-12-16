@@ -676,7 +676,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const sa1 = await seedStaff();
     const e12 = await linkPair(ua, ub, sa1);
     const rowBefore = await linkRow(e12.link);
-    expect(Object.keys(rowBefore ?? {})).toHaveLength(10);
+    expect(Object.keys(rowBefore ?? {})).toHaveLength(11); // R1-26 (0015): link_reason
 
     await withLogin(world, APP, CENTRAL, async (client) => {
       const updatable = async (table: string): Promise<string[]> => {
