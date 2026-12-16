@@ -44,7 +44,7 @@ import {
   accountTestEnv,
   dumpRedis,
   notifyTestEnv,
-  staffTestEnv,
+  adminTestEnv,
   startOwnRedis,
   testPassword,
   type OwnRedis,
@@ -516,7 +516,7 @@ export function useAccountWorld(
       // TRUST_PROXY_HOPS }) the hops of C and M (R1-46).
       LOG_LEVEL: w.env.LOG_LEVEL ?? 'info',
       TRUST_PROXY_HOPS: w.env.TRUST_PROXY_HOPS ?? '1',
-      ...(group === 'admin' ? staffTestEnv() : {}),
+      ...(group === 'admin' ? adminTestEnv() : {}),
     });
 
     const started = async (

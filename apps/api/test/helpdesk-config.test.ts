@@ -50,7 +50,9 @@ describe('TC-R1-25-66 the admin group needs the Aadhaar key ring', () => {
   });
 
   it('TC-R1-25-66 (b) no AADHAAR_ENC_KEYS gives a ConfigError that names it only', () => {
-    const { AADHAAR_ENC_KEYS: _removed, ...rest } = adminTestEnv();
+    const rest = Object.fromEntries(
+      Object.entries(adminTestEnv()).filter(([name]) => name !== 'AADHAAR_ENC_KEYS'),
+    );
     const error = failure(() => loadApiConfig({ ...BASE, ...rest }));
     expect(error.variables).toEqual(['AADHAAR_ENC_KEYS']);
     expect(error.message).not.toMatch(/k1:/);

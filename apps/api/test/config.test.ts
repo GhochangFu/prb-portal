@@ -272,7 +272,7 @@ describe('loadApiConfig, candidate accounts', () => {
           AADHAAR_ENC_KEYS: 'x',
         }),
       ).variables,
-    ).toContain('AADHAAR_ENC_KEYS');
+    ).toEqual(['AADHAAR_ENC_ACTIVE_KEY_ID']);
     for (const file of [
       '../../otp/src/config.ts',
       '../../../packages/bot-check/src/config.ts',

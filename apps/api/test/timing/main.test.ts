@@ -2,7 +2,7 @@
 // after the parallel run of all packages (TC-R1-01-51).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { accountTestEnv, notifyTestEnv, staffTestEnv, testPassword } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, adminTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 
 // Made at run time (no password text in the repository).
@@ -103,7 +103,7 @@ describe('main.js', () => {
   });
 
   it('TC-R1-07-02 (main) main.js stops with exit code 1 and writes only the name', async () => {
-    const env = staffTestEnv();
+    const env = adminTestEnv();
     // 31 characters: 1 less than the lowest length.
     const short = env.STAFF_SESSION_HMAC_KEY.slice(0, 31);
     const child = spawn(process.execPath, [mainJs], {

@@ -24,7 +24,7 @@ import {
 } from '@prb/staff';
 import type { Telemetry } from '@prb/telemetry';
 import { MIGRATOR, startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
-import { dumpRedis, staffTestEnv, startOwnRedis, testPassword, type OwnRedis } from '@prb/testing';
+import { dumpRedis, adminTestEnv, startOwnRedis, testPassword, type OwnRedis } from '@prb/testing';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import type pg from 'pg';
@@ -605,7 +605,7 @@ export function useStaffWorld(options: { drives?: string[] } = {}): () => StaffW
       env: {
         NODE_ENV: 'test',
         TRUST_PROXY_HOPS: '1',
-        ...staffTestEnv(),
+        ...adminTestEnv(),
       },
       pg: audit,
       redis: client,

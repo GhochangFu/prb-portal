@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import { createLogger } from '@prb/http/logger';
 import { createStaffPasswordHasher, insertStaffAccount, loadArgon2Params } from '@prb/staff';
-import { staffTestEnv, testPassword } from '@prb/testing';
+import { adminTestEnv, testPassword } from '@prb/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { LOGGER } from '@prb/http';
 import type { Logger } from 'pino';
@@ -153,7 +153,7 @@ export async function startServices(svc: SvcWorld): Promise<Services> {
   const o = await w.o();
   const config = loadApiConfig({
     ...w.env,
-    ...staffTestEnv(),
+    ...adminTestEnv(),
     NODE_ENV: 'test',
     API_GROUP: 'admin',
     PORT: '3000',

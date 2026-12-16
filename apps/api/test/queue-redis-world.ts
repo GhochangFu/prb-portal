@@ -15,7 +15,7 @@ import {
   setTotpSecret,
   updateStaffPassword,
 } from '@prb/staff';
-import { staffTestEnv, testPassword } from '@prb/testing';
+import { adminTestEnv, testPassword } from '@prb/testing';
 import request from 'supertest';
 import { expect } from 'vitest';
 import { loadWorkerConfig, startWorker, type RunningWorker } from 'worker/app';
@@ -118,7 +118,7 @@ function tokenOf(res: request.Response, name: string): string | undefined {
 // (as SA1 of staff-world.ts, with the real clock). The account is removed by the next start of the
 // world (no staff row stays: the caller deletes it in close()).
 export async function startStaffApp(w: AccountWorld): Promise<StaffApp> {
-  const staffEnv = staffTestEnv();
+  const staffEnv = adminTestEnv();
   const config = loadApiConfig({
     ...w.env,
     ...staffEnv,

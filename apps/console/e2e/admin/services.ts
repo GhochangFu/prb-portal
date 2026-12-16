@@ -46,7 +46,7 @@ import {
   type TreeDrive,
 } from '@prb/drive-config/test-support';
 import { startAuditWorld } from '@prb/test-world';
-import { staffTestEnv, startOwnRedis } from '@prb/testing';
+import { adminTestEnv, startOwnRedis } from '@prb/testing';
 import { createApp, loadApiConfig } from 'api/app';
 import { applicationSourceModule } from 'api/application-source';
 import type { Kysely } from 'kysely';
@@ -283,7 +283,7 @@ async function start(
   };
 
   // S7: the staff settings with new keys at each run, and the origin of the tests.
-  const staffEnv = staffTestEnv();
+  const staffEnv = adminTestEnv();
   const baseEnv: Record<string, string> = {
     ...staffEnv,
     NODE_ENV: 'test',

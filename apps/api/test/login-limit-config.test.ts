@@ -2,7 +2,7 @@
 // length of the account lock, for the candidates and for the staff. A bad setting gives 1
 // ConfigError that names the variables, never a value.
 import { ConfigError } from '@prb/config';
-import { accountTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, adminTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
@@ -22,7 +22,7 @@ function s1(): Record<string, string> {
 
 // S7: the admin group with the staff settings, with new keys at each call.
 function s7(): Record<string, string> {
-  return { ...R1_01, API_GROUP: 'admin', ...staffTestEnv() };
+  return { ...R1_01, API_GROUP: 'admin', ...adminTestEnv() };
 }
 
 // [name, lowest, highest, field]

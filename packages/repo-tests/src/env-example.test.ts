@@ -312,7 +312,12 @@ describe('.env.example', () => {
     const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
     const parsed = parseEnv(text);
     const load = await loaders();
-    const staff = load.api({ ...parsed, API_GROUP: 'admin' }).staff;
+    // R1-25: the admin group reads the key ring too; the keys are made at run time.
+    const keys = {
+      AADHAAR_ENC_KEYS: `k1:${randomBytes(32).toString('base64')}`,
+      AADHAAR_ENC_ACTIVE_KEY_ID: 'k1',
+    };
+    const staff = load.api({ ...parsed, ...keys, API_GROUP: 'admin' }).staff;
     expect(staff?.consoleOrigin).toBe(parsed.CONSOLE_ORIGIN);
     expect(staff?.sessionHmacKey).toBe(parsed.STAFF_SESSION_HMAC_KEY);
     expect(staff?.totpKey).toHaveLength(32);
