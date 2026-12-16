@@ -183,12 +183,36 @@ export async function changePersonalByApi(
   expect(read.status(), await read.text()).toBe(200);
   const profile = (await read.json()) as {
     version: number;
-    personal: { fatherName: string; motherName: string; gender: string; category: string };
+    personal: {
+      fatherName: string;
+      motherName: string;
+      gender: string;
+      category: string;
+      maritalStatus: string | null;
+      husbandName: string | null;
+      religion: string | null;
+      religionOther: string | null;
+      community: string | null;
+    };
   };
+  // The 9 keys of the body (R1-61): the legacy keys of the view are the same keys of the body.
   const { fatherName, motherName, gender, category } = profile.personal;
+  const { maritalStatus, husbandName, religion, religionOther, community } = profile.personal;
   const res = await page.request.put('/candidate/v1/profile/personal', {
     headers: { origin: ORIGIN },
-    data: { version: profile.version, fatherName, motherName, gender, category, ...changes },
+    data: {
+      version: profile.version,
+      fatherName,
+      motherName,
+      gender,
+      category,
+      maritalStatus,
+      husbandName,
+      religion,
+      religionOther,
+      community,
+      ...changes,
+    },
   });
   expect(res.status(), await res.text()).toBe(200);
 }

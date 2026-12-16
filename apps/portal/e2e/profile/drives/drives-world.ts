@@ -14,7 +14,16 @@ import { testPassword } from '@prb/testing';
 import type { Page } from '@playwright/test';
 import { test as base } from '../fixtures';
 import { readState } from '../state';
-import { ADDR1, ADDR3, EDU1, LANG1, type AccountInput, type ProfileSection } from '../world';
+import {
+  ADDR1,
+  ADDR3,
+  EDU1,
+  LANG1,
+  PERS1,
+  addressBody,
+  type AccountInput,
+  type ProfileSection,
+} from '../world';
 
 // The clock values of the test-case file.
 export const T1 = '2024-03-10T06:30:00.000Z';
@@ -118,16 +127,13 @@ export const test = base.extend<{ drives: Drives }>({
         await world.logIn(page, input);
         const bodies: Record<Exclude<ProfileSection, 'aadhaar'>, Record<string, unknown>> = {
           personal: {
+            ...PERS1,
             fatherName: 'SUBRATA MONDAL',
             motherName: 'MITA MONDAL',
             gender: values.gender,
             category: values.category,
           },
-          address: {
-            permanent: values.state === 'IN-WB' ? ADDR1 : ADDR3,
-            communicationSameAsPermanent: true,
-            communication: null,
-          },
+          address: addressBody(values.state === 'IN-WB' ? ADDR1 : ADDR3),
           education: { items: EDU1 },
           languages: { items: LANG1 },
         };

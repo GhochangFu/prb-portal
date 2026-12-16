@@ -143,7 +143,6 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
             </div>
             <Button
               variant="tertiary"
-              size="sm"
               onClick={() => {
                 save.clearErrors();
                 setRows(rows.filter((row) => row.key !== key));

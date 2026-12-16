@@ -104,7 +104,10 @@ export const ADDR3 = {
 };
 // The body of PUT /profile/address for a permanent address with the same communication address:
 // the state confirmation is the state of the address (R1-61 P20).
-export function addressBody(permanent: { stateCode: string }): Record<string, unknown> {
+export function addressBody(permanent: {
+  stateCode: string;
+  [key: string]: unknown;
+}): Record<string, unknown> {
   return {
     permanent,
     confirmPermanentStateCode: permanent.stateCode,

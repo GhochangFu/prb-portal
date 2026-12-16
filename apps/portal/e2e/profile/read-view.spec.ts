@@ -60,22 +60,27 @@ test.describe('the profile read view', () => {
 
     const personal = section(page, 'personal');
     const rows: [string, string][] = [
-      ["Candidate's name", 'ANANYA MONDAL'],
       ['Date of birth', '14 August 2003'],
       ["Father's name", 'SUBRATA MONDAL'],
       ["Mother's name", 'MITA MONDAL'],
       ['Gender', 'Female'],
       ['Category', 'Other Backward Classes (OBC)'],
+      ['Marital status', 'Unmarried'],
+      ['Religion', 'Not given'],
+      ['Community', 'Not given'],
     ];
     for (const [label, value] of rows) {
       await expect(rowValue(personal, label), label).toHaveText(value);
     }
+    // The name has the hint under it (R1-61).
+    await expect(rowValue(personal, "Candidate's name")).toContainText('ANANYA MONDAL');
     await expect(rowValue(personal, 'Aadhaar number (optional)')).toContainText('XXXX XXXX 2346');
-    await expect(personal.locator('.rb-review-row')).toHaveCount(7);
+    // The 6 rows of R1-12 and the name, the 3 legacy rows (the husband's name only for Married).
+    await expect(personal.locator('.rb-review-row')).toHaveCount(10);
 
     const contact = section(page, 'contact');
-    await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001');
-    await expect(rowValue(contact, 'Email ID')).toHaveText('ananya@example.test');
+    await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001For SMS alerts');
+    await expect(rowValue(contact, 'Email ID')).toHaveText('ananya@example.testFor e-mail alerts');
     await expect(contact.locator('input, select, textarea')).toHaveCount(0);
     await expect(contact.getByRole('link')).toHaveCount(0);
 
@@ -140,7 +145,7 @@ test.describe('the profile read view', () => {
       await expect(edit).toHaveAttribute('href', `?edit=${id}#${id}`);
     }
     const personal = section(page, 'personal');
-    await expect(rowValue(personal, "Candidate's name")).toHaveText('SK. RAHAMAN');
+    await expect(rowValue(personal, "Candidate's name")).toContainText('SK. RAHAMAN');
     await expect(rowValue(personal, "Father's name")).toHaveText('Not given');
     await expect(rowValue(personal, 'Aadhaar number (optional)')).toContainText('Not given');
     await expect(personal.getByRole('link', { name: /^Remove/ })).toHaveCount(0);
