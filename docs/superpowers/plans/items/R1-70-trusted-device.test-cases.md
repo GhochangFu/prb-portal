@@ -279,23 +279,46 @@ brief.
     `R1-07-staff-accounts.test-cases.md` (TC-R1-07-41 and the step 2 cases): the answer that makes
     the session also sets `__Host-prb_staff_trust`. Each of the 2 files has a note; no case is
     renumbered.
-14. **The order of the revocation at a 2FA reset, and the errors after a staff password change**
-    (item gate). New parts:
-    - **TC-R1-70-45 (d)**: the first `revokeAll` of the 2FA reset by `SA1` fails (a Redis error).
-      The answer is `500`; the 2FA of `PU1` and the audit rows do not change. A retry gives `204`,
-      and during a lock of `PU1` `D1` and `D2` get `429` with `Retry-After: 59`.
-    - **TC-R1-70-45 (e)**: only the second `revokeAll` (after the commit) fails: `500`, the 2FA is
-      removed (1 `staff.totp_reset` row), and `D1` and `D2` already get `429` during the lock.
+14. **The errors after a staff password change** (item gate 1). The parts of this point on the
+    order of the revocation at a 2FA reset (a first `revokeAll` before the TOTP transaction) are
+    replaced by point 15. New part:
     - **TC-R1-70-45 (f)**: at the staff password change the rotation and the `revokeAll` fail. `500`
       with the cleared session cookie; the hash changed; 2 log lines `staff_password_change_error`:
       first the rotation, then the revoke with `changeCommitted: true`.
-    - **TC-R1-70-47 (d)** `(api)` and `[break-glass CLI]`: the first `revokeAll` of the break-glass
-      command fails. The command fails (exit 1, `unexpected error: redis down`) with no change in
-      PostgreSQL and Redis; a retry passes, and then `D1` gets `429` during the lock.
-    - **TC-R1-70-47 (e)** `(api)`: only the second `revokeAll` fails. The command fails, the 2FA is
-      removed (1 `staff.totp_reset_cli` row), and `D1` already gets `429` during the lock.
-    - **TC-R1-70-47 `[break-glass CLI]`** (changed): the trust generation of `SA1` is `2`, not `1`:
-      the end runs before and after the TOTP transaction.
+15. **The order of the revocation at a 2FA reset** (item gate 2). There is no `revokeAll` before
+    the TOTP transaction: a refusal (no permission, the own account, no reason, an unknown e-mail,
+    another role, a disabled account) changes nothing, also in Redis. The order is: each check, the
+    TOTP transaction, then `revokeAll`. When the reset finds no 2FA (API `409` `no_change`; command
+    `no_change`, or only the clear of a login limit) after all checks passed, `revokeAll` still runs
+    (it can run again): a retry repairs a revoke that failed after the commit. No new audit event (it
+    repeats the revoke of a reset that has its audit row). New and changed parts:
+    - **TC-R1-70-45 (d)**: the `revokeAll` after the commit of the 2FA reset by `SA1` fails (a Redis
+      error): `500`, the 2FA of `PU1` is removed (1 `staff.totp_reset` row), no log line
+      `staff_login_trust_revoked`. A retry gives `409` `no_change`, 1 log line
+      `staff_login_trust_revoked` `by` `totp_reset`, still 1 audit row; during a lock of `PU1` `D1`
+      and `D2` get `429` with `Retry-After: 59`.
+    - **TC-R1-70-45 (e)**: the `revokeAll` after the commit and the `revokeAll` of the first retry
+      fail: `500` both times. A second retry gives `409` `no_change`, and `D1` and `D2` get `429`
+      during the lock.
+    - **TC-R1-70-47 (d)** `(api)` and `[break-glass CLI]`: the `revokeAll` after the TOTP transaction
+      of the break-glass command fails. The command fails (exit 1, `unexpected error: redis down`),
+      the 2FA is removed (1 `staff.totp_reset_cli` row) and the trusts are still there. A retry gives
+      `no_change` (exit 1, `{"error":"no_change"}`) with 1 output line
+      `staff_login_trust_revoked_cli` and no audit row; the trust records go, the generation is `1`,
+      and `D1` gets `429` during the lock.
+    - **TC-R1-70-47 (e)** `(api)`: the command for `PU1` (another role, with a 2FA and a trust) gives
+      `not_super_admin`; `revokeAll` is not called, no audit row; during a lock of `PU1` `D1` gets
+      `200` `{"next":"totp"}`.
+    - **TC-R1-70-47 (f)** `[break-glass CLI refused]`: an unknown e-mail, `PA1` (another role, with a
+      2FA, a trust and a login limit) and a disabled super admin with a 2FA: exit 1 with the code,
+      no output line, `revokeAll` not called, no audit row, and each Redis key (its value and TTL)
+      the same; the trust of `PA1` stays and it has no generation key.
+    - **TC-R1-70-47 `[break-glass CLI]`** (changed back): the trust generation of `SA1` is `1`.
+    - **TC-R1-07-80 `[break-glass CLI refused]`** and **TC-R1-46-74 (b)** (changed): at `no_change`
+      (a super admin with no 2FA) and at the clear of a login limit alone, the output also has the
+      line `staff_login_trust_revoked_cli` (before `staff_login_unlock_cli`). Exit code, error line
+      and audit rows do not change.
+    - **TC-R1-70-48 (a)** (changed): the `204` of `D1` sets 1 new staff trust cookie, not `TU1`.
 
 ## Changed existing test cases
 
