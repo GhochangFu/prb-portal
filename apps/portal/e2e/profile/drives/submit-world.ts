@@ -185,8 +185,11 @@ function ignore(): void {
   // The errors of a closed connection.
 }
 
-// A superuser client of a database of the server for the time of fn.
-async function asAdmin<T>(database: string, fn: (client: pg.Client) => Promise<T>): Promise<T> {
+/** A superuser client of a database of the server for the time of fn. */
+export async function asAdmin<T>(
+  database: string,
+  fn: (client: pg.Client) => Promise<T>,
+): Promise<T> {
   const url = new URL(setting('PRB_E2E_ADMIN_URL'));
   url.pathname = `/${database}`;
   const client = new pg.Client({ connectionString: url.toString() });

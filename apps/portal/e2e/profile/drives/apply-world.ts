@@ -111,6 +111,9 @@ export const test = base.extend<{ apply: Apply }>({
         await c.query('delete from public.application_draft');
         // R1-16 P18: each test starts with no application and with the number WC24000001.
         await c.query('delete from public.summary_outbox');
+        // R1-17: the documents and the messages of an application go first (foreign keys).
+        await c.query('delete from public.application_document');
+        await c.query('delete from public.application_message');
         await c.query('delete from public.application');
         await c.query('alter sequence public.application_no_seq restart with 1');
       });
