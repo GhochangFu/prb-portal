@@ -69,6 +69,25 @@ describe('the queues documents and documents-sweep', () => {
     expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 0 });
   });
 
+  it('TC-R1-17-19 a wait for the print copy writes no error line documents_job_failed', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'pending', printState: 'none' });
+    await w.start();
+    const id = await w.addJob(
+      DOCUMENT_JOBS.applicationPdf,
+      { driveCode: DRIVE, applicationId },
+      { attempts: 2, backoff: { type: 'fixed', delay: 20 } },
+    );
+    expect(await w.waitForJob(w.documentsQueue, id)).toMatchObject({
+      state: 'failed',
+      attemptsMade: 2,
+      failedReason: 'print_copy_not_ready',
+    });
+    const events = w.lines().map((line) => String(line.event));
+    expect(events.filter((event) => event === 'application_pdf_waiting')).toHaveLength(2);
+    expect(events.filter((event) => event === 'documents_job_failed')).toEqual([]);
+  });
+
   it('TC-R1-17-30 the sweep leaves a job that failed with a permanent error', async () => {
     const w = world();
     // No print copy is ever made: the PDF job fails at once with print_copy_missing.
