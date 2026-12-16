@@ -373,6 +373,9 @@ importers:
       '@prb/profile':
         specifier: workspace:*
         version: link:../../packages/profile
+      '@prb/summary':
+        specifier: workspace:*
+        version: link:../../packages/summary
       '@prb/ui':
         specifier: workspace:*
         version: link:../../packages/ui

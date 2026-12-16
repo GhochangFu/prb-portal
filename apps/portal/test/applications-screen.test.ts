@@ -110,14 +110,14 @@ describe('the page My applications', () => {
     expect(card.getByText('Last change: 10 March 2024, 12:00 pm')).toBeTruthy();
     const links = card.getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]?.textContent?.startsWith('Download the application')).toBe(true);
+    expect(links[0]?.textContent.startsWith('Download the application')).toBe(true);
     expect(links[0]?.getAttribute('href')).toBe('/drives/wbp_cons_2024/apply?section=submitted');
     expect(view.container.querySelector('table')).toBeNull();
   });
 
   it('TC-R1-23-24 the date is in Asia/Kolkata', () => {
     const view = show('en', [{ ...E1, changedAt: '2024-03-09T18:30:00.000Z' }]);
-    const text = onlyCard(view).textContent ?? '';
+    const text = onlyCard(view).textContent;
     expect(text).toContain('10 March 2024, 12:00 am');
     expect(text).not.toContain('9 March');
   });
@@ -141,7 +141,7 @@ describe('the page My applications', () => {
   it('TC-R1-23-26 no Pay the fee for a zero-fee application', () => {
     const view = show('en', [E1]);
     const card = onlyCard(view);
-    const text = card.textContent ?? '';
+    const text = card.textContent;
     expect(text).not.toContain('Pay the fee');
     expect(text).not.toContain('Payment is not open yet.');
     expect(text).not.toContain('₹');
@@ -170,7 +170,7 @@ describe('the page My applications', () => {
     expect(card.querySelector('.rb-id')).toBeNull();
     const links = within(card).getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]?.textContent?.startsWith('Continue the application')).toBe(true);
+    expect(links[0]?.textContent.startsWith('Continue the application')).toBe(true);
     expect(links[0]?.getAttribute('href')).toBe('/drives/wbp_si_2024/apply');
     expect(within(card).queryAllByRole('button')).toHaveLength(0);
   });
@@ -195,7 +195,7 @@ describe('the page My applications', () => {
     expect(view.container.querySelector('h1')?.textContent).toBe('আমার আবেদন');
     const all = cards(view);
     expect(all[0]?.querySelector('h2')?.textContent).toBe(E1.names.bn);
-    const text = view.container.textContent ?? '';
+    const text = view.container.textContent;
     for (const key of [
       'applications.state.complete',
       'applications.action.download',
