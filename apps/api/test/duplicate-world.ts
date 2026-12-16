@@ -417,6 +417,7 @@ export function useDuplicateWorld(
                 ...pair,
                 entryId: id,
                 linkedBy: decidedBy.account.id,
+                reason: entryOptions.reason ?? R1,
                 now,
               });
             }
