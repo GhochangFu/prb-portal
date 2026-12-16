@@ -512,9 +512,10 @@ export function useAccountWorld(
       CENTRAL_DATABASE_URL: audit.appUrl,
       REDIS_URL: ownRedis.url,
       ...(queueRedis === ownRedis ? {} : { REDIS_QUEUE_URL: queueRedis.url }),
-      // configure({ LOG_LEVEL }) changes the level of C, M and O (R1-40).
+      // configure({ LOG_LEVEL }) changes the level of C, M and O (R1-40), and configure({
+      // TRUST_PROXY_HOPS }) the hops of C and M (R1-46).
       LOG_LEVEL: w.env.LOG_LEVEL ?? 'info',
-      TRUST_PROXY_HOPS: '1',
+      TRUST_PROXY_HOPS: w.env.TRUST_PROXY_HOPS ?? '1',
       ...(group === 'admin' ? staffTestEnv() : {}),
     });
 
