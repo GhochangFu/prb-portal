@@ -14,6 +14,7 @@
 // and an account with a long name and a long e-mail address. reset() also removes these rows,
 // gives kpc26 its port back (and starts M again after a use of the closed port: M keeps 1 pool for
 // each drive) and gives back the INSERT of prb_app on audit_event.
+// Task 12 adds the objects of the checked files in the store S (files()) and the file link events.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -21,6 +22,8 @@ import { insertAccount } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
 import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
 import { publishForTest } from '@prb/drive-config/test-support';
+import { createFileStore, loadFilesConfig } from '@prb/files';
+import { J, PDF } from '@prb/files/test-support';
 import { encryptAadhaar, loadAadhaarKeyRing, writeSection } from '@prb/profile';
 import pg from 'pg';
 import {
@@ -196,8 +199,11 @@ const KPSI26 = 'kpsi26';
 const FILE_DRIVES = ['kpsi26', 'wbpc26'] as const;
 
 // The files of HW (the test-case file): FP, FS, FD (H1, kpsi26, checked), FP0 (replaced), FR
-// (refused), FPW (H1, wbpc26, pending) and FP2 (H2, wbpc26, checked). The bytes are random bytes
-// of the size: the detail reads only the rows (the objects are a part of the file route).
+// (refused), FPW (H1, wbpc26, pending) and FP2 (H2, wbpc26, checked). Task 12: the checked files
+// have the bytes of the test-case file (made at test time by @prb/files/test-support, no file in
+// git) and an object in the store S with the key of the row; the other rows have random bytes of
+// the size and no object. A key is new in each test (a new upload ID), so an object of an earlier
+// test is never read again: reset() needs no delete in S.
 interface FileSeed {
   candidate: HName;
   driveCode: (typeof FILE_DRIVES)[number];
@@ -206,6 +212,36 @@ interface FileSeed {
   contentType: 'image/jpeg' | 'application/pdf';
   state: 'pending' | 'checked' | 'refused' | 'replaced';
   checkedAt: string | null;
+  bytes?: () => Uint8Array; // a checked file: the bytes of its object
+}
+
+// The bytes of the checked files, made once in each test worker.
+const made = new Map<string, Uint8Array>();
+function once(name: string, make: () => Uint8Array): () => Uint8Array {
+  return () => {
+    let bytes = made.get(name);
+    if (bytes === undefined) {
+      bytes = make();
+      made.set(name, bytes);
+    }
+    return bytes;
+  };
+}
+
+/** FP = J(138,177,38211), FS = J(350,90,20480), FD = PDF(204800), FP2 (H2, wbpc26). */
+export const FILE_BYTES = {
+  FP: once('FP', () => J(138, 177, 38211)),
+  FS: once('FS', () => J(350, 90, 20480)),
+  FD: once('FD', () => PDF(204800)),
+  FP2: once('FP2', () => J(138, 177, 35000, 2)),
+};
+
+/** The object keys of the checked files of the last files() of this worker (TC-R1-25-58). */
+export interface SeededFile {
+  candidate: HName;
+  driveCode: string;
+  slot: string;
+  objectKey: string;
 }
 
 const FILE_SEEDS: readonly FileSeed[] = [
@@ -235,6 +271,7 @@ const FILE_SEEDS: readonly FileSeed[] = [
     contentType: 'image/jpeg',
     state: 'checked',
     checkedAt: before(90000),
+    bytes: FILE_BYTES.FP,
   },
   {
     candidate: 'H1',
@@ -244,6 +281,7 @@ const FILE_SEEDS: readonly FileSeed[] = [
     contentType: 'image/jpeg',
     state: 'checked',
     checkedAt: before(89900),
+    bytes: FILE_BYTES.FS,
   },
   {
     candidate: 'H1',
@@ -253,6 +291,7 @@ const FILE_SEEDS: readonly FileSeed[] = [
     contentType: 'application/pdf',
     state: 'checked',
     checkedAt: before(89800),
+    bytes: FILE_BYTES.FD,
   },
   {
     candidate: 'H1',
@@ -271,6 +310,7 @@ const FILE_SEEDS: readonly FileSeed[] = [
     contentType: 'image/jpeg',
     state: 'checked',
     checkedAt: before(5000),
+    bytes: FILE_BYTES.FP2,
   },
 ];
 
@@ -299,13 +339,18 @@ export interface HelpdeskE2e {
   searchEvents(): Promise<Row[]>;
   /** The audit events helpdesk.candidate_read of the running test, in their order. */
   readEvents(): Promise<Row[]>;
+  /** The audit events helpdesk.file_link_issued of the running test, in their order. */
+  linkEvents(): Promise<Row[]>;
   /**
    * The profiles of HW: H1 (personal details and the Aadhaar number with the key k1 of M) and H3
    * (the same, then the key ID k9). The other accounts have no profile row.
    */
   profiles(ids: HIds): Promise<void>;
-  /** The application_file rows of HW in the drive databases kpsi26 and wbpc26. */
-  files(ids: HIds): Promise<void>;
+  /**
+   * The application_file rows of HW in the drive databases kpsi26 and wbpc26, and the object of
+   * each checked file in the store S. Gives the checked files with their object keys.
+   */
+  files(ids: HIds): Promise<SeededFile[]>;
   /** Version 1 of kpsi26, published, with the document madhyamik_admit (P8). */
   kpsi26Config(): Promise<void>;
   /** kpc26 ready with its port closed, and the summary row of H2 in it (KC26000001). */
@@ -474,6 +519,7 @@ export function helpdeskWorld(world: World): HelpdeskE2e {
     },
     searchEvents: () => world.auditEvents('helpdesk.search'),
     readEvents: () => world.auditEvents('helpdesk.candidate_read'),
+    linkEvents: () => world.auditEvents('helpdesk.file_link_issued'),
     async profiles(ids) {
       await writeProfile(ids.H1, H1_AADHAAR);
       await writeProfile(ids.H3, H3_AADHAAR);
@@ -486,31 +532,58 @@ export function helpdeskWorld(world: World): HelpdeskE2e {
       });
     },
     async files(ids) {
-      for (const seed of FILE_SEEDS) {
-        const bytes = randomBytes(seed.size);
-        const upload = uploadId();
-        const checkedAt =
-          seed.state === 'refused' || seed.state === 'pending' ? null : seed.checkedAt;
-        const issuedAt = new Date(Date.parse(seed.checkedAt ?? before(95000)) - 60_000);
-        await onDrive(seed.driveCode, (c) =>
-          c.query(
-            'insert into public.application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, refusal_code, issued_at, checked_at) values ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11)',
-            [
-              ids[seed.candidate],
-              upload,
-              seed.slot,
-              `files/${seed.driveCode}/${upload}`,
-              seed.contentType,
-              seed.size,
-              createHash('sha256').update(bytes).digest('base64'),
-              seed.state,
-              seed.state === 'refused' ? 'type_mismatch' : null,
-              issuedAt.toISOString(),
-              checkedAt,
-            ],
-          ),
-        );
+      const store = createFileStore(
+        loadFilesConfig({
+          NODE_ENV: 'test',
+          FILES_S3_BUCKET: setting('PRB_E2E_FILES_BUCKET'),
+          FILES_S3_ENDPOINT: setting('PRB_E2E_FILES_ENDPOINT'),
+          FILES_S3_PUBLIC_ENDPOINT: setting('PRB_E2E_FILES_ENDPOINT'),
+          FILES_S3_REGION: setting('PRB_E2E_FILES_REGION'),
+          FILES_S3_ACCESS_KEY_ID: setting('PRB_E2E_FILES_ACCESS_KEY_ID'),
+          FILES_S3_SECRET_ACCESS_KEY: setting('PRB_E2E_FILES_SECRET_ACCESS_KEY'),
+        }),
+      );
+      const checked: SeededFile[] = [];
+      try {
+        for (const seed of FILE_SEEDS) {
+          const bytes = seed.bytes?.() ?? randomBytes(seed.size);
+          const upload = uploadId();
+          const objectKey = `files/${seed.driveCode}/${upload}`;
+          if (seed.bytes !== undefined) {
+            await store.put(objectKey, bytes, seed.contentType);
+            checked.push({
+              candidate: seed.candidate,
+              driveCode: seed.driveCode,
+              slot: seed.slot,
+              objectKey,
+            });
+          }
+          const checkedAt =
+            seed.state === 'refused' || seed.state === 'pending' ? null : seed.checkedAt;
+          const issuedAt = new Date(Date.parse(seed.checkedAt ?? before(95000)) - 60_000);
+          await onDrive(seed.driveCode, (c) =>
+            c.query(
+              'insert into public.application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, refusal_code, issued_at, checked_at) values ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11)',
+              [
+                ids[seed.candidate],
+                upload,
+                seed.slot,
+                objectKey,
+                seed.contentType,
+                seed.size,
+                createHash('sha256').update(bytes).digest('base64'),
+                seed.state,
+                seed.state === 'refused' ? 'type_mismatch' : null,
+                issuedAt.toISOString(),
+                checkedAt,
+              ],
+            ),
+          );
+        }
+      } finally {
+        store.close();
       }
+      return checked;
     },
     async kpsi26Config() {
       const { content, hash } = await kpsi26Version();

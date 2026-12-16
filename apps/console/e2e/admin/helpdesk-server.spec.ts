@@ -184,7 +184,8 @@ test('TC-R1-25-64 a write method on the helpdesk paths gives 405 and reaches no 
         });
         const label = `${method} ${path}`;
         expect(res.status(), label).toBe(405);
-        expect(res.headers().allow, label).toBe('GET, HEAD');
+        // R1-25 Task 12 (lead ruling 4): the file route has GET only (HEAD gives 405 too).
+        expect(res.headers().allow, label).toBe(path.includes('/files/') ? 'GET' : 'GET, HEAD');
         expect(await res.text(), label).toBe('');
       }
     }

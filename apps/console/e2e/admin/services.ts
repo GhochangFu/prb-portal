@@ -534,6 +534,13 @@ async function start(
     // R1-25: the key ring of M, so that the helpdesk world stores the Aadhaar numbers that M reads.
     PRB_E2E_AADHAAR_KEYS: staffEnv.AADHAAR_ENC_KEYS,
     PRB_E2E_AADHAAR_ACTIVE_KEY_ID: staffEnv.AADHAAR_ENC_ACTIVE_KEY_ID,
+    // R1-25 Task 12: the settings FILES_S3_* of M, so that the helpdesk world puts the objects of
+    // the checked files into S, and TC-R1-25-58 looks for their values in the logs.
+    PRB_E2E_FILES_BUCKET: files.filesBucket,
+    PRB_E2E_FILES_ENDPOINT: files.endpoint,
+    PRB_E2E_FILES_REGION: files.region,
+    PRB_E2E_FILES_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
+    PRB_E2E_FILES_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
     PRB_E2E_CONTROL_URL: `http://127.0.0.1:${String(CONTROL_PORT)}/control`,
     PRB_E2E_API_LOG: apiLog,
     PRB_E2E_CONSOLE_LOG: consoleLogFile(),
