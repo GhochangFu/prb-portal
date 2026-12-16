@@ -317,7 +317,9 @@ test.describe('the Advertisements list in layout A', () => {
       const fee = card.locator('p', { hasText: '₹' });
       await expect(fee, label).toHaveCount(1);
       expect(await fee.innerText(), label).not.toMatch(/[0-9]/);
+      expect(await fee.innerText(), label).toMatch(/[০-৯]/);
       expect(await card.locator('.rb-deadline').innerText(), label).not.toMatch(/[0-9]/);
+      expect(await card.locator('.rb-deadline').innerText(), label).toMatch(/[০-৯]/);
       for (const badge of await cards(page).locator('.rb-badge').all()) {
         await expect(badge, label).toHaveText(t('bn', 'drives.badge.eligible'));
       }
