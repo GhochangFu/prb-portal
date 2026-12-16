@@ -251,30 +251,40 @@ describe('runDocumentsSweep', () => {
     });
   });
 
-  // This test changes the drive registry: it is the last test of the file.
+  // This test changes the drive registry; it restores it at its end, so the order of the tests
+  // does not matter.
   it('TC-R1-17-30 a drive that is not ready is not read, and a drive that fails does not stop the others', async () => {
     const w = world();
     await addUnreadyDrives(w.audit);
-    await withLogin(w.audit, MIGRATOR, 'prb_central', async (client) => {
-      // A ready drive whose database does not exist: its read fails.
-      await client.query(
-        "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_z9', $1, $2, $3, 'ready')",
-        [w.audit.host, w.audit.port, driveDb('drive_z9')],
-      );
-    });
-    const { applicationId } = await w.seed({ paymentState: 'not_required' });
-    const record = recorder();
-    await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
-      pdfQueued: 1,
-      confirmationQueued: 1,
-    });
-    expect(record.pdf).toEqual([{ driveCode: DRIVE, applicationId }]);
-    const failed = lines(w, 'documents_sweep_drive_failed');
-    expect(failed.map((entry) => entry.fields.driveCode)).toEqual(['drive_z9']);
-    for (const entry of failed) {
-      expect(Object.keys(entry.fields).sort()).toEqual(
-        ['driveCode', 'errorCode', 'errorName', 'event'].filter(
-          (key) => key !== 'errorCode' || 'errorCode' in entry.fields,
+    try {
+      await withLogin(w.audit, MIGRATOR, 'prb_central', async (client) => {
+        // A ready drive whose database does not exist: its read fails.
+        await client.query(
+          "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_z9', $1, $2, $3, 'ready')",
+          [w.audit.host, w.audit.port, driveDb('drive_z9')],
+        );
+      });
+      const { applicationId } = await w.seed({ paymentState: 'not_required' });
+      const record = recorder();
+      await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
+        pdfQueued: 1,
+        confirmationQueued: 1,
+      });
+      expect(record.pdf).toEqual([{ driveCode: DRIVE, applicationId }]);
+      const failed = lines(w, 'documents_sweep_drive_failed');
+      expect(failed.map((entry) => entry.fields.driveCode)).toEqual(['drive_z9']);
+      for (const entry of failed) {
+        expect(Object.keys(entry.fields).sort()).toEqual(
+          ['driveCode', 'errorCode', 'errorName', 'event'].filter(
+            (key) => key !== 'errorCode' || 'errorCode' in entry.fields,
+          ),
+        );
+      }
+    } finally {
+      // The registry of the world again: drive_a and drive_b only (a test setup, no audit row).
+      await w.sql('prb_central', (client) =>
+        client.query(
+          "delete from drive_database where drive_code in ('drive_c1', 'drive_f1', 'drive_z9')",
         ),
       );
     }
