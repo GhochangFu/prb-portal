@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from './paths.js';
-import { code, productSources, text } from './sources.js';
+import { code, productSources, sourcesOf, text } from './sources.js';
 
 // The files of the repository (the index of git), relative to the repository root.
 function trackedFiles(): string[] {
@@ -92,5 +92,45 @@ describe('the tests of R1-17', () => {
     );
     // The API reads the document rows through readCurrentDocument of @prb/documents (F15).
     expect(files).toEqual(['packages/db/src/schema.ts', 'packages/documents/src/jobs/rows.ts']);
+  });
+});
+
+describe('the entry of @prb/documents in the API', () => {
+  it('TC-R1-17-63 the API imports @prb/documents only through ./read, which loads no browser (item gate run 3, G4)', () => {
+    const imports = sourcesOf('apps/api/src').flatMap((file) =>
+      [...code(file).matchAll(/from\s+'(@prb\/documents[^']*)'/g)].map(
+        (match) => `${file.replace(/^\//, '')} ${match[1] ?? ''}`,
+      ),
+    );
+    expect(imports).toEqual([
+      'apps/api/src/application/application-pdf.service.ts @prb/documents/read',
+    ]);
+    const exports = (
+      JSON.parse(text('packages/documents/package.json')) as {
+        exports: Record<string, { types: string; default: string }>;
+      }
+    ).exports;
+    expect(exports['./read']).toEqual({
+      types: './dist/read.d.ts',
+      default: './dist/read.js',
+    });
+    // The entry ./read loads only the rows of the jobs: no renderer, no playwright-core.
+    const read = code('packages/documents/src/read.ts');
+    expect([...read.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1])).toEqual([
+      './jobs/rows.js',
+    ]);
+    const rows = code('packages/documents/src/jobs/rows.ts');
+    expect([...rows.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1]).sort()).toEqual([
+      '@prb/application',
+      'kysely',
+      'zod',
+    ]);
+    const api = JSON.parse(text('apps/api/package.json')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    expect(Object.keys({ ...api.dependencies, ...api.devDependencies })).not.toContain(
+      'playwright-core',
+    );
   });
 });
