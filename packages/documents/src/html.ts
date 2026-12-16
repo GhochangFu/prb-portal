@@ -3,7 +3,7 @@
 import type { Lang } from '@prb/ui/text';
 import { fontFaceCss } from './fonts.js';
 import type { ApplicationDocumentModel } from './model.js';
-import { renderTemplate } from './template/render.js';
+import { escapeHtml, renderTemplate } from './template/render.js';
 import type { DocumentTemplate } from './template/types.js';
 
 /** The full HTML document of an application PDF. Throws TemplateError (it never logs). */
@@ -18,6 +18,7 @@ export function applicationHtmlOf(input: {
     { kind: input.template.kind, html: text.html, css: text.css },
     { ...input.model, photo: input.images.photo, signature: input.images.signature },
   );
-  // The title is empty: the metadata of the PDF then holds no name.
-  return `<!doctype html><html lang="${input.language}"><head><meta charset="utf-8"><title></title><style>${fontFaceCss()}${text.css}</style></head><body>${body}</body></html>`;
+  // The title is the label of the form (the a11y review): the metadata of the PDF holds no name.
+  const title = escapeHtml(input.model.label.title ?? '');
+  return `<!doctype html><html lang="${input.language}"><head><meta charset="utf-8"><title>${title}</title><style>${fontFaceCss()}${text.css}</style></head><body>${body}</body></html>`;
 }

@@ -152,7 +152,7 @@ describe('renderTemplate', () => {
     const noMother = dataA1();
     delete noMother['mother_name'];
     const out = renderTemplate(STANDARD, noMother);
-    expect(out).toMatch(/<th>Mother&#39;s name<\/th>\s*<td><\/td>/);
+    expect(out).toMatch(/<th scope="row">Mother&#39;s name<\/th>\s*<td><\/td>/);
   });
 
   it('TC-R1-17-08 checks the type of each value', () => {

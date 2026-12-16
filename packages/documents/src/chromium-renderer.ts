@@ -73,7 +73,14 @@ export function createChromiumRenderer(options: ChromiumRendererOptions = {}): P
       );
       const page = await context.newPage();
       await page.setContent(html, { waitUntil: 'load', timeout: timeoutMs });
-      const pdf = await page.pdf({ format: 'A4', printBackground: true });
+      // A tagged PDF (the structure tree, /MarkInfo and /Lang of the html element) with an outline
+      // of the headings, for assistive technology (the a11y review of R1-17).
+      const pdf = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        tagged: true,
+        outline: true,
+      });
       return new Uint8Array(pdf);
     } finally {
       await run.close();

@@ -38,7 +38,7 @@ describe('the library', () => {
     for (const language of ['en', 'bn'] as const) {
       const html = standard.texts[language].html;
       expect(html.match(/<th\b/g)?.length).toBeGreaterThan(0);
-      expect(html.match(/<th\b/g)).toEqual(html.match(/<th scope="row">/g));
+      expect(html.match(/<th scope="row">/g)?.length).toBe(html.match(/<th\b/g)?.length);
     }
     expect(standard.texts.en.css).toContain("'Public Sans', 'Noto Sans Bengali', sans-serif");
     expect(standard.texts.bn.css).toContain("'Noto Sans Bengali', 'Public Sans', sans-serif");

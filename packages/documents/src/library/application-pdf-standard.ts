@@ -11,23 +11,23 @@ const HTML = `<header class="head">
 <section class="top">
   <table class="kv">
     <tr>
-      <th>{{label.application_no}}</th>
+      <th scope="row">{{label.application_no}}</th>
       <td class="no">{{application_no}}</td>
     </tr>
     <tr>
-      <th>{{label.name}}</th>
+      <th scope="row">{{label.name}}</th>
       <td>{{name}}</td>
     </tr>
     <tr>
-      <th>{{label.father_name}}</th>
+      <th scope="row">{{label.father_name}}</th>
       <td>{{father_name}}</td>
     </tr>
     <tr>
-      <th>{{label.mother_name}}</th>
+      <th scope="row">{{label.mother_name}}</th>
       <td>{{mother_name}}</td>
     </tr>
     <tr>
-      <th>{{label.submitted_on}}</th>
+      <th scope="row">{{label.submitted_on}}</th>
       <td>{{submitted_on}}</td>
     </tr>
   </table>
@@ -48,7 +48,7 @@ const HTML = `<header class="head">
   <table class="kv">
     {{#each rows}}
     <tr>
-      <th>{{label}}</th>
+      <th scope="row">{{label}}</th>
       <td>{{value}}</td>
     </tr>
     {{/each}}
