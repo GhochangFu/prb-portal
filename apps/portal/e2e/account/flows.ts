@@ -3,7 +3,7 @@
 // i18n/account.<lang>.json (Appendix A of the plan); the language is the language of the page URL
 // (/bn/... is Bengali). Tasks 7 to 10 make the pages that these helpers drive.
 import { readFileSync } from 'node:fs';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 import type { AccountInput, World } from '../profile/world';
 import { codeFor } from './support';
 
@@ -111,4 +111,43 @@ export async function logInOnPage(page: Page, login: string, password: string): 
   await field(page, 'account.field.login').fill(login);
   await field(page, 'account.field.password').fill(password);
   await button(page, 'account.logIn.submit').click();
+}
+
+const SESSION = '/candidate/v1/session';
+
+/** True for a POST /candidate/v1/session. */
+export function isSessionPost(method: string, url: string): boolean {
+  return method === 'POST' && new URL(url).pathname === SESSION;
+}
+
+/** The answer of the next POST /candidate/v1/session of the page. */
+export function nextLogIn(page: Page): Promise<Response> {
+  return page.waitForResponse((res) => isSessionPost(res.request().method(), res.url()));
+}
+
+/**
+ * Types the values, selects Log in and gives the status of the last answer of the log-in (after
+ * a bot check: the answer of the solved request).
+ */
+export async function logInStatus(page: Page, login: string, password: string): Promise<number> {
+  const statuses: number[] = [];
+  const listener = (res: Response): void => {
+    if (isSessionPost(res.request().method(), res.url())) statuses.push(res.status());
+  };
+  page.on('response', listener);
+  try {
+    const first = nextLogIn(page);
+    await logInOnPage(page, login, password);
+    if ((await first).status() === 428) {
+      await expect.poll(() => statuses.length, { timeout: 30_000 }).toBe(2);
+    }
+    return statuses.at(-1) ?? 0;
+  } finally {
+    page.off('response', listener);
+  }
+}
+
+/** The error summary of the page. */
+export function summary(page: Page): Locator {
+  return page.getByRole('main').getByRole('alert');
 }
