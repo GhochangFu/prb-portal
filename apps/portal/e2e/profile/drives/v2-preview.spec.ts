@@ -107,6 +107,9 @@ test.describe('the v2 preview and submit', () => {
     expect(await applicationRows()).toHaveLength(1);
   });
 
+  // The case "no answer on version 2 shows declaration.<set>.d.none" is not reachable in the
+  // browser: criminal_case is required, so the preview does not open without it. The unit test
+  // 'R1-61 P13 no answer shows the d.none text' in apps/portal/test/preview-profile.test.ts covers it.
   test('TC-R1-61-118 declaration (d) wording', async ({ page, drives, apply, upload }) => {
     test.setTimeout(120_000);
     await draftD4(page, drives, apply, upload, P3, 2);
@@ -151,13 +154,15 @@ test.describe('the v2 preview and submit', () => {
   }) => {
     test.setTimeout(150_000);
     await drives.publishV2(DBW);
-    await drives.cand(page, P3);
+    const account = await drives.cand(page, P3);
     await fullProfile(page);
     expect((await apply.draft(page)).status()).toBe(201);
     expect((await apply.save(page, 'personal', 1, V2_PERSONAL)).status()).toBe(200);
     expect((await apply.save(page, 'service', 2, SVC_H(3, 0, 0))).status()).toBe(200);
     expect((await apply.save(page, 'education', 3, EDUCATION)).status()).toBe(200);
     await bothFiles(page, upload, DBW);
+    const mobile = `+91 ${account.mobile.slice(0, 5)} ${account.mobile.slice(5)}`;
+    let english = new Map<string, string>();
 
     for (const lang of ['en', 'bn'] as const) {
       await openPreview(page, lang);
@@ -173,12 +178,25 @@ test.describe('the v2 preview and submit', () => {
         expect(value('profile.field.fatherName')).toBe('SUBRATA MONDAL');
         expect(value('profile.field.motherName')).toBe('MITA MONDAL');
         expect(value('profile.field.gender')).toBe('Female');
+        expect(value('frame.category')).toBe('Unreserved (UR)');
         expect(value('profile.field.maritalStatus')).toBe('Married');
         expect(value('profile.field.husbandName')).toBe('RAHUL DAS');
         expect(value('profile.field.religion')).toBe('Others (Sarna)');
         expect(value('profile.field.community')).toBe('Not given');
-        expect(value('profile.field.mobile')).toMatch(/\d/);
-        expect(value('profile.field.email')).toContain('@');
+        expect(value('profile.field.mobile')).toBe(mobile);
+        expect(value('profile.field.email')).toBe(account.email);
+        const year = t('en', 'preview.profile.year');
+        const roll = t('en', 'profile.field.rollNumber');
+        expect(value('profile.education.level.madhyamik')).toBe(
+          `West Bengal Board of Secondary Education, ${year}: 2019, ${roll}: 0412 1190 0087, ${t('en', 'profile.field.marks')}: 78.25%`,
+        );
+        expect(value('profile.education.level.higher_secondary')).toBe(
+          `West Bengal Council of Higher Secondary Education, ${year}: 2021, ${t('en', 'profile.field.grade')}: A+`,
+        );
+        expect(value('preview.profile.languages')).toBe(
+          'Bengali: Read, write and speak, Nepali: No',
+        );
+        english = rows;
         const text = [...rows.entries()].map(([k, v]) => `${k}: ${v}`).join('\n');
         expect(text).toContain('Ushagram');
         expect(text).toContain('713303');
@@ -226,6 +244,30 @@ test.describe('the v2 preview and submit', () => {
     expect(snapshot.education[0]).toMatchObject({ marks: 78.25, grade: null });
     expect(snapshot.education[1]).toMatchObject({ marks: null, grade: 'A+' });
     expect(JSON.stringify(snapshot)).not.toContain('aadhaar');
+    // The values of the group equal the stored snapshot.
+    const group = (key: Parameters<typeof t>[1]): string | undefined => english.get(t('en', key));
+    const stored = snapshot as unknown as {
+      personal: { name: string; fatherName: string; motherName: string };
+      contact: { mobile: string; email: string };
+      education: { board: string; year: number; rollNumber: string | null }[];
+    };
+    expect(group('profile.field.name')).toBe(stored.personal.name);
+    expect(group('profile.field.fatherName')).toBe(stored.personal.fatherName);
+    expect(group('profile.field.motherName')).toBe(stored.personal.motherName);
+    expect(group('profile.field.mobile')).toBe(
+      `+91 ${stored.contact.mobile.slice(0, 5)} ${stored.contact.mobile.slice(5)}`,
+    );
+    expect(group('profile.field.email')).toBe(stored.contact.email);
+    const levels = [
+      'profile.education.level.madhyamik',
+      'profile.education.level.higher_secondary',
+    ] as const;
+    for (const [index, item] of stored.education.entries()) {
+      const text = group(levels[index] ?? levels[0]) ?? '';
+      expect(text).toContain(item.board);
+      expect(text).toContain(`: ${String(item.year)}`);
+      if (item.rollNumber !== null) expect(text).toContain(item.rollNumber);
+    }
   });
 
   test('TC-R1-61-131 the v2 checklist', async ({ page, drives, apply, upload }) => {
