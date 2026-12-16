@@ -1214,7 +1214,18 @@ subject has 2 counters:
   address: the owner logs in from another address.
 - The account counter: the subject from all IP addresses. The 20th wrong try
   (`LOGIN_ACCOUNT_MAX_FAILURES`) locks the subject for 60 s (`LOGIN_ACCOUNT_LOCK_SECONDS`) for all IP
-  addresses. A lock from the internet is thus never long, and never permanent.
+  addresses.
+
+**The limit of the account lock.** 1 lock is short, but an attacker can repeat it. The account
+count stays at 20 or more while the tries come inside the window, so 1 more wrong try just after
+the end of a lock sets the next lock. With about 6 IPv4 addresses or IPv6 `/64` networks, 1 try
+each minute never sets a pair delay (each address gets about 2 tries in 900 s, fewer than 5). So
+the attacker keeps the account locked almost all the time, for as long as the attack lasts, with
+about 60 tries an hour. The real user then gets `429` at almost each try, also from a new IP
+address. A password reset (or, for a staff account, an unlock or a 2FA reset) clears the count,
+but 20 more tries lock the account again. The repair is the cookie of a trusted device: a device
+that signed in before can sign in during an account lock (roadmap item R1-70). Until then, watch
+the metric `prb.login.locks` with `scope` `account` and the audit rows `account.login_locked`.
 
 The window of each counter is `LOGIN_FAILURE_WINDOW_SECONDS` from the last try: a try after the end
 of the window is try 1 of a new window. A try counts before the hash, so tries at the same time
@@ -2346,8 +2357,11 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   gives `429` only after the right password; a wrong password gives `401`, as for any account.
 - A super admin clears the lock of a staff account with
   `POST /admin/v1/staff/:id/login-unlock` (see "Routes of the staff management"). A 2FA reset
-  (`POST /admin/v1/staff/:id/totp-reset`) also clears it. No lock from the internet lasts more
-  than `STAFF_LOGIN_LOCK_SECONDS`.
+  (`POST /admin/v1/staff/:id/totp-reset`) also clears it. 1 lock lasts at most
+  `STAFF_LOGIN_LOCK_SECONDS`, but an attacker with a few IP addresses can set the next account lock
+  just after the end of each lock, as for the candidates (see "The limit of the account lock" in
+  "Candidate accounts"; the repair is R1-70). An unlock then gives only a short time: 20 more tries
+  lock the account again.
 - Each answer of the admin group has `Cache-Control: no-store`.
 - Each session writes exactly 1 audit event for the login (the actor is the account, with the IP
   address, the device and the request ID): `staff.login` for a TOTP code. A login with a recovery
