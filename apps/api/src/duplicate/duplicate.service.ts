@@ -163,7 +163,14 @@ export class DuplicateService {
     return this.guarded(call, async () => {
       const status = (query.status ?? 'open') as DuplicateStatus;
       const limit = query.limit === undefined ? DEFAULT_LIMIT : Number(query.limit);
-      const position = query.cursor === undefined ? null : decodeCursor(query.cursor, status);
+      const position =
+        query.cursor === undefined
+          ? null
+          : decodeCursor(query.cursor, {
+              status,
+              drive: null,
+              olderThanDays: null,
+            });
       if (position === undefined) throw new BadRequestException();
       const context = call.auditOf({
         action: 'duplicate.list_read',
@@ -192,7 +199,12 @@ export class DuplicateService {
         const last = page.at(-1);
         const nextCursor =
           rows.length > limit && last !== undefined
-            ? encodeCursor({ status, detectedAtText: last.detectedAtText, id: last.id })
+            ? encodeCursor({
+                filter: { status, drive: null, olderThanDays: null },
+                cutoffText: null,
+                detectedAtText: last.detectedAtText,
+                id: last.id,
+              })
             : null;
         return { items, nextCursor };
       });
