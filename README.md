@@ -2050,6 +2050,23 @@ The profile snapshot is the profile view without the Aadhaar data and without th
 complete sections. The declaration record is
 `{ source, set, itemIds, language, tickedAt }`: it has the set and the item IDs, not the text.
 
+### The drive migration `0012_application_fee_payment`
+
+`packages/db/migrations/drive/0012_application_fee_payment.sql` (R1-69) runs after
+`0011_application_submit`. It adds the check `application_fee_payment_check` to `application`:
+
+```sql
+submitted_at is null
+or (fee is not distinct from 0) = (payment_state is not distinct from 'not_required')
+```
+
+A submitted row has the fee 0 exactly when its payment state is `not_required`. The check is
+null-safe: a submitted row with no fee (`null`) and `pending` is accepted; a row with no fee and
+`not_required`, or with the fee `0.00` and no payment state, is refused. A row that is not
+submitted is not checked. Before the check, a block counts the submitted rows that do not agree
+and stops the migration (`23514`) with `application_fee_payment_check: <n> submitted row(s) do
+not agree`; it changes no row.
+
 ### The application number
 
 The number is the prefix of the drive, then the 2-digit year of the drive, then the value of
@@ -2063,6 +2080,27 @@ drive only.
 **Large drives:** a value up to 999,999 gives 10 characters. A larger value makes a longer number
 (`WC241000000`): the function never cuts a digit and never fails for a large value (design §9.5
 has more than 1,000,000 applications in 1 drive).
+
+### Zero-fee applications (R1-69)
+
+By the owner decision of 2026-12-15 (design §6.2), an application whose fee is 0 is complete at
+the final submit:
+
+- `paymentStateOf(fee)` of `@prb/application` gives the payment state of the submit:
+  `not_required` when the online total of the fee row of the candidate is 0, else `pending`. No
+  fee row gives `pending`. Only the submit writes `not_required`; `state` stays `submitted`.
+- `isApplicationComplete(state, paymentState)`: `state` is `submitted` and the payment state is
+  `not_required` or `paid`. R1-23 and R1-68 read it.
+- The draft view has the key `paymentState` (`pending`, `not_required`, `paid`, or `null` for a
+  draft). The audit event `application.submitted` records `paymentState` in its new value. The
+  summary outbox and `candidate_summary` carry the value through the R1-04 trigger.
+- The portal: the confirmation of a `not_required` application says that the application is
+  complete and shows no "Pay the fee" button. The strip of the application page shows
+  `Fee | No fee` for a fee of 0 (never `₹0`); the drive card shows `No fee for your category`.
+
+This item makes no drive a zero-fee drive, and no file of `drives/` changes: each 2024 test drive
+has a fee above 0 for each category. A drive has no fee when the fee rows of its published version
+give 0. The tests use the synthetic drives `t_nofee_2024` and `t_mixfee_2024`.
 
 ### The 2 keys of the drive file
 
@@ -3401,6 +3439,15 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     trigger. Run `pnpm --filter @prb/db migrate` outside an application window, then deploy the
     API before the portal (the portal reads the submit state and the new refusal
     `upload_declarations_missing`).
+22. **The deployment of R1-69.** The drive migration `0012_application_fee_payment` adds 1 check:
+    an `ACCESS EXCLUSIVE` lock and 1 scan of `application`, so run `pnpm --filter @prb/db migrate`
+    outside an application window. It stops with
+    `application_fee_payment_check: <n> submitted row(s) do not agree` when a submitted row does
+    not agree, and changes no row. Find the rows with
+    `select id, application_no from application where submitted_at is not null and (fee is not
+distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB admin decides
+    the correction, which is an audited update; then run the migration again. Order: the
+    migration, the API, then the portal (the portal schema has no default for `paymentState`).
 
 ## Source control
 
