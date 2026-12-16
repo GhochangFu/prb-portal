@@ -126,3 +126,12 @@ export const R1_69_KEYS: readonly string[] = [
   'drives.lastDateNoFee',
   'submitted.complete',
 ];
+
+/** The new keys of R1-62 (plan Task 3): the overall badge of a drive card and the dashboard lead. */
+export const R1_62_KEYS: readonly string[] = [
+  'drives.badge.eligible',
+  'drives.badge.not_eligible',
+  'drives.badge.unknown',
+  'drives.badge.profile_incomplete',
+  'dashboard.lead',
+];

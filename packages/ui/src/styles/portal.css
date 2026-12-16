@@ -1713,3 +1713,83 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
     min-height: max(2.75rem, var(--target-min));
   }
 }
+
+/* Other candidate screens (R1-62, revamp §6.5). */
+
+/* Advertisements list: 1 column, 2 columns from 768 px. */
+.rb-portal .rb-drive-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--density-gap-row) var(--density-gap-col);
+}
+@media (width >= 768px) {
+  .rb-portal .rb-drive-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rb-portal .rb-drive-card :is(.rb-card-body, .rb-card-foot) {
+  padding: var(--density-card-pad);
+}
+.rb-portal .rb-drive-card h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-drive-card h2 {
+  font-size: 1.125rem;
+}
+.rb-portal .rb-drive-badge {
+  margin: 0.25rem 0 0.5rem;
+}
+.rb-portal .rb-drive-badge .rb-badge {
+  white-space: normal;
+}
+@media (width < 768px) {
+  .rb-portal .rb-drive-card .rb-card-foot .rb-btn {
+    width: 100%;
+  }
+}
+
+/* Account screens: 1 column of 30rem with 1 card. The card is not `rb-compact`: its controls
+ * keep 48 px (TC-R1-44-82). */
+.rb-portal .rb-account {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.rb-portal .rb-account-card {
+  padding: var(--density-card-pad);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+/* Dashboard frame: the destinations as links in compact cards. */
+.rb-portal .rb-dash {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--density-gap-row) var(--density-gap-col);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-dash {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 1200px) {
+  .rb-portal .rb-dash {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.rb-portal .rb-dash-card {
+  display: flex;
+  align-items: center;
+  min-height: max(3rem, var(--target-min));
+  padding: var(--density-card-pad);
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  font-weight: 600;
+}
