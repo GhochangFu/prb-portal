@@ -1,4 +1,9 @@
-export { DRIVE_LIMITS, DRIVE_CODE_PATTERN } from './limits.js';
+export {
+  DRIVE_LIMITS,
+  DRIVE_CODE_PATTERN,
+  APPLICATION_PDF_TEMPLATE_CODES,
+  DEFAULT_APPLICATION_PDF_TEMPLATE,
+} from './limits.js';
 export { canonicalText } from './canonical.js';
 export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
