@@ -83,7 +83,12 @@ describe('loadOtpAppConfig', () => {
     // NODE_ENV=production with the 2 keys and no adapter setting loads: the OTP service reads no
     // adapter setting.
     const k = keys();
-    const production = loadOtpAppConfig({ ...base(), NODE_ENV: 'production', ...k });
+    const production = loadOtpAppConfig({
+      ...base(),
+      NODE_ENV: 'production',
+      TRUST_PROXY_HOPS: '2',
+      ...k,
+    });
     expect(production.nodeEnv).toBe('production');
     expect(production.otp.otpHmacKey).toBe(k.OTP_HMAC_KEY);
     expect(production.otp.notifyJobKey.toString('base64')).toBe(k.NOTIFY_JOB_KEY);
@@ -276,14 +281,21 @@ describe('loadOtpAppConfig', () => {
       expect(config.portalOrigin).toBe(origin);
     }
     const production = failure(() =>
-      loadOtpAppConfig({ ...env, NODE_ENV: 'production', PORTAL_ORIGIN: 'http://localhost:3101' }),
+      loadOtpAppConfig({
+        ...env,
+        NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '2',
+        PORTAL_ORIGIN: 'http://localhost:3101',
+      }),
     );
     expect(production.variables).toEqual(['PORTAL_ORIGIN']);
   });
 
   it('TC-R1-06-04 the fake adapter is refused when NODE_ENV is production', () => {
     const env = { ...base(), ...keys(), BOT_CHECK_ADAPTER: 'fake' };
-    const error = failure(() => loadOtpAppConfig({ ...env, NODE_ENV: 'production' }));
+    const error = failure(() =>
+      loadOtpAppConfig({ ...env, NODE_ENV: 'production', TRUST_PROXY_HOPS: '2' }),
+    );
     expect(error.variables).toEqual(['BOT_CHECK_ADAPTER']);
     for (const nodeEnv of ['development', 'test']) {
       expect(loadOtpAppConfig({ ...env, NODE_ENV: nodeEnv }).botCheck.adapter).toBe('fake');
@@ -324,5 +336,19 @@ describe('loadOtpAppConfig', () => {
       'Invalid or missing settings: OTP_PORT, OTEL_EXPORTER_OTLP_ENDPOINT',
     );
     expectNoValue(error, ['otel-collector', '4318']);
+  });
+});
+
+describe('loadOtpAppConfig, TRUST_PROXY_HOPS in production', () => {
+  it('TC-R1-46-70 (otp) the OTP service does not start in production with no TRUST_PROXY_HOPS', () => {
+    const env = { ...full(), NODE_ENV: 'production' };
+    const error = failure(() => loadOtpAppConfig(env));
+    expect(error.variables).toEqual(['TRUST_PROXY_HOPS']);
+    expectNoValue(
+      error,
+      Object.values(env).filter((value) => value.length >= 8),
+    );
+    expect(loadOtpAppConfig({ ...env, TRUST_PROXY_HOPS: '2' }).trustProxyHops).toBe(2);
+    expect(loadOtpAppConfig(full()).trustProxyHops).toBe(0);
   });
 });

@@ -132,7 +132,11 @@ async function start(
     ...notifyTestEnv(),
     ...accountTestEnv(),
     NODE_ENV: 'test',
-    TRUST_PROXY_HOPS: '1',
+    // 2 trusted hops, as production has (the CDN or WAF, then the load balancer: design §16.1):
+    // the proxy of the 1 origin is the second hop, and an X-Forwarded-For header that a browser
+    // context sets (extraHTTPHeaders) is the entry of the first hop. A context with no header
+    // keeps 127.0.0.1. The login limit of R1-46 counts per IP address (log-in-lock.spec.ts).
+    TRUST_PROXY_HOPS: '2',
     // The adapter pow with 8 bits of accountTestEnv(); 5 requests of a device need no challenge
     // (the default of the bot check, R1-44 planner decision P12).
     BOT_CHECK_DEVICE_FREE: '5',
@@ -193,7 +197,7 @@ async function start(
       redisQueueUrl: redis.url,
       directoryDatabaseUrl: audit.otpDirUrl,
       logLevel: 'info',
-      trustProxyHops: 1,
+      trustProxyHops: 2,
       portalOrigin: E2E_ORIGIN,
       otp: loadOtpConfig(env),
       botCheck: loadBotCheckConfig(env),

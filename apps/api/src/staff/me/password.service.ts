@@ -1,8 +1,10 @@
 // The password change of the own staff account (R1-07, design 16): also the change of the first
-// password, which clears password_must_change. A wrong current password counts in the lock of the
-// login (the subject of the account): it writes 1 audit event staff.password_change_failed and 1
-// log line, and the try that sets the lock also writes staff.login_locked and the log line
-// staff_login_locked, as step 1 of the login does. A first password after its end is a wrong
+// password, which clears password_must_change. A wrong current password counts in the login limit
+// of step 1 (R1-46: the subject of the account and the IP address of the request): it writes 1
+// audit event staff.password_change_failed and 1 log line, and a try that sets a delay or a lock
+// also writes staff.login_locked with { scope, seconds } and the log line staff_login_locked, as
+// step 1 of the login does (also when the check fails with an error after the take). A change that the limit refuses verifies the dummy hash (the same hash
+// work) and gives 429. A first password after its end is a wrong
 // current password. The new password obeys the staff password rules and is not the current
 // password. The write changes the hash only when the stored hash is still the hash that the check
 // verified, in 1 withAudit with the action staff.password_change (the audit trigger
@@ -22,12 +24,12 @@ import {
   STAFF_OBJECT_TYPE,
   StaffRuleError,
   checkStaffPassword,
-  maskStaffEmail,
   updateStaffPassword,
   type StaffRuleCode,
 } from '@prb/staff';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
+import { auditLockOnce, type LimitTake } from '../../common/login-limit/login-limit.store.js';
 import type { StaffRequestState } from '../request.js';
 import { staffAccountSubject } from '../session/attempts.store.js';
 import { rotateOrEndAll } from '../session/staff-session.store.js';
@@ -70,28 +72,50 @@ export class StaffPasswordService {
     newPassword: string;
     auditOf: (action: AuditAction) => AuditContext;
     requestId: string | null;
+    ip: string;
   }): Promise<{ token: string } | 'clear'> {
     const { account, session } = input.state;
     const fields = { accountId: account.id, requestId: input.requestId };
     return this.guarded(fields, async () => {
-      const { db, hasher, now, passwordTries, sessions } = this.runtime;
+      const { db, hasher, now, loginLimit, loginMetrics, sessions } = this.runtime;
       const current = input.currentPassword.normalize('NFC');
       const password = input.newPassword.normalize('NFC');
       const subject = staffAccountSubject(account.id);
-      // The try is taken before the hash: a locked account runs no hash.
-      const take = await passwordTries.take(subject);
+      // The try is taken before the hash. A refused try verifies the dummy hash, so its time is
+      // the time of a wrong current password.
+      const take = await loginLimit.take(subject, input.ip);
       if (!take.allowed) {
+        await hasher.verify(hasher.dummyHash, current);
+        this.logger.info({ event: 'staff_login_refused', ...fields }, 'staff login refused');
+        loginMetrics.refused();
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: take.retryAfterSeconds,
         });
       }
       // A first password after its end is refused as a wrong current password, after the same
       // hash work (as at step 1 of the login).
-      const verified = await hasher.verify(account.passwordHash, current);
-      if (!verified || firstPasswordExpired(account, now())) {
-        await this.refuseCurrent(input, subject);
+      // The new delays and locks of the take are recorded on each path that does not end in
+      // succeed: the wrong current password, and an error after the take (planner decision P6).
+      // record.done: the locks are recorded (1 time), or succeed removed them.
+      const record = { done: false };
+      const recordOnce = async (): Promise<void> => {
+        if (record.done) return;
+        record.done = true;
+        await this.recordLocks(input, take);
+      };
+      try {
+        const verified = await hasher.verify(account.passwordHash, current);
+        if (!verified || firstPasswordExpired(account, now())) {
+          await this.refuseCurrent(input, recordOnce);
+        }
+        await loginLimit.succeed(subject, input.ip);
+        record.done = true;
+      } catch (error) {
+        // Best effort: an error of the record is dropped, and the first error goes on. A failed
+        // audit write of the wrong current password also comes here, before its record.
+        await recordOnce().catch(() => undefined);
+        throw error;
       }
-      await passwordTries.succeed(subject);
       try {
         checkStaffPassword(password, account);
       } catch (error) {
@@ -140,9 +164,10 @@ export class StaffPasswordService {
     });
   }
 
-  // A wrong current password: the count of the failures in the login lock, 1 log line and 1 audit
-  // event staff.password_change_failed (no data change). With a new lock also the log line
-  // staff_login_locked and 1 audit event staff.login_locked, as at step 1 of the login. Throws 422
+  // A wrong current password (its try was taken before the hash): 1 count of prb.login.failures, 1
+  // log line and 1 audit event staff.password_change_failed (no data change). For each new delay
+  // or lock of the take also the log line staff_login_locked, 1 audit event staff.login_locked
+  // with { scope, seconds } and 1 count of prb.login.locks, as at step 1 of the login. Throws 422
   // current_password_wrong, or 500 when a write fails.
   private async refuseCurrent(
     input: {
@@ -150,33 +175,59 @@ export class StaffPasswordService {
       auditOf: (action: AuditAction) => AuditContext;
       requestId: string | null;
     },
-    subject: string,
+    recordLocks: () => Promise<void>,
   ): Promise<never> {
-    const { db, passwordTries } = this.runtime;
+    const { db, loginMetrics } = this.runtime;
     const { account } = input.state;
-    const { locked } = await passwordTries.fail(subject);
     const fields = { accountId: account.id, requestId: input.requestId };
     this.logger.info(
       { event: 'staff_password_change_failed', ...fields },
       'staff password change failed',
     );
     const failure = { objectType: STAFF_OBJECT_TYPE, objectId: account.id };
+    loginMetrics.failure('password');
     await withAudit(db, input.auditOf({ action: 'staff.password_change_failed', ...failure }), () =>
       Promise.resolve(),
     );
-    if (locked) {
-      this.logger.warn({ event: 'staff_login_locked', ...fields }, 'staff login locked');
-      await withAudit(
-        db,
-        input.auditOf({
-          action: 'staff.login_locked',
-          ...failure,
-          newValue: { emailMasked: maskStaffEmail(account.email) },
-        }),
-        () => Promise.resolve(),
-      );
-    }
+    await recordLocks();
     throw new CodedHttpException(422, 'current_password_wrong');
+  }
+
+  // For each new delay or lock of the take: the log line staff_login_locked (no IP address) and 1
+  // count of prb.login.locks, and 1 audit event staff.login_locked with { scope, seconds } only for
+  // the first lock of the account and the scope in the window (auditLockOnce, owner review).
+  private async recordLocks(
+    input: {
+      state: StaffRequestState;
+      auditOf: (action: AuditAction) => AuditContext;
+      requestId: string | null;
+    },
+    take: LimitTake,
+  ): Promise<void> {
+    if (!take.allowed) return;
+    const { db, loginLimit, loginMetrics } = this.runtime;
+    const { account } = input.state;
+    const subject = staffAccountSubject(account.id);
+    const fields = { accountId: account.id, requestId: input.requestId };
+    for (const lock of take.locks) {
+      this.logger.warn(
+        { event: 'staff_login_locked', ...fields, scope: lock.scope, seconds: lock.seconds },
+        'staff login locked',
+      );
+      await auditLockOnce(loginLimit, subject, lock.scope, () =>
+        withAudit(
+          db,
+          input.auditOf({
+            action: 'staff.login_locked',
+            objectType: STAFF_OBJECT_TYPE,
+            objectId: account.id,
+            newValue: { ...lock },
+          }),
+          () => Promise.resolve(),
+        ),
+      );
+      loginMetrics.lock(lock.scope);
+    }
   }
 
   // An HttpException goes to the caller. Any other error (the store, Redis, the hasher) gives 1

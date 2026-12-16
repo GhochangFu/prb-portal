@@ -12,6 +12,7 @@ import { DashboardLive } from '../../components/dashboard/DashboardLive';
 import { DriveForm } from '../../components/dashboard/DriveForm';
 import { getDashboardDrives, getDriveStatistics } from '../../lib/admin-api.server';
 import { TEXT } from '../../lib/messages';
+import { consoleTrustProxyHops } from '../../lib/console-env';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from '../../lib/request-info';
 import { endedPath } from '../../lib/session-ended';
 import { requestIdOfRequest } from '../../lib/staff-context';
@@ -46,7 +47,7 @@ export default async function DashboardPage({
 
   const token = (await cookies()).get(STAFF_COOKIE)?.value;
   if (token === undefined || !TOKEN_PATTERN.test(token)) sessionEnded(askedDrive);
-  const client = clientIpOf(get('x-forwarded-for'));
+  const client = clientIpOf(get('x-forwarded-for'), consoleTrustProxyHops());
   const forward: Forward = {
     ip: client.ok ? client.ip : undefined,
     userAgent: get('user-agent') ?? undefined,

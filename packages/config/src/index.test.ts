@@ -1,7 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig, namesOf, portalOriginSchema } from './index.js';
+import {
+  ConfigError,
+  loadConfig,
+  namesOf,
+  portalOriginSchema,
+  requireTrustProxyHops,
+} from './index.js';
 
 // Made at run time (no password text in the repository).
 const DB_PASSWORD = `app-${randomBytes(12).toString('hex')}`;
@@ -300,5 +306,29 @@ describe('REDIS_QUEUE_URL (R1-39)', () => {
       { ...ENV, REDIS_URL: 'redis://', REDIS_QUEUE_URL: 'redis://queue-redis:6380' },
       'REDIS_URL',
     );
+  });
+});
+
+describe('requireTrustProxyHops', () => {
+  it('TC-R1-46-70 (config) TRUST_PROXY_HOPS has no default when NODE_ENV is production', () => {
+    let error: unknown;
+    try {
+      requireTrustProxyHops({ ...base, NODE_ENV: 'production' });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).variables).toEqual(['TRUST_PROXY_HOPS']);
+    for (const value of ['0', '1', '2', '10']) {
+      expect(() => {
+        requireTrustProxyHops({ ...base, NODE_ENV: 'production', TRUST_PROXY_HOPS: value });
+      }, value).not.toThrow();
+    }
+    // Outside production the default 0 stays.
+    for (const nodeEnv of ['development', 'test']) {
+      expect(() => {
+        requireTrustProxyHops({ ...base, NODE_ENV: nodeEnv });
+      }, nodeEnv).not.toThrow();
+    }
   });
 });

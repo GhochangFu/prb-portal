@@ -24,6 +24,7 @@ import {
   type FormErrorCode,
 } from '../../../../lib/duplicate-view';
 import { duplicateTokenOk } from '../../../../lib/form-token.server';
+import { consoleTrustProxyHops } from '../../../../lib/console-env';
 import { DUPLICATE_TEXT } from '../../../../lib/messages';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from '../../../../lib/request-info';
 import { endedPath } from '../../../../lib/session-ended';
@@ -140,7 +141,7 @@ export async function POST(
   const errors = errorsOf(action, reasonCode, reason);
   if (errors.length > 0) return formError(errors);
 
-  const client = clientIpOf(request.headers.get('x-forwarded-for'));
+  const client = clientIpOf(request.headers.get('x-forwarded-for'), consoleTrustProxyHops());
   const answer = await actDuplicate(
     token,
     {

@@ -50,7 +50,8 @@ describe('the read pool of the staff runtime', () => {
     const m = await w.m();
     const runtime = m.runtime();
     expect(typeof runtime.openPool).toBe('function');
-    // passwordTries is the store of the failed tries, not a password.
+    // No key of the runtime ends in password (loginLimit and secondFactorTries are stores of the
+    // failed tries).
     for (const key of Object.keys(runtime)) {
       expect(key, key).not.toMatch(/url/i);
       expect(key, key).not.toMatch(/password$/i);

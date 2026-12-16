@@ -20,7 +20,7 @@ import { errorFields } from '@prb/audit';
 import { LOGGER, clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/http';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
-import { loginAuditContextOf } from '../../audit/request-audit.js';
+import { anonymousAuditContextOf, loginAuditContextOf } from '../../audit/request-audit.js';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { enforceBotCheck } from '../bot-check.gate.js';
@@ -76,6 +76,7 @@ export class SessionController {
       requestId,
       ...(previous === undefined ? {} : { previousToken: previous }),
       auditOf: (accountId, action) => loginAuditContextOf(req, accountId, action),
+      anonymousAuditOf: (action) => anonymousAuditContextOf(req, action),
     });
     // append, not setHeader: an answer can set more than 1 cookie.
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));

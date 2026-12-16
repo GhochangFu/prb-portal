@@ -271,6 +271,25 @@ describe('proxy.ts: the session check', () => {
     expect(forward?.requestId).toMatch(UUID);
   });
 
+  it('TC-R1-46-71 (proxy) the proxy reads the client address with TRUST_PROXY_HOPS', async () => {
+    getMeMock.mockResolvedValue(me(PA1));
+    const header = '198.51.100.9, 203.0.113.7, 10.0.0.1';
+    try {
+      vi.stubEnv('TRUST_PROXY_HOPS', '2');
+      await proxy(
+        request('/dashboard', { cookies: session, headers: { 'x-forwarded-for': header } }),
+      );
+      expect(getMeMock.mock.calls[0]?.[1]).toMatchObject({ ip: '203.0.113.7' });
+      vi.stubEnv('TRUST_PROXY_HOPS', '0');
+      await proxy(
+        request('/dashboard', { cookies: session, headers: { 'x-forwarded-for': header } }),
+      );
+      expect(getMeMock.mock.calls[1]?.[1]?.ip).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('TC-R1-24-68 (proxy) each answer has no-store and the CSP, and the page gets only the headers of the proxy', async () => {
     const scriptSrc = (csp: string): string =>
       csp.split(';').find((d) => d.trim().startsWith('script-src')) ?? '';

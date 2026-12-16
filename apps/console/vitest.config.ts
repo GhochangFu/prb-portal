@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    // The console tests run behind 1 trusted proxy, as the e2e stack (TRUST_PROXY_HOPS, R1-46).
+    env: { TRUST_PROXY_HOPS: '1' },
     coverage: {
       provider: 'v8',
       include: ['app/**/*.ts', 'lib/**/*.ts', 'proxy.ts', 'next.config.ts'],

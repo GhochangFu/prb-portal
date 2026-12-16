@@ -384,7 +384,7 @@ export function expectActor(
 // audit write). The trigger, its function and its table are removed after fn. It needs only the
 // superuser connection of the world (R1-26 uses it with the duplicate world).
 export async function withBlockedAudit<T>(
-  w: Pick<StaffWorld, 'central'>,
+  w: { central: StaffWorld['central'] },
   action: string,
   fn: () => Promise<T>,
 ): Promise<T> {

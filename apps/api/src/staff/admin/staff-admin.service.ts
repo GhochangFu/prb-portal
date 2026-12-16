@@ -1,5 +1,7 @@
 // The management of the staff accounts (R1-07, design 10 and 14, permission staff.manage): the
-// list, 1 account, create, disable and enable, the role, the grants and the 2FA reset. R1-07 has no
+// list, 1 account (with its login lock, R1-46), create, disable and enable, the role, the grants,
+// the 2FA reset and the login unlock (R1-46). The login unlock and the 2FA reset clear the login
+// lock in Redis after 1 audit event staff.login_unlock: a failed audit write keeps the lock. R1-07 has no
 // password reset (design §16 asks for an OTP; plan Q3). Each change is 1 withAudit transaction
 // with the actor context of the super admin and a reason. Each check that reads a row for a
 // decision is inside that transaction, and a refusal is an error that rolls back: a refused request
@@ -47,6 +49,7 @@ import {
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
+import { staffAccountSubject } from '../session/attempts.store.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 
@@ -56,6 +59,15 @@ export interface StaffPermissionView {
   driveCode: string | null; // null: a grant with no drive (duplicate.check, R1-08)
   boardCode: string | null;
   venueCode: string | null;
+}
+
+// The login lock of 1 account (R1-46): the longest rest of the account lock of step 1, of the
+// delays of step 1 for 1 IP address and of the lock of the second factor (rounded up), and the sum
+// of the 2 counts in their windows. A delay of 1 IP address alone shows in lockedSeconds (owner
+// review of 2026-12-16), so the unlock clears it.
+export interface LoginLockView {
+  lockedSeconds: number;
+  failures: number;
 }
 
 export interface StaffView {
@@ -68,6 +80,8 @@ export interface StaffView {
   passwordMustChange: boolean;
   permissions: StaffPermissionView[];
 }
+
+export type StaffDetailView = StaffView & { loginLock: LoginLockView };
 
 // The caller of a change or a read: the account that StaffGuard read for this request, the
 // builder of the audit context of the request (auditContextOf) and the request ID (for the log).
@@ -159,19 +173,20 @@ export class StaffAdminService {
   }
 
   // 404 staff_not_found (no audit row). The reads run in 1 withAudit with no data change: 1 audit
-  // event staff.read with the target as the object.
-  get(call: AdminCall, id: string): Promise<StaffView> {
+  // event staff.read with the target as the object. Then the login lock from Redis (R1-46).
+  get(call: AdminCall, id: string): Promise<StaffDetailView> {
     return this.guarded(call, async () => {
       const context = call.auditOf({
         action: 'staff.read',
         objectType: STAFF_OBJECT_TYPE,
         objectId: id,
       });
-      return withAudit(this.runtime.db, context, async (trx) => {
+      const view = await withAudit(this.runtime.db, context, async (trx) => {
         const account = await findStaffById(trx, id);
         if (account === undefined) throw staffNotFound();
         return viewOf(account, await activeGrantsOf(trx, id));
       });
+      return { ...view, loginLock: await this.loginLockOf(id) };
     });
   }
 
@@ -409,7 +424,67 @@ export class StaffAdminService {
       );
       // The next enrolment starts with no stored TOTP step of the old secret.
       await this.runtime.totpSteps.clear(id);
+      // A new 2FA also clears the login lock (R1-46), with 1 audit event when a lock or a count
+      // was there.
+      const before = await this.loginLockOf(id);
+      if (before.failures > 0 || before.lockedSeconds > 0) {
+        await this.clearLoginLock(call, id, before, { by: 'totp_reset' }, why);
+      }
     });
+  }
+
+  // 409 self_change_refused, 422 reason_required, 404, 409 no_change (no count and no lock, or
+  // another unlock of the account runs now). 1 audit event staff.login_unlock, then the account
+  // counter, each delay of 1 IP address (the epoch) and the second-factor lock are cleared.
+  loginUnlock(call: AdminCall, id: string, reason?: string): Promise<void> {
+    return this.guarded(call, async () => {
+      notSelf(call, id);
+      const why = reasonOf(reason);
+      if ((await findStaffById(this.runtime.db, id)) === undefined) throw staffNotFound();
+      const claim = await this.runtime.loginLimit.claimUnlock(staffAccountSubject(id));
+      if (claim === undefined) throw noChange();
+      try {
+        const before = await this.loginLockOf(id);
+        if (before.failures === 0 && before.lockedSeconds === 0) throw noChange();
+        await this.clearLoginLock(call, id, before, { by: 'unlock' }, why);
+      } finally {
+        await claim.release().catch(() => undefined);
+      }
+    });
+  }
+
+  // The audit event staff.login_unlock first (planner decision P7: an error keeps the lock), then
+  // the clear in Redis and 1 log line (no reason text).
+  private async clearLoginLock(
+    call: AdminCall,
+    id: string,
+    before: LoginLockView,
+    newValue: { by: 'unlock' | 'totp_reset' },
+    reason: string,
+  ): Promise<void> {
+    const { db, loginLimit, secondFactorTries } = this.runtime;
+    const context = call.auditOf({
+      action: 'staff.login_unlock',
+      objectType: STAFF_OBJECT_TYPE,
+      objectId: id,
+      oldValue: { ...before },
+      newValue,
+      reason,
+      reasonRequired: true,
+    });
+    await withAudit(db, context, () => Promise.resolve());
+    const subject = staffAccountSubject(id);
+    await loginLimit.unlockAll(subject);
+    await secondFactorTries.clear(subject);
+    this.logger.info(
+      {
+        event: 'staff_login_unlock',
+        accountId: call.actor.id,
+        targetId: id,
+        requestId: call.requestId,
+      },
+      'staff login unlock',
+    );
   }
 
   private async changeRoleOnce(
@@ -460,6 +535,20 @@ export class StaffAdminService {
       throw error;
     }
     await this.runtime.sessions.endAll(id);
+  }
+
+  // The login lock of the account: the account counter of step 1, the pair delays of step 1 (of
+  // each IP address) and the second factor. lockedSeconds is the longest rest of the 3 (R1-46 owner
+  // review: a pair delay alone shows, and the unlock clears it).
+  private async loginLockOf(id: string): Promise<LoginLockView> {
+    const subject = staffAccountSubject(id);
+    const a = await this.runtime.loginLimit.state(subject);
+    const delayed = await this.runtime.loginLimit.delayedSeconds(subject);
+    const b = await this.runtime.secondFactorTries.state(subject);
+    return {
+      lockedSeconds: Math.max(a.lockedSeconds, delayed, b.lockedSeconds),
+      failures: a.failures + b.failures,
+    };
   }
 
   // The end of a first password made at `at`.

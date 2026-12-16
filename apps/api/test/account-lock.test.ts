@@ -1,12 +1,13 @@
-// The login lock and the rehash at the login (R1-06, owner value: locked 900 s after 5 wrong
-// tries; owner answer Q13). The lock state is only in Redis: a login, a lock and a log out write no
-// PostgreSQL row. The lock rules are the same for a login text with no account.
-import { createHmac } from 'node:crypto';
+// The login limit and the rehash at the login (R1-06, changed by R1-46: 5 wrong tries from 1 IP
+// address delay the login for 60 s; owner answer Q13). The limit state is only in Redis: a login and
+// a log out write no PostgreSQL row, and a new delay writes 1 audit row. The rules are the same for
+// a login text with no account.
 import { hashPassword, verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { PasswordHasher } from '../src/account/account.runtime.js';
 import { UUID_V4 } from './helpers.js';
+import { candidateKeys } from './login-lock-world.js';
 import {
   A1,
   A2,
@@ -36,18 +37,10 @@ const world = useAccountWorld();
 const REDACTED_CHANGED = { redacted: true, changed: true };
 const ARGON2_T1 = { memoryKib: 19456, timeCost: 1, parallelism: 1 };
 const HASH_T2_PREFIX = '$argon2id$v=19$m=19456,t=2,p=1$';
-const LOCK_SECONDS = 900;
+const DELAY_SECONDS = 60;
 
 function loginOf(app: ApiApp, login: string, password: string): Promise<request.Response> {
   return app.send('post', SESSION, { body: { login, password } });
-}
-
-// The Redis key of the login lock of an account (login:try:<keyed hash of the subject>).
-function attemptKey(w: AccountWorld, accountId: string): string {
-  const digest = createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
-    .update(`login-subject:account:${accountId}`)
-    .digest('hex');
-  return `login:try:${digest}`;
 }
 
 // A 401 of a wrong login (no session cookie).
@@ -89,11 +82,13 @@ async function tableCounts(w: AccountWorld): Promise<Row[]> {
   });
 }
 
-// Deletes the login counters (a reset of the test, not a step of the portal). Returns the count.
+// Deletes the login counters (a reset of the test, not a step of the portal). Returns the count
+// of the account keys.
 async function resetCounters(w: AccountWorld): Promise<number> {
-  const keys = await w.keys('login:try:*');
+  const accounts = await w.keys('login:lim:a:*');
+  const keys = await w.keys('login:lim:*');
   if (keys.length > 0) await w.redis.del(...keys);
-  return keys.length;
+  return accounts.length;
 }
 
 describe('the rehash at the login', () => {
@@ -229,7 +224,7 @@ describe('the rehash at the login', () => {
 });
 
 describe('the login lock', () => {
-  it('TC-R1-06-52 5 wrong tries lock the login for 900 s', async () => {
+  it('TC-R1-06-52 5 wrong tries delay the login for 60 s', async () => {
     const w = world();
     const a1 = await w.seedA1();
     const calls = { hash: 0, verify: 0 };
@@ -247,11 +242,11 @@ describe('the login lock', () => {
     }
     expect(calls.verify).toBe(5);
 
-    w.at(939);
+    w.at(99);
     expectLocked(await loginOf(c, '9876500001', P1), 1);
-    expect(calls.verify).toBe(5);
+    expect(calls.verify).toBe(6);
 
-    w.at(940);
+    w.at(100);
     expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
 
     const locked = eventsOf(c, 'login_locked');
@@ -259,9 +254,12 @@ describe('the login lock', () => {
     expect(locked[0]).toMatchObject({
       accountId: a1.id,
       loginMasked: 'WBPRB26*******',
-      ip: IPA,
+      scope: 'account_ip',
+      seconds: 60,
     });
+    expect(locked[0]).not.toHaveProperty('ip');
     expect(locked[0]?.requestId).toMatch(UUID_V4);
+    expect(await w.auditEvents('account.login_locked')).toHaveLength(1);
     expectNoSecret(c.logs.text, [P1, P2, a1.passwordHash]);
   });
 
@@ -277,7 +275,7 @@ describe('the login lock', () => {
       ['9876500002', P1],
     ] as const) {
       for (let i = 0; i < 5; i += 1) await expectWrong(c, login, password);
-      expectLocked(await loginOf(c, login, password), LOCK_SECONDS);
+      expectLocked(await loginOf(c, login, password), DELAY_SECONDS);
     }
     const lockedLines = eventsOf(c, 'login_locked');
     expect(lockedLines.map((line) => line.loginMasked)).toEqual(['98******03', '98******02']);
@@ -289,7 +287,7 @@ describe('the login lock', () => {
       expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
     }
 
-    // (c) The wrong tries leave the window 900 s after the first wrong try.
+    // (c) The wrong tries leave the window 900 s after the last wrong try.
     for (let i = 0; i < 4; i += 1) await expectWrong(c, '9876500001');
     w.at(901);
     await expectWrong(c, '9876500001');
@@ -309,20 +307,21 @@ describe('the login lock', () => {
     const statuses = answers.map((res) => res.status).sort();
     expect(statuses).toEqual([401, 401, 401, 401, 401, 429, 429, 429, 429, 429]);
     for (const res of answers) {
-      if (res.status === 429) expectLocked(res, LOCK_SECONDS);
+      if (res.status === 429) expectLocked(res, DELAY_SECONDS);
       else expectError(res, 401, 'unauthorized');
     }
-    expect(calls.verify).toBeLessThanOrEqual(5);
+    expect(calls.verify).toBe(10);
     expect(eventsOf(c, 'login_locked')).toHaveLength(1);
 
-    expectLocked(await loginOf(c, '9876500001', P1), LOCK_SECONDS);
+    expectLocked(await loginOf(c, '9876500001', P1), DELAY_SECONDS);
+    expect(calls.verify).toBe(11);
   });
 
-  it('TC-R1-06-54 (500) tries at the limit with no lock give Retry-After to the end of the window', async () => {
+  it('TC-R1-06-54 (500) 5 takes with a failed hash set the 60 s delay', async () => {
     const w = world();
     await w.seedA1();
-    // The verify fails 5 times: each login takes a try and gives 500, with no wrong try counted
-    // and no lock.
+    // The verify fails 5 times: each login takes a try and gives 500. The 5th take sets the delay,
+    // and the delay is recorded after the error (R1-46 planner decision P6).
     let failing = 5;
     const c = await w.c({
       hasher: (inner: PasswordHasher): PasswordHasher => ({
@@ -343,21 +342,21 @@ describe('the login lock', () => {
       expectError(await loginOf(c, '9876500001', P1), 500, 'internal_error');
     }
     expect(eventsOf(c, 'login_error')).toHaveLength(5);
-    expect(eventsOf(c, 'login_locked')).toEqual([]);
+    expect(eventsOf(c, 'login_locked')).toHaveLength(1);
+    expect(await w.auditEvents('account.login_locked')).toHaveLength(1);
 
-    // The window started at T0 and ends at T0+900. At T0+100: 429 with Retry-After 800 (not the
-    // lock seconds).
-    w.at(100);
-    expectLocked(await loginOf(c, '9876500001', P1), 800);
-    // At T0+899.5: Retry-After 1 (rounded up).
-    w.at(899.5);
+    // The delay of the 5th take (T0+40) ends at T0+100.
+    w.at(50);
+    expectLocked(await loginOf(c, '9876500001', P1), 50);
+    // At T0+99.5: Retry-After 1 (rounded up).
+    w.at(99.5);
     expectLocked(await loginOf(c, '9876500001', P1), 1);
-    // At T0+900 the window ends: the login works.
-    w.at(900);
+    // At T0+100 the delay ends: the login works.
+    w.at(100);
     expect((await loginOf(c, '9876500001', P1)).status).toBe(200);
   });
 
-  it('TC-R1-06-55 a login, a lock and a log out write no PostgreSQL row', async () => {
+  it('TC-R1-06-55 a login and a log out write no row, and a lock writes 1 audit event', async () => {
     const w = world();
     const a1 = await w.seedA1();
     const c = await w.c();
@@ -369,7 +368,7 @@ describe('the login lock', () => {
     expect(first.status).toBe(200);
     tokens.push(sessionTokenOf(first));
     for (let i = 0; i < 5; i += 1) await expectWrong(c, '9876500001');
-    expectLocked(await loginOf(c, 'WBPRB26R0000001', P1), LOCK_SECONDS);
+    expectLocked(await loginOf(c, 'WBPRB26R0000001', P1), DELAY_SECONDS);
     const lockedKeys = await w.keys('*');
 
     w.at(941);
@@ -378,11 +377,13 @@ describe('the login lock', () => {
     expect((await c.send('delete', SESSION, { cookie })).status).toBe(204);
     const endKeys = await w.keys('*');
 
-    expect(await w.auditCounts()).toEqual(counts);
-    expect(await tableCounts(w)).toEqual(tables);
+    expect(await w.auditCounts()).toEqual({ event: counts.event + 1, change: counts.change });
+    const notAudit = (rows: Row[]) => rows.filter((row) => row.table_name !== 'audit_event');
+    expect(notAudit(await tableCounts(w))).toEqual(notAudit(tables));
     expect(lockedKeys.some((key) => /^sess:[0-9a-f]{64}$/.test(key))).toBe(true);
-    expect(lockedKeys.filter((key) => key.startsWith('login:try:'))).toHaveLength(1);
-    expect(lockedKeys.some((key) => /^login:try:[0-9a-f]{64}$/.test(key))).toBe(true);
+    expect(lockedKeys.filter((key) => /^login:lim:a:[0-9a-f]{64}$/.test(key))).toHaveLength(1);
+    expect(lockedKeys.filter((key) => /^login:lim:p:[0-9a-f]{64}$/.test(key))).toHaveLength(1);
+    expect(lockedKeys.some((key) => key.startsWith('login:try:'))).toBe(false);
     expect(endKeys.some((key) => /^sess:[0-9a-f]{64}$/.test(key))).toBe(true);
     for (const key of [...lockedKeys, ...endKeys]) {
       for (const text of ['9876500001', 'WBPRB26R0000001', a1.id, ...tokens]) {
@@ -441,23 +442,24 @@ describe('the login lock', () => {
       dummyHash: inner.dummyHash,
     });
     const c = await w.c({ hasher: held });
-    const key = attemptKey(w, a1.id);
+    const keys = candidateKeys(w, `account:${a1.id}`, IPA);
     for (let i = 0; i < 3; i += 1) await expectWrong(c, '9876500001');
-    expect(await w.redis.hget(key, 'count')).toBe('3');
+    expect(await w.redis.hget(keys.account, 'count')).toBe('3');
 
     // L1 (P1) takes the 4th try and waits in the verify.
     armed = true;
     const l1 = loginOf(c, '9876500001', P1).then((res) => res);
     await atVerify;
-    // L2 (P2) takes the 5th try and sets the lock.
+    // L2 (P2) takes the 5th try and sets the delay.
     expectError(await loginOf(c, '9876500001', P2), 401, 'unauthorized');
-    expect(await w.redis.hget(key, 'lockedUntil')).not.toBeNull();
+    expect(await w.redis.hget(keys.pair, 'delayedUntil')).not.toBeNull();
     release();
     const right = await l1;
     expect(right.status).toBe(200);
     expect(sessionTokenOf(right)).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    // The verified right password removed the lock too.
-    expect(await w.redis.hgetall(key)).toStrictEqual({});
+    // The verified right password removed the delay and the account count too.
+    expect(await w.redis.exists(keys.pair)).toBe(0);
+    expect(await w.redis.hget(keys.account, 'count')).toBeNull();
 
     const next = await loginOf(c, '9876500001', P1);
     expect(next.status).toBe(200);

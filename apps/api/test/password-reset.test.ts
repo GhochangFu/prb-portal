@@ -34,6 +34,7 @@ import {
   type ApiApp,
 } from './account-world.js';
 import { CODE_PATTERN } from './account-flows.js';
+import { runtimeOf } from './login-lock-world.js';
 import { withoutRequestId } from './registration-helpers.js';
 
 const world = useAccountWorld();
@@ -111,6 +112,11 @@ async function storedHash(w: AccountWorld, id: string): Promise<string> {
     if (hash === undefined) throw new Error('no account');
     return hash;
   });
+}
+
+// The login limit of the runtime of an app (R1-46).
+function loginLimitOf(app: ApiApp) {
+  return runtimeOf(app).loginLimit;
 }
 
 // The OTP request, the verify and the complete on C for the login. Gives the 3 answers.
@@ -398,6 +404,10 @@ describe('the password reset', () => {
     const after = await loginOf(c, '9876500001', P3);
     expect(after.status).toBe(200);
     expect(sessionCookiesOf(after)).toHaveLength(1);
+    // R1-46: the reset cleared an active delay, so it wrote 1 account.login_unlock.
+    const unlocks = await w.auditEvents('account.login_unlock');
+    expect(unlocks).toHaveLength(1);
+    expect(unlocks[0]?.new_value).toStrictEqual({ by: 'password_reset' });
   });
 
   it('TC-R1-06-74 2 completes with 1 token at the same time change the password 1 time', async () => {
@@ -437,7 +447,7 @@ describe('the password reset', () => {
     for (let i = 0; i < 5; i += 1) {
       expectError(await loginOf(c, '9876500001', P2), 401, 'unauthorized');
     }
-    expect(await w.keys('login:try:*')).toHaveLength(1);
+    expect(await w.keys('login:lim:a:*')).toHaveLength(1);
     const t1 = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
     // The session set of A1 becomes a text: the end of all sessions fails (WRONGTYPE).
     const sessionSet = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
@@ -451,7 +461,11 @@ describe('the password reset', () => {
     // The password changed, and the steps after the end of the sessions ran.
     expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
     expect(await w.auditEvents('account.password_reset')).toHaveLength(1);
-    expect(await w.keys('login:try:*')).toEqual([]);
+    expect(await loginLimitOf(c).state(`account:${a1.id}`)).toStrictEqual({
+      lockedSeconds: 0,
+      failures: 0,
+    });
+    expect(await w.auditEvents('account.login_unlock')).toHaveLength(1);
     await w.idle();
     expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
     expect(eventsOf(c, 'password_reset_completed')).toHaveLength(1);

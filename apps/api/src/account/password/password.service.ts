@@ -1,6 +1,9 @@
-// The password change of a candidate with a session (design 16, owner answer Q9). A wrong current
-// password uses the counter of the login lock (the subject of the account). A new password equal to
-// the current password gives 422 password_same, and an account has at most 3 changes in 1 IST day
+// The password change of a candidate with a session (design 16, owner answer Q9). The current
+// password uses the counters of the login limit (R1-46) with the subject of the account and the IP
+// address of the request: a refused change verifies the dummy hash and gives 429, and each new
+// delay or lock of a wrong current password (or of a take whose check then fails with an error)
+// writes 1 audit row account.login_locked. A new
+// password equal to the current password gives 422 password_same, and an account has at most 3 changes in 1 IST day
 // (owner review 2 I1). The write changes the hash only when the stored hash is still the hash that
 // a check verified, in withAudit (the audit trigger writes the marker, never the hash); after a
 // login rehash the check runs 1 more time on the new hash (gate run 3 G1). After the commit the
@@ -21,6 +24,7 @@ import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { auditContextOf } from '../../audit/request-audit.js';
+import { auditLockOnce } from '../../common/login-limit/login-limit.store.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
@@ -75,7 +79,7 @@ export class PasswordService {
       }
       let committed = false;
       try {
-        await this.commit(input, req, account);
+        await this.commit(input, req, account, ip);
         committed = true;
       } finally {
         // A change that did not commit (a refusal or an error) gives its place back. An error of
@@ -87,23 +91,68 @@ export class PasswordService {
   }
 
   // The checks and the write of the change. It resolves only when the change committed.
-  private async commit(input: ChangeInput, req: Request, account: CandidateAccount): Promise<void> {
-    const { db, hasher, attempts } = this.runtime;
+  private async commit(
+    input: ChangeInput,
+    req: Request,
+    account: CandidateAccount,
+    ip: string,
+  ): Promise<void> {
+    const { db, hasher, loginLimit, loginMetrics } = this.runtime;
     const subject = accountSubject(account.id);
-    // The try is taken before the hash: a locked account runs no hash.
-    const take = await attempts.take(subject);
+    const requestId = requestIdOf(req);
+    const current = input.currentPassword.normalize('NFC');
+    // The try is taken before the hash. A refused change verifies the dummy hash: the same hash
+    // work as a check of the current password.
+    const take = await loginLimit.take(subject, ip);
     if (!take.allowed) {
+      await hasher.verify(hasher.dummyHash, current);
+      loginMetrics.refused();
+      this.logger.info(
+        { event: 'login_refused', accountId: account.id, requestId },
+        'login refused',
+      );
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
       });
     }
-    const current = input.currentPassword.normalize('NFC');
-    const verified = await hasher.verify(account.passwordHash, current);
-    if (!verified) {
-      await attempts.fail(subject);
-      throw currentPasswordWrong();
+    // The new delays and locks of the take are recorded on each path that does not end in
+    // succeed: the wrong current password, and an error after the take (planner decision P6).
+    let settled = false;
+    const record = async (): Promise<void> => {
+      // For each new delay or lock: 1 log line, 1 count and at most 1 audit row.
+      for (const { scope, seconds } of take.locks) {
+        this.logger.warn(
+          { event: 'login_locked', accountId: account.id, scope, seconds, requestId },
+          'login locked',
+        );
+        const context = auditContextOf(req, {
+          action: 'account.login_locked',
+          objectType: ACCOUNT_OBJECT_TYPE,
+          objectId: account.id,
+          newValue: { scope, seconds },
+        });
+        // At most 1 audit row for the subject and the scope in the window (owner review).
+        await auditLockOnce(loginLimit, subject, scope, () =>
+          withAudit(db, context, () => Promise.resolve()),
+        );
+        loginMetrics.lock(scope);
+      }
+    };
+    try {
+      const verified = await hasher.verify(account.passwordHash, current);
+      if (!verified) {
+        loginMetrics.failure('password');
+        settled = true;
+        await record();
+        throw currentPasswordWrong();
+      }
+      await loginLimit.succeed(subject, ip);
+      settled = true;
+    } catch (error) {
+      // Best effort: an error of the record is dropped, and the first error goes on.
+      if (!settled) await record().catch(() => undefined);
+      throw error;
     }
-    await attempts.succeed(subject);
     // The new password is not the current password (owner review 2 I1 (a)): the NFC forms are
     // compared after the check of the current password and before the rules and the hash.
     if (input.newPassword.normalize('NFC') === current) {

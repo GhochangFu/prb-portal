@@ -1,10 +1,11 @@
-// The staff login lock in Redis (R1-07, planner decision P12): a copy of the candidate login lock
-// (apps/api/src/account/session/login-attempts.store.ts) with a key prefix and 1 new read. The
-// prefix staff:try:pw: counts the wrong passwords, and staff:try:2f: counts the wrong codes of the
-// second factor. The subject is an account or, when no account exists, an e-mail address: the same
+// The staff login lock in Redis (R1-07, planner decision P12), first a copy of the candidate login
+// lock of R1-06 with a key prefix and 1 new read. Since R1-46 only the prefix staff:try:2f: is used:
+// it counts the wrong codes of the second factor. The wrong passwords of step 1 use the login limit
+// (common/login-limit, keys staff:lim:*); the prefix staff:try:pw: stays in the type for the store
+// tests only. The subject is an account or, when no account exists, an e-mail address: the same
 // rules for both, so the lock does not show which accounts exist. Redis holds only the keyed hash
 // of a subject, never the subject.
-import { createHmac } from 'node:crypto';
+import { staffAttemptKey } from '@prb/staff';
 import type { Redis } from 'ioredis';
 import { STAFF_TRY_FAIL_LUA, STAFF_TRY_TAKE_LUA } from './attempts.scripts.js';
 
@@ -20,6 +21,12 @@ export interface StaffAttempts {
   succeed(subject: string): Promise<void>;
   // 0, or the whole seconds (rounded up) to the end of the lock.
   lockedSeconds(subject: string): Promise<number>;
+  // The lock and the count (R1-46, for loginLock of the staff management). Read only (1 HMGET).
+  // failures is count while a lock is active, or while no lock is set and the window has not
+  // ended; else 0.
+  state(subject: string): Promise<{ lockedSeconds: number; failures: number }>;
+  // Deletes the key of the subject (the unlock by a super admin, R1-46).
+  clear(subject: string): Promise<void>;
 }
 
 type ScriptArg = string | number;
@@ -34,15 +41,9 @@ interface AttemptCommands {
 const CLEAN_UP_SECONDS = 60;
 const MS = 1000;
 
-// The subject of an account.
-export function staffAccountSubject(accountId: string): string {
-  return `account:${accountId}`;
-}
-
-// The subject of an e-mail address with no account.
-export function staffEmailSubject(email: string): string {
-  return `email:${email}`;
-}
+// The subjects and the key names are in @prb/staff (1 place with the break-glass command, owner
+// review of 2026-12-16).
+export { staffAccountSubject, staffEmailSubject } from '@prb/staff';
 
 function defineAttemptCommands(redis: Redis): AttemptCommands {
   redis.defineCommand('staffTryTake', { numberOfKeys: 1, lua: STAFF_TRY_TAKE_LUA });
@@ -70,8 +71,7 @@ export function createStaffAttempts(deps: {
   const lockMs = lockSeconds * MS;
   const ttlSeconds = Math.max(deps.windowSeconds, lockSeconds) + CLEAN_UP_SECONDS;
 
-  const keyOf = (subject: string): string =>
-    `${prefix}${createHmac('sha256', hmacKey).update(`staff-subject:${subject}`).digest('hex')}`;
+  const keyOf = (subject: string): string => staffAttemptKey(hmacKey, prefix, subject);
   const nowMs = (): number => deps.now().getTime();
 
   return {
@@ -117,6 +117,29 @@ export function createStaffAttempts(deps: {
       if (!Number.isSafeInteger(lockedUntil)) throw badResult();
       const rest = lockedUntil - nowMs();
       return rest > 0 ? Math.ceil(rest / MS) : 0;
+    },
+
+    async state(subject) {
+      const [count = 0, windowStart, lockedUntil] = (
+        await redis.hmget(keyOf(subject), 'count', 'windowStart', 'lockedUntil')
+      ).map((value) => {
+        if (value === null) return undefined;
+        const parsed = Number(value);
+        if (!Number.isSafeInteger(parsed) || parsed < 0) throw badResult();
+        return parsed;
+      });
+      const at = nowMs();
+      if (lockedUntil !== undefined) {
+        return lockedUntil > at
+          ? { lockedSeconds: Math.ceil((lockedUntil - at) / MS), failures: count }
+          : { lockedSeconds: 0, failures: 0 };
+      }
+      const open = windowStart !== undefined && windowStart + windowMs > at;
+      return { lockedSeconds: 0, failures: open ? count : 0 };
+    },
+
+    async clear(subject) {
+      await redis.del(keyOf(subject));
     },
   };
 }
