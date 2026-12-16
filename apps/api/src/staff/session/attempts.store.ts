@@ -20,6 +20,12 @@ export interface StaffAttempts {
   succeed(subject: string): Promise<void>;
   // 0, or the whole seconds (rounded up) to the end of the lock.
   lockedSeconds(subject: string): Promise<number>;
+  // The lock and the count (R1-46, for loginLock of the staff management). Read only (1 HMGET).
+  // failures is count while a lock is active, or while no lock is set and the window has not
+  // ended; else 0.
+  state(subject: string): Promise<{ lockedSeconds: number; failures: number }>;
+  // Deletes the key of the subject (the unlock by a super admin, R1-46).
+  clear(subject: string): Promise<void>;
 }
 
 type ScriptArg = string | number;
@@ -117,6 +123,29 @@ export function createStaffAttempts(deps: {
       if (!Number.isSafeInteger(lockedUntil)) throw badResult();
       const rest = lockedUntil - nowMs();
       return rest > 0 ? Math.ceil(rest / MS) : 0;
+    },
+
+    async state(subject) {
+      const [count = 0, windowStart, lockedUntil] = (
+        await redis.hmget(keyOf(subject), 'count', 'windowStart', 'lockedUntil')
+      ).map((value) => {
+        if (value === null) return undefined;
+        const parsed = Number(value);
+        if (!Number.isSafeInteger(parsed) || parsed < 0) throw badResult();
+        return parsed;
+      });
+      const at = nowMs();
+      if (lockedUntil !== undefined) {
+        return lockedUntil > at
+          ? { lockedSeconds: Math.ceil((lockedUntil - at) / MS), failures: count }
+          : { lockedSeconds: 0, failures: 0 };
+      }
+      const open = windowStart !== undefined && windowStart + windowMs > at;
+      return { lockedSeconds: 0, failures: open ? count : 0 };
+    },
+
+    async clear(subject) {
+      await redis.del(keyOf(subject));
     },
   };
 }

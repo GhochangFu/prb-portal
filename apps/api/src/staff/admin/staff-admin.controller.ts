@@ -22,7 +22,12 @@ import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
 import { RequirePermission } from '../access.decorators.js';
 import { staffOf } from '../request.js';
 import { CreateStaffDto, GrantDto, ReasonDto, StaffRoleDto } from './staff-admin.dto.js';
-import { StaffAdminService, type AdminCall, type StaffView } from './staff-admin.service.js';
+import {
+  StaffAdminService,
+  type AdminCall,
+  type StaffDetailView,
+  type StaffView,
+} from './staff-admin.service.js';
 
 function callOf(req: Request): AdminCall {
   return {
@@ -44,7 +49,7 @@ export class StaffAdminController {
 
   @RequirePermission('staff.manage', { kind: 'all' })
   @Get(':id')
-  get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<StaffView> {
+  get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<StaffDetailView> {
     return this.admin.get(callOf(req), id);
   }
 

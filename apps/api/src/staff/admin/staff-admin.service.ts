@@ -47,6 +47,7 @@ import {
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
+import { staffAccountSubject } from '../session/attempts.store.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 
@@ -56,6 +57,14 @@ export interface StaffPermissionView {
   driveCode: string | null; // null: a grant with no drive (duplicate.check, R1-08)
   boardCode: string | null;
   venueCode: string | null;
+}
+
+// The login lock of 1 account (R1-46): the longer rest of the account lock of step 1 and of the
+// lock of the second factor (rounded up), and the sum of the 2 counts in their windows. A delay of
+// 1 IP address alone is not in lockedSeconds.
+export interface LoginLockView {
+  lockedSeconds: number;
+  failures: number;
 }
 
 export interface StaffView {
@@ -68,6 +77,8 @@ export interface StaffView {
   passwordMustChange: boolean;
   permissions: StaffPermissionView[];
 }
+
+export type StaffDetailView = StaffView & { loginLock: LoginLockView };
 
 // The caller of a change or a read: the account that StaffGuard read for this request, the
 // builder of the audit context of the request (auditContextOf) and the request ID (for the log).
@@ -159,19 +170,20 @@ export class StaffAdminService {
   }
 
   // 404 staff_not_found (no audit row). The reads run in 1 withAudit with no data change: 1 audit
-  // event staff.read with the target as the object.
-  get(call: AdminCall, id: string): Promise<StaffView> {
+  // event staff.read with the target as the object. Then the login lock from Redis (R1-46).
+  get(call: AdminCall, id: string): Promise<StaffDetailView> {
     return this.guarded(call, async () => {
       const context = call.auditOf({
         action: 'staff.read',
         objectType: STAFF_OBJECT_TYPE,
         objectId: id,
       });
-      return withAudit(this.runtime.db, context, async (trx) => {
+      const view = await withAudit(this.runtime.db, context, async (trx) => {
         const account = await findStaffById(trx, id);
         if (account === undefined) throw staffNotFound();
         return viewOf(account, await activeGrantsOf(trx, id));
       });
+      return { ...view, loginLock: await this.loginLockOf(id) };
     });
   }
 
@@ -460,6 +472,17 @@ export class StaffAdminService {
       throw error;
     }
     await this.runtime.sessions.endAll(id);
+  }
+
+  // The login lock of the account: the account counter of step 1 and the second factor.
+  private async loginLockOf(id: string): Promise<LoginLockView> {
+    const subject = staffAccountSubject(id);
+    const a = await this.runtime.loginLimit.state(subject);
+    const b = await this.runtime.secondFactorTries.state(subject);
+    return {
+      lockedSeconds: Math.max(a.lockedSeconds, b.lockedSeconds),
+      failures: a.failures + b.failures,
+    };
   }
 
   // The end of a first password made at `at`.
