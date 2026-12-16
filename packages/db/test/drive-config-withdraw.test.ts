@@ -67,15 +67,6 @@ async function publishStates(): Promise<[string, number, string][]> {
   });
 }
 
-// An update of version 2 of kp_cons_2024.
-function updateV2(set: string, values: unknown[] = []): Run {
-  return (c) =>
-    c.query(`update drive_config_publish set ${set} where drive_code = $1 and version = 2`, [
-      DRIVE,
-      ...values,
-    ]);
-}
-
 beforeAll(async () => {
   world = await startWorld();
   await world.drives(DRIVE, OTHER);
@@ -138,42 +129,51 @@ describe('R1-56 the state withdrawn of drive_config_publish', () => {
       const checks: [string, Run, string, string | null][] = [
         [
           '(a) withdrawn with the 3 columns null',
-          updateV2("state = 'withdrawn'"),
+          (c) =>
+            c.query(
+              "update drive_config_publish set state = 'withdrawn' where drive_code = $1 and version = 2",
+              [DRIVE],
+            ),
           '23514',
           'drive_config_publish_withdrawn',
         ],
         [
           '(b) the 3 columns set in the state approved',
-          updateV2("withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = 'Order 7/2026'", [
-            sa1,
-          ]),
+          (c) =>
+            c.query(
+              "update drive_config_publish set withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = 'Order 7/2026' where drive_code = $1 and version = 2",
+              [DRIVE, sa1],
+            ),
           '23514',
           'drive_config_publish_withdrawn',
         ],
         [
           '(c) an empty reason',
-          updateV2(
-            "state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = ''",
-            [sa1],
-          ),
+          (c) =>
+            c.query(
+              "update drive_config_publish set state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = '' where drive_code = $1 and version = 2",
+              [DRIVE, sa1],
+            ),
           '23514',
           'drive_config_publish_withdrawal_reason_check',
         ],
         [
           '(d) a reason of 1001 characters',
-          updateV2(
-            "state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = repeat('x', 1001)",
-            [sa1],
-          ),
+          (c) =>
+            c.query(
+              "update drive_config_publish set state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = repeat('x', 1001) where drive_code = $1 and version = 2",
+              [DRIVE, sa1],
+            ),
           '23514',
           'drive_config_publish_withdrawal_reason_check',
         ],
         [
           '(e) withdrawn_by is not a staff account',
-          updateV2(
-            "state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = 'x'",
-            [NO_STAFF],
-          ),
+          (c) =>
+            c.query(
+              "update drive_config_publish set state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = 'x' where drive_code = $1 and version = 2",
+              [DRIVE, NO_STAFF],
+            ),
           '23503',
           'drive_config_publish_withdrawn_by_fkey',
         ],
@@ -188,12 +188,12 @@ describe('R1-56 the state withdrawn of drive_config_publish', () => {
 
       // (d) 1000 Bengali characters are accepted (rolled back).
       const accepted = await inTx(app, (c) =>
-        updateV2(
-          "state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = repeat('ক', 1000)",
-          [sa1],
-        )(c),
+        c.query(
+          "update drive_config_publish set state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = repeat('ক', 1000) where drive_code = $1 and version = 2",
+          [DRIVE, sa1],
+        ),
       );
-      expect((accepted as pg.QueryResult).rowCount).toBe(1);
+      expect(accepted.rowCount).toBe(1);
     });
 
     await withCentral(async (client) => {
@@ -225,7 +225,12 @@ describe('R1-56 the state withdrawn of drive_config_publish', () => {
       expect(read.code).toBe('42501');
 
       // (k) an unknown state, also for the superuser.
-      const unknown = await refusedIn(client, updateV2("state = 'cancelled'"));
+      const unknown = await refusedIn(client, (c) =>
+        c.query(
+          "update drive_config_publish set state = 'cancelled' where drive_code = $1 and version = 2",
+          [DRIVE],
+        ),
+      );
       expect(unknown.code).toBe('23514');
       expect(unknown.constraint).toBe('drive_config_publish_state_check');
 
@@ -264,14 +269,14 @@ describe('R1-56 the state withdrawn of drive_config_publish', () => {
       inTx(
         client,
         (c) =>
-          updateV2(
-            "state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = 'sql'",
-            [sa1],
-          )(c),
+          c.query(
+            "update drive_config_publish set state = 'withdrawn', withdrawn_by = $2, withdrawn_at = now(), withdrawal_reason = 'sql' where drive_code = $1 and version = 2",
+            [DRIVE, sa1],
+          ),
         { commit: true },
       ),
     );
-    expect((updated as pg.QueryResult).rowCount).toBe(1);
+    expect(updated.rowCount).toBe(1);
 
     const changes = await withCentral(async (client) => {
       const result = await client.query<{

@@ -453,8 +453,8 @@ describe('errors', () => {
     } finally {
       await w.central((c) =>
         c.query(
-          // The column grant of migration 0012.
-          'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at) on public.drive_config_publish to prb_app',
+          // The column grants of the migrations 0012 and 0023.
+          'grant update (state, content_hash, prepared_by, prepared_at, decided_by, decided_at, refusal_reason, published_by, published_at, live_at, superseded_at, withdrawn_by, withdrawn_at, withdrawal_reason) on public.drive_config_publish to prb_app',
         ),
       );
     }
