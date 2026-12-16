@@ -3,7 +3,7 @@
 // Content-Security-Policy as apps/portal.
 import AxeBuilder from '@axe-core/playwright';
 import { AXE_TAGS } from '@prb/ui/testing';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 export const V1600 = { width: 1600, height: 900 } as const;
 export const V1280 = { width: 1280, height: 800 } as const;
@@ -47,8 +47,18 @@ export async function open(page: Page, fixture: string, options: OpenOptions = {
   });
 }
 
+/** The least time limit of a test that runs axe (ms): on a busy CI runner axe can take near 30 s. */
+export const AXE_TEST_TIMEOUT = 60_000;
+
+/** Raises the time limit of the running test to AXE_TEST_TIMEOUT. A longer limit, or none, stays. */
+export function allowAxeTime(): void {
+  const info = test.info();
+  if (info.timeout !== 0 && info.timeout < AXE_TEST_TIMEOUT) info.setTimeout(AXE_TEST_TIMEOUT);
+}
+
 /** axe-core with the tags of the phase A check (ux §11). */
 export async function runAxe(page: Page) {
+  allowAxeTime();
   return new AxeBuilder({ page }).withTags([...AXE_TAGS]).analyze();
 }
 
