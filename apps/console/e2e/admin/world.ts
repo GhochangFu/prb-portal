@@ -50,7 +50,8 @@ const OTHER_DRIVES = ['drive_a', 'drive_b'];
 // The default of STAFF_FIRST_PASSWORD_TTL_SECONDS (72 h), in milliseconds.
 const FIRST_PASSWORD_TTL_MS = 259_200_000;
 
-export type SeedName = 'SA1' | 'SA2' | 'SA3' | 'PA1' | 'PA2' | 'PA3' | 'PU1' | 'PU4' | 'SB' | 'VO1';
+export type SeedName =
+  'SA1' | 'SA2' | 'SA3' | 'PA1' | 'PA2' | 'PA3' | 'PU1' | 'PU4' | 'PU5' | 'PU7' | 'SB' | 'VO1';
 export type Row = Record<string, unknown>;
 // A page, or a request context of its own ({ request }): its cookies are those of its context.
 export type Requester = Pick<Page, 'request'>;
@@ -79,7 +80,7 @@ export interface Seeded {
   totpSecret: string | null; // K_<name> (base32), null when the 2FA is not enrolled
 }
 
-// The accounts of the test-case file (R1-07, R1-24 and R1-29).
+// The accounts of the test-case file (R1-07, R1-24, R1-29 and R1-26).
 export const SEEDS: Record<SeedName, AccountSeed> = {
   SA1: {
     email: 'sa1@prb.example.test',
@@ -147,6 +148,24 @@ export const SEEDS: Record<SeedName, AccountSeed> = {
       { code: 'duplicate.check', driveCode: null },
       { code: 'helpdesk.search', driveCode: 'wbpc26' },
     ],
+  },
+  // R1-26: a PRB user with a duplicate grant of a drive (not the queue), and a PRB user whose only
+  // grant is duplicate.check with no drive (the tests revoke it).
+  PU5: {
+    email: 'pu5@prb.example.test',
+    name: 'PRITAM BOSE',
+    role: 'prb_user',
+    enrolled: true,
+    mustChange: false,
+    grants: [{ code: 'duplicate.review', driveCode: 'kpsi26' }],
+  },
+  PU7: {
+    email: 'pu7@prb.example.test',
+    name: 'TAPAN KAR',
+    role: 'prb_user',
+    enrolled: true,
+    mustChange: false,
+    grants: [{ code: 'duplicate.check', driveCode: null }],
   },
   SB: {
     email: 'sb@prb.example.test',

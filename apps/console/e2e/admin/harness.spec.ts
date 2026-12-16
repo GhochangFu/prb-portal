@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { duplicateWorld } from './duplicate-world';
 import { expect, test } from './fixtures';
 import { T0 } from './ports';
 
@@ -54,4 +55,25 @@ test('harness: the control server moves the clock of M', async ({ request, world
   expect((await request.get('/admin/v1/me')).status()).toBe(200);
   await control.clock(T0 + 900_000);
   expect((await request.get('/admin/v1/me')).status()).toBe(401);
+});
+
+test('TC-R1-26-13 (world) the e2e world makes FQ', async ({ page, world, playwright }) => {
+  test.setTimeout(90_000);
+  const dup = duplicateWorld(world, playwright);
+  await dup.reset();
+  const { q } = await dup.fq();
+  await world.seed('SA1');
+  await world.logIn(page, 'SA1');
+
+  const open = await page.request.get('/admin/v1/duplicates');
+  expect(open.status()).toBe(200);
+  const body = (await open.json()) as { items: { id: string }[]; total: number; drives: string[] };
+  expect(body.total).toBe(6);
+  expect(body.items.map((item) => item.id)).toEqual([q.Q1, q.Q2, q.Q3, q.Q4, q.Q5, q.Q6]);
+  expect(body.drives).toEqual(['kpsi26', 'wbpc26']);
+
+  const refused = await page.request.get('/admin/v1/duplicates?status=not_duplicate');
+  expect(refused.status()).toBe(200);
+  const refusedBody = (await refused.json()) as { items: { id: string }[] };
+  expect(refusedBody.items.map((item) => item.id)).toEqual([q.Q8, q.Q9]);
 });
