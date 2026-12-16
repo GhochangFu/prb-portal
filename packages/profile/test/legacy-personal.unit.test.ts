@@ -171,7 +171,7 @@ describe('checkPersonal legacy fields', () => {
       ]);
     });
     it('refuses a bidirectional control', () => {
-      expect(errorsOf(pin({ religion: 'other', religionOther: 'Sar‮na' }))).toEqual([
+      expect(errorsOf(pin({ religion: 'other', religionOther: 'Sar\u202Ena' }))).toEqual([
         { path: 'religionOther', code: 'invalid_character' },
       ]);
     });
