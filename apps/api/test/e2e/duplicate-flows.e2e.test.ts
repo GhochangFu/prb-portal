@@ -508,7 +508,12 @@ describe('the full API flows of the duplicate check', () => {
         expect((open.body as { items: unknown[] }).items).toStrictEqual([]);
         const entry = await m('get', `${DUPLICATES}/${id}`, { cookie: pu4Cookie });
         expect(entry.status).toBe(200);
-        expect(entry.body).toMatchObject({ status: 'not_duplicate', decision: { reason: U1 } });
+        // R1-26 (planner decision D10): the decision is the confirm; the unlink is next to it.
+        expect(entry.body).toMatchObject({
+          status: 'not_duplicate',
+          decision: { decision: 'duplicate' },
+          unlink: { reasonCode: 'different_person', reason: U1 },
+        });
 
         for (const [index, person] of ANANYA.entries()) {
           const login = await ctx.c('post', SESSION, {

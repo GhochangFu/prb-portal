@@ -21,6 +21,7 @@ import {
   countEntries,
   decideEntry,
   findEntry,
+  findLinkOfEntry,
   insertLink,
   listEntries,
   unlinkEntry,
@@ -87,11 +88,20 @@ export interface EntryView {
   score: number;
   fields: MatchFields;
   accounts: [EntryAccount, EntryAccount];
+  // The decision of the entry. For an unlinked pair: the confirm that made the link (reason null
+  // for a link made before migration 0015).
   decision: {
     decision: DuplicateDecision;
-    reason: string;
+    reason: string | null;
     decidedAt: string;
     decidedBy: { name: string };
+  } | null;
+  // The unlink of the link of the entry (R1-50), or null.
+  unlink: {
+    reasonCode: UnlinkReasonCode;
+    reason: string;
+    unlinkedAt: string;
+    unlinkedBy: { name: string };
   } | null;
 }
 
@@ -151,6 +161,13 @@ const queueAccount = (
   fatherName: parents.get(identity.id)?.fatherName ?? null,
   motherName: parents.get(identity.id)?.motherName ?? null,
 });
+
+// The name of a staff account of a decision or an unlink (the read function of @prb/staff).
+async function staffNameOf(trx: Transaction<unknown>, id: string): Promise<string> {
+  const staff = await findStaffById(trx, id);
+  if (staff === undefined) throw new Error('duplicate_decider_missing');
+  return staff.name;
+}
 
 // The entry ID as PostgreSQL stores it (lower case). ParseUUIDPipe of the controller also accepts
 // capital letters (planner decision P16); the audit event, the answer and the log line use the
@@ -291,7 +308,7 @@ export class DuplicateService {
           score: entry.score,
           fields: entry.fields,
           accounts: [a, b],
-          decision: await this.decisionOf(trx, entry),
+          ...(await this.historyOf(trx, entry)),
         };
       });
     });
@@ -422,25 +439,49 @@ export class DuplicateService {
     });
   }
 
-  private async decisionOf(
+  // The decision and the unlink of the entry (planner decision D10). A link with unlinked_at set:
+  // the decision is the confirm that made the link (linked_at, linked_by, link_reason) and the
+  // unlink is next to it. Each other entry: the decision of the entry columns, unlink null. The
+  // staff IDs give only the names.
+  private async historyOf(
     trx: Transaction<unknown>,
     entry: DuplicateEntry,
-  ): Promise<EntryView['decision']> {
+  ): Promise<Pick<EntryView, 'decision' | 'unlink'>> {
+    if (entry.status === 'open') return { decision: null, unlink: null };
+    const link = await findLinkOfEntry(trx, entry.id);
     if (
-      entry.status === 'open' ||
-      entry.decidedAt === null ||
-      entry.decidedBy === null ||
-      entry.decisionReason === null
+      link !== undefined &&
+      link.unlinkedAt !== null &&
+      link.unlinkedBy !== null &&
+      link.unlinkReasonCode !== null &&
+      link.unlinkReason !== null
     ) {
-      return null;
+      return {
+        decision: {
+          decision: 'duplicate',
+          reason: link.linkReason,
+          decidedAt: link.linkedAt.toISOString(),
+          decidedBy: { name: await staffNameOf(trx, link.linkedBy) },
+        },
+        unlink: {
+          reasonCode: link.unlinkReasonCode,
+          reason: link.unlinkReason,
+          unlinkedAt: link.unlinkedAt.toISOString(),
+          unlinkedBy: { name: await staffNameOf(trx, link.unlinkedBy) },
+        },
+      };
     }
-    const staff = await findStaffById(trx, entry.decidedBy);
-    if (staff === undefined) throw new Error('duplicate_decider_missing');
+    if (entry.decidedAt === null || entry.decidedBy === null || entry.decisionReason === null) {
+      return { decision: null, unlink: null };
+    }
     return {
-      decision: entry.status,
-      reason: entry.decisionReason,
-      decidedAt: entry.decidedAt.toISOString(),
-      decidedBy: { name: staff.name },
+      decision: {
+        decision: entry.status,
+        reason: entry.decisionReason,
+        decidedAt: entry.decidedAt.toISOString(),
+        decidedBy: { name: await staffNameOf(trx, entry.decidedBy) },
+      },
+      unlink: null,
     };
   }
 
