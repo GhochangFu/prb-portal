@@ -47,6 +47,12 @@ function driveCard(page: Page, name: string): Locator {
     .filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) });
 }
 
+/** The card of wbp_cons_2024: its name and a date of 2024. The synthetic drive t_docs_2024 of
+ *  upload-world.ts has the same name with the dates of 2022, and at T_NOFEE it is upcoming too. */
+function consCard(page: Page): Locator {
+  return driveCard(page, NAME).filter({ has: page.locator('.rb-deadline', { hasText: '2024' }) });
+}
+
 /** The 5 steps of the stepper are each Completed (at 390 px the list opens first). */
 async function allCompleted(page: Page, phone: boolean): Promise<void> {
   if (phone) {
@@ -147,7 +153,7 @@ test.describe('the zero-fee application', () => {
       await expect(zeroCard.getByText('No fee for your category', { exact: true })).toBeVisible();
       await expect(zeroCard).not.toContainText('₹');
       await expect(
-        driveCard(page, NAME).getByText('Fee for your category: ₹170', { exact: true }),
+        consCard(page).getByText('Fee for your category: ₹170', { exact: true }),
       ).toBeVisible();
       if (viewport === V390) {
         expect(await page.evaluate(findReflowProblems, 390)).toEqual([]);
@@ -156,7 +162,7 @@ test.describe('the zero-fee application', () => {
       await drives.cand(page, P1);
       await page.goto('/drives');
       await expect(
-        driveCard(page, NAME).getByText('Fee for your category: ₹170', { exact: true }),
+        consCard(page).getByText('Fee for your category: ₹170', { exact: true }),
       ).toBeVisible();
     });
   }
