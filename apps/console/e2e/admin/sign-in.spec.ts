@@ -62,13 +62,14 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   await expect(header.getByRole('link', { name: 'Sign out' })).toBeVisible();
   // R1-29: PA1 has config.read, so the side navigation also has "Drive configuration". R1-28:
   // PA1 has audit.read, so it also has "Audit log". R1-26: PA1 has duplicate.read, so it also has
-  // "Duplicate check".
+  // "Duplicate check". R1-68: PA1 has hold.decide, so it also has "Held applications".
   const links = page.getByRole('navigation', { name: 'Console' }).getByRole('link');
-  await expect(links).toHaveCount(4);
+  await expect(links).toHaveCount(5);
   await expect(links).toHaveText([
     'Dashboard',
     'Drive configuration',
     'Duplicate check',
+    'Held applications',
     'Audit log',
   ]);
   await expect(links.first()).toHaveAttribute('aria-current', 'page');
