@@ -78,6 +78,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/staff',
   'POST /admin/v1/staff/:id/disable',
   'POST /admin/v1/staff/:id/enable',
+  'POST /admin/v1/staff/:id/login-unlock',
   'POST /admin/v1/staff/:id/permissions',
   'POST /admin/v1/staff/:id/totp-reset',
   'PUT /admin/v1/me/password',
@@ -210,6 +211,7 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ],
     ['POST /admin/v1/staff/:id/disable', 'post', `${STAFF}/${id}/disable`, { reason }],
     ['POST /admin/v1/staff/:id/enable', 'post', `${STAFF}/${id}/enable`, { reason }],
+    ['POST /admin/v1/staff/:id/login-unlock', 'post', `${STAFF}/${id}/login-unlock`, { reason }],
     [
       'POST /admin/v1/staff/:id/permissions',
       'post',
