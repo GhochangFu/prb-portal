@@ -64,7 +64,7 @@ type PlainCode = Exclude<
   { state: PublishState } | { version: number } | { detail: string }
 >['code'];
 
-function refuse(code: PlainCode): Refused {
+export function refuse(code: PlainCode): Refused {
   return { ok: false, code };
 }
 
@@ -81,7 +81,7 @@ function isVersion(version: number): boolean {
 }
 
 /** The pattern checks before any query. */
-function badInput(driveCode: string, version: number): Refused | null {
+export function badInput(driveCode: string, version: number): Refused | null {
   if (!DRIVE_CODE_PATTERN.test(driveCode)) {
     return refuse('drive_not_found');
   }
@@ -116,7 +116,7 @@ async function lockDrive(trx: Trx, driveCode: string): Promise<void> {
   );
 }
 
-async function driveStateOf(db: Db, driveCode: string): Promise<DriveState | undefined> {
+export async function driveStateOf(db: Db, driveCode: string): Promise<DriveState | undefined> {
   const result = await sql<{
     state: DriveState;
   }>`select state from drive_database where drive_code = ${driveCode}`.execute(db);
@@ -129,7 +129,7 @@ interface VersionRow {
   rules_version: string;
 }
 
-async function versionRow(
+export async function versionRow(
   db: Db,
   driveCode: string,
   version: number,

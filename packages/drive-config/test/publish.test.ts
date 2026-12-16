@@ -1372,12 +1372,7 @@ describe('reads of the re-check export (R1-55)', () => {
       );
       const id = inserted.rows[0]?.id ?? '';
       await client.query(
-        `insert into drive_config_recheck_item (recheck_id, application_id, kind, status, channel, age_result, failed_rules, old_fee_paise, old_fee_code, new_fee_paise, new_fee_code, difference_paise) values
-          ($1::bigint, '-A1', 'not_eligible', 'submitted', null, '=HYPERLINK("http://evil.example","x")', '["@x", "+y"]', null, null, null, null, null),
-          ($1::bigint, 'A-2', 'not_eligible', 'submitted', null, 'over_age', '["age", "domicile_ur"]', null, null, null, null, null),
-          ($1::bigint, 'a-3', 'fee_change', 'submitted', 'online', null, null, 17000, null, 16000, null, -1000),
-          ($1::bigint, 'B-4', 'fee_change', 'draft', 'esahaj', null, null, 19300, null, null, '＝1', null),
-          ($1::bigint, 'A-5', 'fee_change', 'submitted', 'online', null, null, null, 'a,"b"', 2000, null, null)`,
+        "insert into drive_config_recheck_item (recheck_id, application_id, kind, status, channel, age_result, failed_rules, old_fee_paise, old_fee_code, new_fee_paise, new_fee_code, difference_paise) values ($1::bigint, '-A1', 'not_eligible', 'submitted', null, '=HYPERLINK(\"http://evil.example\",\"x\")', '[\"@x\", \"+y\"]', null, null, null, null, null), ($1::bigint, 'A-2', 'not_eligible', 'submitted', null, 'over_age', '[\"age\", \"domicile_ur\"]', null, null, null, null, null), ($1::bigint, 'a-3', 'fee_change', 'submitted', 'online', null, null, 17000, null, 16000, null, -1000), ($1::bigint, 'B-4', 'fee_change', 'draft', 'esahaj', null, null, 19300, null, null, '＝1', null), ($1::bigint, 'A-5', 'fee_change', 'submitted', 'online', null, null, null, 'a,\"b\"', 2000, null, null)",
         [id],
       );
       await client.query('commit');
