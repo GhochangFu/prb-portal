@@ -24,7 +24,12 @@ const { PendingNotices } = await import('../components/profile/PendingNotices.js
 
 afterEach(cleanup);
 
-const master = (code: string, nameEn: string, nameBn: string) => ({ code, nameEn, nameBn });
+const master = (code: string, nameEn: string, nameBn: string) => ({
+  code,
+  nameEn,
+  nameBn,
+  active: true,
+});
 
 const ADDR1: AddressView = {
   state: master('IN-WB', 'West Bengal', 'পশ্চিমবঙ্গ'),
@@ -80,6 +85,13 @@ const OLD: ProfileView = {
   pendingSections: ['personal', 'education'],
 };
 
+// The 2 education items of OLD with the changes.
+function itemsOf(
+  ...changes: Partial<ProfileView['education'][number]>[]
+): ProfileView['education'] {
+  return OLD.education.map((item, index) => ({ ...item, ...changes[index] }));
+}
+
 const FULL: ProfileView = {
   ...OLD,
   personal: {
@@ -91,10 +103,7 @@ const FULL: ProfileView = {
     religionOther: 'Sarna',
     community: 'rajbansi',
   },
-  education: [
-    { ...OLD.education[0]!, marks: 78.25 },
-    { ...OLD.education[1]!, grade: 'A+' },
-  ],
+  education: itemsOf({ marks: 78.25 }, { grade: 'A+' }),
   pendingSections: [],
 };
 
@@ -112,9 +121,7 @@ function rowValue(root: HTMLElement, section: string, label: string): string | u
 }
 
 function labels(root: HTMLElement, section: string): string[] {
-  return [...root.querySelectorAll(`#${section} .rb-review-row dt`)].map(
-    (dt) => dt.textContent ?? '',
-  );
+  return [...root.querySelectorAll(`#${section} .rb-review-row dt`)].map((dt) => dt.textContent);
 }
 
 describe('the D5 notices of the profile page', () => {
@@ -124,9 +131,9 @@ describe('the D5 notices of the profile page', () => {
     if (!(nav instanceof HTMLElement)) throw new Error('no section list');
     const items = [...nav.querySelectorAll('li')];
     const ticked = (name: string): boolean => {
-      const item = items.find((li) => li.textContent?.startsWith(name) === true);
+      const item = items.find((li) => li.textContent.startsWith(name));
       if (item === undefined) throw new Error(`no item ${name}`);
-      return item.querySelector('svg') !== null || (item.textContent ?? '').includes('(Complete)');
+      return item.querySelector('svg') !== null || item.textContent.includes('(Complete)');
     };
     expect(ticked('Personal details')).toBe(false);
     expect(ticked('Education')).toBe(false);
@@ -230,7 +237,8 @@ describe('the read view of the legacy values', () => {
     const religion = rowValue(root, 'personal', t('bn', 'profile.field.religion'));
     expect(religion).toBe('Others (Sarna)');
     const english = [...root.querySelectorAll('#personal [lang="en"]')].map((el) => el.textContent);
-    expect(english).toContain('Others (Sarna)');
+    expect(english).toContain('Others');
+    expect(english).not.toContain('Others (Sarna)');
     expect(english).toContain('Rajbansi');
     expect(rowValue(root, 'personal', t('bn', 'profile.field.maritalStatus'))).toBe('বিবাহিত');
   });

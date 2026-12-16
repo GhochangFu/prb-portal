@@ -4,7 +4,9 @@
 // selects. West Bengal: 2 dependent selects with the master rows. Another state: 2 text fields.
 // A change of a field empties the fields under it: they get a new React key, so they have no
 // value. A stored code that is not in its list (an inactive row) shows as no selection. A list
-// that does not load shows a notice, and its select stays disabled.
+// that does not load shows a notice, and its select stays disabled. The permanent address has a
+// second state select directly after the state (R1-61 P6): the same list, empty at the start and
+// after each change of the state.
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import { Notice, SelectField, TextField, t, type Lang } from '@prb/ui';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
@@ -24,6 +26,8 @@ export interface MasterSelectsProps {
   prefix: string; // the prefix of the names and ids, for example permanent
   stored: AddressPlace | undefined;
   errorOf: (field: string) => string | undefined;
+  /** The name and id of the select that confirms the state. undefined: no such select. */
+  confirmName?: string | undefined;
   /** The other fields of the address, in the same grid as the selects. */
   children?: ReactNode;
 }
@@ -70,6 +74,7 @@ export function MasterSelects({
   prefix,
   stored,
   errorOf,
+  confirmName,
   children,
 }: MasterSelectsProps): ReactElement {
   const [state, setState] = useState(stored?.stateCode ?? '');
@@ -206,6 +211,21 @@ export function MasterSelects({
             setStation('');
           }}
         />
+        {confirmName === undefined ? null : (
+          <SelectField
+            key={`confirm-${state}-${ready(states)}`}
+            id={confirmName}
+            name={confirmName}
+            lang={lang}
+            required
+            disabled={!usable(states)}
+            label={t(lang, 'profile.field.confirmState')}
+            placeholder={t(lang, 'profile.select.state')}
+            options={options(states)}
+            defaultValue=""
+            error={errorOf(confirmName)}
+          />
+        )}
         {lower}
         {children}
       </div>

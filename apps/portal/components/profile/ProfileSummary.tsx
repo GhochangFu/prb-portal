@@ -1,5 +1,7 @@
 // The summary card of p08: the initials, the name, the registration number, the 2 verified
-// contacts, and the count of complete sections with a progress bar.
+// contacts, and the count of complete sections with a progress bar. The count leaves out a section
+// that misses a value of the final submit (R1-61 P19); the text "You can apply" keeps the start
+// rule (each of the 5 sections in completeSections).
 import { Icon, Identifier, formatNumber, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { initialsOf } from './format';
@@ -11,6 +13,8 @@ export interface ProfileSummaryProps {
   name: string;
   registrationNumber: string;
   completeCount: number;
+  /** Each of the 5 sections is complete for the start of an application. */
+  canApply: boolean;
 }
 
 export function ProfileSummary({
@@ -18,6 +22,7 @@ export function ProfileSummary({
   name,
   registrationNumber,
   completeCount,
+  canApply,
 }: ProfileSummaryProps): ReactElement {
   const complete = t(lang, 'profile.sectionsComplete', { n: formatNumber(completeCount, lang) });
   // The registration number stays in Latin characters (an identifier, ux §8).
@@ -48,9 +53,7 @@ export function ProfileSummary({
       <div className="rb-profile-meter">
         <p>
           <strong>{complete}</strong>
-          {completeCount === SECTION_COUNT ? (
-            <span className="rb-small">{t(lang, 'profile.canApply')}</span>
-          ) : null}
+          {canApply ? <span className="rb-small">{t(lang, 'profile.canApply')}</span> : null}
         </p>
         <progress max={SECTION_COUNT} value={completeCount} aria-label={complete}>
           {complete}
