@@ -397,7 +397,7 @@ version with no publish row).
 - [ ] **Step 1: failing tests** in `publish.test.ts`, new
       `describe('withdraw of an approved version (R1-56)')` with the helper
       `const withdraw = (code: string, version: number, actorId = staff.approver, reason = R1) =>
-  step((trx) => withdrawVersion(trx, { driveCode: code, version, actorId, reason, now: NOW }))`
+step((trx) => withdrawVersion(trx, { driveCode: code, version, actorId, reason, now: NOW }))`
       and `const R1 = 'The advertisement is cancelled by order 7/2026'`.
   - `TC-R1-56-01 (store) withdraw moves approved to withdrawn and sets the 3 columns`:
     `publishAll(CODE, 1)`, `prepare(CODE, 2)`, `approve(CODE, 2)`; `withdraw(CODE, 2)` →
@@ -429,7 +429,7 @@ version with no publish row).
   - In `drives-boundaries.test.ts`: add `withdrawVersion` to the exact export list.
 - [ ] **Step 2: run.** `pnpm --filter @prb/drive-config run build && pnpm --filter @prb/drive-config exec vitest run publish.test`.
       Expected: fail (`withdrawVersion` is not exported). `pnpm --filter @prb/repo-tests exec
-  vitest run drives-boundaries` → fail (the export list).
+vitest run drives-boundaries` → fail (the export list).
 - [ ] **Step 3: commit.** `test(red): TC-R1-56-01, -04, -06, -07 (store) withdraw of an approved version`.
 - [ ] **Step 4: code.** Write the interfaces above. Export `withdrawVersion` from `publish-entry.ts`.
 - [ ] **Step 5: run.** `pnpm --filter @prb/drive-config test` and
@@ -526,7 +526,7 @@ row>, rows: 4 }`; `'not_eligible'` → `rows: 0`; `readRecheckExportItems(app, {
     `readRecheckExportItems` to the exact export list.
 - [ ] **Step 2: run.** `pnpm --filter @prb/drive-config run build && pnpm --filter @prb/drive-config exec vitest run publish.test`.
       Expected: fail (the names are not exported). `pnpm --filter @prb/repo-tests exec vitest run
-  drives-boundaries` → fail.
+drives-boundaries` → fail.
 - [ ] **Step 3: commit.** `test(red): TC-R1-55-03 to -06 (store) reads of the re-check export`.
 - [ ] **Step 4: code.** Write `recheck-export.ts`. Export the 3 names and the 2 types from
       `publish-entry.ts`.
@@ -943,7 +943,7 @@ fields; the name comes from `findStaffById`, as for `decidedBy`.
 
 - [ ] **Step 1: failing tests** in `drive-withdraw.test.ts` (`usePublishWorld()` 1 time;
       `w.reset()` and `g2()` before each test; `R1 = 'The advertisement is cancelled by order
-  7/2026'`). Expected time of the file: less than 4 minutes.
+7/2026'`). Expected time of the file: less than 4 minutes.
   - `TC-R1-56-01 withdraw of an approved version writes the row and the audit rows`: `g2()`, `SA3`
     from `IPA` → `200` exactly `{ driveCode: 'kp_cons_2024', version: 2, state: 'withdrawn' }`,
     `cache-control` `no-store`; the row of version 2: `state` `withdrawn`, `withdrawn_by` = `SA3`,
@@ -1505,7 +1505,7 @@ After Task 12.
       line.
 - [ ] **Step 4: full gate.** Run each check of `docs/process/delivery.md` §3 (lint, type check, the
       unit and integration tests of each changed package with its coverage gate, `pnpm --filter
-  @prb/repo-tests test`, the console e2e project `admin`, the secret scan). Expected: pass.
+@prb/repo-tests test`, the console e2e project `admin`, the secret scan). Expected: pass.
 - [ ] **Step 5: commit.** `docs: routes, audit actions and state of the re-check download and the withdraw (R1-55, R1-56)`.
 - [ ] **Step 6: pull request body.** Add the sections "Test-case edits (old -> new)", "Planner
       decisions", "TDD gaps" and "Questions for the owner (PR)" of this plan.
