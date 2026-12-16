@@ -5,8 +5,8 @@
 // gives 400. The detail carries only the candidate ID in the path (planner decision P5). The file
 // link needs the permission helpdesk.search for the drive of the path (StaffGuard checks it before
 // the service); its path parts are checked before any read (planner decisions P5, P6). HEAD on the
-// link route gives 405: Express also routes HEAD to a GET handler, and a HEAD must not make a
-// link or write an audit event.
+// detail and the link routes gives 405: Express also routes HEAD to a GET handler, and a HEAD must
+// not read candidate data, make a link or write an audit event.
 import {
   BadRequestException,
   Controller,
@@ -47,6 +47,11 @@ function callOf(req: Request): HelpdeskCall {
   };
 }
 
+// HEAD on a GET route of the helpdesk: 405, before any read (no answer data, no audit event).
+function noHead(req: Request): void {
+  if (req.method === 'HEAD') throw new MethodNotAllowedException();
+}
+
 // The browser names no column, no sort and no limit.
 function noQuery(req: Request): void {
   if (Object.keys(req.query).length > 0) throw new BadRequestException();
@@ -76,6 +81,7 @@ export class HelpdeskController {
     @Param('candidateId') candidateId: string,
     @Req() req: Request,
   ): Promise<CandidateDetail> {
+    noHead(req);
     noQuery(req);
     if (!CANDIDATE_ID_PATTERN.test(candidateId)) throw new BadRequestException();
     return this.helpdesk.candidate(callOf(req), candidateId.toLowerCase());
@@ -89,7 +95,7 @@ export class HelpdeskController {
     @Param('slot') slot: string,
     @Req() req: Request,
   ): Promise<FileLink> {
-    if (req.method === 'HEAD') throw new MethodNotAllowedException();
+    noHead(req);
     noQuery(req);
     if (!CANDIDATE_ID_PATTERN.test(candidateId)) throw new BadRequestException();
     if (!DRIVE_CODE_PATTERN.test(driveCode)) throw new BadRequestException();

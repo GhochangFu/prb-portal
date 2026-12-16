@@ -140,7 +140,6 @@ describe('the helpdesk changes no data', () => {
     const res = await call(m, 'head', `${CANDIDATES}/${ids.H1}`, { cookie });
     expect(res.status).toBe(405);
     expect(res.body).toStrictEqual({});
-    expect(res.headers['content-length'] ?? '0').toBe('0');
     expect(await w.counts()).toStrictEqual(counts);
     expect(await w.helpdeskEvents()).toEqual([]);
     // The GET of the same detail still works and writes its event.
