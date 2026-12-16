@@ -16,6 +16,7 @@ export {
   refuseVersion,
   runTestCandidates,
   storeRecheck,
+  withdrawVersion,
 } from './publish/store.js';
 export { labelsOf } from './publish/labels.js';
 export type { ConfigLabels, LabelText } from './publish/labels.js';
