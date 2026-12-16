@@ -2119,6 +2119,71 @@ form, of the profile, the place or a declaration text.
 | `application_draft_unavailable` | warn  | `accountId`, `driveCode`, `errorName`, `errorCode`, `requestId` | A submit (or another draft request) gave `503` `drive_unavailable`.                                                                |
 | `application_draft_failed`      | error | `accountId`, `driveCode`, `errorName`, `errorCode`, `requestId` | A submit (or another draft request) gave `500`. The line has the name and the code of the error, never its message.                |
 
+## Application PDF and confirmation (R1-17)
+
+The worker makes 1 application PDF for each submitted application and stores it in the object
+store of the files. The candidate downloads it from the confirmation page. When the application is
+complete, the candidate gets 1 confirmation SMS and 1 confirmation e-mail. The code is in
+`packages/documents` (`@prb/documents`) and `apps/worker/src/documents.ts`.
+
+### Settings of the PDF
+
+Only the worker reads these settings. `.env.example` has them as comments.
+
+| Variable                | Default                         | Values                                                                                                |
+| ----------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `PDF_CHROMIUM_PATH`     | not set: the Playwright browser | An absolute path, 1 to 255 characters. The worker image sets `/usr/bin/chromium` (Debian `chromium`). |
+| `PDF_RENDER_TIMEOUT_MS` | `30000`                         | 1000 to 120000. Milliseconds for 1 render. A longer render fails with `renderer_unavailable`.         |
+
+The worker also needs the file settings of R1-15 (`FILES_S3_*`). Without `FILES_S3_BUCKET` it logs
+`documents_worker_disabled` and makes no PDF and no confirmation. Without the notify settings it
+makes the PDF but sends no confirmation. A bad setting stops the worker; the message names the
+variables and never shows a value.
+
+### The queues
+
+| Queue             | Jobs                                | What it does                                                                                                                                                                                   |
+| ----------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documents`       | `application-pdf`, `confirmation`   | 2 jobs at a time. Job IDs `pdf-<drive code>-<application id>` and `confirmation-<drive code>-<application id>`, data `{ driveCode, applicationId }`, 5 attempts, exponential backoff from 5 s. |
+| `documents-sweep` | `documents-sweep` (scheduler, 60 s) | For each drive: adds a job `application-pdf` for each submitted application with no document row, and a job `confirmation` for each complete application with fewer than 2 message rows.       |
+
+The submit of R1-16 adds no job: the PDF comes about 1 minute after the submit (the next sweep and
+the render). The sweep retries a failed job of the same ID with all its attempts, and replaces a
+completed job (for example a confirmation job that ran before the payment was complete).
+
+The confirmation goes out only for a complete application: `state = 'submitted'` and
+`payment_state` `not_required` (after R1-69) or `paid` (after R1-18). The job adds the SMS and the
+e-mail to the queue `notification` of R1-05 (templates `application_complete_sms_en|bn` and
+`application_complete_email_en|bn`) and then writes the 2 rows of `application_message`. A
+candidate with no e-mail address gets a row `skipped` for the e-mail.
+
+### The object store
+
+- Each PDF is the object `documents/<drive code>/<26 random base32 characters>`. A new PDF is made
+  only when the data of the application, the images or the template changed (`source_digest`); the
+  download gives the row with the highest `id`.
+- The worker role needs `PutObject` on `documents/*` and `GetObject` on `files/*` and `print/*`
+  (the print copies of the photo and the signature; when a print copy failed, the checked
+  original).
+- The API role (candidate group) signs `GetObject` links for `documents/*`.
+
+### The download route
+
+`GET /candidate/v1/drives/:driveCode/application/pdf` needs a session. It gives `302` with
+`Location` set to a signed link (`READ_LINK_TTL_SECONDS`, file name `<application number>.pdf`,
+`Cache-Control: no-store`). Codes: `404` `drive_not_found`, `404` `application_not_found` (no
+submitted application of the account), `404` `pdf_not_ready` (no PDF yet), `503`
+`storage_unavailable` (a bad file setting or a signing error). The route writes no audit event; it
+writes the log line `application_pdf_link_issued` with the account, the drive and the application.
+
+### Audit and log events
+
+The PDF job writes 1 audit event `application.pdf_made` (actor `documents`) for each new row of
+`application_document`. The confirmation job writes 1 audit event `application.confirmation_queued`
+for the 2 rows of `application_message`. The worker lines start with `application_pdf_`,
+`confirmation_` and `documents_sweep_`. No line has a value of the application, a file key, a
+signed link or a message text.
+
 ## Staff accounts
 
 A staff member has a personal account in the admin group of the API (`API_GROUP=admin`, R1-07).
