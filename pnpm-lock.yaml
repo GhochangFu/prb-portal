@@ -690,6 +690,12 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/documents:
+    devDependencies:
+      '@prb/drives':
+        specifier: workspace:*
+        version: link:../drives
+
   packages/drive-config:
     dependencies:
       '@prb/audit':
