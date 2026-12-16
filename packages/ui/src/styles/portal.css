@@ -1730,6 +1730,14 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
 .rb-portal .rb-drive-card :is(.rb-card-body, .rb-card-foot) {
   padding: var(--density-card-pad);
 }
+/* No empty band in the card (TC-R1-62-47): the rule list keeps no margin under it (the card padding
+ * is the space), and the band "Last date" (a p) has no margin of its own. */
+.rb-portal .rb-drive-card .rb-checks {
+  margin-bottom: 0;
+}
+.rb-portal .rb-drive-card .rb-deadline {
+  margin: 0;
+}
 .rb-portal .rb-drive-card h2 {
   margin: 0;
   font-size: 1.0625rem;
