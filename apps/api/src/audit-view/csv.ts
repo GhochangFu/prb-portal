@@ -1,11 +1,11 @@
-// The CSV writer of the audit export (R1-28). First the formula rule (lead decision Q5): a cell
-// that starts with = + - @ ＠ ＝ ＋ － , a tab or a carriage return gets a leading '. Then the
-// RFC 4180 rule: a cell with , " CR or LF goes into "…" and each " becomes "". Each line ends with
-// CRLF. A null value and the empty text give an empty cell.
+// The CSV writer of the audit export (R1-28): the headers and the lines of the events and of the
+// changes. The cell rule (the formula rule, then RFC 4180) is in ../common/csv.ts (lead decision
+// L5 of R1-55); this file exports its names again, so the imports of R1-28 do not change.
 import type { AuditChangeDetail, AuditEventDetail } from '@prb/audit';
+import { csvLine } from '../common/csv.js';
 import { millisOf } from './shared.js';
 
-export const CSV_BOM = '﻿';
+export { CSV_BOM, csvCell, csvFileStart, csvLine } from '../common/csv.js';
 
 export const EVENT_CSV_HEADER: readonly string[] = [
   'id',
@@ -43,31 +43,6 @@ export const CHANGE_CSV_HEADER: readonly string[] = [
   'old_row',
   'new_row',
 ];
-
-const FORMULA_START = new Set([
-  '=',
-  '+',
-  '-',
-  '@',
-  '＠', // ＠
-  '＝', // ＝
-  '＋', // ＋
-  '－', // －
-  '\t',
-  '\r',
-]);
-const NEEDS_QUOTES = /[",\r\n]/;
-
-export function csvCell(value: string | null): string {
-  if (value === null || value === '') return '';
-  const first = String.fromCodePoint(value.codePointAt(0) ?? 0);
-  const safe = FORMULA_START.has(first) ? `'${value}` : value;
-  return NEEDS_QUOTES.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
-export function csvLine(cells: readonly (string | null)[]): string {
-  return `${cells.map(csvCell).join(',')}\r\n`;
-}
 
 export function eventCsvLine(row: AuditEventDetail, database: string): string {
   return csvLine([
@@ -108,9 +83,4 @@ export function changeCsvLine(row: AuditChangeDetail, database: string): string 
     row.oldRowText,
     row.newRowText,
   ]);
-}
-
-// The BOM and the header line.
-export function csvFileStart(header: readonly string[]): string {
-  return `${CSV_BOM}${csvLine(header)}`;
 }

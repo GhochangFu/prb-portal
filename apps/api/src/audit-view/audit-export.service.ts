@@ -30,6 +30,7 @@ import { CodedHttpException, LOGGER } from '@prb/http';
 import type { Response } from 'express';
 import { sql, type Kysely } from 'kysely';
 import type { Logger } from 'pino';
+import { closedCheck, writable, type ClosedCheck } from '../common/response-stream.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { AuditReadDatabases, type AuditSourceDb } from './audit-databases.js';
@@ -109,35 +110,6 @@ function changePlan(filter: AuditViewFilter): ExportPlan {
         changeCsvLine(row, filter.db),
       ),
   };
-}
-
-// True when the response can take no more bytes: the client has gone (close), or the response
-// is destroyed or ended. The close can come before the first write (a client that goes away
-// during the count), so the listener is set at the start of the export and the flags of res are
-// read too.
-type ClosedCheck = () => boolean;
-
-function closedCheck(res: Response): ClosedCheck {
-  // The flag changes in the close listener.
-  const state = { closed: false };
-  res.once('close', () => {
-    state.closed = true;
-  });
-  return () => state.closed || res.destroyed || res.writableEnded;
-}
-
-// Resolves when the response can take more bytes (drain) or is closed.
-function writable(res: Response, isClosed: ClosedCheck): Promise<void> {
-  return new Promise((resolve) => {
-    const done = (): void => {
-      res.off('drain', done);
-      res.off('close', done);
-      resolve();
-    };
-    res.on('drain', done);
-    res.on('close', done);
-    if (isClosed()) done();
-  });
 }
 
 @Injectable()

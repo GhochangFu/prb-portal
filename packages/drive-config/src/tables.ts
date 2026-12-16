@@ -46,6 +46,9 @@ export interface DriveConfigPublishTable {
   published_at: Date | null;
   live_at: Date | null;
   superseded_at: Date | null;
+  withdrawn_by: string | null;
+  withdrawn_at: Date | null;
+  withdrawal_reason: string | null;
 }
 
 /** Each re-check list of a corrigendum (`drive_config_recheck`, R1-29). */
