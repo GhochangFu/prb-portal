@@ -23,10 +23,11 @@ export interface FileStore {
     headers: { 'Content-Type': string; 'Content-Length': string; 'x-amz-checksum-sha256': string };
     expiresAt: Date;
   }>;
-  /** A GET link for 1 key. attachment: P15. No call to the store. */
+  /** A GET link for 1 key. attachment: P15. contentType: the type of the answer (the signed
+   *  response-content-type, R1-25). No call to the store. */
   presignGet(
     key: string,
-    options?: { attachment?: boolean },
+    options?: { attachment?: boolean; contentType?: string },
   ): Promise<{ url: string; expiresAt: Date }>;
   /** The size of the object, or undefined when the key has no object (HeadObject). */
   sizeOf(key: string): Promise<number | undefined>;
@@ -166,6 +167,9 @@ export function createFileStore(
             Bucket: s3.bucket,
             Key: key,
             ...(getOptions.attachment === true ? { ResponseContentDisposition: 'attachment' } : {}),
+            ...(getOptions.contentType === undefined
+              ? {}
+              : { ResponseContentType: getOptions.contentType }),
           }),
           { expiresIn: config.readLinkTtlSeconds, signingDate },
         );
