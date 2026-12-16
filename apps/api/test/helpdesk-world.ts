@@ -286,7 +286,11 @@ export interface HelpdeskWorld extends ProfileWorld {
   closedDrive(ids: HIds): Promise<void>;
   staff(name: HelpdeskStaff): Promise<Seeded>;
   admin(): Promise<StaffApiApp>; // M with the settings of the world and the clock T0
-  signedIn(name: HelpdeskStaff): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
+  // The account, signed in on m (default: a new M).
+  signedIn(
+    name: HelpdeskStaff,
+    m?: StaffApiApp,
+  ): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
   // The audit counts of prb_central and of the 2 drive databases (rows of this test only for
   // prb_central; all rows for a drive database).
   counts(): Promise<Record<string, number>>;
@@ -345,6 +349,45 @@ export function G(
     `${CANDIDATES}/${candidate}${query}`,
     cookie === undefined ? {} : { cookie },
   );
+}
+
+// Any method of HTTP on M, with the headers of the world (X-Forwarded-For IPA, User-Agent UA, the
+// Origin of the console) and an optional cookie and JSON body.
+export function call(
+  m: StaffApiApp,
+  method: 'get' | 'head' | 'post' | 'put' | 'patch' | 'delete',
+  path: string,
+  options: { cookie?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<request.Response> {
+  let made = request(m.server)
+    [method](path)
+    .set('X-Forwarded-For', IPA)
+    .set('User-Agent', UA)
+    .set('Origin', CONSOLE_ORIGIN);
+  if (options.cookie !== undefined) made = made.set('Cookie', options.cookie);
+  for (const [name, value] of Object.entries(options.headers ?? {})) made = made.set(name, value);
+  return options.body === undefined ? made : made.send(options.body as object);
+}
+
+// L(X, c, d, slot): GET CANDIDATES/<c>/files/<d>/<slot>/link (each part as it is in the path: the
+// test encodes it). `method`: another method (for example head).
+export function L(
+  m: StaffApiApp,
+  cookie: string | undefined,
+  candidate: string,
+  driveCode: string,
+  slot: string,
+  options: { method?: 'get' | 'head'; headers?: Record<string, string> } = {},
+): Promise<request.Response> {
+  return call(m, options.method ?? 'get', linkPath(candidate, driveCode, slot), {
+    ...(cookie === undefined ? {} : { cookie }),
+    ...(options.headers === undefined ? {} : { headers: options.headers }),
+  });
+}
+
+// The path of L.
+export function linkPath(candidate: string, driveCode: string, slot: string): string {
+  return `${CANDIDATES}/${candidate}/files/${driveCode}/${slot}/link`;
 }
 
 // The summary rows of HW (with the deleted row of kpsi26).
@@ -618,9 +661,9 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
           runtime: () => made.get<StaffRuntime>(STAFF_RUNTIME, { strict: false }),
         };
       },
-      async signedIn(name) {
+      async signedIn(name, on) {
         const seeded = await self.staff(name);
-        const m = await self.admin();
+        const m = on ?? (await self.admin());
         const cookie = await loginStaff(m, seeded, stepOf(base.now().getTime()));
         return { m, seeded, cookie };
       },
@@ -666,4 +709,75 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
     if (world === undefined) throw new Error('the helpdesk world runs only in a test');
     return world;
   };
+}
+
+// The answers of the flow of TC-R1-25-34 for 1 caller: [label, response].
+export type FlowAnswers = [string, request.Response][];
+
+// The 5 searches of the flow (1 of each kind).
+export const FLOW_SEARCHES = [
+  { kind: 'application_no', value: 'KS26000001' },
+  { kind: 'registration_no', value: 'WBPRB26R0000001' },
+  { kind: 'mobile', value: '9876543210' },
+  { kind: 'email', value: 'ananya.mondal@example.com' },
+  { kind: 'name_dob', value: 'RAHIM SHEIKH', dateOfBirth: '1998-05-02' },
+] as const;
+
+// The files of H1 and H2 that each caller of the flow can open (a checked file in a drive of its
+// scope): [candidate, drive, slot].
+export const FLOW_FILES: Record<'SA1' | 'PU1' | 'PU6', [HName, string, string][]> = {
+  SA1: [
+    ['H1', 'kpsi26', 'photo'],
+    ['H1', 'kpsi26', 'signature'],
+    ['H1', 'kpsi26', 'document.madhyamik_admit'],
+    ['H2', 'wbpc26', 'photo'],
+  ],
+  PU1: [
+    ['H1', 'kpsi26', 'photo'],
+    ['H1', 'kpsi26', 'signature'],
+    ['H1', 'kpsi26', 'document.madhyamik_admit'],
+  ],
+  PU6: [['H2', 'wbpc26', 'photo']],
+};
+
+// The flow of TC-R1-25-34 for 1 caller: 1 search of each kind, G of H1 to H6, and L of the files
+// (FLOW_FILES of the caller; PA1 sends the files of SA1).
+export async function flowOf(
+  m: StaffApiApp,
+  cookie: string,
+  ids: HIds,
+  files: [HName, string, string][],
+): Promise<FlowAnswers> {
+  const answers: FlowAnswers = [];
+  for (const body of FLOW_SEARCHES) answers.push([`S ${body.kind}`, await S(m, cookie, body)]);
+  for (const name of Object.keys(HW) as HName[]) {
+    answers.push([`G ${name}`, await G(m, cookie, ids[name])]);
+  }
+  for (const [name, driveCode, slot] of files) {
+    answers.push([
+      `L ${name} ${driveCode} ${slot}`,
+      await L(m, cookie, ids[name], driveCode, slot),
+    ]);
+  }
+  return answers;
+}
+
+// All rows of each table of the database except audit_event, as sorted JSON texts (a dump for
+// "no data change"), read as the superuser.
+export async function dumpOf(
+  w: HelpdeskWorld,
+  database: string,
+): Promise<Record<string, string[]>> {
+  return withAdmin(w.pg, database, async (c) => {
+    const tables = await c.query<{ name: string }>(
+      "select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> 'audit_event' order by table_name",
+    );
+    const dump: Record<string, string[]> = {};
+    for (const { name } of tables.rows) {
+      // A test read of a table name of the catalogue (no input of a request).
+      const rows = await c.query(`select * from public."${name.replaceAll('"', '""')}"`);
+      dump[name] = rows.rows.map((row) => JSON.stringify(row)).sort();
+    }
+    return dump;
+  });
 }
