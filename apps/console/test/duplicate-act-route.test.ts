@@ -258,4 +258,15 @@ describe('POST /duplicates/:id/act', () => {
       }
     }
   });
+
+  it('TC-R1-26-48 (route) a gateway answer 502, 503 or 504 (the admin group does not answer) gives 503', async () => {
+    for (const status of [502, 503, 504]) {
+      actMock.mockResolvedValueOnce({ status, body: null });
+      const answer = await post(form('confirm', { reason: R1 }));
+      expect(answer.status, String(status)).toBe(503);
+      const body = await answer.text();
+      expect(body).toContain('The action cannot be done now. Try again later.');
+      expect(body).toContain(`Request ID: ${REQUEST_ID}`);
+    }
+  });
 });
