@@ -1,0 +1,215 @@
+// The documents sweep (R1-17 Task 8) on a real PostgreSQL, with recording `add` functions. The
+// jobs run with the fake renderer and a fake notifier.
+import type { EnqueueInput, Notifier } from '@prb/notify';
+import { MIGRATOR, addUnreadyDrives, driveDb, withLogin } from '@prb/test-world';
+import { describe, expect, it } from 'vitest';
+import { runConfirmation } from '../src/jobs/confirmation-job.js';
+import { runApplicationPdf } from '../src/jobs/pdf-job.js';
+import type { DocumentJobData } from '../src/jobs/queue.js';
+import { runDocumentsSweep } from '../src/jobs/sweep-job.js';
+import { createFakeRenderer } from '../src/test-support/fake-renderer.js';
+import { A11 } from '../src/test-support/seed.js';
+import { DATABASE, DRIVE, useDocumentsWorld, type DocumentsWorld } from './support/world.js';
+
+const world = useDocumentsWorld();
+
+interface Recorder {
+  pdf: DocumentJobData[];
+  confirmation: DocumentJobData[];
+  add: {
+    pdf: (data: DocumentJobData) => Promise<boolean>;
+    confirmation: (data: DocumentJobData) => Promise<boolean>;
+  };
+}
+
+/** `add` functions that record each call and return true (or throw for the IDs of `fail`). */
+function recorder(fail: readonly string[] = []): Recorder {
+  const record: Recorder = {
+    pdf: [],
+    confirmation: [],
+    add: {
+      pdf(data) {
+        record.pdf.push(data);
+        if (fail.includes(data.applicationId)) return Promise.reject(new Error('queue down'));
+        return Promise.resolve(true);
+      },
+      confirmation(data) {
+        record.confirmation.push(data);
+        if (fail.includes(data.applicationId)) return Promise.reject(new Error('queue down'));
+        return Promise.resolve(true);
+      },
+    },
+  };
+  return record;
+}
+
+function sweepDeps(w: DocumentsWorld, confirmations = true) {
+  return { centralDatabaseUrl: w.audit.appUrl, logger: w.logger, confirmations };
+}
+
+function lines(w: DocumentsWorld, event: string) {
+  return w.logs.filter((entry) => entry.fields.event === event);
+}
+
+function fakeNotifier(): Notifier & { inputs: EnqueueInput[] } {
+  const inputs: EnqueueInput[] = [];
+  return {
+    inputs,
+    enqueue(input) {
+      inputs.push(input);
+      return Promise.resolve({ jobId: input.jobId ?? '' });
+    },
+  };
+}
+
+describe('runDocumentsSweep', () => {
+  it('TC-R1-17-30 the sweep adds each missing job 1 time', async () => {
+    const w = world();
+    const a1 = await w.seed({ paymentState: 'not_required' });
+    const a11 = await w.seed({ candidate: A11, paymentState: 'not_required' });
+    const ids = [a1.applicationId, a11.applicationId];
+    const first = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), first.add)).resolves.toEqual({
+      pdfQueued: 2,
+      confirmationQueued: 2,
+    });
+    const expected = ids.map((applicationId) => ({ driveCode: DRIVE, applicationId }));
+    expect(first.pdf).toEqual(expected);
+    expect(first.confirmation).toEqual(expected);
+    expect(lines(w, 'documents_sweep_run').map((entry) => entry.fields)).toEqual([
+      { event: 'documents_sweep_run', pdfQueued: 2, confirmationQueued: 2 },
+    ]);
+
+    const pdfDeps = {
+      centralDatabaseUrl: w.audit.appUrl,
+      store: w.store,
+      renderer: createFakeRenderer(),
+      logger: w.logger,
+    };
+    const confirmationDeps = {
+      centralDatabaseUrl: w.audit.appUrl,
+      notifier: fakeNotifier(),
+      logger: w.logger,
+    };
+    for (const data of expected) {
+      const run = { jobId: `job-${data.applicationId}`, lastAttempt: false };
+      await expect(runApplicationPdf(pdfDeps, data, run)).resolves.toEqual({ status: 'made' });
+      await expect(runConfirmation(confirmationDeps, data, run)).resolves.toEqual({
+        status: 'queued',
+      });
+    }
+
+    const second = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), second.add)).resolves.toEqual({
+      pdfQueued: 0,
+      confirmationQueued: 0,
+    });
+    expect(second.pdf).toEqual([]);
+    expect(second.confirmation).toEqual([]);
+  });
+
+  it('TC-R1-17-14 the sweep adds no job for a draft', async () => {
+    const w = world();
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into application (application_no, name, candidate_id, state, payment_state) values ('WC24009999', 'DRAFT ROW', 'draft-candidate', 'draft', 'not_required')",
+      ),
+    );
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into application_draft (candidate_id, config_version, rules_version) values ('draft-candidate', 1, 'drive_a.v1')",
+      ),
+    );
+    const record = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
+      pdfQueued: 0,
+      confirmationQueued: 0,
+    });
+    expect(record.pdf).toEqual([]);
+    expect(record.confirmation).toEqual([]);
+  });
+
+  it('TC-R1-17-40 the sweep adds no confirmation for an application that is not complete', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'pending' });
+    const record = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
+      pdfQueued: 1,
+      confirmationQueued: 0,
+    });
+    expect(record.pdf).toEqual([{ driveCode: DRIVE, applicationId }]);
+    expect(record.confirmation).toEqual([]);
+  });
+
+  it('TC-R1-17-30 without the notification settings the sweep adds no confirmation', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'not_required' });
+    const record = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w, false), record.add)).resolves.toEqual({
+      pdfQueued: 1,
+      confirmationQueued: 0,
+    });
+    expect(record.pdf).toEqual([{ driveCode: DRIVE, applicationId }]);
+    expect(record.confirmation).toEqual([]);
+  });
+
+  it('TC-R1-17-30 an add that throws does not stop the other IDs', async () => {
+    const w = world();
+    const a1 = await w.seed({ paymentState: 'not_required' });
+    const a11 = await w.seed({ candidate: A11, paymentState: 'not_required' });
+    const record = recorder([a1.applicationId]);
+    await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
+      pdfQueued: 1,
+      confirmationQueued: 1,
+    });
+    expect(record.pdf.map((data) => data.applicationId)).toEqual([
+      a1.applicationId,
+      a11.applicationId,
+    ]);
+    const failed = lines(w, 'documents_sweep_add_failed');
+    expect(failed.map((entry) => entry.fields)).toEqual([
+      {
+        event: 'documents_sweep_add_failed',
+        driveCode: DRIVE,
+        applicationId: a1.applicationId,
+        errorName: 'Error',
+      },
+      {
+        event: 'documents_sweep_add_failed',
+        driveCode: DRIVE,
+        applicationId: a1.applicationId,
+        errorName: 'Error',
+      },
+    ]);
+    expect(JSON.stringify(w.logs)).not.toContain('queue down');
+  });
+
+  // This test changes the drive registry: it is the last test of the file.
+  it('TC-R1-17-30 a drive that is not ready is not read, and a drive that fails does not stop the others', async () => {
+    const w = world();
+    await addUnreadyDrives(w.audit);
+    await withLogin(w.audit, MIGRATOR, 'prb_central', async (client) => {
+      // A ready drive whose database does not exist: its read fails.
+      await client.query(
+        "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_z9', $1, $2, $3, 'ready')",
+        [w.audit.host, w.audit.port, driveDb('drive_z9')],
+      );
+    });
+    const { applicationId } = await w.seed({ paymentState: 'not_required' });
+    const record = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
+      pdfQueued: 1,
+      confirmationQueued: 1,
+    });
+    expect(record.pdf).toEqual([{ driveCode: DRIVE, applicationId }]);
+    const failed = lines(w, 'documents_sweep_drive_failed');
+    expect(failed.map((entry) => entry.fields.driveCode)).toEqual(['drive_z9']);
+    for (const entry of failed) {
+      expect(Object.keys(entry.fields).sort()).toEqual(
+        ['driveCode', 'errorCode', 'errorName', 'event'].filter(
+          (key) => key !== 'errorCode' || 'errorCode' in entry.fields,
+        ),
+      );
+    }
+  });
+});

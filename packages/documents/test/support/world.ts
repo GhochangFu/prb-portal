@@ -3,11 +3,25 @@
 // a store of the file keys for the jobs and a store of the root keys for the setup, and a log
 // capture. Each test starts with no application, no document and no account. The helpers change
 // the rows as the superuser with the triggers off (a test setup, no audit row).
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createFileStore, loadFilesConfig, type FileStore } from '@prb/files';
+import {
+  TEMPLATES,
+  createNotifier,
+  loadNotifyConfig,
+  openNotificationQueue,
+  type Notifier,
+} from '@prb/notify';
 import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
-import { startObjectStore, type StartedObjectStore } from '@prb/testing';
+import {
+  notifyTestEnv,
+  startObjectStore,
+  startOwnRedis,
+  type OwnRedis,
+  type StartedObjectStore,
+} from '@prb/testing';
+import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import type { DocumentsLogger } from '../../src/jobs/pdf-job.js';
@@ -49,6 +63,16 @@ export interface EventRow {
   txid: string;
 }
 
+export interface MessageRow {
+  id: string;
+  application_id: string;
+  kind: string;
+  channel: string;
+  state: string;
+  job_id: string | null;
+  template_code: string;
+}
+
 export interface ChangeRow {
   table_name: string;
   operation: string;
@@ -70,6 +94,8 @@ export interface DocumentsWorld {
   logs: LogEntry[];
   seed(options?: SeedInput): Promise<{ applicationId: string; candidateId: string }>;
   documents(applicationId: string): Promise<DocumentRow[]>;
+  /** The application_message rows of the application, SMS first. */
+  messages(applicationId: string): Promise<MessageRow[]>;
   events(prefix: string): Promise<EventRow[]>;
   changes(table: string): Promise<ChangeRow[]>;
   objectAt(key: string): Promise<Uint8Array | undefined>;
@@ -206,6 +232,13 @@ export function useDocumentsWorld(): () => DocumentsWorld {
             [applicationId],
           ),
         ),
+      messages: (applicationId) =>
+        sql<MessageRow>(DATABASE, (client) =>
+          client.query(
+            "select id::text as id, application_id::text as application_id, kind, channel, state, job_id::text as job_id, template_code from application_message where application_id = $1::bigint order by case channel when 'sms' then 0 else 1 end",
+            [applicationId],
+          ),
+        ),
       events: (prefix) =>
         sql<EventRow>(DATABASE, (client) =>
           client.query(
@@ -328,6 +361,62 @@ export function useDocumentsWorld(): () => DocumentsWorld {
 
   return () => {
     if (world === undefined) throw new Error('no world');
+    return world;
+  };
+}
+
+/** The real notifier on a BullMQ queue `notification` of an own Redis (TC-R1-17-43, -44). */
+export interface NotificationQueueWorld {
+  notifier: Notifier;
+  /** The IDs of the jobs of the queue `notification`. */
+  jobIds(): Promise<string[]>;
+}
+
+// Registers the hooks of an own Redis for the test file. Each test gets a new queue prefix.
+export function useNotificationQueue(): () => NotificationQueueWorld {
+  let own: OwnRedis | undefined;
+  let world: NotificationQueueWorld | undefined;
+  const closers: (() => Promise<unknown>)[] = [];
+
+  beforeAll(async () => {
+    own = await startOwnRedis();
+  });
+
+  afterAll(async () => {
+    await own?.stop();
+  });
+
+  beforeEach(() => {
+    if (own === undefined) throw new Error('no Redis');
+    const connection = new Redis(own.url, { maxRetriesPerRequest: null });
+    const queue = openNotificationQueue({ connection, prefix: `test-${randomUUID()}` });
+    closers.push(
+      () => queue.close(),
+      () => connection.quit(),
+    );
+    const config = loadNotifyConfig({ NODE_ENV: 'test', ...notifyTestEnv() });
+    world = {
+      notifier: createNotifier({
+        queue,
+        jobKey: config.notifyJobKey,
+        attempts: config.attempts,
+        backoffMs: config.backoffMs,
+        templates: TEMPLATES,
+      }),
+      async jobIds() {
+        const jobs = await queue.getJobs();
+        return jobs.map((job) => job.id ?? '').sort();
+      },
+    };
+  });
+
+  afterEach(async () => {
+    for (const close of closers.splice(0)) await close();
+    world = undefined;
+  });
+
+  return () => {
+    if (world === undefined) throw new Error('no notification queue');
     return world;
   };
 }

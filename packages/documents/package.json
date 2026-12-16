@@ -30,12 +30,14 @@
     "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
+    "@prb/accounts": "workspace:*",
     "@prb/application": "workspace:*",
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/drive-config": "workspace:*",
     "@prb/drives": "workspace:*",
     "@prb/files": "workspace:*",
+    "@prb/notify": "workspace:*",
     "@prb/ui": "workspace:*",
     "kysely": "^0.29.9",
     "playwright-core": "1.65.1",
@@ -46,6 +48,7 @@
     "@prb/test-world": "workspace:*",
     "@prb/testing": "workspace:*",
     "@types/pg": "^8.23.1",
+    "ioredis": "^6.1.0",
     "pg": "^8.23.1"
   }
 }

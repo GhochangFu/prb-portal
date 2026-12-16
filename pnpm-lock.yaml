@@ -698,6 +698,9 @@ importers:
 
   packages/documents:
     dependencies:
+      '@prb/accounts':
+        specifier: workspace:*
+        version: link:../accounts
       '@prb/application':
         specifier: workspace:*
         version: link:../application
@@ -716,6 +719,9 @@ importers:
       '@prb/files':
         specifier: workspace:*
         version: link:../files
+      '@prb/notify':
+        specifier: workspace:*
+        version: link:../notify
       '@prb/ui':
         specifier: workspace:*
         version: link:../ui
@@ -741,6 +747,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      ioredis:
+        specifier: ^6.1.0
+        version: 6.1.0
       pg:
         specifier: ^8.23.1
         version: 8.23.1
