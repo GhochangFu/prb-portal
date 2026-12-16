@@ -27,10 +27,13 @@ export { GENDER_KEYS, VERTICAL_CATEGORIES, seatMatrixTotals } from './seat-matri
 export { LEGACY_UPLOADS, documentUploadRule } from './uploads.js';
 export {
   DECLARATION_ITEM_ID,
+  PREVIEW_PROFILE,
+  PREVIEW_PROFILE_IDS,
   PREVIEW_PSEUDO_IDS,
   PREVIEW_UPLOAD_IDS,
   checkPreview,
 } from './preview.js';
+export type { PreviewProfileKey } from './preview.js';
 export { compareDriveConfigs } from './compare.js';
 export type { CompareResult, ConfigChange } from './compare.js';
 export { describeConfigChanges } from './compare-view.js';
