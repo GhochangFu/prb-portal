@@ -89,7 +89,7 @@ function statementsOf(log: string): string[] {
     .map((record) => record.text);
 }
 
-// The 11 routes of the configuration publish, in G3 with kp_si_2023 version 2 prepared by SA3.
+// The routes of the configuration publish (11 of R1-29, route 12 of R1-55), in G3 with kp_si_2023 version 2 prepared by SA3.
 interface RouteCase {
   n: number;
   method: 'get' | 'post';
@@ -129,6 +129,7 @@ const ROUTES: RouteCase[] = [
     path: actOf(CODE, 2, 'recheck/refuse'),
     body: () => Promise.resolve({ reason: 'The fee row does not match the order' }),
   },
+  { n: 12, method: 'get', path: `${versionOf(CODE, 2)}/recheck/export?list=fee_changes` },
 ];
 
 describe('permissions', () => {
