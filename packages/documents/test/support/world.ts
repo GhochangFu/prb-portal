@@ -8,10 +8,15 @@ import { ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createFileStore, loadFilesConfig, type FileStore } from '@prb/files';
 import {
   TEMPLATES,
+  createFakeSmsAdapter,
+  createMemoryEmailAdapter,
   createNotifier,
   loadNotifyConfig,
   openNotificationQueue,
+  startNotificationWorker,
+  type EmailMessage,
   type Notifier,
+  type SmsMessage,
 } from '@prb/notify';
 import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
 import {
@@ -370,6 +375,14 @@ export interface NotificationQueueWorld {
   notifier: Notifier;
   /** The IDs of the jobs of the queue `notification`. */
   jobIds(): Promise<string[]>;
+  /**
+   * Starts `workers` notification workers with 1 fake SMS and 1 memory e-mail adapter, waits until
+   * each job of the queue is completed or failed, and stops the workers.
+   */
+  sendAll(
+    centralDatabaseUrl: string,
+    workers: number,
+  ): Promise<{ sms: SmsMessage[]; email: EmailMessage[]; failed: number; completed: number }>;
 }
 
 // Registers the hooks of an own Redis for the test file. Each test gets a new queue prefix.
@@ -406,6 +419,51 @@ export function useNotificationQueue(): () => NotificationQueueWorld {
       async jobIds() {
         const jobs = await queue.getJobs();
         return jobs.map((job) => job.id ?? '').sort();
+      },
+      async sendAll(centralDatabaseUrl, workers) {
+        if (own === undefined) throw new Error('no Redis');
+        const sms = createFakeSmsAdapter();
+        const email = createMemoryEmailAdapter();
+        const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
+        const running: { close(): Promise<void> }[] = [];
+        const connections: Redis[] = [];
+        try {
+          for (let index = 0; index < workers; index += 1) {
+            const workerConnection = new Redis(own.url, { maxRetriesPerRequest: null });
+            connections.push(workerConnection);
+            running.push(
+              await startNotificationWorker({
+                connection: workerConnection,
+                prefix: queue.opts.prefix ?? 'bull',
+                centralDatabaseUrl,
+                config,
+                logger: silent,
+                sms,
+                email,
+                templates: TEMPLATES,
+              }),
+            );
+          }
+          await expect
+            .poll(
+              async () => {
+                const counts = await queue.getJobCounts('wait', 'active', 'delayed', 'prioritized');
+                return Object.values(counts).reduce((sum, count) => sum + count, 0);
+              },
+              { timeout: 30_000, interval: 100 },
+            )
+            .toBe(0);
+        } finally {
+          for (const worker of running) await worker.close();
+          for (const workerConnection of connections) await workerConnection.quit();
+        }
+        const counts = await queue.getJobCounts('completed', 'failed');
+        return {
+          sms: [...sms.sent],
+          email: [...email.sent],
+          failed: counts.failed ?? 0,
+          completed: counts.completed ?? 0,
+        };
       },
     };
   });

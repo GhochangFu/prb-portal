@@ -274,6 +274,22 @@ describe('runConfirmation', () => {
     expect(await w.events('application.confirmation_queued')).toHaveLength(20);
     expect(JSON.stringify(w.logs)).not.toContain('23505');
     expect(w.logs.filter((entry) => entry.level !== 'info')).toEqual([]);
+    // 2 notification workers send the 40 jobs: exactly 1 SMS and 1 e-mail for each application,
+    // and no job in the failed set (gate finding F9).
+    const sent = await q.sendAll(w.audit.appUrl, 2);
+    expect(sent.failed).toBe(0);
+    expect(sent.completed).toBe(40);
+    const mobiles = sent.sms.map((message) => message.to).sort();
+    const emails = sent.email.map((message) => message.to).sort();
+    expect(mobiles).toEqual(
+      Array.from({ length: 20 }, (_, round) => `+91987664${String(round).padStart(4, '0')}`).sort(),
+    );
+    expect(emails).toEqual(
+      Array.from(
+        { length: 20 },
+        (_, round) => `q${String(round).padStart(2, '0')}@example.test`,
+      ).sort(),
+    );
   });
 
   it('TC-R1-17-44 a stop between 2 steps does not send 2 times', async () => {
