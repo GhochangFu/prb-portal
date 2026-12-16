@@ -2,28 +2,35 @@
 // session; the service keeps only the drives that helpdesk.search allows. The search text is only
 // in the POST body (never in a URL, a log line or the audit log): the body is the raw text of
 // helpdeskSearchBody, with no DTO class and no @Body() (planner decision P4). A query parameter
-// gives 400. The detail carries only the candidate ID in the path (planner decision P5).
+// gives 400. The detail carries only the candidate ID in the path (planner decision P5). The file
+// link needs the permission helpdesk.search for the drive of the path (StaffGuard checks it before
+// the service); its path parts are checked before any read (planner decisions P5, P6). HEAD on the
+// link route gives 405: Express also routes HEAD to a GET handler, and a HEAD must not make a
+// link or write an audit event.
 import {
   BadRequestException,
   Controller,
   Get,
   HttpCode,
   Inject,
+  MethodNotAllowedException,
   Param,
   PayloadTooLargeException,
   Post,
   Req,
   type RawBodyRequest,
 } from '@nestjs/common';
-import { requestIdOf } from '@prb/http';
+import { CodedHttpException, requestIdOf } from '@prb/http';
+import { DRIVE_CODE_PATTERN } from '@prb/summary';
 import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
-import { StaffSession } from '../staff/access.decorators.js';
+import { RequirePermission, StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
-import { CANDIDATE_ID_PATTERN } from './files-read.js';
+import { CANDIDATE_ID_PATTERN, slotOfPath } from './files-read.js';
 import {
   HelpdeskService,
   type CandidateDetail,
+  type FileLink,
   type HelpdeskCall,
   type SearchAnswer,
 } from './helpdesk.service.js';
@@ -72,5 +79,27 @@ export class HelpdeskController {
     noQuery(req);
     if (!CANDIDATE_ID_PATTERN.test(candidateId)) throw new BadRequestException();
     return this.helpdesk.candidate(callOf(req), candidateId.toLowerCase());
+  }
+
+  @RequirePermission('helpdesk.search', { kind: 'drive', drive: 'driveCode' })
+  @Get('candidates/:candidateId/files/:driveCode/:slot/link')
+  fileLink(
+    @Param('candidateId') candidateId: string,
+    @Param('driveCode') driveCode: string,
+    @Param('slot') slot: string,
+    @Req() req: Request,
+  ): Promise<FileLink> {
+    if (req.method === 'HEAD') throw new MethodNotAllowedException();
+    noQuery(req);
+    if (!CANDIDATE_ID_PATTERN.test(candidateId)) throw new BadRequestException();
+    if (!DRIVE_CODE_PATTERN.test(driveCode)) throw new BadRequestException();
+    const parsed = slotOfPath(slot);
+    if (parsed === null) throw new BadRequestException();
+    if (parsed === 'unknown') throw new CodedHttpException(404, 'slot_not_found');
+    return this.helpdesk.fileLink(callOf(req), {
+      candidateId: candidateId.toLowerCase(),
+      driveCode,
+      slot,
+    });
   }
 }

@@ -1,5 +1,6 @@
-// The helpdesk of the admin group (R1-25, design §11.2 item 4, §10, §14): the search for a
-// candidate and the detail of 1 candidate. The read functions of @prb/accounts and @prb/summary read the tables (no SQL here).
+// The helpdesk of the admin group (R1-25, design §11.2 item 4, §10, §14, §12.1): the search for a
+// candidate, the detail of 1 candidate and the staff read link of 1 file. The read functions of
+// @prb/accounts and @prb/summary read the tables (no SQL here).
 // Each read is 1 withAudit with no data change (design §14 point 1): 1 audit event and 0 change
 // rows. A refused read writes no event. A database error gives 1 log line and 500 with no detail.
 // No log line has a search text or a value of a candidate. The files of the detail come from the
@@ -17,7 +18,9 @@ import {
   type AccountContact,
 } from '@prb/accounts';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import { ConfigError } from '@prb/config';
 import { FIELD_THRESHOLD, nameLevel } from '@prb/duplicates';
+import { FileStorageError, type FileStore } from '@prb/files';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import type { ProfileView } from '@prb/profile';
 import type { StaffAccount, StaffGrant } from '@prb/staff';
@@ -30,10 +33,16 @@ import {
 } from '@prb/summary';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
-import { DriveConnectionsHolder } from '../application/drive-connections.provider.js';
+import {
+  DriveConnectionsHolder,
+  DriveNotFoundError,
+  DriveNotReadyError,
+  DriveUnavailableError,
+} from '../application/drive-connections.provider.js';
 import { readCurrentDrive } from '../application/drive-reader.js';
+import { FileStoreHolder } from '../application/file-store.provider.js';
 import { readCheckedFiles, type FileRow } from '../application/file.store.js';
-import { DRIVE_CONNECTIONS } from '../application/tokens.js';
+import { DRIVE_CONNECTIONS, FILE_STORE } from '../application/tokens.js';
 import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
@@ -41,6 +50,7 @@ import { searchAuditValue } from './audit-value.js';
 import {
   HELPDESK_DRIVE_TIMEOUT_MS,
   fileItemsOf,
+  isDocument,
   type FileItem,
   type FileLabel,
 } from './files-read.js';
@@ -55,6 +65,9 @@ const OBJECT_TYPE = 'candidate';
 // readApplicationsOfCandidates). The accounts go in batches of this size, in the order of the
 // registration number, until the answer has more than HELPDESK_MAX_RESULTS items.
 export const HELPDESK_APPLICATION_BATCH = 100;
+
+// The Retry-After of a 503 of the link (a drive or the store does not answer).
+const RETRY_SECONDS = 30;
 
 export interface HelpdeskCall {
   actor: StaffAccount;
@@ -95,6 +108,22 @@ export interface CandidateDetail {
   registeredAt: string; // ISO 8601
   profile: ProfileView; // the view of @prb/profile, with no change
   applications: ApplicationItem[];
+}
+
+// The staff read link of 1 file (planner decision P9): the url is signed for the GET of the object
+// and expires after READ_LINK_TTL_SECONDS (60).
+export interface FileLink {
+  slot: string;
+  url: string;
+  expiresAt: string; // ISO 8601
+}
+
+// The file of a link request (the path parameters, checked by the controller; candidateId in lower
+// case).
+export interface FileTarget {
+  candidateId: string;
+  driveCode: string;
+  slot: string;
 }
 
 // The central part of a detail: what the audited transaction read.
@@ -165,6 +194,7 @@ export class HelpdeskService {
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(HelpdeskProfileReader) private readonly profiles: HelpdeskProfileReader,
     @Inject(DRIVE_CONNECTIONS) private readonly drives: DriveConnectionsHolder,
+    @Inject(FILE_STORE) private readonly files: FileStoreHolder,
   ) {}
 
   // The candidates of the input in the drive scope of the caller: at most HELPDESK_MAX_RESULTS
@@ -266,6 +296,116 @@ export class HelpdeskService {
         };
       }),
     };
+  }
+
+  // The signed link of the checked file of the slot of the candidate in 1 drive (design §12.1,
+  // planner decisions P7, P9). StaffGuard checks the permission of the route for the drive of the
+  // path. The central reads (the drive is a ready drive of the scope, else 404 drive_not_found; the
+  // account exists, else 404 file_not_found) and the read of the drive database (time limit
+  // HELPDESK_DRIVE_TIMEOUT_MS; no answer: 503 drive_unavailable) come first, with no open
+  // transaction (as the detail: no central connection waits for a drive). No checked file of the
+  // slot: 404 file_not_found. Then 1 withAudit: the store (a bad setting or a store error: 503
+  // storage_unavailable) signs the link, and the event helpdesk.file_link_issued has the drive,
+  // the slot and the file ID (never the key or the link). The link goes out only after the
+  // commit. A refused or failed request writes no event. A document is a download; each link has
+  // the content type of its row.
+  async fileLink(call: HelpdeskCall, target: FileTarget): Promise<FileLink> {
+    const { candidateId, driveCode, slot } = target;
+    const file = await this.guarded(call, async () => {
+      const db = this.runtime.db;
+      const scope = helpdeskScope(await readDashboardDrives(db), call.actor.role, call.grants);
+      if (scope.drives.length === 0) throw new ForbiddenException();
+      if (!scope.drives.includes(driveCode)) {
+        throw new CodedHttpException(404, 'drive_not_found');
+      }
+      const [account] = await findAccountContacts(db, { by: 'id', id: candidateId });
+      if (account === undefined) throw new CodedHttpException(404, 'file_not_found');
+      const rows = await this.linkFilesOf(driveCode, account.id, call.requestId);
+      const found = rows.find((row) => row.slot === slot);
+      if (found === undefined) throw new CodedHttpException(404, 'file_not_found');
+      return found;
+    });
+    const context = call.auditOf({
+      action: 'helpdesk.file_link_issued',
+      objectType: OBJECT_TYPE,
+      objectId: candidateId,
+    });
+    const issued = await this.guarded(call, () =>
+      withAudit(
+        this.runtime.db,
+        context,
+        async () => {
+          const store = this.storeOf(call.requestId);
+          const signed = await store
+            .presignGet(
+              file.objectKey,
+              isDocument(file.slot)
+                ? { attachment: true, contentType: file.contentType }
+                : { contentType: file.contentType },
+            )
+            .catch((error: unknown) => {
+              throw this.storageUnavailable(error, call.requestId);
+            });
+          return {
+            fileId: file.id,
+            link: { slot: file.slot, url: signed.url, expiresAt: signed.expiresAt.toISOString() },
+          };
+        },
+        { newValue: (result) => ({ driveCode, slot: file.slot, fileId: result.fileId }) },
+      ),
+    );
+    return issued.link;
+  }
+
+  // The store of the settings, or 503 storage_unavailable (a bad setting).
+  private storeOf(requestId: string | null): FileStore {
+    try {
+      return this.files.get().store;
+    } catch (error) {
+      throw this.storageUnavailable(error, requestId);
+    }
+  }
+
+  // A bad setting (ConfigError) or a store error (FileStorageError): 1 warn line with the error
+  // name and the request ID (never a setting value, a key or a link), then 503
+  // storage_unavailable. Each other error goes on as it is.
+  private storageUnavailable(error: unknown, requestId: string | null): unknown {
+    if (!(error instanceof ConfigError) && !(error instanceof FileStorageError)) return error;
+    this.logger.warn(
+      { event: 'helpdesk_storage_unavailable', errorName: error.name, requestId },
+      'helpdesk storage unavailable',
+    );
+    return new CodedHttpException(503, 'storage_unavailable', { retryAfterSeconds: RETRY_SECONDS });
+  }
+
+  // The checked files of the candidate in the drive of a link (time limit
+  // HELPDESK_DRIVE_TIMEOUT_MS). A drive that does not answer (planner decision P7): 1 warn line
+  // and 503 drive_unavailable. Each other error goes on as it is (500).
+  private async linkFilesOf(
+    driveCode: string,
+    candidateId: string,
+    requestId: string | null,
+  ): Promise<FileRow[]> {
+    try {
+      return await withTimeout(
+        this.drives.get(driveCode).then((db) => readCheckedFiles(db, candidateId)),
+        HELPDESK_DRIVE_TIMEOUT_MS,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof DriveUnavailableError) &&
+        !(error instanceof DriveNotReadyError) &&
+        !(error instanceof DriveNotFoundError) &&
+        !(error instanceof DriveTimeoutError)
+      ) {
+        throw error;
+      }
+      this.logger.warn(
+        { event: 'helpdesk_drive_unavailable', driveCode, requestId, errorName: error.name },
+        'helpdesk drive unavailable',
+      );
+      throw new CodedHttpException(503, 'drive_unavailable', { retryAfterSeconds: RETRY_SECONDS });
+    }
   }
 
   // The checked files of the candidate in 1 drive (time limit HELPDESK_DRIVE_TIMEOUT_MS), or null

@@ -49,6 +49,10 @@ describe('the helpdesk changes no data', () => {
     const pu6 = await w.signedIn('PU6', m);
     const pa1 = await w.signedIn('PA1', m);
     const before = await dumps(w);
+    // The dump has the rows (6 accounts, the 6 summary rows, the 5 files of kpsi26).
+    expect(before.prb_central?.candidate_account).toHaveLength(6);
+    expect(before.prb_central?.candidate_summary).toHaveLength(6);
+    expect(before[driveDb('kpsi26')]?.application_file).toHaveLength(5);
     const counts = await w.counts();
     const jobs = (await printJobs()).length;
     const centralEvents = (await w.auditEvents()).length;
@@ -120,7 +124,7 @@ describe('the helpdesk changes no data', () => {
     const counts = await w.counts();
     const res = await L(m, cookie, ids.H1, 'kpsi26', 'photo', { method: 'head' });
     expect(res.status).toBe(405);
-    expect(res.text ?? '').not.toContain('X-Amz-');
+    expect(res.body).toStrictEqual({});
     expect(res.headers['location']).toBeUndefined();
     expect(await w.counts()).toStrictEqual(counts);
     expect(await w.helpdeskEvents()).toEqual([]);

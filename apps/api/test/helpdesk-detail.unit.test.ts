@@ -10,6 +10,7 @@ import { readCandidateApplications, readDashboardDrives } from '@prb/summary';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditAction } from '../src/audit/request-audit.js';
 import type { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
+import type { FileStoreHolder } from '../src/application/file-store.provider.js';
 import { readCheckedFiles, type FileRow } from '../src/application/file.store.js';
 import {
   CANDIDATE_ID_PATTERN,
@@ -112,7 +113,9 @@ function serviceWith(
   const logger = { error: vi.fn(), warn, info: vi.fn() } as unknown as Logger;
   const profiles = { read: vi.fn(() => Promise.resolve(view)) } as unknown as HelpdeskProfileReader;
   const drives = { get: vi.fn(get) } as unknown as DriveConnectionsHolder;
-  return { service: new HelpdeskService(runtime, logger, profiles, drives), warn };
+  // The detail reads no file store (the link of Task 8 does).
+  const files = {} as unknown as FileStoreHolder;
+  return { service: new HelpdeskService(runtime, logger, profiles, drives, files), warn };
 }
 
 function callOfSA1(): HelpdeskCall {

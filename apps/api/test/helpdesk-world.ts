@@ -762,7 +762,7 @@ export async function flowOf(
   return answers;
 }
 
-// All rows of each table of the database except audit_event, as sorted JSON texts (a dump for
+// All rows of each table of the database except audit_event, as sorted XML texts (a dump for
 // "no data change"), read as the superuser.
 export async function dumpOf(
   w: HelpdeskWorld,
@@ -774,9 +774,12 @@ export async function dumpOf(
     );
     const dump: Record<string, string[]> = {};
     for (const { name } of tables.rows) {
-      // A test read of a table name of the catalogue (no input of a request).
-      const rows = await c.query(`select * from public."${name.replaceAll('"', '""')}"`);
-      dump[name] = rows.rows.map((row) => JSON.stringify(row)).sort();
+      // Each row of the table as an XML text (query_to_xml with the name as a parameter).
+      const rows = await c.query<{ row: string }>(
+        "select unnest(xpath('/table/row', query_to_xml(format('select * from public.%I', $1::text), true, false, '')))::text as row",
+        [name],
+      );
+      dump[name] = rows.rows.map((row) => row.row).sort();
     }
     return dump;
   });

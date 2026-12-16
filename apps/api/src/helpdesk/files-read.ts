@@ -73,6 +73,12 @@ export function fileItemsOf(
   }));
 }
 
+// A document slot (document.<id>): its link is a download (planner decision P9).
+export function isDocument(slot: string): boolean {
+  const parsed = parseSlot(slot);
+  return parsed !== null && typeof parsed === 'object';
+}
+
 // The slot of a path (planner decision P6 with pre-flight ruling F3, the slot rule of parseSlot
 // of @prb/application): photo, signature or a document; 'unknown' for another text of the
 // characters A-Z, a-z, 0-9, _ and . (404 slot_not_found); null for each other text (400).

@@ -184,8 +184,11 @@ describe('the helpdesk routes', () => {
       expect(['PUT', 'PATCH', 'DELETE']).not.toContain(route.method);
     }
     expect(routeProblems(routes)).toEqual([]);
-    const search = HelpdeskController.prototype.search as unknown as object;
-    expect(Reflect.getMetadata(HTTP_CODE_METADATA, search)).toBe(200);
+    const search: unknown = Object.getOwnPropertyDescriptor(
+      HelpdeskController.prototype,
+      'search',
+    )?.value;
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, search as object)).toBe(200);
     await module.close();
   });
 });

@@ -9,6 +9,8 @@ import { fileRows, objectStore, setSigningClock } from './files-world.js';
 import {
   CLOSED_DRIVE,
   L,
+  call,
+  linkPath,
   useHelpdeskWorld,
   type HFile,
   type HelpdeskWorld,
@@ -191,7 +193,11 @@ describe('the staff read link', () => {
       expect(res.text, `${driveCode} ${slot}`).not.toContain('url');
     }
     // A query parameter: 400.
-    expectError(await L(m, cookie, ids.H1, 'kpsi26', 'photo?download=1'), 400, 'bad_request');
+    expectError(
+      await call(m, 'get', `${linkPath(ids.H1, 'kpsi26', 'photo')}?download=1`, { cookie }),
+      400,
+      'bad_request',
+    );
     expect(await w.counts()).toStrictEqual(before);
     expect(await w.helpdeskEvents()).toEqual([]);
   });
