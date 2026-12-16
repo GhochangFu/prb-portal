@@ -684,7 +684,11 @@ describe('the queue of R1-26: the filter, the count and the link of an entry', (
     const seen: string[] = [];
     let after: { detectedAtText: string; id: string } | undefined;
     for (let page = 0; page < 5; page += 1) {
-      const rows = await listEntries(world.db, { status: 'open', limit: 1, after });
+      const rows = await listEntries(world.db, {
+        status: 'open',
+        limit: 1,
+        ...(after === undefined ? {} : { after }),
+      });
       if (rows.length === 0) break;
       const [row] = rows;
       if (row === undefined) break;
@@ -693,6 +697,7 @@ describe('the queue of R1-26: the filter, the count and the link of an entry', (
     }
     expect(seen).toStrictEqual(h);
     expect(after?.detectedAtText).toBe('2026-12-01T00:00:00.000001Z');
+    if (after === undefined) throw new Error('no position');
     expect(await listEntries(world.db, { status: 'open', limit: 1, after })).toStrictEqual([]);
     expect(await countEntries(world.db, { status: 'open' })).toBe(4);
   });

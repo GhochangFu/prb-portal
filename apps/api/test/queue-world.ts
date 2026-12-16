@@ -305,7 +305,7 @@ export async function revokeGrants(
       ).rows,
   );
   for (const row of rows) {
-    const res = await m.send('delete', `${STAFF}/${staffId}/permissions/${String(row.id)}`, {
+    const res = await m.send('delete', `${STAFF}/${staffId}/permissions/${row.id}`, {
       cookie: saCookie,
       body: { reason: 'Duty ended' },
     });

@@ -356,16 +356,16 @@ describe('hasApplicationIn (R1-26)', () => {
     await sw.privilegedChange(CENTRAL, 'reset', async (trx) => {
       await sql`delete from public.candidate_summary`.execute(trx);
     });
-    await sw.change(CENTRAL, 'kpsi26', (trx) =>
-      upsertSummaryValues(trx, 'kpsi26', [
+    await sw.change(CENTRAL, 'kpsi26', async (trx) => {
+      await upsertSummaryValues(trx, 'kpsi26', [
         summary(1, U[0], 'submitted'),
         summary(2, U[1], null),
         summary(3, null, null, true),
-      ]),
-    );
-    await sw.change(CENTRAL, 'wbpc26', (trx) =>
-      upsertSummaryValues(trx, 'wbpc26', [summary(4, U[2], 'draft')]),
-    );
+      ]);
+    });
+    await sw.change(CENTRAL, 'wbpc26', async (trx) => {
+      await upsertSummaryValues(trx, 'wbpc26', [summary(4, U[2], 'draft')]);
+    });
   });
 
   async function found(driveCode: string): Promise<{ id: string; found: boolean }[]> {
@@ -378,7 +378,7 @@ describe('hasApplicationIn (R1-26)', () => {
 
   async function summaryRows(): Promise<unknown[]> {
     return withAdmin(world, CENTRAL, async (client) => {
-      const rows = await client.query(
+      const rows = await client.query<Record<string, unknown>>(
         'select drive_code, application_id, candidate_id, application_state, deleted from candidate_summary order by drive_code, application_id',
       );
       return rows.rows;
