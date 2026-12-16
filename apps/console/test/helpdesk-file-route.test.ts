@@ -17,6 +17,9 @@ const REQUEST_ID = '0b6f6c55-9f2d-4c5e-8d1c-1f0f3c1d2e3f';
 const LINK =
   'http://store.test:8333/prb-files-test/files/kpsi26/abcdefghijklmnopqrstuvwxyz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=60&X-Amz-Signature=00ff';
 const PATTERN = '/admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link';
+// FILES_S3_PUBLIC_ENDPOINT: the origin of the store of the links (the setting of the API).
+const STORE = 'http://store.test:8333';
+const UNAVAILABLE = 'The file cannot be opened now. Try again later.';
 
 type Parts = { candidateId: string; driveCode: string; slot: string };
 type StdoutSpy = MockInstance<typeof process.stdout.write>;
@@ -65,6 +68,8 @@ describe('GET /helpdesk/candidates/<id>/files/<drive>/<slot>', () => {
 
   beforeEach(() => {
     vi.stubEnv('ADMIN_API_URL', ADMIN_API_URL);
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', STORE);
     stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     fetchMock = vi.fn<(url: URL | string, init?: RequestInit) => Promise<Response>>();
     vi.stubGlobal('fetch', fetchMock);
@@ -289,5 +294,206 @@ describe('GET /helpdesk/candidates/<id>/files/<drive>/<slot>', () => {
       expect(SLOT.test(slot), slot).toBe(true);
       expect(SLOT_PATH.test(slot), slot).toBe(true);
     }
+  });
+
+  // Fix round 1 (review of Task 12): the link of the admin group goes to Location only as the
+  // href of a URL of the origin of the store; anything else is the answer of an unavailable API.
+
+  // The 503 page of a refused link: no Location, no link in the page.
+  async function expectRefused(res: Response, label: string, raw: string): Promise<void> {
+    expect(res.status, label).toBe(503);
+    expect(res.headers.get('location'), label).toBeNull();
+    expect(res.headers.get('cache-control'), label).toBe('no-store');
+    expect(res.headers.get('referrer-policy'), label).toBe('no-referrer');
+    const page = await res.text();
+    expect(page, label).toContain(`<h1>${UNAVAILABLE}</h1>`);
+    expect(page, label).not.toContain('X-Amz-');
+    expect(page, label).not.toContain(new URL(raw.trim()).host);
+  }
+
+  it('TC-R1-25-62 (unit) a valid link gives 303 with Location = the href of the URL', async () => {
+    const raw =
+      'HTTP://Store.Test:8333/prb-files-test/files/kpsi26/a%20b?X-Amz-Expires=60&X-Amz-Signature=00ff';
+    answer(200, { slot: 'photo', url: raw, expiresAt: '2026-12-16T10:01:00.000Z' });
+    const res = await get(PHOTO);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(new URL(raw).href);
+    expect(res.headers.get('location')).toBe(
+      'http://store.test:8333/prb-files-test/files/kpsi26/a%20b?X-Amz-Expires=60&X-Amz-Signature=00ff',
+    );
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(logText(stdout)).toBe('');
+  });
+
+  it.each([
+    ['CR LF', `${LINK}\r\nSet-Cookie: a=b`],
+    ['LF', `${LINK}\nx`],
+    ['CR', `${LINK}\rx`],
+    ['a CR LF in the path', 'http://store.test:8333/prb-files-test/a\r\nb?X-Amz-Signature=00ff'],
+    ['a tab', 'http://store.test:8333/prb-files-test/a\tb?X-Amz-Signature=00ff'],
+    ['a NUL', 'http://store.test:8333/prb-files-test/a\u0000b?X-Amz-Signature=00ff'],
+    ['a space', 'http://store.test:8333/prb-files-test/a b?X-Amz-Signature=00ff'],
+    ['a leading space', ` ${LINK}`],
+    ['a non-ASCII letter', 'http://store.test:8333/prb-files-test/ä?X-Amz-Signature=00ff'],
+  ])(
+    'TC-R1-25-62 (unit) a link with %s gives the 503 page with no Location and a log line with no link',
+    async (label, raw) => {
+      answer(200, { slot: 'photo', url: raw, expiresAt: '2026-12-16T10:01:00.000Z' });
+      const res = await get(PHOTO);
+      await expectRefused(res, label, raw);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const lines = logLines(stdout);
+      expect(lines.map((line) => [line.event, line.path, line.status])).toEqual([
+        ['admin_api_unavailable', PATTERN, 200],
+      ]);
+      expect(logText(stdout)).not.toContain('store.test');
+      expect(logText(stdout)).not.toContain('X-Amz-');
+    },
+  );
+
+  it.each([
+    ['another host', 'https://evil.test/prb-files-test/a?X-Amz-Signature=00ff'],
+    ['another port', 'http://store.test:8334/prb-files-test/a?X-Amz-Signature=00ff'],
+    ['https for an http store', 'https://store.test:8333/prb-files-test/a?X-Amz-Signature=00ff'],
+    ['a user part', 'http://user:pw@store.test:8333/prb-files-test/a?X-Amz-Signature=00ff'],
+    ['a host that starts like the store', 'http://store.test.evil.test:8333/a?X-Amz-Signature=0'],
+    ['a relative link', '/prb-files-test/a?X-Amz-Signature=00ff'],
+    ['a protocol-relative link', '//evil.test/a?X-Amz-Signature=00ff'],
+    ['data:', 'data:text/html,<script>alert(1)</script>'],
+  ])(
+    'TC-R1-25-62 (unit) a link of a foreign origin (%s) gives the 503 page with no Location',
+    async (label, raw) => {
+      answer(200, { slot: 'photo', url: raw, expiresAt: '2026-12-16T10:01:00.000Z' });
+      const res = await get(PHOTO);
+      expect(res.status, label).toBe(503);
+      expect(res.headers.get('location'), label).toBeNull();
+      const page = await res.text();
+      expect(page, label).toContain(`<h1>${UNAVAILABLE}</h1>`);
+      expect(page, label).not.toContain('X-Amz-');
+      expect(page, label).not.toContain('evil');
+      expect(logLines(stdout).map((line) => [line.event, line.path, line.status])).toEqual([
+        ['admin_api_unavailable', PATTERN, 200],
+      ]);
+      expect(logText(stdout)).not.toContain('evil');
+      expect(logText(stdout)).not.toContain('X-Amz-');
+    },
+  );
+
+  it('TC-R1-25-62 (unit) in production an http store is refused (no call), an https store and a loopback store are used', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    // An http store that is not on the loopback: the setting is bad, no call, no event.
+    vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', STORE);
+    answer(200, { slot: 'photo', url: LINK, expiresAt: '2026-12-16T10:01:00.000Z' });
+    await expectRefused(await get(PHOTO), 'http in production', LINK);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logLines(stdout)).toEqual([
+      expect.objectContaining({
+        event: 'admin_api_unavailable',
+        path: PATTERN,
+        errorName: 'ConfigError',
+        setting: 'FILES_S3_PUBLIC_ENDPOINT',
+      }),
+    ]);
+    expect(logText(stdout)).not.toContain('store.test');
+
+    // An https store: an https link of its origin is used.
+    fetchMock.mockReset();
+    vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', 'https://files.prb.example.test');
+    const https = 'https://files.prb.example.test/prb-files/a?X-Amz-Signature=00ff';
+    answer(200, { slot: 'photo', url: https, expiresAt: '2026-12-16T10:01:00.000Z' });
+    const ok = await get(PHOTO);
+    expect(ok.status).toBe(303);
+    expect(ok.headers.get('location')).toBe(https);
+    // An http link for that https store: refused.
+    answer(200, {
+      slot: 'photo',
+      url: 'http://files.prb.example.test/prb-files/a?X-Amz-Signature=00ff',
+      expiresAt: '2026-12-16T10:01:00.000Z',
+    });
+    expect((await get(PHOTO)).status).toBe(503);
+
+    // A loopback http store (the e2e set-up runs next start, which is production).
+    for (const store of ['http://127.0.0.1:3112', 'http://localhost:3112', 'http://[::1]:3112']) {
+      vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', store);
+      const link = `${store}/prb-files-test/a?X-Amz-Signature=00ff`;
+      answer(200, { slot: 'photo', url: link, expiresAt: '2026-12-16T10:01:00.000Z' });
+      const res = await get(PHOTO);
+      expect(res.status, store).toBe(303);
+      expect(res.headers.get('location'), store).toBe(link);
+    }
+  });
+
+  it.each([
+    ['not set', undefined],
+    ['empty', ''],
+    ['ftp', 'ftp://store.test:8333'],
+    ['a path', 'http://store.test:8333/prb-files-test'],
+    ['a user part', 'http://user:pw@store.test:8333'],
+    ['not a URL', 'store.test:8333-secret'],
+  ])(
+    'TC-R1-25-62 (unit) FILES_S3_PUBLIC_ENDPOINT %s: 503 with no call and 1 log line that names only the setting',
+    async (label, value) => {
+      vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', value);
+      answer(200, { slot: 'photo', url: LINK, expiresAt: '2026-12-16T10:01:00.000Z' });
+      const res = await get(PHOTO);
+      expect(res.status, label).toBe(503);
+      expect(res.headers.get('location'), label).toBeNull();
+      expect(await res.text(), label).toContain(`<h1>${UNAVAILABLE}</h1>`);
+      expect(fetchMock).not.toHaveBeenCalled();
+      const lines = logLines(stdout);
+      expect(lines).toHaveLength(1);
+      expect(Object.keys(lines[0] ?? {}).sort()).toEqual([
+        'errorName',
+        'event',
+        'path',
+        'requestId',
+        'setting',
+        'time',
+      ]);
+      expect(lines[0]).toMatchObject({
+        event: 'admin_api_unavailable',
+        path: PATTERN,
+        errorName: 'ConfigError',
+        setting: 'FILES_S3_PUBLIC_ENDPOINT',
+        requestId: REQUEST_ID,
+      });
+      if (value) expect(logText(stdout), label).not.toContain(value);
+    },
+  );
+
+  it('TC-R1-25-62 (unit) an error while the answer is built gives the fixed 503 page and a log line with no link', async () => {
+    answer(200, { slot: 'photo', url: LINK, expiresAt: '2026-12-16T10:01:00.000Z' });
+    // A Response that throws for a redirect, with the link in its message (as the Headers of
+    // undici do for a bad header value).
+    const Real = Response;
+    class Throwing extends Real {
+      constructor(body?: BodyInit | null, init?: ResponseInit) {
+        if (init?.status === 303) throw new TypeError(`Invalid header value ${LINK}`);
+        super(body, init);
+      }
+    }
+    vi.stubGlobal('Response', Throwing);
+    const res = await get(PHOTO);
+    vi.stubGlobal('Response', Real);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('location')).toBeNull();
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    const page = await res.text();
+    expect(page).toContain(`<h1>${UNAVAILABLE}</h1>`);
+    expect(page).toContain(`Request ID: ${REQUEST_ID}`);
+    expect(page).not.toContain('X-Amz-');
+    const lines = logLines(stdout);
+    expect(lines).toEqual([
+      {
+        time: expect.any(String),
+        event: 'helpdesk_file_failed',
+        requestId: REQUEST_ID,
+        errorName: 'TypeError',
+      },
+    ]);
+    expect(logText(stdout)).not.toContain('store.test');
+    expect(logText(stdout)).not.toContain('X-Amz-');
   });
 });
