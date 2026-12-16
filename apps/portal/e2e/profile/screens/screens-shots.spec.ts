@@ -63,6 +63,7 @@ const SHOTS: readonly Shot[] = [
   shot('applications-light-desktop.png', '/applications', 'rows', 'desktop'),
   shot('applications-light-phone.png', '/applications', 'rows', 'phone'),
   shot('admit-cards-light-desktop.png', '/admit-cards', 'p1', 'desktop'),
+  shot('admit-cards-light-phone.png', '/admit-cards', 'p1', 'phone'),
   shot('start-category-light-desktop.png', '/drives/wbp_cons_2024/apply', 'p1', 'desktop'),
   shot('start-category-light-phone.png', '/drives/wbp_cons_2024/apply', 'p1', 'phone'),
 ];
