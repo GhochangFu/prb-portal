@@ -1,6 +1,6 @@
 'use client';
-// An action form of the drive configuration (R1-29) with a reason: the refusal of a version, and
-// the approval or the refusal of a re-check. A plain form POST to the act route with the hidden
+// An action form of the drive configuration (R1-29) with a reason: the refusal of a version, the
+// approval or the refusal of a re-check, and the withdraw of an approved version (R1-56). A plain form POST to the act route with the hidden
 // fields action and token, so that it works with no JavaScript (the act route then sends the
 // notice of a reason that is not valid back to the page, and this form shows it). With JavaScript
 // the form checks the reason first: the ErrorSummary takes the focus, the field has aria-invalid
@@ -13,8 +13,9 @@ import { TEXT } from '../../lib/messages';
 import { fieldText, useFormErrors } from '../sign-in/useFormErrors';
 import { SubmitOnceButton, useSubmitOnce } from './SubmitOnceButton';
 
-function messageOf(error: ReasonNotice): string {
-  return error === 'reason_required' ? TEXT.reasonRequired : TEXT.reasonTooLong;
+// The text of an error of the reason. required: the text of a missing reason of the form.
+function messageOf(error: ReasonNotice, required: string): string {
+  return error === 'reason_required' ? required : TEXT.reasonTooLong;
 }
 
 // A required reason: not empty and not too long. An optional reason: only not too long.
@@ -33,10 +34,12 @@ export function ReasonForm({
   required,
   variant,
   serverError,
+  requiredMessage = TEXT.reasonRequired,
+  hint,
 }: {
   /** The act route of the version. */
   url: string;
-  action: Extract<DriveAction, 'refuse' | 'recheck-approve' | 'recheck-refuse'>;
+  action: Extract<DriveAction, 'refuse' | 'recheck-approve' | 'recheck-refuse' | 'withdraw'>;
   token: string;
   /** The id of the reason field (the link of the ErrorSummary). */
   id: string;
@@ -46,6 +49,10 @@ export function ReasonForm({
   variant: 'primary' | 'secondary' | 'danger';
   /** The notice of the page after a reason that the act route refused (the path with no script). */
   serverError?: ReasonNotice | undefined;
+  /** The text of a missing reason (default: the text of a missing refusal reason). */
+  requiredMessage?: string;
+  /** A text under the label, linked to the field with aria-describedby. */
+  hint?: string;
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -55,19 +62,26 @@ export function ReasonForm({
   useEffect(() => {
     if (serverError === undefined || shownServerError.current) return;
     shownServerError.current = true;
-    errors.show([{ field: id, message: messageOf(serverError) }]);
-  }, [serverError, id, errors]);
+    errors.show([{ field: id, message: messageOf(serverError, requiredMessage) }]);
+  }, [serverError, id, errors, requiredMessage]);
 
   const fromServer = errors.attempt === 0 && serverError !== undefined;
-  const summary = fromServer ? [{ field: id, message: messageOf(serverError) }] : errors.summary;
-  const error = fromServer ? messageOf(serverError) : errors.errorOf(id);
+  const summary = fromServer
+    ? [{ field: id, message: messageOf(serverError, requiredMessage) }]
+    : errors.summary;
+  const error = fromServer ? messageOf(serverError, requiredMessage) : errors.errorOf(id);
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [
+    ...(hint === undefined ? [] : [hintId]),
+    ...(error === undefined ? [] : [errorId]),
+  ].join(' ');
 
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     const checked = checkReason(fieldText(new FormData(event.currentTarget), 'reason'), required);
     if (checked !== null) {
       event.preventDefault();
-      errors.show([{ field: id, message: messageOf(checked) }]);
+      errors.show([{ field: id, message: messageOf(checked, requiredMessage) }]);
       return;
     }
     once.guard(event);
@@ -92,6 +106,11 @@ export function ReasonForm({
             </>
           )}
         </label>
+        {hint === undefined ? null : (
+          <p className="rb-hint" id={hintId}>
+            {hint}
+          </p>
+        )}
         <textarea
           className="rb-input rb-textarea"
           id={id}
@@ -99,7 +118,7 @@ export function ReasonForm({
           rows={4}
           required={required}
           aria-invalid={error === undefined ? undefined : 'true'}
-          aria-describedby={error === undefined ? undefined : errorId}
+          aria-describedby={describedBy === '' ? undefined : describedBy}
         />
         {error === undefined ? null : (
           <p className="rb-error-msg" id={errorId}>

@@ -1,10 +1,12 @@
 // The 2 lists of a re-check of the applications (R1-29, design §8.4 corrigendum point 2): the
 // applications that are not eligible now and the fee differences, each with its count, a table or
-// "None", and "The first 1000 are shown." when the answer has only a part of the list.
+// "None", and "The first 1000 are shown." when the answer has only a part of the list. Under each
+// list with a count above 0: a plain link to the download of the full list as a CSV file (R1-55;
+// no next/link, so no prefetch of a file).
 import { DataTable, formatNumber } from '@prb/ui';
 import type { ReactElement } from 'react';
-import type { RecheckView } from '../../lib/admin-api.server';
-import { formatFee, formatFeeDifference } from '../../lib/drive-view';
+import type { RecheckExportList, RecheckView } from '../../lib/admin-api.server';
+import { formatFee, formatFeeDifference, recheckExportHref } from '../../lib/drive-view';
 import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from '../../lib/messages';
 
 function rulesText(rules: unknown[]): string {
@@ -17,12 +19,15 @@ function Section({
   title,
   count,
   shown,
+  download,
   children,
 }: {
   id: string;
   title: string;
   count: number;
   shown: number;
+  /** The path and the text of the link to the full list. */
+  download: { href: string; text: string };
   children: ReactElement;
 }): ReactElement {
   return (
@@ -30,6 +35,11 @@ function Section({
       <h2 id={id}>{DRIVE_TEXT.listHeadingCount(title, formatNumber(count))}</h2>
       {count === 0 ? <p>{DRIVE_TEXT.none}</p> : children}
       {count > shown ? <p>{TEXT.cutList}</p> : null}
+      {count > 0 ? (
+        <p>
+          <a href={download.href}>{download.text}</a>
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -40,6 +50,10 @@ export function recheckStateWord(state: string): string {
 }
 
 export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactElement {
+  const download = (list: RecheckExportList, text: string): { href: string; text: string } => ({
+    href: recheckExportHref(recheck.driveCode, recheck.toVersion, list),
+    text,
+  });
   return (
     <>
       <Section
@@ -47,6 +61,7 @@ export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactEleme
         title={DRIVE_TEXT.notEligibleHeading}
         count={recheck.notEligibleCount}
         shown={recheck.notEligible.length}
+        download={download('not_eligible', DRIVE_TEXT.recheckDownloadNotEligible)}
       >
         <DataTable
           caption={DRIVE_TEXT.notEligibleCaption}
@@ -69,6 +84,7 @@ export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactEleme
         title={DRIVE_TEXT.feeDifferencesHeading}
         count={recheck.feeChangedCount}
         shown={recheck.feeChanges.length}
+        download={download('fee_changes', DRIVE_TEXT.recheckDownloadFeeChanges)}
       >
         <DataTable
           caption={DRIVE_TEXT.feeDifferencesCaption}

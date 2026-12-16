@@ -27,6 +27,7 @@ const MIGRATION = '0010_duplicate_check';
 const UNLINK_MIGRATION = '0011_candidate_unlink';
 const PUBLISH_MIGRATION = '0012_drive_config_publish';
 const LINK_REASON_MIGRATION = '0019_candidate_link_reason';
+const WITHDRAW_MIGRATION = '0023_drive_config_withdraw';
 const UNLINK_COLUMNS = ['unlinked_at', 'unlinked_by', 'unlink_reason_code', 'unlink_reason'];
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
@@ -276,14 +277,16 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-50, R1-29, R1-28, R1-23, R1-26 and R1-61: the unlink file (0011), the publish file (0012),
-    // the read index file (0013), the summary draft file (0017), the link reason file (0019) and
-    // the profile legacy fields file (0024) sort after the duplicate file.
-    expect(first.lines).toContain('central: applied 7');
+    // R1-50, R1-29, R1-28, R1-23, R1-26, R1-56 and R1-61: the unlink file (0011), the publish file
+    // (0012), the read index file (0013), the summary draft file (0017), the link reason file (0019),
+    // the withdraw file of R1-56 (0023) and the profile legacy fields file (0024) sort after the
+    // duplicate file.
+    expect(first.lines).toContain('central: applied 8');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
+    expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
       expect((await historyOf(client)).map((r) => r.name)).toContain(MIGRATION);
@@ -636,10 +639,10 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-29, R1-28, R1-23, R1-26 and R1-61: the publish file (0012), the read index file (0013),
-    // the summary draft file (0017), the link reason file (0019) and the profile legacy fields
-    // file (0024) sort after the unlink file.
-    expect(first.lines).toContain('central: applied 6');
+    // R1-29, R1-28, R1-23, R1-26, R1-56 and R1-61: the publish file (0012), the read index file
+    // (0013), the summary draft file (0017), the link reason file (0019), the withdraw file of R1-56
+    // (0023) and the profile legacy fields file (0024) sort after the unlink file.
+    expect(first.lines).toContain('central: applied 7');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -882,9 +885,11 @@ describe('R1-26 the reason of the confirm on candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-61: the profile legacy fields file (0024) sorts after the link reason file.
-    expect(first.lines).toContain('central: applied 2');
+    // R1-56 and R1-61: the withdraw file (0023) and the profile legacy fields file (0024) sort after
+    // the link reason file.
+    expect(first.lines).toContain('central: applied 3');
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
+    expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
       expect((await historyOf(client)).map((r) => r.name)).toContain(LINK_REASON_MIGRATION);
