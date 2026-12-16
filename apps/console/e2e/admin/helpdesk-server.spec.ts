@@ -112,6 +112,15 @@ test('TC-R1-25-60 the search route needs the form token of the session and the O
     expect(pu1Token).not.toBe(token);
     const values = { kind: 'mobile', value: '9876543210' };
 
+    // P14: the page /helpdesk has Referrer-Policy no-referrer (the later headers() entry wins);
+    // another page keeps the global same-origin.
+    const helpdeskPage = await sa1.get('/helpdesk', { maxRedirects: 0 });
+    expect(helpdeskPage.status()).toBe(200);
+    expect(helpdeskPage.headers()['referrer-policy']).toBe('no-referrer');
+    const dashboardPage = await sa1.get('/dashboard', { maxRedirects: 0 });
+    expect(dashboardPage.status()).toBe(200);
+    expect(dashboardPage.headers()['referrer-policy']).toBe('same-origin');
+
     // (a) the form token of the page: 200 JSON with 1 item.
     const done = await searchOf(sa1, { token, ...values });
     expect(done.status()).toBe(200);

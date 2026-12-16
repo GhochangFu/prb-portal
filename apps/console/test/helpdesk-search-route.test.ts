@@ -196,4 +196,43 @@ describe('POST /helpdesk/search', () => {
     }
     expect(searchMock).toHaveBeenCalledTimes(cases.length);
   });
+
+  it('TC-R1-25-60 (unit) a body over 1024 bytes gets 413 before it is parsed, after the cookie', async () => {
+    searchMock.mockResolvedValue({ status: 200, body: { kind: 'mobile', items: [], more: false } });
+    // A valid form padded to exactly n bytes (UTF-8) with an extra member.
+    const padded = (n: number, unit = 'x'): string => {
+      const base = { token: token(), kind: 'mobile', value: MOBILE, pad: '' };
+      const empty = Buffer.byteLength(JSON.stringify(base));
+      const units = Math.floor((n - empty) / Buffer.byteLength(unit));
+      const text = JSON.stringify({ ...base, pad: unit.repeat(units) });
+      return text + ' '.repeat(n - Buffer.byteLength(text));
+    };
+    expect(Buffer.byteLength(padded(1024))).toBe(1024);
+    expect(Buffer.byteLength(padded(1025))).toBe(1025);
+
+    // 1024 bytes: the limit itself is allowed.
+    const allowed = await post(null, { raw: padded(1024) });
+    expect(allowed.status).toBe(200);
+    expect(searchMock).toHaveBeenCalledTimes(1);
+
+    // Over the limit: 413, also when the text has fewer than 1024 characters (the bytes count),
+    // and also when the body is not JSON.
+    for (const [label, raw] of [
+      ['1025 bytes', padded(1025)],
+      ['Bengali text', padded(1100, 'অ')],
+      ['not JSON', '{'.repeat(2000)],
+    ] as const) {
+      const answer = await post(null, { raw });
+      expect(answer.status, label).toBe(413);
+      expect(await json(answer), label).toEqual({ error: 'payload_too_large' });
+      expect(answer.headers.get('cache-control'), label).toBe('no-store');
+    }
+    expect('অ'.repeat(400).length).toBeLessThan(1024);
+    expect(searchMock).toHaveBeenCalledTimes(1);
+
+    // No session cookie: 401 comes first.
+    const noCookie = await post(null, { raw: padded(1025), cookie: null });
+    expect(noCookie.status).toBe(401);
+    expect(searchMock).toHaveBeenCalledTimes(1);
+  });
 });

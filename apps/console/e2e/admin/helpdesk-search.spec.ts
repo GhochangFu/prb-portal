@@ -299,12 +299,23 @@ test('TC-R1-25-78 a double activation sends 1 search', async ({ browser, world }
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === SEARCH_ROUTE) posts.push(request.method());
     });
-    // Each search waits until the test has read the button.
+    // Each search waits at the route until the test releases it. started resolves when the
+    // handler of the route runs for the search (so release() never comes before the gate).
+    let markStarted: () => void = () => undefined;
     let release: () => void = () => undefined;
-    await page.route(`**${SEARCH_ROUTE}`, async (route) => {
-      await new Promise<void>((resolve) => {
+    let started = Promise.resolve();
+    let gate = Promise.resolve();
+    const arm = (): void => {
+      started = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+      gate = new Promise<void>((resolve) => {
         release = resolve;
       });
+    };
+    await page.route(`**${SEARCH_ROUTE}`, async (route) => {
+      markStarted();
+      await gate;
       await route.continue();
     });
     const runs: ['dblclick' | 'enter', number][] = [
@@ -313,6 +324,7 @@ test('TC-R1-25-78 a double activation sends 1 search', async ({ browser, world }
     ];
     for (const [how, expected] of runs) {
       await fillSearch(page, 'Mobile number', '9876543210');
+      arm();
       if (how === 'dblclick') {
         await searchButton(page).dblclick();
       } else {
@@ -320,16 +332,18 @@ test('TC-R1-25-78 a double activation sends 1 search', async ({ browser, world }
         await page.keyboard.press('Enter');
         await page.keyboard.press('Enter');
       }
+      await started;
       await expect(searchButton(page)).toHaveAttribute('aria-disabled', 'true');
-      await expect.poll(() => posts.length).toBe(expected);
+      expect(posts).toHaveLength(expected);
       release();
       await expect(resultsHeading(page)).toBeFocused();
       await expect(searchButton(page)).not.toHaveAttribute('aria-disabled', 'true');
-      await page.waitForTimeout(2000);
       await expect(resultTable(page)).toHaveCount(1);
       expect(await resultRows(page)).toHaveLength(1);
       expect(posts).toHaveLength(expected);
-      expect(await hd.searchEvents(), how).toHaveLength(expected);
+      await expect
+        .poll(async () => (await hd.searchEvents()).length, { message: how })
+        .toBe(expected);
     }
   } finally {
     await page.context().close();

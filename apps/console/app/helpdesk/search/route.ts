@@ -1,7 +1,8 @@
 // POST /helpdesk/search (R1-25, planner decision P11): the search form of /helpdesk sends its JSON
 // body here with fetch, so the search text is never in a URL, the browser history or a log line.
-// The checks, in this order: the session cookie (401), a body that is a JSON object with the form
-// token of the session (403), the search values (validateSearch, 400). Then 1 call to the admin
+// The checks, in this order: the session cookie (401), a body of at most 1024 bytes (413, before
+// it is parsed; the limit of the admin group), a body that is a JSON object with the form token of
+// the session (403), the search values (validateSearch, 400). Then 1 call to the admin
 // group with only the checked body; the answer is JSON with Cache-Control: no-store. The console
 // decides no permission: the admin group checks the permission, the Origin of the browser and each
 // value again, and writes the audit event. The handler logs nothing of the body. Only POST is
@@ -29,6 +30,44 @@ function text(body: Record<string, unknown>, name: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+// The largest body (bytes), as HELPDESK_BODY_MAX_BYTES of the admin group.
+const BODY_MAX_BYTES = 1024;
+
+// The text of the body, or null when it has more than BODY_MAX_BYTES bytes (the read stops there).
+async function boundedText(request: NextRequest): Promise<string | null> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (declared > BODY_MAX_BYTES) return null;
+  const reader = request.body?.getReader();
+  if (reader === undefined) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > BODY_MAX_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 // The default code of each status that the browser gets as it is from the admin group.
 const PASSED: Readonly<Record<number, string>> = {
   400: 'bad_request',
@@ -44,7 +83,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (token === undefined || !TOKEN_PATTERN.test(token)) {
     return answer(401, { error: 'unauthorized' });
   }
-  const body: unknown = await request.json().catch(() => null);
+  const raw = await boundedText(request);
+  if (raw === null) return answer(413, { error: 'payload_too_large' });
+  const body = parsed(raw);
   if (!isObject(body) || !helpdeskTokenOk(token, body.token)) {
     return answer(403, { error: 'forbidden' });
   }
