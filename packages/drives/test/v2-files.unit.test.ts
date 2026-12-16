@@ -68,7 +68,7 @@ const MSP_DISCIPLINES: [string, string][] = [
 ];
 
 const HELP_GENDER =
-  'Select your gender correctly. If it is wrong, the Board can cancel your candidature at any time during the recruitment.';
+  'Select your gender correctly. If it is wrong, the Board will cancel your candidature at any time during the recruitment.';
 const HELP_CATEGORY =
   'Select the category of your caste certificate issued by the Government of West Bengal. If you do not have one, select General (UR).';
 const HELP_PAPER = 'Choose carefully. You cannot change this choice later.';
@@ -369,6 +369,9 @@ describe('TC-R1-61-71 help texts of §9.3', () => {
   it.each(ALL)('TC-R1-61-71 %s', (code) => {
     const file = v2(code);
     expect(fieldOf(file, 'gender').help?.en).toBe(HELP_GENDER);
+    // The legacy note is firm: the candidature "will be cancelled" (design §13 call 5).
+    expect(fieldOf(file, 'gender').help?.bn).toMatch(/বাতিল করবে।$/);
+    expect(fieldOf(file, 'gender').help?.bn).not.toContain('করতে পারে');
     expect(fieldOf(file, 'category').help?.en).toBe(HELP_CATEGORY);
     expect(fieldOf(file, 'category').help?.bn).toContain('পশ্চিমবঙ্গ');
     // paper_language has a help text only in S2 (the constable files have no such field).
