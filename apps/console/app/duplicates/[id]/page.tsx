@@ -251,7 +251,9 @@ export default async function DuplicatePairPage({
           ]}
         />
       </div>
-      <section aria-labelledby="accounts-heading">
+      {/* No name on this section: the table region of DataTable has the same name (the caption),
+          and 2 landmarks with 1 name break the axe rule landmark-unique. */}
+      <section>
         <h2 id="accounts-heading">{DUPLICATE_TEXT.accountsHeading}</h2>
         <PairTable rows={pairRows(pair)} />
       </section>
