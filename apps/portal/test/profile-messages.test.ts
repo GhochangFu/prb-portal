@@ -189,6 +189,45 @@ describe('the error texts of the profile forms', () => {
     }
   });
 
+  it('TC-R1-61-85 the error texts of the new fields', () => {
+    const pairs: [section: string, path: string, codes: string[]][] = [
+      ['personal', 'maritalStatus', ['required', 'value_not_allowed']],
+      ['personal', 'husbandName', [...NAME_CODES, 'not_allowed']],
+      ['personal', 'religion', ['value_not_allowed']],
+      ['personal', 'religionOther', [...TEXT_CODES, 'not_allowed']],
+      ['personal', 'community', ['value_not_allowed', 'community_category']],
+      ['address', 'confirmPermanentStateCode', ['required', 'confirm_mismatch']],
+      ['education', 'items.1.marks', ['required', 'marks_out_of_range', 'too_many_decimals']],
+      ['education', 'items.0.grade', TEXT_CODES],
+    ];
+    for (const [section, path, codes] of pairs) {
+      for (const code of codes) {
+        const key = errorKey(section, path, code);
+        const name = `${section} ${path} ${code}`;
+        const field = path.split('.').at(-1) ?? '';
+        expect(key, name).toBe(`profile.error.${field}.${code}`);
+        expect(en[key], name).toBeTruthy();
+        expect(bn[key], name).toMatch(/[\u0980-\u09FF]/u);
+      }
+    }
+    const text = (section: string, path: string, code: string): string | undefined =>
+      en[errorKey(section, path, code)];
+    expect(text('personal', 'community', 'community_category')).toBe(
+      'Rajbansi is allowed only with the category Scheduled Caste (SC). Clear the community, or select SC.',
+    );
+    expect(text('address', 'confirmPermanentStateCode', 'confirm_mismatch')).toBe(
+      'Select the same state as your state of permanent residence',
+    );
+    expect(text('education', 'items.0.marks', 'required')).toBe(
+      'Enter the percentage of marks or the grade',
+    );
+    expect(text('education', 'items.0.marks', 'marks_out_of_range')).toBe(
+      'Enter the percentage of marks from 0 to 100',
+    );
+    // A code with no key gives the general key, never the code.
+    expect(errorKey('personal', 'community', 'no_such_code')).toBe(GENERIC);
+  });
+
   it('TC-R1-12-69 (texts) the notice of a list that does not load is in en and bn', () => {
     expect(en['profile.mastersFailed']).toBe('We could not load the list. Reload the page.');
     expect(bn['profile.mastersFailed']).toBeTruthy();

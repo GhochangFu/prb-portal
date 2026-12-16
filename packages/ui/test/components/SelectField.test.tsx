@@ -132,3 +132,25 @@ describe('SelectField events', () => {
     expect(values).toEqual(['nadia', '']);
   });
 });
+
+describe('SelectField option language', () => {
+  it('R1-61 P17 an option with lang gets the attribute lang', () => {
+    const { root } = renderDom(
+      <SelectField
+        id="religion"
+        label="ধর্ম"
+        lang="bn"
+        placeholder="ধর্ম বেছে নিন"
+        options={[
+          { value: 'hinduism', label: 'Hinduism', lang: 'en' },
+          { value: 'other', label: 'Others', lang: 'en' },
+          { value: 'x', label: 'অন্য' },
+        ]}
+      />,
+    );
+    expect(one(root, 'option[value="hinduism"]').getAttribute('lang')).toBe('en');
+    expect(one(root, 'option[value="other"]').getAttribute('lang')).toBe('en');
+    expect(one(root, 'option[value="x"]').hasAttribute('lang')).toBe(false);
+    expect(one(root, 'option[value=""]').hasAttribute('lang')).toBe(false);
+  });
+});
