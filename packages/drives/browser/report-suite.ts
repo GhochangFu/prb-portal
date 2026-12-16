@@ -106,9 +106,30 @@ export function defineReportSuite(options: SuiteOptions): void {
     }
   });
 
-  it(`${tc} the 4 drives are found`, () => {
+  it(`TC-R1-61-78 the browser reports of v2 (${options.timeZone})`, () => {
+    const runs = (runAll as (files: Record<string, string>, version: number) => DriveRun[])(
+      driveFiles(),
+      2,
+    );
+    expect(runs.map((run) => run.code)).toStrictEqual([
+      'kp_cons_2024',
+      'wbp_cons_2024',
+      'wbp_si_2024',
+    ]);
+    for (const run of runs) {
+      expect(run.processType, run.code).toBe('undefined');
+      expect(run.status, run.code).toBe('passed');
+      expect(run.committed.length, run.code).toBeGreaterThan(0);
+      expect(run.actual, run.code).toBe(run.committed);
+    }
+  });
+
+  it(`${tc} the 7 configuration files are found`, () => {
     const files = driveFiles();
     expect(filesNamed(files, 'v1.json')).toHaveLength(4);
+    expect(filesNamed(files, 'v2.json')).toHaveLength(3);
+    expect(filesNamed(files, 'v2.candidates.json')).toHaveLength(3);
+    expect(filesNamed(files, 'v2.report.json')).toHaveLength(3);
     expect(filesNamed(files, 'v1.candidates.json')).toHaveLength(4);
     expect(filesNamed(files, 'v1.report.json')).toHaveLength(4);
     expect(Object.hasOwn(files, `${PREFIX}open-points.json`)).toBe(true);
