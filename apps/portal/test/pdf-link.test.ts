@@ -233,7 +233,7 @@ const COMPLETE: ApplicationListItem = {
   state: 'submitted',
   paymentState: 'not_required',
   changedAt: '2024-03-10T06:30:00.000Z',
-  nextAction: { kind: 'download', href: '/drives/wbp_cons_2024/apply?section=submitted' },
+  nextAction: { kind: 'download', href: '/candidate/v1/drives/wbp_cons_2024/application/pdf' },
 };
 
 const CARD_TEXTS = {
