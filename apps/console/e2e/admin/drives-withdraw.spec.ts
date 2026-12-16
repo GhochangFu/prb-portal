@@ -72,7 +72,9 @@ async function sessionCookie(page: Page): Promise<string> {
 }
 
 // The requests to M of the running test for the withdraw of version 2.
-async function withdrawRequests(world: World): Promise<{ method: string; status?: number }[]> {
+async function withdrawRequests(
+  world: World,
+): Promise<{ method: string; status: number | undefined }[]> {
   return (await world.mRequests())
     .filter((req) => req.path === WITHDRAW_PATH)
     .map((req) => ({ method: req.method, status: req.status }));
@@ -222,6 +224,13 @@ test.describe('with no JavaScript', () => {
     const before = await world.auditCount(WITHDRAWN);
     const page = await signedIn(browser, world, 'SA1', false);
     await page.goto(PAGE);
+    // The old page: the same version page in a second tab of the same browser, opened before the
+    // withdraw. The back button does not give it again: each console page has Cache-Control
+    // no-store, so the browser loads the page again with the state withdrawn (tried in Task 12).
+    const old = await page.context().newPage();
+    await old.goto(PAGE);
+    await old.getByRole('textbox', { name: FIELD, exact: true }).fill(BN_REASON);
+
     await page.getByRole('textbox', { name: FIELD, exact: true }).fill(BN_REASON);
     await withdrawButton(page).click();
     await page.waitForURL((url) => url.searchParams.get('notice') === 'withdrawn');
@@ -233,25 +242,20 @@ test.describe('with no JavaScript', () => {
     await expect(reason).toHaveText(BN_REASON);
     expect(await reason.textContent()).toBe(BN_REASON);
 
-    // The browser back button to the old page with the form, then its form again.
-    await expect(async () => {
-      if ((await withdrawButton(page).count()) === 0) await page.goBack();
-      await expect(withdrawButton(page)).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    const field = page.getByRole('textbox', { name: FIELD, exact: true });
-    if ((await field.inputValue()) === '') await field.fill(BN_REASON);
-    await withdrawButton(page).click();
-    await page.waitForURL((url) => url.searchParams.get('notice') === 'changed');
-    await expect(page.getByRole('status').filter({ hasText: CHANGED })).toHaveCount(1);
-    await expect(detail(page, 'State')).toHaveText('Withdrawn');
+    // The form of the old page again.
+    await withdrawButton(old).click();
+    await old.waitForURL((url) => url.searchParams.get('notice') === 'changed');
+    await expect(old.getByRole('status').filter({ hasText: CHANGED })).toHaveCount(1);
+    await expect(detail(old, 'State')).toHaveText('Withdrawn');
     expect(await world.auditCount(WITHDRAWN)).toBe(before + 1);
     expect((await world.publishRow(CODE, 2))?.withdrawal_reason).toBe(BN_REASON);
-    const shown = page.url();
+    const shown = old.url();
     await page.context().close();
 
     // axe runs in the page, so only with JavaScript (as the no-JavaScript tests of R1-29): the
-    // same page in a context with JavaScript.
-    const checked = await signedIn(browser, world, 'SA1', true);
+    // same page in a context with JavaScript, signed in as SA2 (a second sign-in of SA1 in the same
+    // time step would use the same code again, which M refuses).
+    const checked = await signedIn(browser, world, 'SA2', true);
     await checked.goto(shown);
     await expect(detail(checked, 'State')).toHaveText('Withdrawn');
     await expectNoAxeViolations(checked);

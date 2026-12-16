@@ -146,7 +146,8 @@ test('TC-R1-55-18 the download of 2500 entries in the browser', async ({
   await signInInBrowser(page, world, 'PA1');
   await page.goto(`/drives/${CODE}/versions/2/recheck`);
 
-  const fees = section(page, 'Fee differences (2500)');
+  // The count has the number format of the console (formatNumber: 2,500).
+  const fees = section(page, 'Fee differences (2,500)');
   await expect(fees).toBeVisible();
   await expect(fees.getByText(CUT, { exact: true })).toBeVisible();
   const link = fees.getByRole('link', { name: FEE_LINK, exact: true });
