@@ -63,4 +63,5 @@ export const R1_23_KEYS: readonly string[] = [
   'applications.empty.title',
   'applications.empty.body',
   'applications.empty.action',
+  'applications.started',
 ];

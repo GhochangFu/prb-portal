@@ -51,6 +51,7 @@ const EN: Readonly<Record<string, string>> = {
   'applications.empty.title': 'You have no applications yet.',
   'applications.empty.body': 'When you start an application, it shows here.',
   'applications.empty.action': 'See the advertisements',
+  'applications.started': 'Started: {date}',
 };
 
 const en = readMessages('en');

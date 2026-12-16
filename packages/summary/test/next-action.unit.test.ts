@@ -1,7 +1,7 @@
 // R1-23: the next action of an application on "My applications" (design 6.4, 6.2 zero-fee
 // paragraph). The function reads only its input: no database, no clock.
 import { describe, expect, it } from 'vitest';
-import { nextActionOf, type NextActionInput } from '../src/next-action.js';
+import { applicationKindOf, nextActionOf, type NextActionInput } from '../src/next-action.js';
 
 const DRAFT_OPEN: NextActionInput = {
   driveCode: 'wbp_si_2024',
@@ -112,5 +112,18 @@ describe('nextActionOf', () => {
       expect(second).not.toBe(first);
       expect(frozen).toStrictEqual(copy);
     }
+  });
+});
+
+describe('applicationKindOf', () => {
+  it('TC-R1-23-09 (kind) 1 rule for the state text and the next action', () => {
+    expect(applicationKindOf('draft', null)).toBe('draft');
+    expect(applicationKindOf('submitted', 'not_required')).toBe('complete');
+    expect(applicationKindOf('submitted', 'paid')).toBe('complete');
+    expect(applicationKindOf('submitted', 'pending')).toBe('feeDue');
+    expect(applicationKindOf('submitted', null)).toBe('other');
+    expect(applicationKindOf('submitted', 'PAID')).toBe('other');
+    expect(applicationKindOf('held', 'not_required')).toBe('other');
+    expect(applicationKindOf(null, null)).toBe('other');
   });
 });

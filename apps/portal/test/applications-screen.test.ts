@@ -160,6 +160,13 @@ describe('the page My applications', () => {
     expect(card.querySelector('.rb-card-foot')).toBeNull();
   });
 
+  it('TC-R1-23-25 (draft time) a draft shows its start time, not a last change', () => {
+    const view = show('en', [DRAFT]);
+    const card = onlyCard(view);
+    expect(card.textContent).toContain('Started: 10 March 2024, 2:00 pm');
+    expect(card.textContent).not.toContain('Last change');
+  });
+
   it('R1-23 L16 a draft with no application number and an open window links to its application page', () => {
     const view = show('en', [
       { ...DRAFT, nextAction: { kind: 'continue', href: '/drives/wbp_si_2024/apply' } },
