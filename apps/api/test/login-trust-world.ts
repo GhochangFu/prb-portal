@@ -2,6 +2,7 @@
 // a cookie jar for each device, the lock of an account from 20 addresses, the 3 requests of a
 // password reset, and a spy that records the Redis commands of an app (the name and the key count,
 // never a value).
+import type { Redis } from 'ioredis';
 import type request from 'supertest';
 import { expect, vi } from 'vitest';
 import { SESSION_COOKIE } from '../src/account/session/session.store.js';
@@ -164,7 +165,11 @@ function isTrustArg(arg: unknown): boolean {
 // REDISCMD: a spy on the commands of the Redis client of the candidate runtime. It records the name
 // and the key count of each command, and whether it has a trust key. It records no other value.
 export function redisCommands(app: ApiApp): RedisCommands {
-  const { redis } = runtimeOf(app);
+  return redisCommandsOf(runtimeOf(app).redis);
+}
+
+// REDISCMD on a Redis client (the candidate or the staff runtime).
+export function redisCommandsOf(redis: Redis): RedisCommands {
   const list: RedisCommand[] = [];
   const original = redis.sendCommand.bind(redis);
   const spy = vi.spyOn(redis, 'sendCommand').mockImplementation((command, stream) => {
