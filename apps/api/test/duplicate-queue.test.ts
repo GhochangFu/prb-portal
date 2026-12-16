@@ -246,6 +246,7 @@ describe('the queue of the duplicate check', () => {
       status: 'open',
       fields: { name: true, dateOfBirth: true, fatherName: true, motherName: true },
       decision: null,
+      unlink: null,
     });
     for (const account of body.accounts) {
       expect(Object.keys(account).sort()).toStrictEqual(
@@ -271,6 +272,7 @@ describe('the queue of the duplicate check', () => {
       ['ANANYA MANDAL', '2003-08-14', 'SUBRATA MANDAL', 'MITA MONDAL'],
     ]);
     expect(second.status).toBe(200);
+    expect(second.body).toMatchObject({ unlink: null });
     expect((second.body as EntryBody).decision).toStrictEqual({
       decision: 'not_duplicate',
       reason: R1,

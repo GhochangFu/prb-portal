@@ -296,11 +296,19 @@ describe('the unlink of a confirmed duplicate', () => {
     expect(read.status).toBe(200);
     const body = read.body as Row;
     expect(body.status).toBe('not_duplicate');
+    // R1-26 (lead decision Q6): the decision is the confirm that made the link, and the unlink
+    // is next to it.
     expect(body.decision).toStrictEqual({
-      decision: 'not_duplicate',
+      decision: 'duplicate',
+      reason: R1,
+      decidedAt: '2026-12-10T10:10:00.000Z',
+      decidedBy: { name: pu4.seeded.account.name },
+    });
+    expect(body.unlink).toStrictEqual({
+      reasonCode: 'different_person',
       reason: U1,
-      decidedAt: '2026-12-10T10:15:00.000Z',
-      decidedBy: { name: pa1.seeded.account.name },
+      unlinkedAt: '2026-12-10T10:15:00.000Z',
+      unlinkedBy: { name: pa1.seeded.account.name },
     });
     expect(Object.keys(body).sort()).toStrictEqual([
       'accounts',
@@ -310,6 +318,7 @@ describe('the unlink of a confirmed duplicate', () => {
       'id',
       'score',
       'status',
+      'unlink',
     ]);
     for (const staffCookie of [pu4.cookie, sa1.cookie]) {
       expectError(
