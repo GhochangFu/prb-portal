@@ -1,8 +1,9 @@
 // The routes of the own account (R1-07). GET /admin/v1/me: the own account and the own active
 // grants, from the state that StaffGuard read from PostgreSQL for this request. The answer has no
 // hash, no secret and no grant of another account. PUT /admin/v1/me/password: the password change
-// (also of the first password); the answer is 204 with the cookie of the new session token, or
-// with a cleared cookie when the rotation was refused or failed. An account that must change its
+// (also of the first password); the answer is 204 with the cookie of the new session token and the
+// cookie of the new trust of the device (R1-70), or with a cleared cookie when the rotation was
+// refused or failed. The service gets only the checked token of the trust cookie. An account that must change its
 // password can use the 2 routes. StaffGuard already checked req.ip, the Origin of the console and
 // the Content-Type.
 import { Body, Controller, Get, HttpCode, Inject, Put, Req, Res } from '@nestjs/common';
@@ -12,7 +13,10 @@ import type { Request, Response } from 'express';
 import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
 import { StaffSession } from '../access.decorators.js';
 import { staffOf } from '../request.js';
+import { appendTrustCookie, trustOf } from '../session/staff-session.controller.js';
 import { STAFF_SESSION_COOKIE } from '../session/staff-session.store.js';
+import type { StaffRuntime } from '../staff.runtime.js';
+import { STAFF_RUNTIME } from '../tokens.js';
 import { StaffPasswordDto } from './password.dto.js';
 import { StaffPasswordService } from './password.service.js';
 
@@ -34,7 +38,10 @@ export interface MeBody {
 
 @Controller('admin/v1/me')
 export class MeController {
-  constructor(@Inject(StaffPasswordService) private readonly passwords: StaffPasswordService) {}
+  constructor(
+    @Inject(StaffPasswordService) private readonly passwords: StaffPasswordService,
+    @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
+  ) {}
 
   @StaffSession({ whenPasswordMustChange: true })
   @Get()
@@ -63,10 +70,12 @@ export class MeController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
+    const { config } = this.runtime;
     const result = await this.passwords.change({
       state: staffOf(req),
       currentPassword: body.currentPassword,
       newPassword: body.newPassword,
+      ...trustOf(req, config.sessionHmacKey),
       auditOf: (action: AuditAction) => auditContextOf(req, action),
       requestId: requestIdOf(req),
       ip: clientIpOf(req),
@@ -77,5 +86,6 @@ export class MeController {
         ? cookieText(STAFF_SESSION_COOKIE, '', { maxAgeSeconds: 0 })
         : cookieText(STAFF_SESSION_COOKIE, result.token),
     );
+    if (result !== 'clear') appendTrustCookie(res, result.trustValue, config.loginTrustSeconds);
   }
 }

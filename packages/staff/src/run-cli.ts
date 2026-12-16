@@ -16,6 +16,7 @@ import {
   loadStaffLoginUnlockConfig,
 } from './config.js';
 import { createStaffLoginUnlock } from './login-limit.js';
+import { createStaffTrustRevoke } from './login-trust.js';
 import { createStaffPasswordHasher } from './password-hasher.js';
 import { maskStaffEmail, normalizeStaffEmail, normalizeStaffName } from './rules.js';
 import { StaffConflictError } from './store.js';
@@ -179,9 +180,10 @@ async function createSuperAdmin(
 }
 
 // 1 JSON line for each change on success, with the masked e-mail: staff_totp_reset_cli (the 2FA
-// was removed) and staff_login_unlock_cli (the login limit was cleared). A refusal is 1 JSON line
-// with a fixed code on the error output (see runStaffCli), and the command changes nothing. All
-// settings are read first: a missing REDIS_URL or STAFF_SESSION_HMAC_KEY changes nothing.
+// was removed), staff_login_trust_revoked_cli (all trusted devices ended, R1-70) and
+// staff_login_unlock_cli (the login limit was cleared). A refusal is 1 JSON line with a fixed code
+// on the error output (see runStaffCli), and the command changes nothing. All settings are read
+// first: a missing REDIS_URL or STAFF_SESSION_HMAC_KEY changes nothing.
 async function resetSuperAdmin2fa(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
@@ -213,10 +215,23 @@ async function resetSuperAdmin2fa(
       },
       clock,
     );
-    const result = await reset(db, { email, now: clock(), login });
+    const trust = createStaffTrustRevoke(redis, {
+      hmacKey: limit.sessionHmacKey,
+      trustSeconds: limit.trustSeconds,
+    });
+    const result = await reset(db, { email, now: clock(), login, trust });
     const masked = maskStaffEmail(email);
     if (result.totpReset) {
       io.out(JSON.stringify({ event: 'staff_totp_reset_cli', account: result.id, email: masked }));
+    }
+    if (result.trustRevoked) {
+      io.out(
+        JSON.stringify({
+          event: 'staff_login_trust_revoked_cli',
+          account: result.id,
+          email: masked,
+        }),
+      );
     }
     if (result.loginUnlock) {
       io.out(

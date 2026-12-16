@@ -9,8 +9,11 @@
 // password. The write changes the hash only when the stored hash is still the hash that the check
 // verified, in 1 withAudit with the action staff.password_change (the audit trigger
 // writes the marker, never the hash). After the commit the other sessions end and the session of
-// the request gets a new token. The log lines have the account ID and the request ID only: never a
-// password, a hash or a token.
+// the request gets a new token. The trusted devices (R1-70): a valid trust cookie of the account
+// is not refused by the account lock in the check of the current password (rule B8); after the
+// commit all trusts of the account end, and the device of the request gets a new trust. The log
+// lines have the account ID and the request ID only: never a password, a hash, a token or a trust
+// value.
 import {
   HttpException,
   Inject,
@@ -61,8 +64,10 @@ export class StaffPasswordService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // Gives the new session token, or 'clear' when the rotation was refused or failed (then all
-  // sessions of the account ended, and the answer clears the cookie). Throws CodedHttpException
+  // Gives the new session token and the value of the new trust cookie (absent when the trust write
+  // failed or was refused), or 'clear' when the rotation was refused or failed (then all
+  // sessions of the account ended, and the answer clears the cookie). trustToken: the checked
+  // token of the trust cookie of the request (trustOf), if any. Throws CodedHttpException
   // (422 current_password_wrong, password_too_short, password_too_long, password_personal_data,
   // password_same; 429 too_many_requests with Retry-After), UnauthorizedException (401: the stored
   // hash changed meanwhile) and InternalServerErrorException (500).
@@ -70,20 +75,30 @@ export class StaffPasswordService {
     state: StaffRequestState;
     currentPassword: string;
     newPassword: string;
+    trustToken?: string;
     auditOf: (action: AuditAction) => AuditContext;
     requestId: string | null;
     ip: string;
-  }): Promise<{ token: string } | 'clear'> {
+  }): Promise<{ token: string; trustValue?: string } | 'clear'> {
     const { account, session } = input.state;
     const fields = { accountId: account.id, requestId: input.requestId };
     return this.guarded(fields, async () => {
-      const { db, hasher, now, loginLimit, loginMetrics, sessions } = this.runtime;
+      const { db, hasher, now, loginLimit, loginMetrics, loginTrust, sessions } = this.runtime;
       const current = input.currentPassword.normalize('NFC');
       const password = input.newPassword.normalize('NFC');
       const subject = staffAccountSubject(account.id);
+      // Rule B8 (R1-70): a valid trust of the account is not refused by the account lock. An
+      // error of the check gives 500: the trust never opens a lock on an error.
+      const { trustToken } = input;
+      const trusted =
+        trustToken !== undefined &&
+        (await loginTrust.check(trustToken, {
+          id: account.id,
+          passwordHash: account.passwordHash,
+        }));
       // The try is taken before the hash. A refused try verifies the dummy hash, so its time is
       // the time of a wrong current password.
-      const take = await loginLimit.take(subject, input.ip);
+      const take = await loginLimit.take(subject, input.ip, { trusted });
       if (!take.allowed) {
         await hasher.verify(hasher.dummyHash, current);
         this.logger.info({ event: 'staff_login_refused', ...fields }, 'staff login refused');
@@ -91,6 +106,13 @@ export class StaffPasswordService {
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: take.retryAfterSeconds,
         });
+      }
+      if (take.passedAccountLock === true) {
+        this.logger.info(
+          { event: 'staff_login_lock_trusted', ...fields },
+          'staff login lock trusted',
+        );
+        loginMetrics.trusted();
       }
       // A first password after its end is refused as a wrong current password, after the same
       // hash work (as at step 1 of the login).
@@ -106,6 +128,13 @@ export class StaffPasswordService {
       try {
         const verified = await hasher.verify(account.passwordHash, current);
         if (!verified || firstPasswordExpired(account, now())) {
+          // The trusted-try limit (R1-70 planner decision P7).
+          if (trusted && (await loginTrust.fail(trustToken, account.id))) {
+            this.logger.info(
+              { event: 'staff_login_trust_revoked', ...fields, by: 'trusted_failures' },
+              'staff login trust revoked',
+            );
+          }
           await this.refuseCurrent(input, recordOnce);
         }
         await loginLimit.succeed(subject, input.ip);
@@ -150,6 +179,27 @@ export class StaffPasswordService {
       }
       const failures: unknown[] = [];
       const rotation = await rotateOrEndAll(sessions, session, failures);
+      // All trusts of the account end (R1-70), after the sessions (planner decision P5). An error
+      // gives 500: the change is done (changeCommitted), and the binding to the stored hash keeps
+      // the old trusts not valid.
+      try {
+        await loginTrust.revokeAll(account.id);
+      } catch (error) {
+        this.logger.error(
+          {
+            event: 'staff_password_change_error',
+            ...errorFields(error),
+            ...fields,
+            changeCommitted: true,
+          },
+          'staff login trust revoke failed',
+        );
+        throw new InternalServerErrorException();
+      }
+      this.logger.info(
+        { event: 'staff_login_trust_revoked', ...fields, by: 'password_change' },
+        'staff login trust revoked',
+      );
       if (rotation === undefined) {
         // The change is done. The rotation failed: all sessions of the account end.
         this.logger.error(
@@ -160,8 +210,35 @@ export class StaffPasswordService {
         if (failures.length > 1) throw new InternalServerErrorException();
         return 'clear';
       }
-      return rotation === 'refused' ? 'clear' : rotation;
+      if (rotation === 'refused') return 'clear';
+      // A new trust only for a device that keeps its session.
+      const trustValue = await this.issueTrust(account.id, passwordHash, input.requestId);
+      return { token: rotation.token, ...(trustValue === undefined ? {} : { trustValue }) };
     });
+  }
+
+  // A new trust of the device of the request after the revocation, with the generation now.
+  // undefined: no trust cookie (a revocation came after the read, or an error: 1 log line).
+  private async issueTrust(
+    accountId: string,
+    passwordHash: string,
+    requestId: string | null,
+  ): Promise<string | undefined> {
+    const { loginTrust } = this.runtime;
+    try {
+      const generation = await loginTrust.generation(accountId);
+      const made = await loginTrust.create({
+        account: { id: accountId, passwordHash },
+        generation,
+      });
+      return made?.value;
+    } catch (error) {
+      this.logger.error(
+        { event: 'staff_login_trust_error', ...errorFields(error), accountId, requestId },
+        'staff login trust error',
+      );
+      return undefined;
+    }
   }
 
   // A wrong current password (its try was taken before the hash): 1 count of prb.login.failures, 1

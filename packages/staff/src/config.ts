@@ -110,6 +110,7 @@ export interface StaffLoginUnlockConfig {
   windowSeconds: number; // STAFF_LOGIN_FAILURE_WINDOW_SECONDS
   lockSeconds: number; // STAFF_LOGIN_LOCK_SECONDS
   accountLockSeconds: number; // STAFF_LOGIN_ACCOUNT_LOCK_SECONDS
+  trustSeconds: number; // STAFF_LOGIN_TRUST_SECONDS (R1-70: the TTL of the trust generation key)
 }
 
 export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUnlockConfig {
@@ -120,6 +121,7 @@ export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUn
       STAFF_LOGIN_FAILURE_WINDOW_SECONDS: true,
       STAFF_LOGIN_LOCK_SECONDS: true,
       STAFF_LOGIN_ACCOUNT_LOCK_SECONDS: true,
+      STAFF_LOGIN_TRUST_SECONDS: true,
     }).shape,
   });
   const s = parse(schema, env);
@@ -129,6 +131,7 @@ export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUn
     windowSeconds: s.STAFF_LOGIN_FAILURE_WINDOW_SECONDS,
     lockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
     accountLockSeconds: s.STAFF_LOGIN_ACCOUNT_LOCK_SECONDS,
+    trustSeconds: s.STAFF_LOGIN_TRUST_SECONDS,
   };
 }
 

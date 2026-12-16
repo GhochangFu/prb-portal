@@ -1,6 +1,7 @@
 // The management of the staff accounts (R1-07, design 10 and 14, permission staff.manage): the
 // list, 1 account (with its login lock, R1-46), create, disable and enable, the role, the grants,
-// the 2FA reset and the login unlock (R1-46). The login unlock and the 2FA reset clear the login
+// the 2FA reset and the login unlock (R1-46). The 2FA reset also ends all trusted devices of the
+// account (R1-70). The login unlock and the 2FA reset clear the login
 // lock in Redis after 1 audit event staff.login_unlock: a failed audit write keeps the lock. R1-07 has no
 // password reset (design §16 asks for an OTP; plan Q3). Each change is 1 withAudit transaction
 // with the actor context of the super admin and a reason. Each check that reads a row for a
@@ -424,6 +425,18 @@ export class StaffAdminService {
       );
       // The next enrolment starts with no stored TOTP step of the old secret.
       await this.runtime.totpSteps.clear(id);
+      // All trusted devices of the account end (R1-70), after the sessions (planner decision P5).
+      await this.runtime.loginTrust.revokeAll(id);
+      this.logger.info(
+        {
+          event: 'staff_login_trust_revoked',
+          accountId: call.actor.id,
+          targetId: id,
+          by: 'totp_reset',
+          requestId: call.requestId,
+        },
+        'staff login trust revoked',
+      );
       // A new 2FA also clears the login lock (R1-46), with 1 audit event when a lock or a count
       // was there.
       const before = await this.loginLockOf(id);
