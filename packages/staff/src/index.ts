@@ -5,6 +5,7 @@ export { StaffRuleError } from './errors.js';
 export type { StaffRuleCode } from './errors.js';
 export {
   GRANT_ROLES,
+  IMPLIED_BY,
   PERMISSIONS,
   PRB_ADMIN_PERMISSIONS,
   STAFF_ROLES,

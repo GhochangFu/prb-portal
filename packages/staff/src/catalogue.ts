@@ -30,6 +30,9 @@ export const PERMISSIONS = {
   // R1-50: the unlink of a wrong link of 2 accounts. Built-in for prb_admin; a prb_user cannot
   // get it (R1-08 owner answer Q7: only a PRB admin or a super admin).
   'duplicate.unlink': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+  // R1-26: the read of the duplicate queue (the list and 1 pair). Built-in for prb_admin. No grant
+  // can give it: a prb_user has it through an active grant of duplicate.check (IMPLIED_BY).
+  'duplicate.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin', 'prb_user'] },
   'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
   // R1-29: the publish of the drive configuration, the read of it, and the approval of a
   // corrigendum. No grant can give them: only the built-in rules of the roles apply.
@@ -46,9 +49,16 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'results.confirm',
   'audit.read',
   'duplicate.unlink',
+  'duplicate.read',
   'config.read',
   'corrigendum.approve',
 ];
+
+// A code of this map has no grant of its own. A role of GRANT_ROLES has it when an active grant of
+// the implying code covers the target (R1-26).
+export const IMPLIED_BY: Readonly<Partial<Record<PermissionCode, PermissionCode>>> = {
+  'duplicate.read': 'duplicate.check',
+};
 
 // The roles that get their permissions only from grants.
 export const GRANT_ROLES: readonly StaffRole[] = ['prb_user', 'vle_operator'];
@@ -99,8 +109,9 @@ function covers(grant: GrantView, target: Target): boolean {
 
 // Deny by default. false for an unknown role, an unknown code, and a role that is not in the
 // roles of the code. super_admin: true. prb_admin: true only for PRB_ADMIN_PERMISSIONS (each
-// target). prb_user and vle_operator: true only when an active grant of the code covers the
-// target (the target `all`: only a grant with no drive, R1-08).
+// target). prb_user and vle_operator: true only when an active grant of the code (of the implying
+// code for a code of IMPLIED_BY) covers the target (the target `all`: only a grant with no drive,
+// R1-08).
 export function allows(
   role: string,
   grants: readonly GrantView[],
@@ -112,7 +123,8 @@ export function allows(
   if (!rule.roles.includes(role)) return false;
   if (role === 'super_admin') return true;
   if (role === 'prb_admin') return PRB_ADMIN_PERMISSIONS.includes(code);
-  return grants.some((grant) => grant.code === code && covers(grant, target));
+  const grantCode = Object.hasOwn(IMPLIED_BY, code) ? IMPLIED_BY[code] : code;
+  return grants.some((grant) => grant.code === grantCode && covers(grant, target));
 }
 
 export type GrantRefusal =
@@ -133,11 +145,13 @@ function grantScopeKind(scope: GrantScope): ScopeKind | undefined {
 }
 
 // The first refusal in this order, or null: the code is not in the catalogue; the role is not in
-// GRANT_ROLES; the role is not in the roles of the code; the scope is not valid, or its kind is
-// not in the scopes of the code (a grant with no drive only for a code with the scope `all`).
+// GRANT_ROLES; the code is in IMPLIED_BY (it has no grant of its own) or the role is not in the
+// roles of the code; the scope is not valid, or its kind is not in the scopes of the code (a grant
+// with no drive only for a code with the scope `all`).
 export function checkGrant(role: StaffRole, code: string, scope: GrantScope): GrantRefusal | null {
   if (!isPermissionCode(code)) return 'unknown_permission';
   if (!GRANT_ROLES.includes(role)) return 'role_takes_no_grants';
+  if (Object.hasOwn(IMPLIED_BY, code)) return 'permission_not_allowed';
   const rule: PermissionRule = PERMISSIONS[code];
   if (!rule.roles.includes(role)) return 'permission_not_allowed';
   const kind = grantScopeKind(scope);
