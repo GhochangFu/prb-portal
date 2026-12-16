@@ -22,12 +22,12 @@ import {
   STAFF_OBJECT_TYPE,
   StaffRuleError,
   checkStaffPassword,
-  maskStaffEmail,
   updateStaffPassword,
   type StaffRuleCode,
 } from '@prb/staff';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
+import type { LimitTake } from '../../common/login-limit/login-limit.store.js';
 import type { StaffRequestState } from '../request.js';
 import { staffAccountSubject } from '../session/attempts.store.js';
 import { rotateOrEndAll } from '../session/staff-session.store.js';
@@ -70,16 +70,17 @@ export class StaffPasswordService {
     newPassword: string;
     auditOf: (action: AuditAction) => AuditContext;
     requestId: string | null;
+    ip: string;
   }): Promise<{ token: string } | 'clear'> {
     const { account, session } = input.state;
     const fields = { accountId: account.id, requestId: input.requestId };
     return this.guarded(fields, async () => {
-      const { db, hasher, now, passwordTries, sessions } = this.runtime;
+      const { db, hasher, now, loginLimit, sessions } = this.runtime;
       const current = input.currentPassword.normalize('NFC');
       const password = input.newPassword.normalize('NFC');
       const subject = staffAccountSubject(account.id);
       // The try is taken before the hash: a locked account runs no hash.
-      const take = await passwordTries.take(subject);
+      const take = await loginLimit.take(subject, input.ip);
       if (!take.allowed) {
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: take.retryAfterSeconds,
@@ -89,9 +90,9 @@ export class StaffPasswordService {
       // hash work (as at step 1 of the login).
       const verified = await hasher.verify(account.passwordHash, current);
       if (!verified || firstPasswordExpired(account, now())) {
-        await this.refuseCurrent(input, subject);
+        await this.refuseCurrent(input, take);
       }
-      await passwordTries.succeed(subject);
+      await loginLimit.succeed(subject, input.ip);
       try {
         checkStaffPassword(password, account);
       } catch (error) {
@@ -150,11 +151,10 @@ export class StaffPasswordService {
       auditOf: (action: AuditAction) => AuditContext;
       requestId: string | null;
     },
-    subject: string,
+    take: LimitTake,
   ): Promise<never> {
-    const { db, passwordTries } = this.runtime;
+    const { db } = this.runtime;
     const { account } = input.state;
-    const { locked } = await passwordTries.fail(subject);
     const fields = { accountId: account.id, requestId: input.requestId };
     this.logger.info(
       { event: 'staff_password_change_failed', ...fields },
@@ -164,17 +164,18 @@ export class StaffPasswordService {
     await withAudit(db, input.auditOf({ action: 'staff.password_change_failed', ...failure }), () =>
       Promise.resolve(),
     );
-    if (locked) {
-      this.logger.warn({ event: 'staff_login_locked', ...fields }, 'staff login locked');
-      await withAudit(
-        db,
-        input.auditOf({
-          action: 'staff.login_locked',
-          ...failure,
-          newValue: { emailMasked: maskStaffEmail(account.email) },
-        }),
-        () => Promise.resolve(),
-      );
+    if (take.allowed) {
+      for (const lock of take.locks) {
+        this.logger.warn(
+          { event: 'staff_login_locked', ...fields, scope: lock.scope, seconds: lock.seconds },
+          'staff login locked',
+        );
+        await withAudit(
+          db,
+          input.auditOf({ action: 'staff.login_locked', ...failure, newValue: { ...lock } }),
+          () => Promise.resolve(),
+        );
+      }
     }
     throw new CodedHttpException(422, 'current_password_wrong');
   }

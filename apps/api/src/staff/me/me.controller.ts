@@ -6,7 +6,7 @@
 // password can use the 2 routes. StaffGuard already checked req.ip, the Origin of the console and
 // the Content-Type.
 import { Body, Controller, Get, HttpCode, Inject, Put, Req, Res } from '@nestjs/common';
-import { cookieText, requestIdOf } from '@prb/http';
+import { clientIpOf, cookieText, requestIdOf } from '@prb/http';
 import type { StaffRole } from '@prb/staff';
 import type { Request, Response } from 'express';
 import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
@@ -69,6 +69,7 @@ export class MeController {
       newPassword: body.newPassword,
       auditOf: (action: AuditAction) => auditContextOf(req, action),
       requestId: requestIdOf(req),
+      ip: clientIpOf(req),
     });
     res.append(
       'Set-Cookie',

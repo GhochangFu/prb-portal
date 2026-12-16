@@ -219,7 +219,7 @@ describe('staff step 1 with the login limit', () => {
     );
     expect(await one(async () => (await w.step1(m, sa1, { ip: IPB })).res, 429)).toBe(dummy);
     // (3c) A delay of an unknown e-mail at IPB.
-    for (let n = 0; n < 4; n += 1) {
+    for (let n = 0; n < 5; n += 1) {
       expect((await step1Of(m, NOBODY, Q2, IPB)).status).toBe(401);
     }
     expect(await one(() => step1Of(m, NOBODY, Q2, IPB), 429)).toBe(dummy);
