@@ -66,8 +66,8 @@ describe('the functions of the audit log pages', () => {
   });
 
   it('TC-R1-28-63: the navigation and the export control follow the catalogue', () => {
-    // R1-26 adds the duplicate check (duplicate.read).
-    const all = ['dashboard', 'drives', 'duplicates', 'audit'];
+    // R1-26 adds the duplicate check (duplicate.read), R1-68 the held applications (hold.decide).
+    const all = ['dashboard', 'drives', 'duplicates', 'holds', 'audit'];
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(all);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
