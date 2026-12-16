@@ -349,10 +349,12 @@ async function makeLocked(
         if ((await findDocument(trx, target.applicationId, digest)) !== undefined) {
           throw new RowExists();
         }
-        const images = {
-          photo: await readImage(deps.store, source.photo),
-          signature: await readImage(deps.store, source.signature),
-        };
+        // The 2 reads run at the same time (item gate run 3, G5).
+        const [photo, signature] = await Promise.all([
+          readImage(deps.store, source.photo),
+          readImage(deps.store, source.signature),
+        ]);
+        const images = { photo, signature };
         const html = applicationHtmlOf({ template, language, model, images });
         const bytes = await render(deps.renderer, html);
         const key = documentKeyOf(target.driveCode, target.applicationId, digest);

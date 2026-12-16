@@ -448,7 +448,8 @@ describe('runApplicationPdf', () => {
       const error = await errorOf(runApplicationPdf(deps, job(applicationId), run()));
       expect(error.code).toBe('storage_unavailable');
     }
-    store.failRead = 2;
+    // The photo and the signature are read at the same time: each attempt makes 2 reads.
+    store.failRead = 4;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const error = await errorOf(runApplicationPdf(deps, job(applicationId), run()));
       expect(error.code).toBe('storage_unavailable');
