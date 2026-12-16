@@ -2096,7 +2096,7 @@ the final submit:
   summary outbox and `candidate_summary` carry the value through the R1-04 trigger.
 - The portal: the confirmation of a `not_required` application says that the application is
   complete and shows no "Pay the fee" button. The strip of the application page shows
-  `Fee | No fee` for a fee of 0 (never `₹0`); the drive card shows `No fee for your category`.
+  `Fee | No fee` for a fee of 0 (never `₹0`); the drive card shows `No fee for your category` and `Last date to apply` (not `... and pay`).
 
 This item makes no drive a zero-fee drive, and no file of `drives/` changes: each 2024 test drive
 has a fee above 0 for each category. A drive has no fee when the fee rows of its published version
@@ -3447,7 +3447,7 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     `select id, application_no from application where submitted_at is not null and (fee is not
 distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB admin decides
     the correction, which is an audited update; then run the migration again. Order: the
-    migration, the API, then the portal (the portal schema has no default for `paymentState`).
+    migration, the API, then the portal (the portal schema has no default for `paymentState`). Only after these, a PRB admin publishes the zero-fee drive versions through the console (R1-29): an old API writes `pending` for a fee of 0, and the check then refuses the submit (owner answer Q4 of 2026-12-16).
 
 ## Source control
 
