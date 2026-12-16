@@ -111,8 +111,13 @@ describe('the components of the duplicate queue page', () => {
       expect(html).toContain(`for="${name}"`);
       expect(html).toContain(`<select class="rb-select" id="${name}" name="${name}"`);
     }
-    const select = (name: string): string =>
-      html.match(new RegExp(`<select[^>]*name="${name}"[^>]*>(.*?)</select>`, 's'))?.[1] ?? '';
+    // String search, not a RegExp made from a value (semgrep detect-non-literal-regexp).
+    const select = (name: string): string => {
+      const at = html.indexOf(`name="${name}"`);
+      if (at < 0) return '';
+      const open = html.indexOf('>', at) + 1;
+      return html.slice(open, html.indexOf('</select>', open));
+    };
     expect(texts(select('status'), /<option[^>]*>(.*?)<\/option>/g)).toEqual([
       'Open',
       'Same person (linked)',
@@ -181,14 +186,13 @@ const PAIR: DuplicatePairAnswer = {
 
 // The HTML of the field with the id (its wrapper div).
 function fieldHtml(html: string, id: string): string {
-  return (
-    html.match(
-      new RegExp(
-        `<div class="rb-field[^"]*">(?:(?!<div class="rb-field).)*id="${id}".*?</div>`,
-        's',
-      ),
-    )?.[0] ?? ''
-  );
+  // String search, not a RegExp made from a value (semgrep detect-non-literal-regexp): from the
+  // last wrapper start before the id to the first </div> after it.
+  const at = html.indexOf(`id="${id}"`);
+  if (at < 0) return '';
+  const start = html.lastIndexOf('<div class="rb-field', at);
+  const end = html.indexOf('</div>', at);
+  return start < 0 || end < 0 ? '' : html.slice(start, end + '</div>'.length);
 }
 
 describe('the components of the pair page', () => {

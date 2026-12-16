@@ -7,7 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { expectNoAxeViolations } from '../helpers';
 import { DUPLICATES, R1, duplicateWorld } from './duplicate-world';
-import { field, openPair, pairLink } from './duplicate-pages';
+import { field, openPair, pairLink, pairUrl } from './duplicate-pages';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, UA } from './ports';
 import { navLinks, signInInBrowser } from './pages';
@@ -214,7 +214,7 @@ test('TC-R1-26-72 the browser sends each request of the duplicate pages to the c
   await openPair(page, pairLink(page, a1.registrationNo, a2.registrationNo), q.Q1);
   await field(page, 'Reason for the confirm').fill(R1);
   await page.getByRole('button', { name: 'Confirm: same person' }).click();
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${q.Q1}\\?notice=confirmed$`));
+  await expect(page).toHaveURL(pairUrl(q.Q1, 'confirmed'));
   await expect(page.getByRole('main').getByRole('status')).toHaveText('The 2 accounts are linked.');
   expect((await dup.entryRow(q.Q1))?.status).toBe('duplicate');
 

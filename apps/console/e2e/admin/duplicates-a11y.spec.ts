@@ -7,7 +7,7 @@ import type { Browser, Page } from '@playwright/test';
 import { findReflowProblems } from '@prb/ui/testing';
 import { displayCookies, expectNoAxeViolations, THEMES, V1280, V320 } from '../helpers';
 import { R1, U1, duplicateWorld, type SeedCandidate } from './duplicate-world';
-import { field, pairLink } from './duplicate-pages';
+import { field, pairLink, pairUrl } from './duplicate-pages';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, UA } from './ports';
 import { signInInBrowser, tableOf } from './pages';
@@ -247,7 +247,7 @@ test('TC-R1-26-74 the queue and a confirm work with the keyboard alone', async (
 
   await pressTo(page, 'Tab', view);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${q.Q1}$`));
+  await expect(page).toHaveURL(pairUrl(q.Q1));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Duplicate pair');
 
   // The Tab order of the pair page.
@@ -267,7 +267,7 @@ test('TC-R1-26-74 the queue and a confirm work with the keyboard alone', async (
   await page.keyboard.type(R1);
   await pressTo(page, 'Tab', 'Confirm: same person');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${q.Q1}\\?notice=confirmed$`));
+  await expect(page).toHaveURL(pairUrl(q.Q1, 'confirmed'));
   const notice = page.getByRole('main').getByRole('status');
   await expect(notice).toHaveText('The 2 accounts are linked.');
   await expect(notice).toBeFocused();
@@ -313,7 +313,7 @@ test('TC-R1-26-75 the unlink works with the keyboard alone', async ({
   await expect(pairLink(page, p1.registrationNo, p2.registrationNo)).toBeVisible();
   await pressTo(page, 'Tab', view);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${q.Q7}$`));
+  await expect(page).toHaveURL(pairUrl(q.Q7));
 
   await pressTo(page, 'Tab', 'Reason code');
   await page.keyboard.press('ArrowDown');
@@ -323,7 +323,7 @@ test('TC-R1-26-75 the unlink works with the keyboard alone', async ({
   await page.keyboard.type(U1);
   await pressTo(page, 'Tab', 'Unlink the 2 accounts');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${q.Q7}\\?notice=unlinked$`));
+  await expect(page).toHaveURL(pairUrl(q.Q7, 'unlinked'));
   const notice = page.getByRole('main').getByRole('status');
   await expect(notice).toHaveText('The 2 accounts are unlinked.');
   await expect(notice).toBeFocused();

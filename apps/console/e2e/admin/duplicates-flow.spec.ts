@@ -4,7 +4,7 @@
 // decision D20): the pair is seeded; TC-R1-26-79 (api) does the registration and the worker step.
 import type { Browser, Page } from '@playwright/test';
 import { R1, U1, duplicateWorld, type SeedCandidate } from './duplicate-world';
-import { field, openPair, pairLink } from './duplicate-pages';
+import { field, openPair, pairLink, pairUrl } from './duplicate-pages';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, UA } from './ports';
 import { navLinks, signInInBrowser, tableOf, tableTexts } from './pages';
@@ -68,7 +68,7 @@ test('TC-R1-26-79 (console) a PRB user confirms, a PRB admin unlinks, and a supe
     await openPair(pu4, pairLink(pu4, p1.registrationNo, p2.registrationNo), id);
     await field(pu4, 'Reason for the confirm').fill(R1);
     await pu4.getByRole('button', { name: 'Confirm: same person' }).click();
-    await expect(pu4).toHaveURL(new RegExp(`/duplicates/${id}\\?notice=confirmed$`));
+    await expect(pu4).toHaveURL(pairUrl(id, 'confirmed'));
     await expect(pu4.getByRole('main').getByRole('status')).toHaveText(
       'The 2 accounts are linked.',
     );
@@ -87,7 +87,7 @@ test('TC-R1-26-79 (console) a PRB user confirms, a PRB admin unlinks, and a supe
     await field(pa1, 'Reason code').selectOption({ label: 'Different persons' });
     await field(pa1, 'Reason for the unlink').fill(U1);
     await pa1.getByRole('button', { name: 'Unlink the 2 accounts' }).click();
-    await expect(pa1).toHaveURL(new RegExp(`/duplicates/${id}\\?notice=unlinked$`));
+    await expect(pa1).toHaveURL(pairUrl(id, 'unlinked'));
     await expect(pa1.getByRole('main').getByRole('status')).toHaveText(
       'The 2 accounts are unlinked.',
     );

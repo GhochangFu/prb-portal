@@ -4,7 +4,7 @@
 // test starts with dup.reset() (duplicate-world.ts) and ends with it too.
 import { type Locator, type Page } from '@playwright/test';
 import { R1, RB, T26, U1, duplicateWorld, type SeedCandidate } from './duplicate-world';
-import { field, openPair, pairLink } from './duplicate-pages';
+import { field, openPair, pairLink, pairUrl } from './duplicate-pages';
 import { expect, test } from './fixtures';
 import { navLinks, signInInBrowser, tableOf, tableTexts } from './pages';
 import type { SeedName, World } from './world';
@@ -20,7 +20,7 @@ const AT_T26 = '15 Dec 2026, 15:30:00 IST';
 function valueOf(scope: Locator, term: string): Locator {
   return scope
     .locator('dt')
-    .filter({ hasText: new RegExp(`^${term}$`) })
+    .getByText(term, { exact: true })
     .locator('xpath=following-sibling::dd[1]');
 }
 
@@ -85,7 +85,7 @@ test('TC-R1-26-60 the pair page shows the 2 candidates side by side with only th
   const [p1, p2] = inOrder(c1, c2);
   await openPair(page, pairLink(page, p1.registrationNo, p2.registrationNo), id);
 
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${id}$`));
+  await expect(page).toHaveURL(pairUrl(id));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Duplicate pair');
   await expect(valueOf(main(page), 'State')).toHaveText('Open');
   await expect(valueOf(main(page), 'Detected')).toHaveText('8 Dec 2026, 15:30:00 IST');
@@ -151,7 +151,7 @@ test('TC-R1-26-61 a confirm links the 2 accounts and shows the decision', async 
   await field(page, 'Reason for the confirm').fill(R1);
   await page.getByRole('button', { name: 'Confirm: same person' }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${id}\\?notice=confirmed$`));
+  await expect(page).toHaveURL(pairUrl(id, 'confirmed'));
   await expectNotice(page, 'The 2 accounts are linked.');
   await expect(valueOf(main(page), 'State')).toHaveText('Same person (linked)');
   const decision = region(page, 'Decision');
@@ -182,7 +182,7 @@ test('TC-R1-26-62 a refusal with a Bengali reason', async ({ page, world, playwr
   await field(page, 'Reason for the refusal').fill(RB);
   await page.getByRole('button', { name: 'Refuse: not the same person' }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${id}\\?notice=refused$`));
+  await expect(page).toHaveURL(pairUrl(id, 'refused'));
   await expectNotice(page, 'The pair is saved as not the same person.');
   await expect(valueOf(main(page), 'State')).toHaveText('Not the same person');
   const reason = valueOf(region(page, 'Decision'), 'Reason').locator('[lang="bn"]');
@@ -278,7 +278,7 @@ test('TC-R1-26-64 a PRB admin sees no decision form and unlinks a confirmed pair
   await field(page, 'Reason for the unlink').fill(U1);
   await page.getByRole('button', { name: 'Unlink the 2 accounts' }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${id12}\\?notice=unlinked$`));
+  await expect(page).toHaveURL(pairUrl(id12, 'unlinked'));
   await expectNotice(page, 'The 2 accounts are unlinked.');
   await expect(valueOf(main(page), 'State')).toHaveText('Not the same person (unlinked)');
   const decision = region(page, 'Decision');
@@ -369,7 +369,7 @@ test('TC-R1-26-67 a confirm after another decision shows the current decision', 
   await field(page, 'Reason for the confirm').fill(R1);
   await page.getByRole('button', { name: 'Confirm: same person' }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${id}\\?notice=already-decided$`));
+  await expect(page).toHaveURL(pairUrl(id, 'already-decided'));
   await expectNotice(page, 'This pair was already decided. The page shows the current decision.');
   await expect(valueOf(main(page), 'State')).toHaveText('Not the same person');
   const decision = region(page, 'Decision');
@@ -399,7 +399,7 @@ test('TC-R1-26-68 an unlink after another unlink shows the current state', async
   await field(page, 'Reason for the unlink').fill(U1);
   await page.getByRole('button', { name: 'Unlink the 2 accounts' }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/duplicates/${id}\\?notice=not-linked$`));
+  await expect(page).toHaveURL(pairUrl(id, 'not-linked'));
   await expectNotice(page, 'This pair is not linked now. The page shows the current state.');
   await expect(valueOf(main(page), 'State')).toHaveText('Not the same person (unlinked)');
   const unlink = region(page, 'Unlink');

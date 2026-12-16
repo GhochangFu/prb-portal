@@ -97,8 +97,16 @@ function act(
 
 // The text of a <dd> after the <dt> of the term in the HTML (the first one).
 function termValue(html: string, term: string): string | undefined {
-  const match = new RegExp(`<dt[^>]*>${term}</dt><dd[^>]*>(.*?)</dd>`).exec(html);
-  return match?.[1]?.replace(/<[^>]+>/g, '');
+  // String search, not a RegExp made from a value (semgrep detect-non-literal-regexp).
+  const dt = /<dt[^>]*>/g;
+  for (let found = dt.exec(html); found !== null; found = dt.exec(html)) {
+    const start = found.index + found[0].length;
+    if (!html.startsWith(`${term}</dt>`, start)) continue;
+    const rest = html.slice(start + term.length + '</dt>'.length);
+    const dd = /^<dd[^>]*>(.*?)<\/dd>/.exec(rest);
+    return dd?.[1]?.replace(/<[^>]+>/g, '');
+  }
+  return undefined;
 }
 
 // The audit events of the action with the object ID in the running test.
