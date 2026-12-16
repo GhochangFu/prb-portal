@@ -14,7 +14,7 @@ confirmation e-mail. This item has no template editor (R1-30), no admit card, no
 
 **Architecture:** The item has 8 parts.
 
-- **Drive migration `0013_application_document.sql`** (the only migration): the tables
+- **Drive migration `0015_application_document.sql`** (the only migration): the tables
   `application_document` and `application_message`, and their Kysely types in
   `packages/db/src/schema.ts`. No central migration: central `0016` is not used.
 - **`@prb/drives`.** Optional top-level key `templates` of the drive file
@@ -71,7 +71,7 @@ the source. They are not owner decisions.
 | L2  | New package `@prb/documents`. The worker app only wires the jobs.                                                                                                                                                                                                                                                                                             |
 | L3  | Template format: `{{path.to.value}}` (always HTML-escaped), `{{#each list}} ... {{/each}}`, `{{image photo}}`. The validator refuses script, outside links and unknown placeholders. The message templates stay in `packages/notify` with 4 new codes. SMS variable: `applicationNo` only. E-mail variables: `applicationNo` and the drive name.              |
 | L4  | Optional drive-file key `templates: { "applicationPdf"?: "<library code>" }`. Absent: `application_pdf_standard`. An unknown code is a check error.                                                                                                                                                                                                           |
-| L5  | Drive migration `0013_application_document.sql`: `application_document` and `application_message`. Grants `select`, `insert` to `prb_app`.                                                                                                                                                                                                                    |
+| L5  | Drive migration `0015_application_document.sql`: `application_document` and `application_message`. Grants `select`, `insert` to `prb_app`.                                                                                                                                                                                                                    |
 | L6  | Queue `documents` (jobs `application-pdf`, `confirmation`, data `{ driveCode, applicationId }`); queue `documents-sweep` (job `documents-sweep`, each 60 s). The sweep is the only trigger. Print copy `made`: the print copy; `failed`: the checked original; `none`: wait.                                                                                  |
 | L7  | `GET /candidate/v1/drives/:driveCode/application/pdf`: `302` to a signed GET link with attachment; `404 application_not_found`; `404 pdf_not_ready`.                                                                                                                                                                                                          |
 | L8  | Portal: a new component file after `SubmittedPanel`. `SubmittedScreen.tsx` changes by 1 import and 1 line.                                                                                                                                                                                                                                                    |
@@ -92,7 +92,7 @@ comes from the data, so the queue keeps 1 job.
   R1-69 is merged, the submit writes `pending`, so no confirmation goes out on `main`; the tests
   set `payment_state` with a test helper.
 - Do not change `.github/workflows/ci.yml`, an existing migration or an existing i18n key.
-- Migration numbers: drive `0013` only (drive `0012` is the number of R1-69).
+- Migration numbers: drive `0015` only (drive `0012` is the number of R1-69, drive `0014` of R1-23; owner decision of 2026-12-16: renumbered from `0013`).
 - Never log a candidate value, a file key, a signed link or a file content.
 - Keep the changes of `SubmittedScreen.tsx` to 1 import and 1 line. Do not change
   `application-submit.service.ts`. Do not change a ROADMAP row.
@@ -230,7 +230,7 @@ Task 6 owns the test `TC-R1-17-90 renders Bengali name in PDF`.
 ## File structure
 
 ```
-packages/db/migrations/drive/0013_application_document.sql      new
+packages/db/migrations/drive/0015_application_document.sql      new
 packages/db/src/schema.ts                                       2 table types, 2 keys of DriveDatabase
 packages/db/test/application-document-migration.test.ts         new
 packages/drives/src/limits.ts  facts.ts  types.ts  index.ts     the key `templates`
@@ -269,13 +269,13 @@ apps/portal/e2e/profile/drives/pdf-world.ts  pdf-link.spec.ts   new (project pro
 
 ---
 
-## Task 1: Drive migration `0013_application_document.sql`
+## Task 1: Drive migration `0015_application_document.sql`
 
 **Test cases:** TC-R1-17-29, TC-R1-17-62.
 
 **Files:**
 
-- Create: `packages/db/migrations/drive/0013_application_document.sql`
+- Create: `packages/db/migrations/drive/0015_application_document.sql`
 - Modify: `packages/db/src/schema.ts` (after `ApplicationFileTable`; 2 keys in `DriveDatabase`)
 - Create: `packages/db/test/application-document-migration.test.ts`
 
@@ -395,7 +395,7 @@ export interface ApplicationMessageTable {
       the drive migration files or of the data tables (search `0011_application_submit` and
       `application_file` in `packages/db/test` and `packages/test-world/src`), add the new file and
       the 2 tables to that list. Do not change an existing migration.
-- [ ] **Step 6: Commit.** `feat(db): drive migration 0013 application_document and application_message`.
+- [ ] **Step 6: Commit.** `feat(db): drive migration 0015 application_document and application_message`.
 
 ---
 
@@ -1020,7 +1020,7 @@ model plus `photo` and `signature`.
     gives `undefined`; `/usr/bin/chromium` loads; `chromium` (not absolute) and a text of 256
     characters throw `ConfigError` with the name. No file under
     `packages/documents/src/library` and no text of
-    `packages/db/migrations/drive/0013_application_document.sql` has `http`, `password`, `secret`
+    `packages/db/migrations/drive/0015_application_document.sql` has `http`, `password`, `secret`
     or a host name pattern (`/[a-z0-9-]+\.(com|in|org|net)\b/`).
   - The fake renderer: `render` gives bytes that start with `%PDF-` and end with `%%EOF\n`
     (`isReadablePdf` of `@prb/files` is true); `calls` has the HTML; `failNext(2, e)` makes 2
@@ -2242,7 +2242,7 @@ superuser (`asAdmin` of `submit-world.ts`; export it). Until R1-69 is merged, no
 - [ ] **Step 7: Check the files that this item must not change.**
       `git diff --stat main... -- .github/workflows/ci.yml apps/api/src/application/application-submit.service.ts ROADMAP.md`
       gives no line. `git diff main... -- packages/db/migrations` shows only the new file
-      `drive/0013_application_document.sql`. `git diff main... -- packages/ui/i18n` shows only
+      `drive/0015_application_document.sql`. `git diff main... -- packages/ui/i18n` shows only
       added lines. `git diff main... -- apps/portal/components/apply/preview/SubmittedScreen.tsx`
       shows 2 added lines.
 

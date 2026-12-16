@@ -51,7 +51,7 @@ describe('loadDocumentsConfig', () => {
     const texts = [
       ...readdirSync(library).map((name) => readFileSync(join(library, name), 'utf8')),
       readFileSync(
-        join(ROOT, 'packages/db/migrations/drive/0013_application_document.sql'),
+        join(ROOT, 'packages/db/migrations/drive/0015_application_document.sql'),
         'utf8',
       ),
     ];

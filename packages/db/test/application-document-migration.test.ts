@@ -1,4 +1,4 @@
-// R1-17 drive migration 0013 (lead decision L5): the tables application_document and
+// R1-17 drive migration 0015 (lead decision L5): the tables application_document and
 // application_message. prb_app has SELECT and INSERT only. The runner adds the audit triggers.
 // @prb/db cannot use @prb/test-world (it depends on @prb/db): the world of this package gives the
 // state A of the plan (prb_central and the drive drive_a with all files).
@@ -127,12 +127,12 @@ function insertMessage(client: pg.Client, r: Message): Promise<unknown> {
   );
 }
 
-describe('R1-17 the drive migration 0013_application_document', () => {
-  it('R1-17 L5 the migration 0013 is in the history', async () => {
+describe('R1-17 the drive migration 0015_application_document', () => {
+  it('R1-17 L5 the migration 0015 is in the history', async () => {
     await withAdmin(world, DRIVE, async (client) => {
       const names = (await historyOf(client)).map((r) => r.name);
-      expect(names).toContain('0013_application_document');
-      expect(names.at(-1)).toBe('0013_application_document');
+      expect(names).toContain('0015_application_document');
+      expect(names.at(-1)).toBe('0015_application_document');
     });
   });
 

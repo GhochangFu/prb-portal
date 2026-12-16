@@ -201,7 +201,9 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
     const counts = await countsOf();
     expect(await migrateAllDrives({ url: world.migratorUrl })).toEqual({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: ['0012_application_fee_payment'] }],
+      drives: [
+        { code: 'drive_a', applied: ['0012_application_fee_payment', '0015_application_document'] },
+      ],
       skipped: [],
     });
     expect(await rowsOf()).toEqual(before);
@@ -252,7 +254,9 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
     );
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: ['0012_application_fee_payment'] }],
+      drives: [
+        { code: 'drive_a', applied: ['0012_application_fee_payment', '0015_application_document'] },
+      ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
