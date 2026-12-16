@@ -192,4 +192,22 @@ describe('the strip and the drive card of a zero fee', () => {
     expect(none).not.toContain('Fee for your category');
     expect(none).not.toContain('No fee');
   });
+
+  it('TC-R1-69-40 drive card of a zero-fee drive: last date to apply, no pay', () => {
+    const card = (lang: 'en' | 'bn', fee: { onlinePaise: number } | null): string => {
+      const page = render(createElement(DriveCard, { lang, drive: driveItem(CODE, { fee }) }));
+      const text = textOf(page.container);
+      cleanup();
+      return text;
+    };
+    const en0 = card('en', { onlinePaise: 0 });
+    expect(en0).toContain('Last date to apply: ');
+    expect(en0).not.toContain('apply and pay');
+    const bn0 = card('bn', { onlinePaise: 0 });
+    expect(bn0).toContain('আবেদনের শেষ তারিখ: ');
+    expect(bn0).not.toContain('আবেদন ও ফি জমার শেষ তারিখ');
+    expect(card('en', { onlinePaise: 17000 })).toContain('Last date to apply and pay: ');
+    expect(card('bn', { onlinePaise: 17000 })).toContain('আবেদন ও ফি জমার শেষ তারিখ: ');
+    expect(card('en', null)).toContain('Last date to apply and pay: ');
+  });
 });
