@@ -61,6 +61,11 @@ export const PERS1 = {
   motherName: 'MITA MONDAL',
   gender: 'female',
   category: 'OBC',
+  maritalStatus: 'unmarried',
+  husbandName: null,
+  religion: null,
+  religionOther: null,
+  community: null,
 };
 // An address in West Bengal (IN-WB): the 2 master codes, no free-text names.
 export const ADDR1 = {
@@ -97,18 +102,32 @@ export const ADDR3 = {
   pinCode: '560001',
   railwayStation: 'Sample Town Halt',
 };
+// The body of PUT /profile/address for a permanent address with the same communication address:
+// the state confirmation is the state of the address (R1-61 P20).
+export function addressBody(permanent: { stateCode: string }): Record<string, unknown> {
+  return {
+    permanent,
+    confirmPermanentStateCode: permanent.stateCode,
+    communicationSameAsPermanent: true,
+    communication: null,
+  };
+}
 export const EDU1 = [
   {
     level: 'madhyamik',
     board: 'West Bengal Board of Secondary Education',
     year: 2019,
     rollNumber: '0412 1190 0087',
+    marks: 60,
+    grade: null,
   },
   {
     level: 'higher_secondary',
     board: 'West Bengal Council of Higher Secondary Education',
     year: 2021,
     rollNumber: null,
+    marks: 60,
+    grade: null,
   },
 ];
 export const LANG1 = [
@@ -128,6 +147,33 @@ export function spaced(aadhaar: string): string {
   return `${aadhaar.slice(0, 4)} ${aadhaar.slice(4, 8)} ${aadhaar.slice(8)}`;
 }
 
+// What FULL adds to OLD, and what a test can change in the row.
+export interface FullValues {
+  category: string;
+  maritalStatus: string | null;
+  husbandName: string | null;
+  religion: string | null;
+  religionOther: string | null;
+  community: string | null;
+  marks0: number | null;
+  grade0: string | null;
+  marks1: number | null;
+  grade1: string | null;
+}
+
+const OLD_VALUES: FullValues = {
+  category: 'OBC',
+  maritalStatus: null,
+  husbandName: null,
+  religion: null,
+  religionOther: null,
+  community: null,
+  marks0: null,
+  grade0: null,
+  marks1: null,
+  grade1: null,
+};
+
 export type ProfileSection = 'personal' | 'address' | 'education' | 'languages' | 'aadhaar';
 export type Row = Record<string, unknown>;
 // A page, or a request context of its own ({ request }): its cookies are those of its context.
@@ -143,7 +189,7 @@ export interface SentMessage {
 
 export interface ProfileApi {
   put(section: ProfileSection, body: unknown): Promise<APIResponse>;
-  // FULL(A): PERS1, ADDR1 with communicationSameAsPermanent true, EDU1, LANG1, then the Aadhaar.
+  // FULL(A) of R1-12 (with the legacy fields of R1-61 P20): PERS1, ADDR1 with communicationSameAsPermanent true, EDU1, LANG1, then the Aadhaar.
   full(aadhaar?: string): Promise<void>;
 }
 
@@ -160,6 +206,11 @@ export interface World {
   // The events of the account as the actor or as the object (account.register has no actor),
   // ordered by id.
   accountEvents(accountId: string): Promise<Row[]>;
+  // The row OLD of the test-case file of R1-61 (the R1-12 columns only, version 5), and the row
+  // FULL (OLD plus the legacy values), both written with SQL as a test seed (no audit row). The
+  // account must exist. The row has no Aadhaar number.
+  seedOld(accountId: string): Promise<void>;
+  seedFull(accountId: string, changes?: Partial<FullValues>): Promise<void>;
   checkChain(): Promise<ChainCheckResult[]>; // audit_link, then checkAuditChain of the 2 tables
   messages(): Promise<SentMessage[]>;
   // BAD(bit) or BAD(k9) of the test-case file on the row of the account, as prb_migrator with
@@ -237,6 +288,40 @@ async function asUser<T>(url: string, fn: (client: pg.Client) => Promise<T>): Pr
   }
 }
 
+// Writes OLD or FULL of the test-case file for the account (version 5). A test seed: the triggers
+// are off, so no audit row. The subdivision TS11 is the one of the police station TP111.
+async function writeRow(accountId: string, values: FullValues, withNew: boolean): Promise<void> {
+  const old = [
+    { level: 'madhyamik', board: 'WBBSE', year: 2019, rollNumber: null },
+    { level: 'higher_secondary', board: 'WBCHSE', year: 2021, rollNumber: null },
+  ];
+  const education = withNew
+    ? [
+        { ...old[0], marks: values.marks0, grade: values.grade0 },
+        { ...old[1], marks: values.marks1, grade: values.grade1 },
+      ]
+    : old;
+  const languages = [{ language: 'bengali', ability: 'read_write_speak' }];
+  await asAdmin(async (c) => {
+    await c.query('set session_replication_role = replica');
+    await c.query('delete from public.candidate_profile where account_id = $1', [accountId]);
+    await c.query(
+      "insert into public.candidate_profile (account_id, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages) values ($1, 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $2, $3, $4, $5, $6, $7, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $8::jsonb, $9::jsonb)",
+      [
+        accountId,
+        values.category,
+        values.maritalStatus,
+        values.husbandName,
+        values.religion,
+        values.religionOther,
+        values.community,
+        JSON.stringify(education),
+        JSON.stringify(languages),
+      ],
+    );
+  });
+}
+
 export function createWorld(connections: Connections): World {
   const { appDb, migratorDb, redis } = connections;
   let m0Text = '';
@@ -299,10 +384,7 @@ export function createWorld(connections: Connections): World {
         async full(aadhaar = AA1) {
           const steps: [ProfileSection, Record<string, unknown>][] = [
             ['personal', { ...PERS1 }],
-            [
-              'address',
-              { permanent: ADDR1, communicationSameAsPermanent: true, communication: null },
-            ],
+            ['address', addressBody(ADDR1)],
             ['education', { items: EDU1 }],
             ['languages', { items: LANG1 }],
             ['aadhaar', { aadhaar }],
@@ -316,6 +398,21 @@ export function createWorld(connections: Connections): World {
         },
       };
     },
+    seedOld: (accountId) => writeRow(accountId, OLD_VALUES, false),
+    seedFull: (accountId, changes = {}) =>
+      writeRow(
+        accountId,
+        {
+          ...OLD_VALUES,
+          maritalStatus: 'married',
+          husbandName: 'RAHUL DAS',
+          religion: 'hinduism',
+          marks0: 78.25,
+          grade1: 'A+',
+          ...changes,
+        },
+        true,
+      ),
     async profileRow(accountId) {
       const result = await sql<Row>`
         select * from candidate_profile where account_id = ${accountId}`.execute(migratorDb);
