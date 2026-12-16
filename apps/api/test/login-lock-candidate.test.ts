@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   P1,
   P2,
+  P3,
   UA,
   eventsOf,
   expectError,
@@ -28,6 +29,7 @@ import {
 import { withBlockedAudit } from './staff-world.js';
 
 const world = useAccountWorld();
+// P2 is the wrong password of A1 and the right password of A2: a wrong login of A2 uses P3.
 const BOT_FREE = { BOT_CHECK_IP_FREE: '1000', BOT_CHECK_DEVICE_FREE: '1000' };
 const LOCKED = 'account.login_locked';
 
@@ -176,7 +178,7 @@ describe('the login limit of the candidates', () => {
     for (const login of ['9876500001', '9876500003']) {
       for (let i = 0; i < 5; i += 1) await wrongLogin(c, login, IPA);
     }
-    for (let n = 1; n <= 20; n += 1) await wrongLogin(c, '9876500002', ipn(n));
+    for (let n = 1; n <= 20; n += 1) await loginFrom(c, '9876500002', P3, ipn(n));
     for (let n = 21; n <= 40; n += 1) await wrongLogin(c, '9876500004', ipn(n));
     calls.verify.length = 0;
     const counts = await w.auditCounts();
@@ -187,6 +189,7 @@ describe('the login limit of the candidates', () => {
       await loginFrom(c, '9876500001', P2, IPA),
       await loginFrom(c, '9876500003', P2, IPA),
       await loginFrom(c, '9876500001', P1, IPA),
+      // P2 is the right password of A2.
       await loginFrom(c, '9876500002', P2, IPB),
       await loginFrom(c, '9876500004', P2, IPB),
     ];
@@ -245,7 +248,7 @@ describe('the login limit of the candidates', () => {
     // (c) The account lock, then a try that sets both.
     for (let n = 1; n <= 5; n += 1) {
       for (let i = 0; i < 4; i += 1) {
-        expectError(await wrongLogin(c, '9876500002', ipn(n)), 401, 'unauthorized');
+        expectError(await loginFrom(c, '9876500002', P3, ipn(n)), 401, 'unauthorized');
       }
     }
     const ofA2 = async () =>
@@ -254,7 +257,7 @@ describe('the login limit of the candidates', () => {
       { scope: 'account', seconds: 60 },
     ]);
     w.at(60);
-    expectError(await wrongLogin(c, '9876500002', ipn(5)), 401, 'unauthorized');
+    expectError(await loginFrom(c, '9876500002', P3, ipn(5)), 401, 'unauthorized');
     const a2Rows = await ofA2();
     expect(a2Rows.map((row) => row.new_value)).toEqual([
       { scope: 'account', seconds: 60 },
