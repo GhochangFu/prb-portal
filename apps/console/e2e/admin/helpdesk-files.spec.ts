@@ -255,11 +255,13 @@ test('TC-R1-25-74 the photo opens in a new tab and the document downloads, each 
 
     // The photo: a new tab with the image of FP (image/jpeg); the console page does not change.
     const photo = page.getByRole('link', { name: 'Open the photo', exact: true });
-    const [popup] = await Promise.all([page.waitForEvent('popup'), photo.click()]);
-    const image = await popup.waitForEvent('response', (response) =>
-      response.url().includes('X-Amz-'),
-    );
+    const [popup, image] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.context().waitForEvent('response', (response) => response.url().includes('X-Amz-')),
+      photo.click(),
+    ]);
     await popup.waitForLoadState();
+    expect(image.frame().page()).toBe(popup);
     expect(image.status()).toBe(200);
     expect(image.headers()['content-type']).toBe('image/jpeg');
     expect((await image.body()).equals(Buffer.from(FILE_BYTES.FP()))).toBe(true);
@@ -406,7 +408,11 @@ test('TC-R1-25-80 the search, the detail and a file open with the keyboard alone
     // fields and "Search".
     await page.goto('/helpdesk');
     await expect(kindField(page)).toBeVisible();
-    const order = await pressTo(page, 'Tab', 'Search');
+    // A date field has 1 Tab stop for each of its parts and its calendar button: 1 name for each
+    // field.
+    const order = (await pressTo(page, 'Tab', 'Search')).filter(
+      (name, i, all) => i === 0 || name !== all[i - 1],
+    );
     expect(order[0]).toBe('Skip to main content');
     const nav = [
       'Dashboard',

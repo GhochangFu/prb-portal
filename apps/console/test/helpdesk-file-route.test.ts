@@ -2,8 +2,11 @@
 // <slot> asks the admin group for a signed read link and answers 303 to it, with no-store and
 // no-referrer and an empty body. A bad path part makes no call. Each answer of the admin group
 // has its page. No log line and no page has the link. HEAD gives 405 with no call.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { SLOT, SLOT_PATH } from '../lib/helpdesk-view.js';
 import { endedPath } from '../lib/session-ended.js';
 
 const ADMIN_API_URL = 'http://api-internal.test:3101';
@@ -220,6 +223,8 @@ describe('GET /helpdesk/candidates/<id>/files/<drive>/<slot>', () => {
       { ...PHOTO, slot: 'photo%2F..' },
       { ...PHOTO, slot: 'photo/..' },
       { ...PHOTO, slot: '..' },
+      { ...PHOTO, slot: '.' },
+      { ...PHOTO, slot: '.photo' },
       { ...PHOTO, slot: 'photo?x=1' },
       { ...PHOTO, slot: 'document.a-b' },
       { ...PHOTO, slot: 'phöto' },
@@ -263,11 +268,26 @@ describe('GET /helpdesk/candidates/<id>/files/<drive>/<slot>', () => {
     const mod = await route();
     for (const method of ['HEAD', 'POST', 'PUT', 'DELETE'] as const) {
       const handler = mod[method];
-      const res = await handler();
+      const res = handler();
       expect(res.status, method).toBe(405);
       expect(res.headers.get('allow'), method).toBe('GET');
       expect(await res.text(), method).toBe('');
     }
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-25-62 (unit) the slot characters of a path follow files-read.ts of the API', () => {
+    const api = readFileSync(
+      fileURLToPath(new URL('../../api/src/helpdesk/files-read.ts', import.meta.url)),
+      'utf8',
+    );
+    const characters = /const SLOT_CHARACTERS = \/\^\[([^\]]+)\]\+\$\/;/.exec(api)?.[1];
+    expect(characters).toBe('A-Za-z0-9_.');
+    expect(SLOT_PATH.source).toBe(`^[A-Za-z][${String(characters)}]*$`);
+    // Each slot of SLOT is a SLOT_PATH.
+    for (const slot of ['photo', 'signature', 'document.madhyamik_admit', 'document.Caste']) {
+      expect(SLOT.test(slot), slot).toBe(true);
+      expect(SLOT_PATH.test(slot), slot).toBe(true);
+    }
   });
 });

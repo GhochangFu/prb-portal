@@ -650,6 +650,10 @@ export const HELPDESK_TEXT = {
   openSignature: 'Open the signature',
   download: (name: string) => `Download ${name}`,
   fileUnavailable: 'The file cannot be opened now. Try again later.',
+  // The pages of the file route (Task 12): a path part of a bad form (400), 404.
+  fileAddressInvalid: 'The file address is not valid',
+  fileNotFound: 'File not found',
+  fileDriveNotFound: 'Drive not found',
   forbidden: 'You do not have access to this page',
   notFound: 'Candidate not found',
   // The words of the values. A value that is not in a list shows as it is.

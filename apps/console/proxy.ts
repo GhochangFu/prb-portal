@@ -129,8 +129,16 @@ function writeOnHelpdesk(method: string, pathname: string): boolean {
   return !(method === 'POST' && pathname === HELPDESK_SEARCH);
 }
 
-function notAllowed(context: Context): NextResponse {
-  return finish(new NextResponse(null, { status: 405, headers: { Allow: 'GET, HEAD' } }), context);
+// R1-25 Task 12 (lead ruling 4): the file route of the helpdesk has GET only. HEAD gives 405 too
+// (before the session check: a HEAD makes no call), with Allow: GET.
+const HELPDESK_FILE = /^\/helpdesk\/candidates\/[^/]+\/files\/[^/]+\/[^/]+$/;
+
+function isHelpdeskFile(pathname: string): boolean {
+  return HELPDESK_FILE.test(pathname);
+}
+
+function notAllowed(context: Context, allow = 'GET, HEAD'): NextResponse {
+  return finish(new NextResponse(null, { status: 405, headers: { Allow: allow } }), context);
 }
 
 function cookieToken(request: NextRequest, name: string): string | undefined {
@@ -210,6 +218,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (!client.ok) return finish(new NextResponse(null, { status: 400 }), context);
 
   const { pathname } = request.nextUrl;
+  if (request.method !== 'GET' && isHelpdeskFile(pathname)) return notAllowed(context, 'GET');
   if (writeOnHelpdesk(request.method, pathname)) return notAllowed(context);
   if (
     (request.method !== 'GET' && request.method !== 'HEAD') ||

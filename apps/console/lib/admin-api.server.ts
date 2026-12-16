@@ -10,7 +10,7 @@ import {
   type DuplicatePairAnswer,
   type DuplicateQueueAnswer,
 } from './duplicate-view';
-import { CANDIDATE_ID } from './helpdesk-view';
+import { CANDIDATE_ID, SLOT_PATH } from './helpdesk-view';
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
 import { STAFF_COOKIE, type Forward } from './request-info';
@@ -567,6 +567,82 @@ export function getHelpdeskCandidate(
 ): Promise<Loaded<HelpdeskCandidateAnswer>> {
   if (!CANDIDATE_ID.test(candidateId)) return Promise.resolve({ status: 'not_found' });
   return load(`/admin/v1/helpdesk/candidates/${candidateId.toLowerCase()}`, token, forward);
+}
+
+/** The answer of the file route of the console for the link route of the admin group. */
+export type HelpdeskLinkLoaded =
+  | { status: 'ok'; url: string }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'bad_request' }
+  | { status: 'not_found'; code: 'drive_not_found' | 'slot_not_found' | 'file_not_found' | null }
+  | { status: 'unavailable' };
+
+// The pattern of the link route: the only path of a log line of a link call (the path has the
+// candidate ID, and the answer has the signed link).
+const HELPDESK_LINK_PATTERN =
+  '/admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link';
+const LINK_NOT_FOUND = new Set(['drive_not_found', 'slot_not_found', 'file_not_found']);
+
+// The url of a link answer: an http or https URL text, else null.
+function linkUrlOf(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { url } = body as { url?: unknown };
+  if (typeof url !== 'string' || !URL.canParse(url)) return null;
+  const { protocol } = new URL(url);
+  return protocol === 'https:' || protocol === 'http:' ? url : null;
+}
+
+/**
+ * GET /admin/v1/helpdesk/candidates/:id/files/:driveCode/:slot/link. A candidate ID, a drive code
+ * (DRIVE_CODE) or a slot (SLOT_PATH: the slot rule of parseSlot) that fails its check makes no
+ * call: bad_request. ok only for an https or http url text. The log line has only the route
+ * pattern, never the url.
+ */
+export async function getHelpdeskFileLink(
+  token: string,
+  forward: Forward,
+  target: { candidateId: string; driveCode: string; slot: string },
+): Promise<HelpdeskLinkLoaded> {
+  const { candidateId, driveCode, slot } = target;
+  if (!CANDIDATE_ID.test(candidateId) || !DRIVE_CODE.test(driveCode) || !SLOT_PATH.test(slot)) {
+    return { status: 'bad_request' };
+  }
+  const path = `/admin/v1/helpdesk/candidates/${candidateId.toLowerCase()}/files/${driveCode}/${slot}/link`;
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
+      headers: callHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logUnavailable(forward, HELPDESK_LINK_PATTERN, {
+      errorName: error instanceof Error ? error.name : 'unknown',
+    });
+    return { status: 'unavailable' };
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (res.status === 200) {
+    const url = linkUrlOf(body);
+    if (url !== null) return { status: 'ok', url };
+    logUnavailable(forward, HELPDESK_LINK_PATTERN, { status: 200 });
+    return { status: 'unavailable' };
+  }
+  if (res.status === 400) return { status: 'bad_request' };
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 403) return { status: 'forbidden' };
+  if (res.status === 404) {
+    const error = (body as { error?: unknown } | null)?.error;
+    const code =
+      typeof error === 'string' && LINK_NOT_FOUND.has(error)
+        ? (error as 'drive_not_found' | 'slot_not_found' | 'file_not_found')
+        : null;
+    return { status: 'not_found', code };
+  }
+  // 503 drive_unavailable or storage_unavailable: a known state of the admin group, no log line.
+  if (res.status !== 503) logUnavailable(forward, HELPDESK_LINK_PATTERN, { status: res.status });
+  return { status: 'unavailable' };
 }
 
 // ---- The audit log view (R1-28). ----

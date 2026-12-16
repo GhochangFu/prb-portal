@@ -15,6 +15,7 @@ import { HELPDESK_TEXT } from '../../lib/messages';
 import { endedPath } from '../../lib/session-ended';
 import { fieldText, useFormErrors } from '../sign-in/useFormErrors';
 import { ResultTable } from './ResultTable';
+import './search-form.css';
 
 const PAGE = '/helpdesk';
 const ROUTE = '/helpdesk/search';
@@ -143,7 +144,7 @@ export function SearchForm({ token }: { token: string }): ReactElement {
               {HELPDESK_TEXT.dobLabel}
             </label>
             <input
-              className="rb-input rb-w-sm"
+              className="rb-input rb-w-sm helpdesk-date"
               id={DOB_ID}
               name="dateOfBirth"
               type="date"

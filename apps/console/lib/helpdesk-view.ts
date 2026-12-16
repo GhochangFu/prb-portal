@@ -19,6 +19,17 @@ export const SLOT = /^(?:photo|signature|document\.(?:[A-Za-z][A-Za-z0-9_]{0,63}
 const DOCUMENT_PREFIX = 'document.';
 
 /**
+ * The slot part of a file path that the file route sends to the admin group (lead ruling: the
+ * slot rule of parseSlot). SLOT, and each other text of the characters of a slot that starts with
+ * a letter (for example `Photo`, `video`, `document.Caste`): the admin group answers 404
+ * slot_not_found or file_not_found. Each other text makes no call (400). The characters are
+ * SLOT_CHARACTERS of apps/api/src/helpdesk/files-read.ts (a test compares them); the first letter
+ * keeps out the path segments `.` and `..` (a URL would remove them: another route of the admin
+ * group). Each slot of SLOT starts with a letter.
+ */
+export const SLOT_PATH = /^[A-Za-z][A-Za-z0-9_.]*$/;
+
+/**
  * The drive code of a file link. A copy of DRIVE_CODE of admin-api.server.ts: the components load
  * no .server module (TC-R1-29-74).
  */
