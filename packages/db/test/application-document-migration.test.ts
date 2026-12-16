@@ -472,7 +472,9 @@ describe('R1-17 the migration 0015 on a database at 0012', () => {
     );
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: ['0015_application_document'] }],
+      drives: [
+        { code: 'drive_a', applied: ['0014_draft_summary_outbox', '0015_application_document'] },
+      ],
     });
     expect(await todoOf([pending, complete, paid, draft])).toEqual([
       { id: pending, kind: 'application_pdf' },
