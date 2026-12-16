@@ -214,11 +214,9 @@ describe('the drive card in layout A', () => {
   });
 
   it('TC-R1-62-36 (unit) the title of the Advertisements page', () => {
-    const { drivesMetadata } = drivesScreen as typeof drivesScreen & {
-      drivesMetadata?: (lang: 'en' | 'bn') => { title?: unknown };
-    };
+    const { drivesMetadata } = drivesScreen;
     expect(typeof drivesMetadata).toBe('function');
-    expect(drivesMetadata?.('en').title).toBe('Advertisements – WBPRB');
-    expect(drivesMetadata?.('bn').title).toBe(`${t('bn', 'drives.title')} – WBPRB`);
+    expect(drivesMetadata('en').title).toBe('Advertisements – WBPRB');
+    expect(drivesMetadata('bn').title).toBe(`${t('bn', 'drives.title')} – WBPRB`);
   });
 });
