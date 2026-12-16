@@ -73,8 +73,10 @@ describe('the audit and the storage of the application draft', () => {
       new_value: { section: 'service', values: SVC_N },
     });
     const changes = await driveChanges(w, DBW);
+    // R1-23 (drive 0014): the start writes the outbox row of the draft; a save writes none.
     expect(changes.map((row) => [row.table_name, row.operation])).toEqual([
       ['application_draft', 'INSERT'],
+      ['summary_outbox', 'INSERT'],
       ['application_draft', 'UPDATE'],
       ['application_draft', 'UPDATE'],
     ]);
@@ -98,7 +100,7 @@ describe('the audit and the storage of the application draft', () => {
         [p1.id],
       ),
     );
-    const direct = (await driveChanges(w, DBW)).slice(3);
+    const direct = (await driveChanges(w, DBW)).slice(4);
     expect(direct).toHaveLength(1);
     expect(direct[0]).toMatchObject({
       table_name: 'application_draft',
@@ -138,7 +140,20 @@ describe('the audit and the storage of the application draft', () => {
     // Planner decision P1: the 5 profile values are stored too.
     expect(row?.field_values).toStrictEqual({ ...P1_FORM, ...service, ...EDU_W });
     expect(await driveRows(w, DBW, 'application')).toEqual([]);
-    expect(await driveRows(w, DBW, 'summary_outbox')).toEqual([]);
+    // R1-23 (drive 0014): 1 outbox row of the draft key; it holds no answer of the draft.
+    const outbox = await driveRows(w, DBW, 'summary_outbox');
+    expect(outbox).toHaveLength(1);
+    expect(Object.keys(outbox[0]?.payload as Row).sort()).toEqual([
+      'application_id',
+      'application_no',
+      'application_state',
+      'candidate_id',
+      'changed_at',
+      'current_stage',
+      'deleted',
+      'payment_state',
+      'version',
+    ]);
     for (const code of OTHER_DRIVES) {
       expect(await driveRows(w, code, 'application_draft'), code).toEqual([]);
     }
@@ -153,6 +168,8 @@ describe('the audit and the storage of the application draft', () => {
     expect(canDelete).toBe(false);
   });
 
+  // R1-23 (owner decision 2026-12-15, drive 0014): the draft has 1 summary row with the state
+  // draft, the negative draft id and no number; still no application. A save changes nothing.
   it('TC-R1-14-09 the summary copy job finds no application in a draft', async () => {
     const w = world();
     setClock(w, T1);
@@ -175,9 +192,19 @@ describe('the audit and the storage of the application draft', () => {
           ).rows,
       );
     const expectNoApplication = async (): Promise<void> => {
-      expect(await driveRows(w, DBW, 'summary_outbox')).toEqual([]);
+      const outbox = await driveRows(w, DBW, 'summary_outbox');
+      expect(outbox).toHaveLength(1);
+      expect(Number(outbox[0]?.application_id)).toBeLessThan(0);
       expect(await driveRows(w, DBW, 'application')).toEqual([]);
-      expect(await summaryRows()).toEqual([]);
+      const summary = await summaryRows();
+      expect(summary).toHaveLength(1);
+      expect(summary[0]).toMatchObject({
+        application_no: null,
+        application_state: 'draft',
+        version: '1',
+        deleted: false,
+      });
+      expect(Number(summary[0]?.application_id)).toBeLessThan(0);
     };
 
     await runSummaryCopy({ centralDatabaseUrl: w.pg.appUrl, logger });

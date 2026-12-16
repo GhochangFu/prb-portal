@@ -16,6 +16,7 @@ import type { Transaction } from 'kysely';
 import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../drives.js';
 import { parseSummaryPayload, type SummaryPayload } from '../payload.js';
 import {
+  candidatesOfApplications,
   clearMovedPayloads,
   markOutboxRows,
   readOutboxBatch,
@@ -64,7 +65,37 @@ function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
   return [...latest.values()];
 }
 
-// In the central transaction, with 1 upsert for all payloads: first the upsert of the payloads
+// R1-23 (item plan L14): a draft payload (a negative id) never takes the candidate of an
+// application. It is written with candidate_id null when (a) the batch has a payload of an
+// application (a positive id) with the same candidate, or (b) a summary row of an application holds
+// the candidate in the drive (an other run copied the application first: 2 runs read the outbox
+// rows out of order with skip locked). The version of the draft payload is kept.
+async function guardDraftPayloads(
+  central: Transaction<unknown>,
+  drive: string,
+  payloads: readonly SummaryPayload[],
+): Promise<SummaryPayload[]> {
+  const drafts = payloads.filter((p) => p.applicationId < 0 && p.candidateId !== null);
+  if (drafts.length === 0) return [...payloads];
+  const taken = new Set(
+    payloads.filter((p) => p.applicationId > 0 && p.candidateId !== null).map((p) => p.candidateId),
+  );
+  const held = await candidatesOfApplications(
+    central,
+    drive,
+    drafts.map((p) => p.candidateId ?? ''),
+  );
+  return payloads.map((p) =>
+    p.applicationId < 0 &&
+    p.candidateId !== null &&
+    (taken.has(p.candidateId) || held.has(p.candidateId))
+      ? { ...p, candidateId: null }
+      : p,
+  );
+}
+
+// In the central transaction, first the guard of the draft payloads, then with 1 upsert for all
+// payloads: first the upsert of the payloads
 // without a candidate (they release their candidates; an application without a summary row gets
 // 1 with candidate_id null, so the version of the release is kept), then the clear of the moved
 // candidates (an other summary row that still holds a candidate of the batch loses it), then the
@@ -74,8 +105,9 @@ function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
 async function writeSummary(
   central: Transaction<unknown>,
   drive: string,
-  payloads: readonly SummaryPayload[],
+  batch: readonly SummaryPayload[],
 ): Promise<number> {
+  const payloads = await guardDraftPayloads(central, drive, batch);
   const released = payloads.filter((payload) => payload.candidateId === null);
   const candidates = payloads.filter((payload) => payload.candidateId !== null);
   const updated = released.length === 0 ? 0 : await upsertSummaryRows(central, drive, released);

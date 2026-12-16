@@ -7,6 +7,7 @@ import {
   type PortalNavKey,
   langOfPath,
   parseDisplaySettings,
+  PORTAL_ROUTES,
   safePath,
   TEXT_SIZE_COOKIE,
   THEME_COOKIE,
@@ -33,8 +34,15 @@ export function readShellContext(
   };
 }
 
-/** `home` on the home page (`/` or `/bn`, with or without a query); no current item elsewhere. */
+/**
+ * `home` on the home page (`/` or `/bn`, with or without a query); `applications` on the page My
+ * applications (R1-23 P9); no current item elsewhere.
+ */
 export function currentNavOf(path: string): PortalNavKey | undefined {
   const pathname = path.split(/[?#]/, 1)[0];
-  return pathname === '/' || pathname === '/bn' ? 'home' : undefined;
+  if (pathname === '/' || pathname === '/bn') return 'home';
+  if (pathname === PORTAL_ROUTES.applications || pathname === `/bn${PORTAL_ROUTES.applications}`) {
+    return 'applications';
+  }
+  return undefined;
 }

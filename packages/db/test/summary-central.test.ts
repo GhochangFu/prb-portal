@@ -45,7 +45,8 @@ const COLUMNS: [string, string, string, boolean][] = [
   ['candidate_summary', 'drive_code', 'text', false],
   ['candidate_summary', 'application_id', 'bigint', false],
   ['candidate_summary', 'candidate_id', 'text', true],
-  ['candidate_summary', 'application_no', 'text', false],
+  // R1-23 (central 0017): null for a draft row (a negative id).
+  ['candidate_summary', 'application_no', 'text', true],
   ['candidate_summary', 'application_state', 'text', true],
   ['candidate_summary', 'payment_state', 'text', true],
   ['candidate_summary', 'current_stage', 'text', true],
@@ -115,6 +116,9 @@ describe('the central summary tables', () => {
         [[...TABLES]],
       );
       expect(Object.fromEntries(constraints.rows.map((r) => [r.name, r.definition]))).toEqual({
+        // R1-23 (central 0017): only a draft row (a negative id) has no application number.
+        candidate_summary_application_no_check:
+          'CHECK (((application_no IS NOT NULL) OR (application_id < 0)))',
         candidate_summary_candidate_drive_key:
           'UNIQUE (candidate_id, drive_code) DEFERRABLE INITIALLY DEFERRED',
         candidate_summary_deleted_check: 'CHECK (((NOT deleted) OR (candidate_id IS NULL)))',

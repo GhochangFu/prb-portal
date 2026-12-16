@@ -97,6 +97,7 @@ describe('the support of the test world', () => {
       '0011_candidate_unlink',
       '0012_drive_config_publish',
       '0013_audit_read_index',
+      '0017_summary_draft',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -111,6 +112,7 @@ describe('the support of the test world', () => {
       '0010_draft_declarations',
       '0011_application_submit',
       '0012_application_fee_payment',
+      '0014_draft_summary_outbox',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
@@ -276,6 +278,7 @@ describe('the support of the test world', () => {
       '0010_draft_declarations.sql',
       '0011_application_submit.sql',
       '0012_application_fee_payment.sql',
+      '0014_draft_summary_outbox.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

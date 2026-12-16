@@ -8,8 +8,13 @@
 //    summary row gets candidate_id null (a row is inserted when there is none). An other summary
 //    row that still holds a candidate of the batch loses it (clearMovedCandidates). A row with
 //    summary_version 0 is skipped.
+// R1-23 (item plan L15): then it reads the drafts that are not submitted (submitted_at null) in
+// batches of draft id, as the values of their insert payload (the negative draft id, version 1),
+// and writes them in the same way. A draft row never takes the candidate of an application row
+// (item plan L14 (b)): it is written with candidate_id null then.
 // After the last batch of the drive it marks the orphan rows (item plan L6): the summary rows of
-// the drive with deleted false whose application is not in the drive database get deleted true
+// the drive with deleted false whose application is not in the drive database (or whose draft is
+// submitted or gone) get deleted true
 // and candidate_id null; the version stays. It reads the summary rows in batches, and writes each
 // batch that has an orphan in 1 central transaction (audited, read committed). A row changes only
 // when it still has the version that the rebuild read, so a copy at the same time wins.
@@ -26,11 +31,14 @@ import { batchSizeOf, forEachDrive, onCentral, type SummaryJobDeps } from '../dr
 import { SummaryError } from '../errors.js';
 import { DRIVE_CODE_PATTERN } from '../job-data.js';
 import {
+  FIRST_SUMMARY_KEY,
+  candidatesOfApplications,
   clearMovedCandidates,
   countNewerSummaryRows,
   existingApplicationIds,
   markDeletedSummaryRows,
   readApplicationBatch,
+  readDraftBatch,
   readSummaryKeys,
   upsertSummaryValues,
   type ApplicationSummaryRow,
@@ -43,7 +51,7 @@ const JOB = 'summary-rebuild';
 export interface SummaryRebuildEntry {
   drive: string;
   status: 'rebuilt' | 'skipped' | 'unavailable' | 'failed';
-  read: number; // application rows read
+  read: number; // application rows and draft rows (R1-23) read
   written: number; // summary rows inserted or updated
   unchanged: number; // the summary row was equal
   newer: number; // the summary row has a higher version: no write
@@ -77,8 +85,9 @@ function context(drive: string): AuditContext {
 async function writeBatch(
   central: Transaction<unknown>,
   drive: string,
-  rows: readonly ApplicationSummaryRow[],
+  read: readonly ApplicationSummaryRow[],
 ): Promise<RebuildCounts> {
+  const rows = await guardDraftRows(central, drive, read);
   const sent = rows.filter((row) => row.version !== '0');
   const released = sent.filter((row) => row.candidate_id === null);
   const candidates = sent.filter((row) => row.candidate_id !== null);
@@ -99,6 +108,29 @@ async function writeBatch(
   };
 }
 
+// R1-23 (item plan L14 (b)): a draft row (a negative id) whose candidate a summary row of an
+// application holds in the drive gets candidate_id null.
+async function guardDraftRows(
+  central: Transaction<unknown>,
+  drive: string,
+  rows: readonly ApplicationSummaryRow[],
+): Promise<ApplicationSummaryRow[]> {
+  const drafts = rows.filter(
+    (row) => row.application_id.startsWith('-') && row.candidate_id !== null,
+  );
+  if (drafts.length === 0) return [...rows];
+  const held = await candidatesOfApplications(
+    central,
+    drive,
+    drafts.map((row) => row.candidate_id ?? ''),
+  );
+  return rows.map((row) =>
+    row.application_id.startsWith('-') && row.candidate_id !== null && held.has(row.candidate_id)
+      ? { ...row, candidate_id: null }
+      : row,
+  );
+}
+
 // After the batches of the drive: marks the summary rows of the drive that have no application
 // (item plan L6). The audit_event row of a batch that marks rows has new_value { deleted }. A batch
 // with no orphan writes nothing. Returns the count of the marked rows.
@@ -109,7 +141,7 @@ async function markOrphans(
   batchSize: number,
 ): Promise<number> {
   let deleted = 0;
-  let lastId = '0';
+  let lastId = FIRST_SUMMARY_KEY;
   for (;;) {
     const keys = await onCentral(() =>
       readSummaryKeys(databases.central, drive, lastId, batchSize),
@@ -143,12 +175,7 @@ async function rebuildDrive(
   const db = databases.open(ref);
   const drive = counts.drive;
   const batchSize = batchSizeOf(deps);
-  let lastId = '0';
-  for (;;) {
-    const rows = await readApplicationBatch(db, lastId, batchSize);
-    const last = rows.at(-1);
-    if (last === undefined) break;
-    lastId = last.application_id;
+  const write = async (rows: readonly ApplicationSummaryRow[]): Promise<void> => {
     await deps.hooks?.afterDriveRead?.({ job: JOB, drive });
     await deps.hooks?.beforeCentralWrite?.({ job: JOB, drive });
     const batch = await onCentral(() =>
@@ -162,6 +189,22 @@ async function rebuildDrive(
     counts.unchanged += batch.unchanged;
     counts.newer += batch.newer;
     counts.skipped += batch.skipped;
+  };
+  let lastId = '0';
+  for (;;) {
+    const rows = await readApplicationBatch(db, lastId, batchSize);
+    const last = rows.at(-1);
+    if (last === undefined) break;
+    lastId = last.application_id;
+    await write(rows);
+  }
+  let lastDraftId = '0';
+  for (;;) {
+    const drafts = await readDraftBatch(db, lastDraftId, batchSize);
+    const last = drafts.at(-1);
+    if (last === undefined) break;
+    lastDraftId = last.draftId;
+    await write(drafts.map((draft) => draft.row));
   }
   counts.deleted += await markOrphans(databases, db, drive, batchSize);
   await calculateDriveStatistics(databases, ref, { actorId: JOB, driveDb: db });
