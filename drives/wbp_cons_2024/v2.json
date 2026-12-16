@@ -83,8 +83,8 @@
             "bn": "লিঙ্গ"
           },
           "help": {
-            "en": "Select your gender correctly. If it is wrong, the Board can cancel your candidature at any time during the recruitment.",
-            "bn": "আপনার লিঙ্গ সঠিকভাবে নির্বাচন করুন। ভুল হলে নিয়োগ প্রক্রিয়া চলাকালীন যে কোনো সময়ে বোর্ড আপনার প্রার্থীপদ বাতিল করতে পারে।"
+            "en": "Select your gender correctly. If it is wrong, the Board will cancel your candidature at any time during the recruitment.",
+            "bn": "আপনার লিঙ্গ সঠিকভাবে নির্বাচন করুন। ভুল হলে নিয়োগ প্রক্রিয়া চলাকালীন যে কোনো সময়ে বোর্ড আপনার প্রার্থীপদ বাতিল করবে।"
           },
           "required": true,
           "options": [
