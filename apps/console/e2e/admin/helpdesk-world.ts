@@ -6,10 +6,31 @@
 // candidate, no summary row, the registration numbers start again at 1 (so H1 is WBPRB26R0000001),
 // kpsi26 and wbpc26 ready, kpc26 failed, and the clock of M at T25. The search events are the
 // audit events helpdesk.search of M in the running test.
-import { randomUUID } from 'node:crypto';
+// Task 11 adds the part of HW that the detail page reads: the profiles (the Aadhaar of H1 with the
+// key k1 of M, of H3 with the key ID k9 that is not in the ring), the application_file rows of H1
+// and H2 in the drive databases, the published configuration of kpsi26 with the document
+// madhyamik_admit (open point 2 of the plan: only in the helpdesk tests, and reset() removes it, so
+// the drive lists of the R1-24 and R1-29 tests do not change), kpc26 ready with its port closed,
+// and an account with a long name and a long e-mail address. reset() also removes these rows,
+// gives kpc26 its port back (and starts M again after a use of the closed port: M keeps 1 pool for
+// each drive) and gives back the INSERT of prb_app on audit_event.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { insertAccount } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
-import { asApp, clearCandidates, guardOff, SEED_CONTEXT, seedHash } from './candidate-seed';
+import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
+import { publishForTest } from '@prb/drive-config/test-support';
+import { encryptAadhaar, loadAadhaarKeyRing, writeSection } from '@prb/profile';
+import pg from 'pg';
+import {
+  asApp,
+  clearCandidates,
+  guardOff,
+  SEED_CONTEXT,
+  seedHash,
+  setting,
+} from './candidate-seed';
 import { control } from './control';
 import type { Row, World } from './world';
 
@@ -161,6 +182,113 @@ const SUMMARY: readonly SummarySeed[] = [
   },
 ];
 
+// The Aadhaar number of H1 (stored with the key k1 of M) and of H3 (stored, then its key ID set to
+// k9, a key ID that is not in the ring of M).
+export const H1_AADHAAR = '234567890124';
+const H3_AADHAAR = '456789012341';
+// The drive that is ready but does not answer (TC-R1-25-41, -77).
+export const CLOSED_DRIVE = 'kpc26';
+// The port of a closed drive: nothing listens on port 1.
+const CLOSED_PORT = 1;
+// The document of the published configuration of kpsi26 (the test-case file).
+export const MADHYAMIK = { en: 'Madhyamik admit card', bn: 'মাধ্যমিক প্রবেশপত্র' };
+const KPSI26 = 'kpsi26';
+const FILE_DRIVES = ['kpsi26', 'wbpc26'] as const;
+
+// The files of HW (the test-case file): FP, FS, FD (H1, kpsi26, checked), FP0 (replaced), FR
+// (refused), FPW (H1, wbpc26, pending) and FP2 (H2, wbpc26, checked). The bytes are random bytes
+// of the size: the detail reads only the rows (the objects are a part of the file route).
+interface FileSeed {
+  candidate: HName;
+  driveCode: (typeof FILE_DRIVES)[number];
+  slot: string;
+  size: number;
+  contentType: 'image/jpeg' | 'application/pdf';
+  state: 'pending' | 'checked' | 'refused' | 'replaced';
+  checkedAt: string | null;
+}
+
+const FILE_SEEDS: readonly FileSeed[] = [
+  {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'photo',
+    size: 30000,
+    contentType: 'image/jpeg',
+    state: 'replaced',
+    checkedAt: before(100000),
+  },
+  {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'photo',
+    size: 31000,
+    contentType: 'image/jpeg',
+    state: 'refused',
+    checkedAt: null,
+  },
+  {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'photo',
+    size: 38211,
+    contentType: 'image/jpeg',
+    state: 'checked',
+    checkedAt: before(90000),
+  },
+  {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'signature',
+    size: 20480,
+    contentType: 'image/jpeg',
+    state: 'checked',
+    checkedAt: before(89900),
+  },
+  {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'document.madhyamik_admit',
+    size: 204800,
+    contentType: 'application/pdf',
+    state: 'checked',
+    checkedAt: before(89800),
+  },
+  {
+    candidate: 'H1',
+    driveCode: 'wbpc26',
+    slot: 'photo',
+    size: 36000,
+    contentType: 'image/jpeg',
+    state: 'pending',
+    checkedAt: null,
+  },
+  {
+    candidate: 'H2',
+    driveCode: 'wbpc26',
+    slot: 'photo',
+    size: 35000,
+    contentType: 'image/jpeg',
+    state: 'checked',
+    checkedAt: before(5000),
+  },
+];
+
+const UPLOAD_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
+
+// A new upload ID (26 characters of a-z and 2-7, the form of R1-15).
+function uploadId(): string {
+  return Array.from(randomBytes(26), (byte) => UPLOAD_ID_ALPHABET[byte % 32]).join('');
+}
+
+/** The account with a name of 100 characters and an e-mail address of 254 characters (TC-82). */
+export const LONG: HAccount = {
+  name: `${'ANANYA '.repeat(14)}MO`,
+  dateOfBirth: '2001-02-03',
+  mobile: '9876500082',
+  email: `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(58)}.in`,
+};
+
 export interface HelpdeskE2e {
   reset(): Promise<void>;
   /** HW: the accounts H1 to H6 (in this order) and their summary rows. */
@@ -169,6 +297,23 @@ export interface HelpdeskE2e {
   priya(n: number): Promise<string[]>;
   /** The audit events helpdesk.search of the running test, in their order. */
   searchEvents(): Promise<Row[]>;
+  /** The audit events helpdesk.candidate_read of the running test, in their order. */
+  readEvents(): Promise<Row[]>;
+  /**
+   * The profiles of HW: H1 (personal details and the Aadhaar number with the key k1 of M) and H3
+   * (the same, then the key ID k9). The other accounts have no profile row.
+   */
+  profiles(ids: HIds): Promise<void>;
+  /** The application_file rows of HW in the drive databases kpsi26 and wbpc26. */
+  files(ids: HIds): Promise<void>;
+  /** Version 1 of kpsi26, published, with the document madhyamik_admit (P8). */
+  kpsi26Config(): Promise<void>;
+  /** kpc26 ready with its port closed, and the summary row of H2 in it (KC26000001). */
+  closedDrive(ids: HIds): Promise<void>;
+  /** LONG with a submitted application in kpsi26 (TC-R1-25-82). */
+  long(): Promise<string>;
+  /** Takes away (false) or gives back (true) the INSERT of prb_app on audit_event. */
+  auditInsert(on: boolean): Promise<void>;
 }
 
 // The accounts in this order, each in its own withAudit, at the time of the clock of M.
@@ -188,36 +333,135 @@ async function insertAccounts(inputs: readonly HAccount[]): Promise<string[]> {
   });
 }
 
+// The summary rows, as the superuser with no trigger.
+async function insertSummary(
+  rows: readonly (Omit<SummarySeed, 'candidate'> & { candidateId: string | null })[],
+): Promise<void> {
+  await guardOff(async (c) => {
+    for (const row of rows) {
+      await c.query(
+        'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ($1, $2, $3, $4, $5, $6, null, $7::timestamptz, 1, $8)',
+        [
+          row.driveCode,
+          row.applicationId,
+          row.candidateId,
+          row.applicationNo,
+          row.state,
+          row.paymentState,
+          row.changedAt,
+          row.deleted ?? false,
+        ],
+      );
+    }
+  });
+}
+
+// The superuser on the drive database of the code, with no trigger, for the time of fn.
+async function onDrive<T>(code: string, fn: (client: pg.Client) => Promise<T>): Promise<T> {
+  const url = new URL(setting('PRB_E2E_ADMIN_URL'));
+  url.pathname = `/prb_drive_${code}`;
+  const client = new pg.Client({ connectionString: url.toString() });
+  client.on('error', () => undefined);
+  await client.connect();
+  try {
+    await client.query('set session_replication_role = replica');
+    return await fn(client);
+  } finally {
+    await client.end();
+  }
+}
+
+// The profile of the account: the personal section, then the Aadhaar number (2 versions).
+async function writeProfile(accountId: string, aadhaar: string): Promise<void> {
+  const ring = loadAadhaarKeyRing({
+    AADHAAR_ENC_KEYS: setting('PRB_E2E_AADHAAR_KEYS'),
+    AADHAAR_ENC_ACTIVE_KEY_ID: setting('PRB_E2E_AADHAAR_ACTIVE_KEY_ID'),
+  });
+  await asApp((db) =>
+    withAudit(
+      db,
+      { ...SEED_CONTEXT, objectType: 'candidate_profile', objectId: accountId },
+      async (trx) => {
+        await writeSection(trx, accountId, 0, {
+          section: 'personal',
+          values: {
+            fatherName: 'SUBRATA MONDAL',
+            motherName: 'MITA MONDAL',
+            gender: 'female',
+            category: 'UR',
+          },
+        });
+        await writeSection(trx, accountId, 1, {
+          section: 'aadhaar',
+          value: encryptAadhaar(ring, accountId, aadhaar),
+        });
+      },
+    ),
+  );
+}
+
+// The configuration of kpsi26: the drive file of wbp_cons_2024 with the code and the document of
+// the test-case file. readConfigVersion checks the SHA-256 of the stored text and loads it.
+async function kpsi26Version(): Promise<{ content: string; hash: string }> {
+  const text = await readFile(join(DEFAULT_DRIVES_ROOT, 'wbp_cons_2024', 'v1.json'), 'utf8');
+  const config = JSON.parse(text) as Record<string, unknown>;
+  config.driveCode = KPSI26;
+  config.version = 1;
+  const rules = config.rules as Record<string, unknown>;
+  rules.version = `${KPSI26}.v1`;
+  rules.documents = [{ id: 'madhyamik_admit', label: MADHYAMIK }];
+  const content = JSON.stringify(config);
+  return { content, hash: createHash('sha256').update(content, 'utf8').digest('hex') };
+}
+
 export function helpdeskWorld(world: World): HelpdeskE2e {
+  const auditInsert = (on: boolean): Promise<void> =>
+    guardOff(async (c) => {
+      await c.query(
+        on
+          ? 'grant insert on public.audit_event to prb_app'
+          : 'revoke insert on public.audit_event from prb_app',
+      );
+    });
   return {
     async reset() {
-      await guardOff(async (c) => {
+      await auditInsert(true);
+      const closed = await guardOff(async (c) => {
         await clearCandidates(c);
         await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
+        // The configuration of kpsi26 of kpsi26Config() (it has no other version in the services).
+        await c.query('delete from public.drive_config_publish where drive_code = $1', [KPSI26]);
+        await c.query('delete from public.drive_config_test_set where drive_code = $1', [KPSI26]);
+        await c.query('delete from public.drive_config_version where drive_code = $1', [KPSI26]);
+        // kpc26 gets the host and the port of kpsi26 back (the same server); clearCandidates set it
+        // failed.
+        const found = await c.query<{ port: number }>(
+          'select port from public.drive_database where drive_code = $1',
+          [CLOSED_DRIVE],
+        );
+        await c.query(
+          'update public.drive_database set host = k.host, port = k.port from public.drive_database k where k.drive_code = $1 and public.drive_database.drive_code = $2',
+          [KPSI26, CLOSED_DRIVE],
+        );
+        return found.rows[0]?.port === CLOSED_PORT;
       });
+      for (const code of FILE_DRIVES) {
+        await onDrive(code, (c) => c.query('delete from public.application_file'));
+      }
+      // M keeps the pool of kpc26 with the closed port: a new M opens it again.
+      if (closed) await control.mStart({});
       await control.clock(T25);
     },
     async hw() {
       const names = Object.keys(HW) as HName[];
       const made = await insertAccounts(names.map((name) => HW[name]));
       const ids = Object.fromEntries(names.map((name, index) => [name, made[index]])) as HIds;
-      await guardOff(async (c) => {
-        for (const row of SUMMARY) {
-          await c.query(
-            'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ($1, $2, $3, $4, $5, $6, null, $7::timestamptz, 1, $8)',
-            [
-              row.driveCode,
-              row.applicationId,
-              row.candidate === null ? null : ids[row.candidate],
-              row.applicationNo,
-              row.state,
-              row.paymentState,
-              row.changedAt,
-              row.deleted ?? false,
-            ],
-          );
-        }
-      });
+      await insertSummary(
+        SUMMARY.map(({ candidate, ...row }) => ({
+          ...row,
+          candidateId: candidate === null ? null : ids[candidate],
+        })),
+      );
       return ids;
     },
     priya(n) {
@@ -231,5 +475,91 @@ export function helpdeskWorld(world: World): HelpdeskE2e {
       );
     },
     searchEvents: () => world.auditEvents('helpdesk.search'),
+    readEvents: () => world.auditEvents('helpdesk.candidate_read'),
+    async profiles(ids) {
+      await writeProfile(ids.H1, H1_AADHAAR);
+      await writeProfile(ids.H3, H3_AADHAAR);
+      // A key ID that is not in the ring of M (a test change, no trigger runs).
+      await guardOff(async (c) => {
+        await c.query(
+          "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1",
+          [ids.H3],
+        );
+      });
+    },
+    async files(ids) {
+      for (const seed of FILE_SEEDS) {
+        const bytes = randomBytes(seed.size);
+        const upload = uploadId();
+        const checkedAt =
+          seed.state === 'refused' || seed.state === 'pending' ? null : seed.checkedAt;
+        const issuedAt = new Date(Date.parse(seed.checkedAt ?? before(95000)) - 60_000);
+        await onDrive(seed.driveCode, (c) =>
+          c.query(
+            'insert into public.application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, refusal_code, issued_at, checked_at) values ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11)',
+            [
+              ids[seed.candidate],
+              upload,
+              seed.slot,
+              `files/${seed.driveCode}/${upload}`,
+              seed.contentType,
+              seed.size,
+              createHash('sha256').update(bytes).digest('base64'),
+              seed.state,
+              seed.state === 'refused' ? 'type_mismatch' : null,
+              issuedAt.toISOString(),
+              checkedAt,
+            ],
+          ),
+        );
+      }
+    },
+    async kpsi26Config() {
+      const { content, hash } = await kpsi26Version();
+      await guardOff(async (c) => {
+        await c.query(
+          'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 1, $2, $3, $4)',
+          [KPSI26, hash, content, `${KPSI26}.v1`],
+        );
+      });
+      const now = new Date(await control.now());
+      await asApp((db) => publishForTest(db, { driveCode: KPSI26, version: 1, now }));
+    },
+    async closedDrive(ids) {
+      await guardOff(async (c) => {
+        await c.query(
+          "update public.drive_database set host = '127.0.0.1', port = $2, state = 'ready' where drive_code = $1",
+          [CLOSED_DRIVE, CLOSED_PORT],
+        );
+      });
+      await insertSummary([
+        {
+          driveCode: CLOSED_DRIVE,
+          applicationId: 1,
+          candidateId: ids.H2,
+          applicationNo: 'KC26000001',
+          state: 'submitted',
+          paymentState: 'pending',
+          changedAt: before(7200),
+        },
+      ]);
+    },
+    async long() {
+      const [id] = await insertAccounts([LONG]);
+      if (id === undefined) throw new Error('no account');
+      await insertSummary([
+        {
+          driveCode: KPSI26,
+          applicationId: 82,
+          candidateId: id,
+          applicationNo: 'KS26000082',
+          state: 'submitted',
+          paymentState: 'not_required',
+          changedAt: before(300),
+        },
+      ]);
+      return id;
+    },
+    auditInsert,
   };
 }

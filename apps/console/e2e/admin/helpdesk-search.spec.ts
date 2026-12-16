@@ -21,31 +21,18 @@ import {
   resultsHeading,
   search,
   searchButton,
+  signedIn,
   valueField,
 } from './helpdesk-pages';
 import { CANDIDATE_VALUES, SEARCH_ROUTE, helpdeskWorld, type HelpdeskE2e } from './helpdesk-world';
-import { E2E_ORIGIN, UA } from './ports';
-import { signInInBrowser } from './pages';
-import type { SeedName, World } from './world';
+import { E2E_ORIGIN } from './ports';
+import type { World } from './world';
 
 test.afterEach(async ({ world }) => {
   await helpdeskWorld(world).reset();
 });
 
 const TITLE = 'Helpdesk search – WBPRB Admin Console';
-
-// A page in a new browser context of the console origin, signed in as `name`.
-async function signedIn(browser: Browser, world: World, name: SeedName): Promise<Page> {
-  try {
-    world.seeded(name);
-  } catch {
-    await world.seed(name);
-  }
-  const context = await browser.newContext({ baseURL: E2E_ORIGIN, userAgent: UA });
-  const page = await context.newPage();
-  await signInInBrowser(page, world, name);
-  return page;
-}
 
 // HW, and SA1 on /helpdesk.
 async function onSearchPage(

@@ -6,8 +6,9 @@
 // entry of /helpdesk/:path* wins over the entry of each path, and a route handler with only POST
 // gives 405 for GET.
 import { createHmac } from 'node:crypto';
-import type { APIRequestContext, APIResponse } from '@playwright/test';
+import type { APIResponse } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { NO_REDIRECT, cookieOf, pageToken, searchOf, session } from './helpdesk-pages';
 import {
   CANDIDATE_VALUES,
   M_HELPDESK,
@@ -16,59 +17,13 @@ import {
   type HelpdeskE2e,
 } from './helpdesk-world';
 import { E2E_ORIGIN, UA } from './ports';
-import { STAFF_COOKIE, type MRequest, type SeedName, type World } from './world';
+import type { MRequest, World } from './world';
 
 test.afterEach(async ({ world }) => {
   await helpdeskWorld(world).reset();
 });
 
-const NO_REDIRECT = { maxRedirects: 0 };
 const SEARCH_PATH = `${M_HELPDESK}/search`;
-
-type Playwright = Parameters<Parameters<typeof test>[2]>[0]['playwright'];
-
-// A request context of the console origin with the session of `name` (seeded when it is not).
-async function session(
-  world: World,
-  playwright: Playwright,
-  name: SeedName,
-): Promise<APIRequestContext> {
-  try {
-    world.seeded(name);
-  } catch {
-    await world.seed(name);
-  }
-  const context = await playwright.request.newContext({ baseURL: E2E_ORIGIN, userAgent: UA });
-  await world.logIn({ request: context }, name);
-  return context;
-}
-
-async function cookieOf(context: APIRequestContext): Promise<string> {
-  const cookie = (await context.storageState()).cookies.find((item) => item.name === STAFF_COOKIE);
-  if (cookie === undefined) throw new Error('no session cookie');
-  return cookie.value;
-}
-
-// The form token of the search page of the session (the hidden field of the form).
-async function pageToken(context: APIRequestContext): Promise<string> {
-  const res = await context.get('/helpdesk', NO_REDIRECT);
-  expect(res.status(), 'GET /helpdesk').toBe(200);
-  const found = /name="token" value="([^"]+)"/.exec(await res.text());
-  if (found?.[1] === undefined) throw new Error('no form token on the page');
-  return found[1];
-}
-
-function searchOf(
-  context: APIRequestContext,
-  data: unknown,
-  headers: Record<string, string> = {},
-): Promise<APIResponse> {
-  return context.post(SEARCH_ROUTE, {
-    data,
-    headers: { origin: E2E_ORIGIN, ...headers },
-    ...NO_REDIRECT,
-  });
-}
 
 // The requests of M to the helpdesk routes in the running test.
 async function helpdeskCalls(world: World): Promise<MRequest[]> {
