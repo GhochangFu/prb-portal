@@ -236,6 +236,8 @@ export function useDuplicateWorld(
       hasher ??= await createStaffPasswordHasher(loadArgon2Params({}));
       // No trigger runs: a test reset, not a change of the portal.
       await pg.guardOff(CENTRAL, async (c) => {
+        // R1-68: the work rows of the hold re-check refer to the accounts.
+        await c.query('delete from public.hold_check_work');
         await c.query('delete from public.candidate_link');
         await c.query('delete from public.duplicate_entry');
         await c.query('delete from public.duplicate_check_work');

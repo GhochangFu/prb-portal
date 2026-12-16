@@ -425,9 +425,12 @@ test('TC-R1-26-42 the audit event has the address and the device of the staff me
       new_value: { status: 'duplicate' },
       reason: R1,
     });
+    // R1-68 (central 0021): the new link makes 1 work row of the hold re-check for each account.
     expect(await changesOf(confirmed?.id)).toEqual([
       { table_name: 'duplicate_entry', operation: 'UPDATE' },
       { table_name: 'candidate_link', operation: 'INSERT' },
+      { table_name: 'hold_check_work', operation: 'INSERT' },
+      { table_name: 'hold_check_work', operation: 'INSERT' },
     ]);
 
     // (b)

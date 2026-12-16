@@ -194,6 +194,10 @@ describe('the drive summary_outbox and the new application columns', () => {
     const schemaB = await withDrive('drive_b', describeSchema);
     expect(schemaA).toEqual(schemaB);
     expect((JSON.parse(schemaA) as { columnPrivileges: unknown }).columnPrivileges).toEqual([
+      // R1-68 (drive 0016): prb_app updates only the 5 decision columns of a hold.
+      ...['decided_at', 'decided_by', 'decision_reason', 'status', 'valid_application_id'].map(
+        (attname) => ({ relname: 'application_hold', attname, attacl: [expect.any(String)] }),
+      ),
       { relname: 'summary_outbox', attname: 'processed_at', attacl: [expect.any(String)] },
     ]);
   });

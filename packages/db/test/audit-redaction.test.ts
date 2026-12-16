@@ -321,6 +321,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0021_hold_check_work',
       ],
     });
   });

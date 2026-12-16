@@ -144,7 +144,7 @@ describe('the unlink of a confirmed duplicate', () => {
     }
   });
 
-  it('TC-R1-50-13 an unlink writes 1 audit event and 2 audit changes', async () => {
+  it('TC-R1-50-13 an unlink writes 1 audit event and 4 audit changes', async () => {
     const w = world();
     const { m, pu4, sessions, e } = await linkedWorld(w, ['C1', 'C2'], [['C1', 'C2']]);
     const e12 = await e('C1', 'C2');
@@ -158,7 +158,8 @@ describe('the unlink of a confirmed duplicate', () => {
     expect(res.status).toBe(200);
     expect(await w.auditCounts()).toStrictEqual({
       event: before.event + 1,
-      change: before.change + 2,
+      // R1-68 (central 0021): plus 2 work rows of the hold re-check.
+      change: before.change + 4,
     });
     const events = await unlinkEvents(w);
     expect(events).toHaveLength(1);
@@ -175,6 +176,8 @@ describe('the unlink of a confirmed duplicate', () => {
     const changes = await changesOf(w, event);
     expect(changes.map((row) => [row.table_name, row.operation])).toStrictEqual([
       ['candidate_link', 'UPDATE'],
+      ['hold_check_work', 'INSERT'],
+      ['hold_check_work', 'INSERT'],
       ['duplicate_entry', 'UPDATE'],
     ]);
     expect(changes[0]?.old_row).toMatchObject(NULL_UNLINK);
@@ -188,12 +191,12 @@ describe('the unlink of a confirmed duplicate', () => {
     expect(new Date(String(unlinkedAt)).toISOString()).toBe(
       (res.body as { unlinkedAt: string }).unlinkedAt,
     );
-    expect(changes[1]?.old_row).toMatchObject({
+    expect(changes[3]?.old_row).toMatchObject({
       status: 'duplicate',
       decided_by: pu4.seeded.account.id,
       decision_reason: R1,
     });
-    expect(changes[1]?.new_row).toMatchObject({
+    expect(changes[3]?.new_row).toMatchObject({
       status: 'not_duplicate',
       decided_by: pa1.seeded.account.id,
       decision_reason: U1,

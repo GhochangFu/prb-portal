@@ -196,6 +196,8 @@ describe('withAudit', () => {
         drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
         duplicate_check_work: both,
         duplicate_entry: both,
+        // R1-68: UPDATE only on processed_at (TC-R1-68-15 in @prb/db).
+        hold_check_work: both,
         notification_log: both,
         police_station: ['SELECT'],
         schema_migration: [],
@@ -231,6 +233,7 @@ describe('withAudit', () => {
         drive_statistic_run: [],
         duplicate_check_work: ['SELECT'],
         duplicate_entry: ['SELECT'],
+        hold_check_work: ['SELECT'],
         notification_log: [],
         police_station: ['SELECT'],
         schema_migration: [],
@@ -249,6 +252,8 @@ describe('withAudit', () => {
         application_draft: ['SELECT', 'INSERT', 'UPDATE'],
         // R1-15: the upload links of a candidate; no delete.
         application_file: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-68: UPDATE only on the 5 decision columns of a hold (TC-R1-68-13 in @prb/db).
+        application_hold: both,
         audit_change: both,
         audit_copy: both,
         audit_event: both,
@@ -261,6 +266,7 @@ describe('withAudit', () => {
         application: [],
         application_draft: [],
         application_file: [],
+        application_hold: ['SELECT'],
         audit_change: [],
         audit_copy: [],
         audit_event: [],

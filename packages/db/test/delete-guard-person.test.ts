@@ -70,9 +70,10 @@ describe('R1-42 DELETE and TRUNCATE with the context', () => {
     );
     const before = await lastChangeId(DRIVE_A);
     await withClient('su', DRIVE_A, async (c) => {
-      // R1-16 (review fix 6): application_draft has a foreign key to application.
+      // R1-16 (review fix 6) and R1-68: application_draft and application_hold have a foreign key
+      // to application.
       await inTx(c, { id: 'adm-0007', role: 'super_admin', reason: RS }, (k) =>
-        k.query('truncate application, application_draft'),
+        k.query('truncate application, application_draft, application_hold'),
       );
     });
     expect(
@@ -87,7 +88,11 @@ describe('R1-42 DELETE and TRUNCATE with the context', () => {
     ).toBe(outbox);
     const all = await changesAfter(DRIVE_A, before);
     // 1 TRUNCATE row for each table of the statement.
-    expect(all.map((row) => row.table_name).sort()).toEqual(['application', 'application_draft']);
+    expect(all.map((row) => row.table_name).sort()).toEqual([
+      'application',
+      'application_draft',
+      'application_hold',
+    ]);
     const rows = all.filter((row) => row.table_name === 'application');
     expect(rows[0]).toMatchObject({
       table_name: 'application',

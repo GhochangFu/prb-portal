@@ -266,8 +266,9 @@ describe('R1-42 withAudit and the delete guard', () => {
         "select set_config('prb.actor_id', 'adm-0007', true), set_config('prb.actor_role', 'super_admin', true), set_config('prb.reason', $1, true)",
         [RS],
       );
-      // R1-16 (review fix 6): application_draft has a foreign key to application.
-      await c.query('truncate application, application_draft');
+      // R1-16 (review fix 6) and R1-68: application_draft and application_hold have a foreign key
+      // to application.
+      await c.query('truncate application, application_draft, application_hold');
       await c.query('commit');
     });
     await withAdmin(world, CENTRAL, async (c) => {

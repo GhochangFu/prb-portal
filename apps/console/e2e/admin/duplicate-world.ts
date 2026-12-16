@@ -340,6 +340,8 @@ export function duplicateWorld(world: World, playwright: { request: APIRequest }
   const dup: DuplicateE2e = {
     async reset() {
       await guardOff(async (c) => {
+        // R1-68: the work rows of the hold re-check refer to the accounts.
+        await c.query('delete from public.hold_check_work');
         await c.query('delete from public.candidate_link');
         await c.query('delete from public.duplicate_entry');
         await c.query('delete from public.duplicate_check_work');

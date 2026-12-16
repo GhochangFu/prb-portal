@@ -60,12 +60,9 @@ async function code(promise: Promise<unknown>): Promise<unknown> {
 function as(
   login: { user: string; password: string },
   database: string,
-  text: string,
-  values: unknown[] = [],
+  run: (client: pg.Client) => Promise<pg.QueryResult>,
 ): Promise<pg.QueryResult> {
-  return withLogin(world, login, database, (client) =>
-    withTestActor(client, () => client.query(text, values)),
-  );
+  return withLogin(world, login, database, (client) => withTestActor(client, () => run(client)));
 }
 
 // 1 submitted application row with each column of application_submitted_check, inserted as the
@@ -93,11 +90,14 @@ async function seedRow(
 
 async function rowsOf(table: 'application' | 'application_hold'): Promise<unknown[]> {
   return withAdmin(world, DRIVE, async (client) => {
-    const result = await client.query<{ row: unknown }>(
+    const result =
       table === 'application'
-        ? 'select to_jsonb(t) as row from application t order by t.id'
-        : 'select to_jsonb(t) as row from application_hold t order by t.id',
-    );
+        ? await client.query<{ row: unknown }>(
+            'select to_jsonb(t) as row from application t order by t.id',
+          )
+        : await client.query<{ row: unknown }>(
+            'select to_jsonb(t) as row from application_hold t order by t.id',
+          );
     return result.rows.map((r) => r.row);
   });
 }
@@ -135,11 +135,11 @@ async function holdState(): Promise<{ first: string; second: string; hold: strin
   const first = await seedRow('TN24000001', 'cand-68-1', 'submitted', 'not_required', T1);
   const second = await seedRow('TN24000002', 'cand-68-2', 'held', 'not_required', T1_60);
   const hold = randomUUID();
-  await as(
-    MIGRATOR,
-    DRIVE,
-    "insert into application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1, $2, $3, 'submit', $4)",
-    [hold, second, first, T1_60],
+  await as(MIGRATOR, DRIVE, (c) =>
+    c.query(
+      "insert into application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1, $2, $3, 'submit', $4)",
+      [hold, second, first, T1_60],
+    ),
   );
   return { first, second, hold };
 }
@@ -235,56 +235,114 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
       expect(owner.rows[0]?.owner).not.toBe('prb_app');
     });
 
-    expect(await code(as(APP, DRIVE, 'delete from application_hold')), '(a)').toBe('42501');
-    expect(await code(as(APP, DRIVE, 'truncate application_hold')), '(b)').toBe('42501');
+    expect(await code(as(APP, DRIVE, (c) => c.query('delete from application_hold'))), '(a)').toBe(
+      '42501',
+    );
+    expect(await code(as(APP, DRIVE, (c) => c.query('truncate application_hold'))), '(b)').toBe(
+      '42501',
+    );
     expect(
-      await code(as(APP, DRIVE, 'update application_hold set application_id = $1', [first])),
+      await code(
+        as(APP, DRIVE, (c) => c.query('update application_hold set application_id = $1', [first])),
+      ),
       '(c)',
     ).toBe('42501');
-    expect(await code(as(APP, DRIVE, 'update application_hold set held_at = now()')), '(d)').toBe(
-      '42501',
-    );
-    expect(await code(as(APP, DRIVE, "update application_hold set trigger = 'link'")), '(e)').toBe(
-      '42501',
-    );
+    expect(
+      await code(as(APP, DRIVE, (c) => c.query('update application_hold set held_at = now()'))),
+      '(d)',
+    ).toBe('42501');
+    expect(
+      await code(as(APP, DRIVE, (c) => c.query("update application_hold set trigger = 'link'"))),
+      '(e)',
+    ).toBe('42501');
     expect(await rowsOf('application_hold')).toEqual(holds);
   });
 
   it('TC-R1-68-14 the database refuses a bad hold row, and a change with SQL is in the audit log', async () => {
     const { first, second, hold } = await holdState();
-    const update = (set: string, values: unknown[] = []): Promise<pg.QueryResult> =>
-      as(MIGRATOR, DRIVE, `update application_hold set ${set} where id = $1`, [hold, ...values]);
+    const update = (run: (client: pg.Client) => Promise<pg.QueryResult>) =>
+      as(MIGRATOR, DRIVE, run);
     const staff = randomUUID();
 
     expect(
       await code(
-        as(
-          MIGRATOR,
-          DRIVE,
-          "insert into application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1, $2, $3, 'link', now())",
-          [randomUUID(), second, first],
+        as(MIGRATOR, DRIVE, (c) =>
+          c.query(
+            "insert into application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1, $2, $3, 'link', now())",
+            [randomUUID(), second, first],
+          ),
         ),
       ),
       '(a)',
     ).toBe('23505');
-    expect(await code(update("status = 'released', decided_at = now()")), '(b)').toBe('23514');
-    expect(
-      await code(update("status = 'lifted', decided_at = now(), decided_by = $2", [staff])),
-      '(c)',
-    ).toBe('23514');
-    expect(await code(update("status = 'done'")), '(d)').toBe('23514');
-    const decided =
-      "status = 'released', decided_at = now(), decided_by = $2, decision_reason = $3";
-    expect(await code(update(decided, [staff, ''])), '(e)').toBe('23514');
-    expect(await code(update(decided, [staff, 'a'.repeat(1001)])), '(f)').toBe('23514');
-    expect(await code(update('valid_application_id = application_id')), '(g)').toBe('23514');
     expect(
       await code(
-        as(
-          MIGRATOR,
-          DRIVE,
-          "insert into application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1, 999999, $2, 'link', now())",
-          [randomUUID(), first],
+        update((c) =>
+          c.query(
+            "update application_hold set status = 'released', decided_at = now() where id = $1",
+            [hold],
+          ),
+        ),
+      ),
+      '(b)',
+    ).toBe('23514');
+    expect(
+      await code(
+        update((c) =>
+          c.query(
+            "update application_hold set status = 'lifted', decided_at = now(), decided_by = $2 where id = $1",
+            [hold, staff],
+          ),
+        ),
+      ),
+      '(c)',
+    ).toBe('23514');
+    expect(
+      await code(
+        update((c) => c.query("update application_hold set status = 'done' where id = $1", [hold])),
+      ),
+      '(d)',
+    ).toBe('23514');
+    expect(
+      await code(
+        update((c) =>
+          c.query(
+            "update application_hold set status = 'released', decided_at = now(), decided_by = $2, decision_reason = $3 where id = $1",
+            [hold, staff, ''],
+          ),
+        ),
+      ),
+      '(e)',
+    ).toBe('23514');
+    expect(
+      await code(
+        update((c) =>
+          c.query(
+            "update application_hold set status = 'released', decided_at = now(), decided_by = $2, decision_reason = $3 where id = $1",
+            [hold, staff, 'a'.repeat(1001)],
+          ),
+        ),
+      ),
+      '(f)',
+    ).toBe('23514');
+    expect(
+      await code(
+        update((c) =>
+          c.query(
+            'update application_hold set valid_application_id = application_id where id = $1',
+            [hold],
+          ),
+        ),
+      ),
+      '(g)',
+    ).toBe('23514');
+    expect(
+      await code(
+        as(MIGRATOR, DRIVE, (c) =>
+          c.query(
+            "insert into application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1, 999999, $2, 'link', now())",
+            [randomUUID(), first],
+          ),
         ),
       ),
       '(h)',
@@ -293,9 +351,11 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
     const updatesBefore = (await changesOf('application_hold')).filter(
       (c) => c.operation === 'UPDATE',
     );
-    await update(
-      "status = 'cancelled', decided_at = now(), decided_by = $2, decision_reason = 'sql'",
-      [randomUUID()],
+    await update((c) =>
+      c.query(
+        "update application_hold set status = 'cancelled', decided_at = now(), decided_by = $2, decision_reason = 'sql' where id = $1",
+        [hold, randomUUID()],
+      ),
     );
     const updates = (await changesOf('application_hold')).filter((c) => c.operation === 'UPDATE');
     expect(updates.slice(updatesBefore.length), '(i)').toEqual([
@@ -304,7 +364,12 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
     // D9: a decided hold never changes.
     expect(
       await code(
-        update("status = 'open', decided_at = null, decided_by = null, decision_reason = null"),
+        update((c) =>
+          c.query(
+            "update application_hold set status = 'open', decided_at = null, decided_by = null, decision_reason = null where id = $1",
+            [hold],
+          ),
+        ),
       ),
       '(j)',
     ).toBe('23514');
@@ -335,9 +400,15 @@ describe('R1-68 the central migration 0021_hold_check_work', () => {
     expect(await runCli(['migrate'], env, second)).toBe(0);
     expect(second.lines).toContain('central: applied 0');
 
-    expect(await code(as(APP, CENTRAL, 'delete from hold_check_work'))).toBe('42501');
+    expect(await code(as(APP, CENTRAL, (c) => c.query('delete from hold_check_work')))).toBe(
+      '42501',
+    );
     expect(
-      await code(as(APP, CENTRAL, 'update hold_check_work set account_id = $1', [randomUUID()])),
+      await code(
+        as(APP, CENTRAL, (c) =>
+          c.query('update hold_check_work set account_id = $1', [randomUUID()]),
+        ),
+      ),
     ).toBe('42501');
     await withLogin(world, APP, CENTRAL, async (client) => {
       const right = await client.query<{ ok: boolean }>(
@@ -359,18 +430,18 @@ describe('R1-68 the central migration 0021_hold_check_work', () => {
     const [ua, ub] = [c1.id, c2.id].sort();
     const staff = randomUUID();
     const b64 = (n: number): string => randomBytes(n).toString('base64').replace(/=+$/, '');
-    await as(
-      MIGRATOR,
-      CENTRAL,
-      "insert into staff_account (id, email, name, role, status, password_hash, password_must_change, created_at, updated_at) values ($1, 'sa1@prb.example.test', 'Staff One', 'super_admin', 'active', $2, false, now(), now())",
-      [staff, `$argon2id$v=19$m=19456,t=2,p=1$${b64(16)}$${b64(32)}`],
+    await as(MIGRATOR, CENTRAL, (c) =>
+      c.query(
+        "insert into staff_account (id, email, name, role, status, password_hash, password_must_change, created_at, updated_at) values ($1, 'sa1@prb.example.test', 'Staff One', 'super_admin', 'active', $2, false, now(), now())",
+        [staff, `$argon2id$v=19$m=19456,t=2,p=1$${b64(16)}$${b64(32)}`],
+      ),
     );
     const entry = randomUUID();
-    await as(
-      MIGRATOR,
-      CENTRAL,
-      "insert into duplicate_entry (id, account_a, account_b, score, match_fields, status, detected_at, decided_at, decided_by, decision_reason) values ($1, $2, $3, 95, '{\"name\": true}', 'duplicate', now(), now(), $4, 'sql')",
-      [entry, ua, ub, staff],
+    await as(MIGRATOR, CENTRAL, (c) =>
+      c.query(
+        "insert into duplicate_entry (id, account_a, account_b, score, match_fields, status, detected_at, decided_at, decided_by, decision_reason) values ($1, $2, $3, 95, '{\"name\": true}', 'duplicate', now(), now(), $4, 'sql')",
+        [entry, ua, ub, staff],
+      ),
     );
     const work = async (): Promise<{ account_id: string; processed_at: Date | null }[]> =>
       withAdmin(world, CENTRAL, async (client) => {
@@ -380,29 +451,26 @@ describe('R1-68 the central migration 0021_hold_check_work', () => {
         return result.rows;
       });
     const link = randomUUID();
-    await as(
-      MIGRATOR,
-      CENTRAL,
-      'insert into candidate_link (id, account_a, account_b, entry_id, linked_at, linked_by) values ($1, $2, $3, $4, now(), $5)',
-      [link, ua, ub, entry, staff],
+    await as(MIGRATOR, CENTRAL, (c) =>
+      c.query(
+        'insert into candidate_link (id, account_a, account_b, entry_id, linked_at, linked_by) values ($1, $2, $3, $4, now(), $5)',
+        [link, ua, ub, entry, staff],
+      ),
     );
     const pair = [
       { account_id: ua, processed_at: null },
       { account_id: ub, processed_at: null },
     ];
     expect(await work()).toEqual(pair);
-    await as(
-      MIGRATOR,
-      CENTRAL,
-      "update candidate_link set unlinked_at = now(), unlinked_by = $2, unlink_reason_code = 'other', unlink_reason = 'sql' where id = $1",
-      [link, staff],
+    await as(MIGRATOR, CENTRAL, (c) =>
+      c.query(
+        "update candidate_link set unlinked_at = now(), unlinked_by = $2, unlink_reason_code = 'other', unlink_reason = 'sql' where id = $1",
+        [link, staff],
+      ),
     );
     expect(await work()).toEqual([...pair, ...pair]);
-    await as(
-      MIGRATOR,
-      CENTRAL,
-      'update candidate_link set unlinked_at = unlinked_at where id = $1',
-      [link],
+    await as(MIGRATOR, CENTRAL, (c) =>
+      c.query('update candidate_link set unlinked_at = unlinked_at where id = $1', [link]),
     );
     expect(await work()).toHaveLength(4);
   });

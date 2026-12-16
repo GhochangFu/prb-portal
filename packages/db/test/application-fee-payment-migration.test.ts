@@ -202,7 +202,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
     expect(await migrateAllDrives({ url: world.migratorUrl })).toEqual({
       status: 'ok',
       drives: [
-        { code: 'drive_a', applied: ['0012_application_fee_payment', '0014_draft_summary_outbox'] },
+        { code: 'drive_a', applied: ['0012_application_fee_payment', '0014_draft_summary_outbox', '0016_application_hold'] },
       ],
       skipped: [],
     });
@@ -255,7 +255,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
       drives: [
-        { code: 'drive_a', applied: ['0012_application_fee_payment', '0014_draft_summary_outbox'] },
+        { code: 'drive_a', applied: ['0012_application_fee_payment', '0014_draft_summary_outbox', '0016_application_hold'] },
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({

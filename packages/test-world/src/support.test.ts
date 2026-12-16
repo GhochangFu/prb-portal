@@ -99,6 +99,7 @@ describe('the support of the test world', () => {
       '0013_audit_read_index',
       '0017_summary_draft',
       '0019_candidate_link_reason',
+      '0021_hold_check_work',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -114,6 +115,7 @@ describe('the support of the test world', () => {
       '0011_application_submit',
       '0012_application_fee_payment',
       '0014_draft_summary_outbox',
+      '0016_application_hold',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
@@ -280,6 +282,7 @@ describe('the support of the test world', () => {
       '0011_application_submit.sql',
       '0012_application_fee_payment.sql',
       '0014_draft_summary_outbox.sql',
+      '0016_application_hold.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

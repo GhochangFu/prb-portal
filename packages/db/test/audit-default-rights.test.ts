@@ -147,6 +147,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0021_hold_check_work',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
@@ -169,6 +170,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0011_application_submit',
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0016_application_hold',
           ],
         },
       ],
