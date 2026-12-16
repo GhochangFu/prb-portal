@@ -199,7 +199,7 @@ describe('the revocation of the staff trusted devices', () => {
             lockSeconds: config.loginLockSeconds,
             accountLockSeconds: config.loginAccountLockSeconds,
           },
-          w.now,
+          () => w.now(),
         ),
         trust: createStaffTrustRevoke(w.redis, {
           hmacKey: w.env.STAFF_SESSION_HMAC_KEY ?? '',
