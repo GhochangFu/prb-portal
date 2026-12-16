@@ -37,6 +37,10 @@ R1-39, R1-40 and R1-41 come from design revision 3 (the external review of 2026-
   by package (`test (audit)`, `test (db)`, `test (apps)`, `test (e2e)`), each with its own
   PostgreSQL and Redis; the longest took 10.8 min on the pull request. The limit of each job is
   30 min. Follow-up only if a job comes near 20 min: make the tests of `@prb/audit` faster.
+- CI note (2026-12-16): after R1-23 (#94) and R1-46 (#93), `test (apps)` took 22 to 26 min, and
+  1 run on #93 was cancelled at the 30 min limit (each test passed). The limit of each `test` job
+  is now 45 min (owner answer of 2026-12-16). Follow-up: split `test (apps)` or make the API tests
+  faster if a job comes near 35 min.
 
 ## M1 Identity
 
