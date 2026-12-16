@@ -1,7 +1,8 @@
-// The staff login lock in Redis (R1-07, planner decision P12): a copy of the candidate login lock
-// (apps/api/src/account/session/login-attempts.store.ts) with a key prefix and 1 new read. The
-// prefix staff:try:pw: counts the wrong passwords, and staff:try:2f: counts the wrong codes of the
-// second factor. The subject is an account or, when no account exists, an e-mail address: the same
+// The staff login lock in Redis (R1-07, planner decision P12), first a copy of the candidate login
+// lock of R1-06 with a key prefix and 1 new read. Since R1-46 only the prefix staff:try:2f: is used:
+// it counts the wrong codes of the second factor. The wrong passwords of step 1 use the login limit
+// (common/login-limit, keys staff:lim:*); the prefix staff:try:pw: stays in the type for the store
+// tests only. The subject is an account or, when no account exists, an e-mail address: the same
 // rules for both, so the lock does not show which accounts exist. Redis holds only the keyed hash
 // of a subject, never the subject.
 import { createHmac } from 'node:crypto';
