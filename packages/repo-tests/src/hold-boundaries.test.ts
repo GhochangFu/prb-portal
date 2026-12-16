@@ -58,10 +58,7 @@ describe('the users of the hold tables', () => {
     expect(hold.filter((file) => !file.startsWith(HOLDS_SOURCE))).toEqual([]);
     expect(hold).toContain(STORE_FILE);
 
-    // Task 7 of the item plan adds work.ts.
-    expect(filesWith(files, 'hold_check_work')).toEqual(
-      existsSync(join(repoRoot, WORK_FILE)) ? [WORK_FILE] : [],
-    );
+    expect(filesWith(files, 'hold_check_work')).toEqual([WORK_FILE]);
 
     const own = files.filter(
       (file) => file.startsWith(HOLDS_SOURCE) || file.startsWith(API_SOURCE),

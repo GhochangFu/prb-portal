@@ -1,7 +1,7 @@
 // The world W68 of the hold tests (R1-68): the submit world of R1-16 with the 2 zero-fee drives of
 // R1-69 (Z0 t_nofee_2024, ZM t_mixfee_2024; recorded before each test), the admin group M with the
 // staff accounts of R1-08 (PU4 links and refuses, PA1 unlinks), and the step H68 (runHoldCheck of
-// @prb/holds with pools of prb_app; Task 7) in the test process. The accounts A1 to A5 of the test-case
+// @prb/holds with pools of prb_app) in the test process. The accounts A1 to A5 of the test-case
 // file each have the profile P1 and a draft D4z on Z0. The entries of the pairs are written with
 // the store functions of @prb/duplicates (an open entry, as the check W8 of R1-08 writes it); the
 // link, the refusal and the unlink go through the routes of R1-08 and R1-50. After each test the
@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto';
 import { applicationNumberOf, applicationPrefixOf } from '@prb/application';
 import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
 import { insertEntries, pairOf } from '@prb/duplicates';
+import * as holds from '@prb/holds';
+import type { HoldCheckRun, HoldDrive } from '@prb/holds';
 import { createStaffPasswordHasher, loadArgon2Params, type StaffPasswordHasher } from '@prb/staff';
 import { driveDb, withAdmin } from '@prb/test-world';
 import { staffTestEnv, testPassword } from '@prb/testing';
@@ -58,6 +60,7 @@ export { R1, UL1, Z0, ZM, T1 };
 export type { Row };
 
 const CENTRAL = 'prb_central';
+const SETTLE_RUNS = 20;
 
 // The values of the test-case file.
 export const RD = 'Same person: the first application stays valid';
@@ -105,10 +108,14 @@ export interface HoldWorld extends ProfileWorld {
     submittedAt: string,
   ): Promise<{ id: string; applicationNo: string }>;
   entry(x: Cand, y: Cand): Promise<string>; // e(x,y): the open entry of the pair (new if none)
-  link(x: Cand, y: Cand): Promise<string>; // PU4 sends DD(e, duplicate, R1)
+  link(x: Cand, y: Cand): Promise<string>; // PU4 sends DD(e, duplicate, R1), then settle68()
   refuse(x: Cand, y: Cand): Promise<string>; // PU4 sends DD(e, not_duplicate, R1)
-  unlink(x: Cand, y: Cand): Promise<request.Response>; // PA1 sends UB(e, UL1)
+  unlink(x: Cand, y: Cand): Promise<request.Response>; // PA1 sends UB(e, UL1), then settle68()
   staff(name: StaffName): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
+  // 1 run of H68. drives: in place of the ready drives of the world.
+  runH68(options?: { drives?: () => Promise<HoldDrive[]> }): Promise<HoldCheckRun>;
+  settle68(): Promise<void>; // H68 until no work row is left (at most 20 runs)
+  readyDrives(): Promise<HoldDrive[]>; // the ready drives, each with the pool of H68
   app(account: Cand, drive?: string): Promise<Row | undefined>; // the application row
   holds(drive?: string): Promise<Row[]>; // application_hold, order by held_at, id
   holdOf(account: Cand, drive?: string): Promise<Row | undefined>; // the last hold of app(account)
@@ -337,13 +344,18 @@ export function useHoldWorld(): () => HoldWorld {
         );
         return id;
       },
-      link: (x, y) => decide(x, y, 'duplicate'),
+      async link(x, y) {
+        const id = await decide(x, y, 'duplicate');
+        await self.settle68();
+        return id;
+      },
       refuse: (x, y) => decide(x, y, 'not_duplicate'),
       async unlink(x, y) {
         const id = await self.entry(x, y);
         const { m, cookie } = await self.staff('PA1');
         const res = await ub(m, id, UL1, { cookie });
         expect(res.status, res.text).toBe(200);
+        await self.settle68();
         return res;
       },
       async staff(name) {
@@ -369,6 +381,33 @@ export function useHoldWorld(): () => HoldWorld {
         const cookie = await loginStaff(m, account, step);
         sessions.set(name, { step, cookie });
         return { m, seeded: account, cookie };
+      },
+      runH68: (options = {}) =>
+        holds.runHoldCheck({
+          central: centralDb(),
+          drives: options.drives ?? self.readyDrives,
+          logger: w0.workerLog,
+          now: () => w0.now(),
+        }),
+      async settle68() {
+        for (let run = 0; run < SETTLE_RUNS; run += 1) {
+          if ((await holds.pendingHoldWork(centralDb(), 1)).length === 0) return;
+          await self.runH68();
+        }
+        if ((await holds.pendingHoldWork(centralDb(), 1)).length > 0) {
+          throw new Error('hold work rows stay pending after 20 runs');
+        }
+      },
+      async readyDrives() {
+        const rows = await w0.central(
+          async (c) =>
+            (
+              await c.query<{ drive_code: string }>(
+                'select drive_code from public.drive_database where state = \'ready\' order by drive_code collate "C"',
+              )
+            ).rows,
+        );
+        return rows.map((row) => ({ driveCode: row.drive_code, db: drivePool(row.drive_code) }));
       },
       app: (account, drive = Z0) => applicationOf(w0, drive, account.id),
       holds: (drive = Z0) =>
