@@ -63,11 +63,23 @@ export const P3: CandValues = {
   state: 'IN-WB',
 };
 
+/** The file of version 2 of a drive of drives/ (R1-61). */
+export function driveFileV2(code: string): string {
+  return join(DEFAULT_DRIVES_ROOT, code, 'v2.json');
+}
+
 export interface Drives {
   /** Writes the clock file: the candidate group then gives this time. */
   setClock(iso: string): Promise<void>;
   /** Records the 4 drives of drives/ (a second call records nothing). */
   seedD4(): Promise<void>;
+  /**
+   * R1-61: records the committed v2.json of the drive (version 2; a second call records nothing)
+   * and publishes it: a new draft then starts on version 2. The fixture publishes version 1 again
+   * after the test, so the other tests see the version of the stack. A draft that started before
+   * stays on version 1.
+   */
+  publishV2(code: string): Promise<void>;
   /** A new account with the values, logged in through page.request, with its sections saved. */
   cand(page: Page, values: CandValues): Promise<AccountInput>;
 }
@@ -89,6 +101,7 @@ let candidates = 0;
 export const test = base.extend<{ drives: Drives }>({
   drives: async ({ world }, use) => {
     const clock = join(stateDir(), 'clock');
+    const published = new Set<string>();
     const drives: Drives = {
       async setClock(iso) {
         await writeFile(clock, iso);
@@ -109,6 +122,26 @@ export const test = base.extend<{ drives: Drives }>({
             if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
             await publishForTest(db, { driveCode: code, version: 1 });
           }
+        } finally {
+          await db.destroy();
+        }
+      },
+      async publishV2(code) {
+        await drives.seedD4();
+        const url = setting('PRB_E2E_MIGRATOR_URL');
+        const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
+        try {
+          const files = await readDriveFiles(driveFileV2(code), DEFAULT_DRIVES_ROOT);
+          if (!files.ok) throw new Error(`no v2 files for ${code}: ${files.code}`);
+          const result = await recordDriveConfig({
+            files: files.files,
+            actor: 'staff-0001',
+            reason: 'R1-61 e2e seed',
+            url,
+          });
+          if (!result.ok) throw new Error(`record v2 ${code}: ${result.code}`);
+          published.add(code);
+          await publishForTest(db, { driveCode: code, version: 2 });
         } finally {
           await db.destroy();
         }
@@ -150,6 +183,16 @@ export const test = base.extend<{ drives: Drives }>({
     };
     await use(drives);
     await rm(clock, { force: true });
+    if (published.size > 0) {
+      // Version 1 is the published version again for the next test.
+      const url = setting('PRB_E2E_MIGRATOR_URL');
+      const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
+      try {
+        for (const code of published) await publishForTest(db, { driveCode: code, version: 1 });
+      } finally {
+        await db.destroy();
+      }
+    }
   },
 });
 

@@ -132,7 +132,9 @@ test.describe('the v2 form', () => {
     expect(puts).toStrictEqual([]);
 
     // The next save is 200.
-    await group(page, 'MSP area').getByRole('radio', { name: 'National competition' }).check();
+    await group(page, 'MSP area')
+      .getByRole('radio', { name: 'National competition', exact: true })
+      .check();
     await main(page).locator('#msp_discipline').selectOption({ label: 'Kabaddi' });
     const saved = page.waitForResponse(
       (response) => response.request().method() === 'PUT' && response.url().includes('/sections/'),
@@ -190,9 +192,10 @@ test.describe('the v2 form', () => {
     await expect(group(page, NCO_LABEL)).toBeVisible();
     await expectHelp(page, helpOf(DBW, 'nco'));
     await group(page, NCO_LABEL).getByRole('radio', { name: 'Yes' }).check();
-    await expect(main(page).locator('label[for="nco_registration_no"]')).toContainText(
-      `${NCO_NO_LABEL} *`,
-    );
+    const label = main(page).locator('label[for="nco_registration_no"]');
+    await expect(label).toContainText(NCO_NO_LABEL);
+    // The required mark "*" follows the label text.
+    await expect(label.locator('.rb-req')).toHaveText('*');
     const service = await controlNames(page);
     expect(service.indexOf('nco_registration_no')).toBe(service.indexOf('nco') + 1);
   });

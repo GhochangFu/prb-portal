@@ -39,4 +39,15 @@ describe('ReadOnlyField', () => {
     // The dashed border of portal.css: TC-R1-58-41 (CSS) in test/portal-scope.test.ts (the CSS
     // reader needs the node environment).
   });
+
+  it('TC-R1-61-114 a help text under the label, named by the group', () => {
+    const a = markup(<ReadOnlyField lang="en" label="Gender" value="Female" hint="Select it." />);
+    const group = a.querySelector('[role="group"]');
+    const hintId = group?.getAttribute('aria-describedby') ?? '';
+    expect(hintId).not.toBe('');
+    expect(textOf(a.querySelector(`[id="${hintId}"]`))).toBe('Select it.');
+    // No hint: no aria-describedby.
+    const b = markup(<ReadOnlyField lang="en" label="Gender" value="Female" />);
+    expect(b.querySelector('[role="group"]')?.hasAttribute('aria-describedby')).toBe(false);
+  });
 });

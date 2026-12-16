@@ -5,7 +5,9 @@ import { t } from '@prb/ui';
 import type { Locator, Page } from '@playwright/test';
 import { V1280, V390, axeViolations } from '../../helpers';
 import { W } from './layout-world';
-import { DBW, P3, SVC_H, T1, expect, test } from './apply-world';
+import { DBW, SVC_H } from './apply-world';
+import { P3 } from './drives-world';
+import { T1, expect, test } from './upload-world';
 import {
   CHECKS_V2_17,
   V2_PERSONAL,
