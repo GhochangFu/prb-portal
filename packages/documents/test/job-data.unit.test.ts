@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   DocumentJobError,
+  documentJobErrorOf,
   isPermanentDocumentError,
   PERMANENT_DOCUMENT_ERRORS,
 } from '../src/jobs/errors.js';
 import { documentJobOptions, parseDocumentJobData } from '../src/jobs/queue.js';
+import { TemplateError } from '../src/template/render.js';
 
 function codeOf(run: () => unknown): string | undefined {
   try {
@@ -66,7 +68,8 @@ describe('parseDocumentJobData', () => {
       attempts: 5,
       backoff: { type: 'exponential', delay: 5000 },
       removeOnComplete: { count: 1000 },
-      removeOnFail: { count: 5000 },
+      // A failed job stays (item gate run 3, G1): the sweep sees it and does not add it again.
+      removeOnFail: false,
     });
     expect(documentJobOptions('confirmation', data).jobId).toBe('confirmation-drive_a-7');
   });
@@ -81,5 +84,21 @@ describe('parseDocumentJobData', () => {
       expect(isPermanentDocumentError(new DocumentJobError(code))).toBe(true);
     }
     expect(isPermanentDocumentError(new Error('bad_job_data'))).toBe(false);
+  });
+
+  it('TC-R1-17-21 an error that repeats at each attempt gives a permanent code', () => {
+    const template = documentJobErrorOf(new TemplateError('missing_value', 'applicationNo'));
+    expect(template.code).toBe('template_invalid');
+    expect(template.message).toBe('template_invalid');
+    expect(isPermanentDocumentError(template)).toBe(true);
+    const view = documentJobErrorOf(new Error('view_not_submitted'));
+    expect(view.code).toBe('view_not_submitted');
+    expect(isPermanentDocumentError(view)).toBe(true);
+    const known = new DocumentJobError('render_failed');
+    expect(documentJobErrorOf(known)).toBe(known);
+    const other = documentJobErrorOf(new Error('connect ECONNREFUSED 127.0.0.1:5432'));
+    expect(other.code).toBe('internal_error');
+    expect(isPermanentDocumentError(other)).toBe(false);
+    expect(documentJobErrorOf('view_not_submitted').code).toBe('internal_error');
   });
 });

@@ -521,6 +521,31 @@ describe('runApplicationPdf', () => {
     expect(await w.documents(second.applicationId)).toEqual([]);
   });
 
+  it('TC-R1-17-21 a template that does not render fails at once with template_invalid', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    const v1 = LIBRARY[0];
+    if (v1 === undefined) throw new Error('no template');
+    // A block that is not closed: the render throws TemplateError at each attempt.
+    const broken = {
+      ...v1,
+      texts: {
+        en: { html: '<p>{{#sections}}{{title}}</p>', css: v1.texts.en.css },
+        bn: { html: '<p>{{#sections}}{{title}}</p>', css: v1.texts.bn.css },
+      },
+    };
+    const { deps, renderer } = setup(w, { library: [broken] });
+    const error = await errorOf(runApplicationPdf(deps, job(applicationId), run()));
+    expect(error.code).toBe('template_invalid');
+    expect(isPermanentDocumentError(error)).toBe(true);
+    expect(renderer.calls).toEqual([]);
+    expect(await w.documents(applicationId)).toEqual([]);
+    expect(lines(w, 'application_pdf_retry')).toEqual([]);
+    expect(lines(w, 'application_pdf_failed').map((entry) => entry.fields.errorCode)).toEqual([
+      'template_invalid',
+    ]);
+  });
+
   it('TC-R1-17-56 an error text of the renderer goes nowhere', async () => {
     const w = world();
     const { applicationId } = await w.seed();

@@ -69,6 +69,41 @@ describe('the queues documents and documents-sweep', () => {
     expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 0 });
   });
 
+  it('TC-R1-17-30 the sweep leaves a job that failed with a permanent error', async () => {
+    const w = world();
+    // No print copy is ever made: the PDF job fails at once with print_copy_missing.
+    const { applicationId } = await w.seed({ paymentState: 'pending', printState: 'failed' });
+    await w.start();
+    expect(await sweep(w)).toEqual({ pdfQueued: 1, confirmationQueued: 0 });
+    const { jobId } = documentJobOptions(DOCUMENT_JOBS.applicationPdf, {
+      driveCode: DRIVE,
+      applicationId,
+    });
+    const failed = await w.waitForJob(w.documentsQueue, jobId);
+    expect(failed).toMatchObject({
+      state: 'failed',
+      attemptsMade: 1,
+      failedReason: 'print_copy_missing',
+    });
+    const linesBefore = w.lines().length;
+    // The next runs do not run the job again: it stays failed, with no new line of the job.
+    expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 0 });
+    expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 0 });
+    expect(await w.waitForJob(w.documentsQueue, jobId)).toMatchObject({
+      state: 'failed',
+      attemptsMade: 1,
+      failedReason: 'print_copy_missing',
+    });
+    const events = w
+      .lines()
+      .slice(linesBefore)
+      .map((line) => String(line.event));
+    expect(events.filter((event) => event.startsWith('application_pdf'))).toEqual([]);
+    expect(events.filter((event) => event === 'documents_job_failed')).toEqual([]);
+    expect(w.renderer.calls).toEqual([]);
+    expect(await w.documents(applicationId)).toHaveLength(0);
+  });
+
   it('TC-R1-17-30 the sweep replaces a completed job of an application that is complete later', async () => {
     const w = world();
     const { applicationId } = await w.seed({ paymentState: 'pending' });
