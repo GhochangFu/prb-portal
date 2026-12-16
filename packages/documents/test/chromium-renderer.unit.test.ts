@@ -127,11 +127,9 @@ describe('createChromiumRenderer', () => {
       { javaScriptEnabled: false, offline: true },
       { javaScriptEnabled: false, offline: true },
     ]);
-    expect(world.pdfOptions).toEqual([
-      { format: 'A4', printBackground: true },
-      { format: 'A4', printBackground: true },
-      { format: 'A4', printBackground: true },
-    ]);
+    // A tagged PDF with an outline (the a11y review of R1-17): the structure tree and /Lang.
+    const options = { format: 'A4', printBackground: true, tagged: true, outline: true };
+    expect(world.pdfOptions).toEqual([options, options, options]);
     expect(world.contexts.every((context) => context.closed)).toBe(true);
     await renderer.close();
     expect(world.browsers.map((browser) => browser.closed)).toEqual([true]);

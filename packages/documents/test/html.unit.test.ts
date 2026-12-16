@@ -52,7 +52,7 @@ describe('applicationHtmlOf', () => {
     const html = htmlOf(documentModelOf(viewA1(), 'en'));
     expect(
       html.startsWith(
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title></title><style>@font-face{',
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Application form</title><style>@font-face{',
       ),
     ).toBe(true);
     expect(html.endsWith('</body></html>')).toBe(true);
@@ -77,7 +77,10 @@ describe('applicationHtmlOf', () => {
     expect(html).toContain('WC24000001');
     expect(html).toContain('ANANYA MONDAL');
     expect(html).toContain('15 June 1995');
-    expect(htmlOf(documentModelOf(viewA10(), 'bn'), 'bn')).toContain('<html lang="bn">');
+    const bengali = htmlOf(documentModelOf(viewA10(), 'bn'), 'bn');
+    expect(bengali).toContain('<html lang="bn">');
+    // The title of the PDF is the label of the form: no personal data (the a11y review).
+    expect(bengali).toContain('<title>আবেদনপত্র</title>');
   });
 
   it('TC-R1-17-26 a value with HTML or SQL characters stays text', () => {

@@ -34,6 +34,12 @@ describe('the library', () => {
       expect(standard.texts[language].css).not.toContain('@import');
     }
     expect(placeholdersOf(standard.texts.bn.html)).toEqual(placeholdersOf(standard.texts.en.html));
+    // Each row header of the tables is a row header for assistive technology (the a11y review).
+    for (const language of ['en', 'bn'] as const) {
+      const html = standard.texts[language].html;
+      expect(html.match(/<th\b/g)?.length).toBeGreaterThan(0);
+      expect(html.match(/<th\b/g)).toEqual(html.match(/<th scope="row">/g));
+    }
     expect(standard.texts.en.css).toContain("'Public Sans', 'Noto Sans Bengali', sans-serif");
     expect(standard.texts.bn.css).toContain("'Noto Sans Bengali', 'Public Sans', sans-serif");
 

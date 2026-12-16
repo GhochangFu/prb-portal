@@ -151,6 +151,14 @@ test('TC-R1-17-25 the PDF is in the language of the candidate', async () => {
   expect(BENGALI_DIGIT.test(english)).toBe(false);
 });
 
+test('TC-R1-17-25 the PDF is tagged, with a structure tree and the language of the candidate', async () => {
+  // The a11y review of R1-17: a tagged PDF (page.pdf tagged and outline).
+  const raw = pdfRaw(await pdfOf(viewA10(), 'bn'));
+  expect(raw).toContain('/StructTreeRoot');
+  expect(raw).toContain('/MarkInfo');
+  expect(raw).toMatch(/\/Lang\s*\(bn\)/);
+});
+
 test('TC-R1-17-26 HTML and SQL characters of a value are text in the PDF', async () => {
   const markup = '<b>x</b><img src=x>';
   const html = await pdfOf({ ...viewA1(), place: markup }, 'en');
