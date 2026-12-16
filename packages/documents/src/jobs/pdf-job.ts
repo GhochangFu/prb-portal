@@ -4,7 +4,13 @@
 // each application (planner decision P6). A log line has only the fields of L9: never a candidate
 // value, a key, a link or a part of the HTML or the PDF.
 import { createHash } from 'node:crypto';
-import { buildDraftView, formValuesOf, profileFormValues, type DraftView } from '@prb/application';
+import {
+  buildDraftView,
+  formValuesOf,
+  isPaymentState,
+  profileFormValues,
+  type DraftView,
+} from '@prb/application';
 import { errorFields, openAuditDatabases, withAudit, type AuditLogger } from '@prb/audit';
 import { readConfigVersion } from '@prb/drive-config/read';
 import { DEFAULT_APPLICATION_PDF_TEMPLATE, type DriveFacts } from '@prb/drives';
@@ -126,6 +132,8 @@ function viewOf(
       applicationNo: row.applicationNo,
       submittedAt,
       place: row.place ?? '',
+      // The template shows no payment state (R1-69 added it to the view).
+      paymentState: isPaymentState(row.paymentState) ? row.paymentState : 'pending',
     },
   });
 }

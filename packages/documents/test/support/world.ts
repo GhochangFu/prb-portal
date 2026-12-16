@@ -314,10 +314,10 @@ export function useDocumentsWorld(): () => DocumentsWorld {
       },
       async setPayment(applicationId, value) {
         await sql(DATABASE, (client) =>
-          client.query('update application set payment_state = $2 where id = $1::bigint', [
-            applicationId,
-            value,
-          ]),
+          client.query(
+            "update application set payment_state = $2, fee = case when $2 = 'not_required' then 0 end where id = $1::bigint",
+            [applicationId, value],
+          ),
         );
       },
       async setPlace(applicationId, place) {

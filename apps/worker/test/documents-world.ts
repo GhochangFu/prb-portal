@@ -312,10 +312,10 @@ export function useDocumentsWorld(): () => DocumentsWorld {
         ),
       async setPaymentState(applicationId, state) {
         await audit.guardOff(DATABASE, (client) =>
-          client.query('update application set payment_state = $2 where id = $1::bigint', [
-            applicationId,
-            state,
-          ]),
+          client.query(
+            "update application set payment_state = $2, fee = case when $2 = 'not_required' then 0 end where id = $1::bigint",
+            [applicationId, state],
+          ),
         );
       },
       async addSweepJob() {

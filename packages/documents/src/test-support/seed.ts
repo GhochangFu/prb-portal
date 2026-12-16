@@ -67,7 +67,7 @@ function viewOf(candidate: SeedCandidate): DraftView {
     birthDate: '1995-06-15',
     files: [],
     applicant: candidate.applicant,
-    submitted: candidate.submitted,
+    submitted: { ...candidate.submitted, paymentState: 'not_required' },
     applicantName: candidate.applicant.name,
   });
 }
@@ -271,6 +271,7 @@ export async function seedSubmittedApplication(
   });
   const declarationView = declarationOf(facts, rules);
   const submittedAt = options.submittedAt ?? T1;
+  const paymentState = options.paymentState ?? 'pending';
   const master = (code: string, nameEn: string, nameBn: string) => ({
     code,
     nameEn,
@@ -313,7 +314,7 @@ export async function seedSubmittedApplication(
   };
   const result = await world.audit.guardOff(database, (client) =>
     client.query(
-      "insert into application (application_no, name, dob, gender, caste, domicile_state, post, post_preferences, payment_state, extra_fields, candidate_id, state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, 'submitted', $12, $13, $14::jsonb, $15, $16::jsonb, '[]'::jsonb, '{}'::jsonb, $17) returning id::text as id",
+      "insert into application (application_no, name, dob, gender, caste, domicile_state, post, post_preferences, payment_state, extra_fields, candidate_id, state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at, fee) values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, 'submitted', $12, $13, $14::jsonb, $15, $16::jsonb, '[]'::jsonb, '{}'::jsonb, $17, $18::numeric) returning id::text as id",
       [
         candidate.applicationNo,
         candidate.name,
@@ -323,7 +324,7 @@ export async function seedSubmittedApplication(
         columns.domicileState,
         columns.post,
         columns.postPreferences,
-        options.paymentState ?? 'pending',
+        paymentState,
         JSON.stringify(columns.extraFields),
         candidateId,
         version,
@@ -332,6 +333,8 @@ export async function seedSubmittedApplication(
         candidate.place,
         JSON.stringify(declaration),
         submittedAt,
+        // R1-69 check application_fee_payment_check: the fee is 0 exactly for 'not_required'.
+        paymentState === 'not_required' ? '0' : null,
       ],
     ),
   );
