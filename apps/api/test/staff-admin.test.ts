@@ -1091,7 +1091,7 @@ describe('the access to the management routes', () => {
 
     const one = await m.send('get', `${STAFF}/${pu2.account.id}`, { cookie });
     expect(one.status).toBe(200);
-    expect(one.body).toStrictEqual(expected);
+    expect(one.body).toStrictEqual({ ...expected, loginLock: { lockedSeconds: 0, failures: 0 } });
 
     const secrets = (await staffRows(w)).flatMap((row) =>
       [row.password_hash, row.totp_secret_enc].filter(
