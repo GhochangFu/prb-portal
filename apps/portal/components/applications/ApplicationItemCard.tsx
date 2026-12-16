@@ -35,8 +35,10 @@ function ActionFoot({
     );
   }
   if (action.kind === 'download') {
-    // The PDF route of the API of the drive (R1-17); the href of the API is not used.
-    return <ApplicationPdfAction lang={lang} driveCode={item.driveCode} name={name} />;
+    // The href of the API is the PDF route of the drive (R1-17): no language part.
+    return (
+      <ApplicationPdfAction lang={lang} driveCode={item.driveCode} href={action.href} name={name} />
+    );
   }
   if (action.kind === 'pay') {
     const noteId = `rb-app-pay-${item.driveCode}`;

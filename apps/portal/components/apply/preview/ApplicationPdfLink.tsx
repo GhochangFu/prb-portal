@@ -26,9 +26,8 @@ interface PdfLinkState {
   onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
-/** The state and the click handler of a PDF link of a drive. */
-function usePdfLink(driveCode: string): PdfLinkState {
-  const href = pdfPath(driveCode);
+/** The state and the click handler of a link to the PDF route `href`. */
+function usePdfLink(href: string): PdfLinkState {
   const [answer, setAnswer] = useState<PdfAnswer | '' | null>(null);
   const [ready, setReady] = useState(false);
   const running = useRef(false);
@@ -82,7 +81,7 @@ export function ApplicationPdfLink({
   lang: Lang;
   driveCode: string;
 }): ReactElement {
-  const { href, answer, ready, onClick } = usePdfLink(driveCode);
+  const { href, answer, ready, onClick } = usePdfLink(pdfPath(driveCode));
   return (
     <section className="rb-panel">
       <div className="rb-panel-body">
@@ -115,14 +114,17 @@ export function ApplicationPdfLink({
 export function ApplicationPdfAction({
   lang,
   driveCode,
+  href: pdfHref,
   name,
 }: {
   lang: Lang;
   driveCode: string;
+  /** The href of the action download of the API: the PDF route (no language part). */
+  href: string;
   /** The drive name, for the accessible name of the link. */
   name: string;
 }): ReactElement {
-  const { href, answer, ready, onClick } = usePdfLink(driveCode);
+  const { href, answer, ready, onClick } = usePdfLink(pdfHref);
   const noteId = `rb-app-pdf-${driveCode}`;
   return (
     <div className="rb-card-foot">
