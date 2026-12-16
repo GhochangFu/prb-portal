@@ -85,6 +85,10 @@ export function holdWorld(_world: World, dup: DuplicateE2e): HoldE2e {
     async reset() {
       await onDrive(async (c) => {
         await c.query('delete from public.application_hold');
+        // R1-17: the documents, the messages and the todo rows of an application (foreign keys).
+        await c.query('delete from public.application_document');
+        await c.query('delete from public.application_message');
+        await c.query('delete from public.document_todo');
         await c.query('delete from public.summary_outbox');
         await c.query('delete from public.application');
       });

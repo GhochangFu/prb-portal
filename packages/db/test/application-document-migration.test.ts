@@ -177,7 +177,10 @@ describe('R1-17 the drive migration 0015_application_document', () => {
     await withAdmin(world, DRIVE, async (client) => {
       const names = (await historyOf(client)).map((r) => r.name);
       expect(names).toContain('0015_application_document');
-      expect(names.at(-1)).toBe('0015_application_document');
+      // R1-68 (merge of main): 0016_application_hold comes after it; 0015 follows 0014.
+      expect(names.indexOf('0015_application_document')).toBe(
+        names.indexOf('0014_draft_summary_outbox') + 1,
+      );
     });
   });
 
@@ -473,7 +476,14 @@ describe('R1-17 the migration 0015 on a database at 0012', () => {
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
       drives: [
-        { code: 'drive_a', applied: ['0014_draft_summary_outbox', '0015_application_document'] },
+        {
+          code: 'drive_a',
+          applied: [
+            '0014_draft_summary_outbox',
+            '0015_application_document',
+            '0016_application_hold',
+          ],
+        },
       ],
     });
     expect(await todoOf([pending, complete, paid, draft])).toEqual([
