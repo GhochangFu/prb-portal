@@ -455,6 +455,38 @@ describe('runConfirmation', () => {
     }
   });
 
+  it('TC-R1-17-53 the insert deletes the todo row of the confirmation in its transaction', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'not_required' });
+    const rows = () =>
+      w.sql<{ kind: string }>(DATABASE, (client) =>
+        client.query(
+          'select kind from document_todo where application_id = $1::bigint order by kind',
+          [applicationId],
+        ),
+      );
+    expect(await rows()).toEqual([{ kind: 'application_pdf' }, { kind: 'confirmation' }]);
+    const { deps } = setup(w);
+    await runConfirmation(deps, job(applicationId), run('confirmation-drive_a-todo'));
+    expect(await rows()).toEqual([{ kind: 'application_pdf' }]);
+    const [event] = await w.events('application.confirmation_queued');
+    expect(await w.changes('document_todo')).toEqual([
+      { table_name: 'document_todo', operation: 'DELETE', txid: event?.txid },
+    ]);
+    // A todo row that stays after the 2 rows are written: a run that finds them deletes it.
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into document_todo (application_id, kind) values ($1::bigint, 'confirmation')",
+        [applicationId],
+      ),
+    );
+    await expect(runConfirmation(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'exists',
+    });
+    expect(await rows()).toEqual([{ kind: 'application_pdf' }]);
+    expect(await w.events('application.confirmation_queued')).toHaveLength(1);
+  });
+
   it('TC-R1-17-58 a confirmation job of another drive or with a recipient sends nothing', async () => {
     const w = world();
     const { applicationId } = await w.seed({ paymentState: 'not_required' });

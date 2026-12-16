@@ -1,18 +1,23 @@
 // R1-17 drive migration 0015 (lead decision L5): the tables application_document and
 // application_message. prb_app has SELECT and INSERT only. The runner adds the audit triggers.
+// Item gate R2: the table document_todo (the todo list of the documents sweep), filled by a
+// trigger on application; prb_app has SELECT and DELETE only.
 // @prb/db cannot use @prb/test-world (it depends on @prb/db): the world of this package gives the
 // state A of the plan (prb_central and the drive drive_a with all files).
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
 import { withTestActor } from './support/actor.js';
 import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
 import { sqlState } from './support/errors.js';
+import { testFolder } from './support/folders.js';
 import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './support/world.js';
 
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const DRIVE = driveDb('drive_a');
 const TABLES = ['application_document', 'application_message'] as const;
+const TODO = 'document_todo';
 
 let world: World;
 // The IDs of 2 application rows (the foreign keys of the new tables).
@@ -127,6 +132,45 @@ function insertMessage(client: pg.Client, r: Message): Promise<unknown> {
   );
 }
 
+let submitCounter = 0;
+
+// Inserts a submitted application (the submit columns of 0011, the fee pair of 0012). The state
+// 'draft' gives a row with no submit time.
+async function insertApplication(
+  client: pg.Client,
+  paymentState: 'pending' | 'paid' | 'not_required',
+  state: 'submitted' | 'draft' = 'submitted',
+): Promise<string> {
+  submitCounter += 1;
+  const n = String(submitCounter).padStart(6, '0');
+  const submitted = state === 'submitted';
+  const result = await client.query<{ id: string }>(
+    'insert into application (application_no, name, candidate_id, state, fee, payment_state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, \'Test Name\', $2, $3, $4::numeric, $5, 1, \'t_nofee_2024.v1\', \'{"name":"x"}\'::jsonb, \'Kolkata\', \'{"set":"constable2024","items":["a"]}\'::jsonb, \'["name"]\'::jsonb, \'{"photo":{"textVersion":1},"signature":{"textVersion":1}}\'::jsonb, case when $6::boolean then now() end) returning id',
+    [
+      `TD${n}`,
+      `cand-todo-${n}`,
+      state,
+      paymentState === 'not_required' ? '0' : '170.00',
+      submitted ? paymentState : null,
+      submitted,
+    ],
+  );
+  const id = result.rows[0]?.id;
+  if (id === undefined) throw new Error('no row');
+  return id;
+}
+
+// The todo rows of the applications, by id and kind.
+async function todoOf(ids: readonly string[]): Promise<{ id: string; kind: string }[]> {
+  return withAdmin(world, DRIVE, async (client) => {
+    const result = await client.query<{ id: string; kind: string }>(
+      'select application_id::text as id, kind from document_todo where application_id = any($1::bigint[]) order by application_id, kind',
+      [ids],
+    );
+    return result.rows;
+  });
+}
+
 describe('R1-17 the drive migration 0015_application_document', () => {
   it('R1-17 L5 the migration 0015 is in the history', async () => {
     await withAdmin(world, DRIVE, async (client) => {
@@ -182,6 +226,108 @@ describe('R1-17 the drive migration 0015_application_document', () => {
     });
   });
 
+  it('TC-R1-17-30 (todo) prb_app can select and delete the todo rows only', async () => {
+    await withAdmin(world, DRIVE, async (client) => {
+      for (const [role, privilege, expected] of [
+        ['prb_app', 'SELECT', true],
+        ['prb_app', 'INSERT', false],
+        ['prb_app', 'UPDATE', false],
+        ['prb_app', 'DELETE', true],
+        ['prb_app', 'TRUNCATE', false],
+        ['prb_read', 'SELECT', false],
+        ['prb_read', 'INSERT', false],
+        ['prb_read', 'UPDATE', false],
+        ['prb_read', 'DELETE', false],
+        ['prb_read', 'TRUNCATE', false],
+      ] as const) {
+        const result = await client.query<{ has: boolean }>(
+          'select has_table_privilege($1, $2, $3) as has',
+          [role, `public.${TODO}`, privilege],
+        );
+        expect(result.rows[0]?.has, `${role} ${privilege}`).toBe(expected);
+      }
+    });
+    await withLogin(world, APP, DRIVE, async (client) => {
+      const state = (text: string): Promise<unknown> =>
+        sqlState(withTestActor(client, () => client.query(text)));
+      expect(
+        await state(
+          `insert into document_todo (application_id, kind) values (${first}, 'application_pdf')`,
+        ),
+      ).toBe('42501');
+      expect(await state("update document_todo set kind = 'application_pdf'")).toBe('42501');
+    });
+  });
+
+  it('TC-R1-17-30 (todo) a submit and a complete application add their todo rows 1 time', async () => {
+    const { pending, complete, draft } = await withLogin(world, APP, DRIVE, (client) =>
+      withTestActor(client, async () => ({
+        pending: await insertApplication(client, 'pending'),
+        complete: await insertApplication(client, 'not_required'),
+        draft: await insertApplication(client, 'pending', 'draft'),
+      })),
+    );
+    expect(await todoOf([pending, complete, draft])).toEqual([
+      { id: pending, kind: 'application_pdf' },
+      { id: complete, kind: 'application_pdf' },
+      { id: complete, kind: 'confirmation' },
+    ]);
+    // The payment makes the application complete: its confirmation row.
+    await withLogin(world, APP, DRIVE, (client) =>
+      withTestActor(client, () =>
+        client.query("update application set payment_state = 'paid' where id = $1", [pending]),
+      ),
+    );
+    expect(await todoOf([pending])).toEqual([
+      { id: pending, kind: 'application_pdf' },
+      { id: pending, kind: 'confirmation' },
+    ]);
+    // The jobs delete the rows when they are done; a later change of the row adds none again.
+    await withLogin(world, APP, DRIVE, async (client) => {
+      await withTestActor(client, () =>
+        client.query('delete from document_todo where application_id = any($1::bigint[])', [
+          [pending, complete],
+        ]),
+      );
+      await withTestActor(client, () =>
+        client.query("update application set place = 'Howrah' where id = any($1::bigint[])", [
+          [pending, complete],
+        ]),
+      );
+    });
+    expect(await todoOf([pending, complete, draft])).toEqual([]);
+    // The insert and the delete of a todo row write audit rows.
+    await withAdmin(world, DRIVE, async (client) => {
+      const result = await client.query<{ operation: string; n: number }>(
+        "select operation, count(*)::int as n from audit_change where table_name = 'document_todo' and (coalesce(new_row, old_row) ->> 'application_id') = any($1::text[]) group by operation order by operation",
+        [[pending, complete]],
+      );
+      expect(result.rows).toEqual([
+        { operation: 'DELETE', n: 4 },
+        { operation: 'INSERT', n: 4 },
+      ]);
+    });
+  });
+
+  it('TC-R1-17-30 (todo) the trigger also runs for a session with the triggers of the origin off', async () => {
+    await withAdmin(world, DRIVE, async (client) => {
+      const result = await client.query<{ name: string; enabled: string }>(
+        "select tgname::text as name, tgenabled::text as enabled from pg_trigger where tgrelid = 'public.application'::regclass and tgname = 'document_todo'",
+      );
+      expect(result.rows).toEqual([{ name: 'document_todo', enabled: 'A' }]);
+      await client.query('set session_replication_role = replica');
+      try {
+        const id = await insertApplication(client, 'not_required');
+        expect(await todoOf([id])).toEqual([
+          { id, kind: 'application_pdf' },
+          { id, kind: 'confirmation' },
+        ]);
+      } finally {
+        await client.query('set session_replication_role = origin');
+      }
+    });
+  });
+
   it('TC-R1-17-29 the checks refuse a bad row', async () => {
     await withLogin(world, MIGRATOR, DRIVE, async (client) => {
       const documentState = (r: Document): Promise<unknown> => sqlState(insertDocument(client, r));
@@ -233,7 +379,7 @@ describe('R1-17 the drive migration 0015_application_document', () => {
     await withAdmin(world, DRIVE, async (client) => {
       const problems = await client.query('select * from audit_trigger_problems()');
       expect(problems.rows).toEqual([]);
-      for (const table of TABLES) {
+      for (const table of [...TABLES, TODO]) {
         const triggers = await client.query<{ name: string }>(
           'select tgname::text as name from pg_trigger where tgrelid = $1::regclass and not tgisinternal order by tgname',
           [`public.${table}`],
@@ -262,5 +408,47 @@ describe('R1-17 the drive migration 0015_application_document', () => {
     });
     expect(await count('application_document')).toBe(beforeDocument + 1);
     expect(await count('application_message')).toBe(beforeMessage + 1);
+  });
+});
+
+describe('R1-17 the migration 0015 on a database at 0012', () => {
+  it('TC-R1-17-30 (todo) the migration adds the todo rows of the submitted applications', async () => {
+    const dir = await testFolder('drive', {}, undefined, {
+      only: [
+        '0001_standard_schema',
+        '0002_audit_log',
+        '0003_outbox_summary',
+        '0004_no_application_delete',
+        '0005_audit_delete_guard',
+        '0006_audit_redaction',
+        '0007_application_draft',
+        '0008_application_file',
+        '0009_audit_read_index',
+        '0010_draft_declarations',
+        '0011_application_submit',
+        '0012_application_fee_payment',
+      ],
+    });
+    await world.stateC();
+    await createDriveDatabase({ code: 'drive_a' }, { url: world.migratorUrl, migrationsDir: dir });
+    const { pending, complete, paid, draft } = await withLogin(world, APP, DRIVE, (client) =>
+      withTestActor(client, async () => ({
+        pending: await insertApplication(client, 'pending'),
+        complete: await insertApplication(client, 'not_required'),
+        paid: await insertApplication(client, 'paid'),
+        draft: await insertApplication(client, 'pending', 'draft'),
+      })),
+    );
+    expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
+      status: 'ok',
+      drives: [{ code: 'drive_a', applied: ['0015_application_document'] }],
+    });
+    expect(await todoOf([pending, complete, paid, draft])).toEqual([
+      { id: pending, kind: 'application_pdf' },
+      { id: complete, kind: 'application_pdf' },
+      { id: complete, kind: 'confirmation' },
+      { id: paid, kind: 'application_pdf' },
+      { id: paid, kind: 'confirmation' },
+    ]);
   });
 });

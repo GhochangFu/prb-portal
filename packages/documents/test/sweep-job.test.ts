@@ -184,6 +184,66 @@ describe('runDocumentsSweep', () => {
     expect(JSON.stringify(w.logs)).not.toContain('queue down');
   });
 
+  it('TC-R1-17-30 the sweep reads the todo list: a drive with many done applications reads none of them', async () => {
+    const w = world();
+    const pdfDeps = {
+      centralDatabaseUrl: w.audit.appUrl,
+      store: w.store,
+      renderer: createFakeRenderer(),
+      logger: w.logger,
+    };
+    const confirmationDeps = {
+      centralDatabaseUrl: w.audit.appUrl,
+      notifier: fakeNotifier(),
+      logger: w.logger,
+    };
+    // 6 applications, each done: its PDF row and its 2 message rows.
+    for (let index = 0; index < 6; index += 1) {
+      const number = String(index).padStart(2, '0');
+      const candidate = {
+        ...A11,
+        mobile: `98766700${number}`,
+        email: `done${number}@example.test`,
+        applicationNo: `WC2400070${String(index)}`,
+      };
+      const { applicationId } = await w.seed({ candidate, paymentState: 'not_required' });
+      const data = { driveCode: DRIVE, applicationId };
+      const run = { jobId: `job-${applicationId}`, lastAttempt: false };
+      await expect(runApplicationPdf(pdfDeps, data, run)).resolves.toEqual({ status: 'made' });
+      await expect(runConfirmation(confirmationDeps, data, run)).resolves.toEqual({
+        status: 'queued',
+      });
+    }
+    const todoCount = async (): Promise<number> => {
+      const [row] = await w.sql<{ n: number }>(DATABASE, (client) =>
+        client.query('select count(*)::int as n from document_todo'),
+      );
+      return row?.n ?? -1;
+    };
+    // The jobs deleted each todo row: the sweep reads 0 rows and adds nothing.
+    expect(await todoCount()).toBe(0);
+    const record = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
+      pdfQueued: 0,
+      confirmationQueued: 0,
+    });
+    expect(record.pdf).toEqual([]);
+    expect(record.confirmation).toEqual([]);
+
+    // The list comes from the todo table only: a submitted application with no todo row is not
+    // read.
+    const { applicationId } = await w.seed({ paymentState: 'not_required' });
+    expect(await todoCount()).toBe(2);
+    await w.sql(DATABASE, (client) =>
+      client.query('delete from document_todo where application_id = $1::bigint', [applicationId]),
+    );
+    const again = recorder();
+    await expect(runDocumentsSweep(sweepDeps(w), again.add)).resolves.toEqual({
+      pdfQueued: 0,
+      confirmationQueued: 0,
+    });
+  });
+
   // This test changes the drive registry: it is the last test of the file.
   it('TC-R1-17-30 a drive that is not ready is not read, and a drive that fails does not stop the others', async () => {
     const w = world();
