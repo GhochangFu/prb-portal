@@ -43,11 +43,7 @@ function errors(result: ApplicationResult): [string, string, Record<string, unkn
 
 /** A copy of the values without the keys. */
 function without(values: Values, ...keys: string[]): Values {
-  const copy = { ...values };
-  for (const key of keys) {
-    delete copy[key];
-  }
-  return copy;
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !keys.includes(key)));
 }
 
 describe('TC-R1-61-72 MSP fields in the form check', () => {

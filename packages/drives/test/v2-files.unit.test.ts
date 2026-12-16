@@ -157,6 +157,11 @@ function fieldOf(file: DriveFile, id: string): Field {
   return field;
 }
 
+/** A copy of a field without the keys. */
+function withoutKeys(field: Field, ...keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(field).filter(([key]) => !keys.includes(key)));
+}
+
 function ids(file: DriveFile): string[] {
   return file.rules.form.fields.map((field) => field.id);
 }
@@ -302,9 +307,9 @@ describe('TC-R1-61-68 NCO registration field', () => {
     expect(field.label.bn).not.toBe(fieldOf(v1(code), 'nco').label.bn);
     expect(field.help?.en).toContain('labour department, Govt. of W.B.');
     expect(field.help?.bn).toMatch(BENGALI);
-    const { label: _label, help: _help, ...rest } = field;
-    const { label: _oldLabel, ...oldRest } = fieldOf(v1(code), 'nco');
-    expect(rest).toStrictEqual(oldRest);
+    expect(withoutKeys(field, 'label', 'help')).toStrictEqual(
+      withoutKeys(fieldOf(v1(code), 'nco'), 'label'),
+    );
   });
 });
 
@@ -366,14 +371,16 @@ describe('TC-R1-61-71 help texts of §9.3', () => {
     expect(fieldOf(file, 'gender').help?.en).toBe(HELP_GENDER);
     expect(fieldOf(file, 'category').help?.en).toBe(HELP_CATEGORY);
     expect(fieldOf(file, 'category').help?.bn).toContain('পশ্চিমবঙ্গ');
-    expect(fieldOf(file, 'paper_language').help === undefined).toBe(code !== SI);
+    // paper_language has a help text only in S2 (the constable files have no such field).
+    const paper = file.rules.form.fields.find((field) => field.id === 'paper_language');
+    expect(paper?.help !== undefined).toBe(code === SI);
     for (const field of file.rules.form.fields) {
       if (field.help === undefined) {
         continue;
       }
       expect(field.help.bn, field.id).toMatch(BENGALI);
-      expect([...field.help.en].length, field.id).toBeLessThanOrEqual(2000);
-      expect([...field.help.bn].length, field.id).toBeLessThanOrEqual(2000);
+      expect(Array.from(field.help.en).length, field.id).toBeLessThanOrEqual(2000);
+      expect(Array.from(field.help.bn).length, field.id).toBeLessThanOrEqual(2000);
     }
   });
 

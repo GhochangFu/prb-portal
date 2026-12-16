@@ -8,6 +8,13 @@ import type { Exam, Values } from './tables/base.js';
 import { TABLE_75, TABLE_76, TABLE_85, TC_86 } from './tables/eligibility.js';
 import type { AcceptanceCase } from './tables/eligibility.js';
 import { FEE_CASES, feeOf } from './tables/fee.js';
+import {
+  LEGACY_CASES,
+  LEGACY_EXPECTED,
+  LEGACY_PERSON,
+  legacyValues,
+  withLegacyFields,
+} from './tables/legacy-fields.js';
 import { notConfiguredOf } from './tables/not-configured.js';
 import {
   TC_78,
@@ -633,9 +640,64 @@ function caseCandidate(entry: AcceptanceCase): CandidateSource {
   return candidate;
 }
 
-/** The candidates of a drive, in a fixed order. */
-export function buildCandidates(driveCode: string): CandidateSource[] {
+/**
+ * A `v1` candidate in `v2` (R1-61 P15): its values get the values of the legacy fields, and its
+ * lists of visible and required fields get the new fields that these values show.
+ */
+function v2Candidate(exam: Exam, candidate: CandidateSource): CandidateSource {
+  const values: Values = { ...candidate.values, ...legacyValues(exam, candidate.values) };
+  const expected: Record<string, unknown> = { ...candidate.expected };
+  for (const key of ['visibleFields', 'requiredFields']) {
+    const list = expected[key];
+    if (Array.isArray(list)) {
+      expected[key] = withLegacyFields(exam, values, list as string[]);
+    }
+  }
+  return { ...candidate, values, expected };
+}
+
+/** The `lf-` candidates of a drive (TC-R1-61-72 to -74). */
+function legacyCandidates(exam: Exam): CandidateSource[] {
+  return LEGACY_CASES.filter((entry) => entry.exams.includes(exam)).map((entry) => {
+    const left = new Set(entry.without ?? []);
+    const values: Values = Object.fromEntries(
+      Object.entries({
+        ...baseValues(exam),
+        ...LEGACY_PERSON,
+        govt_employed: false,
+        criminal_case: false,
+        ...entry.values,
+      }).filter(([key]) => !left.has(key)),
+    );
+    return {
+      id: entry.id,
+      note: entry.note,
+      values,
+      expected: {
+        ...LEGACY_EXPECTED,
+        failedRules: [...LEGACY_EXPECTED.failedRules],
+        fieldErrors: entry.fieldErrors.map((error) => ({ ...error })),
+        fee: feeOf(exam, String(LEGACY_PERSON.category)),
+      },
+    };
+  });
+}
+
+/**
+ * The candidates of a drive, in a fixed order. Version 2 (R1-61 P15): the candidates of version 1
+ * with the values of the legacy fields, then the `lf-` candidates.
+ */
+export function buildCandidates(driveCode: string, version: 1 | 2 = 1): CandidateSource[] {
   const exam = examOf(driveCode);
+  const found = buildV1Candidates(exam);
+  if (version === 1) {
+    return found;
+  }
+  return [...found.map((candidate) => v2Candidate(exam, candidate)), ...legacyCandidates(exam)];
+}
+
+/** The candidates of version 1 of a drive, in a fixed order. */
+function buildV1Candidates(exam: Exam): CandidateSource[] {
   const found: CandidateSource[] = [];
   for (const table of P6_TABLES.filter((entry) => entry.exam === exam)) {
     for (const row of table.rows) {
@@ -668,15 +730,15 @@ export function buildCandidates(driveCode: string): CandidateSource[] {
 }
 
 /** The text of the candidate file of a drive: `JSON.stringify(file, null, 2) + '\n'`. */
-export function candidateFileText(driveCode: string): string {
+export function candidateFileText(driveCode: string, version: 1 | 2 = 1): string {
   const exam = examOf(driveCode);
   const file = {
     formatVersion: 1,
     driveCode: DRIVE_CODE[exam],
-    version: 1,
+    version,
     gapFields: GAP_FIELDS[exam],
     notConfigured: notConfiguredOf(exam),
-    candidates: buildCandidates(driveCode),
+    candidates: buildCandidates(driveCode, version),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }

@@ -32,7 +32,21 @@ const HASHES: Record<string, string> = {
 
 // R1-61 (TC-R1-61-65): the 9 `v2` files of the 3 drives of 2024 are the only new files. Their
 // hashes are the values of R1-61; the 13 old values above do not change.
-const V2_HASHES: Record<string, string> = {};
+const V2_HASHES: Record<string, string> = {
+  'kp_cons_2024/v2.candidates.json':
+    '09e76f23b1b69d59d77fb62b3b36a1902054edb0db947157ef47696a336d4f43',
+  'kp_cons_2024/v2.json': 'a13a91c72df30614439577b01593a64d0459cf8d56e473af83e9f640118af9ea',
+  'kp_cons_2024/v2.report.json': 'dbbb01583cda2be997da47ea18f9832b96802132880e7b192375e9ad243ea3a6',
+  'wbp_cons_2024/v2.candidates.json':
+    '7de79af1142ed1795d0636df325af39f393b0b412e1001fd7920ca9459f18f92',
+  'wbp_cons_2024/v2.json': '859fccf8f401a5dfaa48e2caee6c3d8a5ff7a88ce54ce53414b0fb8710823800',
+  'wbp_cons_2024/v2.report.json':
+    'b31edab7d69115c378362f513adbb4c63f33d56887f09c634dc273e52c8a4bed',
+  'wbp_si_2024/v2.candidates.json':
+    '1be7c0f8a2894d3d1b22265ebaac0dabfe326f31c664c7c4b4fb4dabcc730481',
+  'wbp_si_2024/v2.json': 'de79d405175d1c50e21a8c7962d14c363d1c549fb0459174e7a353942da63800',
+  'wbp_si_2024/v2.report.json': '5672b9ac24ab18e8dfd7cdff027d94948feec964cf0d5581222caa56eeeb2cdc',
+};
 
 // The 13 files of TC-R1-16-03 (v1, kp_si_2023, open-points.json).
 const OLD_FILES = Object.keys(HASHES).sort();
