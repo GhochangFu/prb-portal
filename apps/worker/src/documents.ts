@@ -3,6 +3,7 @@
 // the Chromium renderer of the settings (the browser starts at the first job). The confirmation
 // job adds its messages with the notifier of @prb/notify on the queue `notification`. Without the
 // file settings it starts nothing and writes 1 warn line.
+import { errorFields } from '@prb/audit';
 import { createChromiumRenderer } from '@prb/documents';
 import {
   documentJobOptions,
@@ -50,8 +51,8 @@ export function startDocuments(
     templates: TemplateRegistry;
     /** The options of the jobs of the sweep scheduler (1 attempt). */
     sweepTemplate: JobSchedulerTemplateOptions;
-    /** The line of each failed attempt (logFailures of worker.ts). */
-    logFailures: (worker: Worker) => void;
+    /** The line of each failed attempt (logFailures of worker.ts), except the expected errors. */
+    logFailures: (worker: Worker, expected?: (error: Error) => boolean) => void;
   },
 ): Documents | null {
   const { connection, logger, common, store } = context;
@@ -135,7 +136,11 @@ export function startDocuments(
     createDocumentsProcessor(deps, [DOCUMENT_JOBS.sweep]),
     { connection, concurrency: 1, ...common },
   );
-  context.logFailures(documents);
+  // The wait for the print copy is no failure: the job writes application_pdf_waiting (info).
+  context.logFailures(
+    documents,
+    (error) => errorFields(error).errorCode === 'print_copy_not_ready',
+  );
   context.logFailures(sweep);
   return {
     workers: [documents, sweep],

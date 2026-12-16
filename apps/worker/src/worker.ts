@@ -162,8 +162,11 @@ function logFailures(
   worker: Worker,
   logger: Logger,
   kind: 'audit' | 'summary' | 'duplicate' | 'file_print' | 'documents',
+  expected: (error: Error) => boolean = () => false,
 ): void {
   worker.on('failed', (job, error) => {
+    // An expected wait (for example print_copy_not_ready) writes its own info line at the check.
+    if (expected(error)) return;
     logger.error(
       {
         event: `${kind}_job_failed`,
@@ -415,8 +418,8 @@ export async function startWorker(
     store: filePrint?.store,
     templates,
     sweepTemplate: SUMMARY_TEMPLATE_OPTIONS,
-    logFailures: (worker) => {
-      logFailures(worker, logger, 'documents');
+    logFailures: (worker, expected) => {
+      logFailures(worker, logger, 'documents', expected);
     },
   });
   const workers = [
