@@ -249,15 +249,20 @@ describe('R1-17 the drive migration 0015_application_document', () => {
       }
     });
     await withLogin(world, APP, DRIVE, async (client) => {
-      const state = (text: string): Promise<unknown> =>
-        sqlState(withTestActor(client, () => client.query(text)));
+      const state = (run: () => Promise<unknown>): Promise<unknown> =>
+        sqlState(withTestActor(client, run));
       expect(
-        await state(
-          `insert into document_todo (application_id, kind) values (${first}, 'application_pdf')`,
+        await state(() =>
+          client.query(
+            "insert into document_todo (application_id, kind) values ($1, 'application_pdf')",
+            [first],
+          ),
         ),
       ).toBe('42501');
-      expect(await state("update document_todo set kind = 'application_pdf'")).toBe('42501');
-      expect(await state('delete from document_todo')).toBe('42501');
+      expect(
+        await state(() => client.query("update document_todo set kind = 'application_pdf'")),
+      ).toBe('42501');
+      expect(await state(() => client.query('delete from document_todo'))).toBe('42501');
     });
   });
 
