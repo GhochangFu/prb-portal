@@ -2,7 +2,9 @@
 // production the CDN or the ingress does this (design §16.1). A path that starts with
 // /candidate/v1/otp/ goes to the OTP service O, each other path that starts with /candidate/v1/
 // (also /candidate/v1/bot-check/challenge) to the candidate group C, and each other path to
-// `next start`. The proxy adds the remote address at the end of X-Forwarded-For and copies each
+// `next start`. The proxy adds the remote address at the end of X-Forwarded-For (it is the second
+// of the 2 trusted hops of C and O, services.ts; the entry that a browser context sets is the
+// entry of the first hop, the CDN in production) and copies each
 // other header, the method, the body and the answer as they are. It also forwards a web socket (an
 // HTTP upgrade) by the same rule: `next dev` of the script dev:origin needs its web socket. It has
 // no other logic.
