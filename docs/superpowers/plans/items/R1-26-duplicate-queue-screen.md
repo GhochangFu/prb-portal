@@ -103,30 +103,30 @@ show that the queue gives and shows these names as stored.
 
 ## Planner decisions
 
-| No. | Decision |
-| --- | -------- |
-| D1 | **`duplicate.read` (Q4 A).** `PERMISSIONS['duplicate.read'] = { scopes: ['all'], roles: ['super_admin', 'prb_admin', 'prb_user'] }`. It is in `PRB_ADMIN_PERMISSIONS` after `duplicate.unlink`. The new map `IMPLIED_BY = { 'duplicate.read': 'duplicate.check' }` in `catalogue.ts`: for a role of `GRANT_ROLES`, `allows()` looks for an active grant of the implying code, not of the code itself. `checkGrant()` gives `permission_not_allowed` for a code of `IMPLIED_BY`. So a stored grant row with the code `duplicate.read` gives nothing. |
-| D2 | **1 marker for each route.** `GET /admin/v1/duplicates` and `GET /admin/v1/duplicates/:id`: `@RequirePermission('duplicate.read', { kind: 'all' })`. The decision route keeps `duplicate.check`. The unlink route keeps `duplicate.unlink`. |
-| D3 | **Drive filter and the module boundary.** `@prb/summary` exports `hasApplicationIn(accountId: RawBuilder<unknown>, driveCode: string): RawBuilder<boolean>` (an `exists` on `candidate_summary`; the text of the table name stays in `packages/summary/src/read.ts`). `listEntries` and `countEntries` of `@prb/duplicates` take an optional callback `accountMatch` and put its fragment into their fixed statement for `account_a` and for `account_b`. `apps/api/src/duplicate/duplicate.service.ts` joins the 2: `accountMatch: (account) => hasApplicationIn(account, drive)`. No package gets a new dependency (`apps/api` has `@prb/summary` already), `@prb/duplicates` has no text `candidate_summary`, and the statement is 1 SQL statement with parameters only. Design §6.4 rule 1 ("No decision uses the summary") stays true: the filter only chooses the rows of a list for a staff member; the pair, the score and the decision do not use it. The summary copy can be some seconds late, so the filter can be some seconds late. |
-| D4 | **Drive list.** `readDashboardDrives(trx)` of `@prb/summary` (ready drives, "C" order), in the audited transaction of the list. A `drive` that is not in this list gives `400` (thrown in the transaction: no audit row). |
-| D5 | **Age filter.** `cutoff = runtime.now() − olderThanDays × 86 400 000 ms`; a pair matches when `detected_at <= cutoff`. The first page makes the cutoff; the cursor keeps it. A next page uses the cutoff of the cursor. A cursor whose cutoff is later than `now − olderThanDays × 86 400 000 ms` gives `400` (a made cursor can only make the list smaller). |
-| D6 | **Cursor, version 2.** Payload text: `v2\|<status>\|<drive or empty>\|<olderThanDays or empty>\|<cutoff ISO with ms, or empty>\|<detected_at text>\|<entry id>`, then `.` and the 16 hex digits of the R1-08 check. `decodeCursor(text, filter)` gives `undefined` when a filter part is not equal to the filter of the request. `limit` is not in the cursor. An R1-08 cursor (3 parts) gives `400`. |
-| D7 | **Count.** `countEntries(trx, filter)` with the same filter and the same cutoff, in the same `withAudit` transaction (read committed), before the page statement. The cursor position is not part of the count. |
-| D8 | **Audit of the list.** `withAudit(..., { newValue: (page) => ... })` (the option exists in `@prb/audit`): `{ filter: { status, drive?, olderThanDays? }, limit, page: 'first' \| 'next', returned, total }`. `olderThanDays` is a number. No cursor text and no candidate value. |
-| D9 | **Q6 (b) storage.** `candidate_link.link_reason text` (nullable, `char_length` 1 to 1000). `insertLink` gets the required field `reason`. `prb_app` has the table right `INSERT` (0010) and gets no `UPDATE` right on the column, so the value is set 1 time. No backfill (lead decision: a link made before `0015` has `null`). `unlinkEntry` and the R1-50 behaviour do not change. |
-| D10 | **`decision` and `unlink` of `GET /:id`.** `findLinkOfEntry(trx, id)`. A link with `unlinked_at` set: `decision = { decision: 'duplicate', reason: link_reason (can be null), decidedAt: linked_at, decidedBy: name of linked_by }` and `unlink = { reasonCode, reason, unlinkedAt, unlinkedBy: { name } }`. Each other entry: `decision` from the entry columns as R1-08, `unlink: null`. The type of `decision.reason` becomes `string \| null`. |
-| D11 | **Console query.** `/duplicates?status=&drive=&age=&cursor=`. `age` is `7` or `30`. An empty value is "any". A key given 2 times, a bad value or a cursor with a bad form: the page shows the `ErrorSummary` with status `200` and makes no call. A key that is not known is ignored and not sent. A drive with a good form goes to the admin group, which decides (`400` gives the same `ErrorSummary`). |
-| D12 | **Form token.** `duplicateTokenOf(sessionToken, entryId, action)`: base64url of HMAC-SHA256 with the session token as key over `duplicate-act:<entry id in lower case>:<action>`. Actions `confirm`, `refuse`, `unlink`. The path ID is read in lower case (TC-R1-26-54 (f) gives `true`). |
-| D13 | **Form errors with no JavaScript.** The `act` route answers `303` to `/duplicates/<id>?form=<action>&error=<code>` (`error` 1 or 2 times; codes `reason_code_invalid`, `reason_required`, `reason_too_long`). The page reads only these closed lists. With JavaScript the form checks first and shows the same errors. |
-| D14 | **Reason code check of the route.** The `act` route refuses only an empty reason code before the call. Each other code goes to the admin group, which owns the list (`422 reason_code_invalid` gives the error "Select a reason code"): TC-R1-26-43 (f) and (g). The form (a `select`) and `reasonCodeError` use the full list. |
-| D15 | **"Back to the queue".** The pair URL has no query (TC-R1-26-60). The page reads the `Referer` header (the console sends `Referrer-Policy: same-origin`): when its path is `/duplicates` and its query passes `queueQuery`, the link is `queueHref()` of the parsed values (never the raw text); else `/duplicates`. |
-| D16 | **Texts and time format.** All texts of the table "Screen texts" go into `DUPLICATE_TEXT` of `apps/console/lib/messages.ts`. Times use `formatIst` of `lib/audit-view.ts`. The count uses `formatNumber` of `@prb/ui` (Indian groups). |
-| D17 | **Test clocks.** API tests: `apps/api/test/queue-world.ts` has `T26 = Date.parse('2026-12-15T10:00:00.000Z')` and `at26(w, seconds)` (the pattern of `at50`). Console e2e: `control.clock(T26)`. A staff session ends after 900 s idle, so a Given decision at `T0−3600` uses its own login, and the test logs in again at `T0`. |
-| D18 | **Staff names in API tests.** The API worlds have their own names for `SA1` and `PA1`. An API test asserts `seeded.account.name`, not the literal of the test-case file. The console e2e world has `RINA DAS`, `ANITA ROY` and `MOUMITA SEN`. |
-| D19 | **Summary rows of the tests.** `seedSummary` of the test worlds writes `candidate_summary` rows with a fixed `insert` (the pattern of `insertRows` of `apps/api/test/dashboard-world.ts`), not with the copy job. Test files are not in the boundary scan. |
-| D20 | **TC-R1-26-79 in 2 parts.** The console e2e services have no candidate group and no worker. `TC-R1-26-79 (api)` in `apps/api/test/e2e/duplicate-flows.e2e.test.ts` does the R1-06 registration, the worker step, the routes and the log-in of the 2 candidates. `TC-R1-26-79 (console)` does the browser steps with a seeded pair and reads `/audit-log`. |
-| D21 | **TC-R1-26-72.** The sign-in form of the browser calls `POST /admin/v1/session` on the console origin (R1-24). The test starts its record after the sign-in. |
-| D22 | **Migration number.** `0015` is reserved for R1-26. `0014` belongs to another open item: do not use it. Before the lead asks for the merge: if `main` has a central migration with a higher number than `0015`, rename the file to the next free number and change the name in the tests and the README. |
+| No. | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **`duplicate.read` (Q4 A).** `PERMISSIONS['duplicate.read'] = { scopes: ['all'], roles: ['super_admin', 'prb_admin', 'prb_user'] }`. It is in `PRB_ADMIN_PERMISSIONS` after `duplicate.unlink`. The new map `IMPLIED_BY = { 'duplicate.read': 'duplicate.check' }` in `catalogue.ts`: for a role of `GRANT_ROLES`, `allows()` looks for an active grant of the implying code, not of the code itself. `checkGrant()` gives `permission_not_allowed` for a code of `IMPLIED_BY`. So a stored grant row with the code `duplicate.read` gives nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| D2  | **1 marker for each route.** `GET /admin/v1/duplicates` and `GET /admin/v1/duplicates/:id`: `@RequirePermission('duplicate.read', { kind: 'all' })`. The decision route keeps `duplicate.check`. The unlink route keeps `duplicate.unlink`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| D3  | **Drive filter and the module boundary.** `@prb/summary` exports `hasApplicationIn(accountId: RawBuilder<unknown>, driveCode: string): RawBuilder<boolean>` (an `exists` on `candidate_summary`; the text of the table name stays in `packages/summary/src/read.ts`). `listEntries` and `countEntries` of `@prb/duplicates` take an optional callback `accountMatch` and put its fragment into their fixed statement for `account_a` and for `account_b`. `apps/api/src/duplicate/duplicate.service.ts` joins the 2: `accountMatch: (account) => hasApplicationIn(account, drive)`. No package gets a new dependency (`apps/api` has `@prb/summary` already), `@prb/duplicates` has no text `candidate_summary`, and the statement is 1 SQL statement with parameters only. Design §6.4 rule 1 ("No decision uses the summary") stays true: the filter only chooses the rows of a list for a staff member; the pair, the score and the decision do not use it. The summary copy can be some seconds late, so the filter can be some seconds late. |
+| D4  | **Drive list.** `readDashboardDrives(trx)` of `@prb/summary` (ready drives, "C" order), in the audited transaction of the list. A `drive` that is not in this list gives `400` (thrown in the transaction: no audit row).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| D5  | **Age filter.** `cutoff = runtime.now() − olderThanDays × 86 400 000 ms`; a pair matches when `detected_at <= cutoff`. The first page makes the cutoff; the cursor keeps it. A next page uses the cutoff of the cursor. A cursor whose cutoff is later than `now − olderThanDays × 86 400 000 ms` gives `400` (a made cursor can only make the list smaller).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| D6  | **Cursor, version 2.** Payload text: `v2\|<status>\|<drive or empty>\|<olderThanDays or empty>\|<cutoff ISO with ms, or empty>\|<detected_at text>\|<entry id>`, then `.` and the 16 hex digits of the R1-08 check. `decodeCursor(text, filter)` gives `undefined` when a filter part is not equal to the filter of the request. `limit` is not in the cursor. An R1-08 cursor (3 parts) gives `400`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| D7  | **Count.** `countEntries(trx, filter)` with the same filter and the same cutoff, in the same `withAudit` transaction (read committed), before the page statement. The cursor position is not part of the count.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| D8  | **Audit of the list.** `withAudit(..., { newValue: (page) => ... })` (the option exists in `@prb/audit`): `{ filter: { status, drive?, olderThanDays? }, limit, page: 'first' \| 'next', returned, total }`. `olderThanDays` is a number. No cursor text and no candidate value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| D9  | **Q6 (b) storage.** `candidate_link.link_reason text` (nullable, `char_length` 1 to 1000). `insertLink` gets the required field `reason`. `prb_app` has the table right `INSERT` (0010) and gets no `UPDATE` right on the column, so the value is set 1 time. No backfill (lead decision: a link made before `0015` has `null`). `unlinkEntry` and the R1-50 behaviour do not change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| D10 | **`decision` and `unlink` of `GET /:id`.** `findLinkOfEntry(trx, id)`. A link with `unlinked_at` set: `decision = { decision: 'duplicate', reason: link_reason (can be null), decidedAt: linked_at, decidedBy: name of linked_by }` and `unlink = { reasonCode, reason, unlinkedAt, unlinkedBy: { name } }`. Each other entry: `decision` from the entry columns as R1-08, `unlink: null`. The type of `decision.reason` becomes `string \| null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| D11 | **Console query.** `/duplicates?status=&drive=&age=&cursor=`. `age` is `7` or `30`. An empty value is "any". A key given 2 times, a bad value or a cursor with a bad form: the page shows the `ErrorSummary` with status `200` and makes no call. A key that is not known is ignored and not sent. A drive with a good form goes to the admin group, which decides (`400` gives the same `ErrorSummary`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| D12 | **Form token.** `duplicateTokenOf(sessionToken, entryId, action)`: base64url of HMAC-SHA256 with the session token as key over `duplicate-act:<entry id in lower case>:<action>`. Actions `confirm`, `refuse`, `unlink`. The path ID is read in lower case (TC-R1-26-54 (f) gives `true`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| D13 | **Form errors with no JavaScript.** The `act` route answers `303` to `/duplicates/<id>?form=<action>&error=<code>` (`error` 1 or 2 times; codes `reason_code_invalid`, `reason_required`, `reason_too_long`). The page reads only these closed lists. With JavaScript the form checks first and shows the same errors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| D14 | **Reason code check of the route.** The `act` route refuses only an empty reason code before the call. Each other code goes to the admin group, which owns the list (`422 reason_code_invalid` gives the error "Select a reason code"): TC-R1-26-43 (f) and (g). The form (a `select`) and `reasonCodeError` use the full list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| D15 | **"Back to the queue".** The pair URL has no query (TC-R1-26-60). The page reads the `Referer` header (the console sends `Referrer-Policy: same-origin`): when its path is `/duplicates` and its query passes `queueQuery`, the link is `queueHref()` of the parsed values (never the raw text); else `/duplicates`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| D16 | **Texts and time format.** All texts of the table "Screen texts" go into `DUPLICATE_TEXT` of `apps/console/lib/messages.ts`. Times use `formatIst` of `lib/audit-view.ts`. The count uses `formatNumber` of `@prb/ui` (Indian groups).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| D17 | **Test clocks.** API tests: `apps/api/test/queue-world.ts` has `T26 = Date.parse('2026-12-15T10:00:00.000Z')` and `at26(w, seconds)` (the pattern of `at50`). Console e2e: `control.clock(T26)`. A staff session ends after 900 s idle, so a Given decision at `T0−3600` uses its own login, and the test logs in again at `T0`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| D18 | **Staff names in API tests.** The API worlds have their own names for `SA1` and `PA1`. An API test asserts `seeded.account.name`, not the literal of the test-case file. The console e2e world has `RINA DAS`, `ANITA ROY` and `MOUMITA SEN`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| D19 | **Summary rows of the tests.** `seedSummary` of the test worlds writes `candidate_summary` rows with a fixed `insert` (the pattern of `insertRows` of `apps/api/test/dashboard-world.ts`), not with the copy job. Test files are not in the boundary scan.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| D20 | **TC-R1-26-79 in 2 parts.** The console e2e services have no candidate group and no worker. `TC-R1-26-79 (api)` in `apps/api/test/e2e/duplicate-flows.e2e.test.ts` does the R1-06 registration, the worker step, the routes and the log-in of the 2 candidates. `TC-R1-26-79 (console)` does the browser steps with a seeded pair and reads `/audit-log`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| D21 | **TC-R1-26-72.** The sign-in form of the browser calls `POST /admin/v1/session` on the console origin (R1-24). The test starts its record after the sign-in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| D22 | **Migration number.** `0015` is reserved for R1-26. `0014` belongs to another open item: do not use it. Before the lead asks for the merge: if `main` has a central migration with a higher number than `0015`, rename the file to the next free number and change the name in the tests and the README.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Notes for the lead agent
 
@@ -356,33 +356,52 @@ if (Object.hasOwn(IMPLIED_BY, code)) return 'permission_not_allowed';
 ```ts
 // apps/api/test/duplicate-world.ts
 export function useDuplicateWorld(
-  options: { realClock?: boolean; drives?: string[] } = {},   // drives default [D1]
-): () => DuplicateWorld
+  options: { realClock?: boolean; drives?: string[] } = {}, // drives default [D1]
+): () => DuplicateWorld;
 
 // apps/api/test/queue-world.ts (test helpers; no test)
-export const T26: number;                                    // 2026-12-15T10:00:00.000Z
+export const T26: number; // 2026-12-15T10:00:00.000Z
 export function at26(w: DuplicateWorld, seconds: number): void;
 export function useQueueWorld(): () => DuplicateWorld;
 // useDuplicateWorld({ drives: ['kpsi26', 'wbpc26'] }) and a beforeEach with w.pg.guardOff:
 // delete candidate_summary; the registry row wbps26 with state 'creating'; state 'failed' for
 // drive_a and drive_b; state 'ready' for kpsi26 and wbpc26 (the pattern of dashboard-world.ts);
 // then at26(w, 0).
-export function seedEntryAt(w: DuplicateWorld, x: Candidate, y: Candidate,
-  detectedAt: string, id?: string): Promise<string>;         // insertEntries in withAudit, status open
-export function seedSummary(w: DuplicateWorld, rows: readonly { drive: string;
-  applicationId: number; account: Candidate; state: string | null }[]): Promise<void>;
-export interface Fq { q: Record<'Q1'|'Q2'|'Q3'|'Q4'|'Q5'|'Q6'|'Q7'|'Q8'|'Q9', string>;
-  a: Candidate[]; m: StaffApiApp }
+export function seedEntryAt(
+  w: DuplicateWorld,
+  x: Candidate,
+  y: Candidate,
+  detectedAt: string,
+  id?: string,
+): Promise<string>; // insertEntries in withAudit, status open
+export function seedSummary(
+  w: DuplicateWorld,
+  rows: readonly {
+    drive: string;
+    applicationId: number;
+    account: Candidate;
+    state: string | null;
+  }[],
+): Promise<void>;
+export interface Fq {
+  q: Record<'Q1' | 'Q2' | 'Q3' | 'Q4' | 'Q5' | 'Q6' | 'Q7' | 'Q8' | 'Q9', string>;
+  a: Candidate[];
+  m: StaffApiApp;
+}
 export function fq(w: DuplicateWorld): Promise<Fq>;
 // a1 to a12 with w.register and w.saveFather (12 names that do not match); the 9 entries with
 // seedEntryAt; the summary rows of the table FQ; at26(w, -3600): PU4 logs in, links Q7, refuses
 // Q8, links Q9; at26(w, -1800): PA1 logs in and unlinks Q9; at26(w, 0). The world does not call
 // w.settle().
-export function pg(w: DuplicateWorld): Promise<string[]>;    // G001..G120 with w.seedAccount
-export function c12(w: DuplicateWorld): Promise<Candidate>;  // রহিম শেখ, 1998-05-02, 9876500013
-export function c13(w: DuplicateWorld): Promise<Candidate>;  // RAHIM SHEIKH, 1998-05-02, 9876500014
-export function revokeGrants(w: DuplicateWorld, m: StaffApiApp, saCookie: string,
-  staffId: string): Promise<void>;                           // the R1-07 route, with a reason
+export function pg(w: DuplicateWorld): Promise<string[]>; // G001..G120 with w.seedAccount
+export function c12(w: DuplicateWorld): Promise<Candidate>; // রহিম শেখ, 1998-05-02, 9876500013
+export function c13(w: DuplicateWorld): Promise<Candidate>; // RAHIM SHEIKH, 1998-05-02, 9876500014
+export function revokeGrants(
+  w: DuplicateWorld,
+  m: StaffApiApp,
+  saCookie: string,
+  staffId: string,
+): Promise<void>; // the R1-07 route, with a reason
 export function expectPlainError(res: request.Response, status: number, error: string): void;
 // The body is exactly { error, requestId }. The text has no stack line, no 'SQLSTATE', and none of
 // 'duplicate_entry', 'candidate_link', 'candidate_summary', 'class-validator', 'constraints'.
@@ -549,8 +568,15 @@ export async function findLinkOfEntry(db: Db, entryId: string): Promise<EntryLin
 // Call it inside withAudit. reason: the reason of the confirm (link_reason).
 export async function insertLink(
   trx: Transaction<unknown>,
-  input: { id: string; accountA: string; accountB: string; entryId: string; linkedBy: string;
-    reason: string; now: Date },
+  input: {
+    id: string;
+    accountA: string;
+    accountB: string;
+    entryId: string;
+    linkedBy: string;
+    reason: string;
+    now: Date;
+  },
 ): Promise<void>;
 ```
 
@@ -558,10 +584,12 @@ The 2 read functions use 1 private function for the condition:
 
 ```ts
 function filterOf(filter: EntryFilter): RawBuilder<unknown> {
-  const until = filter.detectedUntil === undefined ? sql`true`
-    : sql`detected_at <= ${filter.detectedUntil}`;
-  const match = filter.accountMatch === undefined ? sql`true`
-    : sql`(${filter.accountMatch(sql`duplicate_entry.account_a`)}
+  const until =
+    filter.detectedUntil === undefined ? sql`true` : sql`detected_at <= ${filter.detectedUntil}`;
+  const match =
+    filter.accountMatch === undefined
+      ? sql`true`
+      : sql`(${filter.accountMatch(sql`duplicate_entry.account_a`)}
         or ${filter.accountMatch(sql`duplicate_entry.account_b`)})`;
   return sql`status = ${filter.status} and ${until} and ${match}`;
 }
@@ -773,8 +801,7 @@ The steps of `list` (in `guarded`):
     `apps/api/src/duplicate/`. No file text contains `sql.raw(`, `sql.lit(`, `sql.ref(`, `sql.id(`,
     `sql.table(`, `sql.join(` or `.unsafe(`. No code line of `apps/api/src/duplicate/` and
     `packages/duplicates/src/` contains `candidate_summary`. In the 3 groups, each code line
-    (`codeLinesOf`) that matches `/[`'"]\s*(select|insert|update|delete|with)\b/i` also matches
-    `/sql(<[^>]*>)?`\s*(select|insert|update|delete|with)\b/i` (SQL text is only in the `sql` tag).
+    (`codeLinesOf`) that matches `/[`'"]\s*(select|insert|update|delete|with)\b/i`also matches`/sql(<[^>]*>)?`\s*(select|insert|update|delete|with)\b/i` (SQL text is only in the `sql` tag).
     `duplicate.service.ts` contains `hasApplicationIn(` and `countEntries(`.
 - [ ] **Step 2: Run and see the failure.**
       `pnpm exec vitest run test/queue-filters.test.ts test/queue-paging.test.ts test/queue-audit.test.ts test/duplicate-queue.test.ts`
@@ -911,67 +938,132 @@ Parallel: yes (with Tasks 1 to 7).
 // .server module as a value)
 export const DUPLICATE_ACTIONS = ['confirm', 'refuse', 'unlink'] as const;
 export type DuplicateAction = (typeof DUPLICATE_ACTIONS)[number];
-export const UNLINK_CODES = ['different_person', 'wrong_decision', 'data_entry_error', 'other'] as const;
+export const UNLINK_CODES = [
+  'different_person',
+  'wrong_decision',
+  'data_entry_error',
+  'other',
+] as const;
 export const ENTRY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type FormErrorCode = 'reason_code_invalid' | 'reason_required' | 'reason_too_long';
-export const DUPLICATE_NOTICES = ['confirmed', 'refused', 'unlinked', 'unlinked-still-linked',
-  'already-decided', 'not-linked'] as const;
+export const DUPLICATE_NOTICES = [
+  'confirmed',
+  'refused',
+  'unlinked',
+  'unlinked-still-linked',
+  'already-decided',
+  'not-linked',
+] as const;
 export type DuplicateNoticeKey = (typeof DUPLICATE_NOTICES)[number];
 
-export interface QueueAccountView { registrationNo: string; name: string;
-  fatherName: string | null; motherName: string | null }
+export interface QueueAccountView {
+  registrationNo: string;
+  name: string;
+  fatherName: string | null;
+  motherName: string | null;
+}
 export interface DuplicateQueueAnswer {
-  items: { id: string; status: string; detectedAt: string; score: number;
-    accounts: [QueueAccountView, QueueAccountView] }[];
-  nextCursor: string | null; total: number; drives: string[];
+  items: {
+    id: string;
+    status: string;
+    detectedAt: string;
+    score: number;
+    accounts: [QueueAccountView, QueueAccountView];
+  }[];
+  nextCursor: string | null;
+  total: number;
+  drives: string[];
 }
 export interface DuplicatePairAnswer {
-  id: string; status: string; detectedAt: string; score: number;
+  id: string;
+  status: string;
+  detectedAt: string;
+  score: number;
   fields: { name: boolean; dateOfBirth: boolean; fatherName: boolean; motherName: boolean };
-  accounts: [QueueAccountView & { dateOfBirth: string }, QueueAccountView & { dateOfBirth: string }];
-  decision: { decision: string; reason: string | null; decidedAt: string;
-    decidedBy: { name: string } } | null;
-  unlink: { reasonCode: string; reason: string; unlinkedAt: string;
-    unlinkedBy: { name: string } } | null;
+  accounts: [
+    QueueAccountView & { dateOfBirth: string },
+    QueueAccountView & { dateOfBirth: string },
+  ];
+  decision: {
+    decision: string;
+    reason: string | null;
+    decidedAt: string;
+    decidedBy: { name: string };
+  } | null;
+  unlink: {
+    reasonCode: string;
+    reason: string;
+    unlinkedAt: string;
+    unlinkedBy: { name: string };
+  } | null;
 }
 
-export interface QueuePageQuery { status: 'open' | 'duplicate' | 'not_duplicate';
-  drive: string | null; age: '7' | '30' | null; cursor: string | null }
-export function queueQuery(params: Record<string, string | string[] | undefined>):
-  { page: QueuePageQuery; api: Record<string, string> } | { error: string };
-export function queueHref(page: Pick<QueuePageQuery, 'status' | 'drive' | 'age'>,
-  cursor?: string | null): string;            // '/duplicates' for the default filter and no cursor
-export function backHref(referer: string | null): string;                     // D15
+export interface QueuePageQuery {
+  status: 'open' | 'duplicate' | 'not_duplicate';
+  drive: string | null;
+  age: '7' | '30' | null;
+  cursor: string | null;
+}
+export function queueQuery(
+  params: Record<string, string | string[] | undefined>,
+): { page: QueuePageQuery; api: Record<string, string> } | { error: string };
+export function queueHref(
+  page: Pick<QueuePageQuery, 'status' | 'drive' | 'age'>,
+  cursor?: string | null,
+): string; // '/duplicates' for the default filter and no cursor
+export function backHref(referer: string | null): string; // D15
 export function pairActions(me: MeLike | undefined, status: string): DuplicateAction[];
-export interface PairCell { text: string; lang?: 'bn' }
-export interface PairRow { key: 'registrationNo' | 'name' | 'dateOfBirth' | 'fatherName' | 'motherName';
-  label: string; cells: [PairCell, PairCell]; match: string }
+export interface PairCell {
+  text: string;
+  lang?: 'bn';
+}
+export interface PairRow {
+  key: 'registrationNo' | 'name' | 'dateOfBirth' | 'fatherName' | 'motherName';
+  label: string;
+  cells: [PairCell, PairCell];
+  match: string;
+}
 export function pairRows(pair: DuplicatePairAnswer): PairRow[];
 export type DuplicateOutcome =
   | { kind: 'notice'; notice: DuplicateNoticeKey }
   | { kind: 'form-error'; error: FormErrorCode }
-  | { kind: 'session-ended' } | { kind: 'no-access' } | { kind: 'not-found' } | { kind: 'failed' };
-export function duplicateNotice(action: DuplicateAction,
-  answer: { status: number; body: unknown } | { network: true }): DuplicateOutcome;
+  | { kind: 'session-ended' }
+  | { kind: 'no-access' }
+  | { kind: 'not-found' }
+  | { kind: 'failed' };
+export function duplicateNotice(
+  action: DuplicateAction,
+  answer: { status: number; body: unknown } | { network: true },
+): DuplicateOutcome;
 export function formErrorText(error: FormErrorCode): string;
-export function readPairNotice(params: Record<string, string | string[] | undefined>):
-  DuplicateNoticeKey | undefined;
-export function readFormError(params: Record<string, string | string[] | undefined>):
-  { form: DuplicateAction; errors: FormErrorCode[] } | undefined;
+export function readPairNotice(
+  params: Record<string, string | string[] | undefined>,
+): DuplicateNoticeKey | undefined;
+export function readFormError(
+  params: Record<string, string | string[] | undefined>,
+): { form: DuplicateAction; errors: FormErrorCode[] } | undefined;
 export function stateWord(status: string, unlinked?: boolean): string;
 export function decisionWord(decision: string): string;
 export function reasonCodeWord(code: string): string;
-export function formatBirthDate(value: string): string;   // '2003-08-14' -> '14 Aug 2003'
-export function scoreText(score: number): string;         // '92 of 100'
+export function formatBirthDate(value: string): string; // '2003-08-14' -> '14 Aug 2003'
+export function scoreText(score: number): string; // '92 of 100'
 export function countText(total: number): string;
 export function reasonCodeError(code: string): 'reason_code_invalid' | null;
 export { REASON_MAX, reasonError } from './drive-view';
 
 // apps/console/lib/form-token.server.ts
 /** base64url(HMAC-SHA256(key = session token, 'duplicate-act:<entry id in lower case>:<action>')). */
-export function duplicateTokenOf(sessionToken: string, entryId: string, action: DuplicateAction): string;
-export function duplicateTokenOk(sessionToken: string, entryId: string, action: DuplicateAction,
-  given: unknown): boolean;
+export function duplicateTokenOf(
+  sessionToken: string,
+  entryId: string,
+  action: DuplicateAction,
+): string;
+export function duplicateTokenOk(
+  sessionToken: string,
+  entryId: string,
+  action: DuplicateAction,
+  given: unknown,
+): boolean;
 ```
 
 Rules: `pairActions` uses `allows(me.role, grantsOf(me), code, { kind: 'all' })` of
@@ -1043,21 +1135,31 @@ Parallel: no (needs Task 8).
 export type DuplicateListLoaded = Loaded<DuplicateQueueAnswer> | { status: 'bad_request' };
 
 /** GET /admin/v1/duplicates with the query of queueQuery(). The log line has only the path. */
-export function getDuplicates(token: string, forward: Forward,
-  query: Record<string, string>): Promise<DuplicateListLoaded>;
+export function getDuplicates(
+  token: string,
+  forward: Forward,
+  query: Record<string, string>,
+): Promise<DuplicateListLoaded>;
 
 /** GET /admin/v1/duplicates/:id. An id that is not a UUID makes no call and gives not_found. */
-export function getDuplicate(token: string, forward: Forward,
-  id: string): Promise<Loaded<DuplicatePairAnswer>>;
+export function getDuplicate(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<DuplicatePairAnswer>>;
 
 /**
  * 1 POST of an action: confirm and refuse go to /decision, unlink goes to /unlink (a closed map).
  * The body is the JSON of the given keys. An id that is not a UUID or an action that is not known
  * makes no call and gives { status: 404, body: null }.
  */
-export function actDuplicate(token: string, forward: Forward & { origin: string | null },
-  id: string, action: DuplicateAction,
-  body: Record<string, string>): Promise<{ status: number; body: unknown } | { network: true }>;
+export function actDuplicate(
+  token: string,
+  forward: Forward & { origin: string | null },
+  id: string,
+  action: DuplicateAction,
+  body: Record<string, string>,
+): Promise<{ status: number; body: unknown } | { network: true }>;
 ```
 
 `getDuplicates` maps `400` to `bad_request`, and each other status as `load()`. The path uses the
@@ -1068,7 +1170,7 @@ ID in lower case. Refactor step: `act` and `actDuplicate` use 1 private function
     `getDuplicates(..., { status: 'open', drive: 'kpsi26', olderThanDays: '7' })` calls
     `/admin/v1/duplicates?status=open&drive=kpsi26&olderThanDays=7` with the headers `cookie`,
     `user-agent`, `x-forwarded-for` and `cache: 'no-store'`. `actDuplicate(..., id, 'confirm',
-    { decision: 'duplicate', reason: 'x' })` sends `POST /admin/v1/duplicates/<id>/decision` with
+{ decision: 'duplicate', reason: 'x' })` sends `POST /admin/v1/duplicates/<id>/decision` with
     the body text exactly `{"decision":"duplicate","reason":"x"}` and the header `origin` of the
     request; `'unlink'` goes to `/unlink`. An ID in capital letters goes in lower case.
   - `it('TC-R1-26-70 (client) an id that is not a UUID makes no call')`: `getDuplicate(..., 'abc')`
@@ -1113,7 +1215,11 @@ export const T26 = Date.parse('2026-12-15T10:00:00.000Z');
 export const R1 = 'Same person: same photo and same address';
 export const U1 = 'Different persons: the photos and the signatures differ';
 export const RB = 'ভিন্ন ব্যক্তি: ভিন্ন ছবি ও ভিন্ন ঠিকানা'.normalize('NFC');
-export interface SeedCandidate { id: string; registrationNo: string; name: string }
+export interface SeedCandidate {
+  id: string;
+  registrationNo: string;
+  name: string;
+}
 export type Named = 'C1' | 'C2' | 'C3' | 'C4' | 'C8' | 'C9' | 'C10' | 'C12' | 'C13';
 export interface DuplicateE2e {
   // The superuser with session_replication_role = replica (no trigger): delete candidate_link,
@@ -1123,25 +1229,56 @@ export interface DuplicateE2e {
   reset(): Promise<void>;
   // insertAccount of @prb/accounts and writeSection of @prb/profile in withAudit ('test.seed'), 1
   // password hash for all accounts. mother default 'MITA MONDAL'.
-  candidate(input: { name: string; dateOfBirth: string; mobile: string; father?: string | null;
-    mother?: string | null }): Promise<SeedCandidate>;
-  named(name: Named): Promise<SeedCandidate>;       // the values of the test-case file
+  candidate(input: {
+    name: string;
+    dateOfBirth: string;
+    mobile: string;
+    father?: string | null;
+    mother?: string | null;
+  }): Promise<SeedCandidate>;
+  named(name: Named): Promise<SeedCandidate>; // the values of the test-case file
   // 1 open row of duplicate_entry (the superuser, no trigger): the pair in the order of the uuid
   // type, score default 95, the 4 fields true, detected_at default the clock of M.
-  entry(x: SeedCandidate, y: SeedCandidate, options?: { id?: string; detectedAt?: string;
-    score?: number; fields?: Partial<Record<'name' | 'dateOfBirth' | 'fatherName' | 'motherName', boolean>> }): Promise<string>;
-  summary(rows: readonly { drive: string; applicationId: number; candidate: SeedCandidate;
-    state: string | null }[]): Promise<void>;
+  entry(
+    x: SeedCandidate,
+    y: SeedCandidate,
+    options?: {
+      id?: string;
+      detectedAt?: string;
+      score?: number;
+      fields?: Partial<Record<'name' | 'dateOfBirth' | 'fatherName' | 'motherName', boolean>>;
+    },
+  ): Promise<string>;
+  summary(
+    rows: readonly {
+      drive: string;
+      applicationId: number;
+      candidate: SeedCandidate;
+      state: string | null;
+    }[],
+  ): Promise<void>;
   // The route of M through the console origin, with an own request context and login of `by` at
   // the time atMs (default T26 − 3 600 000 for decide, T26 − 1 800 000 for unlink); then
   // control.clock(T26). Expects 200.
-  decide(by: SeedName, entryId: string, decision: 'duplicate' | 'not_duplicate',
-    reason?: string, atMs?: number): Promise<void>;
-  unlink(by: SeedName, entryId: string, body?: { reasonCode: string; reason: string },
-    atMs?: number): Promise<void>;
-  revokeDuplicateCheck(name: SeedName): Promise<void>;   // SA1 uses the R1-07 route, with a reason
-  fq(): Promise<{ q: Record<'Q1'|'Q2'|'Q3'|'Q4'|'Q5'|'Q6'|'Q7'|'Q8'|'Q9', string>; a: SeedCandidate[] }>;
-  pg(): Promise<string[]>;                               // G001..G120
+  decide(
+    by: SeedName,
+    entryId: string,
+    decision: 'duplicate' | 'not_duplicate',
+    reason?: string,
+    atMs?: number,
+  ): Promise<void>;
+  unlink(
+    by: SeedName,
+    entryId: string,
+    body?: { reasonCode: string; reason: string },
+    atMs?: number,
+  ): Promise<void>;
+  revokeDuplicateCheck(name: SeedName): Promise<void>; // SA1 uses the R1-07 route, with a reason
+  fq(): Promise<{
+    q: Record<'Q1' | 'Q2' | 'Q3' | 'Q4' | 'Q5' | 'Q6' | 'Q7' | 'Q8' | 'Q9', string>;
+    a: SeedCandidate[];
+  }>;
+  pg(): Promise<string[]>; // G001..G120
   entryRow(id: string): Promise<Row | undefined>;
   linkRow(entryId: string): Promise<Row | undefined>;
   take(right: 'audit-insert' | 'entry-update'): Promise<void>;
@@ -1150,11 +1287,11 @@ export interface DuplicateE2e {
 export function duplicateWorld(world: World, playwright: { request: APIRequest }): DuplicateE2e;
 
 // apps/console/e2e/admin/duplicate-pages.ts
-export function pairLink(page: Page, reg1: string, reg2: string): Locator;   // "View the pair of ..."
+export function pairLink(page: Page, reg1: string, reg2: string): Locator; // "View the pair of ..."
 export function openPair(page: Page, link: Locator, id: string): Promise<void>; // click again until the URL is /duplicates/<id>
-export function queueRows(page: Page): Promise<string[][]>;                   // the cell texts of "Duplicate pairs"
+export function queueRows(page: Page): Promise<string[][]>; // the cell texts of "Duplicate pairs"
 export function field(page: Page, label: string): Locator;
-export const TECHNICAL: readonly string[];  // 'bad_request', 'internal_error', 'duplicate_not_found', '    at ', 'select ', 'ECONNREFUSED'
+export const TECHNICAL: readonly string[]; // 'bad_request', 'internal_error', 'duplicate_not_found', '    at ', 'select ', 'ECONNREFUSED'
 ```
 
 - [ ] **Step 1: Write the helpers.** `fq()` and `pg()` make the worlds of the test-case file. The
@@ -1281,15 +1418,22 @@ Parallel: yes (with Task 11; needs Tasks 9 and 10).
 
 ```ts
 // act/route.ts
-export async function POST(request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }): Promise<Response>;
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<Response>;
 
 // components
-export function PairTable(props: { rows: readonly PairRow[] }): ReactElement;       // server
-export function PairActionForm(props: {                                             // 'use client'
-  url: string; action: DuplicateAction; token: string;
-  id: string;                 // 'confirm-reason' | 'refuse-reason' | 'unlink-reason'
-  fieldLabel: string; label: string; variant: 'primary' | 'secondary' | 'danger';
+export function PairTable(props: { rows: readonly PairRow[] }): ReactElement; // server
+export function PairActionForm(props: {
+  // 'use client'
+  url: string;
+  action: DuplicateAction;
+  token: string;
+  id: string; // 'confirm-reason' | 'refuse-reason' | 'unlink-reason'
+  fieldLabel: string;
+  label: string;
+  variant: 'primary' | 'secondary' | 'danger';
   serverErrors?: readonly FormErrorCode[] | undefined;
 }): ReactElement;
 export function DuplicateNotice(props: { notice: DuplicateNoticeKey }): ReactElement; // 'use client'
@@ -1654,41 +1798,41 @@ Parallel: yes (with Tasks 8 to 16; needs Task 7).
 
 ## Test case map
 
-| Test cases | Task |
-| ---------- | ---- |
-| TC-R1-26-01, -02, -07, -09, -10, -11, -12 | 2 |
-| TC-R1-26-03 | 11 |
-| TC-R1-26-04, -50, -51, -52, -53, -54, -55 | 8 (also -53 in 12) |
-| TC-R1-26-05 | 9 (1 more assertion in 12) |
+| Test cases                                                                                  | Task                                                     |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| TC-R1-26-01, -02, -07, -09, -10, -11, -12                                                   | 2                                                        |
+| TC-R1-26-03                                                                                 | 11                                                       |
+| TC-R1-26-04, -50, -51, -52, -53, -54, -55                                                   | 8 (also -53 in 12)                                       |
+| TC-R1-26-05                                                                                 | 9 (1 more assertion in 12)                               |
 | TC-R1-26-06, -08, -13, -14, -15, -16, -17, -18, -19, -20, -21, -22, -23, -24, -25, -31, -32 | 6 (parts of -14, -18 in 3; -14, -15, -22 in 4; -23 in 5) |
-| TC-R1-26-26, -27, -28, -29, -30, -33, -34, -37 | 7 (a part of -28 in 4) |
-| TC-R1-26-35 | 6 (list) and 7 (pair) |
-| TC-R1-26-36, -38, -39, -40, -41, -42, -43, -44, -45, -46, -47, -48, -49 | 13 (parts of -38, -40, -43 in 12; -40 in 9) |
-| TC-R1-26-56, -57, -58, -59 | 11 (a part of -59 in 9) |
-| TC-R1-26-60, -61, -62, -63, -64, -65, -66, -67, -68 | 12 |
-| TC-R1-26-69, -70, -71, -72 | 14 (a part of -70 in 9) |
-| TC-R1-26-73, -74, -75, -76, -77, -78 | 15 |
-| TC-R1-26-79 | 16 |
-| TC-R1-26-80 | 17 |
-| TC-R1-26-81 (new) | 1 (the store part in 4) |
+| TC-R1-26-26, -27, -28, -29, -30, -33, -34, -37                                              | 7 (a part of -28 in 4)                                   |
+| TC-R1-26-35                                                                                 | 6 (list) and 7 (pair)                                    |
+| TC-R1-26-36, -38, -39, -40, -41, -42, -43, -44, -45, -46, -47, -48, -49                     | 13 (parts of -38, -40, -43 in 12; -40 in 9)              |
+| TC-R1-26-56, -57, -58, -59                                                                  | 11 (a part of -59 in 9)                                  |
+| TC-R1-26-60, -61, -62, -63, -64, -65, -66, -67, -68                                         | 12                                                       |
+| TC-R1-26-69, -70, -71, -72                                                                  | 14 (a part of -70 in 9)                                  |
+| TC-R1-26-73, -74, -75, -76, -77, -78                                                        | 15                                                       |
+| TC-R1-26-79                                                                                 | 16                                                       |
+| TC-R1-26-80                                                                                 | 17                                                       |
+| TC-R1-26-81 (new)                                                                           | 1 (the store part in 4)                                  |
 
 ## Open questions for the owner (in the pull request)
 
 Each question has the options and the recommendation of the test-case file ("Questions for the
 owner"), which also names the test cases that change for another answer.
 
-| No. | Question | Options | Recommendation (built) |
-| --- | -------- | ------- | ---------------------- |
-| Q4 | May a PRB admin read the queue? | A: read only (list and pair, all states) and the unlink. B: no read. C: read and decide. | A, with the new code `duplicate.read`. |
-| Q6 | Should the pair answer give the unlink detail? | A: the key `unlink`, and `decision` is the confirm. B: no change. | A, with the column `link_reason` (migration `0015`). |
-| Q6-b | A link made before `0015` has no stored reason of the confirm. | A: no backfill (the page shows "Not given" after an unlink of such a link). B: a backfill of the active links from `duplicate_entry.decision_reason` in a later migration. | A. No link is in production before this item. |
-| Q-order | The order of the queue. | A: oldest first. B: highest score first. | A. |
-| Q-size | The page size. | A: 50 (`limit` 1 to 100). B: another size. | A. |
-| Q-drive | The meaning of the drive filter. | A: 1 of the 2 accounts has an application in the drive (not deleted, any state), from the candidate summary. B: both accounts. | A. The filter can be some seconds late (the summary copy). |
-| Q-age | The age filter. | A: "older than N days" (console: any, 7, 30; API: 1 to 365). B: a date range. | A. |
-| Q-count | The count. | A: all pairs of the filter, in the audited read. B: no count. | A. |
-| Q-lang | The language of the new console texts. | A: English only, constants in `apps/console/lib/messages.ts`. B: English and Bengali keys and a switch. | A (R1-24 owner answer 9). |
-| Q-back | The link "Back to the queue". | A: from the `Referer` header (the filter of the list stays; after an action the link goes to `/duplicates`). B: always `/duplicates`. | A. |
+| No.     | Question                                                       | Options                                                                                                                                                                    | Recommendation (built)                                     |
+| ------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Q4      | May a PRB admin read the queue?                                | A: read only (list and pair, all states) and the unlink. B: no read. C: read and decide.                                                                                   | A, with the new code `duplicate.read`.                     |
+| Q6      | Should the pair answer give the unlink detail?                 | A: the key `unlink`, and `decision` is the confirm. B: no change.                                                                                                          | A, with the column `link_reason` (migration `0015`).       |
+| Q6-b    | A link made before `0015` has no stored reason of the confirm. | A: no backfill (the page shows "Not given" after an unlink of such a link). B: a backfill of the active links from `duplicate_entry.decision_reason` in a later migration. | A. No link is in production before this item.              |
+| Q-order | The order of the queue.                                        | A: oldest first. B: highest score first.                                                                                                                                   | A.                                                         |
+| Q-size  | The page size.                                                 | A: 50 (`limit` 1 to 100). B: another size.                                                                                                                                 | A.                                                         |
+| Q-drive | The meaning of the drive filter.                               | A: 1 of the 2 accounts has an application in the drive (not deleted, any state), from the candidate summary. B: both accounts.                                             | A. The filter can be some seconds late (the summary copy). |
+| Q-age   | The age filter.                                                | A: "older than N days" (console: any, 7, 30; API: 1 to 365). B: a date range.                                                                                              | A.                                                         |
+| Q-count | The count.                                                     | A: all pairs of the filter, in the audited read. B: no count.                                                                                                              | A.                                                         |
+| Q-lang  | The language of the new console texts.                         | A: English only, constants in `apps/console/lib/messages.ts`. B: English and Bengali keys and a switch.                                                                    | A (R1-24 owner answer 9).                                  |
+| Q-back  | The link "Back to the queue".                                  | A: from the `Referer` header (the filter of the list stays; after an action the link goes to `/duplicates`). B: always `/duplicates`.                                      | A.                                                         |
 
 ## Design conflicts
 
