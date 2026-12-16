@@ -170,7 +170,9 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
    | `UPLOAD_CONFIRM_TTL_SECONDS` | `1800`                                      | 60 to 86400. Seconds after the link in which the browser can confirm the upload.                |
    | `UPLOAD_LINKS_PER_HOUR`      | `20`                                        | 1 to 1000. Upload links for 1 candidate and 1 drive in 1 hour.                                  |
 
-   The candidate group reads the settings at the first file request. A missing or bad setting
+   The candidate group reads the settings at the first file request. The admin group reads the same
+   settings at the first file link of the helpdesk search (R1-25); its storage login needs only
+   `s3:GetObject`. A missing or bad setting
    gives `503` `storage_unavailable` and 1 log line with the names of the settings, never a value.
    The worker makes the print copies of the photo and the signature (queue `file-print`; the sweep
    `file-print-sweep` adds a job for each checked file with no copy every 60 s). Without
@@ -1269,42 +1271,43 @@ The login also has the
 bot check (action `login`, with the same free limits as the OTP request and the registration):
 above a limit, a login without a solution gets `428` before any account is read.
 
-| Variable                          | Values                                                                                                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                                                                       |
-| `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                                                          |
-| `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                                                                        |
-| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Wrong logins of 1 subject from 1 IP address in 1 window that set the first delay (also a login text with no account).                           |
-| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. The cap of the delay of 1 IP address. A delayed login gets `429` with `Retry-After` after 1 verify of the dummy hash.                      |
-| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window of each counter, from the last try. A right login deletes the delay of its IP address and the account count.                   |
-| `LOGIN_DELAY_BASE_SECONDS`        | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong try doubles it up to `LOGIN_LOCK_SECONDS`. Not more than `LOGIN_LOCK_SECONDS`.               |
-| `LOGIN_ACCOUNT_MAX_FAILURES`      | 10 to 40. Default 20. Wrong logins of 1 subject from all IP addresses in 1 window that lock the subject.                                                            |
-| `LOGIN_ACCOUNT_LOCK_SECONDS`      | 60 to 300. Default 60. Time of the lock of a subject for all IP addresses.                                                                                          |
-| `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                                                            |
-| `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                                                                    |
-| `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                                                                |
-| `ARGON2_PARALLELISM`              | 1 to 8. Default 1. Argon2id lanes.                                                                                                                                  |
-| `PORTAL_ORIGIN`                   | Required (the candidate group and the OTP service). The origin of the portal: `https://host`, or `http://host` in development and test. No path, query or fragment. |
-| `BOT_CHECK_ADAPTER`               | Required. `pow` or `fake`. `fake` lets each robot through: refused when `NODE_ENV` is not `development` or `test`.                                                  |
-| `BOT_CHECK_HMAC_KEY`              | Required with `pow`. 32 characters or more. The key of the challenge signature and of the keyed hashes.                                                             |
-| `BOT_CHECK_DIFFICULTY_BITS`       | 8 to 28. Default 18. Leading zero bits that the solution needs.                                                                                                     |
-| `BOT_CHECK_CHALLENGE_TTL_SECONDS` | 60 to 900. Default 300. Life of a challenge.                                                                                                                        |
-| `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                        |
-| `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                             |
-| `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                         |
-| `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                    |
-| `AADHAAR_ENC_KEYS`                | Required (the candidate group only). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.   |
-| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group only). The ID of the key that encrypts a new Aadhaar number. It must be an ID of `AADHAAR_ENC_KEYS`.                                  |
+| Variable                          | Values                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                                                                                     |
+| `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                                                                        |
+| `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                                                                                      |
+| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Wrong logins of 1 subject from 1 IP address in 1 window that set the first delay (also a login text with no account).                                         |
+| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. The cap of the delay of 1 IP address. A delayed login gets `429` with `Retry-After` after 1 verify of the dummy hash.                                    |
+| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window of each counter, from the last try. A right login deletes the delay of its IP address and the account count.                                 |
+| `LOGIN_DELAY_BASE_SECONDS`        | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong try doubles it up to `LOGIN_LOCK_SECONDS`. Not more than `LOGIN_LOCK_SECONDS`.                             |
+| `LOGIN_ACCOUNT_MAX_FAILURES`      | 10 to 40. Default 20. Wrong logins of 1 subject from all IP addresses in 1 window that lock the subject.                                                                          |
+| `LOGIN_ACCOUNT_LOCK_SECONDS`      | 60 to 300. Default 60. Time of the lock of a subject for all IP addresses.                                                                                                        |
+| `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                                                                          |
+| `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                                                                                  |
+| `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                                                                              |
+| `ARGON2_PARALLELISM`              | 1 to 8. Default 1. Argon2id lanes.                                                                                                                                                |
+| `PORTAL_ORIGIN`                   | Required (the candidate group and the OTP service). The origin of the portal: `https://host`, or `http://host` in development and test. No path, query or fragment.               |
+| `BOT_CHECK_ADAPTER`               | Required. `pow` or `fake`. `fake` lets each robot through: refused when `NODE_ENV` is not `development` or `test`.                                                                |
+| `BOT_CHECK_HMAC_KEY`              | Required with `pow`. 32 characters or more. The key of the challenge signature and of the keyed hashes.                                                                           |
+| `BOT_CHECK_DIFFICULTY_BITS`       | 8 to 28. Default 18. Leading zero bits that the solution needs.                                                                                                                   |
+| `BOT_CHECK_CHALLENGE_TTL_SECONDS` | 60 to 900. Default 300. Life of a challenge.                                                                                                                                      |
+| `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                                      |
+| `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                                           |
+| `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                                       |
+| `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                  |
+| `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.  |
+| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`. |
 
 `OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
 texts give its whole minutes (see [DLT values](#dlt-values)).
 
 #### Aadhaar keys
 
-`AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` are secrets of the candidate group only (R1-12).
-They come from the secret manager into the environment. The admin group does not read them.
-`.env.example` has them only in comment lines, with no key. A bad or missing setting stops the
-candidate group with exit code 1; the message names the setting and never shows a key. This
+`AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` are secrets of the candidate group (R1-12) and
+of the admin group (R1-25). They come from the secret manager into the environment. The admin group
+only decrypts, for the last 4 digits in the helpdesk search; it never encrypts. `.env.example` has
+them only in comment lines, with no key. A bad or missing setting stops the candidate group or the
+admin group with exit code 1; the message names the setting and never shows a key. This
 command makes a new key:
 
 ```sh
@@ -2616,10 +2619,11 @@ functions of the role.
 The console server reads its settings from `apps/console` or from the environment, not from the
 root `.env`.
 
-| Variable           | Values                                                                                                                                                                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_API_URL`    | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it. |
-| `TRUST_PROXY_HOPS` | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).         |
+| Variable                   | Values                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_API_URL`            | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it.                                                                                                                                         |
+| `FILES_S3_PUBLIC_ENDPOINT` | Required for the file route of the helpdesk (R1-25). The origin of the file store in the signed links of the API: `https:`, or `http:` only on a loopback host (or when `NODE_ENV` is not production); no path, no query, no user. The same value as for the API. The route sends a link only to this origin. A bad value gives the `503` page and 1 log line `helpdesk_file_failed`. |
+| `TRUST_PROXY_HOPS`         | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).                                                                                                                                                 |
 
 The console checks `ADMIN_API_URL` and `TRUST_PROXY_HOPS` at their first use, not at the start:
 the health route `/api/health` needs no setting. A bad value gives the `503` page and 1 log line
@@ -2642,28 +2646,32 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
 
 ### The pages of the console
 
-| Page                                  | Content                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                            | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                                                                                                                                             |
-| `/sign-in/code`                       | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                    |
-| `/sign-in/set-up`                     | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                         |
-| `/sign-in/recovery-codes`             | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                       |
-| `/account/password`                   | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                              |
-| `/dashboard`                          | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                   |
-| `/drives`                             | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                           |
-| `/drives/<code>`                      | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                              |
-| `/drives/<code>/compare`              | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                            |
-| `/drives/<code>/versions/<n>`         | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls.                                                                                                               |
-| `/drives/<code>/versions/<n>/publish` | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                    |
-| `/drives/<code>/versions/<n>/recheck` | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                                                                                                                                             |
-| `/audit-log`                          | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                      |
-| `/audit-log/event`                    | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                     |
-| `/audit-log/chains`                   | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                                                                                                                                    |
-| `/audit-log/export`                   | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                        |
-| `/duplicates`                         | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).          |
-| `/duplicates/<id>`                    | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason. |
-| `/sign-out`                           | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                    |
-| `/`                                   | The home page with the navigation of the role.                                                                                                                                                                                                                                                                  |
+| Page                                             | Content                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                                       | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                                                                                                                                             |
+| `/sign-in/code`                                  | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                    |
+| `/sign-in/set-up`                                | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                         |
+| `/sign-in/recovery-codes`                        | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                       |
+| `/account/password`                              | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                              |
+| `/dashboard`                                     | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                   |
+| `/drives`                                        | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                           |
+| `/drives/<code>`                                 | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                              |
+| `/drives/<code>/compare`                         | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                            |
+| `/drives/<code>/versions/<n>`                    | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls.                                                                                                               |
+| `/drives/<code>/versions/<n>/publish`            | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                    |
+| `/drives/<code>/versions/<n>/recheck`            | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin.                                                                                                                                                                                                                             |
+| `/audit-log`                                     | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                      |
+| `/audit-log/event`                               | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                     |
+| `/audit-log/chains`                              | The chain status of each audit table: the last check and "Not recorded" for the last anchor.                                                                                                                                                                                                                    |
+| `/audit-log/export`                              | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                        |
+| `/duplicates`                                    | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).          |
+| `/duplicates/<id>`                               | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason. |
+| `/helpdesk`                                      | The helpdesk search form (`helpdesk.search`, R1-25). Read only.                                                                                                                                                                                                                                                 |
+| `/helpdesk/search`                               | Not a page: the `POST` route of the form. It calls the search of the admin group and shows the results (at most 20, with the mobile number and the e-mail address masked).                                                                                                                                      |
+| `/helpdesk/candidates/<id>`                      | The profile (each field of the profile view) and the applications of 1 candidate, with the staff links to the files.                                                                                                                                                                                            |
+| `/helpdesk/candidates/<id>/files/<drive>/<slot>` | Not a page: a `GET` route that answers `303` to a signed link of the file store (60 s).                                                                                                                                                                                                                         |
+| `/sign-out`                                      | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                    |
+| `/`                                              | The home page with the navigation of the role.                                                                                                                                                                                                                                                                  |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
   `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
@@ -2937,6 +2945,78 @@ e-mail address or a reason. `duplicate_check_failed` has only the name and the c
 
 Runbook: a line `duplicate_check_failed` that repeats each 5 s for the same `workId`: read the
 `errorCode`, repair the cause, the next run processes the item.
+
+## Helpdesk search
+
+The helpdesk search (R1-25, design §11.2 item 4) is read only. A staff member with the permission
+`helpdesk.search` (roles `super_admin` and `prb_user`, in the drives of the role) finds a candidate,
+sees the profile and the applications, and opens the files of R1-15 through a signed link. No route
+of this item changes candidate data.
+
+### Routes of the helpdesk
+
+The 3 routes are in the admin group, under `/admin/v1/helpdesk`. A bad query (any query key), a
+`HEAD` request, a bad ID or a bad body gives `400`; a body over 1024 bytes gives `413`. A caller
+with no drive for the permission gets `403` and no audit event.
+
+- `POST /admin/v1/helpdesk/search` (JSON body, never a query): `{ "kind", "value" }` and, for
+  `name_dob`, `"dateOfBirth"` (`YYYY-MM-DD`). `kind` is `application_no`, `registration_no`,
+  `mobile`, `email` or `name_dob`. There is no search with fewer inputs and no list of all
+  candidates. The answer is at most 20 items and `more` (true when there are more matches, or a
+  read stopped at its limit). The mobile number and the e-mail address of an item are masked; the
+  detail shows the full values. The Aadhaar number shows only its last 4 digits.
+- `GET /admin/v1/helpdesk/candidates/:candidateId`: the profile (the view of `@prb/profile`, with
+  no change of keys: a new field shows with no code change) and the applications in the drives of
+  the caller.
+- `GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link`: a signed link for
+  1 file, valid for 60 s. Error codes: `candidate_not_found`, `drive_not_found`, `file_not_found`,
+  `slot_not_found` (all `404`), `drive_unavailable` and `storage_unavailable` (`503`).
+
+The console pages are `/helpdesk`, `/helpdesk/search` (POST),
+`/helpdesk/candidates/<candidateId>` and `/helpdesk/candidates/<candidateId>/files/<drive>/<slot>`
+(`GET`, answers `303` to the link; the console sends the link only to the origin of
+`FILES_S3_PUBLIC_ENDPOINT`). The console is English only.
+
+### Settings of the helpdesk
+
+The admin group needs `AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` (to decrypt only; see
+[Aadhaar keys](#aadhaar-keys)). It reads the `FILES_S3_*` settings and makes the drive connections
+at the first file link. The console server reads `FILES_S3_PUBLIC_ENDPOINT` (see
+[Settings of the console](#settings-of-the-console)).
+
+### Migration `0024_summary_application_no_index`
+
+Central migration `0024` adds the index `candidate_summary_application_no_idx` (partial: the rows
+with an application number that are not deleted) for the exact search by application number. It is
+a plain `create index`: it locks writes to `candidate_summary` while it builds. Run it when the
+summary job has no work, or accept a short stop of the writes. No table change.
+
+### Audit actions and log events of the helpdesk
+
+Each search, each detail read and each file link writes 1 audit event. No event has a search text.
+
+| Action                      | When                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `helpdesk.search`           | A search: the kind, the number of results, `more` and the IDs of the results |
+| `helpdesk.candidate_read`   | A read of the detail of 1 candidate (the object is the candidate)            |
+| `helpdesk.file_link_issued` | A signed link for 1 file (the object is the candidate)                       |
+
+To see who looked at a candidate: open the audit log view with the action `helpdesk.candidate_read`
+and the object ID of the candidate.
+
+| Event                          | Level               | Fields                                | Cause                                                                            |
+| ------------------------------ | ------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
+| `helpdesk_error`               | error               | `errorName`, `accountId`, `requestId` | An unknown error in a helpdesk call (answer `500`)                               |
+| `helpdesk_storage_unavailable` | warn                | `errorName`, `requestId`              | The file store settings or the store are not usable (`503`)                      |
+| `helpdesk_drive_unavailable`   | warn                | `driveCode`, `errorName`, `requestId` | A drive database does not answer (a link gives `503`; the detail shows no files) |
+| `helpdesk_file_failed`         | none (console line) | `errorName`, `requestId`              | The console file route failed (the `503` page)                                   |
+
+No log line has a candidate value, a search text, a file key, a signed link or a file content.
+
+### Tests
+
+The console e2e (`pnpm --filter console test:e2e`) needs the API built first:
+`pnpm --filter api... build`.
 
 ## Rule engine
 
