@@ -7,9 +7,12 @@
 // summary row (as the superuser with no trigger, a test reset). The rows of the seed (accounts,
 // staff) are audited as 'test.seed'; the audit helpers of the world count only the rows of the
 // test, so a test takes its counts after the seed.
-// The profiles of HW (the Aadhaar of H1 with k1, of H3 with k9) and the files of H1 and H2 are the
-// part of HW that the detail and the link routes read; the tasks of those routes add them here.
+// The profiles of HW (the Aadhaar of H1 with k1, of H3 with k9: profiles()) and the files of H1 and
+// H2 (rows of the drive databases and objects of S: files()) are the part of HW that the detail
+// and the link routes read. closedDrive() adds kpc26 (ready, its port closed) with a row of H2.
+import { randomBytes } from 'node:crypto';
 import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
+import { J, PDF, sha } from '@prb/files/test-support';
 import {
   activeGrantsOf,
   createStaffPasswordHasher,
@@ -29,9 +32,9 @@ import { STAFF_RUNTIME } from '../src/staff/tokens.js';
 import type { Row } from './account-world.js';
 import { seedSummary } from './applications-world.js';
 import { testDrive } from './draft-world.js';
-import { useFilesWorld } from './files-world.js';
+import { rootPut, useFilesWorld } from './files-world.js';
 import { LogCapture } from './helpers.js';
-import type { ProfileWorld } from './profile-world.js';
+import { AA2, type ProfileWorld } from './profile-world.js';
 import { stepOf } from './staff-totp.js';
 import {
   CONSOLE_ORIGIN,
@@ -55,6 +58,7 @@ const ACCOUNT_T0 = Date.parse('2026-12-08T10:00:00.000Z');
 // T0 of the test-case file (15:30 IST).
 export const T0 = Date.parse('2026-12-16T10:00:00.000Z');
 export const SEARCH = '/admin/v1/helpdesk/search';
+export const CANDIDATES = '/admin/v1/helpdesk/candidates';
 export const HELPDESK_DRIVES = ['kpsi26', 'wbpc26'] as const;
 // The password of each candidate of the world (new for each test process).
 export const CANDIDATE_PASSWORD = testPassword('candidate');
@@ -114,6 +118,107 @@ export const HW: Record<HName, HAccount> = {
   },
 };
 
+// The Aadhaar number of H1 (stored with k1) and of H3 (stored, then its key ID set to k9).
+export const H1_AADHAAR = '234567890124';
+export const H3_AADHAAR = AA2;
+// The drive that is ready but does not answer (TC-R1-25-41).
+export const CLOSED_DRIVE = 'kpc26';
+
+// The files of HW (the test-case file): FP, FS, FD (H1, kpsi26, checked), FP0 (replaced), FR
+// (refused), FPW (H1, wbpc26, pending) and FP2 (H2, wbpc26, checked).
+export type HFile = 'FP' | 'FS' | 'FD' | 'FP0' | 'FR' | 'FPW' | 'FP2';
+
+interface FileSeed {
+  candidate: HName;
+  driveCode: string;
+  slot: string;
+  bytes: () => Uint8Array;
+  contentType: string;
+  state: 'pending' | 'checked' | 'refused' | 'replaced';
+  checkedAt: string | null;
+}
+
+// The checked_at of the files (the issued_at is 60 s earlier).
+export const FILE_SEEDS: Record<HFile, FileSeed> = {
+  FP0: {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'photo',
+    bytes: () => J(138, 177, 30000, 2),
+    contentType: 'image/jpeg',
+    state: 'replaced',
+    checkedAt: before(100000),
+  },
+  FR: {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'photo',
+    bytes: () => J(138, 177, 31000, 3),
+    contentType: 'image/jpeg',
+    state: 'refused',
+    checkedAt: null,
+  },
+  FP: {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'photo',
+    bytes: () => J(138, 177, 38211),
+    contentType: 'image/jpeg',
+    state: 'checked',
+    checkedAt: before(90000),
+  },
+  FS: {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'signature',
+    bytes: () => J(350, 90, 20480),
+    contentType: 'image/jpeg',
+    state: 'checked',
+    checkedAt: before(89900),
+  },
+  FD: {
+    candidate: 'H1',
+    driveCode: 'kpsi26',
+    slot: 'document.madhyamik_admit',
+    bytes: () => PDF(204800),
+    contentType: 'application/pdf',
+    state: 'checked',
+    checkedAt: before(89800),
+  },
+  FPW: {
+    candidate: 'H1',
+    driveCode: 'wbpc26',
+    slot: 'photo',
+    bytes: () => J(138, 177, 36000, 4),
+    contentType: 'image/jpeg',
+    state: 'pending',
+    checkedAt: null,
+  },
+  FP2: {
+    candidate: 'H2',
+    driveCode: 'wbpc26',
+    slot: 'photo',
+    bytes: () => J(138, 177, 35000, 5),
+    contentType: 'image/jpeg',
+    state: 'checked',
+    checkedAt: before(5000),
+  },
+};
+
+// The values of a seeded file of HW.
+export interface SeededFile {
+  id: string; // application_file.id as text
+  objectKey: string;
+  bytes: Uint8Array;
+}
+
+const UPLOAD_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
+
+// A new upload ID (26 characters of a-z and 2-7, the form of R1-15).
+function uploadId(): string {
+  return Array.from(randomBytes(26), (byte) => UPLOAD_ID_ALPHABET[byte % 32]).join('');
+}
+
 export type HelpdeskStaff = 'SA1' | 'PA1' | 'PA2' | 'PU1' | 'PU4' | 'PU6' | 'PU7' | 'VO1';
 
 // The staff accounts of the test-case file (P16). PU7: its only grant is revoked after the seed.
@@ -171,6 +276,14 @@ export interface HelpdeskWorld extends ProfileWorld {
   hw(): Promise<HIds>;
   // 1 more account (for example H7 of TC-R1-25-26).
   candidate(input: HAccount): Promise<string>;
+  // The profiles of HW: H1 (FULL with H1_AADHAAR, k1) and H3 (FULL with H3_AADHAAR, then the key
+  // ID k9, not in the ring). H2, H4, H5 and H6 have no profile row. Gives the session cookie of H1
+  // on the candidate app (the newest app of c()).
+  profiles(ids: HIds): Promise<{ h1Cookie: string }>;
+  // The files of HW: the rows in the drive databases and (for each row) the object in S.
+  files(ids: HIds): Promise<Record<HFile, SeededFile>>;
+  // kpc26 in drive_database (ready, 127.0.0.1 port 1) and its summary row of H2 (KC26000001).
+  closedDrive(ids: HIds): Promise<void>;
   staff(name: HelpdeskStaff): Promise<Seeded>;
   admin(): Promise<StaffApiApp>; // M with the settings of the world and the clock T0
   signedIn(name: HelpdeskStaff): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
@@ -217,6 +330,21 @@ export function S(
     return call.set('Content-Type', 'application/json').send(options.raw);
   }
   return body === undefined ? call : call.send(body as object);
+}
+
+// G(X, c): GET CANDIDATES/<c> (c as it is in the path: the test encodes it), the Origin of the
+// console. `query`: the text after the path, with its '?'.
+export function G(
+  m: StaffApiApp,
+  cookie: string | undefined,
+  candidate: string,
+  query = '',
+): Promise<request.Response> {
+  return m.send(
+    'get',
+    `${CANDIDATES}/${candidate}${query}`,
+    cookie === undefined ? {} : { cookie },
+  );
 }
 
 // The summary rows of HW (with the deleted row of kpsi26).
@@ -305,6 +433,7 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
     // drives go before testDrive puts version 1 in again.
     await base.pg.guardOff(CENTRAL, async (c) => {
       await c.query('delete from public.candidate_summary');
+      await c.query('delete from public.drive_database where drive_code = $1', [CLOSED_DRIVE]);
       await c.query('delete from public.staff_recovery_code');
       await c.query('delete from public.staff_permission_grant');
       await c.query('delete from public.staff_account');
@@ -360,6 +489,74 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
         return ids;
       },
       candidate,
+      async profiles(ids) {
+        const c = await base.c();
+        const h1Cookie = await base.login(c, HW.H1.mobile, CANDIDATE_PASSWORD);
+        await base.full(h1Cookie, H1_AADHAAR);
+        const h3Cookie = await base.login(c, HW.H3.mobile, CANDIDATE_PASSWORD);
+        await base.full(h3Cookie, H3_AADHAAR);
+        // A key ID that is not in the ring of M (a test change, no trigger runs).
+        await base.pg.guardOff(CENTRAL, async (pg) => {
+          await pg.query(
+            "update public.candidate_profile set aadhaar_key_id = 'k9' where account_id = $1",
+            [ids.H3],
+          );
+        });
+        return { h1Cookie };
+      },
+      async files(ids) {
+        const seeded = {} as Record<HFile, SeededFile>;
+        for (const name of Object.keys(FILE_SEEDS) as HFile[]) {
+          const seed = FILE_SEEDS[name];
+          const bytes = seed.bytes();
+          const upload = uploadId();
+          const objectKey = `files/${seed.driveCode}/${upload}`;
+          await rootPut(objectKey, bytes, seed.contentType);
+          const checkedAt =
+            seed.state === 'refused' || seed.state === 'pending' ? null : seed.checkedAt;
+          const issuedAt = new Date(Date.parse(seed.checkedAt ?? before(95000)) - 60_000);
+          const id = await base.pg.guardOff(driveDb(seed.driveCode), async (pg) => {
+            const inserted = await pg.query<{ id: string }>(
+              'insert into public.application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, refusal_code, issued_at, checked_at) values ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11) returning id::text as id',
+              [
+                ids[seed.candidate],
+                upload,
+                seed.slot,
+                objectKey,
+                seed.contentType,
+                bytes.length,
+                sha(bytes),
+                seed.state,
+                seed.state === 'refused' ? 'type_mismatch' : null,
+                issuedAt.toISOString(),
+                checkedAt,
+              ],
+            );
+            return inserted.rows[0]?.id ?? '';
+          });
+          seeded[name] = { id, objectKey, bytes };
+        }
+        return seeded;
+      },
+      async closedDrive(ids) {
+        await base.pg.guardOff(CENTRAL, async (c) => {
+          await c.query(
+            "insert into public.drive_database (drive_code, host, port, database_name, state) values ($1, '127.0.0.1', 1, $2, 'ready') on conflict (drive_code) do update set host = excluded.host, port = excluded.port, state = excluded.state",
+            [CLOSED_DRIVE, driveDb(CLOSED_DRIVE)],
+          );
+        });
+        await seedSummary(base, [
+          {
+            driveCode: CLOSED_DRIVE,
+            applicationId: 1,
+            candidateId: ids.H2,
+            applicationNo: 'KC26000001',
+            state: 'submitted',
+            paymentState: 'pending',
+            changedAt: before(7200),
+          },
+        ]);
+      },
       async staff(name) {
         const seeded = await seedStaffAccount(
           {
