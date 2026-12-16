@@ -47,13 +47,71 @@ export interface DraftFile {
   limits: SlotLimits;
 }
 
-/** A box of the preview checklist (R1-16). */
+/** A box of the preview checklist (R1-16; R1-61 P10, P22). */
 export interface ChecklistItem {
-  /** The ID of the box in the body: 'name', a field ID, 'post', 'photo' or 'signature'. */
+  /** The ID of the box in the body: 'name', a field ID, 'post', a profile pseudo ID, 'photo' or
+   *  'signature'. */
   id: string;
-  kind: 'name' | 'field' | 'post' | 'photo' | 'signature';
-  /** The form field of the value. null for name, photo and signature. */
+  kind: 'name' | 'field' | 'post' | 'photo' | 'signature' | 'profile' | 'exempted';
+  /** The form field of the value. null for name, a profile box, photo and signature. */
   fieldId: string | null;
+}
+
+/** A master row of an address of the profile view. */
+export interface DraftMaster {
+  code: string;
+  nameEn: string;
+  nameBn: string;
+  active: boolean;
+}
+
+/** An address of the profile view: the master rows of West Bengal, else the 2 free-text names. */
+export interface DraftAddress {
+  state: DraftMaster;
+  line: string;
+  district: DraftMaster | null;
+  districtName: string | null;
+  subdivision: DraftMaster | null;
+  policeStation: DraftMaster | null;
+  policeStationName: string | null;
+  postOffice: string;
+  pinCode: string;
+  railwayStation: string;
+}
+
+/**
+ * The profile snapshot without profileVersion (R1-61 P12): the profile view without `aadhaar`,
+ * `completeSections` and `pendingSections`. A structural type: no import of @prb/profile.
+ */
+export interface DraftProfile {
+  personal: {
+    name: string;
+    dateOfBirth: string;
+    fatherName: string | null;
+    motherName: string | null;
+    gender: string | null;
+    category: string | null;
+    maritalStatus: string | null;
+    husbandName: string | null;
+    religion: string | null;
+    religionOther: string | null;
+    community: string | null;
+  };
+  contact: { mobile: string; email: string };
+  address: {
+    permanent: DraftAddress;
+    communicationSameAsPermanent: boolean | null;
+    communication: DraftAddress | null;
+  } | null;
+  education: {
+    level: string;
+    board: string;
+    year: number;
+    rollNumber: string | null;
+    marks: number | null;
+    grade: string | null;
+  }[];
+  languages: { language: string; ability: string }[];
 }
 
 /** An item of the declaration (R1-16). */
@@ -61,14 +119,14 @@ export interface DeclarationItemView {
   id: string;
   /** null: the text is the portal text `declaration.<set>.<id>`. */
   text: { en: string; bn: string } | null;
-  /** The yes/no field that chooses the wording (R1-61). Always null in R1-16. */
+  /** The yes/no field that chooses the wording (R1-61 P13): item (d) of a `*_v2` set, else null. */
   choiceField: string | null;
 }
 
 /** The declaration of the drive (R1-16, lead decision L2). */
 export interface DeclarationView {
   source: 'drive' | 'default';
-  set: 'drive' | 'constable2024' | 'si2024';
+  set: 'drive' | 'constable2024' | 'si2024' | 'constable2024_v2' | 'si2024_v2';
   items: DeclarationItemView[];
 }
 
@@ -115,6 +173,9 @@ export interface DraftView {
   files: DraftFile[];
   /** The names of the profile for the preview (P14). */
   applicant: { name: string; fatherName: string | null; motherName: string | null };
+  /** The profile snapshot for the preview group "From your profile" and the profile boxes
+   *  (R1-61 P12). */
+  profile: DraftProfile;
   checklist: ChecklistItem[];
   declaration: DeclarationView;
   /** The stored upload declarations (R1-60, lead decision L3). */

@@ -12,6 +12,12 @@ export const STANDARD_FIELDS = {
   /** The yes/no claim field of the sports quota (column is_sports). No drive of 2023 or 2024 has
    *  it, so their is_sports is false. */
   sportsClaim: 'sports',
+  /** The yes/no field of a pending criminal case (R1-61 P13). Its answer chooses the wording of
+   *  item (d) of the declaration sets `*_v2`. */
+  criminalCase: 'criminal_case',
+  /** The yes/no field of the exempted category (R1-61 P22). Its checklist entry gives a box of the
+   *  kind 'exempted'. */
+  exemptedCategory: 'nco',
 } as const;
 
 /** The prefix of a post preference field after the first: post_pref_2, post_pref_3, ... */

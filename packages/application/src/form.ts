@@ -26,7 +26,10 @@ export type {
   ChecklistItem,
   DeclarationItemView,
   DeclarationView,
+  DraftAddress,
   DraftDocument,
+  DraftMaster,
+  DraftProfile,
   DraftFile,
   DraftRuleItem,
   DraftView,
@@ -43,6 +46,8 @@ export {
   checklistDigestOf,
 } from './checklist-digest.js';
 export type { ChecklistValues } from './checklist-digest.js';
+export { checklistProfileOf, profileKeyOf } from './checklist-profile.js';
+export type { ChecklistProfile } from './checklist-profile.js';
 export { sha256Hex } from './sha256.js';
 export type { SubmitBody } from './submit-body.js';
 export {

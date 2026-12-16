@@ -64,15 +64,72 @@ const ruleItem = z.object({
   params: z.record(z.string(), z.number()).nullable(),
 });
 
+const master = z.object({
+  code: z.string(),
+  nameEn: z.string(),
+  nameBn: z.string(),
+  active: z.boolean(),
+});
+
+const address = z.object({
+  state: master,
+  line: z.string(),
+  district: master.nullable(),
+  districtName: z.string().nullable(),
+  subdivision: master.nullable(),
+  policeStation: master.nullable(),
+  policeStationName: z.string().nullable(),
+  postOffice: z.string(),
+  pinCode: z.string(),
+  railwayStation: z.string(),
+});
+
+// R1-61 P12: the profile snapshot without profileVersion. No default: the API is deployed before
+// the portal.
+const draftProfile = z.object({
+  personal: z.object({
+    name: z.string(),
+    dateOfBirth: z.string(),
+    fatherName: z.string().nullable(),
+    motherName: z.string().nullable(),
+    gender: z.string().nullable(),
+    category: z.string().nullable(),
+    maritalStatus: z.string().nullable(),
+    husbandName: z.string().nullable(),
+    religion: z.string().nullable(),
+    religionOther: z.string().nullable(),
+    community: z.string().nullable(),
+  }),
+  contact: z.object({ mobile: z.string(), email: z.string() }),
+  address: z
+    .object({
+      permanent: address,
+      communicationSameAsPermanent: z.boolean().nullable(),
+      communication: address.nullable(),
+    })
+    .nullable(),
+  education: z.array(
+    z.object({
+      level: z.string(),
+      board: z.string(),
+      year: z.number(),
+      rollNumber: z.string().nullable(),
+      marks: z.number().nullable(),
+      grade: z.string().nullable(),
+    }),
+  ),
+  languages: z.array(z.object({ language: z.string(), ability: z.string() })),
+});
+
 const checklistItem = z.object({
   id: z.string(),
-  kind: z.enum(['name', 'field', 'post', 'photo', 'signature']),
+  kind: z.enum(['name', 'field', 'post', 'photo', 'signature', 'profile', 'exempted']),
   fieldId: z.string().nullable(),
 });
 
 const declaration = z.object({
   source: z.enum(['drive', 'default']),
-  set: z.enum(['drive', 'constable2024', 'si2024']),
+  set: z.enum(['drive', 'constable2024', 'si2024', 'constable2024_v2', 'si2024_v2']),
   items: z.array(
     z.object({ id: z.string(), text: localText.nullable(), choiceField: z.string().nullable() }),
   ),
@@ -121,6 +178,7 @@ const draftView = z.object({
     fatherName: z.string().nullable(),
     motherName: z.string().nullable(),
   }),
+  profile: draftProfile,
   checklist: z.array(checklistItem),
   declaration,
   // R1-60: no default (planner decision P6); the API is deployed before the portal.
