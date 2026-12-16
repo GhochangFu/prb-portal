@@ -2,7 +2,13 @@
 // migrator login. The command makes the first super admin in 1 withAudit transaction. The command
 // reset-super-admin-2fa also clears the login limit in a Redis of its own (TC-R1-46-74).
 import { createHmac, randomBytes } from 'node:crypto';
-import { verifyPassword } from '@prb/accounts';
+import {
+  loginTrustAccountHash,
+  loginTrustGenerationKey,
+  loginTrustIndexKey,
+  loginTrustRecordKey,
+  verifyPassword,
+} from '@prb/accounts';
 import { withAudit } from '@prb/audit';
 import { startOwnRedis, type OwnRedis } from '@prb/testing';
 import { withAdmin } from '@prb/test-world';
@@ -393,9 +399,15 @@ describe('reset-super-admin-2fa', () => {
 
     expect(result.code).toBe(0);
     expect(result.err).toEqual([]);
-    expect(result.out).toHaveLength(1);
+    // The 2FA line, and the line of the end of the trusted devices (R1-70).
+    expect(result.out).toHaveLength(2);
     expect(JSON.parse(result.out[0] ?? '')).toEqual({
       event: 'staff_totp_reset_cli',
+      account: sa.id,
+      email: 'sa***@prb.example.test',
+    });
+    expect(JSON.parse(result.out[1] ?? '')).toEqual({
+      event: 'staff_login_trust_revoked_cli',
       account: sa.id,
       email: 'sa***@prb.example.test',
     });
@@ -504,6 +516,7 @@ describe('reset-super-admin-2fa', () => {
     expect(both.err).toEqual([]);
     expect(both.out.map((line) => JSON.parse(line) as unknown)).toEqual([
       { event: 'staff_totp_reset_cli', account: sa.id, email: 'sa***@prb.example.test' },
+      { event: 'staff_login_trust_revoked_cli', account: sa.id, email: 'sa***@prb.example.test' },
       { event: 'staff_login_unlock_cli', account: sa.id, email: 'sa***@prb.example.test' },
     ]);
     expect(await totpOf(sa.id)).toEqual({ secret: false, enabled: false, unused: 0 });
@@ -591,5 +604,66 @@ describe('reset-super-admin-2fa', () => {
       expect(await totpOf(sa.id)).toEqual({ secret: true, enabled: true, unused: 2 });
       expect(await redis.hgetall(keys.account)).toEqual(state);
     }
+  });
+  // 2 trust records of the account and its index, written with the key functions of the API
+  // (R1-70, prefix staff:trust:). Gives the record keys.
+  async function trustRecords(id: string): Promise<string[]> {
+    const deps = { hmacKey: HMAC_KEY, prefix: 'staff:trust:' };
+    const at = T0.getTime() - 3_600_000;
+    const records = [0, 1].map((n) => loginTrustRecordKey(deps, `token-${String(n)}-of-the-test`));
+    for (const [n, record] of records.entries()) {
+      await redis.hset(record, {
+        acct: loginTrustAccountHash(deps, id),
+        pw: 'a'.repeat(64),
+        gen: '0',
+        createdAt: String(at + n),
+        endsAt: String(at + n + 2_592_000_000),
+      });
+      await redis.zadd(loginTrustIndexKey(deps, id), at + n, record);
+    }
+    return records;
+  }
+
+  it('TC-R1-70-47 [break-glass CLI] the command ends the trusts of the super admin', async () => {
+    const deps = { hmacKey: HMAC_KEY, prefix: 'staff:trust:' };
+    const sa = await enrolled('super_admin', 'sa1@prb.example.test');
+    const records = await trustRecords(sa.id);
+    const result = await run(
+      ['reset-super-admin-2fa', '--email', 'sa1@prb.example.test'],
+      new Date(T0.getTime() - 10_000),
+    );
+    expect(result.code).toBe(0);
+    expect(result.err).toEqual([]);
+    expect(await redis.exists(...records, loginTrustIndexKey(deps, sa.id))).toBe(0);
+    const generation = loginTrustGenerationKey(deps, sa.id);
+    expect(await redis.get(generation)).toBe('1');
+    const ttl = await redis.ttl(generation);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(2_592_060);
+    const lines = result.out
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line.event === 'staff_login_trust_revoked_cli');
+    expect(lines).toEqual([
+      { event: 'staff_login_trust_revoked_cli', account: sa.id, email: 'sa***@prb.example.test' },
+    ]);
+    for (const line of result.out) expect(line).not.toContain('sa1@prb.example.test');
+
+    // A new database with the same Given and no REDIS_URL: exit 1 and no change.
+    await world.pg.guardOff(CENTRAL, async (admin) => {
+      await admin.query(
+        'delete from staff_recovery_code; delete from staff_permission_grant; delete from staff_account',
+      );
+    });
+    await redis.flushall();
+    const again = await enrolled('super_admin', 'sa1@prb.example.test');
+    const kept = await trustRecords(again.id);
+    const before = await counts();
+    const refused = await run(['reset-super-admin-2fa', '--email', 'sa1@prb.example.test'], T0, {
+      REDIS_URL: undefined,
+    });
+    expect(refused.code).toBe(1);
+    expect(await counts()).toEqual(before);
+    expect(await totpOf(again.id)).toEqual({ secret: true, enabled: true, unused: 2 });
+    expect(await redis.exists(...kept, loginTrustIndexKey(deps, again.id))).toBe(3);
   });
 });

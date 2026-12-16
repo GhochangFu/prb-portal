@@ -5,7 +5,11 @@
 import { createTelemetryMemory, startTelemetry } from '@prb/telemetry';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { makeTrustValue, TRUST_COOKIE } from '../src/common/login-trust/trust-cookie.js';
+import {
+  STAFF_TRUST_COOKIE,
+  makeTrustValue,
+  TRUST_COOKIE,
+} from '../src/common/login-trust/trust-cookie.js';
 import { PASSWORD } from './account-flows.js';
 import {
   A1,
@@ -19,11 +23,22 @@ import {
   type AccountWorld,
 } from './account-world.js';
 import { IPA, IPB, IPC } from './login-lock-world.js';
+import {
+  lockStaff,
+  staffSendOn,
+  staffSignIn,
+  step1On,
+  step2On,
+  codeOf,
+} from './login-trust-staff-world.js';
 import { jar, lock, loginOn, resetOn, sendOn } from './login-trust-world.js';
+import { Q1, Q4, Q9, STAFF, useStaffWorld, type StaffWorld } from './staff-world.js';
 
 const accounts = useAccountWorld();
+const staff = useStaffWorld();
 const BOT_FREE = { BOT_CHECK_IP_FREE: '1000', BOT_CHECK_DEVICE_FREE: '1000', LOG_LEVEL: 'debug' };
 const TRUST_KEY = /^login:trust:(a:|g:)?[0-9a-f]{64}$/;
+const STAFF_TRUST_KEY = /^staff:trust:(a:|g:)?[0-9a-f]{64}$/;
 
 // The secret forms of a trust value: the value, the token, the signature and the hex of the token.
 function formsOf(value: string): string[] {
@@ -31,16 +46,16 @@ function formsOf(value: string): string[] {
   return [value, token, sig, Buffer.from(token, 'base64url').toString('hex')];
 }
 
-// The trust values of the Set-Cookie of an answer.
-function trustValuesOf(res: request.Response): string[] {
+// The trust values of the Set-Cookie of an answer (the candidate or the staff cookie).
+function trustValuesOf(res: request.Response, name: string = TRUST_COOKIE): string[] {
   return setCookiesOf(res)
-    .filter((text) => text.startsWith(`${TRUST_COOKIE}=`))
-    .map((text) => (text.split(';')[0] ?? '').slice(`${TRUST_COOKIE}=`.length))
+    .filter((text) => text.startsWith(`${name}=`))
+    .map((text) => (text.split(';')[0] ?? '').slice(`${name}=`.length))
     .filter((value) => value.length > 0);
 }
 
 // The text of each table of prb_central (1 fixed query: query_to_xml of each table).
-async function tablesText(w: AccountWorld): Promise<string> {
+async function tablesText(w: Pick<AccountWorld | StaffWorld, 'central'>): Promise<string> {
   return w.central(async (client) => {
     const result = await client.query<{ dump: string | null }>(
       "select string_agg(query_to_xml(format('select * from %I.%I', table_schema, table_name), true, false, '')::text, E'\\n') as dump from information_schema.tables where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')",
@@ -50,7 +65,7 @@ async function tablesText(w: AccountWorld): Promise<string> {
 }
 
 // The value of a trust key as a text: a record (hash), an index (sorted set) or a generation.
-async function valueOf(w: AccountWorld, key: string): Promise<string> {
+async function valueOf(w: Pick<AccountWorld | StaffWorld, 'redis'>, key: string): Promise<string> {
   const type = await w.redis.type(key);
   if (type === 'hash') return JSON.stringify(await w.redis.hgetall(key));
   if (type === 'zset') return JSON.stringify(await w.redis.zrange(key, 0, -1, 'WITHSCORES'));
@@ -150,6 +165,102 @@ describe('no trust value in an output', () => {
       );
       expect(trusted.length).toBeGreaterThan(0);
       for (const point of trusted) expect(point.attributes).toEqual({ group: 'candidate' });
+    } finally {
+      await telemetry.shutdown();
+    }
+  });
+  it('TC-R1-70-37 (staff) no staff trust value is in a log, a row, Redis or an answer body', async () => {
+    const w = staff();
+    w.configure({ LOG_LEVEL: 'debug' });
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const memory = createTelemetryMemory();
+    const telemetry = startTelemetry(TELEMETRY_OFF, {
+      serviceName: 'prb-api-admin',
+      exporter: 'memory',
+      memory,
+    });
+    const answers: request.Response[] = [];
+    const values: string[] = [];
+    const on = async (work: Promise<request.Response>): Promise<request.Response> => {
+      const res = await work;
+      answers.push(res);
+      values.push(...trustValuesOf(res, STAFF_TRUST_COOKIE));
+      return res;
+    };
+    try {
+      const m = await w.m({ telemetry });
+      const d1 = jar();
+      const e1 = jar();
+      const e2 = jar();
+      // The sign-ins (TS1 of SA1, TU1 and a second trust of PU1) at T0-600 and T0-570.
+      values.push(await staffSignIn(m, w, d1, sa1, IPA, -600));
+      values.push(await staffSignIn(m, w, e1, pu1, IPB, -600));
+      values.push(await staffSignIn(m, w, e2, pu1, IPC, -570));
+      // TC-R1-70-41: a trusted login of SA1 during a lock.
+      await lockStaff(m, w, sa1.account.email);
+      w.at(1);
+      expect((await on(step1On(m, d1, sa1.account.email, Q1, IPA))).status).toBe(200);
+      expect((await on(step2On(m, d1, { code: codeOf(w, sa1) }, IPA))).status).toBe(204);
+      // Forged and malformed values.
+      const good = d1.staffTrust() ?? '';
+      const forged = [
+        makeTrustValue('another-key-of-the-test').value,
+        `${good.slice(0, 5)}${good.charAt(5) === 'A' ? 'B' : 'A'}${good.slice(6)}`,
+      ];
+      for (const value of forged) {
+        values.push(value);
+        await on(step1On(m, jar({ [STAFF_TRUST_COOKIE]: value }), sa1.account.email, Q1, IPA));
+      }
+      // TC-R1-70-45: the password change of PU1 on E1, then the 2FA reset of PU1 by SA1.
+      w.at(5);
+      expect(
+        (
+          await on(
+            staffSendOn(m, e1, 'put', '/admin/v1/me/password', {
+              body: { currentPassword: Q4, newPassword: Q9 },
+              ip: IPB,
+            }),
+          )
+        ).status,
+      ).toBe(204);
+      w.at(6);
+      expect(
+        (
+          await on(
+            staffSendOn(m, d1, 'post', `${STAFF}/${pu1.account.id}/totp-reset`, {
+              body: { reason: 'Phone lost, ticket 4411' },
+              ip: IPA,
+            }),
+          )
+        ).status,
+      ).toBe(204);
+
+      expect(values.length).toBeGreaterThanOrEqual(6);
+      const secrets = [...new Set(values)].flatMap(formsOf);
+      const logs = m.logs.lines.join('\n');
+      expectNoSecret(logs, secrets);
+      expectNoSecret(JSON.stringify([await w.auditEvents(), await w.auditChanges()]), secrets);
+      expectNoSecret(await tablesText(w), secrets);
+      const points = await memory.points();
+      expectNoSecret(JSON.stringify(points), secrets);
+      expectNoSecret(await w.dump(), secrets);
+      for (const res of answers) expectNoSecret(res.text, secrets);
+      // The request log lines have no cookie value.
+      expectNoSecret(logs, [`${STAFF_TRUST_COOKIE}=`]);
+
+      const keys = await w.keys('staff:trust:*');
+      expect(keys.length).toBeGreaterThan(0);
+      for (const key of keys) expect(key).toMatch(STAFF_TRUST_KEY);
+      const trustDump = (await Promise.all(keys.map((key) => valueOf(w, key)))).join('\n');
+      for (const value of [sa1.account.id, pu1.account.id, sa1.account.email, '203.0.113']) {
+        expect(trustDump).not.toContain(value);
+      }
+      const trusted = points.filter(
+        (point) => point.service === 'prb-api-admin' && point.metric === 'prb.login.trusted',
+      );
+      expect(trusted.length).toBeGreaterThan(0);
+      for (const point of trusted) expect(point.attributes).toEqual({ group: 'staff' });
     } finally {
       await telemetry.shutdown();
     }
