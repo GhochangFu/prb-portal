@@ -1,13 +1,14 @@
 // The runtime of the staff accounts (R1-07): 1 pool to prb_central with the login prb_app, 1 Redis
 // client, the password hasher, the HMAC key of the recovery codes, the session store, the pending
 // logins, the login limit of the password (R1-46: a delay per account and IP address and an account
-// lock, prefix staff:lim:) and its metric counters, the tries of the second factor, the IP limit of
-// the login and the last accepted TOTP steps. It has the shape of the runtime of the candidate accounts
+// lock, prefix staff:lim:) and its metric counters, the trusted devices (R1-70, prefix staff:trust:),
+// the tries of the second factor, the IP limit of the login and the last accepted TOTP steps. It has the shape of the runtime of the candidate accounts
 // (apps/api/src/account/account.runtime.ts), with no queue: the admin group sends no message.
 import type { OnModuleDestroy } from '@nestjs/common';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import {
   STAFF_LOGIN_LIMIT_PREFIX,
+  STAFF_LOGIN_TRUST_PREFIX,
   createStaffPasswordHasher,
   recoveryCodeKey,
   type StaffConfig,
@@ -18,6 +19,7 @@ import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import { createLoginLimit, type LoginLimit } from '../common/login-limit/login-limit.store.js';
 import { createLoginMetrics, type LoginMetrics } from '../common/login-limit/login-metrics.js';
+import { createLoginTrust, type LoginTrust } from '../common/login-trust/login-trust.store.js';
 import { createStaffAttempts, type StaffAttempts } from './session/attempts.store.js';
 import { createStaffIpLimit, type StaffIpLimit } from './session/ip-limit.store.js';
 import { createPendingStore, type PendingStore } from './session/pending.store.js';
@@ -54,6 +56,7 @@ export interface StaffRuntime {
   pending: PendingStore;
   loginLimit: LoginLimit; // the wrong passwords of step 1 and of the change of password
   loginMetrics: LoginMetrics;
+  loginTrust: LoginTrust; // the trusted devices of R1-70 (prefix staff:trust:)
   secondFactorTries: StaffAttempts;
   ipLimit: StaffIpLimit;
   totpSteps: TotpStepStore;
@@ -149,6 +152,16 @@ export async function openStaffRuntime(
       now,
     }),
     loginMetrics: createLoginMetrics(options.telemetry, 'staff'),
+    loginTrust: createLoginTrust({
+      redis,
+      hmacKey,
+      prefix: STAFF_LOGIN_TRUST_PREFIX,
+      lifeSeconds: config.loginTrustSeconds,
+      maxDevices: config.loginTrustMaxDevices,
+      maxFailures: config.loginMaxFailures,
+      windowSeconds: config.loginFailureWindowSeconds,
+      now,
+    }),
     secondFactorTries: tries('staff:try:2f:'),
     ipLimit: createStaffIpLimit({
       redis,

@@ -109,3 +109,4 @@ export type {
   StaffLoginLimitSettings,
   StaffLoginUnlock,
 } from './login-limit.js';
+export { STAFF_LOGIN_TRUST_PREFIX } from './login-trust.js';
