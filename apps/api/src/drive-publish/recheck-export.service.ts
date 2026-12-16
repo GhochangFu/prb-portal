@@ -6,7 +6,10 @@
 // P4); the version pattern (400); the value of `list` (400); then the store (404
 // version_not_found or recheck_not_found). The file comes from 1 read-only repeatable-read
 // transaction: the count and each keyset batch of 1000 entries see 1 snapshot, and the file is
-// never held in memory. The audit event drive_config.recheck_exported is written and committed on
+// never held in memory. At most RECHECK_EXPORT_MAX_RUNNING downloads run at the same time in 1
+// API process (lead decision C1): each holds 1 connection of the staff pool for its time; 1 more
+// gets 429 too_many_requests with Retry-After, after the input checks and with no audit event. The
+// audit event drive_config.recheck_exported is written and committed on
 // a second connection before the first byte; an error there gives 500 with no file byte. An error
 // after the first byte gives 1 log line and the response is destroyed. A log line never holds an
 // entry, a CSV line or a header value (lead decision L4).
@@ -20,7 +23,7 @@ import {
   type CentralTables,
   type RecheckExportList,
 } from '@prb/drive-config/publish';
-import { LOGGER } from '@prb/http';
+import { CodedHttpException, LOGGER } from '@prb/http';
 import type { Response } from 'express';
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
@@ -30,6 +33,11 @@ import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { versionNumber } from './drive-publish.dto.js';
 import { checkDriveCode, coded, type PublishCall } from './drive-publish.service.js';
 import { recheckCsvLine, recheckCsvStart, recheckExportFileName } from './recheck-csv.js';
+
+/** At most this number of export streams run in 1 API process at the same time (P9). */
+export const RECHECK_EXPORT_MAX_RUNNING = 2;
+/** The value of Retry-After of the 429 answer, in seconds. */
+export const RECHECK_EXPORT_RETRY_SECONDS = 5;
 
 // The tables of the store as a type that $extendTables of Kysely takes (an index signature).
 type Tables = { [K in keyof CentralTables]: CentralTables[K] };
@@ -49,6 +57,8 @@ function noWork(): Promise<void> {
 export class RecheckExportService {
   // The pool of the runtime with the types of the tables of the store.
   private readonly central: Kysely<CentralTables>;
+  // The number of the running export streams.
+  private running = 0;
 
   constructor(
     @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
@@ -75,7 +85,17 @@ export class RecheckExportService {
       version = versionNumber(versionText);
       if (!isList(query.list)) throw new BadRequestException();
       list = query.list;
-      await this.run(call, driveCode, version, list, res, progress);
+      if (this.running >= RECHECK_EXPORT_MAX_RUNNING) {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: RECHECK_EXPORT_RETRY_SECONDS,
+        });
+      }
+      this.running += 1;
+      try {
+        await this.run(call, driveCode, version, list, res, progress);
+      } finally {
+        this.running -= 1;
+      }
     } catch (error) {
       if (error instanceof HttpException) throw error;
       this.logger.error(
