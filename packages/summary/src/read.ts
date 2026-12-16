@@ -1,7 +1,7 @@
 // R1-24: the read functions of the dashboard (design 6.4, 11.2 item 3). They read the ready
 // drives and the statistics of the R1-04 job. Each value is a parameter of a fixed statement. They
-// change no data.
-import { sql, type Kysely, type Transaction } from 'kysely';
+// change no data. R1-26: the condition hasApplicationIn of a list filter of the admin group.
+import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import { DRIVE_CODE_PATTERN } from './job-data.js';
 
 export interface DashboardDrive {
@@ -129,4 +129,17 @@ export async function readDriveStatistics(
     byDistrict: lists[4] ?? [],
     byPost: lists[5] ?? [],
   };
+}
+
+// R1-26 (planner decision D3): a condition for a list filter of the admin group. true when the
+// account has a summary row of the drive that is not marked deleted (an application in any state).
+// accountId is a SQL expression of the type uuid of the statement of the caller. The drive code is
+// a parameter. No decision uses this condition (design 6.4 rule 1).
+export function hasApplicationIn(
+  accountId: RawBuilder<unknown>,
+  driveCode: string,
+): RawBuilder<boolean> {
+  return sql<boolean>`exists (select 1 from public.candidate_summary cs
+    where cs.candidate_id = (${accountId})::text and cs.drive_code = ${driveCode}
+      and not cs.deleted)`;
 }
