@@ -358,6 +358,38 @@ test.describe('the Advertisements list in layout A', () => {
       else expect([1, 2], label).toContain(columns);
     }
   });
+
+  // Lead request of 2026-12-17 (nit of PR #99): the card showed an empty band of 38 px more than
+  // the card padding between the last rule row and the band "Last date", and 14 px between that
+  // band and the foot. The 3rd card at 1280 px is alone in its
+  // row, and each card at 390 px is alone in its row: no equal-height stretch adds space there.
+  test('TC-R1-62-47 no empty band between the last rule row and the last date', async ({
+    page,
+    drives,
+  }) => {
+    await drives.cand(page, P1);
+    for (const [viewport, indexes] of [
+      [V1280, [2]],
+      [V390, [0, 1, 2]],
+    ] as const) {
+      await page.setViewportSize(viewport);
+      await open(page, '/drives');
+      await expect(cards(page)).toHaveCount(3);
+      for (const index of indexes) {
+        const label = `${String(viewport.width)} px card ${String(index + 1)}`;
+        const card = cards(page).nth(index);
+        const body = card.locator('.rb-card-body');
+        const last = body.locator(':scope > :last-child');
+        await expect(last, label).toHaveClass(/\brb-checks\b/);
+        const pad = Number.parseFloat(await styleOf(body, 'padding-bottom'));
+        const gap = (await boxOf(card.locator('.rb-deadline'))).top - (await boxOf(last)).bottom;
+        near(gap, pad, `${label} gap`, 0.5);
+        const deadline = await boxOf(card.locator('.rb-deadline'));
+        const foot = await boxOf(card.locator('.rb-card-foot'));
+        near(foot.top - deadline.bottom, 0, `${label} last date to foot`, 0.5);
+      }
+    }
+  });
 });
 
 /** The text as a part of a regular expression. */
