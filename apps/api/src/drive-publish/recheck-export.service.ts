@@ -18,14 +18,13 @@ import { errorFields, withAudit } from '@prb/audit';
 import {
   RECHECK_EXPORT_BATCH,
   findRecheckExport,
-  listDriveStates,
   readRecheckExportItems,
   type CentralTables,
   type RecheckExportList,
 } from '@prb/drive-config/publish';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import type { Response } from 'express';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import { closedCheck, writable } from '../common/response-stream.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
@@ -80,8 +79,13 @@ export class RecheckExportService {
     let version: number | null = null;
     let list: RecheckExportList | null = null;
     try {
-      const drives = await listDriveStates(this.central);
-      if (!drives.some((drive) => drive.driveCode === driveCode)) throw coded('drive_not_found');
+      // A fixed query with no input: the drive is checked before the version (P4).
+      const drives = await sql<{
+        drive_code: string;
+      }>`select drive_code from drive_database`.execute(this.central);
+      if (!drives.rows.some((drive) => drive.drive_code === driveCode)) {
+        throw coded('drive_not_found');
+      }
       version = versionNumber(versionText);
       if (!isList(query.list)) throw new BadRequestException();
       list = query.list;

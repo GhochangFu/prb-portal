@@ -49,8 +49,6 @@ export interface FormError {
    */
   form: 'approve' | 'refuse' | 'withdraw';
   error: ReasonNotice;
-  /** The text of the error when it is not the text of the refusal form. */
-  message?: string;
 }
 
 /**
@@ -62,11 +60,7 @@ export interface FormError {
 export function formErrorOf(notice: DriveNotice | undefined): FormError | undefined {
   if (notice === 'approval_reason_too_long') return { form: 'approve', error: 'reason_too_long' };
   if (notice === 'withdrawal_reason_required') {
-    return {
-      form: 'withdraw',
-      error: 'reason_required',
-      message: DRIVE_TEXT.withdrawalReasonRequired,
-    };
+    return { form: 'withdraw', error: 'reason_required' };
   }
   return notice !== undefined && isReasonNotice(notice)
     ? { form: 'refuse', error: notice }

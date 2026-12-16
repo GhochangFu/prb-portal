@@ -246,7 +246,6 @@ describe('drive configuration texts and formats', () => {
     expect(formErrorOf('withdrawal_reason_required')).toEqual({
       form: 'withdraw',
       error: 'reason_required',
-      message: 'Enter the reason for the withdrawal',
     });
     // The 2 reason notices of R1-29 stay with the refusal form.
     expect(formErrorOf('reason_required')).toEqual({ form: 'refuse', error: 'reason_required' });
