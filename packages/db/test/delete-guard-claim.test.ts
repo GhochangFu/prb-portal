@@ -84,7 +84,8 @@ describe('R1-42 a delete in a migration file', () => {
       migrationsDir: await testFolder('drive', {
         // R1-16 (review fix 6) and R1-68: application_draft and application_hold have a foreign key
         // to application.
-        '9254_test_truncate_no_context': 'truncate application, application_draft, application_hold',
+        '9254_test_truncate_no_context':
+          'truncate application, application_draft, application_hold',
       }),
     });
     expect(first).toMatchObject({
