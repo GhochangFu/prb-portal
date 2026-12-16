@@ -31,6 +31,7 @@ import {
   refuseVersion,
   runTestCandidates,
   storeRecheck,
+  withdrawVersion,
 } from '../src/publish-entry.js';
 import type { ApplicationSource, RecheckMarker } from '../src/publish-entry.js';
 import { PublishNeedsReadCommitted } from '../src/publish/store.js';
@@ -222,6 +223,11 @@ interface PublishRow {
   decided_by: string | null;
   refusal_reason: string | null;
   published_by: string | null;
+  content_hash: string;
+  decided_at: Date | null;
+  withdrawn_by: string | null;
+  withdrawn_at: Date | null;
+  withdrawal_reason: string | null;
 }
 
 async function publishRow(code: string, version: number): Promise<PublishRow | undefined> {
@@ -1097,5 +1103,167 @@ describe('the read functions of the publish', () => {
       ok: false,
       code: 'version_not_found',
     });
+  });
+});
+
+describe('withdraw of an approved version (R1-56)', () => {
+  const R1 = 'The advertisement is cancelled by order 7/2026';
+  const withdraw = (code: string, version: number, actorId = staff.approver, reason = R1) =>
+    step((trx) => withdrawVersion(trx, { driveCode: code, version, actorId, reason, now: NOW }));
+
+  /** G2 of the test-case file: version 1 published, version 2 approved. */
+  async function g2(): Promise<void> {
+    await publishAll(CODE, 1);
+    expect(await prepare(CODE, 2)).toMatchObject({ ok: true });
+    expect(await approve(CODE, 2)).toMatchObject({ ok: true });
+  }
+
+  it('TC-R1-56-01 (store) withdraw moves approved to withdrawn and sets the 3 columns', async () => {
+    await g2();
+    const before = await publishRow(CODE, 2);
+    const events = await stepEvents();
+    expect(await withdraw(CODE, 2)).toStrictEqual({ ok: true, state: 'withdrawn' });
+    expect(await publishRow(CODE, 2)).toMatchObject({
+      state: 'withdrawn',
+      withdrawn_by: staff.approver,
+      withdrawn_at: NOW,
+      withdrawal_reason: R1,
+      prepared_by: before?.prepared_by,
+      decided_by: before?.decided_by,
+      content_hash: before?.content_hash,
+      published_by: null,
+    });
+    const list = await listVersions(app, CODE);
+    if (!list.ok) {
+      throw new Error('no list');
+    }
+    for (const entry of list.versions) {
+      if (entry.version === 2) {
+        expect(entry).toMatchObject({
+          state: 'withdrawn',
+          withdrawnBy: staff.approver,
+          withdrawnAt: NOW,
+          withdrawalReason: R1,
+        });
+      } else {
+        expect(entry, String(entry.version)).toMatchObject({
+          withdrawnBy: null,
+          withdrawnAt: null,
+          withdrawalReason: null,
+        });
+      }
+    }
+    const drive = (await listDriveStates(app)).find((entry) => entry.driveCode === CODE);
+    expect(drive?.inProgress).toBeNull();
+    expect(await versionOf(CODE)).toBe(1);
+    expect(await stepEvents()).toBe(events + 1);
+    expect(fake.calls).toEqual([]);
+
+    // The preparer can also withdraw.
+    await clearPublish();
+    await g2();
+    expect(await withdraw(CODE, 2, staff.preparer)).toMatchObject({ ok: true });
+  });
+
+  it('TC-R1-56-04 (store) a withdrawn version is prepared again and the 3 columns are cleared', async () => {
+    await g2();
+    expect(await withdraw(CODE, 2)).toMatchObject({ ok: true });
+    expect(await approve(CODE, 2)).toStrictEqual({
+      ok: false,
+      code: 'invalid_state',
+      state: 'withdrawn',
+    });
+    expect(await publish(CODE, 2)).toStrictEqual({
+      ok: false,
+      code: 'invalid_state',
+      state: 'withdrawn',
+    });
+    expect(await prepare(CODE, 2)).toMatchObject({
+      ok: true,
+      state: 'prepared',
+      from: 'withdrawn',
+    });
+    expect(await publishRow(CODE, 2)).toMatchObject({
+      state: 'prepared',
+      decided_by: null,
+      decided_at: null,
+      withdrawn_by: null,
+      withdrawn_at: null,
+      withdrawal_reason: null,
+    });
+    expect(await approve(CODE, 2, staff.preparer)).toStrictEqual({
+      ok: false,
+      code: 'approver_is_preparer',
+    });
+    expect(await approve(CODE, 2)).toMatchObject({ ok: true });
+
+    // A second run: after the withdraw of version 2, version 3 can be prepared.
+    await clearPublish();
+    await g2();
+    expect(await withdraw(CODE, 2)).toMatchObject({ ok: true });
+    expect(await prepare(CODE, 3)).toMatchObject({ ok: true, state: 'prepared' });
+  });
+
+  it('TC-R1-56-06 (store) each state that is not approved refuses the withdraw', async () => {
+    await publishAll(CODE, 1);
+    const unchanged = async (outcome: Promise<unknown>, expected: unknown): Promise<void> => {
+      const rows = await snapshot();
+      const events = await stepEvents();
+      expect(await outcome).toStrictEqual(expected);
+      expect(await snapshot()).toStrictEqual(rows);
+      expect(await stepEvents()).toBe(events);
+    };
+    const invalid = (state: string) => ({ ok: false, code: 'invalid_state', state });
+
+    await unchanged(withdraw(CODE, 2), invalid('recorded'));
+    expect(await prepare(CODE, 2)).toMatchObject({ ok: true });
+    await unchanged(withdraw(CODE, 2), invalid('prepared'));
+    expect(
+      await step((trx) =>
+        refuseVersion(trx, {
+          driveCode: CODE,
+          version: 2,
+          actorId: staff.approver,
+          reason: REFUSAL,
+          now: NOW,
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    await unchanged(withdraw(CODE, 2), invalid('refused'));
+    await unchanged(withdraw(CODE, 1), invalid('published'));
+    expect(await prepare(CODE, 2)).toMatchObject({ ok: true });
+    expect(await approve(CODE, 2)).toMatchObject({ ok: true });
+    expect(await withdraw(CODE, 2)).toMatchObject({ ok: true });
+    await unchanged(withdraw(CODE, 2), invalid('withdrawn'));
+    await unchanged(withdraw(CODE, 99), { ok: false, code: 'version_not_found' });
+    await unchanged(withdraw('zz99', 1), { ok: false, code: 'drive_not_found' });
+
+    // A bad reason is an error of the caller (the API checks the reason first): it throws.
+    await clearPublish();
+    await g2();
+    for (const reason of ['', 'ক'.repeat(1001)]) {
+      const rows = await snapshot();
+      const events = await stepEvents();
+      await expect(withdraw(CODE, 2, staff.approver, reason)).rejects.toThrow(RangeError);
+      expect(await snapshot()).toStrictEqual(rows);
+      expect(await stepEvents()).toBe(events);
+    }
+    expect(await withdraw(CODE, 2, staff.approver, 'ক'.repeat(1000))).toMatchObject({ ok: true });
+  });
+
+  it('TC-R1-56-07 (store) a drive that is not ready does not stop the withdraw', async () => {
+    const hash = await hashOf('t_failed', 1);
+    await superuser(async (client) => {
+      await client.query('begin');
+      await client.query(
+        "select set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'test', true)",
+      );
+      await client.query(
+        "insert into drive_config_publish (drive_code, version, state, content_hash, prepared_by, prepared_at, decided_by, decided_at) values ('t_failed', 1, 'approved', $1, $2, now(), $3, now())",
+        [hash, staff.preparer, staff.approver],
+      );
+      await client.query('commit');
+    });
+    expect(await withdraw('t_failed', 1)).toStrictEqual({ ok: true, state: 'withdrawn' });
   });
 });
