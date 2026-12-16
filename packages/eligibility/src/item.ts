@@ -1,5 +1,6 @@
 import type { DriveFacts } from '@prb/drives';
 import type { LocalText, RuleConfig } from '@prb/rules';
+import { categoryLabelOf } from './mapping.js';
 import { precheckDrive } from './precheck.js';
 import type { PrecheckRule } from './precheck.js';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from './texts.js';
@@ -92,6 +93,7 @@ export function buildDriveItem(
       eligibility: { overall: 'profile_incomplete', missingSections, rules: [] },
       fee: null,
       canStart: false,
+      categoryLabel: null,
     };
   }
   const result = precheckDrive(rules, {
@@ -109,5 +111,6 @@ export function buildDriveItem(
     },
     fee: result.onlinePaise === null ? null : { onlinePaise: result.onlinePaise },
     canStart: canStartOf(window, result.overall),
+    categoryLabel: categoryLabelOf(rules, category),
   };
 }

@@ -27,6 +27,12 @@ export interface DriveListItem {
   eligibility: { overall: Overall; missingSections: ProfileSection[]; rules: DriveRuleItem[] };
   fee: { onlinePaise: number } | null;
   canStart: boolean;
+  /**
+   * The label of the option of the drive field `category` for the profile category of the account
+   * (R1-67). null: the profile is not complete, the drive has no pick-list `category`, no option
+   * matches, or 2 or more option codes apply (OBC on a past drive with A and B and no O).
+   */
+  categoryLabel: LocalText | null;
 }
 
 export interface DriveListResponse {

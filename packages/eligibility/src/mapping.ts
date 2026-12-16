@@ -1,6 +1,6 @@
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import type { Category, Gender } from '@prb/profile/rules';
-import type { FieldConfig, RuleConfig } from '@prb/rules';
+import type { FieldConfig, LocalText, RuleConfig } from '@prb/rules';
 
 /** The 4 profile values that the rules of a drive can read. No other profile value comes in. */
 export interface ProfileFacts {
@@ -92,6 +92,23 @@ function categoryCodes(rules: RuleConfig, category: string): string[] {
     }
   }
   return [];
+}
+
+/**
+ * The label of the single category option of the drive for the profile category. null when no
+ * code or 2 or more codes apply. A category that is not in CATEGORY_CODES gives null. Never throws.
+ */
+export function categoryLabelOf(rules: RuleConfig, category: string): LocalText | null {
+  const codes = categoryCodes(rules, category);
+  if (codes.length !== 1) {
+    return null;
+  }
+  const field = fieldOf(rules, PROFILE_FIELDS.category);
+  if (field?.type !== 'pick_list') {
+    return null;
+  }
+  const option = field.options.find((entry) => entry.code === codes[0]);
+  return option === undefined ? null : { en: option.label.en, bn: option.label.bn };
 }
 
 /**
