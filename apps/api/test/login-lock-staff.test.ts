@@ -71,20 +71,21 @@ describe('staff step 1 with the login limit', () => {
       (row) => row.object_id === sa1.account.id,
     );
     expect(failed).toHaveLength(6);
+    // 3 log lines; the delay of 120 s at T0+64 has no audit row: the row of T0+4 is the row of
+    // the window of SA1 (TC-R1-46-73).
+    expect(eventsOf(m, 'staff_login_locked').map((line) => line.seconds)).toEqual([60, 120, 60]);
     const locked = await w.auditEvents('staff.login_locked');
-    expect(locked).toHaveLength(3);
+    expect(locked).toHaveLength(2);
     expectActor(locked[0] ?? {}, sa1.account, IPA, answers[4] as never);
     expect(locked[0]).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
     expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
-    expectActor(locked[1] ?? {}, sa1.account, IPA, answers[5] as never);
-    expect(locked[1]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 120 });
-    expect(locked[2]).toMatchObject({
+    expect(locked[1]).toMatchObject({
       actor_role: 'anonymous',
       actor_id: null,
       object_id: null,
       request_id: nobodyLast?.headers['x-request-id'],
     });
-    expect(locked[2]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
+    expect(locked[1]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
   });
 
   it('TC-R1-46-41 the 20th wrong step 1 locks the account for 60 s', async () => {
@@ -304,5 +305,25 @@ describe('staff step 1 with the login limit', () => {
     // No delay is there: the next right password goes on.
     const { res } = await w.step1(m, sa1, { ip: IPA });
     expect(res.status).toBe(200);
+  });
+
+  it('TC-R1-46-73 (staff) an unknown e-mail writes at most 1 staff.login_locked row in the window', async () => {
+    const w = world();
+    const m = await w.m();
+    for (let n = 0; n < 5; n += 1) {
+      expectError(await step1Of(m, NOBODY, Q2, IPA), 401, 'unauthorized');
+    }
+    w.at(64);
+    expectError(await step1Of(m, NOBODY, Q2, IPA), 401, 'unauthorized');
+    expect(eventsOf(m, 'staff_login_locked').map((line) => line.seconds)).toEqual([60, 120]);
+    const rows = await w.auditEvents('staff.login_locked');
+    expect(rows.map((row) => row.new_value)).toStrictEqual([{ scope: 'account_ip', seconds: 60 }]);
+    w.at(904);
+    expectError(await step1Of(m, NOBODY, Q2, IPA), 401, 'unauthorized');
+    expect(await w.auditEvents('staff.login_locked')).toHaveLength(2);
+    const marks = await w.keys('staff:lim:m:*');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toMatch(/^staff:lim:m:[0-9a-f]{64}$/);
+    expect(await w.dump()).not.toContain('nobody');
   });
 });

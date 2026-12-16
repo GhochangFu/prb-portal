@@ -5,8 +5,10 @@ import { startOwnRedis, dumpRedis, testPassword, type OwnRedis } from '@prb/test
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  auditLockOnce,
   createLoginLimit,
   loginLimitKeys,
+  loginLimitMarkKey,
   type LimitTake,
   type LoginLimit,
 } from '../src/common/login-limit/login-limit.store.js';
@@ -339,6 +341,61 @@ describe('login limit store: succeed, state, unlock, claim', () => {
     expect(await limit.delayedSeconds(S2)).toBe(60);
     expect(await limit.unlockAll(S2)).toBe(true);
     expect(await limit.delayedSeconds(S2)).toBe(0);
+  });
+
+  it('TC-R1-46-73 (store) 1 audit mark for each subject, scope and window', async () => {
+    const limit = store();
+    const first = await limit.markLock(S, 'account_ip');
+    expect(first).toBeDefined();
+    expect(await limit.markLock(S, 'account_ip')).toBeUndefined();
+    expect(await limit.markLock(S, 'account')).toBeDefined();
+    expect(await limit.markLock(S2, 'account_ip')).toBeDefined();
+    at(899.999);
+    expect(await limit.markLock(S, 'account_ip')).toBeUndefined();
+    at(900);
+    const second = await limit.markLock(S, 'account_ip');
+    expect(second).toBeDefined();
+    // The release of an old mark does not delete the new mark.
+    await first?.release();
+    expect(await limit.markLock(S, 'account_ip')).toBeUndefined();
+    await second?.release();
+    expect(await limit.markLock(S, 'account_ip')).toBeDefined();
+    // The unlock deletes the 2 marks of the subject.
+    at(901);
+    expect(await limit.markLock(S, 'account')).toBeDefined();
+    await limit.unlockAll(S);
+    expect(await limit.markLock(S, 'account_ip')).toBeDefined();
+    expect(await limit.markLock(S, 'account')).toBeDefined();
+    // The key names are keyed hashes with a TTL of the window and 60 s at most.
+    const names = await redis.keys('login:lim:m:*');
+    expect(names.sort()).toEqual(
+      [
+        loginLimitMarkKey({ hmacKey, prefix: PREFIX }, S, 'account_ip'),
+        loginLimitMarkKey({ hmacKey, prefix: PREFIX }, S, 'account'),
+        loginLimitMarkKey({ hmacKey, prefix: PREFIX }, S2, 'account_ip'),
+      ].sort(),
+    );
+    for (const name of names) {
+      expect(name).toMatch(/^login:lim:m:[0-9a-f]{64}$/);
+      const ttl = await redis.ttl(name);
+      expect(ttl).toBeGreaterThan(0);
+      expect(ttl).toBeLessThanOrEqual(960);
+    }
+    expect(await dumpRedis(redis)).not.toContain('s1');
+
+    // auditLockOnce: the write runs for the first lock only; a failed write frees the mark.
+    let writes = 0;
+    const write = (): Promise<void> => {
+      writes += 1;
+      return Promise.resolve();
+    };
+    expect(await auditLockOnce(limit, S3, 'account', write)).toBe(true);
+    expect(await auditLockOnce(limit, S3, 'account', write)).toBe(false);
+    expect(writes).toBe(1);
+    const failing = (): Promise<void> => Promise.reject(new Error('audit_failed'));
+    await expect(auditLockOnce(limit, S3, 'account_ip', failing)).rejects.toThrow('audit_failed');
+    expect(await auditLockOnce(limit, S3, 'account_ip', write)).toBe(true);
+    expect(writes).toBe(2);
   });
 
   it('TC-R1-46-08 the unlock clears each pair counter of the subject with the epoch, and scans no key', async () => {

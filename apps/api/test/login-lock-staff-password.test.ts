@@ -156,4 +156,25 @@ describe('the staff change of password with the login limit', () => {
     expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
     expect(eventsOf(m, 'staff_login_locked')).toHaveLength(1);
   });
+
+  it('TC-R1-46-73 (staff change of password) a 2nd lock of the change in the window writes its log line and no audit row', async () => {
+    const w = world();
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, pu1, { ip: IPA });
+    const change = (currentPassword: string) =>
+      m.send('put', PASSWORD_ROUTE, {
+        cookie,
+        ip: IPA,
+        body: { currentPassword, newPassword: Q9 },
+      });
+    for (let n = 0; n < 5; n += 1) {
+      expectError(await change(`${Q4}x`), 422, 'current_password_wrong');
+    }
+    w.at(60);
+    expectError(await change(`${Q4}x`), 422, 'current_password_wrong');
+    expect(eventsOf(m, 'staff_login_locked').map((line) => line.seconds)).toEqual([60, 120]);
+    const rows = await w.auditEvents('staff.login_locked');
+    expect(rows.map((row) => row.new_value)).toStrictEqual([{ scope: 'account_ip', seconds: 60 }]);
+  });
 });

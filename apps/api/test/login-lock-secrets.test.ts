@@ -33,7 +33,8 @@ const ATTRIBUTE_VALUES = [
   'account',
   'account_ip',
 ];
-const KEY_PATTERN = /^(login|staff):lim:[apu]:[0-9a-f]{64}$/;
+// m: the audit mark of a subject and a scope (TC-R1-46-73).
+const KEY_PATTERN = /^(login|staff):lim:[apum]:[0-9a-f]{64}$/;
 
 // The audit values of the rows. audit_event: old_value and new_value, checked for each forbidden
 // value. audit_change: old_row and new_row are the full rows of the table (design §14: the seed and
@@ -223,7 +224,10 @@ describe('no secret in the outputs of the login limit', () => {
       expectPlainRedis(await w.dump(), await w.keys('staff:lim:*'), [...full, ...masked]);
       // No account ID in a key or a value of the limit.
       for (const key of await w.keys('staff:lim:*')) {
-        const value = JSON.stringify(await w.redis.hgetall(key));
+        // An audit mark (staff:lim:m:) is a text with the end of its window (TC-R1-46-73).
+        const value = key.startsWith('staff:lim:m:')
+          ? String(await w.redis.get(key))
+          : JSON.stringify(await w.redis.hgetall(key));
         for (const id of [sa1.account.id, pu1.account.id]) {
           expect(key).not.toContain(id);
           expect(value).not.toContain(id);

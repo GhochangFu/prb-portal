@@ -57,7 +57,7 @@ describe('the login limit of the candidates', () => {
     expect(await w.auditEvents(LOCKED)).toHaveLength(1);
   });
 
-  it('TC-R1-46-21 the delay grows 60, 120, 240, 480, 900, and each new delay writes 1 audit row', async () => {
+  it('TC-R1-46-21 the delay grows 60, 120, 240, 480, 900; each new delay writes 1 log line, and 1 audit row in each window', async () => {
     const { w, a1, c } = await setUp();
     const counts = await w.auditCounts();
     const wrongAt = async (seconds: number) => {
@@ -76,11 +76,15 @@ describe('the login limit of the candidates', () => {
     const keys = candidateKeys(w, `account:${a1.id}`, IPA);
     expect(await w.redis.hget(keys.pair, 'delayedUntil')).toBeNull();
 
+    expect(eventsOf(c, 'login_locked').map((line) => line.seconds)).toEqual([
+      60, 120, 240, 480, 900, 900,
+    ]);
+    // The rows of T0+4, T0+904 and T0+1804: the mark of a window lasts 900 s (TC-R1-46-73).
     const rows = await w.auditEvents(LOCKED);
     expect(rows.map((row) => row.new_value)).toEqual(
-      [60, 120, 240, 480, 900, 900].map((seconds) => ({ scope: 'account_ip', seconds })),
+      [60, 900, 900].map((seconds) => ({ scope: 'account_ip', seconds })),
     );
-    expect(await w.auditCounts()).toEqual({ event: counts.event + 6, change: counts.change });
+    expect(await w.auditCounts()).toEqual({ event: counts.event + 3, change: counts.change });
   });
 
   it('TC-R1-46-22 the 20th try from all IP addresses locks the account for 60 s', async () => {
@@ -116,11 +120,10 @@ describe('the login limit of the candidates', () => {
     }
     w.at(60);
     expectError(await wrongLogin(c, '9876500001', ipn(21)), 401, 'unauthorized');
+    // 2 log lines, and 1 audit row in the window (TC-R1-46-73).
+    expect(eventsOf(c, 'login_locked').filter((line) => line.scope === 'account')).toHaveLength(2);
     const rows = await w.auditEvents(LOCKED);
-    expect(rows.map((row) => row.new_value)).toEqual([
-      { scope: 'account', seconds: 60 },
-      { scope: 'account', seconds: 60 },
-    ]);
+    expect(rows.map((row) => row.new_value)).toEqual([{ scope: 'account', seconds: 60 }]);
     w.at(61);
     expectRefused(await loginFrom(c, '9876500001', P1, IPA), 59);
     for (const key of await w.keys('login:lim:p:*')) {
@@ -254,27 +257,33 @@ describe('the login limit of the candidates', () => {
     const ofA2 = async () => (await w.auditEvents(LOCKED)).filter((row) => row.object_id === a2.id);
     expect((await ofA2()).map((row) => row.new_value)).toEqual([{ scope: 'account', seconds: 60 }]);
     w.at(60);
-    expectError(await loginFrom(c, '9876500002', P3, ipn(5)), 401, 'unauthorized');
+    const both = await loginFrom(c, '9876500002', P3, ipn(5));
+    expectError(both, 401, 'unauthorized');
+    // The new account lock has its log line; its audit row was written at T0 (TC-R1-46-73).
     const a2Rows = await ofA2();
     expect(a2Rows.map((row) => row.new_value)).toEqual([
       { scope: 'account', seconds: 60 },
       { scope: 'account_ip', seconds: 60 },
-      { scope: 'account', seconds: 60 },
     ]);
-    expect(a2Rows[1]?.request_id).toBe(a2Rows[2]?.request_id);
+    expect(a2Rows[1]?.request_id).toBe(both.headers['x-request-id']);
+    const bothLines = eventsOf(c, 'login_locked').filter(
+      (line) => line.requestId === both.headers['x-request-id'],
+    );
+    expect(bothLines.map((line) => line.scope)).toEqual(['account_ip', 'account']);
 
-    // (d) A failed audit write of a new delay gives 500, and the delay stays.
+    // (d) A failed audit write of a new delay gives 500, and the delay stays. A1 has the audit
+    // row of its window (a), so the test uses a login text with no row yet.
     await withBlockedAudit(w, LOCKED, async () => {
       for (let i = 0; i < 4; i += 1) {
-        expectError(await wrongLogin(c, '9876500001', IPB), 401, 'unauthorized');
+        expectError(await wrongLogin(c, '9876500004', IPB), 401, 'unauthorized');
       }
-      expectError(await wrongLogin(c, '9876500001', IPB), 500, 'internal_error');
+      expectError(await wrongLogin(c, '9876500004', IPB), 500, 'internal_error');
     });
     const errors = eventsOf(c, 'login_error');
     expect(errors).toHaveLength(1);
     expect(errors[0]).toHaveProperty('errorName');
     for (const key of ['loginMasked', 'password', 'ip']) expect(errors[0]).not.toHaveProperty(key);
-    expectError(await wrongLogin(c, '9876500001', IPB), 429, 'too_many_requests');
+    expectError(await wrongLogin(c, '9876500004', IPB), 429, 'too_many_requests');
     expect(await w.auditChanges()).toHaveLength(changes);
   });
 
@@ -294,5 +303,47 @@ describe('the login limit of the candidates', () => {
     } finally {
       await w.ra.startServer();
     }
+  });
+
+  it('TC-R1-46-73 (candidate) at most 1 audit row for each subject, scope and window; each lock keeps its log line', async () => {
+    const { w, a1, c } = await setUp();
+    const rowsOf = async (scope: string) =>
+      (await w.auditEvents(LOCKED)).filter(
+        (row) => (row.new_value as { scope: string }).scope === scope,
+      );
+    // A login text with no account: the delay of 60 s, then of 120 s: 2 log lines, 1 row.
+    for (let i = 0; i < 5; i += 1) {
+      expectError(await wrongLogin(c, '9876500003', IPA), 401, 'unauthorized');
+    }
+    w.at(64);
+    expectError(await wrongLogin(c, '9876500003', IPA), 401, 'unauthorized');
+    expect(eventsOf(c, 'login_locked').map((line) => line.seconds)).toEqual([60, 120]);
+    expect(await rowsOf('account_ip')).toHaveLength(1);
+    expect((await rowsOf('account_ip'))[0]).toMatchObject({ object_id: null });
+    // The account lock of A1 at T0+64 and again at T0+124: 2 log lines, 1 row.
+    for (let n = 1; n <= 20; n += 1) {
+      expectError(await wrongLogin(c, '9876500001', ipn(n)), 401, 'unauthorized');
+    }
+    w.at(124);
+    expectError(await wrongLogin(c, '9876500001', ipn(21)), 401, 'unauthorized');
+    const accountLines = () =>
+      eventsOf(c, 'login_locked').filter((line) => line.scope === 'account');
+    expect(accountLines()).toHaveLength(2);
+    expect(await rowsOf('account')).toHaveLength(1);
+    expect((await rowsOf('account'))[0]).toMatchObject({ object_id: a1.id });
+    // The mark of the window ends 900 s after its row (T0+964): the next lock writes a row.
+    w.at(963);
+    expectError(await wrongLogin(c, '9876500001', ipn(22)), 401, 'unauthorized');
+    expect(accountLines()).toHaveLength(3);
+    expect(await rowsOf('account')).toHaveLength(1);
+    w.at(1023);
+    expectError(await wrongLogin(c, '9876500001', ipn(23)), 401, 'unauthorized');
+    expect(accountLines()).toHaveLength(4);
+    expect(await rowsOf('account')).toHaveLength(2);
+    // The marks are keyed hashes: no login text in Redis.
+    const marks = await w.keys('login:lim:m:*');
+    expect(marks).toHaveLength(2);
+    for (const name of marks) expect(name).toMatch(/^login:lim:m:[0-9a-f]{64}$/);
+    expect(await w.dump()).not.toContain('9876500003');
   });
 });

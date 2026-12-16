@@ -224,4 +224,22 @@ describe('the login limit of the candidates: change of password and password res
     expect((await loginFrom(c, '9876500001', P3, IPA)).status).toBe(200);
     expect(await w.auditEvents('account.login_unlock')).toEqual([]);
   });
+
+  it('TC-R1-46-73 (change of password) a 2nd lock of the change in the window writes its log line and no audit row', async () => {
+    const w = world();
+    w.configure(BOT_FREE);
+    await w.seedA1();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1, IPA);
+    for (let i = 0; i < 5; i += 1) {
+      const res = await change(c, k1, { currentPassword: P2, newPassword: P3 }, IPA);
+      expectError(res, 422, 'current_password_wrong');
+    }
+    w.at(60);
+    const sixth = await change(c, k1, { currentPassword: P2, newPassword: P3 }, IPA);
+    expectError(sixth, 422, 'current_password_wrong');
+    expect(eventsOf(c, 'login_locked').map((line) => line.seconds)).toEqual([60, 120]);
+    const rows = await w.auditEvents('account.login_locked');
+    expect(rows.map((row) => row.new_value)).toEqual([{ scope: 'account_ip', seconds: 60 }]);
+  });
 });

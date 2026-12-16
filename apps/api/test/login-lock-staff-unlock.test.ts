@@ -74,10 +74,14 @@ async function secondFactorLock(w: StaffWorld, m: ApiApp, seeded: Seeded): Promi
   }
 }
 
-// Each key staff:lim:* with its hash.
-async function limitState(w: StaffWorld): Promise<Record<string, Record<string, string>>> {
-  const state: Record<string, Record<string, string>> = {};
-  for (const key of await w.keys('staff:lim:*')) state[key] = await w.redis.hgetall(key);
+// Each key staff:lim:* with its hash, or its text for an audit mark (staff:lim:m:, TC-R1-46-73).
+async function limitState(w: StaffWorld): Promise<Record<string, unknown>> {
+  const state: Record<string, unknown> = {};
+  for (const key of await w.keys('staff:lim:*')) {
+    state[key] = key.startsWith('staff:lim:m:')
+      ? await w.redis.get(key)
+      : await w.redis.hgetall(key);
+  }
   return state;
 }
 
