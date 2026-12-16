@@ -189,3 +189,18 @@ Lead change of 2026-12-15 (L17): the draft row ends at the submit.
 
 TC-R1-23-43, -44 and -45 change (old -> new): "the draft row has `candidate_id` null" -> "the draft
 row has `deleted` true and `candidate_id` null".
+
+## Edits after the owner decisions of 2026-12-16 (lead fixes)
+
+- The label "Download the application" -> "View the application" (key `applications.action.view`,
+  which replaces the item's own key `applications.action.download`) in TC-R1-23-02, -23, -29, -31,
+  -34, -35 and -37, until R1-17 adds the PDF (owner answer Q4).
+- TC-R1-23-27 and R1-23 L16 (draft card): "the card shows Not submitted yet" -> "the card does not
+  show Not submitted yet; the badge Draft – not submitted stays" (lead fix 3). TC-R1-23-31 and -48
+  change the same way.
+- TC-R1-23-37: "P1 submits wbp_cons_2024; pending or not_required" -> "P1 submits the zero-fee
+  drive t_nofee_2024 of R1-69; `payment_state` is `not_required`; the card shows TN21000001,
+  Submitted – complete and View the application to its confirmation page". P1 pays a fee on
+  wbp_cons_2024 (category UR), so that submit writes `pending`.
+- R1-23 L1 (drive with no readable configuration): a second page view writes no second
+  `applications_drive_config_unreadable` line (lead fix 2).
