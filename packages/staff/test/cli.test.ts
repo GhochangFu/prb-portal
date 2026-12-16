@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   enableTotp,
   insertRecoveryCodes,
+  resetSuperAdminTotp,
   runStaffCli,
   setTotpSecret,
   updateStaffStatus,
@@ -635,8 +636,9 @@ describe('reset-super-admin-2fa', () => {
     expect(result.code).toBe(0);
     expect(result.err).toEqual([]);
     expect(await redis.exists(...records, loginTrustIndexKey(deps, sa.id))).toBe(0);
+    // The end runs before and after the TOTP transaction: the generation goes up 2 times.
     const generation = loginTrustGenerationKey(deps, sa.id);
-    expect(await redis.get(generation)).toBe('1');
+    expect(await redis.get(generation)).toBe('2');
     const ttl = await redis.ttl(generation);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(2_592_060);
@@ -665,5 +667,49 @@ describe('reset-super-admin-2fa', () => {
     expect(await counts()).toEqual(before);
     expect(await totpOf(again.id)).toEqual({ secret: true, enabled: true, unused: 2 });
     expect(await redis.exists(...kept, loginTrustIndexKey(deps, again.id))).toBe(3);
+  });
+
+  it('TC-R1-70-47 (d) [break-glass CLI] a revoke error before the reset gives exit 1 and no change', async () => {
+    const deps = { hmacKey: HMAC_KEY, prefix: 'staff:trust:' };
+    const sa = await enrolled('super_admin', 'sa1@prb.example.test');
+    const records = await trustRecords(sa.id);
+    const before = await counts();
+    // The first revoke of the command fails with a Redis error; a later one runs the real script.
+    let calls = 0;
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runStaffCli(
+      ['reset-super-admin-2fa', '--email', 'sa1@prb.example.test'],
+      {
+        MIGRATION_DATABASE_URL: world.pg.migratorUrl,
+        REDIS_URL: ownRedis.url,
+        STAFF_SESSION_HMAC_KEY: HMAC_KEY,
+      },
+      { out: (line) => out.push(line), err: (line) => err.push(line) },
+      {
+        now: () => new Date(T0.getTime() - 10_000),
+        resetTotp: (db, input) => {
+          const trust = input.trust;
+          if (trust === undefined) throw new Error('no trust revoke');
+          return resetSuperAdminTotp(db, {
+            ...input,
+            trust: {
+              revokeAll: async (id) => {
+                calls += 1;
+                if (calls === 1) throw new Error('redis down');
+                await trust.revokeAll(id);
+              },
+            },
+          });
+        },
+      },
+    );
+    expect(code).toBe(1);
+    expect(out).toEqual([]);
+    expect(err).toEqual(['unexpected error: redis down']);
+    expect(calls).toBe(1);
+    expect(await counts()).toEqual(before);
+    expect(await totpOf(sa.id)).toEqual({ secret: true, enabled: true, unused: 2 });
+    expect(await redis.exists(...records, loginTrustIndexKey(deps, sa.id))).toBe(3);
   });
 });

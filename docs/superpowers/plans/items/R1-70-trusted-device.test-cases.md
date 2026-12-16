@@ -279,6 +279,23 @@ brief.
     `R1-07-staff-accounts.test-cases.md` (TC-R1-07-41 and the step 2 cases): the answer that makes
     the session also sets `__Host-prb_staff_trust`. Each of the 2 files has a note; no case is
     renumbered.
+14. **The order of the revocation at a 2FA reset, and the errors after a staff password change**
+    (item gate). New parts:
+    - **TC-R1-70-45 (d)**: the first `revokeAll` of the 2FA reset by `SA1` fails (a Redis error).
+      The answer is `500`; the 2FA of `PU1` and the audit rows do not change. A retry gives `204`,
+      and during a lock of `PU1` `D1` and `D2` get `429` with `Retry-After: 59`.
+    - **TC-R1-70-45 (e)**: only the second `revokeAll` (after the commit) fails: `500`, the 2FA is
+      removed (1 `staff.totp_reset` row), and `D1` and `D2` already get `429` during the lock.
+    - **TC-R1-70-45 (f)**: at the staff password change the rotation and the `revokeAll` fail. `500`
+      with the cleared session cookie; the hash changed; 2 log lines `staff_password_change_error`:
+      first the rotation, then the revoke with `changeCommitted: true`.
+    - **TC-R1-70-47 (d)** `(api)` and `[break-glass CLI]`: the first `revokeAll` of the break-glass
+      command fails. The command fails (exit 1, `unexpected error: redis down`) with no change in
+      PostgreSQL and Redis; a retry passes, and then `D1` gets `429` during the lock.
+    - **TC-R1-70-47 (e)** `(api)`: only the second `revokeAll` fails. The command fails, the 2FA is
+      removed (1 `staff.totp_reset_cli` row), and `D1` already gets `429` during the lock.
+    - **TC-R1-70-47 `[break-glass CLI]`** (changed): the trust generation of `SA1` is `2`, not `1`:
+      the end runs before and after the TOTP transaction.
 
 ## Changed existing test cases
 

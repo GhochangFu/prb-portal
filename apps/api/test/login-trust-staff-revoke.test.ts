@@ -5,7 +5,7 @@
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { createStaffLoginUnlock, createStaffTrustRevoke, resetSuperAdminTotp } from '@prb/staff';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { STAFF_TRUST_COOKIE } from '../src/common/login-trust/trust-cookie.js';
 import { IPC } from './login-lock-staff-world.js';
 import {
@@ -29,6 +29,7 @@ import {
   STAFF_COOKIE,
   eventsOf,
   expectError,
+  expectNoSecret,
   setCookiesOf,
   staffRow,
   useStaffWorld,
@@ -78,6 +79,54 @@ async function rowsOf(w: StaffWorld, action: string): Promise<Row[]> {
   const rows = await w.auditEvents(action);
   expect(JSON.stringify(rows)).not.toContain('trust');
   return rows;
+}
+
+// Makes the call number `failing` (from 1) of revokeAll of the store fail with a Redis error; the
+// other calls run the real script. Gives the spy.
+function revokeFailsAt(
+  store: { revokeAll(accountId: string): Promise<void> },
+  failing: number,
+): ReturnType<typeof vi.spyOn> {
+  const real = store.revokeAll.bind(store);
+  let calls = 0;
+  return vi.spyOn(store, 'revokeAll').mockImplementation(async (accountId: string) => {
+    calls += 1;
+    if (calls === failing) throw new Error('redis down');
+    await real(accountId);
+  });
+}
+
+// The break-glass reset of SA1 with the keys of the API (the settings of the command).
+function breakGlass(
+  w: StaffWorld,
+  m: ApiApp,
+  db: Parameters<typeof resetSuperAdminTotp>[0],
+  email: string,
+  trust: ReturnType<typeof createStaffTrustRevoke>,
+): ReturnType<typeof resetSuperAdminTotp> {
+  const { config } = m.runtime();
+  return resetSuperAdminTotp(db, {
+    email,
+    now: w.now(),
+    login: createStaffLoginUnlock(
+      w.redis,
+      {
+        hmacKey: config.sessionHmacKey,
+        windowSeconds: config.loginFailureWindowSeconds,
+        lockSeconds: config.loginLockSeconds,
+        accountLockSeconds: config.loginAccountLockSeconds,
+      },
+      () => w.now(),
+    ),
+    trust,
+  });
+}
+
+function trustRevokeOf(w: StaffWorld): ReturnType<typeof createStaffTrustRevoke> {
+  return createStaffTrustRevoke(w.redis, {
+    hmacKey: w.env.STAFF_SESSION_HMAC_KEY ?? '',
+    trustSeconds: 2592000,
+  });
 }
 
 describe('the revocation of the staff trusted devices', () => {
@@ -175,6 +224,76 @@ describe('the revocation of the staff trusted devices', () => {
     expect(passed.body).toStrictEqual({ next: 'totp' });
   });
 
+  it('TC-R1-70-45 (d) a revoke error before the 2FA reset changes nothing, and a retry revokes', async () => {
+    const { w, m, pu1, d1, d2, d3 } = await given();
+    w.at(-10);
+    const spy = revokeFailsAt(m.runtime().loginTrust, 1);
+    const url = `${STAFF}/${pu1.account.id}/totp-reset`;
+    const body = { reason: 'Phone lost, ticket 4411' };
+    expectError(await staffSendOn(m, d3, 'post', url, { body, ip: IPC }), 500, 'internal_error');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await w.auditEvents('staff.totp_reset')).toEqual([]);
+    const row = await staffRow(w, pu1.account.id);
+    expect(row?.totp_secret_enc).not.toBeNull();
+    expect(row?.totp_enabled_at).not.toBeNull();
+    expect(eventsOf(m, 'staff_login_trust_revoked')).toEqual([]);
+
+    w.at(-5);
+    expect((await staffSendOn(m, d3, 'post', url, { body, ip: IPC })).status).toBe(204);
+    expect(await rowsOf(w, 'staff.totp_reset')).toHaveLength(1);
+    expect((await staffRow(w, pu1.account.id))?.totp_enabled_at).toBeNull();
+    await lockStaff(m, w, pu1.account.email);
+    w.at(1);
+    expectRefused(await step1On(m, d1, pu1.account.email, Q4, IPA), 59);
+    expectRefused(await step1On(m, d2, pu1.account.email, Q4, IPB), 59);
+  });
+
+  it('TC-R1-70-45 (e) a revoke error after the 2FA reset gives 500, and the old trusts are already revoked', async () => {
+    const { w, m, pu1, d1, d2, d3 } = await given();
+    w.at(-10);
+    const spy = revokeFailsAt(m.runtime().loginTrust, 2);
+    expectError(
+      await staffSendOn(m, d3, 'post', `${STAFF}/${pu1.account.id}/totp-reset`, {
+        body: { reason: 'Phone lost, ticket 4411' },
+        ip: IPC,
+      }),
+      500,
+      'internal_error',
+    );
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(await rowsOf(w, 'staff.totp_reset')).toHaveLength(1);
+    expect((await staffRow(w, pu1.account.id))?.totp_enabled_at).toBeNull();
+    await lockStaff(m, w, pu1.account.email);
+    w.at(1);
+    expectRefused(await step1On(m, d1, pu1.account.email, Q4, IPA), 59);
+    expectRefused(await step1On(m, d2, pu1.account.email, Q4, IPB), 59);
+  });
+
+  it('TC-R1-70-45 (f) a failed rotation and a failed revoke of the staff password change: both log lines, 500 and a cleared cookie', async () => {
+    const { w, m, pu1, d1 } = await given();
+    const hash = (await staffRow(w, pu1.account.id))?.password_hash;
+    w.at(-10);
+    const { sessions, loginTrust } = m.runtime();
+    vi.spyOn(sessions, 'rotate').mockRejectedValueOnce(new Error('rotation down'));
+    vi.spyOn(loginTrust, 'revokeAll').mockRejectedValueOnce(new Error('redis down'));
+    const res = await staffSendOn(m, d1, 'put', PASSWORD, {
+      body: { currentPassword: Q4, newPassword: Q9 },
+      ip: IPA,
+    });
+    expectError(res, 500, 'internal_error');
+    expect(setCookiesOf(res)).toEqual([
+      `${STAFF_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
+    ]);
+    expect((await staffRow(w, pu1.account.id))?.password_hash).not.toBe(hash);
+    const lines = eventsOf(m, 'staff_password_change_error');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ accountId: pu1.account.id, errorName: 'Error' });
+    expect(lines[0]).not.toHaveProperty('changeCommitted');
+    expect(lines[1]).toMatchObject({ accountId: pu1.account.id, changeCommitted: true });
+    expect(eventsOf(m, 'staff_login_trust_revoked')).toEqual([]);
+    expectNoSecret(m.logs.text, [Q4, Q9]);
+  });
+
   it('TC-R1-70-47 (api) the break-glass command ends the trusts of the super admin with the keys of the API', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');
@@ -227,6 +346,59 @@ describe('the revocation of the staff trusted devices', () => {
     const after = await step1On(m, d1, sa1.account.email, Q1, IPA);
     expect(after.status).toBe(200);
     expect(after.body).toStrictEqual({ next: 'enrol' });
+  });
+
+  it('TC-R1-70-47 (d) (api) a revoke error before the break-glass reset changes nothing, and a retry revokes', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const d1 = jar();
+    await staffSignIn(m, w, d1, sa1, IPA, -3600);
+    w.at(-10);
+    const before = await w.auditCounts();
+    const trust = trustRevokeOf(w);
+    const spy = revokeFailsAt(trust, 1);
+    const db = openDatabase<unknown>(parseConnectionUrl(w.pg.migratorUrl), 1);
+    try {
+      await expect(breakGlass(w, m, db, sa1.account.email, trust)).rejects.toThrow('redis down');
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(await w.auditCounts()).toEqual(before);
+      expect((await staffRow(w, sa1.account.id))?.totp_enabled_at).not.toBeNull();
+      expect(await breakGlass(w, m, db, sa1.account.email, trust)).toEqual({
+        id: sa1.account.id,
+        totpReset: true,
+        loginUnlock: false,
+        trustRevoked: true,
+      });
+    } finally {
+      await db.destroy();
+    }
+    await lockStaff(m, w, sa1.account.email);
+    w.at(1);
+    expectRefused(await step1On(m, d1, sa1.account.email, Q1, IPA), 59);
+  });
+
+  it('TC-R1-70-47 (e) (api) a revoke error after the break-glass reset fails the command, and the old trusts are already revoked', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const d1 = jar();
+    await staffSignIn(m, w, d1, sa1, IPA, -3600);
+    w.at(-10);
+    const trust = trustRevokeOf(w);
+    const spy = revokeFailsAt(trust, 2);
+    const db = openDatabase<unknown>(parseConnectionUrl(w.pg.migratorUrl), 1);
+    try {
+      await expect(breakGlass(w, m, db, sa1.account.email, trust)).rejects.toThrow('redis down');
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      await db.destroy();
+    }
+    expect(await w.auditEvents('staff.totp_reset_cli')).toHaveLength(1);
+    expect((await staffRow(w, sa1.account.id))?.totp_enabled_at).toBeNull();
+    await lockStaff(m, w, sa1.account.email);
+    w.at(1);
+    expectRefused(await step1On(m, d1, sa1.account.email, Q1, IPA), 59);
   });
 
   it('TC-R1-70-48 (a) the current-password check of the staff password change honours the trust', async () => {
