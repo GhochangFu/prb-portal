@@ -132,7 +132,7 @@ function fontOf(objects: Map<number, PdfObject>, id: number): FontInfo {
   return {
     name,
     embedded,
-    toUnicode: cmap === undefined ? new Map() : readCMap(cmap.toString('latin1')),
+    toUnicode: cmap === undefined ? new Map<string, string>() : readCMap(cmap.toString('latin1')),
   };
 }
 

@@ -215,7 +215,8 @@ describe('createChromiumRenderer', () => {
     expect(renderError.cause).toBeUndefined();
     for (const text of [String(renderError), renderError.stack ?? '']) {
       expect(text).not.toContain('ANANYA');
-      expect(text).not.toContain('documents/');
+      // The stack names the source folder packages/documents/: check the key of the message.
+      expect(text).not.toContain('documents/drive_a');
     }
     expect(world.contexts[0]?.closed).toBe(true);
     await renderer.close();

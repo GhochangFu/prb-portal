@@ -184,7 +184,11 @@ test('TC-R1-17-22 the renderer makes no network request and runs no script', asy
     expect(text).not.toContain('after');
     expect(requests).toBe(0);
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
   }
 });
 

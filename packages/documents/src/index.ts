@@ -26,3 +26,5 @@ export { loadDocumentsConfig } from './config.js';
 export type { DocumentsConfig } from './config.js';
 export { PdfRenderError } from './renderer.js';
 export type { PdfRenderer, PdfRenderErrorCode } from './renderer.js';
+export { createChromiumRenderer } from './chromium-renderer.js';
+export type { ChromiumRendererOptions } from './chromium-renderer.js';
