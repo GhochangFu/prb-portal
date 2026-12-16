@@ -16,15 +16,18 @@ import {
   RecheckPortInvalid,
   RecheckSourceUnavailable,
   approveRecheck,
+  RECHECK_EXPORT_BATCH,
   approveVersion,
   collectRecheck,
   compareVersions,
+  findRecheckExport,
   listDriveStates,
   listVersions,
   planPublish,
   prepareVersion,
   publishFirst,
   readRecheck,
+  readRecheckExportItems,
   readRecheckMarker,
   readVersionConfig,
   refuseRecheck,
@@ -1265,5 +1268,167 @@ describe('withdraw of an approved version (R1-56)', () => {
       await client.query('commit');
     });
     expect(await withdraw('t_failed', 1)).toStrictEqual({ ok: true, state: 'withdrawn' });
+  });
+});
+
+describe('reads of the re-check export (R1-55)', () => {
+  /** G3 of the test-case file: version 2 in `awaiting_recheck` with 1 re-check list. */
+  async function g3(): Promise<void> {
+    await publishAll(CODE, 1);
+    expect(await prepare(CODE, 2)).toMatchObject({ ok: true });
+    expect(await approve(CODE, 2)).toMatchObject({ ok: true });
+    expect(await publish(CODE, 2)).toMatchObject({ ok: true, state: 'awaiting_recheck' });
+  }
+
+  /** The newest list of version 2, or an error. */
+  async function found(list: 'not_eligible' | 'fee_changes') {
+    const result = await findRecheckExport(app, CODE, 2, list);
+    if (!result.ok) {
+      throw new Error(`no list: ${result.code}`);
+    }
+    return result;
+  }
+
+  const read = (recheckId: string, list: 'not_eligible' | 'fee_changes', afterId: string | null) =>
+    readRecheckExportItems(app, { recheckId, list, afterId, limit: RECHECK_EXPORT_BATCH });
+
+  it('TC-R1-55-03 (store) the count and the entries of each kind; a kind with 0 entries', async () => {
+    await g3();
+    const [list] = await recheckRows();
+    const fees = await found('fee_changes');
+    expect(fees).toStrictEqual({ ok: true, recheckId: list?.id, rows: 4 });
+    expect(await found('not_eligible')).toStrictEqual({ ok: true, recheckId: list?.id, rows: 0 });
+    expect(RECHECK_EXPORT_BATCH).toBe(1000);
+    const items = await read(fees.recheckId, 'fee_changes', null);
+    expect(items.map((item) => item.applicationId)).toStrictEqual([
+      'A-0001',
+      'A-0003',
+      'A-0004',
+      'A-0005',
+    ]);
+    for (const item of items) {
+      const esahaj = item.applicationId === 'A-0005';
+      expect(item, item.applicationId).toMatchObject({
+        channel: esahaj ? 'esahaj' : 'online',
+        ageResult: null,
+        failedRules: [],
+        oldFeePaise: esahaj ? '19300' : '17000',
+        oldFeeCode: null,
+        newFeePaise: esahaj ? '20300' : '18000',
+        newFeeCode: null,
+        differencePaise: '1000',
+      });
+      expect(['draft', 'submitted']).toContain(item.status);
+    }
+    expect(await read(fees.recheckId, 'not_eligible', null)).toStrictEqual([]);
+  });
+
+  it('TC-R1-55-04 (store) keyset batches with no offset', async () => {
+    fake.set(CODE, manyApplications());
+    await g3();
+    const fees = await found('fee_changes');
+    expect(fees.rows).toBe(2501);
+    const ids: string[] = [];
+    const sizes: number[] = [];
+    for (const afterId of [null, 'B-01000', 'B-02000']) {
+      const batch = await read(fees.recheckId, 'fee_changes', afterId);
+      sizes.push(batch.length);
+      ids.push(...batch.map((item) => item.applicationId));
+      if (afterId === 'B-01000') {
+        expect(batch[0]?.applicationId).toBe('B-01001');
+      }
+    }
+    expect(sizes).toStrictEqual([1000, 1000, 501]);
+    expect(ids).toStrictEqual(
+      Array.from({ length: 2501 }, (_, index) => `B-${String(index + 1).padStart(5, '0')}`),
+    );
+    for (const limit of [0, 1001, 1.5]) {
+      await expect(
+        readRecheckExportItems(app, {
+          recheckId: fees.recheckId,
+          list: 'fee_changes',
+          afterId: null,
+          limit,
+        }),
+      ).rejects.toThrow(RangeError);
+    }
+  });
+
+  it('TC-R1-55-05 (store) the order is collate "C"', async () => {
+    await g3();
+    // GS: the list of G3 stale and 1 new list with 5 items, as the superuser.
+    const newId = await superuser(async (client) => {
+      await client.query('begin');
+      await client.query(
+        "select set_config('prb.actor_role', 'system', true), set_config('prb.actor_id', 'staff-test', true), set_config('prb.reason', 'test', true)",
+      );
+      await client.query(
+        "update drive_config_recheck set state = 'stale' where drive_code = $1 and to_version = 2",
+        [CODE],
+      );
+      const inserted = await client.query<{ id: string }>(
+        "insert into drive_config_recheck (drive_code, from_version, to_version, state, made_at, checked, not_eligible, fee_changed, other_version, marker_count, marker_last_id) values ($1, 1, 2, 'awaiting_approval', now(), 5, 2, 3, 0, 5, 'a-3') returning id::text as id",
+        [CODE],
+      );
+      const id = inserted.rows[0]?.id ?? '';
+      await client.query(
+        `insert into drive_config_recheck_item (recheck_id, application_id, kind, status, channel, age_result, failed_rules, old_fee_paise, old_fee_code, new_fee_paise, new_fee_code, difference_paise) values
+          ($1::bigint, '-A1', 'not_eligible', 'submitted', null, '=HYPERLINK("http://evil.example","x")', '["@x", "+y"]', null, null, null, null, null),
+          ($1::bigint, 'A-2', 'not_eligible', 'submitted', null, 'over_age', '["age", "domicile_ur"]', null, null, null, null, null),
+          ($1::bigint, 'a-3', 'fee_change', 'submitted', 'online', null, null, 17000, null, 16000, null, -1000),
+          ($1::bigint, 'B-4', 'fee_change', 'draft', 'esahaj', null, null, 19300, null, null, '＝1', null),
+          ($1::bigint, 'A-5', 'fee_change', 'submitted', 'online', null, null, null, 'a,"b"', 2000, null, null)`,
+        [id],
+      );
+      await client.query('commit');
+      return id;
+    });
+    const fees = await found('fee_changes');
+    expect(fees).toStrictEqual({ ok: true, recheckId: newId, rows: 3 });
+    const feeItems = await read(newId, 'fee_changes', null);
+    expect(feeItems.map((item) => item.applicationId)).toStrictEqual(['A-5', 'B-4', 'a-3']);
+    expect(feeItems[0]).toMatchObject({
+      oldFeePaise: null,
+      oldFeeCode: 'a,"b"',
+      newFeePaise: '2000',
+    });
+    expect(feeItems[1]).toMatchObject({ newFeeCode: '＝1', differencePaise: null });
+    expect(feeItems[2]).toMatchObject({ differencePaise: '-1000' });
+    const notEligible = await found('not_eligible');
+    expect(notEligible.rows).toBe(2);
+    const items = await read(newId, 'not_eligible', null);
+    expect(items.map((item) => item.applicationId)).toStrictEqual(['-A1', 'A-2']);
+    expect(items[0]).toMatchObject({
+      ageResult: '=HYPERLINK("http://evil.example","x")',
+      failedRules: ['@x', '+y'],
+      channel: null,
+    });
+    expect(items[1]).toMatchObject({ ageResult: 'over_age', failedRules: ['age', 'domicile_ur'] });
+  });
+
+  it('TC-R1-55-06 (store) the newest list in each state; no list', async () => {
+    await g3();
+    expect(await approveList(2, await storedMarker(2))).toMatchObject({ ok: true });
+    expect((await found('fee_changes')).rows).toBe(4);
+
+    await clearPublish();
+    await g3();
+    expect(await refuseList(2)).toMatchObject({ ok: true });
+    expect((await found('fee_changes')).rows).toBe(4);
+
+    for (const version of [1, 3]) {
+      expect(await findRecheckExport(app, CODE, version, 'fee_changes')).toStrictEqual({
+        ok: false,
+        code: 'recheck_not_found',
+      });
+    }
+    expect(await findRecheckExport(app, CODE, 99, 'fee_changes')).toStrictEqual({
+      ok: false,
+      code: 'version_not_found',
+    });
+    expect(await findRecheckExport(app, 'zz99', 2, 'fee_changes')).toStrictEqual({
+      ok: false,
+      code: 'drive_not_found',
+    });
   });
 });
