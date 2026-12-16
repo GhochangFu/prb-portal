@@ -112,8 +112,11 @@ describe('the queues documents and documents-sweep', () => {
     expect(Object.keys(email ?? {}).sort()).toEqual(['from', 'subject', 'text', 'to']);
     expect(email?.to).toBe('ananya@example.test');
     expect(email?.subject).toBe('WBPRB: application WC24000001 is complete');
-    expect(email?.text).toContain('WC24000001');
-    expect(email?.text).toContain(DRIVE_NAME_EN);
+    // The exact text of the plan: no candidate name, no link.
+    expect(email?.text).toBe(
+      `Your application WC24000001 for ${DRIVE_NAME_EN} is complete. Log in to the WBPRB portal to download the application form.`,
+    );
+    expect(email?.text).not.toContain('ANANYA');
     expect(email?.text).not.toContain('http');
     expect(email?.text).not.toContain('X-Amz-');
     const log = await w.notificationLog();
