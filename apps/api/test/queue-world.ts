@@ -241,26 +241,36 @@ export async function signIn(
   return { seeded, cookie: await w.staffLogin(f.m, seeded) };
 }
 
+// The smallest Argon2id settings that hashPassword accepts (the PG accounts never log in).
+const CHEAP_ARGON2 = { memoryKib: 8, timeCost: 1, parallelism: 1 };
+
+// 2 new accounts (no login, no application) of the number n (the numbers 2n and 2n + 1).
+export async function seedPair(w: DuplicateWorld, n: number): Promise<[Candidate, Candidate]> {
+  const pair: Candidate[] = [];
+  for (const side of [0, 1]) {
+    const number = n * 2 + side;
+    const account = await w.seedAccount({
+      name: `PAGE ${String(number).padStart(3, '0')}`,
+      dateOfBirth: '2000-01-01',
+      mobile: `9876${String(number).padStart(6, '0')}`,
+      email: `g${String(number)}@example.test`,
+      password: randomUUID(),
+      argon2: CHEAP_ARGON2, // no login: a cheap hash keeps the 240 seeds fast
+    });
+    pair.push({ account, cookie: '', mobile: account.mobile });
+  }
+  const [x, y] = pair;
+  if (x === undefined || y === undefined) throw new Error('no pair');
+  return [x, y];
+}
+
 // The paging world PG: 120 open entries G001 to G120, each of 2 new accounts (no login, no
 // application), with detected_at 2026-12-01T00:00:00Z + (n - 1) minutes. Gives the IDs in order.
 export async function pg(w: DuplicateWorld): Promise<string[]> {
   const ids: string[] = [];
   const start = Date.parse('2026-12-01T00:00:00.000Z');
   for (let n = 1; n <= 120; n += 1) {
-    const pair: Candidate[] = [];
-    for (const side of [0, 1]) {
-      const number = n * 2 + side;
-      const account = await w.seedAccount({
-        name: `PAGE ${String(number).padStart(3, '0')}`,
-        dateOfBirth: '2000-01-01',
-        mobile: `9876${String(number).padStart(6, '0')}`,
-        email: `g${String(number)}@example.test`,
-        password: randomUUID(),
-      });
-      pair.push({ account, cookie: '', mobile: account.mobile });
-    }
-    const [x, y] = pair;
-    if (x === undefined || y === undefined) throw new Error('no pair');
+    const [x, y] = await seedPair(w, n);
     ids.push(await seedEntryAt(w, x, y, new Date(start + (n - 1) * 60_000).toISOString()));
   }
   return ids;

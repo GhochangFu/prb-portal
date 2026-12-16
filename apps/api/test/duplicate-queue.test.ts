@@ -29,6 +29,8 @@ interface QueueBody {
     }[];
   }[];
   nextCursor: string | null;
+  total: number;
+  drives: string[];
 }
 
 interface EntryBody {
@@ -72,6 +74,17 @@ async function e12World(w: DuplicateWorld): Promise<{ c1: Candidate; c2: Candida
   return { c1, c2, e12: row.id as string };
 }
 
+// The codes of the ready drives of the world, in "C" order (R1-26: the drives of the list answer).
+async function readyDrives(w: DuplicateWorld): Promise<string[]> {
+  return w.central(async (c) =>
+    (
+      await c.query<{ drive_code: string }>(
+        `select drive_code from public.drive_database where state = 'ready' order by drive_code collate "C"`,
+      )
+    ).rows.map((row) => row.drive_code),
+  );
+}
+
 function noSqlText(text: string): void {
   for (const word of ['select', 'duplicate_entry', 'candidate_account', 'SQLSTATE']) {
     expect(text).not.toContain(word);
@@ -105,6 +118,9 @@ describe('the queue of the duplicate check', () => {
     const body = res.body as QueueBody;
     expect(body.items.map((item) => item.id)).toStrictEqual([e12, e89]);
     expect(body.nextCursor).toBeNull();
+    expect(body.total).toBe(2);
+    expect(body.drives).toStrictEqual(await readyDrives(w));
+    expect(body.drives.length).toBeGreaterThan(0);
     for (const item of body.items) {
       expect(Object.keys(item).sort()).toStrictEqual(
         ['accounts', 'detectedAt', 'id', 'score', 'status'].sort(),
@@ -200,7 +216,12 @@ describe('the queue of the duplicate check', () => {
     const res = await dl(m, cookie);
 
     expect(res.status).toBe(200);
-    expect(res.body).toStrictEqual({ items: [], nextCursor: null });
+    expect(res.body).toStrictEqual({
+      items: [],
+      nextCursor: null,
+      total: 0,
+      drives: await readyDrives(w),
+    });
   });
 
   it('TC-R1-08-54 one entry, with the current values and the decision', async () => {
