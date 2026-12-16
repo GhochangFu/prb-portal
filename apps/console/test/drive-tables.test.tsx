@@ -443,6 +443,9 @@ const ENTRY: VersionEntry = {
   publishedBy: null,
   publishedAt: null,
   liveAt: null,
+  withdrawnBy: null,
+  withdrawnAt: null,
+  withdrawalReason: null,
 };
 
 describe('the version table of a drive', () => {

@@ -101,6 +101,7 @@ export const DRIVE_WORDS = {
     recheck_refused: 'Re-check refused',
     published: 'Published',
     superseded: 'Replaced',
+    withdrawn: 'Withdrawn',
   },
   /** The state of a re-check of the applications. */
   recheckState: {
@@ -285,6 +286,18 @@ export const DRIVE_TEXT = {
   versionInProgress: (version: number) =>
     `Version ${String(version)} of this drive is in progress. Finish or refuse it first.`,
   feeDifference: (amount: string, higher: boolean) => `${amount} ${higher ? 'higher' : 'lower'}`,
+  // The download of a full re-check list (R1-55).
+  recheckDownloadNotEligible:
+    'Download the full list of applications that are not eligible now (CSV)',
+  recheckDownloadFeeChanges: 'Download the full list of fee differences (CSV)',
+  // The withdraw of an approved version (R1-56). withdrawVersion: the heading and the button.
+  withdrawVersion: 'Withdraw this version',
+  withdrawalReason: 'Reason for the withdrawal',
+  withdrawHint: 'The version will not be published. You can prepare it again later.',
+  withdrawnDone: 'The version is withdrawn.',
+  withdrawalReasonRequired: 'Enter the reason for the withdrawal',
+  withdrawnBy: 'Withdrawn by',
+  withdrawnAt: 'Withdrawn at',
 } as const;
 
 /** The message of a 429: the wait in minutes, rounded up. It does not say what is locked. */

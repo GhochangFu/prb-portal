@@ -2,7 +2,7 @@
 // makes no call: the pages and the action route use these functions. The money format is
 // formatPaise of @prb/ui (no second copy). No message shows a code of the API or a detail (§16).
 import { formatPaise } from '@prb/ui';
-import type { DriveAction, MeView, VersionView } from './admin-api.server';
+import type { DriveAction, MeView, RecheckExportList, VersionView } from './admin-api.server';
 import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from './messages';
 import { allowsInDrive, langOf } from './navigation';
 import { queryValue } from './search-params';
@@ -28,6 +28,8 @@ export const DRIVE_NOTICES = [
   'candidates_failed',
   'not_ready',
   'unreadable',
+  'withdrawn',
+  'withdrawal_reason_required',
 ] as const;
 
 export type DriveNotice = (typeof DRIVE_NOTICES)[number];
@@ -41,17 +43,31 @@ export function isReasonNotice(notice: DriveNotice): notice is ReasonNotice {
 
 /** The error of a reason form of a page: the form that was sent and the notice of its field. */
 export interface FormError {
-  /** `approve`: the approval of a re-check (an optional reason). `refuse`: a refusal. */
-  form: 'approve' | 'refuse';
+  /**
+   * `approve`: the approval of a re-check (an optional reason). `refuse`: a refusal. `withdraw`:
+   * the withdraw of an approved version (R1-56).
+   */
+  form: 'approve' | 'refuse' | 'withdraw';
   error: ReasonNotice;
+  /** The text of the error when it is not the text of the refusal form. */
+  message?: string;
 }
 
 /**
  * The form error of the notice of a page. `approval_reason_too_long` is the error of the form
- * "Approve the re-check"; the 2 other reason notices are the errors of a refusal form.
+ * "Approve the re-check"; `withdrawal_reason_required` is the error of the withdraw form; the 2
+ * other reason notices are the errors of a refusal form (the version page gives `reason_too_long`
+ * to the withdraw form when it shows that form).
  */
 export function formErrorOf(notice: DriveNotice | undefined): FormError | undefined {
   if (notice === 'approval_reason_too_long') return { form: 'approve', error: 'reason_too_long' };
+  if (notice === 'withdrawal_reason_required') {
+    return {
+      form: 'withdraw',
+      error: 'reason_required',
+      message: DRIVE_TEXT.withdrawalReasonRequired,
+    };
+  }
   return notice !== undefined && isReasonNotice(notice)
     ? { form: 'refuse', error: notice }
     : undefined;
@@ -202,7 +218,14 @@ export function doneNotice(action: DriveAction, body: unknown): DriveNotice {
       return 'recheck_approved';
     case 'recheck-refuse':
       return 'recheck_refused';
+    case 'withdraw':
+      return 'withdrawn';
   }
+}
+
+/** The path of the console route that downloads a full list of the re-check of a version. */
+export function recheckExportHref(code: string, version: number, list: RecheckExportList): string {
+  return `/drives/${code}/versions/${String(version)}/recheck/export?list=${list}`;
 }
 
 // The form of a version number in the query `v` (the pattern of the API contract).
