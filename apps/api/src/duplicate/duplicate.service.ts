@@ -89,7 +89,7 @@ export interface EntryView {
   fields: MatchFields;
   accounts: [EntryAccount, EntryAccount];
   // The decision of the entry. For an unlinked pair: the confirm that made the link (reason null
-  // for a link made before migration 0015).
+  // for a link made before migration 0019).
   decision: {
     decision: DuplicateDecision;
     reason: string | null;

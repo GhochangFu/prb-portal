@@ -245,7 +245,7 @@ describe('the central table notification_log', () => {
         '0011_candidate_unlink',
         '0012_drive_config_publish',
         '0013_audit_read_index',
-        '0015_candidate_link_reason',
+        '0019_candidate_link_reason',
       ],
     });
     await withClient(async (client) => {

@@ -235,7 +235,7 @@ describe('the duplicate store', () => {
       account_b: ub,
       entry_id: entryId,
       linked_by: staff,
-      link_reason: R1, // R1-26 (0015)
+      link_reason: R1, // R1-26 (0019)
     });
   });
 

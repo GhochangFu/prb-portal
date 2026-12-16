@@ -2740,10 +2740,10 @@ The pair:
 
 - `decision`: `{ decision, reason, decidedAt, decidedBy: { name } }`, or `null` for an open pair.
   For an unlinked pair, `decision` is the confirm that made the link (`reason` is `null` for a link
-  made before the migration `0015_candidate_link_reason`).
+  made before the migration `0019_candidate_link_reason`).
 - `unlink`: `{ reasonCode, reason, unlinkedAt, unlinkedBy: { name } }` for an unlinked pair, else
   `null`.
-- The migration `0015_candidate_link_reason` adds the column `candidate_link.link_reason` (1 to
+- The migration `0019_candidate_link_reason` adds the column `candidate_link.link_reason` (1 to
   1000 code points, or null): the reason of the confirm, set only at the insert of the link. No
   backfill: a link made before it has `null`.
 

@@ -57,7 +57,7 @@ describe('the README of the duplicate queue screen', () => {
       '`drives`',
       '`unlink`',
       'duplicate.read',
-      '0015_candidate_link_reason',
+      '0019_candidate_link_reason',
       'link_reason',
       'oldest first',
     ]) {

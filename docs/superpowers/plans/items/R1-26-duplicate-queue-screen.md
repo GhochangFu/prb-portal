@@ -14,7 +14,7 @@ data change is in the audit log.
 
 **Architecture:** 6 parts.
 
-- **`@prb/db` (change).** 1 new central migration `0015_candidate_link_reason.sql`: the nullable
+- **`@prb/db` (change).** 1 new central migration `0019_candidate_link_reason.sql`: the nullable
   column `candidate_link.link_reason` (lead decision Q6 (b)).
 - **`@prb/staff` (change).** The new code `duplicate.read` in the catalogue. `allows()` gives it to a
   `prb_user` through an active grant of `duplicate.check`. `checkGrant()` refuses a grant of it.
@@ -113,7 +113,7 @@ show that the queue gives and shows these names as stored.
 | D6  | **Cursor, version 2.** Payload text: `v2\|<status>\|<drive or empty>\|<olderThanDays or empty>\|<cutoff ISO with ms, or empty>\|<detected_at text>\|<entry id>`, then `.` and the 16 hex digits of the R1-08 check. `decodeCursor(text, filter)` gives `undefined` when a filter part is not equal to the filter of the request. `limit` is not in the cursor. An R1-08 cursor (3 parts) gives `400`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | D7  | **Count.** `countEntries(trx, filter)` with the same filter and the same cutoff, in the same `withAudit` transaction (read committed), before the page statement. The cursor position is not part of the count.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | D8  | **Audit of the list.** `withAudit(..., { newValue: (page) => ... })` (the option exists in `@prb/audit`): `{ filter: { status, drive?, olderThanDays? }, limit, page: 'first' \| 'next', returned, total }`. `olderThanDays` is a number. No cursor text and no candidate value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| D9  | **Q6 (b) storage.** `candidate_link.link_reason text` (nullable, `char_length` 1 to 1000). `insertLink` gets the required field `reason`. `prb_app` has the table right `INSERT` (0010) and gets no `UPDATE` right on the column, so the value is set 1 time. No backfill (lead decision: a link made before `0015` has `null`). `unlinkEntry` and the R1-50 behaviour do not change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| D9  | **Q6 (b) storage.** `candidate_link.link_reason text` (nullable, `char_length` 1 to 1000). `insertLink` gets the required field `reason`. `prb_app` has the table right `INSERT` (0010) and gets no `UPDATE` right on the column, so the value is set 1 time. No backfill (lead decision: a link made before `0019` has `null`). `unlinkEntry` and the R1-50 behaviour do not change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | D10 | **`decision` and `unlink` of `GET /:id`.** `findLinkOfEntry(trx, id)`. A link with `unlinked_at` set: `decision = { decision: 'duplicate', reason: link_reason (can be null), decidedAt: linked_at, decidedBy: name of linked_by }` and `unlink = { reasonCode, reason, unlinkedAt, unlinkedBy: { name } }`. Each other entry: `decision` from the entry columns as R1-08, `unlink: null`. The type of `decision.reason` becomes `string \| null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | D11 | **Console query.** `/duplicates?status=&drive=&age=&cursor=`. `age` is `7` or `30`. An empty value is "any". A key given 2 times, a bad value or a cursor with a bad form: the page shows the `ErrorSummary` with status `200` and makes no call. A key that is not known is ignored and not sent. A drive with a good form goes to the admin group, which decides (`400` gives the same `ErrorSummary`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | D12 | **Form token.** `duplicateTokenOf(sessionToken, entryId, action)`: base64url of HMAC-SHA256 with the session token as key over `duplicate-act:<entry id in lower case>:<action>`. Actions `confirm`, `refuse`, `unlink`. The path ID is read in lower case (TC-R1-26-54 (f) gives `true`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -126,12 +126,12 @@ show that the queue gives and shows these names as stored.
 | D19 | **Summary rows of the tests.** `seedSummary` of the test worlds writes `candidate_summary` rows with a fixed `insert` (the pattern of `insertRows` of `apps/api/test/dashboard-world.ts`), not with the copy job. Test files are not in the boundary scan.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | D20 | **TC-R1-26-79 in 2 parts.** The console e2e services have no candidate group and no worker. `TC-R1-26-79 (api)` in `apps/api/test/e2e/duplicate-flows.e2e.test.ts` does the R1-06 registration, the worker step, the routes and the log-in of the 2 candidates. `TC-R1-26-79 (console)` does the browser steps with a seeded pair and reads `/audit-log`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | D21 | **TC-R1-26-72.** The sign-in form of the browser calls `POST /admin/v1/session` on the console origin (R1-24). The test starts its record after the sign-in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| D22 | **Migration number.** `0015` is reserved for R1-26. `0014` belongs to another open item: do not use it. Before the lead asks for the merge: if `main` has a central migration with a higher number than `0015`, rename the file to the next free number and change the name in the tests and the README.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| D22 | **Migration number.** `0015` is reserved for R1-26. `0014` belongs to another open item: do not use it. Before the lead asks for the merge: if `main` has a central migration with a higher number than `0015`, rename the file to the next free number and change the name in the tests and the README. **Done 2026-12-16:** lead note (R1-23 merges first with central `0017`, `0018` is for R1-17): the file is now `0019_candidate_link_reason.sql`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Notes for the lead agent
 
 1. **Test-case edits (old -> new), for the PR body.**
-   - New: `TC-R1-26-81` (the migration `0015` and `insertLink`). Task 1 adds its row to the
+   - New: `TC-R1-26-81` (the migration `0019` and `insertLink`). Task 1 adds its row to the
      test-case file (section "Catalogue, routes and static checks") and changes the count line
      (80 -> 81 test cases; 44 -> 45 `integration`).
    - TC-R1-26-72: "Each request of the browser" -> "Each request of the browser after the sign-in"
@@ -173,7 +173,7 @@ show that the queue gives and shows these names as stored.
 ## File structure
 
 ```
-packages/db/migrations/central/0015_candidate_link_reason.sql   new
+packages/db/migrations/central/0019_candidate_link_reason.sql   new
 packages/db/test/duplicate-check.test.ts                        change (TC-R1-26-81, TC-R1-08-01, TC-R1-50-01)
 packages/{audit,db,summary,test-world}/...                      change: lists of applied migrations (Task 1)
 packages/staff/src/catalogue.ts, src/index.ts                   change (duplicate.read, IMPLIED_BY)
@@ -240,17 +240,17 @@ Put `PATH=/opt/node24/bin:$PATH` before each command. Docker runs for Testcontai
 
 ---
 
-## Task 1: The migration `0015_candidate_link_reason`
+## Task 1: The migration `0019_candidate_link_reason`
 
 Parallel: yes (with Tasks 2, 3, 5, 8).
 
 **Files:**
 
-- Create: `packages/db/migrations/central/0015_candidate_link_reason.sql`
+- Create: `packages/db/migrations/central/0019_candidate_link_reason.sql`
 - Modify: `packages/db/test/duplicate-check.test.ts`
 - Modify: `docs/superpowers/plans/items/R1-26-duplicate-queue-screen.test-cases.md` (the row
   TC-R1-26-81 and the count line).
-- Modify (each list of applied central migrations: add the line `'0015_candidate_link_reason',`
+- Modify (each list of applied central migrations: add the line `'0019_candidate_link_reason',`
   after `'0013_audit_read_index',`): `packages/audit/test/anchor-migration.test.ts` (2 lists),
   `packages/db/test/audit-default-rights.test.ts`, `packages/db/test/audit-redaction.test.ts`,
   `packages/db/test/candidate-account.test.ts`, `packages/db/test/delete-guard-runner.test.ts`,
@@ -275,7 +275,7 @@ alter table candidate_link
 ```
 
 - [ ] **Step 1: Write the failing tests.** In `packages/db/test/duplicate-check.test.ts`:
-  - Add `const LINK_REASON_MIGRATION = '0015_candidate_link_reason';`. Add
+  - Add `const LINK_REASON_MIGRATION = '0019_candidate_link_reason';`. Add
     `['link_reason', 'text', true]` at the end of `COLUMNS.candidate_link`.
   - Change `TC-R1-08-01`: `'central: applied 5'` and the line `` `  ${LINK_REASON_MIGRATION}` ``.
     Change `TC-R1-50-01`: `'central: applied 4'`.
@@ -293,7 +293,7 @@ alter table candidate_link
     `update ... set link_reason = 'sql'` of the old link makes exactly 1 `audit_change` row
     (`UPDATE`, `db_user` `prb_migrator`), and `chainProblems()` is
     `{ audit_event: 0, audit_change: 0 }`.
-  - Add the line `'0015_candidate_link_reason',` to the lists of "Files".
+  - Add the line `'0019_candidate_link_reason',` to the lists of "Files".
   - Add the row TC-R1-26-81 to the test-case file (Source: lead decision Q6 (b); Level:
     integration; the Given, When and Then of the test above and of `TC-R1-26-81 (store)` of Task 4).
 - [ ] **Step 2: Run and see the failure.**
@@ -305,8 +305,8 @@ alter table candidate_link
 - [ ] **Step 5: Run.** `pnpm build` at the root, then `pnpm exec vitest run` in `packages/db`,
       `packages/audit`, `packages/summary` and `packages/test-world`. Expected: all pass. If a test
       fails because of a list or a count of migrations that "Files" does not name, add
-      `0015_candidate_link_reason` there.
-- [ ] **Step 6: Commit.** `feat(db): the reason of the confirm on candidate_link (0015)`
+      `0019_candidate_link_reason` there.
+- [ ] **Step 6: Commit.** `feat(db): the reason of the confirm on candidate_link (0019)`
 
 ## Task 2: The permission `duplicate.read`, the route markers and the API test world
 
@@ -554,7 +554,7 @@ export async function countEntries(db: Db, filter: EntryFilter): Promise<number>
 export interface EntryLink {
   linkedAt: Date;
   linkedBy: string;
-  linkReason: string | null; // null: a link made before 0015
+  linkReason: string | null; // null: a link made before 0019
   unlinkedAt: Date | null;
   unlinkedBy: string | null;
   unlinkReasonCode: UnlinkReasonCode | null;
@@ -838,7 +838,7 @@ export interface EntryView {
   fields: MatchFields;
   accounts: [EntryAccount, EntryAccount];
   // The decision of the entry. For an unlinked pair: the confirm that made the link (reason null
-  // for a link made before migration 0015).
+  // for a link made before migration 0019).
   decision: {
     decision: DuplicateDecision;
     reason: string | null;
@@ -1756,7 +1756,7 @@ Parallel: yes (with Tasks 8 to 16; needs Task 7).
       `` `super_admin` ``, `` `prb_admin` `` and `` `prb_user` ``; the row of `` `prb_admin` `` of
       the role table contains `` `duplicate.read` ``. The section `## Duplicate check` contains:
       `/duplicates`, `` `drive` ``, `` `olderThanDays` ``, `1 to 365`, `` `total` ``,
-      `` `drives` ``, `` `unlink` ``, `duplicate.read`, `0015_candidate_link_reason`,
+      `` `drives` ``, `` `unlink` ``, `duplicate.read`, `0019_candidate_link_reason`,
       `link_reason`, `oldest first`. The section `## The admin console` contains `/duplicates`.
       `.env.example` has no line that matches `/duplicate/i` (the check of `TC-R1-50-39` stays).
 - [ ] **Step 2: Run and see the failure.** `pnpm exec vitest run src/duplicate-queue-docs.test.ts`
@@ -1773,7 +1773,7 @@ Parallel: yes (with Tasks 8 to 16; needs Task 7).
     the cursor); the answer keys `total` and `drives`; the order (oldest first: `detected_at`, then
     `id`) and the page size (50, `limit` 1 to 100); the `new_value` of `duplicate.list_read`; the
     keys `decision` (for an unlinked pair: the confirm) and `unlink` of the pair answer; the
-    migration `0015_candidate_link_reason` and the column `link_reason`.
+    migration `0019_candidate_link_reason` and the column `link_reason`.
   - "The admin console": the pages `/duplicates` and `/duplicates/<id>`, their query keys, the
     actions and the rule that the console shows an action only with the permission and the admin
     group checks again.
@@ -1824,8 +1824,8 @@ owner"), which also names the test cases that change for another answer.
 | No.     | Question                                                       | Options                                                                                                                                                                    | Recommendation (built)                                     |
 | ------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Q4      | May a PRB admin read the queue?                                | A: read only (list and pair, all states) and the unlink. B: no read. C: read and decide.                                                                                   | A, with the new code `duplicate.read`.                     |
-| Q6      | Should the pair answer give the unlink detail?                 | A: the key `unlink`, and `decision` is the confirm. B: no change.                                                                                                          | A, with the column `link_reason` (migration `0015`).       |
-| Q6-b    | A link made before `0015` has no stored reason of the confirm. | A: no backfill (the page shows "Not given" after an unlink of such a link). B: a backfill of the active links from `duplicate_entry.decision_reason` in a later migration. | A. No link is in production before this item.              |
+| Q6      | Should the pair answer give the unlink detail?                 | A: the key `unlink`, and `decision` is the confirm. B: no change.                                                                                                          | A, with the column `link_reason` (migration `0019`).       |
+| Q6-b    | A link made before `0019` has no stored reason of the confirm. | A: no backfill (the page shows "Not given" after an unlink of such a link). B: a backfill of the active links from `duplicate_entry.decision_reason` in a later migration. | A. No link is in production before this item.              |
 | Q-order | The order of the queue.                                        | A: oldest first. B: highest score first.                                                                                                                                   | A.                                                         |
 | Q-size  | The page size.                                                 | A: 50 (`limit` 1 to 100). B: another size.                                                                                                                                 | A.                                                         |
 | Q-drive | The meaning of the drive filter.                               | A: 1 of the 2 accounts has an application in the drive (not deleted, any state), from the candidate summary. B: both accounts.                                             | A. The filter can be some seconds late (the summary copy). |

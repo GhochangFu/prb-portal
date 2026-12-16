@@ -149,7 +149,7 @@ export interface EntryFilter {
 export interface EntryLink {
   linkedAt: Date;
   linkedBy: string;
-  linkReason: string | null; // null: a link made before 0015
+  linkReason: string | null; // null: a link made before 0019
   unlinkedAt: Date | null;
   unlinkedBy: string | null;
   unlinkReasonCode: UnlinkReasonCode | null;

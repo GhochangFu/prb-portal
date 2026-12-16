@@ -26,7 +26,7 @@ const CENTRAL = 'prb_central';
 const MIGRATION = '0010_duplicate_check';
 const UNLINK_MIGRATION = '0011_candidate_unlink';
 const PUBLISH_MIGRATION = '0012_drive_config_publish';
-const LINK_REASON_MIGRATION = '0015_candidate_link_reason';
+const LINK_REASON_MIGRATION = '0019_candidate_link_reason';
 const UNLINK_COLUMNS = ['unlinked_at', 'unlinked_by', 'unlink_reason_code', 'unlink_reason'];
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const APP = { user: 'prb_app', password: APP_PASSWORD };
@@ -68,7 +68,7 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['unlinked_by', 'uuid', true],
     ['unlink_reason_code', 'text', true],
     ['unlink_reason', 'text', true],
-    // R1-26 (0015): the reason of the confirm that made the link.
+    // R1-26 (0019): the reason of the confirm that made the link.
     ['link_reason', 'text', true],
   ],
   duplicate_check_work: [
@@ -277,7 +277,7 @@ describe('R1-08 the central duplicate check tables', () => {
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
     // R1-50, R1-29, R1-28 and R1-26: the unlink file (0011), the publish file (0012), the read
-    // index file (0013) and the link reason file (0015) sort after the duplicate file.
+    // index file (0013) and the link reason file (0019) sort after the duplicate file.
     expect(first.lines).toContain('central: applied 5');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
@@ -636,7 +636,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
     // R1-29, R1-28 and R1-26: the publish file (0012), the read index file (0013) and the link
-    // reason file (0015) sort after the unlink file.
+    // reason file (0019) sort after the unlink file.
     expect(first.lines).toContain('central: applied 4');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
@@ -676,7 +676,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const sa1 = await seedStaff();
     const e12 = await linkPair(ua, ub, sa1);
     const rowBefore = await linkRow(e12.link);
-    expect(Object.keys(rowBefore ?? {})).toHaveLength(11); // R1-26 (0015): link_reason
+    expect(Object.keys(rowBefore ?? {})).toHaveLength(11); // R1-26 (0019): link_reason
 
     await withLogin(world, APP, CENTRAL, async (client) => {
       const updatable = async (table: string): Promise<string[]> => {
