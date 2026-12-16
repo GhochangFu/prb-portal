@@ -1,7 +1,7 @@
 // The command create-super-admin (R1-07) on a real database: runStaffCli with the env of the
 // migrator login. The command makes the first super admin in 1 withAudit transaction. The command
 // reset-super-admin-2fa also clears the login limit in a Redis of its own (TC-R1-46-74).
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { verifyPassword } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
 import { startOwnRedis, type OwnRedis } from '@prb/testing';
@@ -34,8 +34,8 @@ const FIRST_PASSWORD_LINE = /^first password: ([A-HJ-NP-Za-km-z2-9]{20})$/;
 let world: StaffWorld;
 let ownRedis: OwnRedis;
 let redis: Redis;
-// The HMAC key of the key names of the login limit (STAFF_SESSION_HMAC_KEY of the API).
-const HMAC_KEY = 'cli-test-staff-session-hmac-key-0123456789';
+// The HMAC key of the key names of the login limit (STAFF_SESSION_HMAC_KEY of the API), new for each run.
+const HMAC_KEY = randomBytes(32).toString('hex');
 
 beforeAll(async () => {
   world = await startStaffWorld();
