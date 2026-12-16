@@ -542,5 +542,10 @@
   "upload.size.kb": "{size} কেবি",
   "upload.size.mb": "{size} এমবি",
   "submit.error.uploadDeclarations": "জমা দেওয়ার আগে আপলোড ধাপের এই ঘোষণাগুলিতে টিক দিন: {items}।",
-  "submit.error.profileChanged": "এই পাতা খোলার পরে আপনার প্রোফাইল বদলেছে। আমরা সর্বশেষ তথ্য দেখাচ্ছি। সেগুলি দেখে আবার ঘরগুলিতে টিক দিন।"
+  "submit.error.profileChanged": "এই পাতা খোলার পরে আপনার প্রোফাইল বদলেছে। আমরা সর্বশেষ তথ্য দেখাচ্ছি। সেগুলি দেখে আবার ঘরগুলিতে টিক দিন।",
+  "pdf.form.title": "আবেদনপত্র",
+  "pdf.form.advertisementNo": "বিজ্ঞাপন নম্বর",
+  "pdf.form.submittedOn": "জমা দেওয়ার সময়",
+  "pdf.form.photo": "ছবি",
+  "pdf.form.signature": "স্বাক্ষর"
 }

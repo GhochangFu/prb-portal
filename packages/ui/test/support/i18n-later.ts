@@ -118,3 +118,16 @@ export const R1_60_EN: Readonly<Record<string, string>> = {
 
 /** The new keys of R1-60. */
 export const R1_60_KEYS: readonly string[] = Object.keys(R1_60_EN);
+
+/** The new keys of R1-17 (plan "Fixed values": the PDF labels and the texts of the PDF link). */
+export const R1_17_KEYS: readonly string[] = [
+  'pdf.form.title',
+  'pdf.form.advertisementNo',
+  'pdf.form.submittedOn',
+  'pdf.form.photo',
+  'pdf.form.signature',
+  'pdf.download',
+  'pdf.note',
+  'pdf.notReady',
+  'pdf.unavailable',
+];

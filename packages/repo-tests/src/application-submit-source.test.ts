@@ -58,11 +58,14 @@ describe('the format of the application number', () => {
     const files = productSources();
     expect(files).toContain(STORE);
     // application_no in code: the store (the write), the table types of @prb/db, the payload of
-    // the summary copy (a read), and the field name of the PDF template of @prb/documents (R1-17).
+    // the summary copy (a read), and the field names of the PDF template, labels and model of
+    // @prb/documents (R1-17, no format).
     expect(files.filter((file) => /\bapplication_no\b/.test(code(file)))).toEqual([
       STORE,
       'packages/db/src/schema.ts',
+      'packages/documents/src/labels.ts',
       'packages/documents/src/library/application-pdf-standard.ts',
+      'packages/documents/src/model.ts',
       'packages/documents/src/template/fields.ts',
       'packages/summary/src/payload.ts',
       'packages/summary/src/tables.ts',

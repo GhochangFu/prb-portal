@@ -16,3 +16,13 @@ export type {
   TemplateValue,
 } from './template/types.js';
 export { findTemplate, LIBRARY, validateLibrary } from './library/index.js';
+export { labelsOf } from './labels.js';
+export { documentModelOf, sourceDigestOf } from './model.js';
+export type { ApplicationDocumentModel } from './model.js';
+export { fontFaceCss, PDF_FONT_FILES } from './fonts.js';
+export { applicationHtmlOf } from './html.js';
+export { newDocumentKey } from './keys.js';
+export { loadDocumentsConfig } from './config.js';
+export type { DocumentsConfig } from './config.js';
+export { PdfRenderError } from './renderer.js';
+export type { PdfRenderer, PdfRenderErrorCode } from './renderer.js';
