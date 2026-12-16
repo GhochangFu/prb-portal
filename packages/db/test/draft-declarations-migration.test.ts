@@ -103,6 +103,7 @@ describe('R1-60 the column declarations of application_draft', () => {
       expect(names.slice(names.indexOf('0010_draft_declarations'))).toEqual([
         '0010_draft_declarations',
         '0011_application_submit',
+        '0012_application_fee_payment',
         '0014_draft_summary_outbox',
       ]);
     });
