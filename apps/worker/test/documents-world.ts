@@ -392,7 +392,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
       notificationLog: () =>
         withAdmin(audit, 'prb_central', async (c) => {
           const result = await c.query<NotificationLogRow>(
-            'select job_id::text as job_id, channel, template_code, status, attempts from notification_log where id > $1::bigint order by id',
+            'select job_id::text as job_id, channel, template_code, status, attempts, error_code from notification_log where id > $1::bigint order by id',
             [baseline],
           );
           return result.rows;
