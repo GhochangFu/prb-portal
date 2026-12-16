@@ -262,6 +262,11 @@ describe('the parents of the duplicate check', () => {
             motherName: 'MITA MONDAL',
             gender: 'female',
             category: 'UR',
+            maritalStatus: 'unmarried',
+            husbandName: null,
+            religion: null,
+            religionOther: null,
+            community: null,
           },
         }),
     );
@@ -279,5 +284,84 @@ describe('the parents of the duplicate check', () => {
       new Map([[withFather, { fatherName: 'SUBRATA MONDAL', motherName: 'MITA MONDAL' }]]),
     );
     expect(await readParentNames(w.appDb, [])).toStrictEqual(new Map());
+  });
+});
+
+describe('the legacy fields of the profile row (R1-61)', () => {
+  it('R1-61 Task 2 the personal write and the education write keep the new columns and keys', async () => {
+    const account = await w.seedAccount();
+    const audit = {
+      actorId: account,
+      actorRole: 'candidate' as const,
+      action: 'profile.personal_update',
+      objectType: 'candidate_profile',
+      objectId: account,
+      ip: '203.0.113.7',
+    };
+    const values = {
+      fatherName: 'SUBRATA MONDAL',
+      motherName: 'MITA MONDAL',
+      gender: 'female' as const,
+      category: 'SC' as const,
+      maritalStatus: 'married' as const,
+      husbandName: 'RAHUL DAS',
+      religion: 'other' as const,
+      religionOther: 'Sarna',
+      community: 'rajbansi' as const,
+    };
+    expect(
+      await withAudit(w.appDb, audit, (trx) =>
+        writeSection(trx, account, 0, { section: 'personal', values }),
+      ),
+    ).toBe(1);
+    expect(await readProfileRow(w.appDb, account)).toMatchObject({
+      maritalStatus: 'married',
+      husbandName: 'RAHUL DAS',
+      religion: 'other',
+      religionOther: 'Sarna',
+      community: 'rajbansi',
+    });
+    const unmarried = {
+      ...values,
+      maritalStatus: 'unmarried' as const,
+      husbandName: null,
+      religion: 'hinduism' as const,
+      religionOther: null,
+      community: null,
+    };
+    expect(
+      await withAudit(w.appDb, audit, (trx) =>
+        writeSection(trx, account, 1, { section: 'personal', values: unmarried }),
+      ),
+    ).toBe(2);
+    expect(await readProfileRow(w.appDb, account)).toMatchObject({
+      maritalStatus: 'unmarried',
+      husbandName: null,
+      religion: 'hinduism',
+      religionOther: null,
+      community: null,
+    });
+    const items = [
+      {
+        level: 'madhyamik' as const,
+        board: 'WBBSE',
+        year: 2019,
+        rollNumber: null,
+        marks: 78.25,
+        grade: null,
+      },
+      {
+        level: 'higher_secondary' as const,
+        board: 'WBCHSE',
+        year: 2021,
+        rollNumber: null,
+        marks: null,
+        grade: 'A+',
+      },
+    ];
+    await withAudit(w.appDb, audit, (trx) =>
+      writeSection(trx, account, 2, { section: 'education', items }),
+    );
+    expect((await readProfileRow(w.appDb, account))?.education).toStrictEqual(items);
   });
 });

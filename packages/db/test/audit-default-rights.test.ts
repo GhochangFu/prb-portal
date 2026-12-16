@@ -147,6 +147,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0020_profile_legacy_fields',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });

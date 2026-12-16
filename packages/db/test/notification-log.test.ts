@@ -247,6 +247,7 @@ describe('the central table notification_log', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0020_profile_legacy_fields',
       ],
     });
     await withClient(async (client) => {

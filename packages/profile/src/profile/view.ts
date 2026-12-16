@@ -6,7 +6,8 @@
 import type { AddressValues } from '../rules/address.js';
 import type { EducationItem } from '../rules/education.js';
 import type { LanguageItem } from '../rules/languages.js';
-import type { AddressMasters, MasterView, ProfileRow } from './store.js';
+import { pendingSectionsOf } from './pending.js';
+import { sixKeyEducation, type AddressMasters, type MasterView, type ProfileRow } from './store.js';
 
 export type SectionName = 'personal' | 'contact' | 'address' | 'education' | 'languages';
 
@@ -40,6 +41,11 @@ export interface ProfileView {
     motherName: string | null;
     gender: string | null;
     category: string | null;
+    maritalStatus: string | null;
+    husbandName: string | null;
+    religion: string | null;
+    religionOther: string | null;
+    community: string | null;
   };
   contact: { mobile: string; email: string };
   aadhaar: AadhaarView | null;
@@ -51,6 +57,9 @@ export interface ProfileView {
   education: EducationItem[];
   languages: LanguageItem[];
   completeSections: SectionName[];
+  // The sections that are complete for the start rule but miss a value that the final submit
+  // needs (rule D5). The start rule does not use this list.
+  pendingSections: ('personal' | 'education')[];
 }
 
 // A copy of a master row, or null.
@@ -100,6 +109,11 @@ export function buildProfileView(input: {
     motherName: row?.motherName ?? null,
     gender: row?.gender ?? null,
     category: row?.category ?? null,
+    maritalStatus: row?.maritalStatus ?? null,
+    husbandName: row?.husbandName ?? null,
+    religion: row?.religion ?? null,
+    religionOther: row?.religionOther ?? null,
+    community: row?.community ?? null,
   };
   const storedPermanent = row?.permanent ?? null;
   const storedCommunication = row?.communication ?? null;
@@ -111,13 +125,9 @@ export function buildProfileView(input: {
     storedCommunication === null || communicationMasters === null
       ? null
       : addressView(storedCommunication, communicationMasters);
-  // The JSON column jsonb does not keep the order of the keys: each item is made again.
-  const education = (row?.education ?? []).map((item) => ({
-    level: item.level,
-    board: item.board,
-    year: item.year,
-    rollNumber: item.rollNumber,
-  }));
+  // The JSON column jsonb does not keep the order of the keys: each item is made again, in the
+  // 6-key form (a stored item that has no marks key and no grade key has null for both).
+  const education = sixKeyEducation(row?.education ?? []);
   const languages = (row?.languages ?? []).map((item) => ({
     language: item.language,
     ability: item.ability,
@@ -139,6 +149,8 @@ export function buildProfileView(input: {
   };
   const order: SectionName[] = ['personal', 'contact', 'address', 'education', 'languages'];
 
+  const completeSections = order.filter((section) => complete[section]);
+
   return {
     version: row?.version ?? 0,
     personal,
@@ -154,6 +166,11 @@ export function buildProfileView(input: {
           },
     education,
     languages,
-    completeSections: order.filter((section) => complete[section]),
+    completeSections,
+    pendingSections: pendingSectionsOf({
+      completeSections,
+      maritalStatus: personal.maritalStatus,
+      education,
+    }),
   };
 }

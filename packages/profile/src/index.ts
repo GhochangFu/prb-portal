@@ -41,6 +41,7 @@ export {
   readAddressMasters,
   readParentNames,
   readProfileRow,
+  sixKeyEducation,
   writeSection,
 } from './profile/store.js';
 export type {
@@ -51,6 +52,7 @@ export type {
   SectionChange,
 } from './profile/store.js';
 export { sectionDiff } from './profile/changes.js';
+export { pendingSectionsOf } from './profile/pending.js';
 export type { SectionDiff } from './profile/changes.js';
 export { buildProfileView } from './profile/view.js';
 export type { AadhaarView, AddressView, ProfileView, SectionName } from './profile/view.js';
