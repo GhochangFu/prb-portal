@@ -1,6 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { formTokenOf, formTokenOk } from '../lib/form-token.server.js';
+import {
+  duplicateTokenOf,
+  duplicateTokenOk,
+  formTokenOf,
+  formTokenOk,
+} from '../lib/form-token.server.js';
 
 const SESSION = 'A'.repeat(43);
 const OTHER_SESSION = 'B'.repeat(43);
@@ -57,5 +62,39 @@ describe('the form token of the drive actions', () => {
       expect(formTokenOk(SESSION, CODE, '2', 'approve', given), String(given)).toBe(false);
     }
     expect(formTokenOk(SESSION, CODE, '2', 'approve', new File([token], 'token.txt'))).toBe(false);
+  });
+});
+
+describe('the form token of the duplicate actions', () => {
+  it('TC-R1-26-54 the form token of a duplicate action is bound to the session, the entry and the action', () => {
+    const entry = '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11';
+    const otherEntry = '9c1e2d3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+    const token = duplicateTokenOf(SESSION, entry, 'confirm');
+    expect(token).toBe(
+      createHmac('sha256', SESSION).update(`duplicate-act:${entry}:confirm`).digest('base64url'),
+    );
+    // (a)
+    expect(duplicateTokenOk(SESSION, entry, 'confirm', token)).toBe(true);
+    // (b) to (e)
+    expect(duplicateTokenOk(SESSION, entry, 'refuse', token)).toBe(false);
+    expect(duplicateTokenOk(SESSION, entry, 'unlink', token)).toBe(false);
+    expect(duplicateTokenOk(SESSION, otherEntry, 'confirm', token)).toBe(false);
+    expect(duplicateTokenOk(OTHER_SESSION, entry, 'confirm', token)).toBe(false);
+    // (f) the path ID is read in lower case.
+    expect(duplicateTokenOk(SESSION, entry.toUpperCase(), 'confirm', token)).toBe(true);
+    expect(duplicateTokenOf(SESSION, entry.toUpperCase(), 'confirm')).toBe(token);
+    // (g), (h)
+    expect(duplicateTokenOk(SESSION, entry, 'confirm', '')).toBe(false);
+    const changed = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+    expect(duplicateTokenOk(SESSION, entry, 'confirm', changed)).toBe(false);
+    // A value that is not a text: false, no error.
+    for (const given of [42, null, undefined, {}]) {
+      expect(duplicateTokenOk(SESSION, entry, 'confirm', given), String(given)).toBe(false);
+    }
+    // The token of a duplicate action is not the token of a drive action of the same texts.
+    expect(token).not.toBe(formTokenOf(SESSION, entry, 'confirm', 'approve'));
+    expect(duplicateTokenOf(SESSION, entry, 'refuse')).not.toBe(
+      formTokenOf(SESSION, entry, 'refuse', 'refuse'),
+    );
   });
 });
