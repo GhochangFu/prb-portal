@@ -132,7 +132,8 @@ export async function readDriveStatistics(
 }
 
 // R1-26 (planner decision D3): a condition for a list filter of the admin group. true when the
-// account has a summary row of the drive that is not marked deleted (an application in any state).
+// account has a summary row of the drive that is a submitted application: not marked deleted, and
+// not a draft of R1-23 (a draft row has a negative id; owner answer Q-drive of 2026-12-16).
 // accountId is a SQL expression of the type uuid of the statement of the caller. The drive code is
 // a parameter. No decision uses this condition (design 6.4 rule 1).
 export function hasApplicationIn(
@@ -141,5 +142,5 @@ export function hasApplicationIn(
 ): RawBuilder<boolean> {
   return sql<boolean>`exists (select 1 from public.candidate_summary cs
     where cs.candidate_id = (${accountId})::text and cs.drive_code = ${driveCode}
-      and not cs.deleted)`;
+      and cs.application_id > 0 and not cs.deleted)`;
 }

@@ -2725,8 +2725,9 @@ The list (R1-26):
 
 - The order is oldest first: `detected_at`, then `id`. The page size is 50 (`limit` 1 to 100).
 - `drive`: the code of a ready drive (the list `drives` of the answer, in "C" order); another code
-  gives `400`. A pair matches when 1 of its 2 accounts has an application in the drive that is not
-  deleted, in any state. The filter reads the candidate summary, which can be some seconds late.
+  gives `400`. A pair matches when 1 of its 2 accounts has a submitted application in the drive
+  that is not deleted. A draft (R1-23: a summary row with a negative id) does not count. The filter
+  reads the candidate summary, which can be some seconds late.
 - `olderThanDays`: `1 to 365` (no leading zero). A pair matches when its `detected_at` is not later
   than the clock of the admin group minus the days. The first page makes this cutoff; the cutoff
   stays in the cursor, so the next pages use the same cutoff. A cursor of another filter gives
