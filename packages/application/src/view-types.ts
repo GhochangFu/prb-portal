@@ -3,6 +3,7 @@
 import type { UploadFacts } from '@prb/drives';
 import type { LocalText } from '@prb/rules';
 import type { DraftDeclarations } from './declarations.js';
+import type { PaymentState } from './payment.js';
 import type { DraftValues, FormModel, SectionState } from './types.js';
 
 /** A rule row of the view: the rule item of R1-13 plus `params` (P10). */
@@ -95,6 +96,8 @@ export interface DraftView {
   submittedAt: string | null;
   /** The place of the declaration. null for a draft. */
   place: string | null;
+  /** The payment state of the application row (R1-69). null for a draft. */
+  paymentState: PaymentState | null;
   names: { en: string; bn: string };
   advertisementNo: string;
   window: 'open' | 'upcoming' | 'closed';

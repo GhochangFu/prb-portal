@@ -21,6 +21,7 @@ import {
   EDU_W,
   docsDrive,
   editedDrive,
+  noFeeDrive,
   obcSplitDrive,
   profileOf,
   repoDrive,
@@ -56,6 +57,7 @@ const VIEW_KEYS = [
   'applicationNo',
   'submittedAt',
   'place',
+  'paymentState',
   'names',
   'advertisementNo',
   'window',
@@ -90,7 +92,12 @@ interface ViewInput {
   window?: 'open' | 'upcoming' | 'closed';
   onTextError?: (ruleId: string) => void;
   files?: { slot: string; sizeBytes: number; contentType: string; checkedAt: Date }[];
-  submitted?: { applicationNo: string; submittedAt: Date; place: string };
+  submitted?: {
+    applicationNo: string;
+    submittedAt: Date;
+    place: string;
+    paymentState: 'pending' | 'not_required' | 'paid';
+  };
   declarations?: unknown;
   applicantName?: string;
 }
@@ -550,6 +557,7 @@ describe('the submitted view', () => {
         applicationNo: 'WC24000001',
         submittedAt: new Date('2024-03-10T06:30:00.000Z'),
         place: 'Kolkata',
+        paymentState: 'pending',
       },
     });
     expect(Object.keys(draft)).toEqual(VIEW_KEYS);
@@ -586,6 +594,55 @@ describe('the submitted view', () => {
     });
   });
 
+  it('TC-R1-69-20 (unit) paymentState in the view', () => {
+    expect(view().paymentState).toBeNull();
+    const submittedAt = new Date('2024-03-10T06:30:00.000Z');
+    const zero = view({
+      drive: noFeeDrive(),
+      submitted: {
+        applicationNo: 'TN24000001',
+        submittedAt,
+        place: 'Kolkata',
+        paymentState: 'not_required',
+      },
+    });
+    expect(zero.paymentState).toBe('not_required');
+    expect(zero.fee).toEqual({ onlinePaise: 0 });
+    const fee = view({
+      submitted: {
+        applicationNo: 'WC24000001',
+        submittedAt,
+        place: 'Kolkata',
+        paymentState: 'pending',
+      },
+    });
+    expect(fee.paymentState).toBe('pending');
+    expect(fee.fee).toEqual({ onlinePaise: 17000 });
+  });
+
+  it('TC-R1-69-20 (schema) the schema of paymentState', () => {
+    const json = JSON.parse(
+      JSON.stringify(
+        view({
+          submitted: {
+            applicationNo: 'WC24000001',
+            submittedAt: new Date('2024-03-10T06:30:00.000Z'),
+            place: 'Kolkata',
+            paymentState: 'pending',
+          },
+        }),
+      ),
+    ) as Record<string, unknown>;
+    for (const paymentState of ['not_required', 'pending', 'paid', null]) {
+      expect(parseDraftView({ ...json, paymentState })).toMatchObject({ paymentState });
+    }
+    expect(parseDraftView({ ...json, paymentState: 'free' })).toBeNull();
+    expect(parseDraftView({ ...json, paymentState: '' })).toBeNull();
+    const absent: Record<string, unknown> = { ...json };
+    delete absent.paymentState;
+    expect(parseDraftView(absent)).toBeNull();
+  });
+
   it('R1-16 P4 the declaration of the view of a drive with its own items', () => {
     const items = [{ id: 'truth', en: 'The statements are true.', bn: 'বিবৃতিগুলি সত্য।' }];
     const drive = editedDrive('wbp_cons_2024', (config) => {
@@ -607,6 +664,7 @@ describe('the entries', () => {
       'CHECKLIST_DIGEST_PATTERN',
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
+      'PAYMENT_STATES',
       'PLACE_MAX',
       'checkSection',
       'checklistCanonicalOf',
@@ -614,7 +672,9 @@ describe('the entries', () => {
       'declarationChangeOf',
       'effectiveValues',
       'formRulesOf',
+      'isApplicationComplete',
       'isDeclarationId',
+      'isPaymentState',
       'mergeSection',
       'parseDeclarationBody',
       'parseDraftView',
@@ -622,6 +682,7 @@ describe('the entries', () => {
       'parseSaveBody',
       'parseSlot',
       'parseSubmitBody',
+      'paymentStateOf',
       'sha256Hex',
       'storedDeclarationsOf',
     ]);
@@ -632,6 +693,7 @@ describe('the entries', () => {
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
       'DEFAULT_DECLARATION_SETS',
+      'PAYMENT_STATES',
       'PHOTO_LABEL',
       'PLACE_MAX',
       'SIGNATURE_LABEL',
@@ -651,7 +713,9 @@ describe('the entries', () => {
       'effectiveValues',
       'formRulesOf',
       'formValuesOf',
+      'isApplicationComplete',
       'isDeclarationId',
+      'isPaymentState',
       'mergeSection',
       'parseDeclarationBody',
       'parseDraftView',
@@ -659,6 +723,7 @@ describe('the entries', () => {
       'parseSaveBody',
       'parseSlot',
       'parseSubmitBody',
+      'paymentStateOf',
       'profileFormValues',
       'sectionStates',
       'sha256Hex',

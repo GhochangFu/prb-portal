@@ -165,6 +165,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0009_audit_read_index',
             '0010_draft_declarations',
             '0011_application_submit',
+            '0012_application_fee_payment',
             '0013_application_document',
           ],
         },

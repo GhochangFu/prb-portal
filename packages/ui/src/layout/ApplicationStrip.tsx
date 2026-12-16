@@ -12,9 +12,10 @@ export interface ApplicationStripProps {
   advtNo: string;
   /** The category text in the language of the page (the caller gives it). No value: no Category pair. */
   category?: string | undefined;
-  /** Rupees. No value: no Fee pair. */
+  /** Rupees. No value: no Fee pair. 0 shows "No fee" (R1-69). */
   fee?: number | undefined;
-  /** The fee in paise (17050 gives ₹170.50). Used in place of `fee` when both are given. */
+  /** The fee in paise (17050 gives ₹170.50). Used in place of `fee` when both are given. 0 shows
+   *  "No fee" (R1-69). */
   feePaise?: number | undefined;
   lastDate: Date | string;
 }
@@ -28,14 +29,21 @@ export function ApplicationStrip({
   feePaise,
   lastDate,
 }: ApplicationStripProps): ReactElement {
+  // R1-69: a fee of 0 shows the text "No fee", never ₹0.
+  const feeValue =
+    feePaise !== undefined
+      ? feePaise === 0
+        ? t(lang, 'frame.noFee')
+        : formatPaise(feePaise, lang)
+      : fee === undefined
+        ? undefined
+        : fee === 0
+          ? t(lang, 'frame.noFee')
+          : formatMoney(fee, lang);
   const pairs: readonly { key: MessageKey; value: ReactNode }[] = [
     { key: 'frame.advtNo', value: <Identifier>{advtNo}</Identifier> },
     ...(category === undefined ? [] : [{ key: 'frame.category' as const, value: category }]),
-    ...(feePaise !== undefined
-      ? [{ key: 'frame.fee' as const, value: formatPaise(feePaise, lang) }]
-      : fee === undefined
-        ? []
-        : [{ key: 'frame.fee' as const, value: formatMoney(fee, lang) }]),
+    ...(feeValue === undefined ? [] : [{ key: 'frame.fee' as const, value: feeValue }]),
     { key: 'strip.lastDate', value: formatDateTime(lastDate, lang) },
   ];
   const last = pairs.length - 1;

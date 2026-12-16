@@ -155,6 +155,43 @@ export function docsDrive(): LoadedDrive {
   });
 }
 
+interface FeeRowJson {
+  id: string;
+  applicationFee: number;
+  processingCharge: number;
+  channels: Record<string, number>;
+}
+
+/** The fee rows of a JSON copy. */
+function feeRowsOf(config: JsonObject): FeeRowJson[] {
+  return (rulesOf(config).fee as { rows: FeeRowJson[] }).rows;
+}
+
+/** A fee row with an online total of 0 (channels.esahaj stays). */
+function zeroFee(row: FeeRowJson): void {
+  row.applicationFee = 0;
+  row.processingCharge = 0;
+  row.channels.online = 0;
+}
+
+/** `t_nofee_2024` (R1-69): wbp_cons_2024 with applicationFee 0, processingCharge 0, channels.online 0 in each fee row. */
+export function noFeeDrive(): LoadedDrive {
+  return editedDrive('wbp_cons_2024', (config) => {
+    renamed(config, 't_nofee_2024');
+    feeRowsOf(config).forEach(zeroFee);
+  });
+}
+
+/** `t_mixfee_2024` (R1-69): as noFeeDrive, but the row fee_full is not changed. */
+export function mixFeeDrive(): LoadedDrive {
+  return editedDrive('wbp_cons_2024', (config) => {
+    renamed(config, 't_mixfee_2024');
+    feeRowsOf(config)
+      .filter((row) => row.id !== 'fee_full')
+      .forEach(zeroFee);
+  });
+}
+
 interface BandJson {
   id: string;
   when?: unknown;

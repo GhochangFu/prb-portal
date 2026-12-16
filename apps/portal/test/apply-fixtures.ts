@@ -116,6 +116,7 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
     applicationNo: null,
     submittedAt: null,
     place: null,
+    paymentState: null,
     names: file.names,
     advertisementNo: file.advertisementNo,
     window: 'open',

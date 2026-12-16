@@ -1,6 +1,6 @@
 // 1 drive of the list (R1-13, ux p09 and p10): the name, the advertisement number, the date line,
-// the fee for the category, the result of each eligibility rule, and the action. React writes each
-// value as text.
+// the fee for the category (R1-69: "No fee for your category" for a fee of 0), the result of each
+// eligibility rule, and the action. React writes each value as text.
 import type { DriveListItem, ProfileSection } from '@prb/eligibility';
 import {
   Button,
@@ -43,7 +43,10 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
   const dateLine =
     drive.window === 'open'
-      ? t(lang, 'drives.lastDate', { date: formatDateTime(drive.closesAt, lang) })
+      ? // R1-69 (owner answer Q5 of 2026-12-16): a zero-fee drive has no payment step.
+        t(lang, drive.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate', {
+          date: formatDateTime(drive.closesAt, lang),
+        })
       : t(lang, 'drives.opensOn', { date: formatDateTime(drive.opensAt, lang) });
   return (
     <article className="rb-card">
@@ -55,7 +58,11 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           {after}
         </p>
         {drive.fee === null ? null : (
-          <p>{t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}</p>
+          <p>
+            {drive.fee.onlinePaise === 0
+              ? t(lang, 'drives.noFee')
+              : t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}
+          </p>
         )}
         {incomplete ? null : <EligibilityList lang={lang} rows={rowsOf(rules, lang)} />}
         {overall === 'not_eligible' ? (
