@@ -1,7 +1,7 @@
 // The download of the application PDF (R1-17 lead decision L7). The route takes no application ID
 // and no account ID: the account comes from the session, the application from the drive database
 // (the submitted application of the account), the document from the newest application_pdf row
-// of the application (readCurrentDocument of @prb/documents: the API does not read the table
+// of the application (readCurrentDocument of @prb/documents/read: the API does not read the table
 // itself, design §5.1). The answer is a signed GET link with attachment and the file name
 // <applicationNo>.pdf (planner decision P10); the link needs no call to the store.
 //
@@ -13,7 +13,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
 import { ConfigError } from '@prb/config';
-import { readCurrentDocument } from '@prb/documents';
+import { readCurrentDocument } from '@prb/documents/read';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { FileStorageError } from '@prb/files';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
