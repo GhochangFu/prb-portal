@@ -147,6 +147,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0023_drive_config_withdraw',
         '0024_summary_application_no_index',
       ],
     });
@@ -170,6 +171,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0011_application_submit',
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0015_application_document',
           ],
         },
       ],

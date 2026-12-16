@@ -133,6 +133,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     const publish: Record<string, unknown> = await import('@prb/drive-config/publish');
     const names = Object.keys(publish).sort();
     expect(names).toEqual([
+      'RECHECK_EXPORT_BATCH',
       'RECHECK_PAGE_SIZE',
       'RecheckPairRefused',
       'RecheckPortInvalid',
@@ -141,6 +142,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'approveVersion',
       'collectRecheck',
       'compareVersions',
+      'findRecheckExport',
       'labelsOf',
       'listDriveStates',
       'listVersions',
@@ -148,6 +150,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'prepareVersion',
       'publishFirst',
       'readRecheck',
+      'readRecheckExportItems',
       'readRecheckMarker',
       'readVersionConfig',
       'refuseRecheck',
@@ -155,6 +158,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'runTestCandidates',
       'seatMatrixView',
       'storeRecheck',
+      'withdrawVersion',
     ]);
     expect(names.filter((name) => /record|insert|create/i.test(name))).toEqual([]);
   });

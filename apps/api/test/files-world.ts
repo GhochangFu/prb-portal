@@ -6,7 +6,12 @@
 // again when a test stopped it, and it checks that no log line and no span of the test has a key,
 // a link, a checksum or bytes of a file (TC-R1-15-17). The apps get the telemetry memory of the
 // world. After each change of the service clock, log in again.
-import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { createFileStore, loadFilesConfig, type FileStore, type FilesConfig } from '@prb/files';
 import { sniffType } from '@prb/files/pure';
 import { sha } from '@prb/files/test-support';
@@ -378,8 +383,35 @@ export async function stopStore(): Promise<void> {
   await store().stopServer();
 }
 
+// docker start of the store. startServer waits only for an answer of the store; just after a
+// restart the store can still answer a write with 500. So this waits until a PUT of a probe
+// object succeeds (R1-17 item gate R5): a later test that uploads does not depend on the order.
 export async function startStore(): Promise<void> {
-  await store().startServer();
+  const s = store();
+  await s.startServer();
+  const client = new S3Client({
+    endpoint: s.endpoint,
+    region: s.region,
+    credentials: s.rootKeys,
+    forcePathStyle: true,
+  });
+  try {
+    const deadline = Date.now() + 60_000;
+    for (;;) {
+      const written = await client
+        .send(new PutObjectCommand({ Bucket: s.filesBucket, Key: 'probe/ready', Body: 'ready' }))
+        .then(
+          () => true,
+          () => false,
+        );
+      if (written) break;
+      if (Date.now() > deadline) throw new Error('the store accepts no write after a restart');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await client.send(new DeleteObjectCommand({ Bucket: s.filesBucket, Key: 'probe/ready' }));
+  } finally {
+    client.destroy();
+  }
   stopped = false;
 }
 

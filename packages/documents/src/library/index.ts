@@ -1,0 +1,50 @@
+// The library of document templates (R1-17 lead decision L3, design conflict DC1): a frozen list in
+// code. A template changes only through a pull request; R1-30 adds the editor.
+import { checkTemplate } from '../template/check.js';
+import type { DocumentTemplate, TemplateKind } from '../template/types.js';
+import { STANDARD_APPLICATION_PDF } from './application-pdf-standard.js';
+
+const CODE = /^[a-z][a-z0-9_]{0,63}$/;
+const KINDS: readonly TemplateKind[] = ['application_pdf'];
+const LANGUAGES = ['en', 'bn'] as const;
+
+/** Throws Error('duplicate_template' | 'invalid_template') with the code and version, never a text. */
+export function validateLibrary(library: readonly DocumentTemplate[]): void {
+  const seen = new Set<string>();
+  for (const template of library) {
+    const name = `${template.code} ${String(template.version)}`;
+    const valid =
+      CODE.test(template.code) &&
+      Number.isSafeInteger(template.version) &&
+      template.version >= 1 &&
+      KINDS.includes(template.kind) &&
+      LANGUAGES.every(
+        (language) =>
+          checkTemplate({ kind: template.kind, ...template.texts[language] }).length === 0,
+      );
+    if (!valid) throw new Error(`invalid_template: ${name}`);
+    const key = `${template.kind} ${name}`;
+    if (seen.has(key)) throw new Error(`duplicate_template: ${name}`);
+    seen.add(key);
+  }
+}
+
+export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([STANDARD_APPLICATION_PDF]);
+
+validateLibrary(LIBRARY);
+
+/** The template of the code with the highest version, or undefined. */
+export function findTemplate(
+  kind: TemplateKind,
+  code: string,
+  library: readonly DocumentTemplate[] = LIBRARY,
+): DocumentTemplate | undefined {
+  let found: DocumentTemplate | undefined;
+  // The kind is a union of 1 type now; a later item adds kinds.
+  const wanted: string = kind;
+  for (const template of library) {
+    if (template.kind !== wanted || template.code !== code) continue;
+    if (found === undefined || template.version > found.version) found = template;
+  }
+  return found;
+}

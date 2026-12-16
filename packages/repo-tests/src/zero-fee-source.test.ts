@@ -61,14 +61,20 @@ const SERVICE = 'apps/api/src/application/application-submit.service.ts';
 describe('the payment state of a zero-fee application', () => {
   it('TC-R1-69-06 only the submit writes not_required', () => {
     const products = productSources();
+    // R1-17: the confirmation job and the sweep only read the state (a complete application).
     expect(products.filter((file) => code(file).includes('not_required'))).toEqual([
       'packages/application/src/payment.ts',
+      'packages/documents/src/jobs/confirmation-job.ts',
+      'packages/documents/src/jobs/rows.ts',
     ]);
     const migrations = filesOf('packages/db/migrations', /\.sql$/).filter((file) =>
       text(file).includes('not_required'),
     );
+    // R1-17 (item gate R2): the trigger document_todo of 0015 only reads the state (a complete
+    // application); it writes no payment state.
     expect(migrations.map((file) => file.slice('packages/db/migrations/'.length))).toEqual([
       'drive/0012_application_fee_payment.sql',
+      'drive/0015_application_document.sql',
     ]);
     expect(portalComponents().filter((file) => code(file).includes('not_required'))).toEqual([
       'apps/portal/components/apply/preview/SubmittedPanel.tsx',

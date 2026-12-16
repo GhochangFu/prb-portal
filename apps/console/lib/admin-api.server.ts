@@ -187,6 +187,10 @@ export interface VersionEntry {
   publishedBy: PersonView | null;
   publishedAt: string | null;
   liveAt: string | null;
+  /** The withdraw of an approved version (R1-56): null unless the state is withdrawn. */
+  withdrawnBy: PersonView | null;
+  withdrawnAt: string | null;
+  withdrawalReason: string | null;
 }
 
 /** The answer of GET /admin/v1/drives/:driveCode/versions. */
@@ -318,7 +322,7 @@ export interface RecheckView {
 }
 
 export type DriveAction =
-  'prepare' | 'approve' | 'refuse' | 'publish' | 'recheck-approve' | 'recheck-refuse';
+  'prepare' | 'approve' | 'refuse' | 'publish' | 'recheck-approve' | 'recheck-refuse' | 'withdraw';
 
 // The closed map of the actions to the end of the route.
 const ACTION_ROUTE: Readonly<Record<DriveAction, string>> = {
@@ -328,6 +332,7 @@ const ACTION_ROUTE: Readonly<Record<DriveAction, string>> = {
   publish: 'publish',
   'recheck-approve': 'recheck/approve',
   'recheck-refuse': 'recheck/refuse',
+  withdraw: 'withdraw',
 };
 
 function checkedPath(code: string, ...versions: string[]): string | undefined {
@@ -978,6 +983,81 @@ export async function openAuditExport(
   }
   await res.body?.cancel().catch(() => undefined);
   const known = EXPORT_STATUS[res.status];
+  if (known !== undefined) return { status: known };
+  logUnavailable(forward, path, { status: res.status });
+  return { status: 'unavailable' };
+}
+
+// ---- The download of a full re-check list (R1-55). ----
+
+/** The 2 lists of a re-check that the admin group gives as a CSV file. */
+export type RecheckExportList = 'not_eligible' | 'fee_changes';
+
+/** The answers of the download: the audit export answers with no too_large. */
+export type RecheckExportOpened = Exclude<AuditExportOpened, { status: 'too_large' }>;
+
+const RECHECK_DISPOSITION =
+  /^attachment; filename="recheck-[a-z][a-z0-9_]{0,52}-v[1-9][0-9]{0,5}-(not-eligible|fee-changes)\.csv"$/;
+
+const RECHECK_STATUS: Readonly<
+  Record<number, Exclude<RecheckExportOpened['status'], 'ok' | 'unavailable'>>
+> = {
+  400: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not_found',
+};
+
+/**
+ * GET /admin/v1/drives/:code/versions/:version/recheck/export?list=<list>: the answer headers,
+ * then the body as a stream (as openAuditExport). A drive code or a version that fails the check
+ * makes no call and gives not_found. ok only for 200 with the Content-Type and the file name of
+ * the admin group. A log line has the path with no query and the status only.
+ */
+export async function openRecheckExport(
+  token: string,
+  forward: Forward,
+  code: string,
+  version: string,
+  list: RecheckExportList,
+  signal: AbortSignal,
+): Promise<RecheckExportOpened> {
+  const base = checkedPath(code, version);
+  if (base === undefined) return { status: 'not_found' };
+  const path = `${base}/versions/${version}/recheck/export`;
+  const headersLimit = new AbortController();
+  const timer = setTimeout(() => {
+    headersLimit.abort();
+  }, ADMIN_API_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(
+      new URL(withQuery(path, new URLSearchParams({ list })), consoleEnv().adminApiUrl),
+      {
+        headers: callHeaders(token, forward),
+        cache: 'no-store',
+        signal: AbortSignal.any([signal, headersLimit.signal]),
+      },
+    );
+  } catch (error) {
+    logUnavailable(forward, path, { errorName: error instanceof Error ? error.name : 'unknown' });
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+  const contentType = res.headers.get('content-type');
+  const contentDisposition = res.headers.get('content-disposition');
+  if (
+    res.status === 200 &&
+    res.body !== null &&
+    contentType === CSV_TYPE &&
+    contentDisposition !== null &&
+    RECHECK_DISPOSITION.test(contentDisposition)
+  ) {
+    return { status: 'ok', contentType, contentDisposition, body: res.body };
+  }
+  await res.body?.cancel().catch(() => undefined);
+  const known = RECHECK_STATUS[res.status];
   if (known !== undefined) return { status: known };
   logUnavailable(forward, path, { status: res.status });
   return { status: 'unavailable' };

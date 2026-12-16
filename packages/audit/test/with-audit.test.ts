@@ -245,13 +245,19 @@ describe('withAudit', () => {
     expect(await rights(DRIVE)).toEqual({
       prb_app: {
         application: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-17: the PDF rows of an application; no update, no delete.
+        application_document: ['SELECT', 'INSERT'],
         // R1-14: the draft of an application; no delete.
         application_draft: ['SELECT', 'INSERT', 'UPDATE'],
         // R1-15: the upload links of a candidate; no delete.
         application_file: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-17: the confirmation rows of an application; no update, no delete.
+        application_message: ['SELECT', 'INSERT'],
         audit_change: both,
         audit_copy: both,
         audit_event: both,
+        // R1-17 item gate R2: the todo list of the documents sweep; triggers change it.
+        document_todo: ['SELECT'],
         drive_column: ['SELECT'],
         schema_migration: [],
         summary_outbox: ['SELECT'],
@@ -259,11 +265,14 @@ describe('withAudit', () => {
       },
       prb_read: {
         application: [],
+        application_document: [],
         application_draft: [],
         application_file: [],
+        application_message: [],
         audit_change: [],
         audit_copy: [],
         audit_event: [],
+        document_todo: [],
         drive_column: [],
         schema_migration: [],
         summary_outbox: [],

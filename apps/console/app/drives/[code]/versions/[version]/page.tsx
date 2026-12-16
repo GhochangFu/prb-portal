@@ -1,6 +1,6 @@
 // 1 version of the configuration of a drive (R1-29, design §8.3, §8.4): the state, the persons of
-// the 2-person publish, the content hash, the reason of a refusal, the result of the stored test
-// candidates, the seat matrix (R1-11, read-only), a link to the re-check of the applications, and
+// the 2-person publish, the content hash, the reason of a refusal, who withdrew the version, when
+// and why (R1-56), the result of the stored test candidates, the seat matrix (R1-11, read-only), a link to the re-check of the applications, and
 // the action controls. A drive code or a version that does not have its form gives 404 with no
 // call to the admin group. The console decides only which controls it shows (allows() of
 // @prb/staff); the admin group decides what is allowed. The notice of an action comes from the query (a closed list).
@@ -29,6 +29,7 @@ import {
   readNotice,
   stateWord,
   versionControls,
+  type FormError,
   type ReasonNotice,
 } from '../../../../../lib/drive-view';
 import { formTokenOf } from '../../../../../lib/form-token.server';
@@ -39,8 +40,21 @@ const TITLE = DRIVE_TEXT.versionTitle;
 
 type Params = Promise<{ code: string; version: string }>;
 
-// The title starts with "Error: " only when the page shows the refusal form with the error of its
-// reason (no JavaScript). A version that is not found has the title of not-found.tsx: the metadata
+// The error of the withdraw form (R1-56): only when the page shows the form (the control kind
+// publish). A too long reason on this page is the error of the withdraw form.
+function withdrawError(
+  formError: FormError | undefined,
+  kind: ReturnType<typeof versionControls>,
+): ReasonNotice | undefined {
+  if (kind !== 'publish' || formError === undefined) return undefined;
+  if (formError.form === 'withdraw') return formError.error;
+  return formError.form === 'refuse' && formError.error === 'reason_too_long'
+    ? 'reason_too_long'
+    : undefined;
+}
+
+// The title starts with "Error: " only when the page shows the refusal form or the withdraw form
+// with the error of its reason (no JavaScript). A version that is not found has the title of not-found.tsx: the metadata
 // calls notFound(). The metadata and the page use the same answer (readVersion).
 export async function generateMetadata({
   params,
@@ -54,8 +68,11 @@ export async function generateMetadata({
   const { call, loaded } = await readVersion(`/drives/${code}/versions/${version}`, code, version);
   metadataNotFound(loaded);
   const formError = formErrorOf(readNotice(await searchParams)?.notice);
-  if (formError?.form !== 'refuse') return { title: TITLE };
-  const shown = loaded.status === 'ok' && versionControls(loaded.value, call.me) === 'decide';
+  if (formError === undefined || loaded.status !== 'ok') return { title: TITLE };
+  const kind = versionControls(loaded.value, call.me);
+  const shown =
+    (formError.form === 'refuse' && kind === 'decide') ||
+    withdrawError(formError, kind) !== undefined;
   return { title: shown ? `${DRIVE_TEXT.errorPrefix}${TITLE}` : TITLE };
 }
 
@@ -70,9 +87,27 @@ function step(person: PersonView | null, at: string | null): ReactNode {
   );
 }
 
+// The 3 rows of a withdrawn version: who, when (as the time of the decision) and why.
+function withdrawRows(view: VersionView): { label: string; value: ReactNode }[] {
+  return [
+    { label: DRIVE_TEXT.withdrawnBy, value: <PersonName person={view.withdrawnBy} /> },
+    { label: DRIVE_TEXT.withdrawnAt, value: timeOrNone(view.withdrawnAt) },
+    {
+      label: DRIVE_TEXT.withdrawalReason,
+      value:
+        view.withdrawalReason === null ? (
+          DRIVE_TEXT.none
+        ) : (
+          <LangText text={view.withdrawalReason} />
+        ),
+    },
+  ];
+}
+
 function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
   return [
     { label: DRIVE_TEXT.stateLabel, value: stateWord(view.state) },
+    ...(view.state === 'withdrawn' ? withdrawRows(view) : []),
     { label: DRIVE_TEXT.recordedLabel, value: formatIstDateTime(view.recordedAt) },
     { label: DRIVE_TEXT.preparedByLabel, value: step(view.preparedBy, view.preparedAt) },
     { label: DRIVE_TEXT.decidedByLabel, value: step(view.decidedBy, view.decidedAt) },
@@ -95,6 +130,7 @@ function Controls({
   kind,
   tokenOf,
   reasonError,
+  withdrawReasonError,
 }: {
   view: VersionView;
   path: string;
@@ -102,6 +138,7 @@ function Controls({
   /** The form token of an action: each form carries the token of its own action. */
   tokenOf: (action: DriveAction) => string;
   reasonError: ReasonNotice | undefined;
+  withdrawReasonError: ReasonNotice | undefined;
 }): ReactNode {
   const url = `${path}/act`;
   let controls: ReactNode = null;
@@ -170,10 +207,30 @@ function Controls({
   }
   if (controls === null) return null;
   return (
-    <section aria-labelledby="actions-heading">
-      <h2 id="actions-heading">{TEXT.actionsHeading}</h2>
-      {controls}
-    </section>
+    <>
+      <section aria-labelledby="actions-heading">
+        <h2 id="actions-heading">{TEXT.actionsHeading}</h2>
+        {controls}
+      </section>
+      {kind === 'publish' ? (
+        <section aria-labelledby="withdraw-heading">
+          <h2 id="withdraw-heading">{DRIVE_TEXT.withdrawVersion}</h2>
+          <ReasonForm
+            url={url}
+            action="withdraw"
+            token={tokenOf('withdraw')}
+            id="withdraw-reason"
+            label={DRIVE_TEXT.withdrawVersion}
+            fieldLabel={DRIVE_TEXT.withdrawalReason}
+            hint={DRIVE_TEXT.withdrawHint}
+            requiredMessage={DRIVE_TEXT.withdrawalReasonRequired}
+            required
+            variant="danger"
+            serverError={withdrawReasonError}
+          />
+        </section>
+      ) : null}
+    </>
   );
 }
 
@@ -192,6 +249,7 @@ export default async function VersionPage({
   const shown = readNotice(await searchParams);
   // A form error is not a status message: the form shows it at its field.
   const formError = formErrorOf(shown?.notice);
+  const kind = versionControls(view, call.me);
   const { recheck } = view;
   return (
     <>
@@ -206,9 +264,10 @@ export default async function VersionPage({
       <Controls
         view={view}
         path={path}
-        kind={versionControls(view, call.me)}
+        kind={kind}
         tokenOf={(action) => formTokenOf(call.token, code, version, action)}
         reasonError={formError?.form === 'refuse' ? formError.error : undefined}
+        withdrawReasonError={withdrawError(formError, kind)}
       />
       <section aria-labelledby="candidates-heading">
         <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>

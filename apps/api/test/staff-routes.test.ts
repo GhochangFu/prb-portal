@@ -6,6 +6,7 @@ import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import { AuditViewService } from '../src/audit-view/audit-view.service.js';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
+import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
 import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
@@ -52,6 +53,7 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/drives/:driveCode/versions',
   'GET /admin/v1/drives/:driveCode/versions/:version',
   'GET /admin/v1/drives/:driveCode/versions/:version/recheck',
+  'GET /admin/v1/drives/:driveCode/versions/:version/recheck/export',
   'GET /admin/v1/duplicates',
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/helpdesk/candidates/:candidateId',
@@ -71,6 +73,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/drives/:driveCode/versions/:version/recheck/approve',
   'POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse',
   'POST /admin/v1/drives/:driveCode/versions/:version/refuse',
+  'POST /admin/v1/drives/:driveCode/versions/:version/withdraw',
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
   'POST /admin/v1/helpdesk/search',
@@ -146,6 +149,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       '/admin/v1/drives/kp_cons_2024/versions/2/recheck',
       undefined,
     ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions/:version/recheck/export',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions/2/recheck/export?list=fee_changes',
+      undefined,
+    ],
     ['GET /admin/v1/duplicates', 'get', '/admin/v1/duplicates', undefined],
     ['GET /admin/v1/duplicates/:id', 'get', `/admin/v1/duplicates/${id}`, undefined],
     [
@@ -201,6 +210,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'POST /admin/v1/drives/:driveCode/versions/:version/refuse',
       'post',
       '/admin/v1/drives/kp_cons_2024/versions/2/refuse',
+      { reason },
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/versions/:version/withdraw',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/versions/2/withdraw',
       { reason },
     ],
     [
@@ -279,6 +294,7 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(AuditViewService)),
       ...spyAll(m.app.get(DashboardService)),
       ...spyAll(m.app.get(DrivePublishService)),
+      ...spyAll(m.app.get(RecheckExportService)),
       ...spyAll(m.app.get(HelpdeskService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),

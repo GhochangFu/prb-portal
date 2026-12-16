@@ -15,6 +15,7 @@ import {
   type PublishName,
   type PublishWorld,
 } from './publish-world.js';
+import { both, expectCoded, split } from './race-helpers.js';
 import { eventsOf, type Row } from './staff-world.js';
 
 const world = usePublishWorld();
@@ -43,47 +44,9 @@ function post(
   return w.send(name, 'post', actOf(code, version, act), { body });
 }
 
-// 2 requests at the same time: both start before the first answer comes.
-function both(
-  a: () => Promise<request.Response>,
-  b: () => Promise<request.Response>,
-): Promise<[request.Response, request.Response]> {
-  return Promise.all([a(), b()]);
-}
-
-// An error answer with exactly the code, the detail key and the request ID.
-function expectCoded(
-  res: request.Response,
-  status: number,
-  error: string,
-  detail: { state?: string; version?: number },
-  label = '',
-): void {
-  expect(res.status, `${label} ${res.text}`).toBe(status);
-  expect(res.body, label).toStrictEqual({
-    error,
-    ...detail,
-    requestId: res.headers['x-request-id'],
-  });
-}
-
 // No answer was 500: the store refused the loser (no database error such as 23505).
 function expectNoFailure(w: PublishWorld): void {
   expect(eventsOf(w.M, 'config_publish_failed')).toStrictEqual([]);
-}
-
-// The winner and the loser of 2 answers: exactly 1 answer is 200.
-function split(
-  answers: [request.Response, request.Response],
-  label: string,
-): { winner: 0 | 1; won: request.Response; lost: request.Response } {
-  const [a, b] = answers;
-  const statuses = [a.status, b.status];
-  expect(
-    statuses.filter((status) => status === 200),
-    `${label} ${a.text} ${b.text}`,
-  ).toHaveLength(1);
-  return a.status === 200 ? { winner: 0, won: a, lost: b } : { winner: 1, won: b, lost: a };
 }
 
 // The publish row of a version (undefined: no row).

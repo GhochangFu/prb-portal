@@ -247,6 +247,7 @@ describe('the central table notification_log', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0023_drive_config_withdraw',
         '0024_summary_application_no_index',
       ],
     });

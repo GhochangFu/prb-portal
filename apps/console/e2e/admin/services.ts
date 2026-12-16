@@ -115,14 +115,20 @@ export type ControlOp =
   // R1-29: the fake port gives 1 more application for the drive: a copy of A-0001 with the ID,
   // after the applications of the reset (a new marker of the re-check, TC-R1-29-86).
   | { op: 'app-add'; driveCode: string; applicationId: string }
+  // R1-55: the fake port gives `count` copies of A-0001 for the drive, with the IDs B-00001 …
+  // (5 digits), in place of the applications of the reset (`GX`: count 2500). reset gives back
+  // the applications of the reset.
+  | { op: 'app-copies'; driveCode: string; count: number }
   // The real clock, no fault, Redis running, M running with the default settings.
   | { op: 'reset' };
 
 export type DriveStep = 'prepare' | 'approve' | 'publish';
 // The edited versions that a test can record: K2F of the test-case file (the corrigendum v2 with
 // the label of the field category, the edit window, and the e-Sahaj charge changed), and SM2 of
-// R1-11 (version 1 with the posts and the seat matrix of SM1).
-export type EditName = 'K2F' | 'SM2';
+// R1-11 (version 1 with the posts and the seat matrix of SM1). R1-55: K2A, version 1 with the age
+// band g_mf at maxYears 29 (the edit k2a of apps/api/test/drive-publish-recheck.test.ts): the
+// re-check gives 2 not-eligible entries (A-0003, A-0005) and 0 fee entries.
+export type EditName = 'K2F' | 'SM2' | 'K2A';
 
 const EDITS: Record<EditName, (config: JsonObject) => void> = {
   K2F: (config) => {
@@ -140,6 +146,12 @@ const EDITS: Record<EditName, (config: JsonObject) => void> = {
     }
   },
   SM2: seatMatrixEdit,
+  K2A: (config) => {
+    const age = (config.rules as JsonObject).age as JsonObject;
+    const band = (age.bands as JsonObject[]).find((entry) => entry.id === 'g_mf');
+    if (band === undefined) throw new Error('no age band g_mf');
+    band.maxYears = 29;
+  },
 };
 
 function editOf(drive: TreeDrive): (config: JsonObject) => void {
@@ -476,6 +488,18 @@ async function start(
         const [first] = recheckTestApplications();
         if (first === undefined) throw new Error('no test application');
         fake.set(op.driveCode, [...base, { ...first, applicationId: op.applicationId }]);
+        return;
+      }
+      case 'app-copies': {
+        const [first] = recheckTestApplications();
+        if (first === undefined) throw new Error('no test application');
+        fake.set(
+          op.driveCode,
+          Array.from({ length: op.count }, (_, index) => ({
+            ...first,
+            applicationId: `B-${String(index + 1).padStart(5, '0')}`,
+          })),
+        );
         return;
       }
       case 'drive-record':

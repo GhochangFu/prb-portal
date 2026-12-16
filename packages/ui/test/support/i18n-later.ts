@@ -126,3 +126,18 @@ export const R1_69_KEYS: readonly string[] = [
   'drives.lastDateNoFee',
   'submitted.complete',
 ];
+
+/** The new keys of R1-17 (plan "Fixed values": the PDF labels and the texts of the PDF link). */
+export const R1_17_KEYS: readonly string[] = [
+  'pdf.form.title',
+  'pdf.form.advertisementNo',
+  'pdf.form.submittedOn',
+  'pdf.form.photo',
+  'pdf.form.signature',
+  'pdf.download',
+  'pdf.note',
+  'pdf.notReady',
+  'pdf.unavailable',
+  // TC-R1-17-64 (lead request of 2026-12-16): the PDF action of a card on My applications.
+  'applications.action.download',
+];
