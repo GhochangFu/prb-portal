@@ -2,6 +2,8 @@
 // The confirmation after the final submit (R1-16 lead decision L8): the application number, the
 // name, the time of the submit, and "Pay the fee", which is inactive until the payment opens. The
 // heading has the id of the heading of a step, so the focus goes to it after the submit.
+// R1-69: an application with the payment state 'not_required' (fee 0) is complete at the submit:
+// the panel says so and shows no "Pay the fee" button and no payment note.
 import type { DraftView } from '@prb/application/form';
 import { Button, formatDateTime, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
@@ -11,6 +13,7 @@ const PAY_NOTE_ID = 'rb-pay-note';
 
 export function SubmittedPanel({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
   useSettleOnMount();
+  const complete = view.paymentState === 'not_required';
   return (
     <section className="rb-panel" aria-labelledby={SECTION_HEADING_ID}>
       <div className="rb-panel-head">
@@ -32,12 +35,18 @@ export function SubmittedPanel({ lang, view }: { lang: Lang; view: DraftView }):
         {view.submittedAt === null ? null : (
           <p>{t(lang, 'submitted.on', { date: formatDateTime(view.submittedAt, lang) })}</p>
         )}
-        <p>
-          <Button variant="primary" inactive describedBy={PAY_NOTE_ID}>
-            {t(lang, 'submitted.pay')}
-          </Button>
-        </p>
-        <p id={PAY_NOTE_ID}>{t(lang, 'submitted.payNote')}</p>
+        {complete ? (
+          <p>{t(lang, 'submitted.complete')}</p>
+        ) : (
+          <>
+            <p>
+              <Button variant="primary" inactive describedBy={PAY_NOTE_ID}>
+                {t(lang, 'submitted.pay')}
+              </Button>
+            </p>
+            <p id={PAY_NOTE_ID}>{t(lang, 'submitted.payNote')}</p>
+          </>
+        )}
       </div>
     </section>
   );

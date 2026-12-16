@@ -59,3 +59,20 @@ describe('TC-R1-16-03 the files of drives/ do not change', () => {
     }
   });
 });
+
+// R1-69 (lead decision L6): the zero-fee fixtures are synthetic test drives; no published file of
+// drives/ changes (the same check as TC-R1-16-03). TC-R1-69-39: the full run of the item is its
+// gate; this test carries its ID.
+describe('TC-R1-69-37 the files of drives/ do not change', () => {
+  it('TC-R1-69-37, TC-R1-69-39 no published drive file is edited; the full run is the gate', () => {
+    const files = driveFiles();
+    expect(files).toStrictEqual(Object.keys(HASHES).sort());
+    expect(files).toHaveLength(13);
+    for (const file of files) {
+      const hash = createHash('sha256')
+        .update(readFileSync(join(repoRoot, DRIVES, file)))
+        .digest('hex');
+      expect({ file, hash }).toStrictEqual({ file, hash: HASHES[file] });
+    }
+  });
+});

@@ -6,6 +6,7 @@ import { checklistOf } from './checklist.js';
 import { declarationOf } from './declaration.js';
 import { effectiveValues } from './merge.js';
 import { ownValue } from './own.js';
+import type { PaymentState } from './payment.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
 import { storedDeclarationsOf } from './declarations.js';
 import { documentRowsOf, uploadSlotsOf } from './uploads.js';
@@ -172,7 +173,13 @@ export function buildDraftView(input: {
   /** The names of the profile for the preview. */
   applicant: { name: string; fatherName: string | null; motherName: string | null };
   /** With it, the view has the state 'submitted'. */
-  submitted?: { applicationNo: string; submittedAt: Date; place: string };
+  submitted?: {
+    applicationNo: string;
+    submittedAt: Date;
+    place: string;
+    /** As stored in the application row (R1-69). */
+    paymentState: PaymentState;
+  };
   /** The name of the account (planner decision P5). */
   applicantName: string;
   onTextError?: (ruleId: string) => void;
@@ -188,6 +195,7 @@ export function buildDraftView(input: {
     applicationNo: submitted?.applicationNo ?? null,
     submittedAt: submitted?.submittedAt.toISOString() ?? null,
     place: submitted?.place ?? null,
+    paymentState: submitted?.paymentState ?? null,
     names: { en: facts.names.en, bn: facts.names.bn },
     advertisementNo: facts.advertisementNo,
     window: input.window,
