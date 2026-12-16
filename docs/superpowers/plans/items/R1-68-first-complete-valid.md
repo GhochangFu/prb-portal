@@ -349,7 +349,7 @@ create trigger hold_check_enqueue after insert or update of unlinked_at on candi
       (the pattern of `packages/db/test/application-file-migration.test.ts` and
       `packages/db/test/duplicate-check.test.ts`: `filesBefore`, `runCli`, `asMigrator`,
       `inTestActor`, `refusal`, `changesOf`, `chainProblems`). The helper `seedRow(no, candidate,
-  state, paymentState, submittedAt)` inserts 1 submitted `application` row as the superuser
+state, paymentState, submittedAt)` inserts 1 submitted `application` row as the superuser
       with all columns of `application_submitted_check` and a fee that agrees with
       `application_fee_payment_check`.
   - `it('TC-R1-68-12 the drive migration adds application_hold, keeps the application rows, and a second run applies nothing')`:
@@ -1425,7 +1425,7 @@ nextCursor: null, total: 0 }`. (b) 101 `seedHold` rows in `Z0` with distinct `he
 - [ ] **Step 3: Commit.** `test(red): TC-R1-68-29, TC-R1-68-50 to TC-R1-68-55`
 - [ ] **Step 4: Write the module**, the 2 routes, the 3 read functions of the store and the 2
       error codes. `HoldModule`: `controllers: [HoldController]`, `providers: [HoldService,
-  { provide: HOLD_DRIVES, useFactory: () => new DriveConnectionsHolder() }]`. Remove the
+{ provide: HOLD_DRIVES, useFactory: () => new DriveConnectionsHolder() }]`. Remove the
       `existsSync` guard of `apps/api/src/hold` in `hold-boundaries.test.ts`.
 - [ ] **Step 5: Run.** `pnpm build`. In `apps/api`: the 2 new files and each test that reads the
       route list of the admin group (`grep -rln "admin/v1/duplicates" apps/api/test`). In
