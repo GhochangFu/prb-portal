@@ -1,0 +1,281 @@
+// The download of the application PDF (R1-17 lead decision L7): the route gives a redirect to a
+// signed GET link of the newest document of the application of the account of the session. The
+// route takes no application ID; it writes no row and no audit event (P11), and 1 log line with
+// no link, no key and no candidate value.
+import { createHash, randomUUID } from 'node:crypto';
+import { Reflector } from '@nestjs/core';
+import { ConfigError } from '@prb/config';
+import { driveDb, withAdmin } from '@prb/test-world';
+import type request from 'supertest';
+import { describe, expect, it, vi } from 'vitest';
+import { ApplicationPdfController } from '../src/application/application-pdf.controller.js';
+import { IS_PUBLIC } from '../src/common/public.decorator.js';
+import type { StaffRuntime } from '../src/staff/staff.runtime.js';
+import { STAFF_RUNTIME } from '../src/staff/tokens.js';
+import { eventsOf, expectError, type ApiApp } from './account-world.js';
+import { expectNoFileSecret, logTexts, objectStore, stopStore } from './files-world.js';
+import type { ProfileWorld } from './profile-world.js';
+import {
+  P1,
+  T1,
+  countsOf,
+  draftD4,
+  keyOfLink,
+  pdf,
+  pdfBytes,
+  pdfHolder,
+  seedDocument,
+  setClock,
+  submittedCand,
+  useSubmitWorld,
+  usePdfStore,
+} from './pdf-world.js';
+
+const world = useSubmitWorld();
+
+const DBW = 'wbp_cons_2024';
+const STAFF_COOKIE = '__Host-prb_staff';
+
+async function setup(): Promise<{ w: ProfileWorld; c: ApiApp }> {
+  const w = world();
+  setClock(w, T1);
+  return { w, c: await w.c() };
+}
+
+// A redirect of DL: 302, no body, no-store, a Location on the origin of the store. The link.
+function redirectOf(res: request.Response): string {
+  expect(res.status, res.text).toBe(302);
+  expect(res.text).toBe('');
+  expect(res.headers['cache-control']).toBe('no-store');
+  const location = res.headers.location as string | undefined;
+  if (location === undefined) throw new Error('no Location');
+  expect(new URL(location).origin).toBe(new URL(objectStore().endpoint).origin);
+  return location;
+}
+
+function base64Sha(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('base64');
+}
+
+describe('the download of the application PDF', () => {
+  it('TC-R1-17-31 the owner gets a redirect to a signed link of the PDF', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    expect(p1.applicationNo).toBe('WC24000001');
+    const first = await seedDocument(w, DBW, p1.applicationId, pdfBytes('first'));
+    const link = redirectOf(await pdf(c, p1.cookie, DBW));
+    expect(keyOfLink(link)).toBe(first.key);
+    const got = await fetch(link);
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-type')).toBe('application/pdf');
+    expect(got.headers.get('content-disposition')).toBe('attachment; filename="WC24000001.pdf"');
+    const bytes = new Uint8Array(await got.arrayBuffer());
+    expect(base64Sha(bytes)).toBe(first.sha256);
+
+    // With 2 rows the link is for the row with the highest id.
+    const second = await seedDocument(w, DBW, p1.applicationId, pdfBytes('second'));
+    const newer = redirectOf(await pdf(c, p1.cookie, DBW));
+    expect(keyOfLink(newer)).toBe(second.key);
+    const again = await fetch(newer);
+    expect(again.status).toBe(200);
+    expect(base64Sha(new Uint8Array(await again.arrayBuffer()))).toBe(second.sha256);
+  });
+
+  it('TC-R1-17-32 a caller with no permission gets no PDF', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    const doc1 = await seedDocument(w, DBW, p1.applicationId, pdfBytes('p1'));
+    const p3 = await submittedCand(w, c, 'RAHUL DAS');
+    expect(p3.applicationNo).toBe('WC24000002');
+    const forbidden = [p1.applicationNo, doc1.key, 'documents/'];
+
+    const answers: request.Response[] = [];
+    // (a) No cookie.
+    const none = await pdf(c, undefined, DBW);
+    expectError(none, 401, 'unauthorized');
+    answers.push(none);
+    // (b) A cookie that is not a session.
+    const fake = await pdf(c, '__Host-prb_session=not-a-session', DBW);
+    expectError(fake, 401, 'unauthorized');
+    answers.push(fake);
+    // (c) P3 with the ID and the number of the application of P1 in the query.
+    const query = `?applicationId=${p1.applicationId}&applicationNo=${p1.applicationNo}`;
+    const notReady = await pdf(c, p3.cookie, DBW, { query });
+    expectError(notReady, 404, 'pdf_not_ready');
+    answers.push(notReady);
+    const doc3 = await seedDocument(w, DBW, p3.applicationId, pdfBytes('p3'));
+    const own = await pdf(c, p3.cookie, DBW, { query });
+    const link = redirectOf(own);
+    expect(keyOfLink(link)).toBe(doc3.key);
+    const got = await fetch(link);
+    expect(got.status).toBe(200);
+    expect(base64Sha(new Uint8Array(await got.arrayBuffer()))).toBe(doc3.sha256);
+    answers.push(own);
+    // (d) P3 on a drive that is not known.
+    const unknown = await pdf(c, p3.cookie, 'xx_2099');
+    expectError(unknown, 404, 'drive_not_found');
+    answers.push(unknown);
+    // (e) A session of the staff session store of the admin group.
+    const m = await w.m();
+    const { sessions } = m.app.get<StaffRuntime>(STAFF_RUNTIME, { strict: false });
+    const staffId = randomUUID();
+    const staff = await sessions.create(staffId, await sessions.generation(staffId));
+    if (staff === undefined) throw new Error('no staff session');
+    const staffRes = await pdf(c, `${STAFF_COOKIE}=${staff.token}`, DBW);
+    expectError(staffRes, 401, 'unauthorized');
+    answers.push(staffRes);
+
+    for (const res of answers) {
+      const text = `${res.text} ${String(res.headers.location ?? '')}`;
+      for (const value of forbidden) expect(text.includes(value), value).toBe(false);
+    }
+    expect(String(own.headers.location)).not.toContain(doc1.key);
+  });
+
+  it('TC-R1-17-33 an application with no PDF gives 404 with a code only', async () => {
+    const { w, c } = await setup();
+    const drafted = await draftD4(w, c, P1);
+    const draftOnly = await pdf(c, drafted.cookie, DBW);
+    expectError(draftOnly, 404, 'application_not_found');
+    const submitted = await submittedCand(w, c);
+    const notMade = await pdf(c, submitted.cookie, DBW);
+    expectError(notMade, 404, 'pdf_not_ready');
+    for (const res of [draftOnly, notMade]) {
+      for (const text of ['stack', 'documents/', 'application_document', 'select', 'at ']) {
+        expect(res.text.includes(text), text).toBe(false);
+      }
+    }
+  });
+
+  it('TC-R1-17-34 the link has the life of the read links and the route writes no row', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    const doc = await seedDocument(w, DBW, p1.applicationId, pdfBytes('ttl'));
+    usePdfStore(c, { readLinkTtlSeconds: 2 });
+    const before = await countsOf(w, DBW, p1.id);
+    const links: string[] = [];
+    for (let i = 0; i < 3; i += 1) links.push(redirectOf(await pdf(c, p1.cookie, DBW)));
+    const [first] = links;
+    if (first === undefined) throw new Error('no link');
+    expect(keyOfLink(first)).toBe(doc.key);
+    expect((await fetch(first)).status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    expect((await fetch(first)).status).toBe(403);
+    const after = await countsOf(w, DBW, p1.id);
+    expect(after.events).toBe(before.events);
+    expect(after.changes).toBe(before.changes);
+    expect(eventsOf(c, 'application_pdf_link_issued')).toHaveLength(3);
+  });
+
+  it('TC-R1-17-35 no log line has the link, the key or a candidate value', async () => {
+    const w = world();
+    w.configure({ LOG_LEVEL: 'debug' });
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await submittedCand(w, c);
+    const doc = await seedDocument(w, DBW, p1.applicationId, pdfBytes('logs'));
+    const link = redirectOf(await pdf(c, p1.cookie, DBW));
+    expect((await pdf(c, undefined, DBW)).status).toBe(401);
+    const p3 = await submittedCand(w, c, 'RAHUL DAS');
+    expect((await pdf(c, p3.cookie, DBW)).status).toBe(404);
+    expect((await pdf(c, p3.cookie, 'xx_2099')).status).toBe(404);
+
+    const issued = eventsOf(c, 'application_pdf_link_issued');
+    expect(issued).toHaveLength(1);
+    expect(issued[0]).toMatchObject({
+      accountId: p1.id,
+      driveCode: DBW,
+      applicationId: p1.applicationId,
+      documentId: doc.id,
+    });
+    expect(issued[0]?.requestId).toEqual(expect.any(String));
+
+    const { lines, spans } = logTexts();
+    const url = new URL(link);
+    const forbidden = [
+      link,
+      url.search,
+      'X-Amz-',
+      'documents/',
+      doc.key,
+      p1.applicationNo,
+      p3.applicationNo,
+      'ANANYA',
+      'RAHUL',
+      'Kolkata',
+    ];
+    for (const [where, texts] of [
+      ['log line', lines],
+      ['span', spans],
+    ] as const) {
+      texts.forEach((text, index) => {
+        for (const value of forbidden) {
+          expect(text.includes(value), `${where} ${String(index)} has ${value}`).toBe(false);
+        }
+      });
+    }
+    expectNoFileSecret(lines, spans);
+  });
+
+  it('TC-R1-17-57 a drive code with SQL characters gives 404', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    await seedDocument(w, DBW, p1.applicationId, pdfBytes('sql'));
+    for (const code of [
+      encodeURIComponent("wbp_cons_2024';--"),
+      encodeURIComponent("' or 1=1 --"),
+    ]) {
+      expectError(await pdf(c, p1.cookie, code), 404, 'drive_not_found');
+    }
+    const counts = await withAdmin(w.pg, driveDb(DBW), async (client) => {
+      const result = await client.query<{ application: number; document: number }>(
+        'select (select count(*) from public.application)::int as application, (select count(*) from public.application_document)::int as document',
+      );
+      return result.rows[0];
+    });
+    expect(counts).toStrictEqual({ application: 1, document: 1 });
+  });
+
+  it('TC-R1-17-60 a store setting error gives 503 with no detail', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    await seedDocument(w, DBW, p1.applicationId, pdfBytes('503'));
+    const holder = pdfHolder(c);
+    const spy = vi.spyOn(holder, 'get').mockImplementation(() => {
+      throw new ConfigError(['FILES_S3_BUCKET']);
+    });
+    const res = await pdf(c, p1.cookie, DBW);
+    expectError(res, 503, 'storage_unavailable');
+    expect(res.headers['retry-after']).toBe('30');
+    const host = new URL(objectStore().endpoint);
+    for (const text of [host.host, host.hostname, objectStore().filesBucket, 'stack', 'Error']) {
+      expect(res.text.includes(text), text).toBe(false);
+    }
+    const lines = eventsOf(c, 'application_pdf_storage_unavailable');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ settings: ['FILES_S3_BUCKET'], driveCode: DBW });
+    spy.mockRestore();
+
+    // With the store server stopped, the route still gives the link: it makes no call to the store.
+    usePdfStore(c);
+    await stopStore();
+    redirectOf(await pdf(c, p1.cookie, DBW));
+  });
+
+  it('TC-R1-17-32 the other methods of the path give 404 with a session, and no route is public', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    for (const method of ['post', 'put', 'patch', 'delete'] as const) {
+      expect((await pdf(c, p1.cookie, DBW, { method })).status, method).toBe(404);
+      expect([401, 403]).toContain((await pdf(c, undefined, DBW, { method })).status);
+    }
+    const reflector = new Reflector();
+    const proto = ApplicationPdfController.prototype as unknown as Record<string, unknown>;
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      const handler = proto[name];
+      if (name === 'constructor' || typeof handler !== 'function') continue;
+      expect(reflector.get<boolean | undefined>(IS_PUBLIC, handler), name).toBeUndefined();
+    }
+    expect(reflector.get<boolean | undefined>(IS_PUBLIC, ApplicationPdfController)).toBeUndefined();
+  });
+});

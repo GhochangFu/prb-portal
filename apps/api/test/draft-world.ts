@@ -493,6 +493,9 @@ export function useDraftWorld(
         await c.query('delete from public.application_draft');
         // R1-16 (planner decision P18): no application and no outbox row; numbers start at 1.
         await c.query('delete from public.summary_outbox');
+        // R1-17: the documents and the messages of an application go first (foreign keys).
+        await c.query('delete from public.application_document');
+        await c.query('delete from public.application_message');
         await c.query('delete from public.application');
         await c.query('alter sequence public.application_no_seq restart with 1');
         watermarks.set(database, await watermarkOf(c));
