@@ -79,8 +79,8 @@ test.describe('the profile read view', () => {
     await expect(personal.locator('.rb-review-row')).toHaveCount(10);
 
     const contact = section(page, 'contact');
-    await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001For SMS alerts');
-    await expect(rowValue(contact, 'Email ID')).toHaveText('ananya@example.testFor e-mail alerts');
+    await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001 For SMS alerts');
+    await expect(rowValue(contact, 'Email ID')).toHaveText('ananya@example.test For e-mail alerts');
     await expect(contact.locator('input, select, textarea')).toHaveCount(0);
     await expect(contact.getByRole('link')).toHaveCount(0);
 
