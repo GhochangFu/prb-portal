@@ -162,7 +162,10 @@ describe('the queues documents and documents-sweep', () => {
     expect(w.email.calls).toBe(1);
     expect(w.email.sent).toEqual([]);
     const log = await w.notificationLog();
-    expect(log.find((row) => row.channel === 'email')).toMatchObject({ status: 'failed' });
+    expect(log.find((row) => row.channel === 'email')).toMatchObject({
+      status: 'failed',
+      error_code: 'permanent_send_error',
+    });
     expect(w.sms.sent).toHaveLength(1);
     expect(await confirmationAgain(w, applicationId)).toEqual({ status: 'exists' });
     expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 0 });
