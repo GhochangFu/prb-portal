@@ -1,5 +1,11 @@
 // The SQL of the document jobs for application, application_document and application_message
 // (R1-17 planner decision P16): fixed `sql` templates, each value a parameter.
+//
+// Module boundaries (design §5.1, gate finding F15): application_document and application_message
+// belong to this module; other modules read them only through readCurrentDocument (exported from
+// `@prb/documents`). The reads of the table application of a drive here follow the precedent of
+// @prb/summary and @prb/duplicates (they read the application table of a drive) and of
+// @prb/files/jobs (it reads application_file of the drive for the print job).
 import type { FormColumns } from '@prb/application';
 import { sql, type Kysely, type Transaction } from 'kysely';
 
@@ -180,4 +186,17 @@ export async function readConfirmationTodo(
             where m.application_id = a.id and m.kind = 'confirmation') < 2
     order by a.id limit ${limit}`.execute(db);
   return result.rows.map((row) => row.id);
+}
+
+/** The newest application_pdf row of an application (the highest id), or undefined. */
+export async function readCurrentDocument<DB>(
+  db: Kysely<DB>,
+  applicationId: string,
+): Promise<{ id: string; objectKey: string } | undefined> {
+  const result = await sql<{ id: string; object_key: string }>`select id::text as id, object_key
+    from application_document
+    where application_id = ${applicationId}::bigint and kind = 'application_pdf'
+    order by id desc limit 1`.execute(db);
+  const row = result.rows[0];
+  return row === undefined ? undefined : { id: row.id, objectKey: row.object_key };
 }

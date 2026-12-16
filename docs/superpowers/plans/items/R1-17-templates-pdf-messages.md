@@ -256,7 +256,7 @@ apps/worker/src/processors/documents.processor.ts               new
 apps/worker/test/documents-world.ts  documents.test.ts  documents-config.test.ts   new
 apps/worker/Dockerfile                                          chromium, PDF_CHROMIUM_PATH
 apps/api/src/application/application-pdf.controller.ts  .service.ts  .module.ts  .tokens.ts   new
-apps/api/src/application/application-document.store.ts          new
+apps/api/src/application/application-document.store.ts          new (repair 1: removed, readCurrentDocument of @prb/documents)
 apps/api/src/groups.ts                                          1 import, 1 line
 apps/api/test/pdf-world.ts  pdf-download.test.ts                new
 apps/portal/components/apply/preview/ApplicationPdfLink.tsx  pdfLink.ts   new
@@ -1949,6 +1949,8 @@ presignGet(
 export const PDF_FILE_STORE = Symbol('PDF_FILE_STORE'); // a FileStoreHolder of this module
 
 // application-document.store.ts (Kysely builder calls with parameters)
+// Repair 1 (F15, design §5.1): removed; the service calls readCurrentDocument(db, applicationId)
+// of @prb/documents (packages/documents/src/jobs/rows.ts).
 export interface DocumentRow { id: string; objectKey: string }
 /** The newest application_pdf row of an application (the highest id), or undefined. */
 export async function readLatestDocument(db: DriveDb, applicationId: string): Promise<DocumentRow | undefined>;
@@ -2219,8 +2221,8 @@ superuser (`asAdmin` of `submit-world.ts`; export it). Until R1-69 is merged, no
     and match `/['"`]TC-R1-17-(\d\d)\b/`).
   - `TC-R1-17-63 the SQL of the item is in the files of the plan`: the product files that have
     `application_document` or `application_message` in code are exactly
-    `apps/api/src/application/application-document.store.ts`, `packages/db/src/schema.ts` and
-    `packages/documents/src/jobs/rows.ts` (use `productSources` and `code` as
+    `packages/db/src/schema.ts` and `packages/documents/src/jobs/rows.ts` (repair 1, F15: the
+    API store `application-document.store.ts` is removed) (use `productSources` and `code` as
     `application-submit-source.test.ts` does; move the 2 helpers to a shared file of
     `packages/repo-tests/src` if they are not exported).
 - [ ] **Step 2: Run and see the failure.** `pnpm --filter @prb/repo-tests test -- documents-source`.

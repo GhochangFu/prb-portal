@@ -76,6 +76,9 @@ importers:
       '@prb/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@prb/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@prb/drive-config':
         specifier: workspace:*
         version: link:../../packages/drive-config
