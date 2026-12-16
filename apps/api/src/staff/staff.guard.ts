@@ -174,7 +174,8 @@ export class StaffGuard implements CanActivate {
       throw new InternalServerErrorException();
     }
     // A session needs the 2FA of the account. The command reset-super-admin-2fa removes the 2FA in
-    // the database only (it has no Redis): the next request ends each session of the account.
+    // the database (in Redis it clears only the login limit, not the sessions): the next request
+    // ends each session of the account.
     if (!canLogIn(account) || account.totpEnabledAt === null) {
       await this.redisStep(req, () => sessions.endAll(record.accountId));
       throw new UnauthorizedException();

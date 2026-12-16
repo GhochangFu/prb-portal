@@ -5,7 +5,7 @@
 // tests only. The subject is an account or, when no account exists, an e-mail address: the same
 // rules for both, so the lock does not show which accounts exist. Redis holds only the keyed hash
 // of a subject, never the subject.
-import { createHmac } from 'node:crypto';
+import { staffAttemptKey } from '@prb/staff';
 import type { Redis } from 'ioredis';
 import { STAFF_TRY_FAIL_LUA, STAFF_TRY_TAKE_LUA } from './attempts.scripts.js';
 
@@ -41,15 +41,9 @@ interface AttemptCommands {
 const CLEAN_UP_SECONDS = 60;
 const MS = 1000;
 
-// The subject of an account.
-export function staffAccountSubject(accountId: string): string {
-  return `account:${accountId}`;
-}
-
-// The subject of an e-mail address with no account.
-export function staffEmailSubject(email: string): string {
-  return `email:${email}`;
-}
+// The subjects and the key names are in @prb/staff (1 place with the break-glass command, owner
+// review of 2026-12-16).
+export { staffAccountSubject, staffEmailSubject } from '@prb/staff';
 
 function defineAttemptCommands(redis: Redis): AttemptCommands {
   redis.defineCommand('staffTryTake', { numberOfKeys: 1, lua: STAFF_TRY_TAKE_LUA });
@@ -77,8 +71,7 @@ export function createStaffAttempts(deps: {
   const lockMs = lockSeconds * MS;
   const ttlSeconds = Math.max(deps.windowSeconds, lockSeconds) + CLEAN_UP_SECONDS;
 
-  const keyOf = (subject: string): string =>
-    `${prefix}${createHmac('sha256', hmacKey).update(`staff-subject:${subject}`).digest('hex')}`;
+  const keyOf = (subject: string): string => staffAttemptKey(hmacKey, prefix, subject);
   const nowMs = (): number => deps.now().getTime();
 
   return {

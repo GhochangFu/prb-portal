@@ -1,5 +1,6 @@
 // The command line tool of the staff accounts (R1-07): create-super-admin (lead 4) and the
-// break-glass command reset-super-admin-2fa (owner change 1). A password
+// break-glass command reset-super-admin-2fa (owner change 1; since the owner review of 2026-12-16
+// it also clears the login limit in Redis). A password
 // never comes from the command line, and an error line never holds an argument value. Every line
 // goes through redact() before it reaches the output, so no URL and no URL password is shown
 // (design 16; a staff copy of redact() of @prb/db).
@@ -7,8 +8,14 @@ import { parseArgs } from 'node:util';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { ConfigError } from '@prb/config';
 import { loadMigrationConfig } from '@prb/db';
+import { Redis } from 'ioredis';
 import { StaffBootstrapError, bootstrapSuperAdmin } from './bootstrap.js';
-import { loadArgon2Params, loadFirstPasswordTtlSeconds } from './config.js';
+import {
+  loadArgon2Params,
+  loadFirstPasswordTtlSeconds,
+  loadStaffLoginUnlockConfig,
+} from './config.js';
+import { createStaffLoginUnlock } from './login-limit.js';
 import { createStaffPasswordHasher } from './password-hasher.js';
 import { maskStaffEmail, normalizeStaffEmail, normalizeStaffName } from './rules.js';
 import { StaffConflictError } from './store.js';
@@ -26,6 +33,7 @@ export interface StaffCliDeps {
 }
 
 const CREATE = 'create-super-admin';
+const REDIS_CONNECT_TIMEOUT_MS = 5000;
 const RESET = 'reset-super-admin-2fa';
 type Command = typeof CREATE | typeof RESET;
 const USAGES: Record<Command, string> = {
@@ -85,7 +93,9 @@ function urlPassword(value: string | undefined): string[] {
 function redact(text: string, secrets: readonly string[]): string {
   let result = text;
   for (const secret of secrets) result = result.split(secret).join('***');
-  return result.replace(/postgres(ql)?:\/\/\S+/g, 'postgres://***');
+  return result
+    .replace(/postgres(ql)?:\/\/\S+/g, 'postgres://***')
+    .replace(/rediss?:\/\/\S+/g, 'redis://***');
 }
 
 // The first argument that starts with -- and is not an option of the command. Its name only, with
@@ -168,8 +178,10 @@ async function createSuperAdmin(
   }
 }
 
-// 1 JSON line on success, with the masked e-mail. A refusal is 1 JSON line with a fixed code on
-// the error output (see runStaffCli), and the command changes nothing.
+// 1 JSON line for each change on success, with the masked e-mail: staff_totp_reset_cli (the 2FA
+// was removed) and staff_login_unlock_cli (the login limit was cleared). A refusal is 1 JSON line
+// with a fixed code on the error output (see runStaffCli), and the command changes nothing. All
+// settings are read first: a missing REDIS_URL or STAFF_SESSION_HMAC_KEY changes nothing.
 async function resetSuperAdmin2fa(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
@@ -178,16 +190,42 @@ async function resetSuperAdmin2fa(
 ): Promise<number> {
   const { email } = parse(argv, RESET);
   const { migrationDatabaseUrl: url } = loadMigrationConfig(env);
+  const limit = loadStaffLoginUnlockConfig(env);
   const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
+  const redis = new Redis(limit.redisUrl, {
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+    connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+    retryStrategy: () => null,
+  });
+  // A connection error comes back from the command; the event alone would stop the process.
+  redis.on('error', () => undefined);
   try {
     const reset = deps.resetTotp ?? resetSuperAdminTotp;
-    const now = (deps.now ?? (() => new Date()))();
-    const { id } = await reset(db, { email, now });
-    io.out(
-      JSON.stringify({ event: 'staff_totp_reset_cli', account: id, email: maskStaffEmail(email) }),
+    const clock = deps.now ?? (() => new Date());
+    const login = createStaffLoginUnlock(
+      redis,
+      {
+        hmacKey: limit.sessionHmacKey,
+        windowSeconds: limit.windowSeconds,
+        lockSeconds: limit.lockSeconds,
+        accountLockSeconds: limit.accountLockSeconds,
+      },
+      clock,
     );
+    const result = await reset(db, { email, now: clock(), login });
+    const masked = maskStaffEmail(email);
+    if (result.totpReset) {
+      io.out(JSON.stringify({ event: 'staff_totp_reset_cli', account: result.id, email: masked }));
+    }
+    if (result.loginUnlock) {
+      io.out(
+        JSON.stringify({ event: 'staff_login_unlock_cli', account: result.id, email: masked }),
+      );
+    }
     return 0;
   } finally {
+    redis.disconnect();
     await db.destroy();
   }
 }
@@ -198,7 +236,13 @@ export async function runStaffCli(
   io: StaffCliIo,
   deps: StaffCliDeps = {},
 ): Promise<number> {
-  const secrets = urlPassword(env.MIGRATION_DATABASE_URL);
+  const secrets = [
+    ...urlPassword(env.MIGRATION_DATABASE_URL),
+    ...urlPassword(env.REDIS_URL),
+    ...(env.STAFF_SESSION_HMAC_KEY === undefined || env.STAFF_SESSION_HMAC_KEY === ''
+      ? []
+      : [env.STAFF_SESSION_HMAC_KEY]),
+  ];
   const safe: StaffCliIo = {
     out: (line) => {
       io.out(redact(line, secrets));

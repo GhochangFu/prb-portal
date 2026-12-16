@@ -54,8 +54,13 @@ export {
 export { FIRST_PASSWORD_ALPHABET, newFirstPassword } from './first-password.js';
 export { createStaffPasswordHasher } from './password-hasher.js';
 export type { StaffPasswordHasher } from './password-hasher.js';
-export { loadArgon2Params, loadFirstPasswordTtlSeconds, loadStaffConfig } from './config.js';
-export type { StaffConfig } from './config.js';
+export {
+  loadArgon2Params,
+  loadFirstPasswordTtlSeconds,
+  loadStaffConfig,
+  loadStaffLoginUnlockConfig,
+} from './config.js';
+export type { StaffConfig, StaffLoginUnlockConfig } from './config.js';
 export {
   STAFF_OBJECT_TYPE,
   StaffConflictError,
@@ -89,3 +94,17 @@ export { StaffTotpResetError, TOTP_RESET_CLI_ACTION, resetSuperAdminTotp } from 
 export type { StaffTotpResetCode } from './totp-reset.js';
 export { runStaffCli } from './run-cli.js';
 export type { StaffCliDeps, StaffCliIo } from './run-cli.js';
+export {
+  STAFF_LOGIN_LIMIT_PREFIX,
+  STAFF_SECOND_FACTOR_PREFIX,
+  createStaffLoginUnlock,
+  staffAccountSubject,
+  staffAttemptKey,
+  staffEmailSubject,
+} from './login-limit.js';
+export type {
+  StaffAttemptPrefix,
+  StaffLoginLimitRedis,
+  StaffLoginLimitSettings,
+  StaffLoginUnlock,
+} from './login-limit.js';

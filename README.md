@@ -58,7 +58,7 @@ console.
 | `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>`  | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 12).                |
-| `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>`             | Break glass: remove the 2FA of an active super admin (runbook 12).                                         |
+| `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>`             | Break glass: remove the 2FA and clear the login limit of an active super admin (runbook 12).               |
 | `pnpm --filter portal test:e2e`                                                  | Browser test of the portal (after `pnpm build`). Also `console` and `ui-gallery`.                          |
 | `pnpm --filter @prb/rules test:browser`                                          | The rule engine vectors in headless Chromium (2 time zones).                                               |
 | `pnpm --filter @prb/drive-config cli check <file>`                               | Run the test candidates of a configuration file. No database. Exit code 0, 1 or 2.                         |
@@ -2562,7 +2562,8 @@ grant), `staff.totp_reset`, `staff.login_unlock` (`old_value` `{ lockedSeconds, 
 `new_value` `{ by }`), and for the reads `staff.list_read` and `staff.read` (no data change,
 no reason). The actor is the super admin, with the IP address, the device, the request ID and the
 reason. The command `create-super-admin` writes `staff.bootstrap_super_admin`, and the command
-`reset-super-admin-2fa` writes `staff.totp_reset_cli` (actor `system`).
+`reset-super-admin-2fa` writes `staff.totp_reset_cli` and, when it clears the login limit,
+`staff.login_unlock` with `new_value` `{ "by": "totp_reset_cli" }` (both actor `system`).
 An error of PostgreSQL or Redis in these routes gives 1 log line `staff_admin_error` (level error,
 the account ID of the actor, the request ID and the error name) and `500`.
 
@@ -3489,16 +3490,26 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     **Break glass: a super admin lost the authenticator and the recovery codes.** When no other
     super admin can reset the 2FA, run
     `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>` (the same login
-    `prb_migrator` as `create-super-admin`; no other option). For an active super admin with
+    `prb_migrator` as `create-super-admin`; no other option). The command also needs `REDIS_URL`
+    and `STAFF_SESSION_HMAC_KEY` of the admin group (and reads `STAFF_LOGIN_FAILURE_WINDOW_SECONDS`,
+    `STAFF_LOGIN_LOCK_SECONDS` and `STAFF_LOGIN_ACCOUNT_LOCK_SECONDS` when they are set); it
+    reads all settings and the login limit in Redis before any change, so a missing setting or a
+    Redis that does not answer gives exit code 1 and no change. For an active super admin with
     that e-mail, it removes the authenticator secret and the recovery codes, and writes 1 audit
-    event `staff.totp_reset_cli` (actor `system`). The password does not change. The command has
-    no Redis: each session of the account ends at its next request, because the admin group
-    refuses a session of an account with no 2FA. At the next login the person enrols the
-    authenticator again. The output is 1 JSON line
-    `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}`. An unknown
-    e-mail, another role, a disabled account or an account with no 2FA gives exit code 1, 1 JSON
-    line `{"error":"<code>"}` on the error output (`staff_not_found`, `not_super_admin`,
-    `staff_not_active` or `no_change`) and no change.
+    event `staff.totp_reset_cli` (actor `system`). Then, when Redis has a count, a lock or a delay
+    of the login limit of the account (R1-46) or tries of its second factor, it writes 1 audit
+    event `staff.login_unlock` with `new_value` `{ "by": "totp_reset_cli" }` (actor `system`) and
+    clears them: the account counter, each delay of 1 IP address, the audit marks and the
+    second-factor lock (the same clear as the unlock in the console; owner review of
+    2026-12-16). The password does not change. Each session of the account ends at its next
+    request, because the admin group refuses a session of an account with no 2FA. At the next
+    login the person enrols the authenticator again. The output is 1 JSON line for each change:
+    `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}` and
+    `{"event":"staff_login_unlock_cli","account":"<id>","email":"<masked e-mail>"}`. An account
+    with no 2FA but with a login limit gets only the clear (and its line). An unknown e-mail,
+    another role, a disabled account, or an account with no 2FA and no login limit gives exit
+    code 1, 1 JSON line `{"error":"<code>"}` on the error output (`staff_not_found`,
+    `not_super_admin`, `staff_not_active` or `no_change`) and no change.
 
 13. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
     `maxmemory-policy noeviction`, as in point 11. The generation keys `staff:sess:gen:<h>` have

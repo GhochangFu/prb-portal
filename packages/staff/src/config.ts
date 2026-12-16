@@ -1,7 +1,7 @@
 // The settings of the staff accounts (R1-07). Only the admin group of the API reads them. A bad
 // setting gives 1 ConfigError that names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
-import { ConfigError, portalOriginSchema } from '@prb/config';
+import { ConfigError, portalOriginSchema, redisUrlSchema } from '@prb/config';
 import { z } from 'zod';
 
 export interface StaffConfig {
@@ -93,6 +93,37 @@ export function loadArgon2Params(env: NodeJS.ProcessEnv): Argon2Params {
 
 export function loadFirstPasswordTtlSeconds(env: NodeJS.ProcessEnv): number {
   return parse(z.object(firstPasswordShape), env).STAFF_FIRST_PASSWORD_TTL_SECONDS;
+}
+
+// The settings of the clear of the login limit by the break-glass command reset-super-admin-2fa
+// (owner review of 2026-12-16): the Redis of the API, the HMAC key of the key names and the 3
+// settings of the TTL and the window, with the same rules as loadStaffConfig.
+export interface StaffLoginUnlockConfig {
+  redisUrl: string; // REDIS_URL
+  sessionHmacKey: string; // STAFF_SESSION_HMAC_KEY
+  windowSeconds: number; // STAFF_LOGIN_FAILURE_WINDOW_SECONDS
+  lockSeconds: number; // STAFF_LOGIN_LOCK_SECONDS
+  accountLockSeconds: number; // STAFF_LOGIN_ACCOUNT_LOCK_SECONDS
+}
+
+export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUnlockConfig {
+  const schema = z.object({
+    REDIS_URL: redisUrlSchema(),
+    ...staffSchema(env).pick({
+      STAFF_SESSION_HMAC_KEY: true,
+      STAFF_LOGIN_FAILURE_WINDOW_SECONDS: true,
+      STAFF_LOGIN_LOCK_SECONDS: true,
+      STAFF_LOGIN_ACCOUNT_LOCK_SECONDS: true,
+    }).shape,
+  });
+  const s = parse(schema, env);
+  return {
+    redisUrl: s.REDIS_URL,
+    sessionHmacKey: s.STAFF_SESSION_HMAC_KEY,
+    windowSeconds: s.STAFF_LOGIN_FAILURE_WINDOW_SECONDS,
+    lockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
+    accountLockSeconds: s.STAFF_LOGIN_ACCOUNT_LOCK_SECONDS,
+  };
 }
 
 export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {

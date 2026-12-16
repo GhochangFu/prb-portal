@@ -5,6 +5,15 @@
 // their own key prefix, HMAC key and settings. Redis holds only keyed hashes (HMAC-SHA256) of a
 // subject and of an IP limit key, never the login text, the IP address or the account ID.
 import { createHmac, randomBytes } from 'node:crypto';
+import {
+  LOGIN_LIMIT_CLEAN_UP_SECONDS,
+  LOGIN_LIMIT_UNLOCK_LUA,
+  loginLimitAccountKey,
+  loginLimitClaimKey,
+  loginLimitMarkKey,
+  loginLimitTtlSeconds,
+  type LoginLimitScope,
+} from '@prb/accounts';
 import { ipLimitKey } from '@prb/notify';
 import type { Redis } from 'ioredis';
 import {
@@ -12,10 +21,13 @@ import {
   LOGIN_LIMIT_RELEASE_LUA,
   LOGIN_LIMIT_SUCCEED_LUA,
   LOGIN_LIMIT_TAKE_LUA,
-  LOGIN_LIMIT_UNLOCK_LUA,
 } from './login-limit.scripts.js';
 
-export type LockScope = 'account_ip' | 'account';
+// The key names of a subject are in @prb/accounts (1 place with the break-glass command of
+// @prb/staff, owner review of 2026-12-16).
+export { loginLimitMarkKey };
+
+export type LockScope = LoginLimitScope;
 
 export interface NewLock {
   scope: LockScope;
@@ -90,7 +102,7 @@ interface LimitCommands {
 }
 
 // The extra life of a key after the window and the longest lock. Only for the clean-up.
-const CLEAN_UP_SECONDS = 60;
+const CLEAN_UP_SECONDS = LOGIN_LIMIT_CLEAN_UP_SECONDS;
 const MS = 1000;
 // The life of an unlock claim: 2 unlock requests at the same time give 1 claim (planner decision
 // P7). The claim ends by itself when its request stops before the release.
@@ -102,22 +114,8 @@ function hashOf(hmacKey: string, text: string): string {
 
 type KeyDeps = Pick<LoginLimitDeps, 'hmacKey' | 'prefix'>;
 
-// The account key of a subject: the account counter, the epoch and pairUntil.
-function accountKeyOf(deps: KeyDeps, subject: string): string {
-  return `${deps.prefix}a:${hashOf(deps.hmacKey, `login-limit:account:${subject}`)}`;
-}
-
-// The claim key of the unlock of a subject.
-function claimKeyOf(deps: KeyDeps, subject: string): string {
-  return `${deps.prefix}u:${hashOf(deps.hmacKey, `login-limit:unlock:${subject}`)}`;
-}
-
-// The audit mark of a subject and a scope (owner review of 2026-12-16). A keyed hash, as the other
-// keys: the name has no subject text.
-export function loginLimitMarkKey(deps: KeyDeps, subject: string, scope: LockScope): string {
-  const text = JSON.stringify([subject, scope]);
-  return `${deps.prefix}m:${hashOf(deps.hmacKey, `login-limit:mark:${text}`)}`;
-}
+const accountKeyOf = loginLimitAccountKey;
+const claimKeyOf = loginLimitClaimKey;
 
 // The key names of a subject and an IP address (planner decision P2). For the store and the tests.
 export function loginLimitKeys(
@@ -181,8 +179,7 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
   const commands = defineLimitCommands(redis);
   const windowMs = deps.windowSeconds * MS;
   // Planner decision P5. With the defaults: 1860 s.
-  const ttlSeconds =
-    deps.windowSeconds + Math.max(deps.lockSeconds, deps.accountLockSeconds) + CLEAN_UP_SECONDS;
+  const ttlSeconds = loginLimitTtlSeconds(deps);
   const nowMs = (): number => deps.now().getTime();
 
   return {

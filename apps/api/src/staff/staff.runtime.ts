@@ -7,6 +7,7 @@
 import type { OnModuleDestroy } from '@nestjs/common';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import {
+  STAFF_LOGIN_LIMIT_PREFIX,
   createStaffPasswordHasher,
   recoveryCodeKey,
   type StaffConfig,
@@ -138,7 +139,7 @@ export async function openStaffRuntime(
     loginLimit: createLoginLimit({
       redis,
       hmacKey,
-      prefix: 'staff:lim:',
+      prefix: STAFF_LOGIN_LIMIT_PREFIX,
       maxFailures: config.loginMaxFailures,
       delayBaseSeconds: config.loginDelayBaseSeconds,
       lockSeconds: config.loginLockSeconds,

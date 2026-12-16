@@ -895,7 +895,7 @@ describe('the 2FA reset', () => {
     await w.login(m, sa2, { ip: IPA });
     expect((await m.send('get', ME, { cookie: c1 })).status).toBe(200);
     expect(await staffSessionKeys(w)).toHaveLength(3);
-    // The command reset-super-admin-2fa changes only the database: it has no Redis.
+    // The command reset-super-admin-2fa removes the 2FA in the database; it ends no session.
     await w.pg.guardOff('prb_central', async (admin) => {
       await admin.query(
         'update public.staff_account set totp_secret_enc = null, totp_enabled_at = null where id = $1::uuid',
