@@ -80,7 +80,7 @@ describe('the library', () => {
     expect(findTemplate('application_pdf', 'application_pdf_standard')).toBe(standard);
     expect(findTemplate('application_pdf', 'x_unknown')).toBeUndefined();
 
-    const codes = LIBRARY.filter((item) => item.kind === 'application_pdf').map(
+    const codes = LIBRARY.filter((item: { kind: string }) => item.kind === 'application_pdf').map(
       (item) => item.code,
     );
     expect([...new Set(codes)].sort()).toEqual([...APPLICATION_PDF_TEMPLATE_CODES].sort());
