@@ -44,8 +44,9 @@ describe('2 zero-fee submits at the same time', () => {
         (row) => row.candidate_id === p1.id,
       );
       expect(rows).toHaveLength(1);
+      // R1-23 (drive 0014): the draft row of the draft key (negative id) is not counted here.
       const outbox = (await driveRows(w, Z0, 'summary_outbox')).filter(
-        (row) => (row.payload as Row).candidate_id === p1.id,
+        (row) => (row.payload as Row).candidate_id === p1.id && Number(row.application_id) > 0,
       );
       expect(outbox).toHaveLength(1);
       const events = (await driveEvents(w, Z0, 'application.submitted')).filter(
