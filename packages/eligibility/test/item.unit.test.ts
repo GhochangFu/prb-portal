@@ -50,6 +50,7 @@ describe('the item of a drive (support tests)', () => {
       'eligibility',
       'fee',
       'canStart',
+      'categoryLabel',
     ]);
     expect(item.driveCode).toBe(drive.facts.driveCode);
     expect(item.version).toBe(drive.facts.version);
