@@ -84,13 +84,7 @@ async function seedAccountAndMasters(accountId: string): Promise<void> {
 async function insertOld(accountId: string): Promise<void> {
   await asMigrator((client) =>
     client.query(
-      `insert into candidate_profile (account_id, version, father_name, mother_name, gender, category,
-         perm_state_code, perm_line, perm_district_code, perm_subdivision_code,
-         perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station,
-         comm_same_as_perm, education, languages)
-       values ($1, 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', 'OBC',
-         'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303',
-         'Asansol Junction', true, $2::jsonb, $3::jsonb)`,
+      "insert into candidate_profile (account_id, version, father_name, mother_name, gender, category, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages) values ($1, 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', 'OBC', 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $2::jsonb, $3::jsonb)",
       [
         accountId,
         JSON.stringify([
@@ -180,8 +174,10 @@ describe('R1-61 central migration 0020 (the legacy profile fields)', () => {
 
     const rowAfter = await profileJson(accountId);
     for (const column of NEW_COLUMNS) expect(rowAfter[column], column).toBeNull();
-    const rest = { ...rowAfter };
-    for (const column of NEW_COLUMNS) delete rest[column];
+    const newColumns: readonly string[] = NEW_COLUMNS;
+    const rest = Object.fromEntries(
+      Object.entries(rowAfter).filter(([column]) => !newColumns.includes(column)),
+    );
     expect(rest).toEqual(rowBefore);
 
     const second = recordIo();
@@ -218,22 +214,23 @@ describe('R1-61 central migration 0020 (the legacy profile fields)', () => {
     expect(full.category).toBe('OBC');
 
     const x31 = 'A'.repeat(31);
-    const refused: [string, string, unknown[]][] = [
-      ['(1) religion xyz', "update candidate_profile set religion = 'xyz'", []],
-      ['(2) religion_other X31', 'update candidate_profile set religion_other = $1', [x31]],
+    const refused: [string, (client: pg.ClientBase) => Promise<unknown>][] = [
+      ['(1) religion xyz', (c) => c.query("update candidate_profile set religion = 'xyz'")],
+      [
+        '(2) religion_other X31',
+        (c) => c.query('update candidate_profile set religion_other = $1', [x31]),
+      ],
       [
         '(3) community rajbansi, category OBC',
-        "update candidate_profile set community = 'rajbansi'",
-        [],
+        (c) => c.query("update candidate_profile set community = 'rajbansi'"),
       ],
       [
         '(4) religion hinduism with religion_other',
-        "update candidate_profile set religion = 'hinduism', religion_other = 'x'",
-        [],
+        (c) => c.query("update candidate_profile set religion = 'hinduism', religion_other = 'x'"),
       ],
     ];
-    for (const [label, statement, parameters] of refused) {
-      const state = await sqlStateOf(asMigrator((client) => client.query(statement, parameters)));
+    for (const [label, statement] of refused) {
+      const state = await sqlStateOf(asMigrator(statement));
       expect(state, label).toBe('23514');
       expect(await profileJson(accountId), label).toEqual(full);
     }
