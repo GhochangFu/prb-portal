@@ -83,7 +83,10 @@ export interface DocumentsWorld {
   setPayment(applicationId: string, value: string | null): Promise<void>;
   setPlace(applicationId: string, place: string): Promise<void>;
   /** Runs SQL on a database as the superuser with the triggers off. */
-  sql<R extends object>(database: string, text: string, values?: unknown[]): Promise<R[]>;
+  sql<R extends object>(
+    database: string,
+    run: (client: pg.Client) => Promise<{ rows: unknown[] }>,
+  ): Promise<R[]>;
   /** No log line and no audit value of the test holds a candidate value, a key or a PDF part. */
   expectNoCandidateValue(): Promise<void>;
 }
@@ -180,13 +183,9 @@ export function useDocumentsWorld(): () => DocumentsWorld {
     };
     const sql = async <R extends object>(
       database: string,
-      text: string,
-      values: unknown[] = [],
+      run: (client: pg.Client) => Promise<{ rows: unknown[] }>,
     ): Promise<R[]> =>
-      pgWorld.guardOff(database, async (client: pg.Client) => {
-        const result = await client.query(text, values);
-        return result.rows as R[];
-      });
+      pgWorld.guardOff(database, async (client: pg.Client) => (await run(client)).rows as R[]);
 
     world = {
       audit: pgWorld,
@@ -201,22 +200,25 @@ export function useDocumentsWorld(): () => DocumentsWorld {
           { ...options, candidate: { ...A1, ...options.candidate } },
         ),
       documents: (applicationId) =>
-        sql<DocumentRow>(
-          DATABASE,
-          'select id::text as id, application_id::text as application_id, kind, source_digest, template_code, template_version, language, object_key, size_bytes, sha256 from application_document where application_id = $1::bigint order by id',
-          [applicationId],
+        sql<DocumentRow>(DATABASE, (client) =>
+          client.query(
+            'select id::text as id, application_id::text as application_id, kind, source_digest, template_code, template_version, language, object_key, size_bytes, sha256 from application_document where application_id = $1::bigint order by id',
+            [applicationId],
+          ),
         ),
       events: (prefix) =>
-        sql<EventRow>(
-          DATABASE,
-          "select id::text as id, action, actor_id, actor_role, host(ip) as ip, object_type, object_id, new_value, old_value, request_id, txid::text as txid from audit_event where id > $1::bigint and action like $2 || '%' order by id",
-          [baseline.event, prefix],
+        sql<EventRow>(DATABASE, (client) =>
+          client.query(
+            "select id::text as id, action, actor_id, actor_role, host(ip) as ip, object_type, object_id, new_value, old_value, request_id, txid::text as txid from audit_event where id > $1::bigint and action like $2 || '%' order by id",
+            [baseline.event, prefix],
+          ),
         ),
       changes: (table) =>
-        sql<ChangeRow>(
-          DATABASE,
-          'select table_name, operation, txid::text as txid from audit_change where id > $1::bigint and table_name = $2 order by id',
-          [baseline.change, table],
+        sql<ChangeRow>(DATABASE, (client) =>
+          client.query(
+            'select table_name, operation, txid::text as txid from audit_change where id > $1::bigint and table_name = $2 order by id',
+            [baseline.change, table],
+          ),
         ),
       objectAt: (key) => rootStore.read(key, 50_000_000),
       async documentObjectCount() {
@@ -246,10 +248,11 @@ export function useDocumentsWorld(): () => DocumentsWorld {
         }
       },
       async setPrintState(candidateId, slot, state) {
-        const rows = await sql<{ upload_id: string; object_key: string }>(
-          DATABASE,
-          "select upload_id, object_key from application_file where candidate_id = $1 and slot = $2 and state = 'checked'",
-          [candidateId, slot],
+        const rows = await sql<{ upload_id: string; object_key: string }>(DATABASE, (client) =>
+          client.query(
+            "select upload_id, object_key from application_file where candidate_id = $1 and slot = $2 and state = 'checked'",
+            [candidateId, slot],
+          ),
         );
         const row = rows[0];
         if (row === undefined) throw new Error('no file row');
@@ -261,41 +264,49 @@ export function useDocumentsWorld(): () => DocumentsWorld {
           copy[copy.length - 1] = (copy.at(-1) ?? 0) ^ 0xff;
           const key = `print/${DRIVE}/${row.upload_id}`;
           await rootStore.put(key, copy, 'image/jpeg');
-          await sql(
-            DATABASE,
-            "update application_file set print_state = 'made', print_key = $3, print_size_bytes = $4, print_sha256 = $5 where candidate_id = $1 and slot = $2 and state = 'checked'",
-            [candidateId, slot, key, copy.length, sha256(copy)],
+          await sql(DATABASE, (client) =>
+            client.query(
+              "update application_file set print_state = 'made', print_key = $3, print_size_bytes = $4, print_sha256 = $5 where candidate_id = $1 and slot = $2 and state = 'checked'",
+              [candidateId, slot, key, copy.length, sha256(copy)],
+            ),
           );
         } else {
-          await sql(
-            DATABASE,
-            "update application_file set print_state = $3, print_key = null, print_size_bytes = null, print_sha256 = null where candidate_id = $1 and slot = $2 and state = 'checked'",
-            [candidateId, slot, state],
+          await sql(DATABASE, (client) =>
+            client.query(
+              "update application_file set print_state = $3, print_key = null, print_size_bytes = null, print_sha256 = null where candidate_id = $1 and slot = $2 and state = 'checked'",
+              [candidateId, slot, state],
+            ),
           );
         }
       },
       async setPayment(applicationId, value) {
-        await sql(DATABASE, 'update application set payment_state = $2 where id = $1::bigint', [
-          applicationId,
-          value,
-        ]);
+        await sql(DATABASE, (client) =>
+          client.query('update application set payment_state = $2 where id = $1::bigint', [
+            applicationId,
+            value,
+          ]),
+        );
       },
       async setPlace(applicationId, place) {
-        await sql(DATABASE, 'update application set place = $2 where id = $1::bigint', [
-          applicationId,
-          place,
-        ]);
+        await sql(DATABASE, (client) =>
+          client.query('update application set place = $2 where id = $1::bigint', [
+            applicationId,
+            place,
+          ]),
+        );
       },
       sql,
       async expectNoCandidateValue() {
-        const keys = await sql<{ key: string }>(
-          DATABASE,
-          'select object_key as key from application_file union all select print_key from application_file where print_key is not null union all select object_key from application_document',
+        const keys = await sql<{ key: string }>(DATABASE, (client) =>
+          client.query(
+            'select object_key as key from application_file union all select print_key from application_file where print_key is not null union all select object_key from application_document',
+          ),
         );
-        const events = await sql<{ value: unknown }>(
-          DATABASE,
-          'select jsonb_build_array(new_value, old_value, object_id) as value from audit_event where id > $1::bigint',
-          [baseline.event],
+        const events = await sql<{ value: unknown }>(DATABASE, (client) =>
+          client.query(
+            'select jsonb_build_array(new_value, old_value, object_id) as value from audit_event where id > $1::bigint',
+            [baseline.event],
+          ),
         );
         const texts = [
           JSON.stringify(logs),

@@ -1,0 +1,7 @@
+// The entry ./jobs of @prb/documents: the job functions of the worker (R1-17).
+export { DocumentJobError, isPermanentDocumentError, PERMANENT_DOCUMENT_ERRORS } from './errors.js';
+export type { DocumentJobErrorCode } from './errors.js';
+export { documentJobOptions, parseDocumentJobData } from './queue.js';
+export type { DocumentJobData, DocumentJobName } from './queue.js';
+export { runApplicationPdf } from './pdf-job.js';
+export type { DocumentsLogger, PdfJobDeps, PdfJobResult } from './pdf-job.js';

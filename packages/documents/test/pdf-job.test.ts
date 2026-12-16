@@ -156,14 +156,17 @@ describe('runApplicationPdf', () => {
   it('TC-R1-17-13 the PDF comes from the application row and its snapshot', async () => {
     const w = world();
     const { applicationId, candidateId } = await w.seed();
-    await w.sql('prb_central', 'update public.candidate_account set name = $2 where id = $1', [
-      candidateId,
-      'ANANYA MANDAL',
-    ]);
-    await w.sql(
-      DATABASE,
-      "insert into application_draft (candidate_id, config_version, rules_version, field_values) values ($1, 1, 'drive_a.v1', $2::jsonb)",
-      [candidateId, JSON.stringify({ hs_year: 2099, class_x_year: 2098 })],
+    await w.sql('prb_central', (client) =>
+      client.query('update public.candidate_account set name = $2 where id = $1', [
+        candidateId,
+        'ANANYA MANDAL',
+      ]),
+    );
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into application_draft (candidate_id, config_version, rules_version, field_values) values ($1, 1, 'drive_a.v1', $2::jsonb)",
+        [candidateId, JSON.stringify({ hs_year: 2099, class_x_year: 2098 })],
+      ),
     );
     const { deps, renderer } = setup(w);
     await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
@@ -174,10 +177,11 @@ describe('runApplicationPdf', () => {
     expect(html).not.toContain('MANDAL');
     expect(html).toContain('2013');
     expect(html).not.toContain('2099');
-    const prints = await w.sql<{ slot: string; print_sha256: string }>(
-      DATABASE,
-      "select slot, print_sha256 from application_file where candidate_id = $1 and state = 'checked' order by slot",
-      [candidateId],
+    const prints = await w.sql<{ slot: string; print_sha256: string }>(DATABASE, (client) =>
+      client.query(
+        "select slot, print_sha256 from application_file where candidate_id = $1 and state = 'checked' order by slot",
+        [candidateId],
+      ),
     );
     const [photo, signature] = dataUrls(html);
     expect(prints.map((row) => row.slot)).toEqual(['photo', 'signature']);
@@ -187,22 +191,24 @@ describe('runApplicationPdf', () => {
 
   it('TC-R1-17-14 only a submitted application gets a PDF', async () => {
     const w = world();
-    const { candidateId } = await w.seed();
+    await w.seed();
+    const before = await w.documentObjectCount();
     const { deps, renderer } = setup(w);
     await expect(runApplicationPdf(deps, job('987654321'), run())).resolves.toEqual({
       status: 'not_found',
     });
-    const draftRows = await w.sql<{ id: string }>(
-      DATABASE,
-      "insert into application (application_no, name, candidate_id, state) values ('WC24009999', 'DRAFT ROW', $1, 'draft') returning id::text as id",
-      [candidateId],
+    const draftRows = await w.sql<{ id: string }>(DATABASE, (client) =>
+      client.query(
+        "insert into application (application_no, name, candidate_id, state) values ('WC24009999', 'DRAFT ROW', $1, 'draft') returning id::text as id",
+        ['draft-candidate'],
+      ),
     );
     const draftId = draftRows[0]?.id ?? '';
     await expect(runApplicationPdf(deps, job(draftId), run())).resolves.toEqual({
       status: 'not_submitted',
     });
     expect(await w.documents(draftId)).toEqual([]);
-    expect(await w.documentObjectCount()).toBe(0);
+    expect(await w.documentObjectCount()).toBe(before);
     expect(await w.events('application.pdf')).toEqual([]);
     expect(renderer.calls).toEqual([]);
     expect(lines(w, 'application_pdf_skipped').map((entry) => entry.fields.reason)).toEqual([
@@ -218,10 +224,11 @@ describe('runApplicationPdf', () => {
     await runApplicationPdf(deps, job(applicationId), run());
     const [first] = await w.documents(applicationId);
     if (first === undefined) throw new Error('no row');
-    const prints = await w.sql<{ print_sha256: string }>(
-      DATABASE,
-      "select print_sha256 from application_file where candidate_id = $1 and state = 'checked' order by slot",
-      [candidateId],
+    const prints = await w.sql<{ print_sha256: string }>(DATABASE, (client) =>
+      client.query(
+        "select print_sha256 from application_file where candidate_id = $1 and state = 'checked' order by slot",
+        [candidateId],
+      ),
     );
     const view = viewA1();
     const digest = sourceDigestOf({
@@ -258,6 +265,7 @@ describe('runApplicationPdf', () => {
   it('TC-R1-17-16 a second run makes nothing', async () => {
     const w = world();
     const { applicationId } = await w.seed();
+    const before = await w.documentObjectCount();
     const { deps, renderer, store } = setup(w);
     await runApplicationPdf(deps, job(applicationId), run());
     for (let again = 0; again < 2; again += 1) {
@@ -268,7 +276,7 @@ describe('runApplicationPdf', () => {
     expect(store.puts).toHaveLength(1);
     expect(renderer.calls).toHaveLength(1);
     expect(await w.documents(applicationId)).toHaveLength(1);
-    expect(await w.documentObjectCount()).toBe(1);
+    expect(await w.documentObjectCount()).toBe(before + 1);
     expect(await w.events('application.pdf_made')).toHaveLength(1);
     expect(lines(w, 'application_pdf_exists')).toHaveLength(2);
   });
@@ -336,10 +344,11 @@ describe('runApplicationPdf', () => {
     await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
       status: 'made',
     });
-    const prints = await w.sql<{ print_sha256: string }>(
-      DATABASE,
-      "select print_sha256 from application_file where candidate_id = $1 and slot = 'photo'",
-      [candidateId],
+    const prints = await w.sql<{ print_sha256: string }>(DATABASE, (client) =>
+      client.query(
+        "select print_sha256 from application_file where candidate_id = $1 and slot = 'photo'",
+        [candidateId],
+      ),
     );
     const [printPhoto] = dataUrls(renderer.calls[0] ?? '');
     expect(sha256(printPhoto ?? new Uint8Array())).toBe(prints[0]?.print_sha256);
@@ -368,6 +377,7 @@ describe('runApplicationPdf', () => {
   it('TC-R1-17-20 a store error gives a retry and then 1 PDF', async () => {
     const w = world();
     const { applicationId } = await w.seed();
+    const before = await w.documentObjectCount();
     const { deps, store } = setup(w);
     store.failPut = 2;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -383,7 +393,7 @@ describe('runApplicationPdf', () => {
       status: 'made',
     });
     expect(await w.documents(applicationId)).toHaveLength(1);
-    expect(await w.documentObjectCount()).toBe(1);
+    expect(await w.documentObjectCount()).toBe(before + 1);
     const retries = lines(w, 'application_pdf_retry');
     expect(retries).toHaveLength(4);
     for (const entry of retries) {
@@ -525,9 +535,10 @@ describe('runApplicationPdf', () => {
       runApplicationPdf(deps, job('1; drop table application_document'), run()),
     );
     expect(injected.code).toBe('bad_job_data');
-    const counts = await w.sql<{ applications: string; documents: string }>(
-      DATABASE,
-      'select (select count(*) from application)::text as applications, (select count(*) from application_document)::text as documents',
+    const counts = await w.sql<{ applications: string; documents: string }>(DATABASE, (client) =>
+      client.query(
+        'select (select count(*) from application)::text as applications, (select count(*) from application_document)::text as documents',
+      ),
     );
     expect(counts).toEqual([{ applications: '1', documents: '0' }]);
   });

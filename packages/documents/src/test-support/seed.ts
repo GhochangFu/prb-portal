@@ -180,11 +180,6 @@ function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('base64');
 }
 
-// Each statement of a seed runs as the superuser with the triggers off (a test setup).
-async function seedSql(world: SeedWorld, database: string, text: string, values: unknown[]) {
-  return world.audit.guardOff(database, (client) => client.query(text, values));
-}
-
 /** Records the version of the drive file once (the SQL of seedVersion of the API tests). */
 async function seedDriveVersion(world: SeedWorld, options: SeedOptions, driveCode: string) {
   const version = options.configVersion ?? 1;
@@ -196,11 +191,11 @@ async function seedDriveVersion(world: SeedWorld, options: SeedOptions, driveCod
   options.edit?.(config);
   const loaded = loadDriveConfigText(JSON.stringify(config));
   if (!loaded.ok) throw new Error('the seed drive file does not load');
-  await seedSql(
-    world,
-    'prb_central',
-    'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, $2, $3, $4, $5) on conflict do nothing',
-    [driveCode, version, loaded.contentHash, loaded.canonicalText, rules.version],
+  await world.audit.guardOff('prb_central', (client) =>
+    client.query(
+      'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, $2, $3, $4, $5) on conflict do nothing',
+      [driveCode, version, loaded.contentHash, loaded.canonicalText, rules.version],
+    ),
   );
   return { facts: loaded.facts, rules: loaded.rules, version, rulesVersion: String(rules.version) };
 }
@@ -234,23 +229,23 @@ export async function seedSubmittedApplication(
     await world.store.put(key, original, 'image/jpeg');
     const printKey = printState === 'made' ? `print/${driveCode}/${uploadId}` : null;
     if (printKey !== null) await world.store.put(printKey, print, 'image/jpeg');
-    await seedSql(
-      world,
-      database,
-      "insert into application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, issued_at, checked_at, print_key, print_size_bytes, print_sha256, print_state) values ($1, $2, $3, $4, 'image/jpeg', $5, $6, $7, 'checked', now(), now(), $8, $9, $10, $11)",
-      [
-        candidateId,
-        uploadId,
-        slot,
-        key,
-        original.length,
-        sha256(original),
-        version,
-        printKey,
-        printKey === null ? null : print.length,
-        printKey === null ? null : sha256(print),
-        printState,
-      ],
+    await world.audit.guardOff(database, (client) =>
+      client.query(
+        "insert into application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, issued_at, checked_at, print_key, print_size_bytes, print_sha256, print_state) values ($1, $2, $3, $4, 'image/jpeg', $5, $6, $7, 'checked', now(), now(), $8, $9, $10, $11)",
+        [
+          candidateId,
+          uploadId,
+          slot,
+          key,
+          original.length,
+          sha256(original),
+          version,
+          printKey,
+          printKey === null ? null : print.length,
+          printKey === null ? null : sha256(print),
+          printState,
+        ],
+      ),
     );
   }
 
@@ -316,29 +311,29 @@ export async function seedSubmittedApplication(
     language: candidate.language,
     tickedAt: submittedAt.toISOString(),
   };
-  const result = await seedSql(
-    world,
-    database,
-    "insert into application (application_no, name, dob, gender, caste, domicile_state, post, post_preferences, payment_state, extra_fields, candidate_id, state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, 'submitted', $12, $13, $14::jsonb, $15, $16::jsonb, '[]'::jsonb, '{}'::jsonb, $17) returning id::text as id",
-    [
-      candidate.applicationNo,
-      candidate.name,
-      columns.dob,
-      columns.gender,
-      columns.caste,
-      columns.domicileState,
-      columns.post,
-      columns.postPreferences,
-      options.paymentState ?? 'pending',
-      JSON.stringify(columns.extraFields),
-      candidateId,
-      version,
-      rulesVersion,
-      JSON.stringify(snapshot),
-      candidate.place,
-      JSON.stringify(declaration),
-      submittedAt,
-    ],
+  const result = await world.audit.guardOff(database, (client) =>
+    client.query(
+      "insert into application (application_no, name, dob, gender, caste, domicile_state, post, post_preferences, payment_state, extra_fields, candidate_id, state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, 'submitted', $12, $13, $14::jsonb, $15, $16::jsonb, '[]'::jsonb, '{}'::jsonb, $17) returning id::text as id",
+      [
+        candidate.applicationNo,
+        candidate.name,
+        columns.dob,
+        columns.gender,
+        columns.caste,
+        columns.domicileState,
+        columns.post,
+        columns.postPreferences,
+        options.paymentState ?? 'pending',
+        JSON.stringify(columns.extraFields),
+        candidateId,
+        version,
+        rulesVersion,
+        JSON.stringify(snapshot),
+        candidate.place,
+        JSON.stringify(declaration),
+        submittedAt,
+      ],
+    ),
   );
   const row = (result.rows as { id: string }[])[0];
   if (row === undefined) throw new Error('seed_failed');
