@@ -643,6 +643,7 @@ export const HELPDESK_TEXT = {
   yes: 'Yes',
   no: 'No',
   noFiles: 'No files',
+  noApplications: 'No applications',
   filesUnavailable: (driveCode: string) =>
     `The files of drive ${driveCode} cannot be shown now. Try again later.`,
   openPhoto: 'Open the photo',

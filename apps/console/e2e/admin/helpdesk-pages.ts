@@ -2,7 +2,7 @@
 // navigation (click again until the target opens: TC-R1-58-43), the fields of the search form, a
 // search, and the rows of the result table. Task 11: the sign-in helpers of the helpdesk specs (a
 // page of a new browser context, a request context with a session, the form token of the page)
-// and the link to the detail page.
+// and the link to the detail page, the end of the colour transitions before axe.
 import {
   expect,
   type APIRequestContext,
@@ -182,4 +182,9 @@ export async function openDetail(page: Page, registrationNo: string, id: string)
     await link.click();
     await expect(page).toHaveURL(`${E2E_ORIGIN}/helpdesk/candidates/${id}`, { timeout: 1000 });
   }).toPass();
+}
+
+/** Waits until the colour transitions (0.15 s on the buttons after a load) end: axe reads the end colours. */
+export async function transitionsDone(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 }

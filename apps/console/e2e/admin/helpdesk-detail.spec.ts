@@ -15,6 +15,7 @@ import {
   searchOf,
   session,
   signedIn,
+  transitionsDone,
   valueField,
 } from './helpdesk-pages';
 import { CANDIDATE_VALUES, helpdeskWorld, type HIds, type HelpdeskE2e } from './helpdesk-world';
@@ -207,6 +208,7 @@ test('TC-R1-25-73 the detail of H1 shows the profile, the applications and the f
     expect(fileRequests).toEqual([]);
     // 1 read event for the detail.
     await expect.poll(async () => (await hd.readEvents()).length).toBe(1);
+    await transitionsDone(page);
     await expectNoAxeViolations(page);
   } finally {
     await page.context().close();
@@ -241,6 +243,7 @@ test('TC-R1-25-77 the error states show a notice with no technical detail', asyn
       }
       await expect(kindField(page)).toHaveValue('mobile');
       await expect(valueField(page)).toHaveValue('9876543210');
+      await transitionsDone(page);
       await expectNoAxeViolations(page);
     } finally {
       await hd.auditInsert(true);
@@ -267,6 +270,7 @@ test('TC-R1-25-77 the error states show a notice with no technical detail', asyn
     for (const technical of ['ECONNREFUSED', '127.0.0.1', 'prb_drive_kpc26', 'internal_error']) {
       expect(text.includes(technical), technical).toBe(false);
     }
+    await transitionsDone(page);
     await expectNoAxeViolations(page);
   } finally {
     await page.context().close();
@@ -356,8 +360,10 @@ test('TC-R1-25-81 the results and the detail have 1 h1, ordered headings and lan
 async function expectShellBengaliOnlyBrand(page: Page, label: string): Promise<void> {
   const outside = await page
     .locator('[lang="bn"]')
-    .evaluateAll((all) =>
-      all.filter((element) => element.closest('main') === null).map((element) => element.className),
+    .evaluateAll((all): string[] =>
+      all
+        .filter((element) => element.closest('main') === null)
+        .map((element) => element.getAttribute('class') ?? ''),
     );
   expect(outside, label).toEqual(['rb-brand-name-bn rb-brand-sub']);
 }

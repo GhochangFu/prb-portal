@@ -18,6 +18,12 @@ export const CANDIDATE_ID =
 export const SLOT = /^(?:photo|signature|document\.(?:[A-Za-z][A-Za-z0-9_]{0,63}))$/;
 const DOCUMENT_PREFIX = 'document.';
 
+/**
+ * The drive code of a file link. A copy of DRIVE_CODE of admin-api.server.ts: the components load
+ * no .server module (TC-R1-29-74).
+ */
+export const FILE_DRIVE_CODE = /^[a-z][a-z0-9_]{0,52}$/;
+
 export const SEARCH_KINDS = [
   'application_no',
   'registration_no',
@@ -308,4 +314,16 @@ export function profileGroups(view: unknown): ProfileGroupView[] {
   return rows.length === 0
     ? groups
     : [{ key: 'overview', title: HELPDESK_TEXT.overview, rows, groups: [] }, ...groups];
+}
+
+/**
+ * The name of the candidate of the profile view (personal.name), for the heading of the detail.
+ * A view with no name text gives null (the page then shows the registration number).
+ */
+export function candidateName(profile: unknown): string | null {
+  if (!isObject(profile)) return null;
+  const personal = profile['personal'];
+  if (!isObject(personal)) return null;
+  const name = personal['name'];
+  return typeof name === 'string' && name.trim() !== '' ? name : null;
 }

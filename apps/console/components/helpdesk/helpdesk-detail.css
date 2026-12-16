@@ -1,0 +1,38 @@
+/* The helpdesk detail (R1-25): the profile cards have h3 headings (the page has the h2), a group
+   inside a card is a nested list with no own padding, and a long value with no space (an e-mail
+   address of 254 characters) wraps at 320 px. */
+.helpdesk-profile-title {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  margin: 0;
+}
+.helpdesk-profile dd,
+.helpdesk-detail-files li,
+.helpdesk-detail-head h1 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.helpdesk-profile dt {
+  overflow-wrap: anywhere;
+}
+.helpdesk-profile .helpdesk-profile-row > * {
+  min-width: 0;
+}
+.helpdesk-profile dd dl {
+  padding: 0;
+}
+.helpdesk-profile .helpdesk-group-row > dd {
+  font-weight: inherit;
+}
+.helpdesk-profile .helpdesk-empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-6);
+}
+.helpdesk-detail-files {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+.helpdesk-detail-files li + li {
+  margin-top: var(--space-2);
+}

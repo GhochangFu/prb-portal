@@ -10,6 +10,7 @@ import {
   type DuplicatePairAnswer,
   type DuplicateQueueAnswer,
 } from './duplicate-view';
+import { CANDIDATE_ID } from './helpdesk-view';
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
 import { STAFF_COOKIE, type Forward } from './request-info';
@@ -528,6 +529,44 @@ export function searchHelpdesk(
   body: Record<string, string>,
 ): Promise<{ status: number; body: unknown } | { network: true }> {
   return post(HELPDESK_SEARCH_PATH, token, forward, body);
+}
+
+/** 1 checked file of an application (no object key, no upload ID, no sha256, no link). */
+export interface HelpdeskFile {
+  slot: string;
+  label: { en: string; bn: string } | null;
+  contentType: string;
+  sizeBytes: number;
+  checkedAt: string | null;
+}
+
+/** 1 application of the detail; files null: the drive database did not answer (P7). */
+export interface HelpdeskApplication {
+  driveCode: string;
+  applicationNo: string | null;
+  applicationState: string | null;
+  paymentState: string | null;
+  changedAt: string;
+  files: HelpdeskFile[] | null;
+}
+
+/** The answer of GET /admin/v1/helpdesk/candidates/:id (the full values, owner Q2). */
+export interface HelpdeskCandidateAnswer {
+  candidateId: string;
+  registrationNo: string;
+  registeredAt: string;
+  profile: unknown; // the ProfileView of the admin group, shown with profileGroups()
+  applications: HelpdeskApplication[];
+}
+
+/** GET /admin/v1/helpdesk/candidates/:id. An id that fails CANDIDATE_ID makes no call: not_found. */
+export function getHelpdeskCandidate(
+  token: string,
+  forward: Forward,
+  candidateId: string,
+): Promise<Loaded<HelpdeskCandidateAnswer>> {
+  if (!CANDIDATE_ID.test(candidateId)) return Promise.resolve({ status: 'not_found' });
+  return load(`/admin/v1/helpdesk/candidates/${candidateId.toLowerCase()}`, token, forward);
 }
 
 // ---- The audit log view (R1-28). ----

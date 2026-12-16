@@ -99,9 +99,20 @@ const APPLICATIONS: HelpdeskCandidateAnswer['applications'] = [
   },
 ];
 
-// The texts of the elements that match the pattern (the tags inside are removed).
+// The text of an HTML part: the tags removed, the character references of React read back.
+function plain(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+// The texts of the elements that match the pattern.
 function texts(html: string, pattern: RegExp): string[] {
-  return Array.from(html.matchAll(pattern), (match) => (match[1] ?? '').replace(/<[^>]*>/g, ''));
+  return Array.from(html.matchAll(pattern), (match) => plain(match[1] ?? ''));
 }
 
 // The pairs of dt and dd texts of the html, in order (a dd with a nested dl gives its first text).
@@ -293,5 +304,8 @@ describe('the call of the detail page', () => {
       });
     }
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The drive code rule of the file links is the rule of the server module.
+    const view = await import('../lib/helpdesk-view.js');
+    expect(view.FILE_DRIVE_CODE.source).toBe(api.DRIVE_CODE.source);
   });
 });

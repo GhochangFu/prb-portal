@@ -12,6 +12,7 @@ import {
   search,
   searchButton,
   signedIn,
+  transitionsDone,
 } from './helpdesk-pages';
 import { LONG, helpdeskWorld, type HIds, type HelpdeskE2e } from './helpdesk-world';
 import type { World } from './world';
@@ -146,6 +147,7 @@ test('TC-R1-25-79 axe gives 0 violations on each helpdesk page in each theme and
             if (theme !== 'light') {
               await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
             }
+            await transitionsDone(page);
             await expectNoAxeViolations(page);
           });
         }

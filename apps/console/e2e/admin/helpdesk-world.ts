@@ -417,11 +417,9 @@ async function kpsi26Version(): Promise<{ content: string; hash: string }> {
 export function helpdeskWorld(world: World): HelpdeskE2e {
   const auditInsert = (on: boolean): Promise<void> =>
     guardOff(async (c) => {
-      await c.query(
-        on
-          ? 'grant insert on public.audit_event to prb_app'
-          : 'revoke insert on public.audit_event from prb_app',
-      );
+      await (on
+        ? c.query('grant insert on public.audit_event to prb_app')
+        : c.query('revoke insert on public.audit_event from prb_app'));
     });
   return {
     async reset() {
