@@ -24,4 +24,9 @@ describe('the standard fields of the application record', () => {
       expect(ids, code).not.toContain(STANDARD_FIELDS.sportsClaim);
     }
   });
+
+  it('R1-61 P13 P22 the criminal case field and the exempted category field', () => {
+    expect(STANDARD_FIELDS.criminalCase).toBe('criminal_case');
+    expect(STANDARD_FIELDS.exemptedCategory).toBe('nco');
+  });
 });

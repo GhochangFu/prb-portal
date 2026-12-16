@@ -15,11 +15,13 @@ import type { ProfileFormValues } from '../src/types.js';
 import { buildDraftView, sectionStates } from '../src/view.js';
 import type { DraftView } from '../src/view.js';
 import { parseDraftView } from '../src/view-schema.js';
+import type { DraftProfile } from '../src/view-types.js';
 import { documentRowsOf } from '../src/uploads.js';
 import {
   DRIVE_CODES,
   EDU_W,
   docsDrive,
+  draftProfileOf,
   editedDrive,
   noFeeDrive,
   obcSplitDrive,
@@ -74,6 +76,7 @@ const VIEW_KEYS = [
   'uploads',
   'files',
   'applicant',
+  'profile',
   'checklist',
   'declaration',
   'declarations',
@@ -81,6 +84,7 @@ const VIEW_KEYS = [
   'applicantName',
 ];
 const APPLICANT = { name: 'ANANYA MONDAL', fatherName: 'SUBRATA MONDAL', motherName: null };
+const DRAFT_PROFILE = draftProfileOf();
 
 interface ViewInput {
   drive?: { facts: DriveFacts; rules: RuleConfig };
@@ -100,6 +104,7 @@ interface ViewInput {
   };
   declarations?: unknown;
   applicantName?: string;
+  draftProfile?: DraftProfile;
 }
 
 function view(input: ViewInput = {}): DraftView {
@@ -120,6 +125,7 @@ function view(input: ViewInput = {}): DraftView {
     birthDate: input.birthDate ?? '1995-06-15',
     files: input.files ?? [],
     applicant: APPLICANT,
+    draftProfile: input.draftProfile ?? DRAFT_PROFILE,
     applicantName: input.applicantName ?? 'ANANYA MONDAL',
     ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
     ...(input.submitted === undefined ? {} : { submitted: input.submitted }),
@@ -198,6 +204,7 @@ describe('buildDraftView', () => {
         previewChecklist: null,
         rules: CONS.rules,
         visibleFields: result.visibleFields,
+        community: null,
       }),
       declaration: declarationOf(CONS.facts, CONS.rules),
     });
@@ -548,6 +555,48 @@ describe('parseDraftView', () => {
   });
 });
 
+describe('the profile of the view', () => {
+  it('R1-61 P12 the view has the profile', () => {
+    const profile = draftProfileOf({ community: 'garwali' });
+    const draft = view({ draftProfile: profile });
+    expect(draft.profile).toStrictEqual(profile);
+    expect(draft.profile).not.toBe(profile);
+    expect(draft.profile.personal).not.toBe(profile.personal);
+    expect(Object.keys(draft.profile)).toEqual([
+      'personal',
+      'contact',
+      'address',
+      'education',
+      'languages',
+    ]);
+    const json = JSON.parse(JSON.stringify(draft)) as Record<string, unknown>;
+    expect(parseDraftView(json)).toEqual(draft);
+    expect(parseDraftView({ ...json, profile: undefined })).toBeNull();
+    expect(parseDraftView({ ...json, profile: { ...profile, personal: undefined } })).toBeNull();
+    // A profile with no address (null) is a view.
+    const noAddress = view({ draftProfile: { ...profile, address: null } });
+    expect(parseDraftView(JSON.parse(JSON.stringify(noAddress)))).toEqual(noAddress);
+  });
+
+  it('R1-61 P10 P13 the view of a v2 drive: profile boxes and the v2 declaration', () => {
+    const k2 = repoDrive('kp_cons_2024', 2);
+    const profile = profileFormValues(P1_FACTS, k2.rules);
+    const fieldValues = { ...profile.values, ...SVC_N, ...EDU_W, criminal_case: false };
+    const draft = view({
+      drive: k2,
+      profile,
+      fieldValues,
+      draftProfile: draftProfileOf({ community: 'garwali' }),
+    });
+    expect(draft.checklist.filter((item) => item.kind === 'profile')).toHaveLength(7);
+    expect(draft.checklist.find((item) => item.id === 'nco')?.kind).toBe('exempted');
+    expect(draft.declaration.set).toBe('constable2024_v2');
+    expect(parseDraftView(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
+    const none = view({ drive: k2, profile, fieldValues, draftProfile: draftProfileOf() });
+    expect(none.checklist.map((item) => item.id)).not.toContain('community');
+  });
+});
+
 describe('the submitted view', () => {
   it('TC-R1-16-34 the submitted view', () => {
     const draft = view({
@@ -669,6 +718,7 @@ describe('the entries', () => {
       'checkSection',
       'checklistCanonicalOf',
       'checklistDigestOf',
+      'checklistProfileOf',
       'declarationChangeOf',
       'effectiveValues',
       'formRulesOf',
@@ -683,6 +733,7 @@ describe('the entries', () => {
       'parseSlot',
       'parseSubmitBody',
       'paymentStateOf',
+      'profileKeyOf',
       'sha256Hex',
       'storedDeclarationsOf',
     ]);
@@ -690,6 +741,7 @@ describe('the entries', () => {
       'APPLICATION_SEQUENCE_DIGITS',
       'ApplicationNumberError',
       'CHECKLIST_DIGEST_PATTERN',
+      'DECLARATION_CHOICE_ITEM',
       'DECLARATION_IDS',
       'DECLARATION_TEXTS',
       'DEFAULT_DECLARATION_SETS',
@@ -706,6 +758,7 @@ describe('the entries', () => {
       'checklistCanonicalOf',
       'checklistDigestOf',
       'checklistOf',
+      'checklistProfileOf',
       'declarationChangeOf',
       'declarationOf',
       'documentRowsOf',
@@ -725,6 +778,7 @@ describe('the entries', () => {
       'parseSubmitBody',
       'paymentStateOf',
       'profileFormValues',
+      'profileKeyOf',
       'sectionStates',
       'sha256Hex',
       'storedDeclarationsOf',

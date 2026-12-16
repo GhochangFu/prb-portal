@@ -3,6 +3,7 @@ import { loadDriveConfig, loadDriveConfigText } from '@prb/drives';
 import type { DriveFacts } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
 import type { ProfileFormValues } from '../../src/types.js';
+import type { DraftProfile } from '../../src/view-types.js';
 
 /** The folder `drives/` of the repository. */
 const DRIVES_ROOT = new URL('../../../../drives/', import.meta.url);
@@ -21,8 +22,8 @@ export interface JsonObject {
   [key: string]: unknown;
 }
 
-function fileText(code: string): string {
-  return readFileSync(new URL(`${code}/v1.json`, DRIVES_ROOT), 'utf8');
+function fileText(code: string, version: number): string {
+  return readFileSync(new URL(`${code}/v${String(version)}.json`, DRIVES_ROOT), 'utf8');
 }
 
 function ok(result: ReturnType<typeof loadDriveConfigText>): LoadedDrive {
@@ -32,15 +33,20 @@ function ok(result: ReturnType<typeof loadDriveConfigText>): LoadedDrive {
   return { facts: result.facts, rules: result.rules };
 }
 
-/** The drive `drives/<code>/v1.json` of the repository, loaded. */
-export function repoDrive(code: string): LoadedDrive {
-  const bytes = new Uint8Array(readFileSync(new URL(`${code}/v1.json`, DRIVES_ROOT)));
-  return ok(loadDriveConfig(bytes, `drives/${code}/v1.json`));
+/** The drive `drives/<code>/v<version>.json` of the repository, loaded. */
+export function repoDrive(code: string, version = 1): LoadedDrive {
+  const file = `${code}/v${String(version)}.json`;
+  const bytes = new Uint8Array(readFileSync(new URL(file, DRIVES_ROOT)));
+  return ok(loadDriveConfig(bytes, `drives/${file}`));
 }
 
-/** A changed copy of a drive of the repository, loaded. */
-export function editedDrive(code: string, edit: (config: JsonObject) => void): LoadedDrive {
-  const config = JSON.parse(fileText(code)) as JsonObject;
+/** A changed copy of a drive of the repository (`v<version>.json`), loaded. */
+export function editedDrive(
+  code: string,
+  edit: (config: JsonObject) => void,
+  version = 1,
+): LoadedDrive {
+  const config = JSON.parse(fileText(code, version)) as JsonObject;
   edit(config);
   return ok(loadDriveConfigText(JSON.stringify(config)));
 }
@@ -273,4 +279,89 @@ export function deepFrozen<T>(value: T): T {
     }
   }
   return copy;
+}
+
+/** A master row of an address (synthetic). */
+function master(code: string, nameEn: string, nameBn: string) {
+  return { code, nameEn, nameBn, active: true };
+}
+
+/** `ADDR1` of the R1-12 file as a profile view address: West Bengal, with the 3 master rows. */
+export const ADDR1_VIEW: DraftProfile['address'] = {
+  permanent: {
+    state: master('IN-WB', 'West Bengal', 'পশ্চিমবঙ্গ'),
+    line: '12 Lake Road',
+    district: master('WB-KOL', 'Kolkata', 'কলকাতা'),
+    districtName: null,
+    subdivision: master('WB-KOL-S1', 'Kolkata North', 'কলকাতা উত্তর'),
+    policeStation: master('WB-KOL-PS7', 'Shyampukur', 'শ্যামপুকুর'),
+    policeStationName: null,
+    postOffice: 'Shyambazar',
+    pinCode: '700004',
+    railwayStation: 'Sealdah',
+  },
+  communicationSameAsPermanent: true,
+  communication: null,
+};
+
+/** `ADDR3` of the R1-12 file as a profile view address: another state, with the 2 free-text names. */
+export const ADDR3_VIEW: DraftProfile['address'] = {
+  permanent: {
+    state: master('IN-JH', 'Jharkhand', 'ঝাড়খণ্ড'),
+    line: '4 Station Road',
+    district: null,
+    districtName: 'Dhanbad',
+    subdivision: null,
+    policeStation: null,
+    policeStationName: 'Bank More',
+    postOffice: 'Bank More',
+    pinCode: '826001',
+    railwayStation: 'Dhanbad',
+  },
+  communicationSameAsPermanent: true,
+  communication: null,
+};
+
+/** The profile `FULL` of the R1-61 test-case file (without profileVersion), with changes. */
+export function draftProfileOf(
+  personal: Partial<DraftProfile['personal']> = {},
+  address: DraftProfile['address'] = ADDR1_VIEW,
+): DraftProfile {
+  return {
+    personal: {
+      name: 'ANANYA MONDAL',
+      dateOfBirth: '1995-06-15',
+      fatherName: 'SUBRATA MONDAL',
+      motherName: 'MITA MONDAL',
+      gender: 'female',
+      category: 'OBC',
+      maritalStatus: 'married',
+      husbandName: 'RAHUL DAS',
+      religion: 'hinduism',
+      religionOther: null,
+      community: null,
+      ...personal,
+    },
+    contact: { mobile: '9800000001', email: 'ananya@example.test' },
+    address,
+    education: [
+      {
+        level: 'madhyamik',
+        board: 'WBBSE',
+        year: 2019,
+        rollNumber: null,
+        marks: 78.25,
+        grade: null,
+      },
+      {
+        level: 'higher_secondary',
+        board: 'WBCHSE',
+        year: 2021,
+        rollNumber: null,
+        marks: null,
+        grade: 'A+',
+      },
+    ],
+    languages: [{ language: 'bengali', ability: 'read_write_speak' }],
+  };
 }
