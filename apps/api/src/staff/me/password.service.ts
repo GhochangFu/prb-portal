@@ -57,6 +57,14 @@ class ChangeRefused extends Error {
   override readonly name = 'ChangeRefused';
 }
 
+// A step after the committed change failed (500). clearSession: the answer also clears the session
+// cookie (the session did not rotate).
+export class StaffChangeCommittedError extends InternalServerErrorException {
+  constructor(readonly clearSession: boolean) {
+    super();
+  }
+}
+
 @Injectable()
 export class StaffPasswordService {
   constructor(
@@ -179,33 +187,41 @@ export class StaffPasswordService {
       }
       const failures: unknown[] = [];
       const rotation = await rotateOrEndAll(sessions, session, failures);
-      // All trusts of the account end (R1-70), after the sessions (planner decision P5). An error
-      // gives 500: the change is done (changeCommitted), and the binding to the stored hash keeps
-      // the old trusts not valid.
+      // All trusts of the account end (R1-70), after the sessions (planner decision P5). Each step
+      // runs, also when an earlier step failed.
+      let revokeError: { error: unknown } | undefined;
       try {
         await loginTrust.revokeAll(account.id);
-      } catch (error) {
-        this.logger.error(
-          {
-            event: 'staff_password_change_error',
-            ...errorFields(error),
-            ...fields,
-            changeCommitted: true,
-          },
-          'staff login trust revoke failed',
+        this.logger.info(
+          { event: 'staff_login_trust_revoked', ...fields, by: 'password_change' },
+          'staff login trust revoked',
         );
-        throw new InternalServerErrorException();
+      } catch (error) {
+        revokeError = { error };
       }
-      this.logger.info(
-        { event: 'staff_login_trust_revoked', ...fields, by: 'password_change' },
-        'staff login trust revoked',
-      );
       if (rotation === undefined) {
         // The change is done. The rotation failed: all sessions of the account end.
         this.logger.error(
           { event: 'staff_password_change_error', ...errorFields(failures[0]), ...fields },
           'staff session rotation failed',
         );
+      }
+      if (revokeError !== undefined) {
+        // A failed revoke gives 500: the change is done (changeCommitted), and the binding to the
+        // stored hash keeps the old trusts not valid. The answer still clears the session cookie
+        // when the session did not rotate.
+        this.logger.error(
+          {
+            event: 'staff_password_change_error',
+            ...errorFields(revokeError.error),
+            ...fields,
+            changeCommitted: true,
+          },
+          'staff login trust revoke failed',
+        );
+        throw new StaffChangeCommittedError(rotation === undefined || rotation === 'refused');
+      }
+      if (rotation === undefined) {
         // The end of all sessions failed too: a session can still be there.
         if (failures.length > 1) throw new InternalServerErrorException();
         return 'clear';

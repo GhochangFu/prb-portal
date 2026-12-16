@@ -10,7 +10,10 @@
 // but a login limit, only the clear runs; with neither, the command gives no_change.
 // Since R1-70 a removed 2FA also ends all trusted devices of the account in Redis (the keys and the
 // script of the API), after the TOTP transaction and before the clear of the login limit. No new
-// audit event: the end is a step of the change of staff.totp_reset_cli.
+// audit event: the end is a step of the change of staff.totp_reset_cli. When the account has a 2FA
+// at the first read, the end also runs before the TOTP transaction: an error there stops the
+// command with no change, so a retry still finds the 2FA and revokes. The end after the commit
+// closes the race with a login that made a new trust meanwhile (an end can run again).
 import { withAudit } from '@prb/audit';
 import type { Kysely } from 'kysely';
 import type { StaffLoginUnlock } from './login-limit.js';
@@ -48,8 +51,9 @@ export interface StaffTotpResetResult {
 }
 
 // email is the normal form (normalizeStaffEmail). login: the Redis of the login limit (no login:
-// the 2FA only, for the store tests). trust: the end of the trusted devices (R1-70), only when the
-// 2FA was removed. Throws StaffTotpResetError.
+// the 2FA only, for the store tests). trust: the end of the trusted devices (R1-70), before the
+// TOTP transaction when the account has a 2FA, and after it when the 2FA was removed. Throws
+// StaffTotpResetError, or the error of a step (no change when the first end fails).
 export async function resetSuperAdminTotp(
   db: Kysely<unknown>,
   input: { email: string; now: Date; login?: StaffLoginUnlock; trust?: StaffTrustRevoke },
@@ -59,6 +63,7 @@ export async function resetSuperAdminTotp(
   const { id } = found;
   // Read before any change: a Redis that does not answer stops the command with no change.
   const held = input.login === undefined ? false : await input.login.held(id);
+  if (input.trust !== undefined && hasTotp(found)) await input.trust.revokeAll(id);
   let totpReset = true;
   try {
     await resetTotpOnce(db, id, input.now, held);
@@ -90,6 +95,10 @@ export async function resetSuperAdminTotp(
   return { id, totpReset, loginUnlock: held, trustRevoked };
 }
 
+function hasTotp(account: { totpSecretEnc: unknown; totpEnabledAt: unknown }): boolean {
+  return account.totpSecretEnc !== null || account.totpEnabledAt !== null;
+}
+
 // The TOTP transaction. With no 2FA: no_change, or NoTotp (a rollback) when a login limit is held.
 async function resetTotpOnce(
   db: Kysely<unknown>,
@@ -114,7 +123,7 @@ async function resetTotpOnce(
       if (account === undefined) throw new StaffTotpResetError('staff_not_found');
       if (account.role !== 'super_admin') throw new StaffTotpResetError('not_super_admin');
       if (account.status !== 'active') throw new StaffTotpResetError('staff_not_active');
-      if (account.totpSecretEnc === null && account.totpEnabledAt === null) {
+      if (!hasTotp(account)) {
         if (held) throw new NoTotp();
         throw new StaffTotpResetError('no_change');
       }

@@ -18,7 +18,7 @@ import { STAFF_SESSION_COOKIE } from '../session/staff-session.store.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 import { StaffPasswordDto } from './password.dto.js';
-import { StaffPasswordService } from './password.service.js';
+import { StaffChangeCommittedError, StaffPasswordService } from './password.service.js';
 
 export interface MePermission {
   code: string;
@@ -71,20 +71,28 @@ export class MeController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     const { config } = this.runtime;
-    const result = await this.passwords.change({
-      state: staffOf(req),
-      currentPassword: body.currentPassword,
-      newPassword: body.newPassword,
-      ...trustOf(req, config.sessionHmacKey),
-      auditOf: (action: AuditAction) => auditContextOf(req, action),
-      requestId: requestIdOf(req),
-      ip: clientIpOf(req),
-    });
+    const cleared = cookieText(STAFF_SESSION_COOKIE, '', { maxAgeSeconds: 0 });
+    let result: Awaited<ReturnType<StaffPasswordService['change']>>;
+    try {
+      result = await this.passwords.change({
+        state: staffOf(req),
+        currentPassword: body.currentPassword,
+        newPassword: body.newPassword,
+        ...trustOf(req, config.sessionHmacKey),
+        auditOf: (action: AuditAction) => auditContextOf(req, action),
+        requestId: requestIdOf(req),
+        ip: clientIpOf(req),
+      });
+    } catch (error) {
+      // A 500 after the committed change whose session did not rotate also clears the cookie.
+      if (error instanceof StaffChangeCommittedError && error.clearSession) {
+        res.append('Set-Cookie', cleared);
+      }
+      throw error;
+    }
     res.append(
       'Set-Cookie',
-      result === 'clear'
-        ? cookieText(STAFF_SESSION_COOKIE, '', { maxAgeSeconds: 0 })
-        : cookieText(STAFF_SESSION_COOKIE, result.token),
+      result === 'clear' ? cleared : cookieText(STAFF_SESSION_COOKIE, result.token),
     );
     if (result !== 'clear') appendTrustCookie(res, result.trustValue, config.loginTrustSeconds);
   }

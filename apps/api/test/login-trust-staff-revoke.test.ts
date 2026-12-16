@@ -82,18 +82,19 @@ async function rowsOf(w: StaffWorld, action: string): Promise<Row[]> {
 }
 
 // Makes the call number `failing` (from 1) of revokeAll of the store fail with a Redis error; the
-// other calls run the real script. Gives the spy.
+// other calls run the real script. Gives the number of calls so far.
 function revokeFailsAt(
   store: { revokeAll(accountId: string): Promise<void> },
   failing: number,
-): ReturnType<typeof vi.spyOn> {
+): () => number {
   const real = store.revokeAll.bind(store);
   let calls = 0;
-  return vi.spyOn(store, 'revokeAll').mockImplementation(async (accountId: string) => {
+  vi.spyOn(store, 'revokeAll').mockImplementation(async (accountId: string) => {
     calls += 1;
     if (calls === failing) throw new Error('redis down');
     await real(accountId);
   });
+  return () => calls;
 }
 
 // The break-glass reset of SA1 with the keys of the API (the settings of the command).
@@ -227,11 +228,11 @@ describe('the revocation of the staff trusted devices', () => {
   it('TC-R1-70-45 (d) a revoke error before the 2FA reset changes nothing, and a retry revokes', async () => {
     const { w, m, pu1, d1, d2, d3 } = await given();
     w.at(-10);
-    const spy = revokeFailsAt(m.runtime().loginTrust, 1);
+    const calls = revokeFailsAt(m.runtime().loginTrust, 1);
     const url = `${STAFF}/${pu1.account.id}/totp-reset`;
     const body = { reason: 'Phone lost, ticket 4411' };
     expectError(await staffSendOn(m, d3, 'post', url, { body, ip: IPC }), 500, 'internal_error');
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(calls()).toBe(1);
     expect(await w.auditEvents('staff.totp_reset')).toEqual([]);
     const row = await staffRow(w, pu1.account.id);
     expect(row?.totp_secret_enc).not.toBeNull();
@@ -251,7 +252,7 @@ describe('the revocation of the staff trusted devices', () => {
   it('TC-R1-70-45 (e) a revoke error after the 2FA reset gives 500, and the old trusts are already revoked', async () => {
     const { w, m, pu1, d1, d2, d3 } = await given();
     w.at(-10);
-    const spy = revokeFailsAt(m.runtime().loginTrust, 2);
+    const calls = revokeFailsAt(m.runtime().loginTrust, 2);
     expectError(
       await staffSendOn(m, d3, 'post', `${STAFF}/${pu1.account.id}/totp-reset`, {
         body: { reason: 'Phone lost, ticket 4411' },
@@ -260,7 +261,7 @@ describe('the revocation of the staff trusted devices', () => {
       500,
       'internal_error',
     );
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(calls()).toBe(2);
     expect(await rowsOf(w, 'staff.totp_reset')).toHaveLength(1);
     expect((await staffRow(w, pu1.account.id))?.totp_enabled_at).toBeNull();
     await lockStaff(m, w, pu1.account.email);
@@ -357,11 +358,11 @@ describe('the revocation of the staff trusted devices', () => {
     w.at(-10);
     const before = await w.auditCounts();
     const trust = trustRevokeOf(w);
-    const spy = revokeFailsAt(trust, 1);
+    const calls = revokeFailsAt(trust, 1);
     const db = openDatabase<unknown>(parseConnectionUrl(w.pg.migratorUrl), 1);
     try {
       await expect(breakGlass(w, m, db, sa1.account.email, trust)).rejects.toThrow('redis down');
-      expect(spy).toHaveBeenCalledTimes(1);
+      expect(calls()).toBe(1);
       expect(await w.auditCounts()).toEqual(before);
       expect((await staffRow(w, sa1.account.id))?.totp_enabled_at).not.toBeNull();
       expect(await breakGlass(w, m, db, sa1.account.email, trust)).toEqual({
@@ -386,11 +387,11 @@ describe('the revocation of the staff trusted devices', () => {
     await staffSignIn(m, w, d1, sa1, IPA, -3600);
     w.at(-10);
     const trust = trustRevokeOf(w);
-    const spy = revokeFailsAt(trust, 2);
+    const calls = revokeFailsAt(trust, 2);
     const db = openDatabase<unknown>(parseConnectionUrl(w.pg.migratorUrl), 1);
     try {
       await expect(breakGlass(w, m, db, sa1.account.email, trust)).rejects.toThrow('redis down');
-      expect(spy).toHaveBeenCalledTimes(2);
+      expect(calls()).toBe(2);
     } finally {
       await db.destroy();
     }

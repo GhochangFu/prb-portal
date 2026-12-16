@@ -127,6 +127,11 @@ function isUsableSuperAdmin(account: StaffAccount, at: Date): boolean {
 }
 
 // A super admin never changes the own account.
+// The account has a 2FA (a secret, or a finished enrolment).
+function hasTotp(account: StaffAccount): boolean {
+  return account.totpSecretEnc !== null || account.totpEnabledAt !== null;
+}
+
 function notSelf(call: AdminCall, id: string): void {
   if (call.actor.id === id) throw refused(409, 'self_change_refused');
 }
@@ -414,10 +419,15 @@ export class StaffAdminService {
         reason: why,
         reasonRequired: true,
       });
+      // All trusted devices of the account end before the change too (R1-70): an error there stops
+      // the reset with no change, so a retry still finds the 2FA and revokes. The 2FA reset keeps
+      // the password hash, so the binding to the hash would not end the old trusts.
+      const read = await findStaffById(db, id);
+      if (read !== undefined && hasTotp(read)) await this.runtime.loginTrust.revokeAll(id);
       await this.thenEndSessions(id, () =>
         withAudit(db, context, async (trx) => {
           const target = await this.target(trx, id);
-          if (target.totpSecretEnc === null && target.totpEnabledAt === null) throw noChange();
+          if (!hasTotp(target)) throw noChange();
           if (!(await clearTotp(trx, { id, now: now() }))) {
             throw new Error('staff_totp_not_cleared');
           }
@@ -425,7 +435,8 @@ export class StaffAdminService {
       );
       // The next enrolment starts with no stored TOTP step of the old secret.
       await this.runtime.totpSteps.clear(id);
-      // All trusted devices of the account end (R1-70), after the sessions (planner decision P5).
+      // All trusted devices of the account end again (R1-70), after the sessions (planner decision
+      // P5): a login can have made a new trust between the first end and the commit.
       await this.runtime.loginTrust.revokeAll(id);
       this.logger.info(
         {

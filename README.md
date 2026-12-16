@@ -1304,6 +1304,10 @@ device of the change gets a new trust with its new session token), the candidate
 the staff password change (`PUT /admin/v1/me/password`; the device of the change gets a new
 trust), the staff 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and the break-glass command
 `reset-super-admin-2fa` (staff, see [Database operations](#database-operations-runbook) point 12).
+The 2FA reset and the break-glass command keep the password hash, so they also end the trusts
+before the change: an error there stops the change (`500`, or exit code 1) with no change, and a
+retry still finds the 2FA. The end after the change still runs (a login can make a new trust
+meanwhile); its error also gives `500` or exit code 1, and the old trusts are already ended.
 Each revocation writes 1 log line (`login_trust_revoked`, `staff_login_trust_revoked` or the output line
 `staff_login_trust_revoked_cli`) and no new audit row: the change already writes its audit row. The
 5th wrong try with 1 trust (see above) ends only that trust. A change of the mobile number, the
@@ -3699,7 +3703,8 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     Redis that does not answer gives exit code 1 and no change. For an active super admin with
     that e-mail, it removes the authenticator secret and the recovery codes, and writes 1 audit
     event `staff.totp_reset_cli` (actor `system`), and ends all trusted devices of the account
-    (R1-70; no audit row). Then, when Redis has a count, a lock or a delay
+    (R1-70; no audit row; also before the transaction, so a Redis error there gives exit code 1
+    and no change). Then, when Redis has a count, a lock or a delay
     of the login limit of the account (R1-46) or tries of its second factor, it writes 1 audit
     event `staff.login_unlock` with `new_value` `{ "by": "totp_reset_cli" }` (actor `system`) and
     clears them: the account counter, each delay of 1 IP address, the audit marks and the
