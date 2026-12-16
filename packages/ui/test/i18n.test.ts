@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations, LANGS, t } from '../src/text/index.js';
+import { R1_61_OPTION_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -65,6 +66,10 @@ describe('translation files', () => {
       // letters: they show the capital and small letters of a longhand signature.
       'upload.signature.exampleA',
       'upload.signature.exampleB',
+      // R1-61: the option names stay in English until the translation review (bn = en), and the
+      // error text names the option "Others" as the select shows it.
+      ...R1_61_OPTION_KEYS,
+      'profile.error.religionOther.not_allowed',
     ]);
     const latin = Object.entries(bn)
       .filter(([key]) => !allow.has(key))

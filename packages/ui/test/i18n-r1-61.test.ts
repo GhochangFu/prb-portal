@@ -21,6 +21,7 @@ function readMessages(lang: 'en' | 'bn'): Messages {
 const en = readMessages('en');
 const bn = readMessages('bn');
 const BENGALI = /[ঀ-৿]/;
+const NO_WORDS = ['profile.read.religionOther', 'profile.read.marks'];
 
 describe('the texts of the legacy profile fields', () => {
   it('TC-R1-61-01 the English names of the religions', () => {
@@ -75,9 +76,16 @@ describe('the texts of the legacy profile fields', () => {
     }
   });
 
+  it('R1-61 the 2 read patterns are the same in both languages', () => {
+    for (const key of NO_WORDS) {
+      expect(bn[key], key).toBe(en[key]);
+    }
+  });
+
   it('R1-61 the other new texts have a Bengali translation', () => {
     for (const key of R1_61_KEYS) {
-      if (R1_61_OPTION_KEYS.includes(key)) continue;
+      // The 2 patterns of the read view have only placeholders and signs.
+      if (R1_61_OPTION_KEYS.includes(key) || NO_WORDS.includes(key)) continue;
       const value = bn[key] ?? '';
       expect(value, key).toMatch(BENGALI);
       expect(value, key).toBe(value.normalize('NFC'));

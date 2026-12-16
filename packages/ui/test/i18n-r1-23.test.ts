@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { R1_23_KEYS } from './support/i18n-keys.js';
-import { R1_69_KEYS } from './support/i18n-later.js';
+import { R1_61_KEYS, R1_69_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -65,7 +65,7 @@ describe('the texts of the page My applications', () => {
     ] as const) {
       // R1-69 keys came later to main; they are not keys of main at 521bd5d1.
       const old = Object.entries(messages).filter(
-        ([key]) => !NEW.includes(key) && !R1_69_KEYS.includes(key),
+        ([key]) => !NEW.includes(key) && !R1_61_KEYS.includes(key) && !R1_69_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }
