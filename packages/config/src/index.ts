@@ -84,6 +84,15 @@ export function requireTrustProxyHops(env: NodeJS.ProcessEnv): void {
   }
 }
 
+// TRUST_PROXY_HOPS alone, with the rule of trustProxyHopsSchema and of requireTrustProxyHops: for a
+// service that reads no other setting of loadConfig (the console). Throws ConfigError with the name.
+export function loadTrustProxyHops(env: NodeJS.ProcessEnv): number {
+  requireTrustProxyHops(env);
+  const result = trustProxyHopsSchema().safeParse(env.TRUST_PROXY_HOPS);
+  if (!result.success) throw new ConfigError(['TRUST_PROXY_HOPS']);
+  return result.data === undefined ? 0 : Number(result.data);
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   API_GROUP: z.enum(['candidate', 'admin']),

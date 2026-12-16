@@ -6,6 +6,7 @@ import { CONSOLE_FUNCTIONS } from '@prb/ui';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getMe, type MeView } from './lib/admin-api.server';
 import { BUILT_FUNCTIONS, consoleNavigation } from './lib/navigation';
+import { consoleTrustProxyHops } from './lib/console-env';
 import {
   clientIpOf,
   PENDING_COOKIE,
@@ -189,7 +190,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   headers.set('x-prb-path', request.nextUrl.pathname + request.nextUrl.search);
   const context: Context = { request, requestId, csp, headers };
 
-  const client = clientIpOf(request.headers.get('x-forwarded-for'));
+  const client = clientIpOf(request.headers.get('x-forwarded-for'), consoleTrustProxyHops());
   if (!client.ok) return finish(new NextResponse(null, { status: 400 }), context);
 
   const { pathname } = request.nextUrl;

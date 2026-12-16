@@ -513,7 +513,7 @@ The hash text writes a number the way PostgreSQL `jsonb` does. For example, `1e2
 | `AUDIT_RETENTION_DAYS`                                 | 1 to 36500. No default. Days to keep each copy, counted from the end of its IST day.                                                 |
 | `AUDIT_LINK_INTERVAL_SECONDS`                          | 10 to 3600. Default 60.                                                                                                              |
 | `AUDIT_UNLINKED_MAX_AGE_MINUTES`                       | 5 to 10080. Default 60. Age in minutes × 60 must be more than the interval in seconds. A 1-hour interval needs an age of 61 or more. |
-| `TRUST_PROXY_HOPS`                                     | 0 to 10. Default 0, but no default in production. Setting of the API and the OTP service.                                            |
+| `TRUST_PROXY_HOPS`                                     | 0 to 10. Default 0, but no default in production. Setting of the API, the OTP service and the console.                               |
 
 A bad setting stops the worker. The message names the variables and never shows a value.
 
@@ -528,15 +528,15 @@ is too low makes all clients 1 IP address, so the delay of 1 attacker stops each
 or WAF and then a load balancer (design §16.1) the number is 2.
 
 With `NODE_ENV=production`, the API (both groups) and the OTP service do not start when
-`TRUST_PROXY_HOPS` is not set: the message names `TRUST_PROXY_HOPS` (R1-46 owner review). The
-default 0 is only for development and test. Before a deployment:
+`TRUST_PROXY_HOPS` is not set, and each page request of the console fails: the error names
+`TRUST_PROXY_HOPS` (R1-46 owner review). The default 0 is only for development and test. Before a deployment:
 
-1. Lock the origin: only the CDN or WAF and the load balancer can reach the API and the OTP
-   service (a security group or a firewall rule of the hosts). A client that reaches the origin
+1. Lock the origin: only the CDN or WAF and the load balancer can reach the API, the OTP service
+   and the console (a security group or a firewall rule of the hosts). A client that reaches the origin
    directly can write any `X-Forwarded-For` entry.
 2. Count the proxies that add an `X-Forwarded-For` entry in front of the services, and set
    `TRUST_PROXY_HOPS` to that number (2 with a CDN or WAF and then a load balancer). Use the same
-   value for the API and the OTP service.
+   value for the API, the OTP service and the console.
 
 ### Retention
 
@@ -2597,12 +2597,13 @@ functions of the role.
 The console server reads its settings from `apps/console` or from the environment, not from the
 root `.env`.
 
-| Variable        | Values                                                                                                                                                                                                                                        |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_API_URL` | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it. |
+| Variable           | Values                                                                                                                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_API_URL`    | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it. |
+| `TRUST_PROXY_HOPS` | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).         |
 
-The console checks `ADMIN_API_URL` at its first use, not at the start: the health route
-`/api/health` needs no setting. A bad value gives the `503` page and 1 log line
+The console checks `ADMIN_API_URL` and `TRUST_PROXY_HOPS` at their first use, not at the start:
+the health route `/api/health` needs no setting. A bad value gives the `503` page and 1 log line
 `admin_api_unavailable`. The log line never shows the value.
 
 ### The way to the admin group
@@ -2611,9 +2612,11 @@ The console checks `ADMIN_API_URL` at its first use, not at the start: the healt
   request whose path starts with `/admin/v1/` to the admin group, and each other path to the
   console (design §16.1). So the session cookie `__Host-prb_staff` and the `Origin` rule work with
   1 origin. `CONSOLE_ORIGIN` of the admin group is this origin.
-- The console must run behind exactly 1 proxy (the load balancer) that adds the address of the
-  client at the end of `X-Forwarded-For`. The console server sends the last entry of this header
-  to the admin group as the client address. A last entry that is not an IP address gives `400`.
+- The console runs behind `TRUST_PROXY_HOPS` proxies (the CDN or WAF and the load balancer: 2),
+  each of which adds 1 entry at the end of `X-Forwarded-For`. The console server sends the entry
+  `TRUST_PROXY_HOPS` from the end (the entry of the first trusted proxy) to the admin group as the
+  client address; the entries before it come from the client and are not read. An entry of the
+  trusted part that is not an IP address gives `400`. With 0 the console sends no address.
 - The sign-in, the set-up of the authenticator, the password change and the sign-out need
   JavaScript: the forms call `/admin/v1/*` from the browser. The dashboard works with no
   JavaScript.
