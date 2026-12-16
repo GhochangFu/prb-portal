@@ -70,7 +70,7 @@ describe('the texts of the page My applications', () => {
   });
 
   it('TC-R1-23-29 (keys) each text of the item is in en.json and bn.json', () => {
-    expect(new Set(NEW).size).toBe(11);
+    expect(new Set(NEW).size).toBe(12);
     for (const key of [...NEW, ...USED]) {
       expect(en[key], `en ${key}`).toBeTruthy();
       expect(bn[key], `bn ${key}`).toBeTruthy();

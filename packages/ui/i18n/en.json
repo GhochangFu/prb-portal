@@ -553,5 +553,6 @@
   "applications.changed": "Last change: {date}",
   "applications.empty.title": "You have no applications yet.",
   "applications.empty.body": "When you start an application, it shows here.",
-  "applications.empty.action": "See the advertisements"
+  "applications.empty.action": "See the advertisements",
+  "applications.started": "Started: {date}"
 }

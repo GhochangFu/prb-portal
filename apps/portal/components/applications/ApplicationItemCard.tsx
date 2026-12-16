@@ -81,7 +81,9 @@ export function ApplicationItemCard({
           )}
         </p>
         <p className="rb-small rb-muted">
-          {t(lang, 'applications.changed', { date: formatDateTime(item.changedAt, lang) })}
+          {t(lang, item.state === 'draft' ? 'applications.started' : 'applications.changed', {
+            date: formatDateTime(item.changedAt, lang),
+          })}
         </p>
       </div>
       <ActionFoot lang={lang} item={item} name={name} />

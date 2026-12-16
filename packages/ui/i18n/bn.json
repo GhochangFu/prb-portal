@@ -553,5 +553,6 @@
   "applications.changed": "শেষ পরিবর্তন: {date}",
   "applications.empty.title": "আপনার এখনও কোনো আবেদন নেই।",
   "applications.empty.body": "আপনি একটি আবেদন শুরু করলে তা এখানে দেখা যাবে।",
-  "applications.empty.action": "বিজ্ঞপ্তিগুলি দেখুন"
+  "applications.empty.action": "বিজ্ঞপ্তিগুলি দেখুন",
+  "applications.started": "শুরু: {date}"
 }

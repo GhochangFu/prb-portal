@@ -22,6 +22,20 @@ export type NextAction =
 
 const COMPLETE_PAYMENT: readonly string[] = ['not_required', 'paid'];
 
+/** The kind of an application from the summary values: the 1 rule of the state text and of the
+ * next action. Exact match only; each other pair is 'other'. */
+export type ApplicationKind = 'draft' | 'complete' | 'feeDue' | 'other';
+
+export function applicationKindOf(
+  state: string | null,
+  paymentState: string | null,
+): ApplicationKind {
+  if (state === 'draft') return 'draft';
+  if (state !== 'submitted' || paymentState === null) return 'other';
+  if (COMPLETE_PAYMENT.includes(paymentState)) return 'complete';
+  return paymentState === 'pending' ? 'feeDue' : 'other';
+}
+
 /** `/drives/<code>/apply` */
 export function applicationHref(driveCode: string): string {
   return `/drives/${encodeURIComponent(driveCode)}/apply`;
@@ -39,14 +53,15 @@ function portalPath(value: string | null): string | null {
 
 export function nextActionOf(input: NextActionInput): NextAction {
   const { driveCode, state, paymentState, windowOpen, pdfHref } = input;
-  if (state === 'draft') {
-    return windowOpen ? { kind: 'continue', href: applicationHref(driveCode) } : { kind: 'none' };
+  switch (applicationKindOf(state, paymentState)) {
+    case 'draft':
+      return windowOpen ? { kind: 'continue', href: applicationHref(driveCode) } : { kind: 'none' };
+    case 'complete':
+      return { kind: 'download', href: portalPath(pdfHref) ?? confirmationHref(driveCode) };
+    case 'feeDue':
+      // No payment now (owner decision of 2026-12-15): the action is text only.
+      return { kind: 'pay', inactive: true };
+    case 'other':
+      return { kind: 'none' };
   }
-  if (state !== 'submitted' || paymentState === null) return { kind: 'none' };
-  if (COMPLETE_PAYMENT.includes(paymentState)) {
-    return { kind: 'download', href: portalPath(pdfHref) ?? confirmationHref(driveCode) };
-  }
-  // No payment now (owner decision of 2026-12-15): the action is text only.
-  if (paymentState === 'pending') return { kind: 'pay', inactive: true };
-  return { kind: 'none' };
 }
