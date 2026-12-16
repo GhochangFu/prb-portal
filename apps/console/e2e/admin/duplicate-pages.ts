@@ -30,9 +30,13 @@ export async function queueRows(page: Page): Promise<string[][]> {
   return rows;
 }
 
-/** The field of a form with the label. */
+/**
+ * The field of a form with the label. The label text of a required field ends with the mark "*"
+ * (aria-hidden, not in the accessible name), so the label is matched with or without it.
+ */
 export function field(page: Page, label: string): Locator {
-  return page.getByLabel(label, { exact: true });
+  const text = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByLabel(new RegExp(`^${text}\\*?$`));
 }
 
 /** The texts that no page of the duplicate queue shows (no technical detail, design §16). */

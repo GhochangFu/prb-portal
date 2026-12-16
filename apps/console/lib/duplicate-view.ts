@@ -6,6 +6,7 @@
 import { allows } from '@prb/staff/catalogue';
 import { formatNumber } from '@prb/ui';
 import { MONTHS } from './audit-view';
+import { reasonError } from './drive-view';
 import { DUPLICATE_TEXT, wordOf } from './messages';
 import { grantsOf, langOf, type MeLike } from './navigation';
 
@@ -383,4 +384,23 @@ export function countText(total: number): string {
 /** The error of a reason code of the unlink form: only a code of the closed list is valid. */
 export function reasonCodeError(code: string): 'reason_code_invalid' | null {
   return (UNLINK_CODES as readonly string[]).includes(code) ? null : 'reason_code_invalid';
+}
+
+/**
+ * The errors of an action form before the submit, in the order of the fields: the reason code (the
+ * unlink only, the closed list), then the reason. An empty list: the form can go.
+ */
+export function pairFormErrors(
+  action: DuplicateAction,
+  reasonCode: string,
+  reason: string,
+): FormErrorCode[] {
+  const errors: FormErrorCode[] = [];
+  if (action === 'unlink') {
+    const codeError = reasonCodeError(reasonCode);
+    if (codeError !== null) errors.push(codeError);
+  }
+  const error = reasonError(reason);
+  if (error !== null) errors.push(error);
+  return errors;
 }

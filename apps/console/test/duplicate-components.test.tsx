@@ -321,7 +321,8 @@ describe('the components of the pair page', () => {
       'Data entry error',
       'Other',
     ]);
-    expect(select).toContain('<option value="">Select a reason code</option>');
+    // The first option has no value and is chosen at the start.
+    expect(select).toContain('<option value="" selected="">Select a reason code</option>');
 
     const reasonOnly = renderToStaticMarkup(
       <PairActionForm {...props} serverErrors={['reason_required']} />,
