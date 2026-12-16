@@ -254,10 +254,12 @@ describe('the decision function', () => {
       'results.confirm',
       'audit.read',
       'duplicate.unlink',
+      'duplicate.read',
       'config.read',
       'corrigendum.approve',
     ]);
-    expect(Object.keys(PERMISSIONS)).toHaveLength(18);
+    // R1-26: duplicate.read is the 19th code.
+    expect(Object.keys(PERMISSIONS)).toHaveLength(19);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -329,6 +331,7 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'results.confirm',
       'audit.read',
       'duplicate.unlink',
+      'duplicate.read',
       'config.read',
       'corrigendum.approve',
     ]);
@@ -393,5 +396,47 @@ describe('the permission audit.export (R1-28)', () => {
     expect(checkGrant('prb_user', 'audit.read', none)).toBe('permission_not_allowed');
     expect(checkGrant('prb_user', 'audit.export', none)).toBe('permission_not_allowed');
     expect(checkGrant('prb_admin', 'audit.export', none)).toBe('role_takes_no_grants');
+  });
+});
+
+describe('the permission duplicate.read (R1-26)', () => {
+  const R = 'duplicate.read';
+  const ALL: Target = { kind: 'all' };
+  const noDrive = (code: string): GrantView => ({
+    code,
+    driveCode: null,
+    boardCode: null,
+    venueCode: null,
+    revokedAt: null,
+  });
+
+  it('TC-R1-26-01 duplicate.read is built-in for prb_admin and comes to a prb_user only through a grant of duplicate.check', () => {
+    expect(PERMISSIONS[R]).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin', 'prb_admin', 'prb_user'],
+    });
+    const check = noDrive('duplicate.check');
+    expect(allows('super_admin', [], R, ALL), '(a)').toBe(true);
+    expect(allows('prb_admin', [], R, ALL), '(b)').toBe(true);
+    expect(allows('prb_user', [check], R, ALL), '(c)').toBe(true);
+    expect(allows('prb_user', [{ ...check, revokedAt: new Date() }], R, ALL), '(d)').toBe(false);
+    expect(allows('prb_user', [grant('duplicate.review', 'kpsi26')], R, ALL), '(e)').toBe(false);
+    expect(allows('prb_user', [], R, ALL), '(f)').toBe(false);
+    expect(allows('vle_operator', [check], R, ALL), '(g)').toBe(false);
+    expect(allows('boss', [check], R, ALL), '(h)').toBe(false);
+    // A stored grant of the code itself gives nothing; a grant of duplicate.check in 1 drive does
+    // not cover the target `all`.
+    expect(allows('prb_user', [noDrive(R)], R, ALL)).toBe(false);
+    expect(allows('prb_user', [grant('duplicate.check', 'kpsi26')], R, ALL)).toBe(false);
+    expect(allows('prb_admin', [], 'duplicate.check', ALL), '(i)').toBe(false);
+    expect(allows('prb_user', [check], 'duplicate.unlink', ALL), '(j)').toBe(false);
+
+    expect(PRB_ADMIN_PERMISSIONS).toContain(R);
+    expect(PRB_ADMIN_PERMISSIONS).toContain('duplicate.unlink');
+    expect(PRB_ADMIN_PERMISSIONS).not.toContain('duplicate.check');
+    const none = { driveCode: null, boardCode: null, venueCode: null };
+    expect(checkGrant('prb_user', R, none)).toBe('permission_not_allowed');
+    expect(checkGrant('prb_user', 'duplicate.check', none)).toBeNull();
+    expect(checkGrant('prb_admin', R, none)).toBe('role_takes_no_grants');
   });
 });

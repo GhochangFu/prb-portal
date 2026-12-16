@@ -61,7 +61,12 @@ describe('the access to the unlink route', () => {
     );
     for (const route of routes) {
       expect(route.isPublic).toBe(false);
-      const code = route.path.endsWith('/unlink') ? 'duplicate.unlink' : 'duplicate.check';
+      // R1-26: the 2 read routes have duplicate.read.
+      const code = route.path.endsWith('/unlink')
+        ? 'duplicate.unlink'
+        : route.method === 'GET'
+          ? 'duplicate.read'
+          : 'duplicate.check';
       expect(route.access, route.path).toStrictEqual([
         { kind: 'permission', code, scope: { kind: 'all' } },
       ]);

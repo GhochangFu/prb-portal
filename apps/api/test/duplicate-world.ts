@@ -119,9 +119,10 @@ export const CANDIDATES: Record<
   },
 };
 
-export type StaffName = 'SA1' | 'PA1' | 'PU1' | 'VO1' | 'PU4' | 'PU5';
+export type StaffName = 'SA1' | 'PA1' | 'PU1' | 'VO1' | 'PU4' | 'PU5' | 'PU7';
 
-// The staff accounts of the test-case file: SA1, PA1, PU1 and VO1 of R1-07, and PU4 and PU5.
+// The staff accounts of the test-case file: SA1, PA1, PU1 and VO1 of R1-07, PU4 and PU5, and PU7
+// of R1-26.
 const STAFF_SEEDS: Record<StaffName, Omit<StaffAccountSeed, 'password'>> = {
   SA1: SEEDS.SA1,
   PA1: SEEDS.PA1,
@@ -140,6 +141,14 @@ const STAFF_SEEDS: Record<StaffName, Omit<StaffAccountSeed, 'password'>> = {
     role: 'prb_user',
     enrolled: true,
     grants: [{ code: 'duplicate.review', driveCode: D1 }],
+  },
+  // R1-26: its only grant duplicate.check with no drive; a test revokes it.
+  PU7: {
+    email: 'pu7@prb.example.test',
+    name: 'TAPAN KAR',
+    role: 'prb_user',
+    enrolled: true,
+    grants: [{ code: 'duplicate.check', driveCode: null }],
   },
 };
 
@@ -210,14 +219,18 @@ function sender(server: Server): StaffApiApp['send'] {
 }
 
 // Registers the hooks of the test file. The returned function gives the world of the running test.
-export function useDuplicateWorld(options: { realClock?: boolean } = {}): () => DuplicateWorld {
+// drives (R1-26): the drives of the world, default [D1].
+export function useDuplicateWorld(
+  options: { realClock?: boolean; drives?: string[] } = {},
+): () => DuplicateWorld {
   let w8: Kysely<unknown> | undefined;
   let hasher: StaffPasswordHasher | undefined;
   const closers: (() => Promise<unknown>)[] = [];
 
+  const { drives = [D1], ...worldOptions } = options;
   const profile = useProfileWorld({
-    ...options,
-    drives: [D1],
+    ...worldOptions,
+    drives,
     async beforeTest(pg) {
       w8 ??= openDatabase<unknown>(parseConnectionUrl(pg.appUrl), 4);
       hasher ??= await createStaffPasswordHasher(loadArgon2Params({}));
