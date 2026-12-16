@@ -171,8 +171,11 @@ describe('helpdesk view functions of the console', () => {
       body: { kind: 'name_dob', value: 'ANANYA MONDAL', dateOfBirth: '2003-08-14' },
     });
     expect(
-      validateSearch({ kind: 'name_dob', value: 'ANANYA\u0000', dateOfBirth: '2003-08-14' }).ok,
-    ).toBe(false);
+      validateSearch({ kind: 'name_dob', value: 'ANANYA\u0000', dateOfBirth: '2003-08-14' }),
+    ).toEqual({
+      ok: false,
+      errors: [{ field: 'helpdesk-value', message: HELPDESK_TEXT.nameInvalid }],
+    });
     expect(SEARCH_KINDS).toEqual([
       'application_no',
       'registration_no',
@@ -333,5 +336,47 @@ describe('helpdesk view functions of the console', () => {
     expect(HELPDESK_TEXT.title).toBe('Helpdesk search – WBPRB Admin Console');
     const text = JSON.stringify(profileGroups(viewOfH1()));
     expect(text).not.toContain('234567890124');
+  });
+
+  it('TC-R1-25-12 the input rules follow search-input.ts of the API', () => {
+    const api = readFileSync(
+      fileURLToPath(new URL('../../api/src/helpdesk/search-input.ts', import.meta.url)),
+      'utf8',
+    );
+    const view = readFileSync(
+      fileURLToPath(new URL('../lib/helpdesk-view.ts', import.meta.url)),
+      'utf8',
+    );
+    const rule = (text: string, name: string) =>
+      new RegExp(`const ${name} =\\s*(/.*/[a-z]*);`).exec(text)?.[1];
+    for (const name of [
+      'ASCII_ONLY',
+      'APPLICATION_NO',
+      'MOBILE',
+      'CONTROL',
+      'EMAIL_BAD',
+      'LETTER',
+      'DATE',
+    ]) {
+      expect(rule(api, name), name).toBeDefined();
+      expect(rule(view, name), name).toBe(rule(api, name));
+    }
+    const limit = (text: string, name: string) =>
+      new RegExp(`const ${name} = (\\d+);`).exec(text)?.[1];
+    for (const name of ['EMAIL_MIN', 'EMAIL_MAX', 'NAME_MAX']) {
+      expect(limit(api, name), name).toBeDefined();
+      expect(limit(view, name), name).toBe(limit(api, name));
+    }
+    expect(limit(view, 'NAME_MIN_LETTERS')).toBe(limit(api, 'NAME_MIN_LETTERS'));
+    // The registration number rule is that of @prb/accounts.
+    const accounts = readFileSync(
+      fileURLToPath(
+        new URL('../../../packages/accounts/src/registration-number.ts', import.meta.url),
+      ),
+      'utf8',
+    );
+    expect(rule(view, 'REGISTRATION_NO')).toBe(
+      /REGISTRATION_NO_PATTERN = (\/.*\/);/.exec(accounts)?.[1],
+    );
   });
 });

@@ -20,7 +20,6 @@ export const TEXT = {
   figuresError: 'The figures cannot be shown now. Try again in a minute.',
   driveNotFound: 'Drive not found',
   notGiven: 'Not given',
-  overview: 'Overview',
   enterEmail: 'Enter your e-mail address',
   enterPassword: 'Enter your password',
   enterCode: 'Enter the 6-digit code',
@@ -516,7 +515,6 @@ export const DUPLICATE_TEXT = {
   no: 'No',
   notCompared: 'Not compared',
   notGiven: 'Not given',
-  overview: 'Overview',
   scoreOf: (score: string) => `${score} of 100`,
   // The decision and the unlink.
   decision: 'Decision',
@@ -626,6 +624,7 @@ export const HELPDESK_TEXT = {
   email: 'Enter a full e-mail address.',
   nameShort: 'Enter the name of the candidate, at least 2 letters.',
   nameLong: 'Enter the name with 100 characters or fewer.',
+  nameInvalid: 'Enter the name with letters only. Do not use control characters.',
   dobRequired: 'Enter the date of birth for a name search.',
   dobInvalid: 'Enter a real date of birth.',
   searchFailed: 'The search cannot be done now. Try again later.',

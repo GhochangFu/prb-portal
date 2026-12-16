@@ -132,7 +132,7 @@ export function validateSearch(
   }
   const name = form.value.normalize('NFC').trim();
   const length = codePoints(name).length;
-  if (CONTROL.test(name)) fail('helpdesk-value', HELPDESK_TEXT.nameShort);
+  if (CONTROL.test(name)) fail('helpdesk-value', HELPDESK_TEXT.nameInvalid);
   else if (length > NAME_MAX) fail('helpdesk-value', HELPDESK_TEXT.nameLong);
   else if (codePoints(name).filter((char) => LETTER.test(char)).length < NAME_MIN_LETTERS) {
     fail('helpdesk-value', HELPDESK_TEXT.nameShort);
