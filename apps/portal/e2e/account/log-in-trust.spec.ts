@@ -1,5 +1,8 @@
 // The trusted-device cookie of the log-in (R1-70): a browser that logged in before logs in during an
-// account lock of R1-46, and a password change ends the trust of the other browsers of the account.
+// account lock of R1-46, the log out ends the trust of its browser (owner decision Q4 = b), and a
+// password change ends the trust of the other browsers of the account. The end of a browser
+// session (the browser closes) is the clear of the session cookie of the context: the trust cookie
+// has a Max-Age and stays.
 // Each browser context has its own IP address (contextWithIp: 2 trusted hops, services.ts). The 20
 // wrong logins of the lock go to the origin of the browser with the request client of Playwright,
 // 1 client for each IP address.
@@ -44,18 +47,31 @@ async function logIn(page: Page, password: string): Promise<void> {
   await expect(page).toHaveURL(`${ORIGIN}/profile`);
 }
 
-// The log out with the control of the page (as TC-R1-44-76).
+// The log out with the control of the page (as TC-R1-44-76), clicked again until /log-in opens
+// (a click before the page is ready does nothing).
 async function logOut(page: Page): Promise<void> {
   await page.getByRole('banner').getByRole('link', { name: 'Log out' }).click();
   await expect(page).toHaveURL(`${ORIGIN}/log-out`);
-  await page.getByRole('main').getByRole('button', { name: 'Log out', exact: true }).click();
-  await expect(page).toHaveURL(`${ORIGIN}/log-in?notice=logged-out`);
+  await expect(async () => {
+    if (page.url() === `${ORIGIN}/log-out`) {
+      await page.getByRole('main').getByRole('button', { name: 'Log out', exact: true }).click();
+    }
+    await expect(page).toHaveURL(`${ORIGIN}/log-in?notice=logged-out`, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
-// A lock of the account of A1: 1 wrong login from each of 198.51.100.1 to 198.51.100.20, with no
-// cookie. Each answer is 401.
-async function lockA1(playwright: PlaywrightWorkerArgs['playwright']): Promise<void> {
-  for (let n = 1; n <= 20; n += 1) {
+// The end of the browser session: the session cookie goes, the trust cookie stays.
+async function closeBrowserSession(context: BrowserContext): Promise<void> {
+  await context.clearCookies({ name: SESSION_COOKIE });
+  const cookies = await context.cookies();
+  expect(cookies.some((item) => item.name === SESSION_COOKIE)).toBe(false);
+  expect(trustOf(cookies)).toBeDefined();
+}
+
+// A lock of the account of A1: 1 wrong login from each of 198.51.100.<first> to
+// 198.51.100.<first + 19>, with no cookie. Each answer is 401.
+async function lockA1(playwright: PlaywrightWorkerArgs['playwright'], first = 1): Promise<void> {
+  for (let n = first; n < first + 20; n += 1) {
     const client = await playwright.request.newContext({
       baseURL: ORIGIN,
       extraHTTPHeaders: { 'x-forwarded-for': `198.51.100.${String(n)}`, origin: ORIGIN },
@@ -94,10 +110,8 @@ test.describe('the trusted device of the log-in', () => {
       expectTrustCookie(cookie);
       rec.addSecret(cookie?.value ?? '');
 
-      await logOut(pageX);
-      const after = await x.cookies();
-      expect(trustOf(after)?.value).toBe(cookie?.value);
-      expect(after.some((item) => item.name === SESSION_COOKIE)).toBe(false);
+      await closeBrowserSession(x);
+      expect(trustOf(await x.cookies())?.value).toBe(cookie?.value);
 
       await lockA1(playwright);
 
@@ -114,6 +128,31 @@ test.describe('the trusted device of the log-in', () => {
       for (const page of [pageX, pageY]) {
         expect((await page.getByRole('main').innerText()).toLowerCase()).not.toContain('trust');
       }
+
+      // The log out clears the trust cookie and ends the trust: a copy of the value put back in
+      // the browser does not pass the next lock.
+      const last = trustOf(await x.cookies());
+      expectTrustCookie(last);
+      rec.addSecret(last?.value ?? '');
+      await logOut(pageX);
+      const afterOut = await x.cookies();
+      expect(trustOf(afterOut)).toBeUndefined();
+      expect(afterOut.some((item) => item.name === SESSION_COOKIE)).toBe(false);
+      await x.addCookies([
+        {
+          name: TRUST_COOKIE,
+          value: last?.value ?? '',
+          url: ORIGIN,
+          httpOnly: true,
+          secure: true,
+          sameSite: 'Strict',
+        },
+      ]);
+      await lockA1(playwright, 21);
+      await pageX.goto('/log-in');
+      expect(await logInStatus(pageX, A1.mobile, A1.password)).toBe(429);
+      await expect(summary(pageX)).toContainText(WAIT);
+      await expect(pageX).toHaveURL(`${ORIGIN}/log-in`);
       await rec.expectNoLeak(await accounts.logs());
     } finally {
       await closeAll([x, y]);
@@ -136,8 +175,7 @@ test.describe('the trusted device of the log-in', () => {
       const pageZ = await z.newPage();
       await logIn(pageX, A1.password);
       await logIn(pageZ, A1.password);
-      await logOut(pageZ);
-      expect(trustOf(await z.cookies())).toBeDefined();
+      await closeBrowserSession(z);
 
       // The portal has no page for the password change (R1-44 has the API route only): the change
       // goes through the request client of context X, which has the cookies of X and keeps the
@@ -151,7 +189,7 @@ test.describe('the trusted device of the log-in', () => {
       const renewed = trustOf(await x.cookies());
       expectTrustCookie(renewed);
       expect(renewed?.value).not.toBe(before);
-      await logOut(pageX);
+      await closeBrowserSession(x);
 
       await lockA1(playwright);
 

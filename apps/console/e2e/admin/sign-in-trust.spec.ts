@@ -1,6 +1,8 @@
 // The trusted-device cookie of the staff sign-in (R1-70): a browser that signed in before (step 1
 // and the code) signs in during an account lock of R1-46. A browser that did only step 1 has no
-// trust. The test starts M with 2 trusted hops (TRUST_PROXY_HOPS=2), so that the X-Forwarded-For
+// trust. The sign-out clears the trust cookie of its browser (owner decision Q4 = b). The end of a
+// browser session (the browser closes) is the clear of the session cookie of the context: the
+// trust cookie has a Max-Age and stays. The test starts M with 2 trusted hops (TRUST_PROXY_HOPS=2), so that the X-Forwarded-For
 // header of each browser context is its IP address (as TC-R1-46-63); the fixture `world` starts M
 // again with the default settings before the next test.
 import type { Browser, BrowserContext, Cookie, Page } from '@playwright/test';
@@ -83,10 +85,11 @@ test('TC-R1-70-62 a staff browser that signed in before signs in during an accou
     const now = Date.now() / 1000;
     expect(cookie?.expires).toBeGreaterThanOrEqual(now + LIFE - 10);
     expect(cookie?.expires).toBeLessThanOrEqual(now + LIFE + 10);
-    await signOut(pageX);
-    const afterOut = await x.cookies();
-    expect(trustOf(afterOut)?.value).toBe(cookie?.value);
-    expect(afterOut.some((item) => item.name === STAFF_COOKIE)).toBe(false);
+    // The browser session of X ends: the session cookie goes, the trust cookie stays.
+    await x.clearCookies({ name: STAFF_COOKIE });
+    const afterClose = await x.cookies();
+    expect(trustOf(afterClose)?.value).toBe(cookie?.value);
+    expect(afterClose.some((item) => item.name === STAFF_COOKIE)).toBe(false);
 
     // W does step 1 only, then leaves the code page: no trust.
     await pageW.goto('/sign-in');
@@ -135,6 +138,13 @@ test('TC-R1-70-62 a staff browser that signed in before signs in during an accou
     await pageX.goto('/sign-in');
     expect((await signIn(pageX, sa1.email, sa1.password)).status).toBe(200);
     await codeStep(pageX, await world.code('SA1'));
+    expect(trustOf(await x.cookies())).toBeDefined();
+
+    // The sign-out clears the trust cookie of X (and the API ends that trust).
+    await signOut(pageX);
+    const afterOut = await x.cookies();
+    expect(trustOf(afterOut)).toBeUndefined();
+    expect(afterOut.some((item) => item.name === STAFF_COOKIE)).toBe(false);
   } finally {
     for (const context of contexts) await context.close();
   }

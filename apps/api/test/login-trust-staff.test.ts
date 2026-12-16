@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { STAFF_TRUST_COOKIE, makeTrustValue } from '../src/common/login-trust/trust-cookie.js';
 import { TELEMETRY_OFF } from './account-world.js';
 import { IPC, headerNames, ipn, recordingHasher, wrongCodes } from './login-lock-staff-world.js';
+import { STAFF_TRUST_CLEAR } from './login-trust-world.js';
 import {
   STAFF_TRUST_RECORD_KEY,
   STAFF_TRUST_SET_COOKIE,
@@ -157,7 +158,8 @@ describe('the trusted devices of the staff login', () => {
       1,
     );
 
-    // Step 1 only, then the log out: no trust.
+    // Step 1 only, then the log out: no trust; the log out only clears the trust cookie (owner
+    // decision Q4 = b).
     const records = (await recordKeys(w)).length;
     expect(records).toBe(3);
     const d4 = jar();
@@ -166,7 +168,8 @@ describe('the trusted devices of the staff login', () => {
     expect(staffTrustOf(only)).toBeUndefined();
     const out = await staffSendOn(m, d4, 'delete', SESSION, { ip: ipn(9) });
     expect(out.status).toBe(204);
-    expect(staffTrustOf(out)).toBeUndefined();
+    expect(setCookiesOf(out)).toContain(STAFF_TRUST_CLEAR);
+    expect(d4.staffTrust()).toBeUndefined();
     expect(await recordKeys(w)).toHaveLength(records);
 
     // Each session has exactly its 1 login event of R1-07, with no trust data.

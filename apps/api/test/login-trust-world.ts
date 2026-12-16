@@ -32,6 +32,28 @@ export const STAFF_TRUST_SET_COOKIE =
 // The record keys of the trusts of the candidates.
 export const TRUST_RECORD_KEY = /^login:trust:[0-9a-f]{64}$/;
 
+// The clear of the trust cookies at the log out (owner decision Q4 = b): cookieText with Max-Age=0.
+export const TRUST_CLEAR =
+  '__Host-prb_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0';
+export const STAFF_TRUST_CLEAR =
+  '__Host-prb_staff_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0';
+
+// The keys and values of the trusts of 1 prefix (login:trust: or staff:trust:) as 1 text, in the
+// order of the key names. 2 equal texts: no trust key was written between them (the TTL is not
+// part of the text).
+export async function trustDump(redis: Redis, prefix: string): Promise<string> {
+  const lines: string[] = [];
+  for (const key of (await redis.keys(`${prefix}*`)).sort()) {
+    const type = await redis.type(key);
+    let value: unknown;
+    if (type === 'hash') value = await redis.hgetall(key);
+    else if (type === 'zset') value = await redis.zrange(key, 0, -1, 'WITHSCORES');
+    else value = await redis.get(key);
+    lines.push(`${key} (${type}) ${JSON.stringify(value)}`);
+  }
+  return lines.join('\n');
+}
+
 // The cookies that a jar keeps: the sessions, the staff pending cookie and the trusts. Not the
 // device cookie of the bot check.
 const KEPT = [

@@ -85,6 +85,20 @@ describe('the documents of the trusted devices', () => {
         event,
       ).toBe(true);
     }
+    // The log out ends the trust of its device (owner decision Q4 = b), with the log value `logout`.
+    const devices = paragraph(readme, '**Trusted devices.**');
+    expect(devices).not.toContain('the log out keeps it');
+    expect(devices).toContain('The log out ends the trust of the device');
+    expect(trust).toContain('The log out ends only the trust of its device');
+    expect(trust).not.toMatch(/the\s+log out[^.]*do not end a trust/);
+    for (const event of ['login_trust_revoked', 'staff_login_trust_revoked']) {
+      const row = rows.find((text) => text.startsWith(`| \`${event}\``));
+      expect(row, event).toContain('`logout`');
+    }
+    for (const event of ['login_trust_error', 'staff_login_trust_error']) {
+      const row = rows.find((text) => text.startsWith(`| \`${event}\``));
+      expect(row, event).toContain('log out');
+    }
     // The output line of the break-glass command (runbook point 12), not a log line of the API.
     expect(readme).toContain('{"event":"staff_login_trust_revoked_cli","account":"<id>"');
     const metric = rows.find((row) => row.startsWith('| `prb.login.trusted`'));

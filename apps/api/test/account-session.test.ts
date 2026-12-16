@@ -384,8 +384,10 @@ describe('the session', () => {
 
     const out = await c.send('delete', SESSION, { cookie: k1 });
     expect(out.status).toBe(204);
+    // R1-70 (owner decision Q4 = b): the log out also clears the trust cookie.
     expect(setCookiesOf(out)).toEqual([
       `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
+      '__Host-prb_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
     ]);
     expectError(await c.send('delete', SESSION, { cookie: k1 }), 401, 'unauthorized');
     expectError(await c.send('get', ACCOUNT, { cookie: k1 }), 401, 'unauthorized');
@@ -502,6 +504,7 @@ describe('the session', () => {
     expect(out.status).toBe(204);
     expect(setCookiesOf(out)).toEqual([
       '__Host-prb_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+      '__Host-prb_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
     ]);
   });
 

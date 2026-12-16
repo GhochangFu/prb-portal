@@ -124,7 +124,7 @@ describe('the edges of the trusted devices of the candidate login', () => {
     },
   );
 
-  it('TC-R1-70-36 the trust cookie is not a session, and the log out keeps it', async () => {
+  it('TC-R1-70-36 the trust cookie is not a session, and the log out ends it', async () => {
     const { w, c } = await setUp();
     const ta1 = await signIn(c, w, jar());
     const d1 = jar({ [TRUST_COOKIE]: ta1 });
@@ -138,14 +138,19 @@ describe('the edges of the trusted devices of the candidate login', () => {
       'unauthorized',
     );
 
-    // The log out clears only the session cookie.
+    // The log out clears the session cookie and the trust cookie, and ends the trust of the device
+    // (owner decision Q4 = b): after it, the device does not pass a lock.
     expect((await loginOn(c, d1, A1_LOGIN, P1, IPA)).status).toBe(200);
     const out = await sendOn(c, d1, 'delete', SESSION);
     expect(out.status).toBe(204);
-    expect(setCookiesOf(out)).toEqual([cookieText(SESSION_COOKIE, '', { maxAgeSeconds: 0 })]);
+    expect(setCookiesOf(out)).toEqual([
+      cookieText(SESSION_COOKIE, '', { maxAgeSeconds: 0 }),
+      cookieText(TRUST_COOKIE, '', { maxAgeSeconds: 0 }),
+    ]);
+    expect(d1.trust()).toBeUndefined();
     await lock(c, w, A1_LOGIN, { at: 10 });
     w.at(11);
-    expect((await loginOn(c, d1, A1_LOGIN, P1, IPA)).status).toBe(200);
+    expectRefused(await loginOn(c, d1, A1_LOGIN, P1, IPA), 59);
 
     // A login from another origin: 403, no trust command and no cookie.
     const spy = redisCommands(c);

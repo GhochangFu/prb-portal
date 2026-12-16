@@ -285,4 +285,40 @@ describe('login trust store', () => {
     await make(s, U2, t1.token);
     expect(await s.check(t1.token, U1)).toBe(true);
   });
+
+  it('TC-R1-70-08 revoke ends the trust of 1 device of the account in 1 script, and nothing else', async () => {
+    const spy = vi.spyOn(storeRedis, 'sendCommand');
+    const s = store();
+    const keyDeps = { hmacKey: KH1, prefix: PREFIX };
+    const index = loginTrustIndexKey(keyDeps, 'u1');
+    const t1 = await make(s, U1);
+    const t2 = await make(s, U1);
+    const s1 = await make(s, U2);
+    expect(await redis.zcard(index)).toBe(2);
+
+    // (a) The own trust: its record and its index entry go, in 1 script; the other trusts stay.
+    spy.mockClear();
+    expect(await s.revoke(t1.token, 'u1')).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await s.check(t1.token, U1)).toBe(false);
+    expect(await recordKeys()).toHaveLength(2);
+    expect(await redis.zcard(index)).toBe(1);
+    expect(await s.check(t2.token, U1)).toBe(true);
+    expect(await s.check(s1.token, U2)).toBe(true);
+    // No revocation of all: the generation of the account does not change.
+    expect(await s.generation('u1')).toBe('0');
+
+    // (b) A trust of another account, (c) a token with no record and (d) the same token again:
+    // false, and Redis does not change.
+    const before = await dumpRedis(redis);
+    spy.mockClear();
+    expect(await s.revoke(s1.token, 'u1')).toBe(false);
+    expect(await s.revoke(makeTrustValue(KH1).token, 'u1')).toBe(false);
+    expect(await s.revoke(t1.token, 'u1')).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(await dumpRedis(redis)).toEqual(before);
+    expect(await s.check(s1.token, U2)).toBe(true);
+    expect(await s.check(t2.token, U1)).toBe(true);
+    await expectTtls();
+  });
 });
