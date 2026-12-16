@@ -4,7 +4,10 @@
 // another entry or of another session is refused), checks the reason (and that the reason code of
 // an unlink is not empty) before the call, sends 1 call to the admin group with only the fields of
 // the action, and answers 303 to the pair page with a notice or a form error of a closed list, or
-// a plain page with no detail (design §16). The console decides no permission: the admin group
+// a plain page with no detail (design §16). Each 303 keeps the filters of the queue (owner review
+// fix 3): the hidden fields status, drive, age and cursor are parsed again (queueState) and only
+// the parsed values go into the query of the pair page; a value that is not valid is dropped. They
+// are not part of what the form token authorizes. The console decides no permission: the admin group
 // checks each call (and the Origin of the browser). The handler logs nothing of the form.
 import { t } from '@prb/ui';
 import type { NextRequest } from 'next/server';
@@ -12,7 +15,10 @@ import { actDuplicate } from '../../../../lib/admin-api.server';
 import {
   DUPLICATE_ACTIONS,
   ENTRY_ID,
+  QUEUE_KEYS,
   duplicateNotice,
+  queueFields,
+  queueState,
   reasonError,
   type DuplicateAction,
   type FormErrorCode,
@@ -51,6 +57,20 @@ function field(form: FormData | null, name: string): string {
 
 // The statuses of a gateway in front of the admin group when the admin group does not answer.
 const NO_ANSWER = new Set([502, 503, 504]);
+
+// The queue fields of the form: only the parsed values (queueState), in the order of queueHref.
+// A key given 2 times or as a file is dropped.
+function queueOf(form: FormData | null): [string, string][] {
+  const params: Record<string, string | string[]> = {};
+  for (const key of QUEUE_KEYS) {
+    // A file is the text '' (no value).
+    const values = (form?.getAll(key) ?? []).map((value) =>
+      typeof value === 'string' ? value : '',
+    );
+    if (values.length > 0) params[key] = values.length === 1 ? (values[0] ?? '') : values;
+  }
+  return queueFields(queueState(params));
+}
 
 function isAction(value: string): value is DuplicateAction {
   return (DUPLICATE_ACTIONS as readonly string[]).includes(value);
@@ -95,19 +115,25 @@ export async function POST(
   if (!ENTRY_ID.test(pathId)) return notFound();
   const id = pathId.toLowerCase();
   const page = `/duplicates/${id}`;
-  const token = request.cookies.get(STAFF_COOKIE)?.value;
-  if (token === undefined || !TOKEN_PATTERN.test(token)) return seeOther(endedPath(page));
-
   const form = await request.formData().catch(() => null);
+  const queue = queueOf(form);
+  // The pair page with the query (the notice or the form error first), then the queue fields.
+  const pageWith = (first: [string, string][]): string => {
+    const query = new URLSearchParams([...first, ...queue]).toString();
+    return query === '' ? page : `${page}?${query}`;
+  };
+  const token = request.cookies.get(STAFF_COOKIE)?.value;
+  if (token === undefined || !TOKEN_PATTERN.test(token)) return seeOther(endedPath(pageWith([])));
+
   const action = field(form, 'action');
   if (!isAction(action)) return notFound();
   // The token is bound to the session, the entry and the action.
   if (!duplicateTokenOk(token, id, action, form?.get('token'))) return noAccess();
 
   const formError = (errors: readonly FormErrorCode[]): Response => {
-    const query = new URLSearchParams({ form: action });
-    for (const error of errors) query.append('error', error);
-    return seeOther(`${page}?${query.toString()}`);
+    const first: [string, string][] = [['form', action]];
+    for (const error of errors) first.push(['error', error]);
+    return seeOther(pageWith(first));
   };
   const reasonCode = field(form, 'reasonCode');
   const reason = field(form, 'reason');
@@ -130,11 +156,11 @@ export async function POST(
   const outcome = duplicateNotice(action, answer);
   switch (outcome.kind) {
     case 'notice':
-      return seeOther(`${page}?notice=${outcome.notice}`);
+      return seeOther(pageWith([['notice', outcome.notice]]));
     case 'form-error':
       return formError([outcome.error]);
     case 'session-ended':
-      return seeOther(endedPath(page));
+      return seeOther(endedPath(pageWith([])));
     case 'no-access':
       return noAccess();
     case 'not-found':

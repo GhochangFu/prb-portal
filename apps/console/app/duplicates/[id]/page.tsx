@@ -18,10 +18,12 @@ import { formatIst } from '../../../lib/audit-view';
 import { loadedValue, metadataNotFound, pageCall } from '../../../lib/drive-page.server';
 import {
   ENTRY_ID,
-  backHref,
   decisionWord,
   pairActions,
+  pairQueueState,
   pairRows,
+  queueFields,
+  queueHref,
   readFormError,
   readPairNotice,
   reasonCodeWord,
@@ -158,11 +160,13 @@ function Forms({
   url,
   tokenOf,
   formError,
+  queue,
 }: {
   actions: readonly DuplicateAction[];
   url: string;
   tokenOf: (action: DuplicateAction) => string;
   formError: { form: DuplicateAction; errors: FormErrorCode[] } | undefined;
+  queue: readonly (readonly [string, string])[];
 }): ReactNode {
   const errorsOf = (action: DuplicateAction): FormErrorCode[] | undefined =>
     formError?.form === action ? formError.errors : undefined;
@@ -180,6 +184,7 @@ function Forms({
             label={DUPLICATE_TEXT.confirm}
             variant="primary"
             serverErrors={errorsOf('confirm')}
+            queue={queue}
           />
         ) : null}
         {actions.includes('refuse') ? (
@@ -192,6 +197,7 @@ function Forms({
             label={DUPLICATE_TEXT.refuse}
             variant="secondary"
             serverErrors={errorsOf('refuse')}
+            queue={queue}
           />
         ) : null}
       </section>
@@ -210,6 +216,7 @@ function Forms({
           label={DUPLICATE_TEXT.unlink}
           variant="danger"
           serverErrors={errorsOf('unlink')}
+          queue={queue}
         />
       </section>
     );
@@ -234,7 +241,11 @@ export default async function DuplicatePairPage({
   const formError = shownFormError(query, actions);
   // A form error is not a status message: the form shows it at its field.
   const notice = formError === undefined ? readPairNotice(query) : undefined;
-  const back = backHref((await headers()).get('referer'));
+  // The queue state (owner review fix 3): the parsed queue values of the query (after the redirect
+  // of an action), else of the Referer. The back link and the hidden fields of the forms use only
+  // the parsed values.
+  const queue = pairQueueState(query, (await headers()).get('referer'));
+  const back = queue === null ? '/duplicates' : queueHref(queue, queue.cursor);
   return (
     <>
       <PageHeader title={DUPLICATE_TEXT.pairHeading} />
@@ -264,6 +275,7 @@ export default async function DuplicatePairPage({
         url={`${path}/act`}
         tokenOf={(action) => duplicateTokenOf(call.token, id, action)}
         formError={formError}
+        queue={queueFields(queue)}
       />
     </>
   );

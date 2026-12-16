@@ -278,7 +278,8 @@ test('TC-R1-26-64 a PRB admin sees no decision form and unlinks a confirmed pair
   await field(page, 'Reason for the unlink').fill(U1);
   await page.getByRole('button', { name: 'Unlink the 2 accounts' }).click();
 
-  await expect(page).toHaveURL(pairUrl(id12, 'unlinked'));
+  // The filter of the queue stays in the query (TC-R1-26-83).
+  await expect(page).toHaveURL(pairUrl(id12, 'unlinked', { status: 'duplicate' }));
   await expectNotice(page, 'The 2 accounts are unlinked.');
   await expect(valueOf(main(page), 'State')).toHaveText('Not the same person (unlinked)');
   const decision = region(page, 'Decision');

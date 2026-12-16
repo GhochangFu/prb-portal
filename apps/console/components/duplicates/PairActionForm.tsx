@@ -1,7 +1,8 @@
 'use client';
 // An action form of the pair page (R1-26): the confirm, the refusal, or the unlink of a confirmed
 // pair (R1-50) with its reason code. A plain form POST to the act route with the hidden fields
-// action and token, so that it works with no JavaScript (the act route then sends the errors of
+// action and token (and the filters of the queue, so that the act route sends them back to the
+// page for the link "Back to the queue"), so that it works with no JavaScript (the act route then sends the errors of
 // the form back to the page in the query, and this form shows them: serverErrors). With
 // JavaScript the form checks first: the ErrorSummary takes the focus (the reason code error
 // first), each bad field has aria-invalid and aria-describedby, the title starts with "Error: ",
@@ -65,6 +66,7 @@ export function PairActionForm({
   label,
   variant,
   serverErrors,
+  queue = [],
 }: {
   /** The act route of the pair. */
   url: string;
@@ -77,6 +79,11 @@ export function PairActionForm({
   variant: 'primary' | 'secondary' | 'danger';
   /** The errors of the act route for this form (the path with no script). */
   serverErrors?: readonly FormErrorCode[] | undefined;
+  /**
+   * The filters of the queue (queueFields of a parsed state), sent back to the pair page after the
+   * action. Not part of what the token authorizes: the act route parses them again.
+   */
+  queue?: readonly (readonly [string, string])[];
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -123,6 +130,9 @@ export function PairActionForm({
       <ErrorSummary key={errors.attempt} errors={summary} />
       <input type="hidden" name="action" value={action} />
       <input type="hidden" name="token" value={token} />
+      {queue.map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {action === 'unlink' ? (
         <Field id={CODE_FIELD} label={DUPLICATE_TEXT.reasonCode} error={errorOf(CODE_FIELD)}>
           {(invalid, describedBy) => (

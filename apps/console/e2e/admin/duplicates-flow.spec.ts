@@ -87,7 +87,7 @@ test('TC-R1-26-79 (console) a PRB user confirms, a PRB admin unlinks, and a supe
     await field(pa1, 'Reason code').selectOption({ label: 'Different persons' });
     await field(pa1, 'Reason for the unlink').fill(U1);
     await pa1.getByRole('button', { name: 'Unlink the 2 accounts' }).click();
-    await expect(pa1).toHaveURL(pairUrl(id, 'unlinked'));
+    await expect(pa1).toHaveURL(pairUrl(id, 'unlinked', { status: 'duplicate' }));
     await expect(pa1.getByRole('main').getByRole('status')).toHaveText(
       'The 2 accounts are unlinked.',
     );

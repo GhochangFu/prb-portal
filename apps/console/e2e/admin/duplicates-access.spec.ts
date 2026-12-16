@@ -214,7 +214,10 @@ test('TC-R1-26-72 the browser sends each request of the duplicate pages to the c
   await openPair(page, pairLink(page, a1.registrationNo, a2.registrationNo), q.Q1);
   await field(page, 'Reason for the confirm').fill(R1);
   await page.getByRole('button', { name: 'Confirm: same person' }).click();
-  await expect(page).toHaveURL(pairUrl(q.Q1, 'confirmed'));
+  // The filters of the queue stay in the query (TC-R1-26-83).
+  await expect(page).toHaveURL(
+    pairUrl(q.Q1, 'confirmed', { status: 'open', drive: 'kpsi26', age: '7' }),
+  );
   await expect(page.getByRole('main').getByRole('status')).toHaveText('The 2 accounts are linked.');
   expect((await dup.entryRow(q.Q1))?.status).toBe('duplicate');
 

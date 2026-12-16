@@ -140,43 +140,97 @@ export function queueQuery(
   return { page: { status, drive, age, cursor }, api };
 }
 
+/** The keys of the queue state that the pair page keeps (the filters and the cursor). */
+export const QUEUE_KEYS = ['status', 'drive', 'age', 'cursor'] as const;
+
+/**
+ * The query fields of a queue state, in the order of queueHref: [] for the default filter with no
+ * cursor (and for null).
+ */
+export function queueFields(
+  state: (Pick<QueuePageQuery, 'status' | 'drive' | 'age'> & { cursor?: string | null }) | null,
+): [string, string][] {
+  if (state === null) return [];
+  // No cursor: null or '' (as `!cursor` of queueHref before).
+  const cursor = state.cursor === undefined || state.cursor === '' ? null : state.cursor;
+  if (state.status === 'open' && state.drive === null && state.age === null && cursor === null) {
+    return [];
+  }
+  const fields: [string, string][] = [['status', state.status]];
+  if (state.drive !== null) fields.push(['drive', state.drive]);
+  if (state.age !== null) fields.push(['age', state.age]);
+  if (cursor !== null) fields.push(['cursor', cursor]);
+  return fields;
+}
+
 /** The link of the queue page: '/duplicates' for the default filter and no cursor. */
 export function queueHref(
   page: Pick<QueuePageQuery, 'status' | 'drive' | 'age'>,
   cursor?: string | null,
 ): string {
-  const query = new URLSearchParams();
-  if (page.status === 'open' && page.drive === null && page.age === null && !cursor) {
-    return '/duplicates';
-  }
-  query.set('status', page.status);
-  if (page.drive !== null) query.set('drive', page.drive);
-  if (page.age !== null) query.set('age', page.age);
-  if (cursor) query.set('cursor', cursor);
-  return `/duplicates?${query.toString()}`;
+  const fields = queueFields({ ...page, cursor: cursor ?? null });
+  return fields.length === 0
+    ? '/duplicates'
+    : `/duplicates?${new URLSearchParams(fields).toString()}`;
 }
 
 /**
- * The link "Back to the queue" (planner decision D15): the queue page of the Referer when its path
- * is /duplicates and its query is valid (the link is made from the parsed values, never from the
- * raw text); else '/duplicates'.
+ * The queue state of the query of a pair page or of the fields of an action form (owner review fix
+ * 3, TC-R1-26-83): each key of QUEUE_KEYS is parsed alone with queueQuery, and a value that is not
+ * valid is dropped. null when no value is valid or the state is the default queue. The caller makes
+ * links and redirects only from the parsed values, never from the raw text.
  */
-export function backHref(referer: string | null): string {
-  if (referer === null) return '/duplicates';
+export function queueState(params: Params): QueuePageQuery | null {
+  const state: QueuePageQuery = { status: 'open', drive: null, age: null, cursor: null };
+  for (const key of QUEUE_KEYS) {
+    if (params[key] === undefined) continue;
+    const query = queueQuery({ [key]: params[key] });
+    if (!('page' in query)) continue;
+    if (key === 'status') state.status = query.page.status;
+    else if (key === 'age') state.age = query.page.age;
+    else if (key === 'drive') state.drive = query.page.drive;
+    else state.cursor = query.page.cursor;
+  }
+  return queueFields(state).length === 0 ? null : state;
+}
+
+// The queue state of the Referer (planner decision D15): the queue page of the Referer when its
+// path is /duplicates and its whole query is valid; else null.
+function refererState(referer: string | null): QueuePageQuery | null {
+  if (referer === null) return null;
   let url: URL;
   try {
     url = new URL(referer);
   } catch {
-    return '/duplicates';
+    return null;
   }
-  if (url.pathname !== '/duplicates') return '/duplicates';
+  if (url.pathname !== '/duplicates') return null;
   const params: Params = {};
-  for (const key of new Set(url.searchParams.keys())) params[key] = url.searchParams.getAll(key);
-  for (const [key, values] of Object.entries(params)) {
-    if (Array.isArray(values) && values.length === 1) params[key] = values[0];
+  for (const key of new Set(url.searchParams.keys())) {
+    const values = url.searchParams.getAll(key);
+    params[key] = values.length === 1 ? values[0] : values;
   }
   const query = queueQuery(params);
-  return 'page' in query ? queueHref(query.page, query.page.cursor) : '/duplicates';
+  return 'page' in query ? query.page : null;
+}
+
+/**
+ * The queue state of a pair page: the queue values of its own query first (after the redirect of
+ * an action), the queue page of the Referer second; null for the default queue.
+ */
+export function pairQueueState(query: Params, referer: string | null): QueuePageQuery | null {
+  return queueState(query) ?? refererState(referer);
+}
+
+/**
+ * The link "Back to the queue" (planner decision D15, owner review fix 3): the queue values of the
+ * query of the pair page, else the queue page of the Referer when its path is /duplicates and its
+ * query is valid (the link is made from the parsed values, never from the raw text); else
+ * '/duplicates'.
+ */
+export function backHref(referer: string | null, query: Params = {}): string {
+  const state = pairQueueState(query, referer);
+  return state === null ? '/duplicates' : queueHref(state, state.cursor);
 }
 
 // ---- The pair page. ----

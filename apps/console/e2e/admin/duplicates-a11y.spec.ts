@@ -267,7 +267,10 @@ test('TC-R1-26-74 the queue and a confirm work with the keyboard alone', async (
   await page.keyboard.type(R1);
   await pressTo(page, 'Tab', 'Confirm: same person');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(pairUrl(q.Q1, 'confirmed'));
+  // The filters of the queue stay in the query (TC-R1-26-83).
+  await expect(page).toHaveURL(
+    pairUrl(q.Q1, 'confirmed', { status: 'open', drive: 'kpsi26', age: '7' }),
+  );
   const notice = page.getByRole('main').getByRole('status');
   await expect(notice).toHaveText('The 2 accounts are linked.');
   await expect(notice).toBeFocused();
@@ -323,7 +326,7 @@ test('TC-R1-26-75 the unlink works with the keyboard alone', async ({
   await page.keyboard.type(U1);
   await pressTo(page, 'Tab', 'Unlink the 2 accounts');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(pairUrl(q.Q7, 'unlinked'));
+  await expect(page).toHaveURL(pairUrl(q.Q7, 'unlinked', { status: 'duplicate' }));
   const notice = page.getByRole('main').getByRole('status');
   await expect(notice).toHaveText('The 2 accounts are unlinked.');
   await expect(notice).toBeFocused();
