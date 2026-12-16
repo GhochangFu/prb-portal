@@ -5,6 +5,7 @@ import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   applicationsByNoStatement,
+  FIND_BY_NO_LIMIT,
   findApplicationsByNo,
   readApplicationsOfCandidates,
 } from '../src/index.js';
@@ -131,7 +132,23 @@ describe('findApplicationsByNo', () => {
         [FIND_LIMIT + 10],
       );
     });
+    // limit + 1 rows: the caller sees that the read was cut (a gate finding: no silent cut).
+    expect(await findApplicationsByNo(db, 'KS26000009')).toHaveLength(FIND_LIMIT + 1);
+  });
+
+  it('TC-R1-25-24 (store) exactly FIND_BY_NO_LIMIT rows give FIND_BY_NO_LIMIT rows; 1 more gives FIND_BY_NO_LIMIT + 1', async () => {
+    expect(FIND_BY_NO_LIMIT).toBe(FIND_LIMIT);
+    const insert = (from: number, to: number) =>
+      world.guardOff(CENTRAL, async (admin) => {
+        await admin.query(
+          "insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, changed_at, version) select 'drive_a', 100 + g, 'many-' || g, 'KS26000009', 'submitted', 'not_required', now(), 1 from pg_catalog.generate_series($1::int, $2::int) g",
+          [from, to],
+        );
+      });
+    await insert(1, FIND_LIMIT);
     expect(await findApplicationsByNo(db, 'KS26000009')).toHaveLength(FIND_LIMIT);
+    await insert(FIND_LIMIT + 1, FIND_LIMIT + 1);
+    expect(await findApplicationsByNo(db, 'KS26000009')).toHaveLength(FIND_LIMIT + 1);
   });
 
   it('TC-R1-25-24 (store) the statement uses the index candidate_summary_application_no_idx', async () => {

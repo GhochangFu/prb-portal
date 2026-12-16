@@ -151,6 +151,51 @@ describe('findAccountContacts', () => {
     expect(await findAccountContacts(world.db, key)).toHaveLength(ACCOUNT_CONTACT_DATE_LIMIT);
   });
 
+  it('TC-R1-25-31 (store) by dateOfBirth with after gives only the accounts after that registration number', async () => {
+    const a1 = await seedAccount(world, A1);
+    const a3 = await seedAccount(world, A3);
+    await seedAccount(world, A2);
+    const [first, second] = [a1, a3].sort((x, y) =>
+      x.registrationNo < y.registrationNo ? -1 : 1,
+    ) as [typeof a1, typeof a1];
+    const after = (value: string) =>
+      findAccountContacts(world.db, {
+        by: 'dateOfBirth',
+        dateOfBirth: A1.dateOfBirth,
+        after: value,
+      });
+    expect((await after(first.registrationNo)).map((row) => row.id)).toStrictEqual([second.id]);
+    expect(await after(second.registrationNo)).toStrictEqual([]);
+    expect((await after('')).map((row) => row.id)).toStrictEqual([first.id, second.id]);
+    // The cursor is a parameter: a quote is a value that sorts after each number.
+    expect(await after("' or '1'='1")).toStrictEqual([]);
+  });
+
+  it('TC-R1-25-31 (store) the pages of a date with more accounts than the page size give each account 1 time', async () => {
+    await world.pg.guardOff(CENTRAL, async (admin) => {
+      await admin.query(
+        "insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad((100000 + g)::text, 7, '0'), 'PERSON NUMBER', date '2003-08-14', (7000000000 + g)::text, 'p' || g || '@example.test', '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', now(), now(), now() from pg_catalog.generate_series(1, $1) g",
+        [ACCOUNT_CONTACT_DATE_LIMIT + 5],
+      );
+    });
+    const seen: string[] = [];
+    let after: string | undefined;
+    // At most 3 pages (a cursor that is not used would read the first page again and again).
+    for (let pages = 0; pages < 3; pages += 1) {
+      const page = await findAccountContacts(world.db, {
+        by: 'dateOfBirth',
+        dateOfBirth: '2003-08-14',
+        ...(after === undefined ? {} : { after }),
+      });
+      seen.push(...page.map((row) => row.registrationNo));
+      if (page.length < ACCOUNT_CONTACT_DATE_LIMIT) break;
+      after = page.at(-1)?.registrationNo;
+    }
+    expect(seen).toHaveLength(ACCOUNT_CONTACT_DATE_LIMIT + 5);
+    expect(new Set(seen).size).toBe(ACCOUNT_CONTACT_DATE_LIMIT + 5);
+    expect(seen).toStrictEqual([...seen].sort());
+  });
+
   it('TC-R1-25-22 (store) by id finds the account with capital letters; abc gives []', async () => {
     const a1 = await seedAccount(world, A1);
     const found = await findAccountContacts(world.db, { by: 'id', id: a1.id.toUpperCase() });

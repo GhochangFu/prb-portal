@@ -112,6 +112,41 @@ describe('the helpdesk search', () => {
     }
   });
 
+  it('TC-R1-25-24 (cut) 51 rows of 1 application number give more true; 50 rows give more false', async () => {
+    const { w, ids, m, cookie } = await signedInSA1();
+    // The row of H1 sorts first (a UUID sorts before 'zz-' in "C" order); the other rows have no
+    // account. The read of the number stops at 50 rows: the 51st row says that the read was cut.
+    const insert = (from: number, to: number) =>
+      w.pg.guardOff('prb_central', (c) =>
+        c.query(
+          "insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, changed_at, version) select 'kpsi26', 1000 + g, case when g = 1 then $3 else 'zz-' || lpad(g::text, 3, '0') end, 'KS26000077', 'submitted', 'not_required', now(), 1 from pg_catalog.generate_series($1::int, $2::int) g",
+          [from, to, ids.H1],
+        ),
+      );
+    const body = { kind: 'application_no', value: 'KS26000077' };
+    const found = (res: request.Response) =>
+      (res.body as { items: { candidateId: string }[]; more: boolean }).items.map(
+        (i) => i.candidateId,
+      );
+    await insert(1, 50);
+    const exact = await S(m, cookie, body);
+    expect(exact.status, exact.text).toBe(200);
+    expect(found(exact)).toStrictEqual([ids.H1]);
+    expect((exact.body as { more: boolean }).more).toBe(false);
+    await insert(51, 51);
+    const cut = await S(m, cookie, body);
+    expect(cut.status, cut.text).toBe(200);
+    expect(found(cut)).toStrictEqual([ids.H1]);
+    expect((cut.body as { more: boolean }).more).toBe(true);
+    const events = await w.helpdeskEvents();
+    expect(events.at(-1)?.new_value).toStrictEqual({
+      kind: 'application_no',
+      resultCount: 1,
+      more: true,
+      candidateIds: [ids.H1],
+    });
+  });
+
   it('TC-R1-25-25 the registration number', async () => {
     const { ids, m, cookie } = await signedInSA1();
     for (const value of ['WBPRB26R0000004', 'wbprb26r0000004']) {
@@ -250,30 +285,74 @@ describe('the helpdesk search', () => {
     });
   });
 
-  it('TC-R1-25-31 (cap) a date of birth with more accounts than the read cap gives more true', async () => {
-    const w = world();
-    const { m, cookie } = await w.signedIn('SA1');
-    // 1000 other names, then 1 match after them in the order of the registration number: the read
-    // by the date of birth stops at 1000 rows, so the match is not read (lead ruling: no silent
-    // cut). The seed rows go in as the superuser with no trigger.
+  // Seeds `count` accounts with the date of birth 1990-01-01 (as the superuser with no trigger),
+  // registration numbers WBPRB26R0000001 up in this order; the name is PRIYA DAS for each number in
+  // `priya`, else OTHER PERSON. Gives the IDs of the PRIYA DAS accounts in the order of the number.
+  async function seedDate(
+    w: ReturnType<typeof world>,
+    count: number,
+    priya: readonly number[],
+  ): Promise<string[]> {
     await w.pg.guardOff('prb_central', (c) =>
       c.query(
-        "insert into public.candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad(n::text, 7, '0'), case when n <= 1000 then 'OTHER PERSON' else 'PRIYA DAS' end, date '1990-01-01', (7100000000 + n)::text, 'cap' || n::text || '@example.com', '$argon2id$test-seed', $1, $1, $1 from generate_series(1, 1001) as n",
-        [new Date(T0)],
+        "insert into public.candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at) select gen_random_uuid(), 'WBPRB26R' || lpad(n::text, 7, '0'), case when n = any($3::int[]) then 'PRIYA DAS' else 'OTHER PERSON' end, date '1990-01-01', (7100000000 + n)::text, 'cap' || n::text || '@example.com', '$argon2id$test-seed', $1, $1, $1 from generate_series(1, $2::int) as n",
+        [new Date(T0), count, [...priya]],
       ),
     );
-    const res = await S(m, cookie, {
-      kind: 'name_dob',
-      value: 'PRIYA DAS',
-      dateOfBirth: '1990-01-01',
-    });
-    expectItems(res, 'name_dob', [], true);
+    const rows = await w.pg.guardOff('prb_central', (c) =>
+      c.query<{ id: string }>(
+        "select id::text as id from public.candidate_account where name = 'PRIYA DAS' and date_of_birth = date '1990-01-01' order by registration_no collate \"C\"",
+      ),
+    );
+    return rows.rows.map((row) => row.id);
+  }
+
+  const PRIYA_1990 = { kind: 'name_dob', value: 'PRIYA DAS', dateOfBirth: '1990-01-01' };
+
+  it('TC-R1-25-31 (pages) a match after the first 1000 accounts of the date is found, more false', async () => {
+    const w = world();
+    const { m, cookie } = await w.signedIn('SA1');
+    // 1000 other names, then 1 match after them in the order of the registration number: the
+    // search reads each page of the date (gate finding G1: no candidate is lost after 1000 rows).
+    const [match] = await seedDate(w, 1001, [1001]);
+    const res = await S(m, cookie, PRIYA_1990);
+    expect(res.status, res.text).toBe(200);
+    expect(
+      (res.body as { items: { candidateId: string }[] }).items.map((i) => i.candidateId),
+    ).toStrictEqual([match]);
+    expect((res.body as { more: boolean }).more).toBe(false);
     const events = await w.helpdeskEvents();
     expect(events.at(-1)?.new_value).toStrictEqual({
       kind: 'name_dob',
-      resultCount: 0,
-      more: true,
-      candidateIds: [],
+      resultCount: 1,
+      more: false,
+      candidateIds: [match],
     });
+  });
+
+  it('TC-R1-25-31 (pages) exactly 1000 accounts of the date give more false', async () => {
+    const w = world();
+    const { m, cookie } = await w.signedIn('SA1');
+    const [match] = await seedDate(w, 1000, [1000]);
+    const res = await S(m, cookie, PRIYA_1990);
+    expect(res.status, res.text).toBe(200);
+    expect(
+      (res.body as { items: { candidateId: string }[] }).items.map((i) => i.candidateId),
+    ).toStrictEqual([match]);
+    expect((res.body as { more: boolean }).more).toBe(false);
+  });
+
+  it('TC-R1-25-31 (pages) 21 matches across the page boundary give the first 20 and more true', async () => {
+    const w = world();
+    const { m, cookie } = await w.signedIn('SA1');
+    const numbers = Array.from({ length: 21 }, (_v, at) => 990 + at); // 990 to 1010
+    const matches = await seedDate(w, 1500, numbers);
+    expect(matches).toHaveLength(21);
+    const res = await S(m, cookie, PRIYA_1990);
+    expect(res.status, res.text).toBe(200);
+    expect(
+      (res.body as { items: { candidateId: string }[] }).items.map((i) => i.candidateId),
+    ).toStrictEqual(matches.slice(0, 20));
+    expect((res.body as { more: boolean }).more).toBe(true);
   });
 });
