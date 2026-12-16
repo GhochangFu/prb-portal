@@ -101,12 +101,13 @@ return 1
 
 // The full clear of a subject (staff unlock, 2FA reset, candidate password reset). epoch + 1 makes
 // each pair hash of the subject empty, with no key scan. count, lastAt, lockedUntil and pairUntil
-// are deleted. Result: 1 when a count in its window, an account lock or a pair delay was there,
+// are deleted, and the 2 audit marks: the next lock after a clear writes its audit row. Result: 1 when a count in its window, an account lock or a pair delay was there,
 // else 0.
 export const LOGIN_LIMIT_UNLOCK_LUA = `
--- KEYS: 1 account hash
+-- KEYS: 1 account hash, 2 and 3 the audit marks of the 2 scopes
 -- ARGV: 1 now ms, 2 window ms, 3 TTL s
 local now = tonumber(ARGV[1])
+redis.call('DEL', KEYS[2], KEYS[3])
 local a = redis.call('HMGET', KEYS[1], 'count', 'lastAt', 'lockedUntil', 'pairUntil')
 local count = tonumber(a[1]) or 0
 local lastAt = tonumber(a[2]) or 0
@@ -129,4 +130,19 @@ if redis.call('GET', KEYS[1]) == ARGV[1] then
   return redis.call('DEL', KEYS[1])
 end
 return 0
+`;
+
+// The audit mark of a subject and a scope (owner review of 2026-12-16): at most 1 audit row of a new
+// delay or lock for each subject, scope and window. The value is the end of the mark (epoch ms of
+// the service clock). A mark whose end is after now refuses: result 0. Else the script sets the
+// mark to now + window and gives its value (for the release).
+export const LOGIN_LIMIT_MARK_LUA = `
+-- KEYS: 1 mark key
+-- ARGV: 1 now ms, 2 window ms, 3 TTL s
+local now = tonumber(ARGV[1])
+local markUntil = tonumber(redis.call('GET', KEYS[1]) or '0') or 0
+if markUntil > now then return 0 end
+local value = string.format('%.0f', now + tonumber(ARGV[2]))
+redis.call('SET', KEYS[1], value, 'EX', tonumber(ARGV[3]))
+return value
 `;

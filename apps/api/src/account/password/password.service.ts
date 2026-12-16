@@ -24,6 +24,7 @@ import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { auditContextOf } from '../../audit/request-audit.js';
+import { auditLockOnce } from '../../common/login-limit/login-limit.store.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
@@ -118,7 +119,7 @@ export class PasswordService {
     // succeed: the wrong current password, and an error after the take (planner decision P6).
     let settled = false;
     const record = async (): Promise<void> => {
-      // For each new delay or lock: 1 log line, 1 audit row and 1 count.
+      // For each new delay or lock: 1 log line, 1 count and at most 1 audit row.
       for (const { scope, seconds } of take.locks) {
         this.logger.warn(
           { event: 'login_locked', accountId: account.id, scope, seconds, requestId },
@@ -130,7 +131,10 @@ export class PasswordService {
           objectId: account.id,
           newValue: { scope, seconds },
         });
-        await withAudit(db, context, () => Promise.resolve());
+        // At most 1 audit row for the subject and the scope in the window (owner review).
+        await auditLockOnce(loginLimit, subject, scope, () =>
+          withAudit(db, context, () => Promise.resolve()),
+        );
         loginMetrics.lock(scope);
       }
     };

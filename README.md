@@ -1236,7 +1236,8 @@ about 60 tries an hour. The real user then gets `429` at almost each try, also f
 address. A password reset (or, for a staff account, an unlock or a 2FA reset) clears the count,
 but 20 more tries lock the account again. The repair is the cookie of a trusted device: a device
 that signed in before can sign in during an account lock (roadmap item R1-70). Until then, watch
-the metric `prb.login.locks` with `scope` `account` and the audit rows `account.login_locked`.
+the metric `prb.login.locks` with `scope` `account` and the log lines `login_locked` (the audit
+rows `account.login_locked` come at most 1 time in each window, see below).
 
 The window of each counter is `LOGIN_FAILURE_WINDOW_SECONDS` from the last try: a try after the end
 of the window is try 1 of a new window. A try counts before the hash, so tries at the same time
@@ -1244,16 +1245,23 @@ cannot pass the limit. A delayed or locked login gets `429` `too_many_requests` 
 after 1 verify of the dummy hash: a wrong password, an unknown login and a locked login thus give
 the same answer after the same hash work (Review Focus 5). A refused login is not a try. A verified
 right password deletes the delay of its IP address and the account count. Each new delay or lock
-writes 1 audit row `account.login_locked` with `new_value` `{ "scope", "seconds" }` (`scope`
-`account_ip` for a delay, `account` for the account lock; the account as the actor, or anonymous
-with no account), also when the try then ends in a `500`. A password reset clears both counters of
+writes 1 log line `login_locked` and counts in the metric `prb.login.locks`. The first new delay or
+lock of a login subject and a scope in a window also writes 1 audit row `account.login_locked` with
+`new_value` `{ "scope", "seconds" }` (`scope` `account_ip` for a delay, `account` for the account
+lock; the account as the actor, or anonymous with no account), also when the try then ends in a
+`500`. The next delays and locks of the same subject and scope in the next
+`LOGIN_FAILURE_WINDOW_SECONDS` write no audit row (owner review of 2026-12-16): a spray of wrong
+tries over many login texts cannot grow the audit table with 1 row for each lock. The mark of the
+window is the Redis key `login:lim:m:<h>`; a failed audit write deletes it again, and an unlock
+deletes it. A password reset clears both counters of
 the account and writes 1 audit row `account.login_unlock` (`new_value` `{ "by": "password_reset" }`)
 when a delay or a lock was there. The change of password (`PUT /candidate/v1/account/password`)
 uses the same counters with the IP address of the request.
 
 The Redis keys of the limit have only keyed hashes (HMAC-SHA256 with `SESSION_HMAC_KEY`), never a
 login text, an IP address or an account ID: `login:lim:a:<h>` (the account counter),
-`login:lim:p:<h>` (the pair counter) and `login:lim:u:<h>` (not used by the candidates). The keys
+`login:lim:p:<h>` (the pair counter), `login:lim:m:<h>` (the audit mark of 1 subject and 1 scope,
+for 1 window) and `login:lim:u:<h>` (not used by the candidates). The keys
 of the old lock of R1-06 are not read after the deployment; they end by their TTL (at most 960 s),
 so a lock that is active at the deployment is dropped.
 
@@ -1511,15 +1519,15 @@ deletes a row of `candidate_account`. A login, a failed login and a log out writ
 (owner decision: sessions and counters are in Redis). A new delay or lock of the login limit and
 its clear by a password reset write 1 audit event each (R1-46), with no `audit_change` row.
 
-| Action                    | Actor                    | When                                                                                                                                                                                        |
-| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account.register`        | `anonymous`, no actor ID | Step 3 made the account.                                                                                                                                                                    |
-| `account.password_reset`  | `anonymous`, no actor ID | A password reset.                                                                                                                                                                           |
-| `account.password_change` | `candidate`, the account | A password change.                                                                                                                                                                          |
-| `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                                                                                                        |
-| `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value.                                                                            |
-| `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit. With no account: `anonymous`, no actor ID, no object ID. |
-| `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                   |
+| Action                    | Actor                    | When                                                                                                                                                                                                                                              |
+| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account.register`        | `anonymous`, no actor ID | Step 3 made the account.                                                                                                                                                                                                                          |
+| `account.password_reset`  | `anonymous`, no actor ID | A password reset.                                                                                                                                                                                                                                 |
+| `account.password_change` | `candidate`, the account | A password change.                                                                                                                                                                                                                                |
+| `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                                                                                                                                                              |
+| `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value.                                                                                                                                  |
+| `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit, at most 1 row for each subject and scope in a window. With no account: `anonymous`, no actor ID, no object ID. |
+| `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                                                                         |
 
 The object is `candidate_account` with the account ID. `ip`, `device` (the `User-Agent`) and
 `request_id` come from the request.
@@ -2359,9 +2367,12 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` from the last try. A try counts before the hash. A delayed
   or locked step 1 gets `429` with `Retry-After` after 1 verify of the dummy hash, with the same
   answer for a known and an unknown e-mail and for a right and a wrong password. A right password
-  deletes the delay of its IP address and the account count. Each new delay or lock writes 1 audit
-  event `staff.login_locked` with `new_value` `{ "scope", "seconds" }` (`account_ip` or
-  `account`), also when the try then ends in a `500`. The IP limit (`STAFF_LOGIN_IP_LIMIT`) does
+  deletes the delay of its IP address and the account count. Each new delay or lock writes 1 log
+  line `staff_login_locked` and counts in the metric. The first new delay or lock of an account or
+  e-mail and a scope in a window (`STAFF_LOGIN_FAILURE_WINDOW_SECONDS`) also writes 1 audit event
+  `staff.login_locked` with `new_value` `{ "scope", "seconds" }` (`account_ip` or `account`), also
+  when the try then ends in a `500`; the next ones in that window write no audit event (mark key
+  `staff:lim:m:<h>`, as for the candidates). The IP limit (`STAFF_LOGIN_IP_LIMIT`) does
   not change.
 - 5 wrong codes lock the second factor of the account for `STAFF_LOGIN_LOCK_SECONDS`, and end the
   pending state (this lock does not change). Step 1 of an account with a locked second factor
@@ -2402,7 +2413,7 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 | `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                                                            |
 | `staff.totp_enrolled`          | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`                                        |
 | `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active, `vle_operator`); `new_value` `{ "emailMasked" }`, with `"reason": "first_password_expired"` for an expired first password                              |
-| `staff.login_locked`           | A wrong password of step 1 or of the password change that sets a delay or a lock of the login limit (`new_value` `{ "scope": "account_ip"                                                                    | "account", "seconds" }`), or the wrong code that locks the second factor (`new_value` `{ "factor": "second_factor" }`) |
+| `staff.login_locked`           | A wrong password of step 1 or of the password change that sets a delay or a lock of the login limit (at most 1 for each subject and scope in a window; `new_value` `{ "scope": "account_ip"                  | "account", "seconds" }`), or the wrong code that locks the second factor (`new_value` `{ "factor": "second_factor" }`) |
 | `staff.login_unlock`           | A super admin cleared the login lock (`new_value` `{ "by": "unlock" }`), or a 2FA reset cleared a count or a lock (`{ "by": "totp_reset" }`); `old_value` `{ "lockedSeconds", "failures" }`; with the reason |
 | `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                                                             |
 | `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                                                             |
@@ -2421,6 +2432,7 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 | `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                                          |
 | `staff:lim:a:<h>`     | The account counter of the login limit of 1 account or e-mail (R1-46)                              |
 | `staff:lim:p:<h>`     | The pair counter (the account or e-mail and the IP limit key) of the login limit                   |
+| `staff:lim:m:<h>`     | The audit mark of 1 account or e-mail and 1 scope: 1 `staff.login_locked` in each window           |
 | `staff:lim:u:<h>`     | The claim of 1 login unlock (at most 10 s): 2 unlocks at the same time give 1 `204`                |
 | `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account                                     |
 | `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                                                 |

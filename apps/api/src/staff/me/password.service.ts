@@ -29,7 +29,7 @@ import {
 } from '@prb/staff';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
-import type { LimitTake } from '../../common/login-limit/login-limit.store.js';
+import { auditLockOnce, type LimitTake } from '../../common/login-limit/login-limit.store.js';
 import type { StaffRequestState } from '../request.js';
 import { staffAccountSubject } from '../session/attempts.store.js';
 import { rotateOrEndAll } from '../session/staff-session.store.js';
@@ -193,8 +193,9 @@ export class StaffPasswordService {
     throw new CodedHttpException(422, 'current_password_wrong');
   }
 
-  // For each new delay or lock of the take: the log line staff_login_locked (no IP address), 1
-  // audit event staff.login_locked with { scope, seconds } and 1 count of prb.login.locks.
+  // For each new delay or lock of the take: the log line staff_login_locked (no IP address) and 1
+  // count of prb.login.locks, and 1 audit event staff.login_locked with { scope, seconds } only for
+  // the first lock of the account and the scope in the window (auditLockOnce, owner review).
   private async recordLocks(
     input: {
       state: StaffRequestState;
@@ -204,23 +205,26 @@ export class StaffPasswordService {
     take: LimitTake,
   ): Promise<void> {
     if (!take.allowed) return;
-    const { db, loginMetrics } = this.runtime;
+    const { db, loginLimit, loginMetrics } = this.runtime;
     const { account } = input.state;
+    const subject = staffAccountSubject(account.id);
     const fields = { accountId: account.id, requestId: input.requestId };
     for (const lock of take.locks) {
       this.logger.warn(
         { event: 'staff_login_locked', ...fields, scope: lock.scope, seconds: lock.seconds },
         'staff login locked',
       );
-      await withAudit(
-        db,
-        input.auditOf({
-          action: 'staff.login_locked',
-          objectType: STAFF_OBJECT_TYPE,
-          objectId: account.id,
-          newValue: { ...lock },
-        }),
-        () => Promise.resolve(),
+      await auditLockOnce(loginLimit, subject, lock.scope, () =>
+        withAudit(
+          db,
+          input.auditOf({
+            action: 'staff.login_locked',
+            objectType: STAFF_OBJECT_TYPE,
+            objectId: account.id,
+            newValue: { ...lock },
+          }),
+          () => Promise.resolve(),
+        ),
       );
       loginMetrics.lock(lock.scope);
     }

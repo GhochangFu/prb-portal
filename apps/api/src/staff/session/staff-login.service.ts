@@ -44,7 +44,11 @@ import type { AuditAction } from '../../audit/request-audit.js';
 import { canLogIn } from '../access-rule.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
-import type { LimitTake, NewLock } from '../../common/login-limit/login-limit.store.js';
+import {
+  auditLockOnce,
+  type LimitTake,
+  type NewLock,
+} from '../../common/login-limit/login-limit.store.js';
 import { staffAccountSubject, staffEmailSubject, type AttemptTake } from './attempts.store.js';
 import type { PendingRecord } from './pending.store.js';
 
@@ -233,6 +237,7 @@ export class StaffLoginService {
     const recordLocks = async (): Promise<void> => {
       record.done = true;
       await this.recordLocks(take, {
+        subject,
         emailMasked: fields.emailMasked,
         accountField,
         requestId: input.requestId,
@@ -290,11 +295,14 @@ export class StaffLoginService {
     }
   }
 
-  // The new delays and locks of a take: for each, 1 log line staff_login_locked (no IP address),
-  // 1 audit event staff.login_locked with { scope, seconds } and 1 count of prb.login.locks.
+  // The new delays and locks of a take: for each, 1 log line staff_login_locked (no IP address)
+  // and 1 count of prb.login.locks, and 1 audit event staff.login_locked with { scope, seconds }
+  // only for the first lock of the subject and the scope in the window (auditLockOnce, owner
+  // review of 2026-12-16).
   async recordLocks(
     take: LimitTake,
     input: {
+      subject: string;
       emailMasked?: string;
       accountField: { accountId?: string };
       requestId: string | null;
@@ -314,7 +322,9 @@ export class StaffLoginService {
         },
         'staff login locked',
       );
-      await withAudit(this.runtime.db, input.contextOf(lock), () => Promise.resolve());
+      await auditLockOnce(this.runtime.loginLimit, input.subject, lock.scope, () =>
+        withAudit(this.runtime.db, input.contextOf(lock), () => Promise.resolve()),
+      );
       this.runtime.loginMetrics.lock(lock.scope);
     }
   }

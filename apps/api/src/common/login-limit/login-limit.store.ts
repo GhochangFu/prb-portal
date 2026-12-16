@@ -8,6 +8,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { ipLimitKey } from '@prb/notify';
 import type { Redis } from 'ioredis';
 import {
+  LOGIN_LIMIT_MARK_LUA,
   LOGIN_LIMIT_RELEASE_LUA,
   LOGIN_LIMIT_SUCCEED_LUA,
   LOGIN_LIMIT_TAKE_LUA,
@@ -32,6 +33,11 @@ export interface LoginLimitState {
 
 export interface UnlockClaim {
   release(): Promise<void>; // deletes the claim key only when it still has the token of this claim
+}
+
+// The audit mark of a subject and a scope: the first new lock of the window has it.
+export interface LockMark {
+  release(): Promise<void>; // deletes the mark only when it still has the value of this mark
 }
 
 export interface LoginLimitDeps {
@@ -67,6 +73,9 @@ export interface LoginLimit {
   unlockAll(subject: string): Promise<boolean>;
   // SET <claim key> <random token> NX PX. undefined when another claim is there.
   claimUnlock(subject: string): Promise<UnlockClaim | undefined>;
+  // The audit mark of the subject and the scope for 1 window (from now). undefined when a mark of
+  // an earlier lock of the window is there (owner review of 2026-12-16: at most 1 audit row).
+  markLock(subject: string, scope: LockScope): Promise<LockMark | undefined>;
 }
 
 type ScriptArg = string | number;
@@ -77,6 +86,7 @@ interface LimitCommands {
   loginLimitSucceed(...args: ScriptArg[]): Promise<unknown>;
   loginLimitUnlock(...args: ScriptArg[]): Promise<unknown>;
   loginLimitRelease(...args: ScriptArg[]): Promise<unknown>;
+  loginLimitMark(...args: ScriptArg[]): Promise<unknown>;
 }
 
 // The extra life of a key after the window and the longest lock. Only for the clean-up.
@@ -102,6 +112,13 @@ function claimKeyOf(deps: KeyDeps, subject: string): string {
   return `${deps.prefix}u:${hashOf(deps.hmacKey, `login-limit:unlock:${subject}`)}`;
 }
 
+// The audit mark of a subject and a scope (owner review of 2026-12-16). A keyed hash, as the other
+// keys: the name has no subject text.
+export function loginLimitMarkKey(deps: KeyDeps, subject: string, scope: LockScope): string {
+  const text = JSON.stringify([subject, scope]);
+  return `${deps.prefix}m:${hashOf(deps.hmacKey, `login-limit:mark:${text}`)}`;
+}
+
 // The key names of a subject and an IP address (planner decision P2). For the store and the tests.
 export function loginLimitKeys(
   deps: KeyDeps,
@@ -119,8 +136,9 @@ export function loginLimitKeys(
 function defineLimitCommands(redis: Redis): LimitCommands {
   redis.defineCommand('loginLimitTake', { numberOfKeys: 2, lua: LOGIN_LIMIT_TAKE_LUA });
   redis.defineCommand('loginLimitSucceed', { numberOfKeys: 2, lua: LOGIN_LIMIT_SUCCEED_LUA });
-  redis.defineCommand('loginLimitUnlock', { numberOfKeys: 1, lua: LOGIN_LIMIT_UNLOCK_LUA });
+  redis.defineCommand('loginLimitUnlock', { numberOfKeys: 3, lua: LOGIN_LIMIT_UNLOCK_LUA });
   redis.defineCommand('loginLimitRelease', { numberOfKeys: 1, lua: LOGIN_LIMIT_RELEASE_LUA });
+  redis.defineCommand('loginLimitMark', { numberOfKeys: 1, lua: LOGIN_LIMIT_MARK_LUA });
   return redis as unknown as LimitCommands;
 }
 
@@ -221,7 +239,14 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
 
     async unlockAll(subject) {
       const account = accountKeyOf(deps, subject);
-      const result = await commands.loginLimitUnlock(account, nowMs(), windowMs, ttlSeconds);
+      const result = await commands.loginLimitUnlock(
+        account,
+        loginLimitMarkKey(deps, subject, 'account_ip'),
+        loginLimitMarkKey(deps, subject, 'account'),
+        nowMs(),
+        windowMs,
+        ttlSeconds,
+      );
       if (result !== 0 && result !== 1) throw badResult();
       return result === 1;
     },
@@ -237,5 +262,44 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
         },
       };
     },
+
+    async markLock(subject, scope) {
+      const mark = loginLimitMarkKey(deps, subject, scope);
+      const result = await commands.loginLimitMark(
+        mark,
+        nowMs(),
+        windowMs,
+        deps.windowSeconds + CLEAN_UP_SECONDS,
+      );
+      if (result === 0) return undefined;
+      if (typeof result !== 'string') throw badResult();
+      return {
+        async release() {
+          await commands.loginLimitRelease(mark, result);
+        },
+      };
+    },
   };
+}
+
+// The audit row of a new delay or lock, at most 1 time for each subject, scope and window (owner
+// review of 2026-12-16): a spray of wrong tries for many login texts cannot grow the audit table
+// with 1 row for each lock. write runs only when this lock gets the mark of the window. A failed
+// write frees the mark, so the next lock writes the row. The log line and the metric of each
+// lock stay (the caller writes them for each event). Gives true when write ran.
+export async function auditLockOnce(
+  limit: LoginLimit,
+  subject: string,
+  scope: LockScope,
+  write: () => Promise<void>,
+): Promise<boolean> {
+  const mark = await limit.markLock(subject, scope);
+  if (mark === undefined) return false;
+  try {
+    await write();
+  } catch (error) {
+    await mark.release().catch(() => undefined);
+    throw error;
+  }
+  return true;
 }

@@ -5,7 +5,7 @@
 // delay for 1 subject and 1 IP address, and a short lock of the subject for all IP addresses. A
 // refused login verifies the dummy hash too, and gets 429 with Retry-After. A login writes no
 // PostgreSQL row, except the rehash of an old password hash (owner answer Q13) and 1 audit row
-// account.login_locked for each new delay or lock. The log lines have a masked login text, never
+// account.login_locked for the first new delay or lock of a subject and a scope in the window. The log lines have a masked login text, never
 // the password, the hash or the token; the lines of the limit have no IP address.
 import {
   HttpException,
@@ -25,7 +25,7 @@ import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { maskRecipient } from '@prb/notify';
 import type { Logger } from 'pino';
-import type { NewLock } from '../../common/login-limit/login-limit.store.js';
+import { auditLockOnce, type NewLock } from '../../common/login-limit/login-limit.store.js';
 import type { AuditAction } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
@@ -136,7 +136,7 @@ export class LoginService {
     // The new delays and locks of the take are recorded on each path that does not end in
     // succeed: the wrong password, and an error after the take (planner decision P6).
     let settled = false;
-    const record = () => this.recordLocks(take.locks, account?.id, input, limitFields);
+    const record = () => this.recordLocks(take.locks, subject, account?.id, input, limitFields);
     try {
       const verified =
         account === undefined
@@ -174,10 +174,12 @@ export class LoginService {
     return { token, registrationNumber: account.registrationNo };
   }
 
-  // For each new delay or lock of a take: 1 log line login_locked, 1 audit row
-  // account.login_locked (the account as the actor, or anonymous with no account) and 1 count.
+  // For each new delay or lock of a take: 1 log line login_locked and 1 count, and 1 audit row
+  // account.login_locked (the account as the actor, or anonymous with no account) only for the
+  // first lock of the subject and the scope in the window (auditLockOnce, owner review).
   private async recordLocks(
     locks: NewLock[],
+    subject: string,
     accountId: string | undefined,
     input: LoginInput,
     limitFields: Record<string, unknown>,
@@ -192,7 +194,9 @@ export class LoginService {
       };
       const context =
         accountId === undefined ? input.anonymousAuditOf(action) : input.auditOf(accountId, action);
-      await withAudit(this.runtime.db, context, () => Promise.resolve());
+      await auditLockOnce(this.runtime.loginLimit, subject, scope, () =>
+        withAudit(this.runtime.db, context, () => Promise.resolve()),
+      );
       this.runtime.loginMetrics.lock(scope);
     }
   }
