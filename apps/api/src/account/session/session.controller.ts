@@ -143,16 +143,46 @@ export class SessionController {
     // Nothing more to do.
   }
 
+  // The log out ends the session and the trust of the device (owner decision Q4 = b): the checked
+  // token of the trust cookie of the request (as the login reads it), only when it is a trust of
+  // the account of the session. The answer always clears the session cookie and the trust cookie.
   @Delete()
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const { token, record } = sessionOf(req);
     const ip = clientIpOf(req);
+    const requestId = requestIdOf(req);
+    const trustToken = trustTokenOf(
+      req.headers.cookie,
+      TRUST_COOKIE,
+      this.runtime.config.sessionHmacKey,
+    );
     await this.runtime.sessions.end(token);
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, '', { maxAgeSeconds: 0 }));
-    this.logger.info(
-      { event: 'logout', accountId: record.accountId, ip, requestId: requestIdOf(req) },
-      'logout',
-    );
+    res.append('Set-Cookie', cookieText(TRUST_COOKIE, '', { maxAgeSeconds: 0 }));
+    if (trustToken !== undefined) await this.revokeTrust(trustToken, record.accountId, requestId);
+    this.logger.info({ event: 'logout', accountId: record.accountId, ip, requestId }, 'logout');
+  }
+
+  // The end of the trust of the device at the log out. An error of Redis gives 1 log line and does
+  // not stop the log out: the session already ended.
+  private async revokeTrust(
+    trustToken: string,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    try {
+      if (await this.runtime.loginTrust.revoke(trustToken, accountId)) {
+        this.logger.info(
+          { event: 'login_trust_revoked', accountId, by: 'logout', requestId },
+          'login trust revoked',
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        { event: 'login_trust_error', ...errorFields(error), accountId, by: 'logout', requestId },
+        'login trust error',
+      );
+    }
   }
 }

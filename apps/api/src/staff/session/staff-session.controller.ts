@@ -142,16 +142,23 @@ export class StaffSessionController {
   }
 
   // The log out. The route is public, so that a log out with no session gives 204 (not an
-  // error); the guard still checks the Origin. The handler reads the session cookie itself.
+  // error); the guard still checks the Origin. The handler reads the session cookie itself, and
+  // the checked token of the trust cookie: the log out ends the trust of the device (owner
+  // decision Q4 = b). The 204 always clears the session cookie and the trust cookie.
   @Public()
   @Delete()
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const { previousToken } = previousOf(req);
     if (previousToken !== undefined) {
-      await this.logins.logout({ token: previousToken, ...contextOf(req) });
+      await this.logins.logout({
+        token: previousToken,
+        ...trustOf(req, this.runtime.config.sessionHmacKey),
+        ...contextOf(req),
+      });
     }
     res.append('Set-Cookie', cookieText(STAFF_SESSION_COOKIE, '', { maxAgeSeconds: 0 }));
+    res.append('Set-Cookie', cookieText(STAFF_TRUST_COOKIE, '', { maxAgeSeconds: 0 }));
   }
 
   private factorOf(body: SecondFactorDto): SecondFactor {

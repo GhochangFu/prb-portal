@@ -1271,7 +1271,13 @@ so a lock that is active at the deployment is dropped.
 `__Host-prb_trust` (see [Sessions](#sessions)) and writes a trust of that device for
 `LOGIN_TRUST_SECONDS` (30 days) from the login: a fixed life, also when the device is not used.
 The registration sets no trust; the first login does. The trust is not a session: no route reads
-it as a login, and the log out keeps it. A later login of the same account with a valid trust
+it as a login. The log out ends the trust of the device: `DELETE /candidate/v1/session` reads the
+trust cookie of the request (as the login does), deletes that trust when it is a trust of the
+account of the session (1 log line `login_trust_revoked` with `by` `logout`; a cookie of another
+account or a forged cookie changes nothing in Redis), and always clears the cookie
+(`__Host-prb_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`). The other devices of
+the account keep their trusts. A Redis error at that delete gives 1 log line `login_trust_error`
+with `by` `logout`; the session still ends and the cookie is still cleared. A later login of the same account with a valid trust
 cookie skips only the account lock of the login limit. It does not skip the password check, the
 delay of 1 IP address or the bot check. A trusted try still counts on both counters, and it can set a new delay or lock. Each trusted login during an account
 lock writes 1 log line `login_lock_trusted` and counts in the metric `prb.login.trusted`; the
@@ -1312,8 +1318,11 @@ since all checks passed, still ends the trusts (an end can run again), with its 
 new audit row.
 Each revocation writes 1 log line (`login_trust_revoked`, `staff_login_trust_revoked` or the output line
 `staff_login_trust_revoked_cli`) and no new audit row: the change already writes its audit row. The
-5th wrong try with 1 trust (see above) ends only that trust. A change of the mobile number, the
-log out and a disable of a staff account do not end a trust (a disabled account cannot sign in).
+5th wrong try with 1 trust (see above) ends only that trust. The log out ends only the trust of its device (the
+candidate log out and the staff log out `DELETE /admin/v1/session`, which clears
+`__Host-prb_staff_trust` in the same way; log lines with `by` `logout`, no audit row). A change of
+the mobile number and a disable of a staff account do not end a trust (a disabled account cannot
+sign in).
 
 The login also has the
 bot check (action `login`, with the same free limits as the OTP request and the registration):
@@ -1618,8 +1627,8 @@ commit of a change, the line has `changeCommitted: true`: the change is done, bu
 | `login_refused`            | info  | `accountId` (when known), `loginMasked`, `requestId` (no `ip`)                                                              | A login or a change of password during a delay or a lock: `429`.                                                                                                  |
 | `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
 | `login_lock_trusted`       | info  | `accountId`, `requestId`                                                                                                    | A login (or a password change) with a valid trust cookie passed the account lock (R1-70).                                                                         |
-| `login_trust_revoked`      | info  | `accountId`, `by` (`password_change`, `password_reset` or `trusted_failures`), `requestId`                                  | All trusts of the account ended, or (`trusted_failures`) the trust of 1 device ended.                                                                             |
-| `login_trust_error`        | error | `errorName`, `errorCode`, `accountId`, `requestId`                                                                          | The write of a new trust failed after the session exists: the answer has no trust cookie.                                                                         |
+| `login_trust_revoked`      | info  | `accountId`, `by` (`password_change`, `password_reset`, `trusted_failures` or `logout`), `requestId`                        | All trusts of the account ended, or (`trusted_failures`, `logout`) the trust of 1 device ended.                                                                   |
+| `login_trust_error`        | error | `errorName`, `errorCode`, `accountId`, `by` (only `logout`), `requestId`                                                    | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends. |
 | `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login gave `500`.                                                                                                                                             |
 | `session_rotate_refused`   | info  | `accountId`, `requestId`                                                                                                    | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
 | `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                              | A log out.                                                                                                                                                        |
@@ -2598,26 +2607,26 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                                                                                                                                |
-| ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)                                 |
-| `staff_login_locked`           | warn  | A wrong password (of step 1 or of the password change) that sets a delay or a lock: `scope`, `seconds`, no `ip`                                                     |
-| `staff_login_refused`          | info  | Step 1 or the password change during a delay or a lock (`429`), no `ip`                                                                                             |
-| `staff_login_unlock`           | info  | A login unlock or a 2FA reset cleared the lock: `accountId` (the super admin), `targetId`; no reason text                                                           |
-| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                                                |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                                            |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                                                   |
-| `staff_login_succeeded`        | info  | A session was made                                                                                                                                                  |
-| `staff_logout`                 | info  | A log out ended a session                                                                                                                                           |
-| `staff_login_lock_trusted`     | info  | Step 1 (or the password change) with a valid trust cookie passed the account lock (R1-70)                                                                           |
-| `staff_login_trust_revoked`    | info  | All trusts of the account ended (`by` `password_change` or `totp_reset`; with `targetId` for a 2FA reset), or the trust of 1 device ended (`by` `trusted_failures`) |
-| `staff_login_trust_error`      | error | The write of a new trust failed after the session exists: the answer has no trust cookie                                                                            |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                                                         |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                                                         |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                                           |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                                                      |
-| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                                                    |
-| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed)                            |
+| Event                          | Level | When                                                                                                                                                                            |
+| ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)                                             |
+| `staff_login_locked`           | warn  | A wrong password (of step 1 or of the password change) that sets a delay or a lock: `scope`, `seconds`, no `ip`                                                                 |
+| `staff_login_refused`          | info  | Step 1 or the password change during a delay or a lock (`429`), no `ip`                                                                                                         |
+| `staff_login_unlock`           | info  | A login unlock or a 2FA reset cleared the lock: `accountId` (the super admin), `targetId`; no reason text                                                                       |
+| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                                                            |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                                                        |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                                                               |
+| `staff_login_succeeded`        | info  | A session was made                                                                                                                                                              |
+| `staff_logout`                 | info  | A log out ended a session                                                                                                                                                       |
+| `staff_login_lock_trusted`     | info  | Step 1 (or the password change) with a valid trust cookie passed the account lock (R1-70)                                                                                       |
+| `staff_login_trust_revoked`    | info  | All trusts of the account ended (`by` `password_change` or `totp_reset`; with `targetId` for a 2FA reset), or the trust of 1 device ended (`by` `trusted_failures` or `logout`) |
+| `staff_login_trust_error`      | error | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends                |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                                                                     |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                                                                     |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                                                       |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                                                                  |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                                                                |
+| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed)                                        |
 
 ### Roles and permissions
 

@@ -129,8 +129,8 @@ test.describe('the trusted device of the log-in', () => {
         expect((await page.getByRole('main').innerText()).toLowerCase()).not.toContain('trust');
       }
 
-      // The log out clears the trust cookie and ends the trust: a copy of the value put back in
-      // the browser does not pass the next lock.
+      // The log out clears the trust cookie and ends the trust: a copy of the value (sent by a
+      // request client from the address of X) does not pass the next lock.
       const last = trustOf(await x.cookies());
       expectTrustCookie(last);
       rec.addSecret(last?.value ?? '');
@@ -138,21 +138,21 @@ test.describe('the trusted device of the log-in', () => {
       const afterOut = await x.cookies();
       expect(trustOf(afterOut)).toBeUndefined();
       expect(afterOut.some((item) => item.name === SESSION_COOKIE)).toBe(false);
-      await x.addCookies([
-        {
-          name: TRUST_COOKIE,
-          value: last?.value ?? '',
-          url: ORIGIN,
-          httpOnly: true,
-          secure: true,
-          sameSite: 'Strict',
-        },
-      ]);
       await lockA1(playwright, 21);
-      await pageX.goto('/log-in');
-      expect(await logInStatus(pageX, A1.mobile, A1.password)).toBe(429);
-      await expect(summary(pageX)).toContainText(WAIT);
-      await expect(pageX).toHaveURL(`${ORIGIN}/log-in`);
+      const copy = await playwright.request.newContext({
+        baseURL: ORIGIN,
+        extraHTTPHeaders: {
+          'x-forwarded-for': '203.0.113.7',
+          origin: ORIGIN,
+          cookie: `${TRUST_COOKIE}=${last?.value ?? ''}`,
+        },
+      });
+      try {
+        const res = await copy.post(SESSION, { data: { login: A1.mobile, password: A1.password } });
+        expect(res.status()).toBe(429);
+      } finally {
+        await copy.dispose();
+      }
       await rec.expectNoLeak(await accounts.logs());
     } finally {
       await closeAll([x, y]);

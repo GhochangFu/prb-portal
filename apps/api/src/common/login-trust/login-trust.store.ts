@@ -17,6 +17,7 @@ import {
   LOGIN_TRUST_CHECK_LUA,
   LOGIN_TRUST_CREATE_LUA,
   LOGIN_TRUST_FAIL_LUA,
+  LOGIN_TRUST_REVOKE_ONE_LUA,
 } from './login-trust.scripts.js';
 import { makeTrustValue } from './trust-cookie.js';
 
@@ -58,6 +59,10 @@ export interface LoginTrust {
   fail(token: string, accountId: string): Promise<boolean>;
   // Ends all trusts of the account (LOGIN_TRUST_REVOKE_LUA). 1 Lua script, no key scan.
   revokeAll(accountId: string): Promise<void>;
+  // Ends the trust of 1 device at the log out: the record of the token and its entry in the index,
+  // only when the record is of this account. true: deleted. false: a record of another account or
+  // no record, and no write. 1 Lua script.
+  revoke(token: string, accountId: string): Promise<boolean>;
 }
 
 type ScriptArg = string | number;
@@ -68,6 +73,7 @@ interface TrustCommands {
   loginTrustCheck(...args: ScriptArg[]): Promise<unknown>;
   loginTrustFail(...args: ScriptArg[]): Promise<unknown>;
   loginTrustRevoke(...args: ScriptArg[]): Promise<unknown>;
+  loginTrustRevokeOne(...args: ScriptArg[]): Promise<unknown>;
 }
 
 const MS = 1000;
@@ -77,6 +83,7 @@ function defineTrustCommands(redis: Redis): TrustCommands {
   redis.defineCommand('loginTrustCheck', { numberOfKeys: 2, lua: LOGIN_TRUST_CHECK_LUA });
   redis.defineCommand('loginTrustFail', { numberOfKeys: 2, lua: LOGIN_TRUST_FAIL_LUA });
   redis.defineCommand('loginTrustRevoke', { numberOfKeys: 2, lua: LOGIN_TRUST_REVOKE_LUA });
+  redis.defineCommand('loginTrustRevokeOne', { numberOfKeys: 2, lua: LOGIN_TRUST_REVOKE_ONE_LUA });
   return redis as unknown as TrustCommands;
 }
 
@@ -155,6 +162,15 @@ export function createLoginTrust(deps: LoginTrustDeps): LoginTrust {
       if (typeof result !== 'number' || !Number.isSafeInteger(result) || result < 0) {
         throw badResult();
       }
+    },
+
+    async revoke(token, accountId) {
+      const result = await commands.loginTrustRevokeOne(
+        loginTrustRecordKey(deps, token),
+        loginTrustIndexKey(deps, accountId),
+        loginTrustAccountHash(deps, accountId),
+      );
+      return flag(result);
     },
   };
 }

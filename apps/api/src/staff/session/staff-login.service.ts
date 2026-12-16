@@ -163,8 +163,10 @@ export class StaffLoginService {
   // audit event staff.logout commits first, and then the session ends. When the audit write
   // fails, the session stays and the answer is 500: a retry writes the event and ends the
   // session. When the end fails after the commit, the answer is 500 too, and a retry ends the
-  // session (with 1 more staff.logout event).
-  logout(input: { token: string } & StaffLoginContext): Promise<void> {
+  // session (with 1 more staff.logout event). After the end, the trust of the device (trustToken:
+  // the checked token of the trust cookie of the request) ends when it is a trust of the account
+  // of the session (owner decision Q4 = b); an error there gives 1 log line and no 500.
+  logout(input: { token: string; trustToken?: string } & StaffLoginContext): Promise<void> {
     return this.guarded(input, () => this.end(input));
   }
 
@@ -618,13 +620,16 @@ export class StaffLoginService {
     throw new UnauthorizedException();
   }
 
-  private async end(input: { token: string } & StaffLoginContext): Promise<void> {
+  private async end(
+    input: { token: string; trustToken?: string } & StaffLoginContext,
+  ): Promise<void> {
     const { db, sessions } = this.runtime;
     const record = await sessions.use(input.token, { touch: false });
     if (record === undefined) return;
     const account = await findStaffById(db, record.accountId);
     if (account === undefined) {
       await sessions.end(input.token);
+      await this.revokeTrust(input.trustToken, record.accountId, input.requestId);
       return;
     }
     const context = input.auditOf(account, {
@@ -634,10 +639,40 @@ export class StaffLoginService {
     });
     await withAudit(db, context, () => Promise.resolve());
     await sessions.end(input.token);
+    await this.revokeTrust(input.trustToken, account.id, input.requestId);
     this.logger.info(
       { event: 'staff_logout', accountId: account.id, ip: input.ip, requestId: input.requestId },
       'staff logout',
     );
+  }
+
+  // The end of the trust of the device at the log out, after the session ended. No token: nothing
+  // to do. An error of Redis gives 1 log line and does not stop the log out.
+  private async revokeTrust(
+    trustToken: string | undefined,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    if (trustToken === undefined) return;
+    try {
+      if (await this.runtime.loginTrust.revoke(trustToken, accountId)) {
+        this.logger.info(
+          { event: 'staff_login_trust_revoked', accountId, by: 'logout', requestId },
+          'staff login trust revoked',
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        {
+          event: 'staff_login_trust_error',
+          ...errorFields(error),
+          accountId,
+          by: 'logout',
+          requestId,
+        },
+        'staff login trust error',
+      );
+    }
   }
 
   // A new hash with the settings when the stored hash has lower settings. The write changes the

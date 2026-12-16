@@ -77,3 +77,16 @@ redis.call('HSET', KEYS[1], 'fails', string.format('%.0f', fails), 'failAt',
   string.format('%.0f', now))
 return 0
 `;
+
+// The end of the trust of 1 device at the log out (owner decision Q4 = b). The record (KEYS[1]) and
+// its entry in the index are deleted only when the record is of the account of the session (the
+// field acct, as in the create script): result 1. A record of another account or no record: no
+// write, result 0.
+export const LOGIN_TRUST_REVOKE_ONE_LUA = `
+-- KEYS: 1 record, 2 index
+-- ARGV: 1 acct
+if redis.call('HGET', KEYS[1], 'acct') ~= ARGV[1] then return 0 end
+redis.call('DEL', KEYS[1])
+redis.call('ZREM', KEYS[2], KEYS[1])
+return 1
+`;
