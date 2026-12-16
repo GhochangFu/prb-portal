@@ -114,15 +114,31 @@ describe('the staff read link', () => {
     }
   });
 
-  it('TC-R1-25-45 the link works until its last second, only for GET, only as signed', async () => {
+  it('TC-R1-25-45 the link works until its end, only for GET, only as signed', async () => {
     const { ids, files, m, cookie } = await signedIn('SA1');
-    // A signing time 59 s (or a little less) before the GET.
-    setSigningClock(m, new Date(Math.ceil((Date.now() - 59_000) / 1000) * 1000));
-    const U = linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'signature'));
-    const at59 = await fetchFile(U.url);
-    expect(at59.status).toBe(200);
-    expect(sameBytes(at59.bytes, files.FS.bytes)).toBe(true);
+    // The signing clock of the store of M (whole seconds, as X-Amz-Date).
+    const second = () => Math.floor(Date.now() / 1000) * 1000;
 
+    // Signed 55 s ago: the link still works; it expires exactly 60 s after its signing time.
+    const signedAt = second() - 55_000;
+    setSigningClock(m, new Date(signedAt));
+    const near = linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'signature'));
+    const nearUrl = new URL(near.url);
+    expect(nearUrl.searchParams.get('X-Amz-Expires')).toBe('60');
+    expect(amzDate(nearUrl)).toBe(signedAt);
+    expect(near.expiresAt).toBe(new Date(signedAt + 60_000).toISOString());
+    const atEnd = await fetchFile(near.url);
+    expect(atEnd.status).toBe(200);
+    expect(sameBytes(atEnd.bytes, files.FS.bytes)).toBe(true);
+
+    // Signed 61 s ago: expired.
+    setSigningClock(m, new Date(second() - 61_000));
+    const old = linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'signature'));
+    expect((await fetchFile(old.url)).status).toBe(403);
+
+    // A fresh link (signed now): each 403 below comes only from the signature.
+    setSigningClock(m, new Date(second()));
+    const U = linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'signature'));
     // A PUT of 10 bytes: 403, the object keeps its bytes.
     const put = await fetch(U.url, { method: 'PUT', body: new Uint8Array(10) });
     expect(put.status).toBe(403);
@@ -134,16 +150,8 @@ describe('the staff read link', () => {
     const longer = new URL(U.url);
     longer.searchParams.set('X-Amz-Expires', '600');
     expect((await fetchFile(longer.toString())).status).toBe(403);
-
-    // 61 s after the signing time: 403.
-    setSigningClock(m, new Date(Date.now() - 61_000));
-    const old = linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'signature'));
-    expect((await fetchFile(old.url)).status).toBe(403);
-
-    // The object still has the bytes of FS.
-    setSigningClock(m, new Date());
-    const fresh = linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'signature'));
-    const now = await fetchFile(fresh.url);
+    // The link itself works, and the object still has the bytes of FS.
+    const now = await fetchFile(U.url);
     expect(now.status).toBe(200);
     expect(sameBytes(now.bytes, files.FS.bytes)).toBe(true);
   });
@@ -229,8 +237,11 @@ describe('the staff read link', () => {
   it('TC-R1-25-49 2 links of the same file: 2 urls, 2 events with 2 request IDs, no row change', async () => {
     const { w, ids, files, m, cookie } = await signedIn('PU1');
     const rows = await fileRows('kpsi26', ids.H1);
+    // 2 signing times 1 s apart (the signing clock of the store; X-Amz-Date has whole seconds).
+    const T = Math.floor(Date.now() / 1000) * 1000 - 2000;
+    setSigningClock(m, new Date(T));
     const first = await L(m, cookie, ids.H1, 'kpsi26', 'photo');
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    setSigningClock(m, new Date(T + 1000));
     const second = await L(m, cookie, ids.H1, 'kpsi26', 'photo');
     const [a, b] = [linkOf(first), linkOf(second)];
     expect(a.url).not.toBe(b.url);
@@ -299,7 +310,8 @@ describe('the staff read link', () => {
       });
       for (const line of m.logs.lines) expect(line).not.toContain('not an origin');
     } finally {
-      process.env.FILES_S3_ENDPOINT = saved;
+      if (saved === undefined) Reflect.deleteProperty(process.env, 'FILES_S3_ENDPOINT');
+      else process.env.FILES_S3_ENDPOINT = saved;
     }
   });
 });
