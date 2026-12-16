@@ -600,3 +600,23 @@ export async function saveDeclaration(
     return { status: 'failed' };
   }
 }
+
+/**
+ * The answer of the download route of the application PDF with no redirect (R1-17 planner
+ * decision P13): its type and status ('opaqueredirect' for the link), or undefined for a network
+ * error. The answer of a redirect is opaque, so the signed link never reaches the page.
+ */
+export async function probePdf(
+  path: string,
+): Promise<{ type: string; status: number } | undefined> {
+  try {
+    const response = await fetch(path, {
+      redirect: 'manual',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    return { type: response.type, status: response.status };
+  } catch {
+    return undefined;
+  }
+}

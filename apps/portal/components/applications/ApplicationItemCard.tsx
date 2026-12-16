@@ -2,19 +2,17 @@
 // state, the time of the last change and the next action. A draft has no number (R1-23 L16) and
 // no extra line: its badge says it is not submitted (lead fix 3 of 2026-12-16). "Pay
 // the fee" is inactive with its reason, as on the confirmation of R1-16 (owner decision of
-// 2026-12-15: no payment now). React writes each value as text.
+// 2026-12-15: no payment now). A complete application downloads its application PDF with the
+// link of R1-17 (TC-R1-17-64, lead request of 2026-12-16). React writes each value as text.
 import type { ApplicationListItem } from '@prb/summary/applications-response';
 import { Button, Identifier, formatDateTime, t, type Lang, type MessageKey } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { actionHref } from '../../lib/application-paths';
+import { ApplicationPdfAction } from '../apply/preview/ApplicationPdfLink';
 import { stateKeyOf, stateToneOf } from './state-text';
 
 // Planner decision P2: the API gives the kind, the portal gives the text.
-const ACTION_KEYS: Readonly<Record<'continue' | 'download', MessageKey>> = {
-  continue: 'applications.action.continue',
-  // Until R1-17 adds the PDF the link opens the confirmation page (owner decision of 2026-12-16).
-  download: 'applications.action.view',
-};
+const CONTINUE_KEY: MessageKey = 'applications.action.continue';
 
 function ActionFoot({
   lang,
@@ -26,14 +24,20 @@ function ActionFoot({
   name: string;
 }): ReactElement | null {
   const action = item.nextAction;
-  if (action.kind === 'continue' || action.kind === 'download') {
+  if (action.kind === 'continue') {
     return (
       <div className="rb-card-foot">
         <Button variant="primary" href={actionHref(action.href, lang)}>
-          {t(lang, ACTION_KEYS[action.kind])}
+          {t(lang, CONTINUE_KEY)}
           <span className="rb-sr"> {name}</span>
         </Button>
       </div>
+    );
+  }
+  if (action.kind === 'download') {
+    // The href of the API is the PDF route of the drive (R1-17): no language part.
+    return (
+      <ApplicationPdfAction lang={lang} driveCode={item.driveCode} href={action.href} name={name} />
     );
   }
   if (action.kind === 'pay') {

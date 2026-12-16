@@ -14,8 +14,8 @@ export { T1 };
 const CENTRAL = 'prb_central';
 const HOUR = 3_600_000;
 
-/** The confirmation page of a drive (the link of "Download the application" until R1-17). */
-export const CONF = (code: string): string => `/drives/${code}/apply?section=submitted`;
+/** The PDF route of a drive: the link of "Download the application" (R1-17, item gate run 3 G2). */
+export const PDF = (code: string): string => `/candidate/v1/drives/${code}/application/pdf`;
 
 /** The ISO text of T1 + hours. */
 export function t1Plus(hours: number): string {

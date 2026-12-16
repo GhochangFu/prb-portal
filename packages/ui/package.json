@@ -16,6 +16,10 @@
       "types": "./dist/src/testing/index.d.ts",
       "default": "./dist/src/testing/index.js"
     },
+    "./text": {
+      "types": "./dist/src/text/index.d.ts",
+      "default": "./dist/src/text/index.js"
+    },
     "./styles.css": "./src/styles/index.css",
     "./fonts.css": "./src/styles/fonts.css",
     "./package.json": "./package.json"
