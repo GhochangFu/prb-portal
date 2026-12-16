@@ -750,16 +750,29 @@ describe('runApplicationPdf', () => {
   });
 
   // R1-61: the snapshot of the job is a strict copy of the snapshot of the API.
+  interface Snapshot {
+    [key: string]: unknown;
+    personal: Record<string, unknown>;
+  }
+
   async function patchSnapshot(
     w: DocumentsWorld,
     applicationId: string,
-    patch: string,
+    change: (snapshot: Snapshot) => void,
   ): Promise<void> {
+    const rows = await w.sql<{ profile_snapshot: Snapshot }>(DATABASE, (client) =>
+      client.query('select profile_snapshot from application where id = $1::bigint', [
+        applicationId,
+      ]),
+    );
+    const snapshot = rows[0]?.profile_snapshot;
+    if (snapshot === undefined) throw new Error('no row');
+    change(snapshot);
     await w.sql(DATABASE, (client) =>
-      client.query(
-        'update application set profile_snapshot = ' + patch + ' where id = $1::bigint',
-        [applicationId],
-      ),
+      client.query('update application set profile_snapshot = $2::jsonb where id = $1::bigint', [
+        applicationId,
+        JSON.stringify(snapshot),
+      ]),
     );
   }
 
@@ -767,11 +780,11 @@ describe('runApplicationPdf', () => {
     const w = world();
     const { applicationId } = await w.seed();
     // Old education rows: no marks, no grade. The seed snapshot has none of the 5 R1-61 keys.
-    await patchSnapshot(
-      w,
-      applicationId,
-      `profile_snapshot || '{"education":[{"level":"hs","board":"WBCHSE","year":2013,"rollNumber":null}]}'::jsonb`,
-    );
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      Object.assign(snapshot, {
+        education: [{ level: 'hs', board: 'WBCHSE', year: 2013, rollNumber: null }],
+      });
+    });
     viewInputs.length = 0;
     const { deps, renderer } = setup(w);
     await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
@@ -794,11 +807,15 @@ describe('runApplicationPdf', () => {
   it('R1-61 merge PDF job passes the new profile keys of the snapshot to the view', async () => {
     const w = world();
     const { applicationId } = await w.seed();
-    await patchSnapshot(
-      w,
-      applicationId,
-      `jsonb_set(profile_snapshot, '{personal}', (profile_snapshot->'personal') || '{"maritalStatus":"married","husbandName":"RAJ MONDAL","religion":"other","religionOther":"Sarna","community":"ST"}'::jsonb)`,
-    );
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      Object.assign(snapshot.personal, {
+        maritalStatus: 'married',
+        husbandName: 'RAJ MONDAL',
+        religion: 'other',
+        religionOther: 'Sarna',
+        community: 'ST',
+      });
+    });
     viewInputs.length = 0;
     const { deps } = setup(w);
     await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
@@ -818,7 +835,9 @@ describe('runApplicationPdf', () => {
   it('R1-61 merge PDF job fails a snapshot that misses a required key as snapshot_unreadable', async () => {
     const w = world();
     const { applicationId } = await w.seed();
-    await patchSnapshot(w, applicationId, `profile_snapshot - 'contact'`);
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      delete snapshot.contact;
+    });
     const { deps, renderer } = setup(w);
     const error = await errorOf(runApplicationPdf(deps, job(applicationId), run()));
     expect(error.code).toBe('snapshot_unreadable');
