@@ -104,7 +104,8 @@ describe('the login unlock of a staff account', () => {
       object_id: pu1.account.id,
       reason: 'Ticket 5521, user called',
     });
-    expect(rows[0]?.old_value).toStrictEqual({ lockedSeconds: 55, failures: 20 });
+    // The longest rest: the pair delay of IPA (120 s from T0+60), not the account lock (55 s).
+    expect(rows[0]?.old_value).toStrictEqual({ lockedSeconds: 115, failures: 20 });
     expect(rows[0]?.new_value).toStrictEqual({ by: 'unlock' });
     expect(await w.auditChanges()).toEqual(changes);
     expect((await w.step1(m, pu1, { ip: IPA })).res.status).toBe(200);
@@ -304,7 +305,8 @@ describe('the login unlock of a staff account', () => {
       object_id: pu1.account.id,
       reason: 'Phone lost, ticket 4411',
     });
-    expect(rows[0]?.old_value).toStrictEqual({ lockedSeconds: 55, failures: 20 });
+    // The longest rest: the pair delay of IPA (120 s from T0+60), not the account lock (55 s).
+    expect(rows[0]?.old_value).toStrictEqual({ lockedSeconds: 115, failures: 20 });
     expect(rows[0]?.new_value).toStrictEqual({ by: 'totp_reset' });
     const step1 = (await w.step1(m, pu1, { ip: IPA })).res;
     expect(step1.status).toBe(200);
@@ -318,5 +320,61 @@ describe('the login unlock of a staff account', () => {
     expect(other.status).toBe(204);
     expect(await w.auditEvents('staff.totp_reset')).toHaveLength(2);
     expect(await w.auditEvents('staff.login_unlock')).toHaveLength(1);
+  });
+
+  it('TC-R1-46-72 a pair delay alone shows in loginLock, and the unlock and the 2FA reset clear it', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const pu2 = await w.seed('PU2');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPC });
+    // 5 wrong step 1 from IPA (a pair delay of 60 s), then the right password from IPB: the
+    // account counter is 0, and the delay of IPA stays.
+    w.at(0);
+    for (const seeded of [pu1, pu2]) {
+      for (let n = 0; n < 5; n += 1) {
+        expectError(await step1Of(m, seeded.account.email, Q2, IPA), 401, 'unauthorized');
+      }
+    }
+    w.at(1);
+    for (const seeded of [pu1, pu2]) {
+      expect((await w.step1(m, seeded, { ip: IPB })).res.status).toBe(200);
+    }
+    w.at(10);
+    const read = await m.send('get', `${STAFF}/${pu1.account.id}`, { cookie, ip: IPC });
+    expect(read.status).toBe(200);
+    expect((read.body as { loginLock: unknown }).loginLock).toStrictEqual({
+      lockedSeconds: 50,
+      failures: 0,
+    });
+    expectError(await step1Of(m, pu1.account.email, Q2, IPA), 429, 'too_many_requests');
+
+    const res = await unlock(m, cookie, pu1.account.id, { reason: 'Ticket 5523' });
+    expect(res.status).toBe(204);
+    const rows = await w.auditEvents('staff.login_unlock');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.old_value).toStrictEqual({ lockedSeconds: 50, failures: 0 });
+    expect(rows[0]?.new_value).toStrictEqual({ by: 'unlock' });
+    expect((await w.step1(m, pu1, { ip: IPA })).res.status).toBe(200);
+    const after = await m.send('get', `${STAFF}/${pu1.account.id}`, { cookie, ip: IPC });
+    expect((after.body as { loginLock: unknown }).loginLock).toStrictEqual({
+      lockedSeconds: 0,
+      failures: 0,
+    });
+
+    // The 2FA reset of PU2 clears the delay of IPA too, with 1 row { by: 'totp_reset' }.
+    const reset = await m.send('post', `${STAFF}/${pu2.account.id}/totp-reset`, {
+      cookie,
+      ip: IPC,
+      body: { reason: 'Phone lost, ticket 4413' },
+    });
+    expect(reset.status).toBe(204);
+    const all = await w.auditEvents('staff.login_unlock');
+    expect(all).toHaveLength(2);
+    expect(all[1]?.object_id).toBe(pu2.account.id);
+    expect(all[1]?.old_value).toStrictEqual({ lockedSeconds: 50, failures: 0 });
+    expect(all[1]?.new_value).toStrictEqual({ by: 'totp_reset' });
+    expect((await w.step1(m, pu2, { ip: IPA })).res.status).toBe(200);
   });
 });

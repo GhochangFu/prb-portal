@@ -33,7 +33,8 @@ describe('loginLock in the read of 1 staff account', () => {
       [pu1.account.id, { lockedSeconds: 0, failures: 0 }],
       [pu2.account.id, { lockedSeconds: 0, failures: 3 }],
       [pa1.account.id, { lockedSeconds: 50, failures: 20 }],
-      [pu3.account.id, { lockedSeconds: 0, failures: 5 }],
+      // The pair delay of IPA (60 s from T0) shows too (R1-46 owner review).
+      [pu3.account.id, { lockedSeconds: 50, failures: 5 }],
     ];
     for (const [id, loginLock] of expected) {
       const res = await m.send('get', `${STAFF}/${id}`, { cookie, ip: IPC });

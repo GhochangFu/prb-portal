@@ -316,6 +316,31 @@ describe('login limit store: succeed, state, unlock, claim', () => {
     expect(await limit.lockActive(S)).toBe(true);
   });
 
+  it('TC-R1-46-72 (store) delayedSeconds gives the rest of the latest pair delay of the subject', async () => {
+    const limit = store();
+    expect(await limit.delayedSeconds(S)).toBe(0);
+    await takes(limit, S, IPA, 5);
+    at(10);
+    expect(await limit.delayedSeconds(S)).toBe(50);
+    // The account counter does not have the pair delay.
+    expect(await limit.state(S)).toEqual({ lockedSeconds: 0, failures: 5 });
+    // A right password from another IP address keeps the delay of IPA (pairUntil stays).
+    at(11);
+    await limit.succeed(S, IPB);
+    expect(await limit.state(S)).toEqual({ lockedSeconds: 0, failures: 0 });
+    expect(await limit.delayedSeconds(S)).toBe(49);
+    expect(await limit.take(S, IPA)).toEqual(refused(49));
+    at(59.5);
+    expect(await limit.delayedSeconds(S)).toBe(1);
+    at(60);
+    expect(await limit.delayedSeconds(S)).toBe(0);
+    // The unlock clears it.
+    await takes(limit, S2, IPA, 5);
+    expect(await limit.delayedSeconds(S2)).toBe(60);
+    expect(await limit.unlockAll(S2)).toBe(true);
+    expect(await limit.delayedSeconds(S2)).toBe(0);
+  });
+
   it('TC-R1-46-08 the unlock clears each pair counter of the subject with the epoch, and scans no key', async () => {
     const limit = store();
     await takes(limit, S, IPA, 5);
