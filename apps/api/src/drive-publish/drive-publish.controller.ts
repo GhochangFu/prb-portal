@@ -118,6 +118,20 @@ export class DrivePublishController {
     return this.publish.refuse(callOf(req), driveCode, version, body);
   }
 
+  // Route 13 (R1-56): the withdraw of an approved version with a reason.
+  @RequirePermission('config.publish', { kind: 'drive', drive: 'driveCode' })
+  @Post(':driveCode/versions/:version/withdraw')
+  @HttpCode(200)
+  withdraw(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Body() body: ReasonBody,
+    @Req() req: Request,
+  ): Promise<StateBody> {
+    noQuery(req);
+    return this.publish.withdraw(callOf(req), driveCode, version, body);
+  }
+
   @RequirePermission('config.publish', { kind: 'drive', drive: 'driveCode' })
   @Post(':driveCode/versions/:version/publish')
   @HttpCode(200)

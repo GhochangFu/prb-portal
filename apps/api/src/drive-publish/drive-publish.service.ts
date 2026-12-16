@@ -38,6 +38,7 @@ import {
   readVersionConfig,
   refuseRecheck,
   refuseVersion,
+  withdrawVersion,
   runTestCandidates,
   seatMatrixView,
   storeRecheck,
@@ -415,6 +416,43 @@ export class DrivePublishService {
     });
   }
 
+  // Route 13 (R1-56): a super admin withdraws an approved version with a reason (1 person is
+  // enough). The version goes to withdrawn; it is no longer in progress, and it needs a new prepare
+  // and a new approval of a second person. The published version does not change.
+  withdraw(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    body: { reason?: string | undefined },
+  ): Promise<StateBody> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    const reason = requiredReason(body.reason);
+    return this.guarded(call, driveCode, version, async () => {
+      await this.change(
+        call,
+        driveCode,
+        version,
+        {
+          action: 'drive_config.withdrawn',
+          oldValue: { state: 'approved' },
+          newValue: { state: 'withdrawn' },
+          reason,
+          reasonRequired: true,
+        },
+        (trx) =>
+          withdrawVersion(trx, {
+            driveCode,
+            version,
+            actorId: call.actor.id,
+            reason,
+            now: this.runtime.now(),
+          }),
+      );
+      return { driveCode, version, state: 'withdrawn' };
+    });
+  }
+
   // Route 8: a super admin publishes an approved version. The first version of a drive is live at
   // once. A version after a published version (a corrigendum) needs the re-check of the
   // applications, in 3 steps: the plan (no lock), the re-check list through the port (no
@@ -719,7 +757,7 @@ export class DrivePublishService {
     const { publishedVersion, versions } = result;
     const ids = new Set<string>();
     for (const entry of versions) {
-      for (const id of [entry.preparedBy, entry.decidedBy, entry.publishedBy]) {
+      for (const id of [entry.preparedBy, entry.decidedBy, entry.publishedBy, entry.withdrawnBy]) {
         if (id !== null) ids.add(id);
       }
     }
@@ -740,6 +778,9 @@ export class DrivePublishService {
       publishedBy: person(entry.publishedBy),
       publishedAt: iso(entry.publishedAt),
       liveAt: iso(entry.liveAt),
+      withdrawnBy: person(entry.withdrawnBy),
+      withdrawnAt: iso(entry.withdrawnAt),
+      withdrawalReason: entry.withdrawalReason,
     });
     return {
       driveCode,

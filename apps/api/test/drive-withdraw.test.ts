@@ -260,13 +260,15 @@ describe('the withdraw of an approved version', () => {
     for (const name of ['SA1', 'SA2'] as const) {
       await w.reset();
       await w.g2();
+      // The reset keeps the audit log: count the new events.
+      const before = (await eventsFor(w, ACTION, CODE, 2)).length;
       const res = await w.withdrawAs(name, 2, R1);
       expectState(res, CODE, 2, 'withdrawn');
       expect(res.text).not.toContain('approver_is_preparer');
       expect(await rowOf(w, CODE, 2)).toMatchObject({
         withdrawn_by: w.account(name).account.id,
       });
-      expect(await eventsFor(w, ACTION, CODE, 2)).toHaveLength(1);
+      expect(await eventsFor(w, ACTION, CODE, 2)).toHaveLength(before + 1);
     }
   });
 
@@ -412,7 +414,7 @@ describe('the withdraw of an approved version', () => {
       expectState(await w.withdrawAs('SA3', 2, reason), CODE, 2, 'withdrawn');
       const bytes = Buffer.from(reason, 'utf8');
       const row = await rowOf(w, CODE, 2);
-      const [event] = await eventsFor(w, ACTION, CODE, 2);
+      const event = (await eventsFor(w, ACTION, CODE, 2)).at(-1);
       expect(Buffer.from(row?.withdrawal_reason as string, 'utf8').equals(bytes), label).toBe(true);
       expect(Buffer.from(event?.reason as string, 'utf8').equals(bytes), label).toBe(true);
       expect(Array.from(row?.withdrawal_reason as string)).toHaveLength(Array.from(reason).length);
@@ -619,7 +621,7 @@ describe('the security of route 13', () => {
     });
     expect(exists).not.toBeNull();
     expect((await rowOf(w, CODE, 2))?.withdrawal_reason).toBe(INJECTED_REASON);
-    expect((await eventsFor(w, ACTION, CODE, 2))[0]?.reason).toBe(INJECTED_REASON);
+    expect((await eventsFor(w, ACTION, CODE, 2)).at(-1)?.reason).toBe(INJECTED_REASON);
     for (const record of logRecords((await w.statementLog()).slice(start))) {
       if (record.kind !== 'DETAIL') expect(record.text).not.toContain('drop table');
     }
