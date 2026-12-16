@@ -260,4 +260,22 @@ describe('R1-61 P13 the wording of declaration (d)', () => {
       t('en', 'declaration.constable2024.d'),
     );
   });
+
+  it('R1-61 merge each other item of a v2 set shows its own text', () => {
+    for (const set of ['constable2024_v2', 'si2024_v2'] as const) {
+      const ids = set === 'si2024_v2' ? ['a', 'b', 'c', 'e', 'f'] : ['a', 'b', 'c', 'e'];
+      const declaration = {
+        source: 'default' as const,
+        set,
+        items: ids.map((id) => ({ id, text: null, choiceField: null })),
+      };
+      for (const lang of ['en', 'bn'] as const) {
+        for (const item of declaration.items) {
+          expect(declarationTextOf(lang, declaration, item, {})).toBe(
+            t(lang, `declaration.${set}.${item.id}` as Parameters<typeof t>[1]),
+          );
+        }
+      }
+    }
+  });
 });
