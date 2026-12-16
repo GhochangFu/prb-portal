@@ -91,6 +91,18 @@ async function loaded(page: Page): Promise<void> {
   });
 }
 
+/**
+ * The button Log in of /log-in is disabled until the form is hydrated (LogInForm). Then its
+ * background and text colours go from the disabled colours to the primary colours in a transition
+ * of 0.15 s (.rb-btn). axe must read the end colours, not a colour of the transition: wait until the
+ * button is enabled and has no running transition.
+ */
+async function submitSettled(page: Page): Promise<void> {
+  const submit = page.locator('main').getByRole('button', { name: 'Log in', exact: true });
+  await expect(submit).toBeEnabled();
+  await expect.poll(() => submit.evaluate((button) => button.getAnimations().length)).toBe(0);
+}
+
 interface Bottom {
   footerTop: number;
   footerBottom: number;
@@ -190,6 +202,7 @@ for (const path of ['/', '/log-in']) {
         await page.goto(`${BASE_URL}${path}`);
         await loaded(page);
         if (viewport === V390) await openPanel(page, path);
+        if (path === '/log-in') await submitSettled(page);
         expect(await axeViolations(page), label).toEqual([]);
         await expect(page.getByRole('banner'), label).toHaveCount(1);
         await expect(
