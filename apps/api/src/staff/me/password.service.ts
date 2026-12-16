@@ -1,8 +1,10 @@
 // The password change of the own staff account (R1-07, design 16): also the change of the first
-// password, which clears password_must_change. A wrong current password counts in the lock of the
-// login (the subject of the account): it writes 1 audit event staff.password_change_failed and 1
-// log line, and the try that sets the lock also writes staff.login_locked and the log line
-// staff_login_locked, as step 1 of the login does. A first password after its end is a wrong
+// password, which clears password_must_change. A wrong current password counts in the login limit
+// of step 1 (R1-46: the subject of the account and the IP address of the request): it writes 1
+// audit event staff.password_change_failed and 1 log line, and a try that sets a delay or a lock
+// also writes staff.login_locked with { scope, seconds } and the log line staff_login_locked, as
+// step 1 of the login does. A change that the limit refuses verifies the dummy hash (the same hash
+// work) and gives 429. A first password after its end is a wrong
 // current password. The new password obeys the staff password rules and is not the current
 // password. The write changes the hash only when the stored hash is still the hash that the check
 // verified, in 1 withAudit with the action staff.password_change (the audit trigger
@@ -75,13 +77,16 @@ export class StaffPasswordService {
     const { account, session } = input.state;
     const fields = { accountId: account.id, requestId: input.requestId };
     return this.guarded(fields, async () => {
-      const { db, hasher, now, loginLimit, sessions } = this.runtime;
+      const { db, hasher, now, loginLimit, loginMetrics, sessions } = this.runtime;
       const current = input.currentPassword.normalize('NFC');
       const password = input.newPassword.normalize('NFC');
       const subject = staffAccountSubject(account.id);
       // The try is taken before the hash: a locked account runs no hash.
       const take = await loginLimit.take(subject, input.ip);
       if (!take.allowed) {
+        await hasher.verify(hasher.dummyHash, current);
+        this.logger.info({ event: 'staff_login_refused', ...fields }, 'staff login refused');
+        loginMetrics.refused();
         throw new CodedHttpException(429, 'too_many_requests', {
           retryAfterSeconds: take.retryAfterSeconds,
         });
@@ -141,9 +146,10 @@ export class StaffPasswordService {
     });
   }
 
-  // A wrong current password: the count of the failures in the login lock, 1 log line and 1 audit
-  // event staff.password_change_failed (no data change). With a new lock also the log line
-  // staff_login_locked and 1 audit event staff.login_locked, as at step 1 of the login. Throws 422
+  // A wrong current password (its try was taken before the hash): 1 count of prb.login.failures, 1
+  // log line and 1 audit event staff.password_change_failed (no data change). For each new delay
+  // or lock of the take also the log line staff_login_locked, 1 audit event staff.login_locked
+  // with { scope, seconds } and 1 count of prb.login.locks, as at step 1 of the login. Throws 422
   // current_password_wrong, or 500 when a write fails.
   private async refuseCurrent(
     input: {
@@ -153,7 +159,7 @@ export class StaffPasswordService {
     },
     take: LimitTake,
   ): Promise<never> {
-    const { db } = this.runtime;
+    const { db, loginMetrics } = this.runtime;
     const { account } = input.state;
     const fields = { accountId: account.id, requestId: input.requestId };
     this.logger.info(
@@ -161,6 +167,7 @@ export class StaffPasswordService {
       'staff password change failed',
     );
     const failure = { objectType: STAFF_OBJECT_TYPE, objectId: account.id };
+    loginMetrics.failure('password');
     await withAudit(db, input.auditOf({ action: 'staff.password_change_failed', ...failure }), () =>
       Promise.resolve(),
     );
@@ -175,6 +182,7 @@ export class StaffPasswordService {
           input.auditOf({ action: 'staff.login_locked', ...failure, newValue: { ...lock } }),
           () => Promise.resolve(),
         );
+        loginMetrics.lock(lock.scope);
       }
     }
     throw new CodedHttpException(422, 'current_password_wrong');
