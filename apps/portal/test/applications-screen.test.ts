@@ -110,7 +110,7 @@ describe('the page My applications', () => {
     expect(card.getByText('Last change: 10 March 2024, 12:00 pm')).toBeTruthy();
     const links = card.getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]?.textContent.startsWith('Download the application')).toBe(true);
+    expect(links[0]?.textContent.startsWith('View the application')).toBe(true);
     expect(links[0]?.getAttribute('href')).toBe('/drives/wbp_cons_2024/apply?section=submitted');
     expect(view.container.querySelector('table')).toBeNull();
   });
@@ -152,7 +152,8 @@ describe('the page My applications', () => {
     const view = show('en', [DRAFT]);
     const card = onlyCard(view);
     expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe(DRAFT.names.en);
-    expect(card.textContent).toContain('Not submitted yet');
+    // Lead fix 3 of 2026-12-16: the badge says it once; no line "Not submitted yet".
+    expect(card.textContent).not.toContain('Not submitted yet');
     expect(card.textContent).toContain('Draft – not submitted');
     expect(card.textContent).not.toContain('Application number');
     expect(within(card).queryAllByRole('button')).toHaveLength(0);
@@ -172,7 +173,7 @@ describe('the page My applications', () => {
       { ...DRAFT, nextAction: { kind: 'continue', href: '/drives/wbp_si_2024/apply' } },
     ]);
     const card = onlyCard(view);
-    expect(card.textContent).toContain('Not submitted yet');
+    expect(card.textContent).not.toContain('Not submitted yet');
     expect(card.textContent).toContain('Draft – not submitted');
     expect(card.querySelector('.rb-id')).toBeNull();
     const links = within(card).getAllByRole('link');
@@ -205,7 +206,7 @@ describe('the page My applications', () => {
     const text = view.container.textContent;
     for (const key of [
       'applications.state.complete',
-      'applications.action.download',
+      'applications.action.view',
       'submitted.pay',
       'submitted.number',
     ] as const) {

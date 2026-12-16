@@ -58,7 +58,7 @@ export const R1_23_KEYS: readonly string[] = [
   'applications.state.feeDue',
   'applications.state.other',
   'applications.action.continue',
-  'applications.action.download',
+  'applications.action.view',
   'applications.changed',
   'applications.empty.title',
   'applications.empty.body',

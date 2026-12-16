@@ -313,6 +313,12 @@ describe('GET /candidate/v1/applications', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ driveCode: 't_gone_2024' });
     expect(lines[0]).not.toHaveProperty('accountId');
+
+    // Lead fix 2 of 2026-12-16: at most 1 line per drive code (and code) per process.
+    const again = await apps(c, p1.cookie);
+    expect(again.status, again.text).toBe(200);
+    expect(entryOf(again, 't_gone_2024').nextAction).toStrictEqual({ kind: 'none' });
+    expect(eventsOf(c, 'applications_drive_config_unreadable')).toHaveLength(1);
   });
 
   it('R1-23 L1 no application gives an empty list', async () => {

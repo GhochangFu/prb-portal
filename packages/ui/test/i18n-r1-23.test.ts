@@ -30,7 +30,6 @@ const USED = [
   'submitted.number',
   'submitted.pay',
   'submitted.payNote',
-  'card.notSubmitted',
 ];
 
 /** The SHA-256 of the entries of each file on main before R1-23 (main at 521bd5d1). */
@@ -47,7 +46,7 @@ const EN: Readonly<Record<string, string>> = {
   'applications.state.feeDue': 'Submitted – fee not paid',
   'applications.state.other': 'In process',
   'applications.action.continue': 'Continue the application',
-  'applications.action.download': 'Download the application',
+  'applications.action.view': 'View the application',
   'applications.changed': 'Last change: {date}',
   'applications.empty.title': 'You have no applications yet.',
   'applications.empty.body': 'When you start an application, it shows here.',

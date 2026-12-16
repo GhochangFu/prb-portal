@@ -31,7 +31,7 @@ function continueLink(page: Page): Locator {
 }
 
 function downloadLink(page: Page): Locator {
-  return card(page, NAMES.wbp_cons_2024).getByRole('link', { name: /Download the application/ });
+  return card(page, NAMES.wbp_cons_2024).getByRole('link', { name: /View the application/ });
 }
 
 function payButton(page: Page): Locator {
@@ -87,7 +87,8 @@ test.describe('the page My applications', () => {
     await expect(cons.locator('.rb-id')).toHaveText('WC000001');
     await expect(cons.getByText('Submitted – complete', { exact: true })).toBeVisible();
     const si = card(page, NAMES.wbp_si_2024);
-    await expect(si.getByText('Not submitted yet', { exact: true })).toBeVisible();
+    await expect(si.getByText('Draft – not submitted', { exact: true })).toBeVisible();
+    await expect(si).not.toContainText('Not submitted yet');
     await expect(si).not.toContainText('WS-DRAFT-0001');
 
     await clickUntil(page, continueLink(page), SI_APPLY);
@@ -161,7 +162,7 @@ test.describe('the page My applications', () => {
       name: new RegExp(t('bn', 'applications.action.continue')),
     });
     const download = main.getByRole('link', {
-      name: new RegExp(t('bn', 'applications.action.download')),
+      name: new RegExp(t('bn', 'applications.action.view')),
     });
     await expect(go).toBeVisible();
     await expect(download).toBeVisible();
@@ -235,7 +236,7 @@ test.describe('the page My applications', () => {
     await expect(cards).toHaveCount(1);
     const si = card(page, NAMES.wbp_si_2024);
     await expect(si.getByText('Draft – not submitted', { exact: true })).toBeVisible();
-    await expect(si.getByText('Not submitted yet', { exact: true })).toBeVisible();
+    await expect(si).not.toContainText('Not submitted yet');
     await expect(continueLink(page)).toBeVisible();
     await clickUntil(page, continueLink(page), SI_APPLY);
   });
