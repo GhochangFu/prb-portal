@@ -22,6 +22,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
+import type { PasswordHasher } from '../src/account/account.runtime.js';
 import { IPA, expectRefused, recordingHasher, runtimeOf } from './login-lock-world.js';
 import {
   jar,
@@ -37,13 +38,44 @@ const world = useAccountWorld();
 const BOT_FREE = { BOT_CHECK_IP_FREE: '1000', BOT_CHECK_DEVICE_FREE: '1000' };
 const A1_LOGIN = '9876500001';
 
-async function setUp() {
+async function setUp(wrap?: (inner: PasswordHasher) => PasswordHasher) {
   const w = world();
   w.configure(BOT_FREE);
   const a1 = await w.seedA1();
   const calls = { hash: 0, verify: [] as string[] };
-  const c = await w.c({ hasher: recordingHasher(calls) });
+  const record = recordingHasher(calls);
+  const c = await w.c({ hasher: wrap ? (inner) => wrap(record(inner)) : record });
   return { w, a1, c, calls };
+}
+
+// A gate after the password verify: when it is armed, each verify waits until `size` verify calls
+// have ended. So each of `size` logins at the same time reads the trust before any of them writes
+// a new trust (decision P12 of the plan: the race of TC-R1-70-34 is deterministic).
+function verifyGate(size: number) {
+  let waiting: (() => void)[] = [];
+  let armed = false;
+  return {
+    arm() {
+      armed = true;
+    },
+    wrap: (inner: PasswordHasher): PasswordHasher => ({
+      ...inner,
+      async verify(stored, password) {
+        const ok = await inner.verify(stored, password);
+        if (armed) {
+          await new Promise<void>((resolve) => {
+            waiting.push(resolve);
+            if (waiting.length === size) {
+              armed = false;
+              for (const go of waiting) go();
+              waiting = [];
+            }
+          });
+        }
+        return ok;
+      },
+    }),
+  };
 }
 
 // A normal sign-in on the device at w.at(at). Gives the trust value.
@@ -57,32 +89,40 @@ async function signIn(c: ApiApp, w: AccountWorld, device: Jar, at = -3600): Prom
 }
 
 describe('the edges of the trusted devices of the candidate login', () => {
-  it('TC-R1-70-34 2 logins with 1 trust cookie at the same time', async () => {
-    const { w, c } = await setUp();
-    for (let run = 0; run < 20; run += 1) {
-      const base = run * 5000;
-      const ta1 = await signIn(c, w, jar(), base);
-      await lock(c, w, A1_LOGIN, { at: base + 100 });
-      w.at(base + 101);
-      const answers = await Promise.all(
-        [1, 2].map(() => loginOn(c, jar({ [TRUST_COOKIE]: ta1 }), A1_LOGIN, P1, IPA)),
-      );
-      for (const res of answers) expect(res.status, `run ${String(run)}`).toBe(200);
-      const sessions = answers.map((res) => sessionTokenOf(res));
-      expect(new Set(sessions).size).toBe(2);
-      const values = answers.map((res) => trustOf(res));
-      for (const value of values) expect(value).toBeDefined();
-      expect(new Set(values).size).toBe(2);
+  // 20 runs of 2 locks of 20 hashes each: about 45 s alone, more on a busy runner. The limit is
+  // that of the other concurrency tests (submit-concurrency.test.ts).
+  it(
+    'TC-R1-70-34 2 logins with 1 trust cookie at the same time',
+    { timeout: 300_000 },
+    async () => {
+      const gate = verifyGate(2);
+      const { w, c } = await setUp(gate.wrap);
+      for (let run = 0; run < 20; run += 1) {
+        const base = run * 5000;
+        const ta1 = await signIn(c, w, jar(), base);
+        await lock(c, w, A1_LOGIN, { at: base + 100 });
+        w.at(base + 101);
+        gate.arm();
+        const answers = await Promise.all(
+          [1, 2].map(() => loginOn(c, jar({ [TRUST_COOKIE]: ta1 }), A1_LOGIN, P1, IPA)),
+        );
+        for (const res of answers) expect(res.status, `run ${String(run)}`).toBe(200);
+        const sessions = answers.map((res) => sessionTokenOf(res));
+        expect(new Set(sessions).size).toBe(2);
+        const values = answers.map((res) => trustOf(res));
+        for (const value of values) expect(value).toBeDefined();
+        expect(new Set(values).size).toBe(2);
 
-      await lock(c, w, A1_LOGIN, { first: 41, at: base + 102 });
-      w.at(base + 103);
-      expectRefused(await loginOn(c, jar({ [TRUST_COOKIE]: ta1 }), A1_LOGIN, P1, IPA), 59);
-      for (const value of values) {
-        const res = await loginOn(c, jar({ [TRUST_COOKIE]: value ?? '' }), A1_LOGIN, P1, IPA);
-        expect(res.status).toBe(200);
+        await lock(c, w, A1_LOGIN, { first: 41, at: base + 102 });
+        w.at(base + 103);
+        expectRefused(await loginOn(c, jar({ [TRUST_COOKIE]: ta1 }), A1_LOGIN, P1, IPA), 59);
+        for (const value of values) {
+          const res = await loginOn(c, jar({ [TRUST_COOKIE]: value ?? '' }), A1_LOGIN, P1, IPA);
+          expect(res.status).toBe(200);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('TC-R1-70-36 the trust cookie is not a session, and the log out keeps it', async () => {
     const { w, c } = await setUp();
