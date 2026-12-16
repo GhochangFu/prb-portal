@@ -104,12 +104,7 @@ describe('the new personal values through the API', () => {
     await seedOld(w, id);
     await expectNoChange(w, id, async () => {
       const res = await PP(w, 5, { maritalStatus: 'unmarried', community: 'rajbansi' });
-      expect(res.status).toBe(422);
-      expect(res.body).toEqual({
-        error: 'profile_invalid',
-        fields: [{ path: 'community', code: 'community_category' }],
-        requestId: expect.any(String),
-      });
+      expectFieldErrors(res, [{ path: 'community', code: 'community_category' }]);
     });
     expect((await w.profileRow(id))?.version).toBe(5);
   });
