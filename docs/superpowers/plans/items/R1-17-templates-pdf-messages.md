@@ -969,7 +969,7 @@ export function createFakeRenderer(): FakeRenderer;
 - `label` = `labelsOf(language)`. The application number keeps Latin digits in each language.
 
 **Rules of `applicationHtmlOf`:** the output is
-`<!doctype html><html lang="<language>"><head><meta charset="utf-8"><title></title><style><fontFaceCss()><template css></style></head><body><renderTemplate(...)></body></html>`.
+`<!doctype html><html lang="<language>"><head><meta charset="utf-8"><title><label.title></title><style><fontFaceCss()><template css></style></head><body><renderTemplate(...)></body></html>`.
 The title is empty (the PDF metadata then holds no name). The data of `renderTemplate` is the
 model plus `photo` and `signature`.
 
