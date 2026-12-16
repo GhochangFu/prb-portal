@@ -81,11 +81,3 @@ export function slotOfPath(slot: string): SlotOf | 'unknown' | null {
   if (parsed !== null) return parsed;
   return SLOT_CHARACTERS.test(slot) ? 'unknown' : null;
 }
-
-// True when a row is a document: only then does the detail read the labels of the drive.
-export function hasDocument(rows: readonly FileRow[]): boolean {
-  return rows.some((row) => {
-    const slot = parseSlot(row.slot);
-    return slot !== null && typeof slot === 'object';
-  });
-}

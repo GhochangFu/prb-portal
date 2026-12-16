@@ -25,7 +25,11 @@ const H1_ID = '7d0c4a52-2f1e-4a8b-9c3d-5e6f7a8b9c0d';
 const REGISTERED_AT = new Date('2026-12-08T10:00:00.000Z');
 
 // The state of the transaction double: open while fn runs; commits counts the ends of fn.
-const audit = vi.hoisted(() => ({ open: false, commits: 0 }));
+const audit = vi.hoisted((): { open: boolean; commits: number; result: unknown } => ({
+  open: false,
+  commits: 0,
+  result: undefined,
+}));
 
 // The transaction double of withAudit: fn runs with an empty object, no database.
 vi.mock('@prb/audit', async (original) => ({
@@ -34,7 +38,8 @@ vi.mock('@prb/audit', async (original) => ({
     async (_db: unknown, _context: unknown, fn: (trx: unknown) => Promise<unknown>) => {
       audit.open = true;
       try {
-        return await fn({});
+        audit.result = await fn({});
+        return audit.result;
       } finally {
         audit.open = false;
         audit.commits += 1;
@@ -237,26 +242,28 @@ describe('the drive reads of the helpdesk detail', () => {
         ['zz01', null],
       ],
     );
-    expect(warn.mock.calls.map(([fields]) => fields as Record<string, unknown>)).toEqual(
-      [
-        {
-          event: 'helpdesk_drive_unavailable',
-          driveCode: 'wbpc26',
-          requestId: callOfSA1().requestId,
-          errorName: 'DriveTimeoutError',
-        },
-        {
-          event: 'helpdesk_drive_unavailable',
-          driveCode: 'zz01',
-          requestId: callOfSA1().requestId,
-          errorName: 'Error',
-        },
-      ].sort((a, b) => (a.driveCode < b.driveCode ? -1 : 1)),
-    );
+    // The failing drive ends first, the hanging drive at the time limit.
+    expect(warn.mock.calls.map(([fields]) => fields as Record<string, unknown>)).toEqual([
+      {
+        event: 'helpdesk_drive_unavailable',
+        driveCode: 'zz01',
+        requestId: callOfSA1().requestId,
+        errorName: 'Error',
+      },
+      {
+        event: 'helpdesk_drive_unavailable',
+        driveCode: 'wbpc26',
+        requestId: callOfSA1().requestId,
+        errorName: 'DriveTimeoutError',
+      },
+    ]);
     // The audit value: the drive codes of the answer.
     const options = vi.mocked(withAudit).mock.calls[0]?.[3] as
       { newValue?: (detail: unknown) => unknown } | undefined;
-    expect(options?.newValue?.(detail)).toStrictEqual({ drives: ['kpsi26', 'wbpc26', 'zz01'] });
+    expect(options?.newValue?.(audit.result)).toStrictEqual({
+      drives: detail.applications.map((item) => item.driveCode),
+    });
+    expect(detail.applications.map((item) => item.driveCode)).toEqual(['kpsi26', 'wbpc26', 'zz01']);
   });
 });
 

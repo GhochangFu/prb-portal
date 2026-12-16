@@ -15,7 +15,6 @@ import {
   G,
   HW,
   S,
-  T0,
   useHelpdeskWorld,
   type HIds,
   type HelpdeskWorld,
@@ -189,7 +188,6 @@ describe('the helpdesk detail', () => {
       sizeBytes: 204800,
       contentType: 'application/pdf',
     });
-    expect(T0).toBe(Date.parse('2026-12-16T10:00:00.000Z'));
   });
 
   it('TC-R1-25-37 the profile of the detail is the body of GET /candidate/v1/profile of H1', async () => {

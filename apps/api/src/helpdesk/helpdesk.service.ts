@@ -30,12 +30,7 @@ import {
 } from '@prb/summary';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
-import {
-  DriveConnectionsHolder,
-  DriveNotFoundError,
-  DriveNotReadyError,
-  DriveUnavailableError,
-} from '../application/drive-connections.provider.js';
+import { DriveConnectionsHolder } from '../application/drive-connections.provider.js';
 import { readCurrentDrive } from '../application/drive-reader.js';
 import { readCheckedFiles, type FileRow } from '../application/file.store.js';
 import { DRIVE_CONNECTIONS } from '../application/tokens.js';
@@ -46,7 +41,6 @@ import { searchAuditValue } from './audit-value.js';
 import {
   HELPDESK_DRIVE_TIMEOUT_MS,
   fileItemsOf,
-  hasDocument,
   type FileItem,
   type FileLabel,
 } from './files-read.js';
@@ -103,19 +97,17 @@ export interface CandidateDetail {
   applications: ApplicationItem[];
 }
 
+// The central part of a detail: what the audited transaction read.
+interface CentralDetail {
+  account: AccountContact;
+  profile: ProfileView;
+  visible: CandidateApplicationRow[];
+  labels: Map<string, Map<string, FileLabel>>; // the document labels of each visible drive
+}
+
 // The time limit of a read of a drive database passed.
 class DriveTimeoutError extends Error {
   override readonly name = 'DriveTimeoutError';
-}
-
-// The errors of a drive database that does not answer: the detail gives "files": null.
-function driveDown(error: unknown): boolean {
-  return (
-    error instanceof DriveUnavailableError ||
-    error instanceof DriveNotReadyError ||
-    error instanceof DriveNotFoundError ||
-    error instanceof DriveTimeoutError
-  );
 }
 
 // The work, or DriveTimeoutError after ms. The timer stops when the work ends.
@@ -213,18 +205,20 @@ export class HelpdeskService {
   // each with its checked files. No drive in the scope: 403. No account, or (a role of
   // GRANT_ROLES) no visible application: 404 candidate_not_found. 1 audit event
   // helpdesk.candidate_read with the drive codes of the answer. The reads of the central database
-  // are in 1 repeatable read transaction: 1 snapshot for the account, the profile and the rows.
-  candidate(call: HelpdeskCall, candidateId: string): Promise<CandidateDetail> {
+  // (scope, account, rows, profile, document labels) are in 1 repeatable read transaction with the
+  // event: 1 snapshot. The drive databases are read after the commit (no central connection is
+  // held while a drive answers late), and no error of a drive fails the request after its event.
+  async candidate(call: HelpdeskCall, candidateId: string): Promise<CandidateDetail> {
     const context = call.auditOf({
       action: 'helpdesk.candidate_read',
       objectType: OBJECT_TYPE,
       objectId: candidateId,
     });
-    return this.guarded(call, () =>
+    const central = await this.guarded(call, () =>
       withAudit(
         this.runtime.db,
         context,
-        async (trx) => {
+        async (trx): Promise<CentralDetail> => {
           const scope = helpdeskScope(await readDashboardDrives(trx), call.actor.role, call.grants);
           if (scope.drives.length === 0) throw new ForbiddenException();
           const [account] = await findAccountContacts(trx, { by: 'id', id: candidateId });
@@ -236,54 +230,47 @@ export class HelpdeskService {
             throw new CodedHttpException(404, 'candidate_not_found');
           }
           const profile = await this.profiles.read(trx, account, call.requestId);
-          const applications = await this.applicationsOf(trx, account.id, visible, call.requestId);
-          return {
-            candidateId: account.id,
-            registrationNo: account.registrationNo,
-            registeredAt: account.registeredAt.toISOString(),
-            profile,
-            applications,
-          };
+          const labels = new Map<string, Map<string, FileLabel>>();
+          for (const row of visible) {
+            if (!labels.has(row.driveCode))
+              labels.set(row.driveCode, await labelsOf(trx, row.driveCode));
+          }
+          return { account, profile, visible, labels };
         },
         {
           isolationLevel: 'repeatable read',
-          newValue: (detail: CandidateDetail) => ({
-            drives: detail.applications.map((application) => application.driveCode),
+          newValue: (detail: CentralDetail) => ({
+            drives: detail.visible.map((row) => row.driveCode),
           }),
         },
       ),
     );
-  }
-
-  // The items of the visible rows. The drive databases are read at the same time, each with the
-  // time limit HELPDESK_DRIVE_TIMEOUT_MS; then the labels of the documents (central, in trx).
-  private async applicationsOf(
-    trx: Trx,
-    candidateId: string,
-    visible: readonly CandidateApplicationRow[],
-    requestId: string | null,
-  ): Promise<ApplicationItem[]> {
+    const { account, profile, visible, labels } = central;
     const files = await Promise.all(
-      visible.map((row) => this.checkedFilesOf(row.driveCode, candidateId, requestId)),
+      visible.map((row) => this.checkedFilesOf(row.driveCode, account.id, call.requestId)),
     );
-    const items: ApplicationItem[] = [];
-    for (const [index, row] of visible.entries()) {
-      const rows = files[index] ?? null;
-      const labels = rows !== null && hasDocument(rows) ? await labelsOf(trx, row.driveCode) : null;
-      items.push({
-        driveCode: row.driveCode,
-        applicationNo: row.applicationNo,
-        applicationState: row.applicationState,
-        paymentState: row.paymentState,
-        changedAt: row.changedAt.toISOString(),
-        files: rows === null ? null : fileItemsOf(rows, labels ?? new Map()),
-      });
-    }
-    return items;
+    return {
+      candidateId: account.id,
+      registrationNo: account.registrationNo,
+      registeredAt: account.registeredAt.toISOString(),
+      profile,
+      applications: visible.map((row, index) => {
+        const rows = files[index] ?? null;
+        return {
+          driveCode: row.driveCode,
+          applicationNo: row.applicationNo,
+          applicationState: row.applicationState,
+          paymentState: row.paymentState,
+          changedAt: row.changedAt.toISOString(),
+          files: rows === null ? null : fileItemsOf(rows, labels.get(row.driveCode) ?? new Map()),
+        };
+      }),
+    };
   }
 
-  // The checked files of the candidate in 1 drive, or null when the drive database does not answer
-  // (1 warn line with the drive code, the request ID and the error name).
+  // The checked files of the candidate in 1 drive (time limit HELPDESK_DRIVE_TIMEOUT_MS), or null
+  // for each error: the event of the request is already committed (1 warn line with the drive
+  // code, the request ID and the error name).
   private async checkedFilesOf(
     driveCode: string,
     candidateId: string,
@@ -295,7 +282,6 @@ export class HelpdeskService {
         HELPDESK_DRIVE_TIMEOUT_MS,
       );
     } catch (error) {
-      if (!driveDown(error)) throw error;
       this.logger.warn(
         {
           event: 'helpdesk_drive_unavailable',
