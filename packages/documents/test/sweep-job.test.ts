@@ -212,4 +212,38 @@ describe('runDocumentsSweep', () => {
       );
     }
   });
+
+  it('TC-R1-17-30 applications that keep failing do not stop a newer one (keyset cursor)', async () => {
+    const w = world();
+    // 3 older applications whose jobs keep failing (no row is ever written) and 1 newer one.
+    const ids: string[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      const candidate = {
+        ...A11,
+        mobile: `98766200${String(index).padStart(2, '0')}`,
+        email: `keyset${String(index)}@example.test`,
+        applicationNo: `WC2400010${String(index)}`,
+      };
+      ids.push((await w.seed({ candidate, paymentState: 'not_required' })).applicationId);
+    }
+    const newer = ids[3];
+    const deps = { ...sweepDeps(w), limit: 2, cursors: new Map<string, string>() };
+    const seen = { pdf: [] as string[], confirmation: [] as string[] };
+    for (let run = 0; run < 2; run += 1) {
+      const record = recorder();
+      await runDocumentsSweep(deps, record.add);
+      seen.pdf.push(...record.pdf.map((data) => data.applicationId));
+      seen.confirmation.push(...record.confirmation.map((data) => data.applicationId));
+    }
+    expect(seen.pdf).toEqual(ids);
+    expect(seen.confirmation).toEqual(ids);
+    expect(seen.pdf).toContain(newer);
+    // A run that returns fewer than the limit: the next run starts again from the oldest.
+    const third = recorder();
+    await runDocumentsSweep(deps, third.add);
+    expect(third.pdf).toEqual([]);
+    const fourth = recorder();
+    await runDocumentsSweep(deps, fourth.add);
+    expect(fourth.pdf.map((data) => data.applicationId)).toEqual(ids.slice(0, 2));
+  });
 });
