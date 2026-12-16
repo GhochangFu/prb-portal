@@ -83,6 +83,11 @@ R1-46 follow-ups (owner review of R1-46, 2026-12-16):
   when both texts are 1 account and `401` when not. The repair keeps the 2 texts unlinked in the
   answer.
 
+R1-61 note for R1-33 (known limit, lead call 2026-12-16):
+
+- R1-33: after the publish of a new drive version, refresh `v_application` with the new form keys
+  (`refreshFlatViews` of `@prb/db`). There is no operator command yet (R1-61 known limit).
+
 ## M2 Drive configuration and rules
 
 | ID    | Item                                                                                                                                                                                                                                                 | Design            | Depends      | State  | Plan                                                                                             | PR                                                                                                               |
@@ -227,8 +232,3 @@ with the apps, and the admin console uses the same tokens.
 | R1-35 | Security test against the legacy problems and design §16                                                                                                                                                                                                                                                                                                                                                                                   | §16, §11.4        | R1-23        | `todo`                         |      |     |
 | R1-36 | Audit acceptance test: each function and direct SQL show in the audit log                                                                                                                                                                                                                                                                                                                                                                  | §14, §11.4        | R1-28        | `todo`                         |      |     |
 | R1-37 | Reporting database on the read replica server: `postgres_fdw` views across the drive databases for the SQL team and the cross-drive dashboards                                                                                                                                                                                                                                                                                             | §6.1, §17         | R1-02, R1-33 | `blocked` (R1-33)              |      |     |
-
-R1-61 note for R1-33 (known limit, lead call 2026-12-16):
-
-- R1-33: after the publish of a new drive version, refresh `v_application` with the new form keys
-  (`refreshFlatViews` of `@prb/db`). There is no operator command yet (R1-61 known limit).
