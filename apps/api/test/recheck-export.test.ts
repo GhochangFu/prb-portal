@@ -282,7 +282,6 @@ describe('the input of route 12', () => {
 
   it.each([
     ...badRequests.map(([label, path]) => ({ label, path, status: 400, error: 'bad_request' })),
-    ...noDrive.map(([label, path]) => ({ label, path, status: 404, error: 'drive_not_found' })),
     {
       label: '(m) version 7',
       path: exportPath('fee_changes', CODE, '7'),
@@ -293,21 +292,33 @@ describe('the input of route 12', () => {
     const w = world();
     await w.g3();
     await w.cookie('SA1');
-    // The server log is read only for the cases of a bad drive (a long log is slow to read).
-    const start = error === 'drive_not_found' ? (await w.statementLog()).length : 0;
     const before = await w.auditCounts();
     const res = await w.send('SA1', 'get', path);
     expectJsonError(res, status, error);
     expect(await w.auditCounts()).toStrictEqual(before);
-    if (error === 'drive_not_found') {
-      const log = await logSince(w, start);
-      for (const record of logRecords(log)) {
-        expect(record.text).not.toContain('zz99');
-        expect(record.text).not.toContain("'--");
-      }
-      for (const statement of statementsOf(log)) {
-        expect(statement).not.toContain('drive_config_recheck');
-      }
+  });
+
+  // The 4 cases of a drive that is not there run in 1 test: the server log is read 1 time before
+  // and 1 time after them (a long log is slow to read).
+  it('TC-R1-55-07 the exact query and the input order: (i), (j), (k), (n) no drive', async () => {
+    const w = world();
+    await w.g3();
+    await w.cookie('SA1');
+    const start = (await w.statementLog()).length;
+    const before = await w.auditCounts();
+    for (const [label, path] of noDrive) {
+      const res = await w.send('SA1', 'get', path);
+      expect(res.status, label).toBe(404);
+      expectJsonError(res, 404, 'drive_not_found');
+    }
+    expect(await w.auditCounts()).toStrictEqual(before);
+    const log = await logSince(w, start);
+    for (const record of logRecords(log)) {
+      expect(record.text).not.toContain('zz99');
+      expect(record.text).not.toContain("'--");
+    }
+    for (const statement of statementsOf(log)) {
+      expect(statement).not.toContain('drive_config_recheck');
     }
   });
 });
