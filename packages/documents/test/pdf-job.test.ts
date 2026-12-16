@@ -1,9 +1,10 @@
 // The job application-pdf (R1-17 Task 7) on a real PostgreSQL and SeaweedFS, with the fake
 // renderer (no browser in the group `apps` of CI).
 import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { checkAuditChain } from '@prb/audit';
+import { checkAuditChain, openAuditDatabases } from '@prb/audit';
 import { FileStorageError, type FileStore } from '@prb/files';
 import { describe, expect, it } from 'vitest';
+import { readCurrentDocument } from '../src/index.js';
 import { LIBRARY } from '../src/library/index.js';
 import { DocumentJobError, isPermanentDocumentError } from '../src/jobs/errors.js';
 import { runApplicationPdf, type PdfJobDeps } from '../src/jobs/pdf-job.js';
@@ -325,6 +326,20 @@ describe('runApplicationPdf', () => {
     expect(rows[1]?.source_digest).not.toBe(first.source_digest);
     expect(renderer.calls[1]).toContain('Howrah');
     expect(await w.objectAt(first.object_key)).toEqual(firstObject);
+    // The public read of the API (gate finding F15): the row with the highest id.
+    const databases = openAuditDatabases(w.audit.appUrl);
+    try {
+      const ref = (await databases.list()).find((item) => item.driveCode === DRIVE);
+      if (ref === undefined) throw new Error('no drive');
+      const db = databases.open(ref);
+      await expect(readCurrentDocument(db, applicationId)).resolves.toEqual({
+        id: rows[1]?.id,
+        objectKey: rows[1]?.object_key,
+      });
+      await expect(readCurrentDocument(db, '999999')).resolves.toBeUndefined();
+    } finally {
+      await databases.close();
+    }
   });
 
   it('TC-R1-17-19 the job waits for the print copy and makes no PDF without one', async () => {

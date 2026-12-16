@@ -88,10 +88,7 @@ describe('the tests of R1-17', () => {
     const files = productSources().filter((file) =>
       /\bapplication_(?:document|message)\b/.test(code(file).replace(/objectType:\s*'[^']*'/g, '')),
     );
-    expect(files).toEqual([
-      'apps/api/src/application/application-document.store.ts',
-      'packages/db/src/schema.ts',
-      'packages/documents/src/jobs/rows.ts',
-    ]);
+    // The API reads the document rows through readCurrentDocument of @prb/documents (F15).
+    expect(files).toEqual(['packages/db/src/schema.ts', 'packages/documents/src/jobs/rows.ts']);
   });
 });
