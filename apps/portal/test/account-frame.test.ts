@@ -37,11 +37,10 @@ function follows(first: Element, second: Element): boolean {
 describe('the frame of the account screens', () => {
   it('TC-R1-62-13 (unit) AccountFrame puts the head before 1 card', () => {
     const view = render(
-      createElement(
-        AccountFrame,
-        { head: createElement('h1', null, 'T') },
-        createElement('form', null, createElement('input', { name: 'a' })),
-      ),
+      createElement(AccountFrame, {
+        head: createElement('h1', null, 'T'),
+        children: createElement('form', null, createElement('input', { name: 'a' })),
+      }),
     );
     const root = view.container.firstElementChild;
     expect(root?.tagName).toBe('DIV');

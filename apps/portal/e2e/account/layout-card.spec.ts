@@ -212,10 +212,12 @@ test.describe('the account screens in 1 card', () => {
     await expect(card(page).locator('form')).toHaveCount(1);
     near((await boxOf(card(page))).width, 480, 'card width', 0.5);
     await centred(page, 'log-in');
-    const login = card(page).getByLabel('Mobile number or registration number');
-    const password = card(page).getByLabel('Password', { exact: true });
-    await expect(login).toBeVisible();
-    await expect(password).toBeVisible();
+    await expect(card(page).locator('#login')).toBeVisible();
+    await expect(card(page).locator('label[for="login"]')).toContainText(
+      'Mobile number or registration number',
+    );
+    await expect(card(page).locator('#password')).toBeVisible();
+    await expect(card(page).locator('label[for="password"]')).toContainText('Password');
     await expect(card(page).getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
     const content = await contentOf(card(page));
     const fields = card(page).locator('.rb-field');

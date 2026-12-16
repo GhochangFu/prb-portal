@@ -12,6 +12,7 @@ import { withBotCheck } from '../../lib/bot-check.client';
 import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
+import { AccountFrame } from './AccountFrame';
 import { FormAlert, HelpLine, NoScriptNotice, StatusLine } from './FormParts';
 import { accountErrorKey, at } from './messages';
 import { useDocumentTitle } from './useDocumentTitle';
@@ -124,9 +125,14 @@ export function LogInForm(props: {
   else if (notice === 'session-ended') status = at(lang, 'account.error.sessionEnded');
 
   return (
-    <>
-      <NoScriptNotice lang={lang} />
-      <PageHeader title={title} />
+    <AccountFrame
+      head={
+        <>
+          <NoScriptNotice lang={lang} />
+          <PageHeader title={title} />
+        </>
+      }
+    >
       <p>
         {at(lang, 'account.logIn.newUser')}{' '}
         <a href={languageHref(ACCOUNT_ROUTES.signUp, lang)}>{at(lang, 'account.logIn.signUp')}</a>
@@ -179,6 +185,6 @@ export function LogInForm(props: {
         </a>
       </p>
       <HelpLine lang={lang} text={at(lang, 'account.logIn.help')} helpline={helpline} />
-    </>
+    </AccountFrame>
   );
 }
