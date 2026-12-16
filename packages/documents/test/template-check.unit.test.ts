@@ -89,7 +89,10 @@ describe('checkTemplate', () => {
 
   it('TC-R1-17-04 refuses a placeholder that can leave its place in a tag', () => {
     expect(check('<p title="{{name}}">x</p>')).toEqual([]);
-    expect(check('<a href="#{{name}}">x</a>')).toEqual([]);
+    // A URL attribute (href, src) and an on* attribute: refused (the Then of TC-R1-17-04, F6).
+    expect(codes(check('<a href="#{{name}}">x</a>'))).toContain('bad_placeholder');
+    expect(codes(check('<img src="{{name}}" alt="">'))).toContain('bad_placeholder');
+    expect(codes(check('<p onclick="{{name}}">x</p>'))).toContain('bad_placeholder');
     expect(check('<p title={{name}}>x</p>')).toEqual([
       { code: 'bad_placeholder', path: 'html:1:10' },
     ]);
