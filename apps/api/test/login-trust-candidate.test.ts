@@ -102,22 +102,18 @@ async function signIn(
 
 // The body of an answer with no requestId.
 function bodyOf(res: request.Response): unknown {
-  const { requestId: _id, ...rest } = res.body as Record<string, unknown>;
-  return rest;
+  const body = { ...(res.body as Record<string, unknown>) };
+  delete body.requestId;
+  return body;
 }
 
-// The row count of each table of prb_central.
+// The row count of each table of prb_central (1 fixed query: the counts come from query_to_xml).
 async function rowCounts(w: AccountWorld): Promise<Record<string, number>> {
   return w.central(async (client) => {
-    const tables = await client.query<{ name: string }>(
-      "select quote_ident(table_schema) || '.' || quote_ident(table_name) as name from information_schema.tables where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema') order by 1",
+    const result = await client.query<{ name: string; n: number }>(
+      "select table_schema || '.' || table_name as name, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', table_schema, table_name), false, true, '')))[1]::text::int as n from information_schema.tables where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema') order by 1",
     );
-    const counts: Record<string, number> = {};
-    for (const { name } of tables.rows) {
-      const result = await client.query<{ n: number }>(`select count(*)::int as n from ${name}`);
-      counts[name] = result.rows[0]?.n ?? -1;
-    }
-    return counts;
+    return Object.fromEntries(result.rows.map(({ name, n }) => [name, n]));
   });
 }
 
@@ -341,6 +337,8 @@ describe('the trusted devices of the candidate login', () => {
     const revoked = eventsOf(c, 'login_trust_revoked');
     expect(revoked).toHaveLength(1);
     expect(revoked[0]).toMatchObject({ accountId: a1.id, by: 'trusted_failures' });
+    // The trusted wrong tries at T0+1 set a new account lock to T0+61.
+    w.at(2);
     const res = await loginOn(c, d1, A1_LOGIN, P1, ipn(36));
     expectRefused(res, 59);
     expect(trustOf(res)).toBeUndefined();
