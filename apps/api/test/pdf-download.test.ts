@@ -1,7 +1,7 @@
 // The download of the application PDF (R1-17 lead decision L7): the route gives a redirect to a
 // signed GET link of the newest document of the application of the account of the session. The
-// route takes no application ID; it writes no row and no audit event (P11), and 1 log line with
-// no link, no key and no candidate value.
+// route takes no application ID; it writes no row, 1 audit event with no data change (owner
+// decision of 2026-12-16, Q7 (b)), and 1 log line with no link, no key and no candidate value.
 import { createHash, randomUUID } from 'node:crypto';
 import { Reflector } from '@nestjs/core';
 import { ConfigError } from '@prb/config';
@@ -55,6 +55,20 @@ function redirectOf(res: request.Response): string {
 
 function base64Sha(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('base64');
+}
+
+// The audit events of the downloads of 1 application (object application, ID of the application).
+async function pdfEvents(
+  w: ProfileWorld,
+  applicationId: string,
+): Promise<Record<string, unknown>[]> {
+  return withAdmin(w.pg, driveDb(DBW), async (client) => {
+    const result = await client.query<Record<string, unknown>>(
+      "select * from public.audit_event where action = 'application.pdf_downloaded' and object_id = $1 order by id",
+      [applicationId],
+    );
+    return result.rows;
+  });
 }
 
 describe('the download of the application PDF', () => {
@@ -156,7 +170,7 @@ describe('the download of the application PDF', () => {
     }
   });
 
-  it('TC-R1-17-34 the link has the life of the read links and the route writes no row', async () => {
+  it('TC-R1-17-34 the link has the life of the read links and each download writes 1 audit event', async () => {
     const { w, c } = await setup();
     const p1 = await submittedCand(w, c);
     const doc = await seedDocument(w, DBW, p1.applicationId, pdfBytes('ttl'));
@@ -171,9 +185,54 @@ describe('the download of the application PDF', () => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     expect((await fetch(first)).status).toBe(403);
     const after = await countsOf(w, DBW, p1.id);
-    expect(after.events).toBe(before.events);
+    // Owner decision of 2026-12-16 (Q7, DC4 (b)): 1 audit event for each download, no data change.
+    expect(after.events).toBe(before.events + 3);
     expect(after.changes).toBe(before.changes);
+    expect(await pdfEvents(w, p1.applicationId)).toHaveLength(3);
     expect(eventsOf(c, 'application_pdf_link_issued')).toHaveLength(3);
+  });
+
+  it('TC-R1-17-65 a download writes 1 audit event with no key, no link and no value; a refusal writes none', async () => {
+    const { w, c } = await setup();
+    const drafted = await draftD4(w, c, P1);
+    const p3 = await submittedCand(w, c, 'RAHUL DAS');
+    const p1 = await submittedCand(w, c);
+    const doc = await seedDocument(w, DBW, p1.applicationId, pdfBytes('audit'));
+    const before = await countsOf(w, DBW, p1.id);
+    // Refusals: no session (401), no PDF yet (404 pdf_not_ready), no application (404).
+    expect((await pdf(c, undefined, DBW)).status).toBe(401);
+    expectError(await pdf(c, p3.cookie, DBW), 404, 'pdf_not_ready');
+    expectError(await pdf(c, drafted.cookie, DBW), 404, 'application_not_found');
+    expect((await countsOf(w, DBW, p1.id)).events).toBe(before.events);
+    expect(await pdfEvents(w, p3.applicationId)).toHaveLength(0);
+
+    const link = redirectOf(await pdf(c, p1.cookie, DBW));
+    const after = await countsOf(w, DBW, p1.id);
+    expect(after.events).toBe(before.events + 1);
+    expect(after.changes).toBe(before.changes);
+    const events = await pdfEvents(w, p1.applicationId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      action: 'application.pdf_downloaded',
+      actor_role: 'candidate',
+      actor_id: p1.id,
+      object_type: 'application',
+      object_id: p1.applicationId,
+      old_value: null,
+      new_value: null,
+    });
+    const text = JSON.stringify(events[0]);
+    for (const value of [
+      link,
+      new URL(link).search,
+      'X-Amz-',
+      'documents/',
+      doc.key,
+      p1.applicationNo,
+      'ANANYA',
+    ]) {
+      expect(text.includes(value), value).toBe(false);
+    }
   });
 
   it('TC-R1-17-35 no log line has the link, the key or a candidate value', async () => {
