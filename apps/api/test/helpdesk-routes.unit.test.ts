@@ -69,6 +69,18 @@ vi.mock('@prb/summary', async (original) => ({
       { driveCode: 'wbpc26', calculatedAt: null },
     ]),
   ),
+  // H1 has 1 visible application in kpsi26.
+  readCandidateApplications: vi.fn(() =>
+    Promise.resolve([
+      {
+        driveCode: 'kpsi26',
+        applicationNo: 'KS26000001',
+        applicationState: 'submitted',
+        paymentState: 'not_required',
+        changedAt: new Date('2026-12-15T10:00:00.000Z'),
+      },
+    ]),
+  ),
 }));
 vi.mock('@prb/accounts', async (original) => ({
   ...(await original<typeof import('@prb/accounts')>()),

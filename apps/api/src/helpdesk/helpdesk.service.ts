@@ -31,7 +31,7 @@ import {
   readDashboardDrives,
   type CandidateApplicationRow,
 } from '@prb/summary';
-import type { Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import {
   DriveConnectionsHolder,
@@ -253,9 +253,7 @@ export class HelpdeskService {
           if (scope.drives.length === 0) throw new ForbiddenException();
           const [account] = await findAccountContacts(trx, { by: 'id', id: candidateId });
           if (account === undefined) throw new CodedHttpException(404, 'candidate_not_found');
-          const visible = (await readCandidateApplications(trx, account.id)).filter((row) =>
-            scope.drives.includes(row.driveCode),
-          );
+          const visible = await visibleApplications(trx, account.id, scope.drives);
           if (visible.length === 0 && !scope.allCandidates) {
             throw new CodedHttpException(404, 'candidate_not_found');
           }
@@ -301,8 +299,9 @@ export class HelpdeskService {
   // The signed link of the checked file of the slot of the candidate in 1 drive (design §12.1,
   // planner decisions P7, P9). StaffGuard checks the permission of the route for the drive of the
   // path. The central reads (the drive is a ready drive of the scope, else 404 drive_not_found; the
-  // account exists, else 404 file_not_found) and the read of the drive database (time limit
-  // HELPDESK_DRIVE_TIMEOUT_MS; no answer: 503 drive_unavailable) come first, with no open
+  // account exists and has a visible application in the drive, the rule of the detail, else 404
+  // file_not_found, the answer of an unknown candidate) and the read of the drive database (time
+  // limit HELPDESK_DRIVE_TIMEOUT_MS; no answer: 503 drive_unavailable) come first, with no open
   // transaction (as the detail: no central connection waits for a drive). No checked file of the
   // slot: 404 file_not_found. Then 1 withAudit: the store (a bad setting or a store error: 503
   // storage_unavailable) signs the link, and the event helpdesk.file_link_issued has the drive,
@@ -320,6 +319,10 @@ export class HelpdeskService {
       }
       const [account] = await findAccountContacts(db, { by: 'id', id: candidateId });
       if (account === undefined) throw new CodedHttpException(404, 'file_not_found');
+      // The visibility rule of the detail: no visible (not deleted) application in the drive
+      // gives the answer of an unknown candidate.
+      const visible = await visibleApplications(db, account.id, [driveCode]);
+      if (visible.length === 0) throw new CodedHttpException(404, 'file_not_found');
       const rows = await this.linkFilesOf(driveCode, account.id, call.requestId);
       const found = rows.find((row) => row.slot === slot);
       if (found === undefined) throw new CodedHttpException(404, 'file_not_found');
@@ -529,6 +532,19 @@ export class HelpdeskService {
       throw new InternalServerErrorException();
     }
   }
+}
+
+// The visible applications of the candidate (planner decision P2): the rows that are not deleted,
+// in the drives of the list, in the order of readCandidateApplications. The detail and the link use
+// this 1 rule.
+async function visibleApplications(
+  db: Kysely<unknown> | Trx,
+  candidateId: string,
+  drives: readonly string[],
+): Promise<CandidateApplicationRow[]> {
+  return (await readCandidateApplications(db, candidateId)).filter((row) =>
+    drives.includes(row.driveCode),
+  );
 }
 
 // The labels of the documents of the published configuration of the drive (planner decision P8).
