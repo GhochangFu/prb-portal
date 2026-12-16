@@ -81,31 +81,41 @@ export async function runDocumentsSweep(
     }
     return queued;
   };
+  const driveFailed = (driveCode: string, error: unknown): void => {
+    deps.logger.error(
+      { event: 'documents_sweep_drive_failed', driveCode, ...errorFields(error) },
+      'documents sweep drive failed',
+    );
+  };
   try {
     for (const ref of await databases.list()) {
       const driveCode = ref.driveCode;
       if (driveCode === null || ref.state !== 'ready') continue;
+      // Each kind reads its page and adds its jobs before the next kind reads (item gate run 3,
+      // G3): a read that fails moves no cursor of a page that was not added. addEach never throws.
+      // A drive that fails does not stop the others; the next run tries again.
+      let db: ReturnType<typeof databases.open>;
       let pdfTodo: string[];
-      let confirmationTodo: string[];
       try {
-        const db = databases.open(ref);
+        db = databases.open(ref);
         pdfTodo = await readPage(cursors, `${driveCode}:pdf`, limit, (afterId) =>
           readPdfTodo(db, limit, afterId),
         );
-        confirmationTodo = deps.confirmations
-          ? await readPage(cursors, `${driveCode}:confirmation`, limit, (afterId) =>
-              readConfirmationTodo(db, limit, afterId),
-            )
-          : [];
       } catch (error) {
-        // A drive that fails does not stop the others; the next run tries again.
-        deps.logger.error(
-          { event: 'documents_sweep_drive_failed', driveCode, ...errorFields(error) },
-          'documents sweep drive failed',
-        );
+        driveFailed(driveCode, error);
         continue;
       }
       pdfQueued += await addEach(driveCode, pdfTodo, add.pdf);
+      if (!deps.confirmations) continue;
+      let confirmationTodo: string[];
+      try {
+        confirmationTodo = await readPage(cursors, `${driveCode}:confirmation`, limit, (afterId) =>
+          readConfirmationTodo(db, limit, afterId),
+        );
+      } catch (error) {
+        driveFailed(driveCode, error);
+        continue;
+      }
       confirmationQueued += await addEach(driveCode, confirmationTodo, add.confirmation);
     }
   } finally {
