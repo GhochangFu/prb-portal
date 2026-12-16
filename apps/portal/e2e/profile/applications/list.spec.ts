@@ -5,11 +5,12 @@
 import { readFile } from 'node:fs/promises';
 import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
-import type { Locator, Page } from '@playwright/test';
+import { mergeTests, type Locator, type Page } from '@playwright/test';
 import { V1280, V390 } from '../../helpers';
 import { ORIGIN } from '../world';
 import { driveFile } from '../drives/drives-world';
-import { CONF, submitted } from '../drives/submit-world';
+import { submitByRequest } from '../drives/submit-world';
+import { T_NOFEE, Z0, Z_CONF, Z_NAME, Z_NUMBER, test as zeroBase } from '../drives/zero-fee-world';
 import {
   NAMES,
   NOW,
@@ -22,6 +23,8 @@ import {
   test,
   withRows,
 } from './applications-world';
+
+const zeroTest = mergeTests(test, zeroBase);
 
 const SI_APPLY = `${ORIGIN}/drives/wbp_si_2024/apply`;
 const CONS_CONF = `${ORIGIN}/drives/wbp_cons_2024/apply?section=submitted`;
@@ -195,30 +198,34 @@ test.describe('the page My applications', () => {
     );
   });
 
-  test('TC-R1-23-37 the page after a real submit and the summary copy', async ({
-    page,
-    drives,
-    apply,
-    upload,
-    apps,
-  }) => {
-    await drives.setClock(T1);
-    const input = await submitted(page, drives, apply, upload);
-    await apps.copy();
-    const id = await apps.accountId(input.mobile);
-    const state = await apps.paymentState(id, 'wbp_cons_2024');
+  // The drive of fee 0 of R1-69 (t_nofee_2024): wbp_cons_2024 has a fee for the category of P1,
+  // so its submit writes pending. The zero-fee submit writes not_required (owner decision of
+  // 2026-12-15; lead note of 2026-12-16: keep only the not_required branch).
+  zeroTest(
+    'TC-R1-23-37 the page after a real submit and the summary copy',
+    async ({ page, drives, zero, apps }) => {
+      await zero.drive();
+      await drives.setClock(T_NOFEE);
+      await page.setViewportSize(V1280);
+      const input = await zero.draft(page);
+      await submitByRequest(page, Z0);
+      await apps.copy();
+      const id = await apps.accountId(input.mobile);
+      expect(await apps.paymentState(id, Z0)).toBe('not_required');
 
-    await page.goto(PAGE);
-    const cons = card(page, NAMES.wbp_cons_2024);
-    await expect(cons).toBeVisible();
-    await expect(page.locator('main article')).toHaveCount(1);
-    await expect(cons.locator('.rb-id')).toHaveText('WC24000001');
-    // The drive has no fee (owner decision of 2026-12-15): the submit of R1-69 writes not_required.
-    expect(state).toBe('not_required');
-    await expect(cons.getByText('Submitted – complete', { exact: true })).toBeVisible();
-    await expect(downloadLink(page)).toHaveAttribute('href', CONF);
-    await expect(payButton(page)).toHaveCount(0);
-  });
+      await page.goto(PAGE);
+      const nofee = card(page, Z_NAME);
+      await expect(nofee).toBeVisible();
+      await expect(page.locator('main article')).toHaveCount(1);
+      await expect(nofee.locator('.rb-id')).toHaveText(Z_NUMBER);
+      await expect(nofee.getByText('Submitted – complete', { exact: true })).toBeVisible();
+      await expect(nofee.getByRole('link', { name: /View the application/ })).toHaveAttribute(
+        'href',
+        Z_CONF,
+      );
+      await expect(payButton(page)).toHaveCount(0);
+    },
+  );
 
   test('TC-R1-23-48 a real draft reaches the page through the summary copy', async ({
     page,
