@@ -116,6 +116,8 @@ export interface DocumentsWorld {
   /** Starts the worker with the options of the world. */
   start(options?: StartOptions): Promise<void>;
   seed(options?: SeedInput): Promise<{ applicationId: string; candidateId: string }>;
+  /** Sets payment_state of an application (a test change as the superuser). */
+  setPaymentState(applicationId: string, state: string): Promise<void>;
   /** Adds 1 job of the sweep queue; the ID of the job. */
   addSweepJob(): Promise<string>;
   /** Adds 1 job of the queue `documents`; the ID of the job. */
@@ -308,6 +310,14 @@ export function useDocumentsWorld(): () => DocumentsWorld {
           { audit, store: root },
           { ...options, candidate: { ...A1, ...options.candidate } },
         ),
+      async setPaymentState(applicationId, state) {
+        await audit.guardOff(DATABASE, (client) =>
+          client.query('update application set payment_state = $2 where id = $1::bigint', [
+            applicationId,
+            state,
+          ]),
+        );
+      },
       async addSweepJob() {
         const job = await sweepQueue.add(
           DOCUMENT_JOBS.sweep,

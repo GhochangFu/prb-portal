@@ -48,6 +48,52 @@ describe('the queues documents and documents-sweep', () => {
     expect(await w.documentsQueue.getJobCounts()).toEqual(counts);
   });
 
+  it('TC-R1-17-30 the sweep retries a failed job of an application with no row', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'pending' });
+    await w.start();
+    // A PDF job of the application that failed its last attempt.
+    w.renderer.failNext(1, new Error('render'));
+    const data = { driveCode: DRIVE, applicationId };
+    const { jobId } = documentJobOptions(DOCUMENT_JOBS.applicationPdf, data);
+    await w.addJob(DOCUMENT_JOBS.applicationPdf, data, { jobId, attempts: 1 });
+    expect(await w.waitForJob(w.documentsQueue, jobId)).toMatchObject({ state: 'failed' });
+    expect(await w.documents(applicationId)).toHaveLength(0);
+    // The sweep retries the job with the same ID: it makes the PDF.
+    expect(await sweep(w)).toEqual({ pdfQueued: 1, confirmationQueued: 0 });
+    expect(await w.waitForJob(w.documentsQueue, jobId)).toMatchObject({
+      state: 'completed',
+      returnvalue: { status: 'made' },
+    });
+    expect(await w.documents(applicationId)).toHaveLength(1);
+    expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 0 });
+  });
+
+  it('TC-R1-17-30 the sweep replaces a completed job of an application that is complete later', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'pending' });
+    await w.start();
+    expect(await sweep(w)).toEqual({ pdfQueued: 1, confirmationQueued: 0 });
+    // The confirmation job ran before the payment was complete.
+    const data = { driveCode: DRIVE, applicationId };
+    const options = documentJobOptions(DOCUMENT_JOBS.confirmation, data);
+    await w.documentsQueue.add(DOCUMENT_JOBS.confirmation, data, options);
+    expect(await w.waitForJob(w.documentsQueue, options.jobId)).toMatchObject({
+      state: 'completed',
+      returnvalue: { status: 'not_complete' },
+    });
+    await w.untilIdle();
+    expect(await w.messages(applicationId)).toHaveLength(0);
+    await w.setPaymentState(applicationId, 'paid');
+    // The sweep removes the completed job and adds it again: the messages go out.
+    expect(await sweep(w)).toEqual({ pdfQueued: 0, confirmationQueued: 1 });
+    expect(await w.waitForJob(w.documentsQueue, options.jobId)).toMatchObject({
+      state: 'completed',
+      returnvalue: { status: 'queued' },
+    });
+    expect((await w.messages(applicationId)).map((row) => row.state)).toEqual(['queued', 'queued']);
+  });
+
   it('TC-R1-17-39 the candidate gets 1 SMS and 1 e-mail with the registered texts', async () => {
     const w = world();
     const { applicationId } = await w.seed({ paymentState: 'not_required' });
