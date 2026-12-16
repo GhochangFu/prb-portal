@@ -41,6 +41,7 @@ import {
   declarationOf,
   driveYearOf,
   effectiveValues,
+  isApplicationComplete,
   parsePlace,
   parseSubmitBody,
   paymentStateOf,
@@ -292,16 +293,15 @@ export class ApplicationSubmitService {
     });
     if (!marked) throw new Error('the draft is not locked');
     // R1-68: the first complete application of the linked accounts stays valid (design §7).
-    const hold =
-      paymentState === 'not_required'
-        ? await holdCheckOfAccount(trx, {
-            central: this.runtime.db,
-            accountId,
-            trigger: 'submit',
-            now,
-            requestId: requestIdOf(req),
-          })
-        : NO_HOLD_CHANGE;
+    const hold = isApplicationComplete('submitted', paymentState)
+      ? await holdCheckOfAccount(trx, {
+          central: this.runtime.db,
+          accountId,
+          trigger: 'submit',
+          now,
+          requestId: requestIdOf(req),
+        })
+      : NO_HOLD_CHANGE;
     return {
       hold,
       applicationId,
