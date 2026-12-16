@@ -16,6 +16,7 @@ import {
   type SmsAdapter,
   type TemplateRegistry,
 } from '@prb/notify';
+import type { PdfRenderer } from '@prb/documents';
 import { createFileStore, type FileStore } from '@prb/files';
 import { printJobOptions } from '@prb/files/jobs';
 import type { SummaryHooks } from '@prb/summary';
@@ -24,6 +25,7 @@ import { Queue, Worker, type JobSchedulerTemplateOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { DestinationStream, Logger } from 'pino';
 import type { WorkerConfig } from './config.js';
+import { startDocuments } from './documents.js';
 import { createWorkerLogger } from './logger.js';
 import { createAuditProcessor } from './processors/audit.processor.js';
 import { createDuplicateProcessor } from './processors/duplicate.processor.js';
@@ -32,6 +34,7 @@ import { createSummaryProcessor } from './processors/summary.processor.js';
 import { processSystemJob } from './processors/system.processor.js';
 import {
   AUDIT_JOBS,
+  DOCUMENT_JOBS,
   DUPLICATE_CHECK_INTERVAL_MS,
   DUPLICATE_JOBS,
   FILE_JOBS,
@@ -66,6 +69,9 @@ export interface WorkerOptions {
   templates?: TemplateRegistry;
   // Test option: the file store of the print worker. Default: the store of the file settings.
   fileStore?: FileStore;
+  // Test option: the PDF renderer of the document jobs. Default: the Chromium renderer of the
+  // settings (R1-17).
+  pdfRenderer?: PdfRenderer;
   // The telemetry handle of the worker (R1-40): the job spans and the job metric. Default: none.
   telemetry?: Telemetry;
 }
@@ -149,13 +155,13 @@ async function scheduleSummary(
 }
 
 // 1 error line for each failed attempt of a job of the worker (`event`: audit_job_failed,
-// summary_job_failed, duplicate_job_failed or file_print_job_failed), so that a job that fails (for example because the store does not answer)
-// is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
+// summary_job_failed, duplicate_job_failed, file_print_job_failed or documents_job_failed), so
+// that a job that fails (for example because the store does not answer) is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
 // its message: it can hold a URL.
 function logFailures(
   worker: Worker,
   logger: Logger,
-  kind: 'audit' | 'summary' | 'duplicate' | 'file_print',
+  kind: 'audit' | 'summary' | 'duplicate' | 'file_print' | 'documents',
 ): void {
   worker.on('failed', (job, error) => {
     logger.error(
@@ -236,6 +242,8 @@ async function startNotification(
 interface FilePrint {
   workers: Worker[];
   queues: Queue[];
+  // The file store of the print worker; the document jobs use it too.
+  store: FileStore;
   // Closes the store of the settings (a store of the options stays open).
   closeStore(): void;
   // Registers the scheduler of the sweep.
@@ -299,6 +307,7 @@ function startFilePrint(
   return {
     workers: [print, sweep],
     queues: [printQueue, sweepQueue],
+    store,
     closeStore: () => {
       if (options.fileStore === undefined) store.close();
     },
@@ -336,6 +345,7 @@ export async function startWorker(
       ...Object.values(SUMMARY_JOBS),
       ...Object.values(DUPLICATE_JOBS),
       ...Object.values(FILE_JOBS),
+      ...Object.values(DOCUMENT_JOBS),
       NOTIFICATION_JOB,
     ],
   });
@@ -397,6 +407,18 @@ export async function startWorker(
   );
   logFailures(duplicate, logger, 'duplicate');
   const filePrint = startFilePrint(config, options, { connection, logger, common });
+  // The document jobs (R1-17) with the store of the print worker.
+  const documents = startDocuments(config, options, {
+    connection,
+    logger,
+    common,
+    store: filePrint?.store,
+    templates,
+    sweepTemplate: SUMMARY_TEMPLATE_OPTIONS,
+    logFailures: (worker) => {
+      logFailures(worker, logger, 'documents');
+    },
+  });
   const workers = [
     system,
     audit,
@@ -405,6 +427,7 @@ export async function startWorker(
     ...summary,
     duplicate,
     ...(filePrint?.workers ?? []),
+    ...(documents?.workers ?? []),
   ];
   const queue = new Queue(QUEUES.audit, { connection, ...common });
   const linkQueue = new Queue(QUEUES.auditLink, { connection, ...common });
@@ -421,6 +444,7 @@ export async function startWorker(
     statisticsQueue,
     duplicateQueue,
     ...(filePrint?.queues ?? []),
+    ...(documents?.queues ?? []),
   ];
   // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
   // the link does not run twice.
@@ -435,12 +459,17 @@ export async function startWorker(
       { name: DUPLICATE_JOBS.check, opts: SUMMARY_TEMPLATE_OPTIONS },
     );
     await filePrint?.schedule();
+    await documents?.schedule();
   }
   const close = async (): Promise<void> => {
     await Promise.all(workers.map((worker) => worker.close()));
     await Promise.all(queues.map((q) => q.close()));
-    await connection.quit();
-    filePrint?.closeStore();
+    try {
+      await documents?.close();
+    } finally {
+      await connection.quit();
+      filePrint?.closeStore();
+    }
   };
   let notification: { close(): Promise<void> };
   try {

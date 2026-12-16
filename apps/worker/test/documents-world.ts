@@ -344,7 +344,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
             attemptsMade: job.attemptsMade,
             returnvalue: job.returnvalue,
             failedReason: job.failedReason,
-            stacktrace: job.stacktrace,
+            stacktrace: job.stacktrace ?? [],
           };
           return true;
         });
