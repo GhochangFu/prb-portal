@@ -485,14 +485,13 @@ describe('GET /helpdesk/candidates/<id>/files/<drive>/<slot>', () => {
     expect(page).toContain(`Request ID: ${REQUEST_ID}`);
     expect(page).not.toContain('X-Amz-');
     const lines = logLines(stdout);
-    expect(lines).toEqual([
-      {
-        time: expect.any(String),
-        event: 'helpdesk_file_failed',
-        requestId: REQUEST_ID,
-        errorName: 'TypeError',
-      },
-    ]);
+    expect(lines).toHaveLength(1);
+    expect(Object.keys(lines[0] ?? {}).sort()).toEqual(['errorName', 'event', 'requestId', 'time']);
+    expect(lines[0]).toMatchObject({
+      event: 'helpdesk_file_failed',
+      requestId: REQUEST_ID,
+      errorName: 'TypeError',
+    });
     expect(logText(stdout)).not.toContain('store.test');
     expect(logText(stdout)).not.toContain('X-Amz-');
   });

@@ -8,10 +8,15 @@
 // never goes into a page or a log line: each error answer is a plain page with a text of the
 // console and the request ID (design §16). A path part of a bad form makes no call (400). HEAD,
 // POST, PUT and DELETE give 405 here too: Next.js would answer HEAD with GET, and a HEAD must not
-// make a link or an event (lead ruling 4).
+// make a link or an event (lead ruling 4). Location is only the href of a URL of the origin of
+// FILES_S3_PUBLIC_ENDPOINT (admin-api.server.ts), and an error of the answer gives the 503 page.
 import type { NextRequest } from 'next/server';
-import { getHelpdeskFileLink } from '../../../../../../../lib/admin-api.server';
+import {
+  getHelpdeskFileLink,
+  type HelpdeskLinkLoaded,
+} from '../../../../../../../lib/admin-api.server';
 import { consoleTrustProxyHops } from '../../../../../../../lib/console-env';
+import { log } from '../../../../../../../lib/log';
 import { HELPDESK_TEXT } from '../../../../../../../lib/messages';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from '../../../../../../../lib/request-info';
 import { endedPath } from '../../../../../../../lib/session-ended';
@@ -47,6 +52,7 @@ export async function GET(
   const token = request.cookies.get(STAFF_COOKIE)?.value;
   if (token === undefined || !TOKEN_PATTERN.test(token)) return seeOther(endedPath(here));
   const client = clientIpOf(request.headers.get('x-forwarded-for'), consoleTrustProxyHops());
+  // proxy.ts answers 400 to a bad X-Forwarded-For before this handler; this is a second check.
   if (!client.ok) return plain(400, HELPDESK_TEXT.fileAddressInvalid, requestId);
   const forward = {
     ip: client.ip,
@@ -54,7 +60,23 @@ export async function GET(
     requestId,
   };
 
-  const loaded = await getHelpdeskFileLink(token, forward, await params);
+  // Each error of the call or of the answer (a redirect whose Location the runtime refuses has the
+  // link in its message) gives the fixed 503 page and a log line with the error name only, so no
+  // error carries the link into a log of Next.js.
+  try {
+    return answerOf(await getHelpdeskFileLink(token, forward, await params), here, requestId);
+  } catch (error) {
+    log({
+      event: 'helpdesk_file_failed',
+      requestId,
+      errorName: error instanceof Error ? error.name : 'unknown',
+    });
+    return plain(503, HELPDESK_TEXT.fileUnavailable, requestId);
+  }
+}
+
+// The answer of the route for an answer of the link route of the admin group.
+function answerOf(loaded: HelpdeskLinkLoaded, here: string, requestId: string): Response {
   switch (loaded.status) {
     case 'ok':
       return seeOther(loaded.url);

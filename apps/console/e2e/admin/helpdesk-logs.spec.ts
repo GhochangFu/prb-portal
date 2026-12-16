@@ -163,6 +163,7 @@ test('TC-R1-25-58 no log line of M or of the console has a candidate value, a to
     // characters; its key material is checked).
     setting('PRB_E2E_FILES_BUCKET'),
     setting('PRB_E2E_FILES_ENDPOINT'),
+    setting('PRB_E2E_FILES_PUBLIC_ENDPOINT'),
     setting('PRB_E2E_FILES_ACCESS_KEY_ID'),
     setting('PRB_E2E_FILES_SECRET_ACCESS_KEY'),
     setting('PRB_E2E_AADHAAR_KEYS'),
@@ -170,7 +171,10 @@ test('TC-R1-25-58 no log line of M or of the console has a candidate value, a to
       .split(',')
       .map((entry) => entry.slice(entry.indexOf(':') + 1)),
   ]);
-  const storeHost = new URL(setting('PRB_E2E_FILES_ENDPOINT')).host;
+  const storeHosts = [
+    new URL(setting('PRB_E2E_FILES_ENDPOINT')).host,
+    new URL(setting('PRB_E2E_FILES_PUBLIC_ENDPOINT')).host,
+  ];
 
   for (const name of callers) {
     const context = await session(world, playwright, name);
@@ -195,15 +199,22 @@ test('TC-R1-25-58 no log line of M or of the console has a candidate value, a to
     ...mLines.map((line): [string, string] => ['M', JSON.stringify(line)]),
     ...consoleLines.map((line): [string, string] => ['console', line]),
   ];
-  const query = new RegExp(`${storeHost.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^"\\s]*\\?`);
+  const queries = storeHosts.map(
+    (host) => new RegExp(`${host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^"\\s]*\\?`),
+  );
+  // The message of a failure names the index of the value, never the value (it can be a secret).
+  const values = [...forbidden];
   for (const [source, text] of texts) {
     const lower = text.toLowerCase();
-    for (const value of forbidden) {
-      expect(lower.includes(value.toLowerCase()), `${source} log has ${value.slice(0, 12)}…`).toBe(
-        false,
-      );
+    for (const [index, value] of values.entries()) {
+      expect(
+        lower.includes(value.toLowerCase()),
+        `${source} log has forbidden value #${String(index)}`,
+      ).toBe(false);
     }
-    expect(query.test(text), `${source} log has the store host with a query`).toBe(false);
+    for (const query of queries) {
+      expect(query.test(text), `${source} log has the store host with a query`).toBe(false);
+    }
     expect(text.includes('X-Amz-'), `${source} log has a signed link`).toBe(false);
   }
 

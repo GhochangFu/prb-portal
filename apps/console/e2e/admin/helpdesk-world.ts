@@ -537,7 +537,7 @@ export function helpdeskWorld(world: World): HelpdeskE2e {
           NODE_ENV: 'test',
           FILES_S3_BUCKET: setting('PRB_E2E_FILES_BUCKET'),
           FILES_S3_ENDPOINT: setting('PRB_E2E_FILES_ENDPOINT'),
-          FILES_S3_PUBLIC_ENDPOINT: setting('PRB_E2E_FILES_ENDPOINT'),
+          FILES_S3_PUBLIC_ENDPOINT: setting('PRB_E2E_FILES_PUBLIC_ENDPOINT'),
           FILES_S3_REGION: setting('PRB_E2E_FILES_REGION'),
           FILES_S3_ACCESS_KEY_ID: setting('PRB_E2E_FILES_ACCESS_KEY_ID'),
           FILES_S3_SECRET_ACCESS_KEY: setting('PRB_E2E_FILES_SECRET_ACCESS_KEY'),

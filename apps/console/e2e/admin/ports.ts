@@ -12,6 +12,12 @@ export const API_PORT = 3107;
 export const TAP_PORT = 3108;
 // The control server of the services (control.ts).
 export const CONTROL_PORT = 3109;
+// The file store S of the helpdesk (R1-25): a fixed port, as the console server reads the origin
+// of the store (FILES_S3_PUBLIC_ENDPOINT) at its start, before services.ts starts the store. Not
+// 3110 or 3111 (apps/portal).
+export const FILES_PORT = 3112;
+// FILES_S3_PUBLIC_ENDPOINT of M and of the console server: the origin of the signed links.
+export const FILES_ORIGIN = `http://127.0.0.1:${String(FILES_PORT)}`;
 // The origin of the browser: CONSOLE_ORIGIN of M (NODE_ENV=test allows http:).
 export const E2E_ORIGIN = `http://127.0.0.1:${String(ORIGIN_PORT)}`;
 // T0 of the test-case file: 15:30 IST.

@@ -3,7 +3,7 @@
 // and the client address of the browser (D8), with no cache and a time limit. The console decides
 // no permission: the admin group checks each call.
 import 'server-only';
-import { consoleEnv } from './console-env';
+import { consoleEnv, consoleFilesOrigin } from './console-env';
 import {
   ENTRY_ID,
   type DuplicateAction,
@@ -584,20 +584,29 @@ const HELPDESK_LINK_PATTERN =
   '/admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link';
 const LINK_NOT_FOUND = new Set(['drive_not_found', 'slot_not_found', 'file_not_found']);
 
-// The url of a link answer: an http or https URL text, else null.
-function linkUrlOf(body: unknown): string | null {
+// A link text of the admin group: printable ASCII with no space (a signed link of S3 is in this
+// form). Control characters (CR, LF, tab, NUL) never reach the URL parser, which drops some.
+const LINK_TEXT = /^[\x21-\x7e]+$/;
+
+// The url of a link answer: the href of an absolute URL of the origin of the store (storeOrigin),
+// with no user part, else null. Only the href goes to Location, never the text of the answer.
+function linkUrlOf(body: unknown, storeOrigin: string): string | null {
   if (typeof body !== 'object' || body === null) return null;
   const { url } = body as { url?: unknown };
-  if (typeof url !== 'string' || !URL.canParse(url)) return null;
-  const { protocol } = new URL(url);
-  return protocol === 'https:' || protocol === 'http:' ? url : null;
+  if (typeof url !== 'string' || !LINK_TEXT.test(url) || !URL.canParse(url)) return null;
+  const parsed = new URL(url);
+  if (parsed.origin !== storeOrigin || parsed.username !== '' || parsed.password !== '') {
+    return null;
+  }
+  return parsed.href;
 }
 
 /**
  * GET /admin/v1/helpdesk/candidates/:id/files/:driveCode/:slot/link. A candidate ID, a drive code
  * (DRIVE_CODE) or a slot (SLOT_PATH: the slot rule of parseSlot) that fails its check makes no
- * call: bad_request. ok only for an https or http url text. The log line has only the route
- * pattern, never the url.
+ * call: bad_request. A bad FILES_S3_PUBLIC_ENDPOINT makes no call: unavailable, with a log line
+ * that names only the setting. ok only for a link of the origin of the store (its href). The log
+ * line has only the route pattern, never the url.
  */
 export async function getHelpdeskFileLink(
   token: string,
@@ -607,6 +616,16 @@ export async function getHelpdeskFileLink(
   const { candidateId, driveCode, slot } = target;
   if (!CANDIDATE_ID.test(candidateId) || !DRIVE_CODE.test(driveCode) || !SLOT_PATH.test(slot)) {
     return { status: 'bad_request' };
+  }
+  let storeOrigin: string;
+  try {
+    storeOrigin = consoleFilesOrigin();
+  } catch (error) {
+    logUnavailable(forward, HELPDESK_LINK_PATTERN, {
+      errorName: error instanceof Error ? error.name : 'unknown',
+      setting: 'FILES_S3_PUBLIC_ENDPOINT',
+    });
+    return { status: 'unavailable' };
   }
   const path = `/admin/v1/helpdesk/candidates/${candidateId.toLowerCase()}/files/${driveCode}/${slot}/link`;
   let res: Response;
@@ -624,7 +643,7 @@ export async function getHelpdeskFileLink(
   }
   const body: unknown = await res.json().catch(() => null);
   if (res.status === 200) {
-    const url = linkUrlOf(body);
+    const url = linkUrlOf(body, storeOrigin);
     if (url !== null) return { status: 'ok', url };
     logUnavailable(forward, HELPDESK_LINK_PATTERN, { status: 200 });
     return { status: 'unavailable' };

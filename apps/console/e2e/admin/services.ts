@@ -56,6 +56,8 @@ import {
   CONFIG_DRIVES,
   CONTROL_PORT,
   E2E_ORIGIN,
+  FILES_ORIGIN,
+  FILES_PORT,
   TAP_PORT,
 } from './ports.ts';
 import { STATE_FILE, consoleLogFile, type ServicesState } from './state.ts';
@@ -228,7 +230,8 @@ async function start(
   const [auditStart, redisStart, filesStart] = await Promise.allSettled([
     startAuditWorld(),
     startOwnRedis(),
-    startObjectStore(),
+    // A fixed port: the console server reads FILES_S3_PUBLIC_ENDPOINT (FILES_ORIGIN) at its start.
+    startObjectStore({ hostPort: FILES_PORT }),
   ]);
   if (filesStart.status === 'fulfilled') stops.unshift(() => filesStart.value.stop());
   if (redisStart.status === 'fulfilled') stops.unshift(() => redisStart.value.stop());
@@ -243,7 +246,7 @@ async function start(
   Object.assign(process.env, {
     FILES_S3_BUCKET: files.filesBucket,
     FILES_S3_ENDPOINT: files.endpoint,
-    FILES_S3_PUBLIC_ENDPOINT: files.endpoint,
+    FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,
     FILES_S3_REGION: files.region,
     FILES_S3_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
     FILES_S3_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
@@ -538,6 +541,7 @@ async function start(
     // the checked files into S, and TC-R1-25-58 looks for their values in the logs.
     PRB_E2E_FILES_BUCKET: files.filesBucket,
     PRB_E2E_FILES_ENDPOINT: files.endpoint,
+    PRB_E2E_FILES_PUBLIC_ENDPOINT: FILES_ORIGIN,
     PRB_E2E_FILES_REGION: files.region,
     PRB_E2E_FILES_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
     PRB_E2E_FILES_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,

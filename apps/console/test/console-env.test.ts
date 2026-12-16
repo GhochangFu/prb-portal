@@ -90,6 +90,8 @@ describe('console TRUST_PROXY_HOPS', () => {
 });
 
 describe('console FILES_S3_PUBLIC_ENDPOINT', () => {
+  type NodeEnv = NodeJS.ProcessEnv['NODE_ENV'];
+
   /** The error of loadFilesOrigin for an environment, or undefined. */
   function filesErrorOf(env: NodeJS.ProcessEnv): unknown {
     try {
@@ -108,7 +110,9 @@ describe('console FILES_S3_PUBLIC_ENDPOINT', () => {
     ['production', 'http://localhost:3112'],
     ['production', 'http://[::1]:3112'],
   ])('TC-R1-25-62 (env) NODE_ENV %s: %s is the origin of the store', (nodeEnv, value) => {
-    expect(loadFilesOrigin({ NODE_ENV: nodeEnv, FILES_S3_PUBLIC_ENDPOINT: value })).toBe(value);
+    expect(loadFilesOrigin({ NODE_ENV: nodeEnv as NodeEnv, FILES_S3_PUBLIC_ENDPOINT: value })).toBe(
+      value,
+    );
   });
 
   it.each([
@@ -125,8 +129,8 @@ describe('console FILES_S3_PUBLIC_ENDPOINT', () => {
     (nodeEnv, value) => {
       const env: NodeJS.ProcessEnv =
         value === undefined
-          ? { NODE_ENV: nodeEnv }
-          : { NODE_ENV: nodeEnv, FILES_S3_PUBLIC_ENDPOINT: value };
+          ? { NODE_ENV: nodeEnv as NodeEnv }
+          : { NODE_ENV: nodeEnv as NodeEnv, FILES_S3_PUBLIC_ENDPOINT: value };
       const error = filesErrorOf(env);
       expect(error).toBeInstanceOf(ConfigError);
       expect((error as ConfigError).variables).toEqual(['FILES_S3_PUBLIC_ENDPOINT']);
