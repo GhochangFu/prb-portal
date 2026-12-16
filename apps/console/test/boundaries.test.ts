@@ -112,3 +112,35 @@ describe('the server modules of the console', () => {
     expect(loaded.filter((name) => /\.server\.tsx?$/.test(name))).toEqual([]);
   });
 });
+
+describe('the boundary of the duplicate pages', () => {
+  it('TC-R1-26-05 the duplicate pages call only the admin group, through the server module', () => {
+    const pkg = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(Object.keys(pkg.dependencies)).not.toContain('@prb/duplicates');
+    expect(Object.keys(pkg.devDependencies)).not.toContain('@prb/duplicates');
+    for (const name of ['pg', 'kysely', 'ioredis', '@prb/db']) {
+      expect(Object.keys(pkg.dependencies), name).not.toContain(name);
+    }
+
+    const files = sourceFiles();
+    for (const file of files) {
+      // The root entry of @prb/duplicates has the SQL store.
+      expect(file.text.includes("from '@prb/duplicates'"), file.name).toBe(false);
+    }
+    expect(
+      files.filter((file) => file.text.includes('/admin/v1/duplicates')).map((file) => file.name),
+    ).toEqual(['lib/admin-api.server.ts']);
+
+    // The client form of the pair page (Task 12) loads the functions of the pages, and no .server
+    // module.
+    const form = join(appRoot, 'components/duplicates/PairActionForm.tsx');
+    if (existsSync(form)) {
+      const loaded = Array.from(browserFiles([form]), (path) => relative(appRoot, path));
+      expect(loaded).toContain('lib/duplicate-view.ts');
+      expect(loaded.filter((name) => /\.server\.tsx?$/.test(name))).toEqual([]);
+    }
+  });
+});
