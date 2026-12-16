@@ -16,6 +16,10 @@ import { CONSOLE9, S } from '../src/fixtures/sample.js';
 
 const DISPLAY = { theme: 'light', textSize: 100 } as const;
 
+// The labels of the side navigation: the 9 functions of CONSOLE9 (design §11.2) and, after the
+// duplicate check, the held applications of R1-68 (design §7, owner answer OQ10).
+const LABELS = [...CONSOLE9.slice(0, 6), 'Held applications', ...CONSOLE9.slice(6)];
+
 const STATS = [
   { label: 'Registrations', count: 184233, today: 2140 },
   { label: 'Applications started', count: 121904, today: 1812 },
@@ -73,8 +77,8 @@ function signedOut(): ReactElement {
 }
 
 describe('CONSOLE_FUNCTIONS', () => {
-  it('TC-R1-38-68 has the 9 functions of CONSOLE9 in order, with their paths', () => {
-    expect(CONSOLE_FUNCTIONS.map((f) => f.label)).toEqual([...CONSOLE9]);
+  it('TC-R1-38-68 has the 9 functions of CONSOLE9 and Held applications in order, with their paths', () => {
+    expect(CONSOLE_FUNCTIONS.map((f) => f.label)).toEqual(LABELS);
     expect(CONSOLE_FUNCTIONS.map((f) => f.key)).toEqual([
       'dashboard',
       'drives',
@@ -82,6 +86,7 @@ describe('CONSOLE_FUNCTIONS', () => {
       'helpdesk',
       'payments',
       'duplicates',
+      'holds',
       'templates',
       'staff',
       'audit',
@@ -93,6 +98,7 @@ describe('CONSOLE_FUNCTIONS', () => {
       '/helpdesk',
       '/payments',
       '/duplicates',
+      '/holds',
       '/templates',
       '/staff',
       '/audit-log',
@@ -152,7 +158,7 @@ describe('ConsoleShell', () => {
     expect(menu.textContent).toBe('Menu');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
 
-    // The side navigation: 9 links in the order of CONSOLE9, only Dashboard is current.
+    // The side navigation: 10 links in the order of LABELS, only Dashboard is current.
     const nav = one(host, 'nav');
     expect(nav.className).toBe('rb-console-side');
     expect(nav.getAttribute('aria-label')).toBe('Console');
@@ -162,7 +168,7 @@ describe('ConsoleShell', () => {
     expect(menu.getAttribute('aria-controls')).toBe(nav.id);
     expect(nav.parentElement?.className).toBe('rb-console-layout');
     const links = [...nav.querySelectorAll('ul > li > a')];
-    expect(texts(links)).toEqual([...CONSOLE9]);
+    expect(texts(links)).toEqual(LABELS);
     expect(links.map((a) => a.getAttribute('href'))).toEqual(CONSOLE_FUNCTIONS.map((f) => f.href));
     expect(texts(host.querySelectorAll('[aria-current]'))).toEqual(['Dashboard']);
     expect(one(host, '[aria-current]').getAttribute('aria-current')).toBe('page');
@@ -246,7 +252,7 @@ describe('ConsoleShell', () => {
     expect(host.querySelectorAll('select')).toHaveLength(0);
     expect(host.querySelectorAll('.rb-console-drive')).toHaveLength(0);
     expect(host.querySelectorAll('button.rb-menu-btn')).toHaveLength(0);
-    for (const label of CONSOLE9) {
+    for (const label of LABELS) {
       expect(count(host.textContent, label), label).toBe(0);
     }
     for (const fn of CONSOLE_FUNCTIONS) {
@@ -276,7 +282,7 @@ describe('ConsoleShell', () => {
     const full = dom(
       entry?.render({ lang: 'en', params: { theme: 'dark', size: '120' } }) ?? <p />,
     );
-    expect(texts(full.querySelectorAll('nav[aria-label="Console"] a'))).toEqual([...CONSOLE9]);
+    expect(texts(full.querySelectorAll('nav[aria-label="Console"] a'))).toEqual(LABELS);
     expect(one(full, 'select option[selected]').textContent).toBe('WBP Constable 2026 (sample)');
     expect(one(full, 'button[aria-pressed="true"][value="dark"]')).toBeTruthy();
     expect(one(full, 'button[aria-pressed="true"][value="120"]')).toBeTruthy();

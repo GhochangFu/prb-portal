@@ -10,6 +10,7 @@ export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
   'dashboard',
   'drives',
   'duplicates',
+  'holds',
   'audit',
 ];
 
@@ -33,6 +34,8 @@ const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }
   payments: 'payment.reconcile',
   // R1-26: the read of the queue; allows() gives it to a PRB user through a grant of duplicate.check.
   duplicates: 'duplicate.read',
+  // R1-68: the queue of the held applications of a drive and the decision (PRB admin, super admin).
+  holds: 'hold.decide',
   templates: { role: 'super_admin' },
   staff: 'staff.manage',
   audit: 'audit.read',

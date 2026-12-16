@@ -66,3 +66,23 @@ export function duplicateTokenOk(
 ): boolean {
   return tokenOk(duplicateTokenOf(sessionToken, entryId, action), given);
 }
+
+// The form token of the decision form of a held application (R1-68): bound to the session, the
+// drive and the hold. The path ID is read in lower case.
+
+/** base64url(HMAC-SHA256(key = session token, 'hold-act:<drive>:<hold id in lower case>')). */
+export function holdTokenOf(sessionToken: string, drive: string, holdId: string): string {
+  return createHmac('sha256', sessionToken)
+    .update(`hold-act:${drive}:${holdId.toLowerCase()}`)
+    .digest('base64url');
+}
+
+/** true only for a text that is the token of the session, the drive and the hold. */
+export function holdTokenOk(
+  sessionToken: string,
+  drive: string,
+  holdId: string,
+  given: unknown,
+): boolean {
+  return tokenOk(holdTokenOf(sessionToken, drive, holdId), given);
+}

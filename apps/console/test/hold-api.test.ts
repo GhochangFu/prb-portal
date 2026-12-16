@@ -74,7 +74,7 @@ describe('calls of the console server for the held applications', () => {
     const [actUrl, actInit] = fetchMock.mock.calls[3] as unknown as Call;
     expect(String(actUrl)).toBe(`${HOLDS}/${HOLD}/decision`);
     expect(actInit.method).toBe('POST');
-    expect(JSON.parse(String(actInit.body))).toStrictEqual({ decision: 'cancel', reason: RD });
+    expect(actInit.body).toBe(JSON.stringify({ decision: 'cancel', reason: RD }));
     const actHeaders = new Headers(actInit.headers);
     expect([...actHeaders.keys()].sort()).toEqual([
       'content-type',

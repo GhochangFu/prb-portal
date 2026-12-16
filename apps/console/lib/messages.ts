@@ -571,3 +571,89 @@ export const DUPLICATE_TEXT = {
     'not-linked': 'This pair is not linked now. The page shows the current state.',
   },
 } as const;
+
+/**
+ * The texts of the held-application pages (R1-68, the part "Console (proposed value)" of the
+ * test-case file). The texts of a failed load and a failed action have the words of the same keys
+ * of DUPLICATE_TEXT.
+ */
+export const HOLD_TEXT = {
+  listTitle: 'Held applications – WBPRB Admin Console',
+  holdTitle: 'Held application – WBPRB Admin Console',
+  notFoundTitle: 'Held application not found – WBPRB Admin Console',
+  errorPrefix: 'Error: ',
+  heading: 'Held applications',
+  holdHeading: 'Held application',
+  // The drive form.
+  driveHeading: 'Drive',
+  drive: 'Drive',
+  selectDrive: 'Select a drive',
+  show: 'Show',
+  badQuery: 'The drive is not valid. Select a drive and try again.',
+  noDrive: 'This drive is not ready or does not exist. Select another drive.',
+  // The list.
+  resultsHeading: 'Results',
+  listCaption: 'Held applications',
+  heldAt: 'Held at',
+  heldApplication: 'Held application',
+  validApplication: 'Valid application',
+  hold: 'Hold',
+  viewLink: (applicationNo: string) => `View the hold of ${applicationNo}`,
+  empty: 'No held applications in this drive.',
+  count: (number: string, one: boolean) =>
+    one
+      ? `${number} held application in this drive.`
+      : `${number} held applications in this drive.`,
+  nextPage: 'Next page',
+  firstPage: 'First page',
+  paging: 'Pages',
+  backToList: 'Back to the list',
+  // The hold page.
+  holdDetails: 'The hold',
+  trigger: 'Reason of the hold',
+  triggerWords: {
+    submit: 'Submitted after a linked account',
+    link: 'Linked after the submit',
+  },
+  applicationNo: 'Application number',
+  name: 'Name',
+  registrationNo: 'Registration number',
+  submittedAt: 'Submitted at',
+  decisionHeading: 'Decision',
+  decision: 'Decision',
+  decidedBy: 'Decided by',
+  decidedAt: 'Decided at',
+  reason: 'Reason',
+  notGiven: 'Not given',
+  // The words of a decision.
+  decisionWords: {
+    release: 'Released',
+    cancel: 'Cancelled',
+    lifted: 'Lifted after an unlink',
+  },
+  // The decision form.
+  formHeading: 'Decide this hold',
+  legend: 'Decision',
+  release: 'Release: the application becomes valid',
+  cancel: 'Cancel the application',
+  reasonField: 'Reason for the decision',
+  save: 'Save the decision',
+  // The notices after a decision.
+  notices: {
+    released: 'The application is released. It is valid now.',
+    cancelled: 'The application is cancelled.',
+    'already-decided': 'This hold was already decided. The page shows the current decision.',
+  },
+  // The errors.
+  problem: 'There is a problem',
+  selectDecision: 'Select a decision',
+  enterReason: 'Enter the reason',
+  reasonTooLong: 'The reason must be 1000 characters or fewer',
+  listError: 'The held applications cannot be shown now. Try again later.',
+  actionFailedTitle: 'The action cannot be done now',
+  actionFailed: 'The action cannot be done now. Try again later.',
+  noAccess: 'You do not have access to this page',
+  notFound: 'Held application not found',
+  unknown: 'Unknown',
+  requestId: (id: string) => `Request ID: ${id}`,
+} as const;

@@ -126,7 +126,7 @@ describe('the form token of the hold decision', () => {
     // A changed, empty or non-text value.
     const changed = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
     for (const given of [changed, '', token.toUpperCase(), 42, null, undefined, {}]) {
-      expect(holdTokenOk(SESSION, 'kpsi26', hold, given), String(given)).toBe(false);
+      expect(holdTokenOk(SESSION, 'kpsi26', hold, given), JSON.stringify(given)).toBe(false);
     }
     // Not the token of a duplicate action of the same ID.
     expect(token).not.toBe(duplicateTokenOf(SESSION, hold, 'confirm'));
