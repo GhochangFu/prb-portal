@@ -7,12 +7,20 @@ export interface EmptyStateProps {
   title: string;
   body: string;
   action?: { label: string; href: string };
+  /** The level of the title: 2 when the empty state is right under the h1 of the page (R1-23). */
+  headingLevel?: 2 | 3;
 }
 
-export function EmptyState({ title, body, action }: EmptyStateProps): ReactElement {
+export function EmptyState({
+  title,
+  body,
+  action,
+  headingLevel = 3,
+}: EmptyStateProps): ReactElement {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <div className="rb-empty">
-      <h3>{title}</h3>
+      <Heading>{title}</Heading>
       <p>{body}</p>
       {action === undefined ? null : (
         <Button variant="secondary" href={action.href}>

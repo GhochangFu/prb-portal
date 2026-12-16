@@ -33,6 +33,7 @@ export function ApplicationsScreen({
       />
       {applications.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           title={t(lang, 'applications.empty.title')}
           body={t(lang, 'applications.empty.body')}
           action={{
