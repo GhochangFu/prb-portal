@@ -23,6 +23,7 @@ import {
   type Seeded,
 } from '../duplicate-world.js';
 import { PROFILE } from '../profile-world.js';
+import { at26 } from '../queue-world.js';
 import { U1, UL1, at50 } from '../unlink-world.js';
 import {
   IPA,
@@ -533,6 +534,140 @@ describe('the full API flows of the duplicate check', () => {
         ['duplicate.unlink', null, actors.pa1],
         ['duplicate.check', (value) => (value as { entries?: unknown } | null)?.entries === 0],
       ]);
+    },
+    FLOW_TIMEOUT_MS,
+  );
+
+  it(
+    'TC-R1-26-79 (api) registration, check, queue read, confirm, read of the PRB admin and unlink, with the audit events in order',
+    async () => {
+      const w = world();
+      let clock = 0;
+      at26(w, clock);
+      await w.startW();
+      const o = await w.o();
+      const cApp = await w.c();
+      const ctx: FlowContext = {
+        w,
+        c: fetchSender(await baseOf(cApp.app, () => cApp.app.getHttpServer())),
+        o: fetchSender(await baseOf(o.app, () => o.app.getHttpServer())),
+        pause: (seconds) => {
+          clock += seconds;
+          at26(w, clock);
+          return Promise.resolve();
+        },
+      };
+      const job = startJob(w);
+      const actors = { pu4: '', pa1: '' };
+      let id = '';
+      try {
+        const numbers: string[] = [];
+        for (const person of ANANYA) {
+          const c = from(ctx.c, person.ip);
+          const own: FlowContext = { ...ctx, c, o: from(ctx.o, person.ip) };
+          const { registrationNumber, cookie } = await registrationFlow(own, person);
+          numbers.push(registrationNumber);
+          const saved = await saveFather(c, cookie, person.father);
+          expect([200, 201]).toContain(saved.status);
+        }
+        await workerDone(w);
+
+        const pu4 = await w.staff('PU4');
+        const pa1 = await w.staff('PA1');
+        actors.pu4 = pu4.account.id;
+        actors.pa1 = pa1.account.id;
+        clock += 30;
+        at26(w, clock);
+        const admin = await w.admin();
+        const m = mSender(await baseOf(admin.app, () => admin.server));
+
+        // PU4: the list (DL), the pair (DG) and the confirm (DD).
+        const pu4Cookie = await staffLogin(w, m, pu4);
+        const list = await m('get', DUPLICATES, { cookie: pu4Cookie });
+        expect(list.status).toBe(200);
+        const body = list.body as { items: QueueItemBody[]; total: number };
+        expect(body.total).toBe(1);
+        expect(body.items).toHaveLength(1);
+        id = body.items[0]?.id ?? '';
+        expect(body.items[0]?.accounts.map((a) => a.registrationNo).sort()).toStrictEqual(
+          [...numbers].sort(),
+        );
+        const pair = await m('get', `${DUPLICATES}/${id}`, { cookie: pu4Cookie });
+        expect(pair.status).toBe(200);
+        expect(pair.body).toMatchObject({ status: 'open', unlink: null });
+        const decided = await m('post', `${DUPLICATES}/${id}/decision`, {
+          cookie: pu4Cookie,
+          body: { decision: 'duplicate', reason: R1 },
+        });
+        expect(decided.status).toBe(200);
+
+        // PA1: the linked pairs, the pair with the confirm of PU4, the unlink, the pair again.
+        const pa1Cookie = await staffLogin(w, m, pa1);
+        const linked = await m('get', `${DUPLICATES}?status=duplicate`, { cookie: pa1Cookie });
+        expect(linked.status).toBe(200);
+        expect((linked.body as { items: QueueItemBody[] }).items.map((item) => item.id)).toEqual([
+          id,
+        ]);
+        const read = await m('get', `${DUPLICATES}/${id}`, { cookie: pa1Cookie });
+        expect(read.status).toBe(200);
+        expect(read.body).toMatchObject({
+          status: 'duplicate',
+          decision: { decision: 'duplicate', reason: R1, decidedBy: { name: pu4.account.name } },
+          unlink: null,
+        });
+        const unlinked = await m('post', `${DUPLICATES}/${id}/unlink`, {
+          cookie: pa1Cookie,
+          body: UL1,
+        });
+        expect(unlinked.status).toBe(200);
+        expect(unlinked.body).toMatchObject({ status: 'not_duplicate', stillLinked: false });
+        const after = await m('get', `${DUPLICATES}/${id}`, { cookie: pa1Cookie });
+        expect(after.status).toBe(200);
+        expect(after.body).toMatchObject({
+          status: 'not_duplicate',
+          decision: { decision: 'duplicate', reason: R1 },
+          unlink: {
+            reasonCode: 'different_person',
+            reason: U1,
+            unlinkedBy: { name: pa1.account.name },
+          },
+        });
+
+        for (const [index, person] of ANANYA.entries()) {
+          const login = await ctx.c('post', SESSION, {
+            body: { login: numbers[index], password: P1 },
+            ip: person.ip,
+          });
+          expect(login.status).toBe(200);
+        }
+      } finally {
+        await job.stop();
+      }
+
+      await expectChainOk(w);
+      // The events of the entry, in the order of id.
+      const events = await w.central(
+        async (c) =>
+          (
+            await c.query<{ action: string; actor_id: string | null }>(
+              'select action, actor_id::text as actor_id from public.audit_event where object_id = $1 order by id',
+              [id],
+            )
+          ).rows,
+      );
+      const wanted: [string, string][] = [
+        ['duplicate.read', actors.pu4],
+        ['duplicate.decide', actors.pu4],
+        ['duplicate.read', actors.pa1],
+        ['duplicate.unlink', actors.pa1],
+      ];
+      let next = 0;
+      for (const event of events) {
+        const want = wanted[next];
+        if (want === undefined) break;
+        if (event.action === want[0] && event.actor_id === want[1]) next += 1;
+      }
+      expect(next, 'the sub-sequence of the audit actions of the entry').toBe(wanted.length);
     },
     FLOW_TIMEOUT_MS,
   );
