@@ -308,6 +308,40 @@ describe('runApplicationPdf', () => {
     expect(w.logs.filter((entry) => entry.level !== 'info')).toEqual([]);
   });
 
+  it('TC-R1-17-17 the lock of a run is a transaction lock: no session lock stays', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    // The advisory locks of the drive database, with the state of the transaction of the holder.
+    const locks = () =>
+      w.sql<{ granted: boolean; in_transaction: boolean }>(DATABASE, (client) =>
+        client.query(
+          "select l.granted, a.xact_start is not null as in_transaction from pg_locks l left join pg_stat_activity a on a.pid = l.pid where l.locktype = 'advisory' and l.database = (select oid from pg_database where datname = current_database())",
+        ),
+      );
+    const inner = createFakeRenderer();
+    const seen: { granted: boolean; in_transaction: boolean }[][] = [];
+    const renderer: FakeRenderer = {
+      calls: inner.calls,
+      failNext: (times, error) => {
+        inner.failNext(times, error);
+      },
+      async render(html) {
+        seen.push(await locks());
+        return inner.render(html);
+      },
+      close: () => inner.close(),
+    };
+    const { deps } = setup(w, { renderer });
+    await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'made',
+    });
+    // While the job renders, it holds 1 advisory lock, and its holder is in a transaction (a lock
+    // of the transaction: PgBouncer in transaction mode keeps it on 1 server connection).
+    expect(seen).toEqual([[{ granted: true, in_transaction: true }]]);
+    // After the run, no advisory lock stays.
+    expect(await locks()).toEqual([]);
+  });
+
   it('TC-R1-17-18 a changed application gets a new PDF', async () => {
     const w = world();
     const { applicationId } = await w.seed();
@@ -436,6 +470,29 @@ describe('runApplicationPdf', () => {
     expect(lines(w, 'application_pdf_failed')).toEqual([]);
   });
 
+  it('TC-R1-17-20 a retry after a failed insert writes the same object key', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    const before = await w.documentObjectCount();
+    let calls = 0;
+    // The first time of the row is not a date: the insert after the put fails.
+    const now = (): Date => (calls++ === 0 ? new Date(Number.NaN) : new Date());
+    const { deps, store } = setup(w, { now });
+    await errorOf(runApplicationPdf(deps, job(applicationId), run()));
+    expect(await w.documents(applicationId)).toEqual([]);
+    await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'made',
+    });
+    // The key comes from the drive, the application and the source digest: the retry overwrites
+    // the object of the failed attempt, and no orphan object stays.
+    expect(store.puts).toHaveLength(2);
+    expect(store.puts[1]).toBe(store.puts[0]);
+    const [row] = await w.documents(applicationId);
+    expect(row?.object_key).toBe(store.puts[0]);
+    expect(row?.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
+    expect(await w.documentObjectCount()).toBe(before + 1);
+  });
+
   it('TC-R1-17-21 an error of the renderer gives its code', async () => {
     const w = world();
     const { applicationId } = await w.seed();
@@ -487,8 +544,8 @@ describe('runApplicationPdf', () => {
     await runApplicationPdf(deps, job(applicationId), run());
     const [row] = await w.documents(applicationId);
     if (row === undefined) throw new Error('no row');
-    // The last part is random base32: a short application ID can appear in it by chance (F4), so
-    // the test checks the form, the application number and the candidate ID only.
+    // The last part is base32 of a sha256: a short application ID can appear in it by chance (F4),
+    // so the test checks the form, the application number and the candidate ID only.
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
     expect(row.object_key).not.toContain('WC24000001');
     expect(row.object_key).not.toContain(candidateId);
