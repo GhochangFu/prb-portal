@@ -177,7 +177,7 @@ test('TC-R1-17-22 the renderer makes no network request and runs no script', asy
       `<!doctype html><html><head><link rel="stylesheet" href="${origin}/a.css">` +
       `<style>@import url(${origin}/b.css);</style></head><body>` +
       `<img src="${origin}/a.png">` +
-      `<p id="x">before</p><script>document.getElementById('x').textContent='after';fetch('${origin}/c')</script>` +
+      `<p id="x">before</p><script>document.getElementById('x').textContent='after';window.fetch.call(window, '${origin}/c')</script>` +
       `</body></html>`;
     const text = await pdfText(await renderer.render(html));
     expect(text).toContain('before');
