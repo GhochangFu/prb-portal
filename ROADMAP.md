@@ -162,10 +162,10 @@ with the apps, and the admin console uses the same tokens.
 
 ## M5 Edit window and candidate dashboard
 
-| ID    | Item                                                                                                                                                                     | Design      | Depends      | State  | Plan | PR  |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ------------ | ------ | ---- | --- |
-| R1-22 | Edit window: allowed fields, edit count, OTP, old and new values in the audit log; the fee difference payment waits for R1-18 (no fee now: owner decision of 2026-12-15) | §8.6        | R1-16, R1-69 | `todo` |      |     |
-| R1-23 | "My applications" from the candidate summary, with the next action                                                                                                       | §6.4, §11.1 | R1-04, R1-16 | `todo` |      |     |
+| ID    | Item                                                                                                                                                                                                                                                                 | Design      | Depends      | State  | Plan | PR  |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------ | ------ | ---- | --- |
+| R1-22 | Edit window: allowed fields, edit count, OTP, old and new values in the audit log; the fee difference payment waits for R1-18 (no fee now: owner decision of 2026-12-15)                                                                                             | §8.6        | R1-16, R1-69 | `todo` |      |     |
+| R1-23 | "My applications" from the candidate summary, with the next action; a complete application (`isApplicationComplete` of R1-69: `submitted` and `not_required` or `paid`) has no "pay the fee" action and says that it is complete (design §6.2, change of 2026-12-15) | §6.4, §11.1 | R1-04, R1-16 | `todo` |      |     |
 
 ## M6 Admin console
 
