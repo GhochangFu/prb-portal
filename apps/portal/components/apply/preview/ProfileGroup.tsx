@@ -5,6 +5,7 @@ import type { DraftAddress, DraftMaster, DraftProfile } from '@prb/application/f
 import { formatDate, t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { formatMobile } from '../../profile/format';
+import { religionRead } from '../../profile/religionRead';
 
 interface Row {
   key: string;
@@ -78,23 +79,15 @@ function addressRows(lang: Lang, prefix: string, title: string, address: DraftAd
 function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
   const { personal, contact, address, education, languages } = profile;
   const notGiven = t(lang, 'profile.notGiven');
-  const religion = ((): ReactNode => {
-    if (personal.religion === null) return '';
-    const name = choiceOf(lang, 'profile.religion', personal.religion);
-    if (personal.religionOther === null) return english(lang, name);
-    // Only the name of the list is English: the text of the candidate keeps the page language.
-    const [before = '', after = ''] = t(lang, 'profile.read.religionOther', {
-      religion: '\u0000',
-      text: personal.religionOther,
-    }).split('\u0000');
-    return (
-      <>
-        {before}
-        {english(lang, name)}
-        {after}
-      </>
-    );
-  })();
+  const religion: ReactNode =
+    personal.religion === null
+      ? ''
+      : religionRead(
+          lang,
+          personal.religion,
+          personal.religionOther,
+          choiceOf(lang, 'profile.religion', personal.religion),
+        );
   const rows: Row[] = [
     { key: 'name', label: t(lang, 'profile.field.name'), value: personal.name },
     {

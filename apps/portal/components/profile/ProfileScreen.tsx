@@ -40,6 +40,7 @@ import {
 } from './messages';
 import { PendingNotices } from './PendingNotices';
 import { PersonalForm } from './PersonalForm';
+import { religionRead } from './religionRead';
 import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
 import { SectionRead, type EditableSection } from './SectionRead';
 
@@ -144,23 +145,15 @@ export function ProfileScreen({
   // The names of the religions and the communities are English on the Bengali page too (P17).
   const english = (value: string): ReactNode =>
     lang === 'bn' ? <span lang="en">{value}</span> : value;
-  const religion = (): ReactNode => {
-    if (personal.religion === null) return notGiven;
-    const name = choice(lang, RELIGION_KEYS, personal.religion);
-    if (personal.religion !== 'other' || personal.religionOther === null) return english(name);
-    // Only the name of the list is English: the text of the candidate keeps the page language.
-    const [before = '', after = ''] = t(lang, 'profile.read.religionOther', {
-      religion: '\u0000',
-      text: personal.religionOther,
-    }).split('\u0000');
-    return (
-      <>
-        {before}
-        {english(name)}
-        {after}
-      </>
-    );
-  };
+  const religion = (): ReactNode =>
+    personal.religion === null
+      ? notGiven
+      : religionRead(
+          lang,
+          personal.religion,
+          personal.religionOther,
+          choice(lang, RELIGION_KEYS, personal.religion),
+        );
   // The rows of the legacy fields (R1-61). The husband's name shows only with the status married.
   const legacyRows: { label: string; value: ReactNode }[] = [
     {

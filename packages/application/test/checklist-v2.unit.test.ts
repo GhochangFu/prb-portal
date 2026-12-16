@@ -2,7 +2,8 @@
 // the profile boxes (P10), the box of the exempted category (P22) and the digest (P11).
 import { STANDARD_FIELDS } from '@prb/eligibility';
 import { describe, expect, it } from 'vitest';
-import { checklistOf, checklistProfileOf, profileKeyOf } from '../src/checklist.js';
+import { checklistOf } from '../src/checklist.js';
+import { checklistProfileOf, profileKeyOf } from '../src/checklist-profile.js';
 import { checklistCanonicalOf, checklistDigestOf } from '../src/checklist-digest.js';
 import { effectiveValues } from '../src/merge.js';
 import type { ChecklistItem, DraftProfile } from '../src/view-types.js';

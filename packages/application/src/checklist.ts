@@ -6,9 +6,6 @@ import type { RuleConfig } from '@prb/rules';
 import { profileKeyOf } from './checklist-profile.js';
 import type { ChecklistItem } from './view-types.js';
 
-export { checklistProfileOf, profileKeyOf } from './checklist-profile.js';
-export type { ChecklistProfile } from './checklist-profile.js';
-
 const [NAME, POST] = PREVIEW_PSEUDO_IDS;
 const [PHOTO, SIGNATURE] = PREVIEW_UPLOAD_IDS;
 
