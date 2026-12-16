@@ -323,4 +323,42 @@ describe('runDocumentsSweep', () => {
     await runDocumentsSweep(deps, fourth.add);
     expect(fourth.pdf.map((data) => data.applicationId)).toEqual(ids.slice(0, 2));
   });
+
+  it('TC-R1-17-30 a confirmation read that fails does not skip the PDF page (item gate run 3, G3)', async () => {
+    const w = world();
+    const ids: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const candidate = {
+        ...A11,
+        mobile: `98766300${String(index).padStart(2, '0')}`,
+        email: `page${String(index)}@example.test`,
+        applicationNo: `WC2400020${String(index)}`,
+      };
+      ids.push((await w.seed({ candidate, paymentState: 'not_required' })).applicationId);
+    }
+    const deps = { ...sweepDeps(w), limit: 2, cursors: new Map<string, string>() };
+    // The read of the confirmation todo fails in the first run (a test change as the superuser).
+    await w.sql(DATABASE, (client) =>
+      client.query('alter table application_message rename to application_message_off'),
+    );
+    const first = recorder();
+    try {
+      await runDocumentsSweep(deps, first.add);
+    } finally {
+      await w.sql(DATABASE, (client) =>
+        client.query('alter table application_message_off rename to application_message'),
+      );
+    }
+    // The PDF page of the first run is added; the confirmation page is not read.
+    expect(first.pdf.map((data) => data.applicationId)).toEqual(ids.slice(0, 2));
+    expect(first.confirmation).toEqual([]);
+    expect(lines(w, 'documents_sweep_drive_failed').map((entry) => entry.fields.driveCode)).toEqual(
+      [DRIVE],
+    );
+    // The next run reads the next PDF page and the first confirmation page.
+    const second = recorder();
+    await runDocumentsSweep(deps, second.add);
+    expect(second.pdf.map((data) => data.applicationId)).toEqual(ids.slice(2));
+    expect(second.confirmation.map((data) => data.applicationId)).toEqual(ids.slice(0, 2));
+  });
 });
