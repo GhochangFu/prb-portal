@@ -385,7 +385,7 @@ export function useHoldWorld(): () => HoldWorld {
       runH68: (options = {}) =>
         holds.runHoldCheck({
           central: centralDb(),
-          drives: options.drives ?? self.readyDrives,
+          drives: options.drives ?? (() => self.readyDrives()),
           logger: w0.workerLog,
           now: () => w0.now(),
         }),
