@@ -457,8 +457,8 @@ describe('the rule in a drive database', () => {
     const r3 = await seedApp(world, a3, 'submitted', 'not_required', at(120));
     await rule([a1, a2, a3], 'submit', at(120));
     const holds = await holdRows();
-    const h2 = holds.find((h) => h.application_id === r2.id)?.id ?? '';
-    const h3 = holds.find((h) => h.application_id === r3.id)?.id ?? '';
+    const h2 = String(holds.find((h) => h.application_id === r2.id)?.id);
+    const h3 = String(holds.find((h) => h.application_id === r3.id)?.id);
     const staff = randomUUID();
     const decide = (holdId: string, decision: 'release' | 'cancel', reason = 'Checked papers') =>
       withAuditContext(world.drive, SYSTEM, (trx) =>
