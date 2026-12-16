@@ -88,10 +88,10 @@ export class PasswordService {
 
   // The checks and the write of the change. It resolves only when the change committed.
   private async commit(input: ChangeInput, req: Request, account: CandidateAccount): Promise<void> {
-    const { db, hasher, attempts } = this.runtime;
+    const { db, hasher, loginLimit } = this.runtime;
     const subject = accountSubject(account.id);
     // The try is taken before the hash: a locked account runs no hash.
-    const take = await attempts.take(subject);
+    const take = await loginLimit.take(subject, clientIpOf(req));
     if (!take.allowed) {
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
@@ -99,11 +99,8 @@ export class PasswordService {
     }
     const current = input.currentPassword.normalize('NFC');
     const verified = await hasher.verify(account.passwordHash, current);
-    if (!verified) {
-      await attempts.fail(subject);
-      throw currentPasswordWrong();
-    }
-    await attempts.succeed(subject);
+    if (!verified) throw currentPasswordWrong();
+    await loginLimit.succeed(subject, clientIpOf(req));
     // The new password is not the current password (owner review 2 I1 (a)): the NFC forms are
     // compared after the check of the current password and before the rules and the hash.
     if (input.newPassword.normalize('NFC') === current) {

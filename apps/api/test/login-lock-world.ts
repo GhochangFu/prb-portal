@@ -84,7 +84,11 @@ export function candidateKeys(
   subject: string,
   ip: string,
 ): { account: string; pair: string; claim: string } {
-  return loginLimitKeys({ hmacKey: w.env.SESSION_HMAC_KEY ?? '', prefix: 'login:lim:' }, subject, ip);
+  return loginLimitKeys(
+    { hmacKey: w.env.SESSION_HMAC_KEY ?? '', prefix: 'login:lim:' },
+    subject,
+    ip,
+  );
 }
 
 // The audit rows of the action.

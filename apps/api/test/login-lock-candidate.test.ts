@@ -251,11 +251,8 @@ describe('the login limit of the candidates', () => {
         expectError(await loginFrom(c, '9876500002', P3, ipn(n)), 401, 'unauthorized');
       }
     }
-    const ofA2 = async () =>
-      (await w.auditEvents(LOCKED)).filter((row) => row.object_id === a2.id);
-    expect((await ofA2()).map((row) => row.new_value)).toEqual([
-      { scope: 'account', seconds: 60 },
-    ]);
+    const ofA2 = async () => (await w.auditEvents(LOCKED)).filter((row) => row.object_id === a2.id);
+    expect((await ofA2()).map((row) => row.new_value)).toEqual([{ scope: 'account', seconds: 60 }]);
     w.at(60);
     expectError(await loginFrom(c, '9876500002', P3, ipn(5)), 401, 'unauthorized');
     const a2Rows = await ofA2();

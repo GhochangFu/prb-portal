@@ -203,7 +203,7 @@ export class PasswordResetService {
     ip: string,
     requestId: string | null,
   ): Promise<void> {
-    const { sessions, attempts } = this.runtime;
+    const { sessions, loginLimit } = this.runtime;
     const failures: unknown[] = [];
     const step = async (work: () => Promise<void>): Promise<void> => {
       try {
@@ -213,7 +213,9 @@ export class PasswordResetService {
       }
     };
     await step(() => sessions.endAll(account.id));
-    await step(() => attempts.clear(accountSubject(account.id)));
+    await step(async () => {
+      await loginLimit.unlockAll(accountSubject(account.id));
+    });
     // sendNotices never throws: an error of the queue gives its own log line.
     await sendNotices(
       this.runtime,

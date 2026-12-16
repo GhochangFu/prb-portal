@@ -1,10 +1,12 @@
 // The login of a candidate (owner decision 9): the login text is the mobile number or the
 // registration number. A wrong login text and a wrong password give the same error, after the same
-// hash work: a login with no account verifies the dummy hash. The login lock (owner value: locked
-// 900 s after 5 wrong tries) counts the tries of an account and of a login text with no account in
-// the same way, in Redis. A login writes no PostgreSQL row, except the rehash of an old password
-// hash (owner answer Q13). The log lines have a masked login text, never the password, the hash or
-// the token.
+// hash work: a login with no account verifies the dummy hash. The login limit (R1-46) counts the
+// tries of an account and of a login text with no account in the same way, in Redis: a growing
+// delay for 1 subject and 1 IP address, and a short lock of the subject for all IP addresses. A
+// refused login verifies the dummy hash too, and gets 429 with Retry-After. A login writes no
+// PostgreSQL row, except the rehash of an old password hash (owner answer Q13) and 1 audit row
+// account.login_locked for each new delay or lock. The log lines have a masked login text, never
+// the password, the hash or the token; the lines of the limit have no IP address.
 import {
   HttpException,
   Inject,
@@ -23,6 +25,7 @@ import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { maskRecipient } from '@prb/notify';
 import type { Logger } from 'pino';
+import type { NewLock } from '../../common/login-limit/login-limit.store.js';
 import type { AuditAction } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
@@ -44,6 +47,9 @@ export interface LoginInput {
   // The audit context of a write of the account of the login (the rehash). The actor is the
   // account of accountId.
   auditOf: (accountId: string, action: AuditAction) => AuditContext;
+  // The audit context of a row with no account (actor anonymous): a new delay or lock of a login
+  // text with no account.
+  anonymousAuditOf: (action: AuditAction) => AuditContext;
 }
 
 // The characters of a registration number that a log line shows (WBPRB and the year).
@@ -89,15 +95,12 @@ export class LoginService {
   }
 
   private async check(input: LoginInput): Promise<LoginResult> {
-    const { hasher, sessions, attempts } = this.runtime;
+    const { hasher, sessions, loginLimit, loginMetrics } = this.runtime;
     // The NFC form, with no length rule (pre-flight ruling S4): a password of another length just
     // does not verify.
     const password = input.password.normalize('NFC');
-    const fields = {
-      loginMasked: maskedLogin(input.login),
-      ip: input.ip,
-      requestId: input.requestId,
-    };
+    const loginMasked = maskedLogin(input.login);
+    const fields = { loginMasked, ip: input.ip, requestId: input.requestId };
     // The generation of the sessions of the account comes before the read of the hash that the
     // verify uses (owner review 2 M4, item gate run 4 G4): a reset or a change that commits after
     // that read increases the generation after this read, so create refuses. The key of the
@@ -113,27 +116,46 @@ export class LoginService {
     // generation is not the generation of that account, so the login is a wrong login.
     const account = fresh !== undefined && fresh.id === known?.id ? fresh : undefined;
     const subject = account === undefined ? loginSubject(input.login) : accountSubject(account.id);
-    // The try is taken before the hash: a locked login runs no hash.
-    const take = await attempts.take(subject);
+    // The fields of the lines of the limit: no IP address.
+    const limitFields = {
+      loginMasked,
+      ...(account === undefined ? {} : { accountId: account.id }),
+      requestId: input.requestId,
+    };
+    // The try is taken before the hash. A refused login verifies the dummy hash: the same hash
+    // work as the other paths.
+    const take = await loginLimit.take(subject, input.ip);
     if (!take.allowed) {
+      await hasher.verify(hasher.dummyHash, password);
+      this.logger.info({ event: 'login_refused', ...limitFields }, 'login refused');
+      loginMetrics.refused();
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
       });
     }
-    const verified =
-      account === undefined
-        ? await hasher.verify(hasher.dummyHash, password).then(() => false)
-        : await hasher.verify(account.passwordHash, password);
-    if (account === undefined || !verified) {
-      const { locked } = await attempts.fail(subject);
-      this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
-      if (locked) {
-        const accountField = account === undefined ? {} : { accountId: account.id };
-        this.logger.warn({ event: 'login_locked', ...accountField, ...fields }, 'login locked');
+    // The new delays and locks of the take are recorded on each path that does not end in
+    // succeed: the wrong password, and an error after the take (planner decision P6).
+    let settled = false;
+    const record = () => this.recordLocks(take.locks, account?.id, input, limitFields);
+    try {
+      const verified =
+        account === undefined
+          ? await hasher.verify(hasher.dummyHash, password).then(() => false)
+          : await hasher.verify(account.passwordHash, password);
+      if (account === undefined || !verified) {
+        this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
+        loginMetrics.failure('password');
+        settled = true;
+        await record();
+        throw new UnauthorizedException();
       }
-      throw new UnauthorizedException();
+      await loginLimit.succeed(subject, input.ip);
+      settled = true;
+    } catch (error) {
+      // Best effort: an error of the record is dropped, and the first error goes on.
+      if (!settled) await record().catch(() => undefined);
+      throw error;
     }
-    await attempts.succeed(subject);
     await this.rehash(account, password, input);
     const created = await sessions.create(account.id, generation);
     if (created === undefined) {
@@ -150,6 +172,29 @@ export class LoginService {
     await this.endPrevious(input);
     this.logger.info({ event: 'login_succeeded', accountId: account.id, ...fields }, 'login');
     return { token, registrationNumber: account.registrationNo };
+  }
+
+  // For each new delay or lock of a take: 1 log line login_locked, 1 audit row
+  // account.login_locked (the account as the actor, or anonymous with no account) and 1 count.
+  private async recordLocks(
+    locks: NewLock[],
+    accountId: string | undefined,
+    input: LoginInput,
+    limitFields: Record<string, unknown>,
+  ): Promise<void> {
+    for (const { scope, seconds } of locks) {
+      this.logger.warn({ event: 'login_locked', ...limitFields, scope, seconds }, 'login locked');
+      const action: AuditAction = {
+        action: 'account.login_locked',
+        objectType: ACCOUNT_OBJECT_TYPE,
+        objectId: accountId ?? null,
+        newValue: { scope, seconds },
+      };
+      const context =
+        accountId === undefined ? input.anonymousAuditOf(action) : input.auditOf(accountId, action);
+      await withAudit(this.runtime.db, context, () => Promise.resolve());
+      this.runtime.loginMetrics.lock(scope);
+    }
   }
 
   // The previous session ends before the log line login_succeeded. An error of Redis gives 1 log
