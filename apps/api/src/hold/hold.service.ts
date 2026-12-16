@@ -1,5 +1,6 @@
 // The queue of the held applications of a drive (R1-68, design §7, §10, §14; owner answer OQ10 of
-// 2026-12-15): the list of the open holds and 1 hold. Each read is 1 withAudit in the drive
+// 2026-12-15): the list of the open holds, 1 hold, and the decision of a hold (release or cancel,
+// with a reason; assumption A3). Each read is 1 withAudit in the drive
 // database with no data change (design §14 point 1); the event of a list read has the limit, the
 // page kind and the counts, never a candidate value or the cursor text. An answer has only the
 // data of the task: the application numbers, the times, the registration numbers and the names;
@@ -18,6 +19,7 @@ import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import {
   HOLD_OBJECT_TYPE,
   countOpenHolds,
+  decideHold,
   findHold,
   listOpenHolds,
   type HoldRow,
@@ -37,6 +39,7 @@ import {
 } from '../application/drive-connections.provider.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
+import { checkReason } from '../duplicate/reason.js';
 import { decodeHoldCursor, encodeHoldCursor } from './hold-cursor.js';
 import type { HoldListQueryDto } from './hold.dto.js';
 import { HOLD_DRIVES } from './tokens.js';
@@ -81,6 +84,13 @@ export interface HoldView extends HoldItem {
       }
     | { decision: 'lifted'; reason: null; decidedAt: string; decidedBy: null }
     | null;
+}
+
+export interface HoldDecisionResult {
+  id: string;
+  decision: 'release' | 'cancel';
+  state: 'submitted' | 'cancelled';
+  decidedAt: string; // ISO 8601
 }
 
 function driveNotFound(): CodedHttpException {
@@ -201,6 +211,68 @@ export class HoldService {
           decision: await this.decisionOf(row),
         };
       });
+    });
+  }
+
+  // 422 reason_required, 422 reason_too_long, 404 drive_not_found, 404 hold_not_found, 409
+  // hold_already_decided (no audit row). The hold row, the application row and the audit event
+  // application.hold_decided are 1 transaction (read committed: decideHold waits for the rule key,
+  // then sees the committed row). The window of the drive is not read. After the commit: 1 log
+  // line with no reason text and no candidate value.
+  decide(
+    call: HoldCall,
+    driveCode: string,
+    pathId: string,
+    input: { decision: 'release' | 'cancel'; reason?: string | null | undefined },
+  ): Promise<HoldDecisionResult> {
+    const id = storedIdOf(pathId);
+    return this.guarded(call, driveCode, async () => {
+      const { decision } = input;
+      const checked = checkReason(input.reason);
+      if ('error' in checked) throw new CodedHttpException(422, checked.error);
+      const { reason } = checked;
+      const db = await this.driveDb(driveCode);
+      const at = this.runtime.now();
+      const state = decision === 'release' ? 'submitted' : 'cancelled';
+      const context = call.auditOf({
+        action: 'application.hold_decided',
+        objectType: HOLD_OBJECT_TYPE,
+        objectId: id,
+        oldValue: { status: 'open', state: 'held' },
+        newValue: { status: decision === 'release' ? 'released' : 'cancelled', state },
+        reason,
+        reasonRequired: true,
+      });
+      await withAudit(
+        db,
+        context,
+        async (trx) => {
+          const result = await decideHold(trx, {
+            holdId: id,
+            decision,
+            decidedBy: call.actor.id,
+            reason,
+            now: at,
+          });
+          if (result === 'not_found') throw holdNotFound();
+          if (result === 'already_decided') {
+            throw new CodedHttpException(409, 'hold_already_decided');
+          }
+        },
+        { isolationLevel: 'read committed' },
+      );
+      this.logger.info(
+        {
+          event: 'hold_decided',
+          driveCode,
+          holdId: id,
+          decision,
+          actorId: call.actor.id,
+          requestId: call.requestId,
+        },
+        'hold decided',
+      );
+      return { id, decision, state, decidedAt: at.toISOString() };
     });
   }
 

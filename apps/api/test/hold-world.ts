@@ -80,13 +80,14 @@ export type HoldAccountName = 'A1' | 'A2' | 'A3' | 'A4' | 'A5';
 
 // The staff accounts of the test-case file: the accounts of R1-08 and R1-26, plus PA2 (a
 // prb_admin who must change the first password) and PA3 (a second prb_admin). PU1 and PU5 have
-// their grants in Z0, as in the test-case file.
+// their grants in Z0, as in the test-case file; VO1 too (the drive kpsi26 is not in this world).
 export type HoldStaffName = StaffName | 'PA2' | 'PA3';
 
 const HOLD_STAFF: Record<HoldStaffName, Omit<StaffAccountSeed, 'password'>> = {
   ...STAFF_SEEDS,
   PU1: { ...STAFF_SEEDS.PU1, grants: [{ code: 'helpdesk.search', driveCode: 't_nofee_2024' }] },
   PU5: { ...STAFF_SEEDS.PU5, grants: [{ code: 'duplicate.review', driveCode: 't_nofee_2024' }] },
+  VO1: { ...STAFF_SEEDS.VO1, grants: [{ code: 'esahaj.kiosk', driveCode: 't_nofee_2024' }] },
   PA2: {
     email: 'pa2@prb.example.test',
     name: 'DIPA GHOSH',
