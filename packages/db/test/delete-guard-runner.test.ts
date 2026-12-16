@@ -350,6 +350,7 @@ describe('R1-42 the migration runner', () => {
             '0009_audit_read_index',
             '0010_draft_declarations',
             '0011_application_submit',
+            '0013_application_document',
           ],
         },
         {
@@ -362,6 +363,7 @@ describe('R1-42 the migration runner', () => {
             '0009_audit_read_index',
             '0010_draft_declarations',
             '0011_application_submit',
+            '0013_application_document',
           ],
         },
       ],

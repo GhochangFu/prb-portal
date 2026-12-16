@@ -164,12 +164,16 @@ describe('R1-17 the drive migration 0013_application_document', () => {
         await insertDocument(client, documentRow({ applicationId: second }));
         await insertMessage(client, messageRow({ applicationId: second }));
       });
-      const state = (text: string): Promise<unknown> =>
-        sqlState(withTestActor(client, () => client.query(text)));
-      expect(await state('update application_document set sha256 = sha256')).toBe('42501');
-      expect(await state('delete from application_document')).toBe('42501');
-      expect(await state('update application_message set state = state')).toBe('42501');
-      expect(await state('delete from application_message')).toBe('42501');
+      const state = (run: () => Promise<unknown>): Promise<unknown> =>
+        sqlState(withTestActor(client, run));
+      expect(
+        await state(() => client.query('update application_document set sha256 = sha256')),
+      ).toBe('42501');
+      expect(await state(() => client.query('delete from application_document'))).toBe('42501');
+      expect(await state(() => client.query('update application_message set state = state'))).toBe(
+        '42501',
+      );
+      expect(await state(() => client.query('delete from application_message'))).toBe('42501');
       const rows = await client.query<{ n: number }>(
         'select (select count(*) from application_document where application_id = $1)::int + (select count(*) from application_message where application_id = $1)::int as n',
         [second],

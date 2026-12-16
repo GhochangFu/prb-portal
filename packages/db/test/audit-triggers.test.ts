@@ -174,6 +174,8 @@ const KEYS: Record<string, string[]> = {
   application: ['id'],
   application_draft: ['id'],
   application_file: ['id'],
+  application_document: ['id'],
+  application_message: ['id'],
   drive_column: ['column_name'],
   schema_migration: ['name'],
   audit_copy: ['table_name', 'day'],
@@ -662,8 +664,10 @@ describe('the data triggers', () => {
       [DRIVE]: {
         data: [
           'application',
+          'application_document',
           'application_draft',
           'application_file',
+          'application_message',
           'drive_column',
           'schema_migration',
           'audit_copy',
@@ -671,8 +675,10 @@ describe('the data triggers', () => {
         ],
         all: [
           'application',
+          'application_document',
           'application_draft',
           'application_file',
+          'application_message',
           'audit_change',
           'audit_copy',
           'audit_event',
@@ -792,10 +798,10 @@ describe('the data triggers', () => {
 
     // R1-42: a migration file sets the audit context before it truncates a data table. R1-16
     // (review fix 6): application_draft has a foreign key to application, so the statement also
-    // names application_draft.
+    // names application_draft. R1-17: application_document and application_message also have one.
     const dir = await testFolder('drive', {
       '9207_test_truncate':
-        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_draft",
+        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_document, application_draft, application_message",
     });
     expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
 

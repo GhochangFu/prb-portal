@@ -83,7 +83,9 @@ describe('R1-42 a delete in a migration file', () => {
       url: world.migratorUrl,
       migrationsDir: await testFolder('drive', {
         // R1-16 (review fix 6): application_draft has a foreign key to application.
-        '9254_test_truncate_no_context': 'truncate application, application_draft',
+        // R1-17: application_document and application_message also have one.
+        '9254_test_truncate_no_context':
+          'truncate application, application_document, application_draft, application_message',
       }),
     });
     expect(first).toMatchObject({
@@ -117,7 +119,7 @@ describe('R1-42 a delete in a migration file', () => {
       url: world.migratorUrl,
       migrationsDir: await testFolder('drive', {
         '9255_test_truncate_context':
-          "select set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'migration 9255 cleanup', true); truncate application, application_draft",
+          "select set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'migration 9255 cleanup', true); truncate application, application_document, application_draft, application_message",
       }),
     });
     expect(second).toMatchObject({ status: 'ok' });

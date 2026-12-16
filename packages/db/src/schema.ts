@@ -190,10 +190,37 @@ export interface ApplicationFileTable {
   print_state: Generated<'none' | 'made' | 'skipped' | 'failed'>;
 }
 
+export interface ApplicationDocumentTable {
+  id: GeneratedAlways<string>;
+  application_id: string;
+  kind: 'application_pdf';
+  source_digest: string;
+  template_code: string;
+  template_version: number;
+  language: 'en' | 'bn';
+  object_key: string;
+  size_bytes: number;
+  sha256: string;
+  made_at: ColumnType<Date, Date, never>;
+}
+
+export interface ApplicationMessageTable {
+  id: GeneratedAlways<string>;
+  application_id: string;
+  kind: 'confirmation';
+  channel: 'sms' | 'email';
+  state: 'queued' | 'skipped';
+  job_id: string | null;
+  template_code: string;
+  queued_at: ColumnType<Date, Date, never>;
+}
+
 export interface DriveDatabase {
   application: ApplicationTable;
   application_draft: ApplicationDraftTable;
   application_file: ApplicationFileTable;
+  application_document: ApplicationDocumentTable;
+  application_message: ApplicationMessageTable;
   drive_column: DriveColumnTable;
   schema_migration: SchemaMigrationTable;
   audit_event: AuditEventTable;
