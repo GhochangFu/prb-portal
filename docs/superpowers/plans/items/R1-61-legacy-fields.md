@@ -91,6 +91,7 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 - TC-R1-61-114: the new label texts.
 - TC-R1-61-118: with no answer the legacy text shows (`declaration.<set>.d.none`).
 - TC-R1-61-125: the box text `I belong to the exempted category: Yes` (P22).
+- TC-R1-61-79 (2026-12-16): the record writes 1 `audit_change` row on `drive_config_test_set` in the same audited transaction, not an event `drive_config.test_set_recorded`. The product writes that event only in the backfill.
 
 ## File structure
 
