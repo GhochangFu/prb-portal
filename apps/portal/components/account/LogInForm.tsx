@@ -180,7 +180,7 @@ export function LogInForm(props: {
         </Button>
       </form>
       <p>
-        <a href={languageHref(ACCOUNT_ROUTES.resetPassword, lang)}>
+        <a className="rb-account-link" href={languageHref(ACCOUNT_ROUTES.resetPassword, lang)}>
           {at(lang, 'account.logIn.forgot')}
         </a>
       </p>

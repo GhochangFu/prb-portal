@@ -1764,6 +1764,14 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   border-radius: var(--radius-lg);
 }
 
+/* A link on its own line of an account card (Forgot your password?) is a target of 24 px on a
+   desktop and 44 px on a phone (revamp §6.3; TC-R1-62-35). */
+.rb-portal .rb-account-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
 /* Dashboard frame: the destinations as links in compact cards. */
 .rb-portal .rb-dash {
   display: grid;
