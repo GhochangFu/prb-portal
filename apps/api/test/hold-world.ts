@@ -17,6 +17,7 @@ import { createStaffPasswordHasher, loadArgon2Params, type StaffPasswordHasher }
 import { driveDb, withAdmin } from '@prb/test-world';
 import { staffTestEnv, testPassword } from '@prb/testing';
 import type { Kysely } from 'kysely';
+import type pg from 'pg';
 import type request from 'supertest';
 import { afterAll, afterEach, beforeEach, expect } from 'vitest';
 import { createApp } from '../src/app.factory.js';
@@ -26,6 +27,7 @@ import { STAFF_RUNTIME } from '../src/staff/tokens.js';
 import type { ApiApp, LogRecorder, Row } from './account-world.js';
 import { driveDatabases } from './draft-world.js';
 import {
+  CANDIDATE_PASSWORD,
   DUPLICATES,
   R1,
   STAFF_SEEDS,
@@ -38,7 +40,13 @@ import {
 import { LogCapture } from './helpers.js';
 import type { ProfileWorld } from './profile-world.js';
 import { stepOf } from './staff-totp.js';
-import { loginStaff, seedStaffAccount, type Server } from './staff-world.js';
+import {
+  loginStaff,
+  seedStaffAccount,
+  type SendOptions,
+  type Server,
+  type StaffAccountSeed,
+} from './staff-world.js';
 import {
   B0,
   D4_SECTIONS,
@@ -69,6 +77,47 @@ export const HOLDS = (drive: string): string => `/admin/v1/drives/${drive}/holds
 export const CONS = 'wbp_cons_2024';
 
 export type HoldAccountName = 'A1' | 'A2' | 'A3' | 'A4' | 'A5';
+
+// The staff accounts of the test-case file: the accounts of R1-08 and R1-26, plus PA2 (a
+// prb_admin who must change the first password) and PA3 (a second prb_admin). PU1 and PU5 have
+// their grants in Z0, as in the test-case file.
+export type HoldStaffName = StaffName | 'PA2' | 'PA3';
+
+const HOLD_STAFF: Record<HoldStaffName, Omit<StaffAccountSeed, 'password'>> = {
+  ...STAFF_SEEDS,
+  PU1: { ...STAFF_SEEDS.PU1, grants: [{ code: 'helpdesk.search', driveCode: 't_nofee_2024' }] },
+  PU5: { ...STAFF_SEEDS.PU5, grants: [{ code: 'duplicate.review', driveCode: 't_nofee_2024' }] },
+  PA2: {
+    email: 'pa2@prb.example.test',
+    name: 'DIPA GHOSH',
+    role: 'prb_admin',
+    enrolled: true,
+    grants: [],
+    mustChange: true,
+  },
+  PA3: {
+    email: 'pa3@prb.example.test',
+    name: 'SOMA PAL',
+    role: 'prb_admin',
+    enrolled: true,
+    grants: [],
+  },
+};
+
+// 1 application row of a seed (seedApp, seedHold).
+export interface SeededApp {
+  accountId: string;
+  registrationNo: string;
+  id: string; // application.id
+  applicationNo: string;
+}
+
+// 1 hold row of seedHold: the held application and the valid application.
+export interface SeededHold {
+  id: string; // the hold ID
+  held: SeededApp;
+  valid: SeededApp;
+}
 
 // The accounts of the test-case file: the name of each (the profile is P1).
 export const ACCOUNTS: Record<HoldAccountName, { name: string }> = {
@@ -111,7 +160,19 @@ export interface HoldWorld extends ProfileWorld {
   link(x: Cand, y: Cand): Promise<string>; // PU4 sends DD(e, duplicate, R1), then settle68()
   refuse(x: Cand, y: Cand): Promise<string>; // PU4 sends DD(e, not_duplicate, R1)
   unlink(x: Cand, y: Cand): Promise<request.Response>; // PA1 sends UB(e, UL1), then settle68()
-  staff(name: StaffName): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
+  staff(name: HoldStaffName): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
+  // E6 of the item plan: 1 open hold row in the drive (default Z0), written with SQL as the
+  // superuser (the test actor; no rule): a new account with its held application (submitted_at
+  // and held_at are heldAt), and the valid application (a new account with an application 60 s
+  // before heldAt, or `valid`). The R1-04 trigger writes the outbox rows.
+  seedHold(options: { heldAt: string; drive?: string; valid?: SeededApp }): Promise<SeededHold>;
+  // As the superuser with the test actor: sets the status of a hold row (released: decided_by
+  // is the staff ID and the reason RD; lifted: no decider) and the state of its application.
+  setHoldStatus(
+    hold: string,
+    status: 'released' | 'lifted',
+    options?: { drive?: string; decidedBy?: string },
+  ): Promise<void>;
   // 1 run of H68. drives: in place of the ready drives of the world.
   runH68(options?: { drives?: () => Promise<HoldDrive[]> }): Promise<HoldCheckRun>;
   settle68(): Promise<void>; // H68 until no work row is left (at most 20 runs)
@@ -121,6 +182,10 @@ export interface HoldWorld extends ProfileWorld {
   holdOf(account: Cand, drive?: string): Promise<Row | undefined>; // the last hold of app(account)
   counts(drive: string): Promise<{ events: number; changes: number; outbox: number }>;
   holdWork(): Promise<Row[]>; // hold_check_work, order by id
+  reg(account: Cand): Promise<string>; // reg(An): the registration number of the account
+  // The default Given G of the queue and decision tests: A1-A2 linked, S(A1) at T1, S(A2) at
+  // T1+60 (held). h2 is the ID of hold(A2). The clock stays at T1+60.
+  given(): Promise<{ a1: HoldAccount; a2: HoldAccount; h2: string }>;
   centralDb(): Kysely<unknown>; // prb_app on prb_central (the pool of H68)
   driveDb(drive: string): Kysely<unknown>; // prb_app on the drive database (the pool of H68)
   workerLog: LogRecorder;
@@ -203,8 +268,64 @@ export function useHoldWorld(): () => HoldWorld {
       return candidateApp;
     };
     let adminApp: StaffApiApp | undefined;
-    const seeded = new Map<StaffName, Seeded>();
-    const sessions = new Map<StaffName, { step: number; cookie: string }>();
+    const seeded = new Map<HoldStaffName, Seeded>();
+    const sessions = new Map<HoldStaffName, { step: number; cookie: string }>();
+    let seeds = 0;
+
+    // As the superuser in 1 transaction of the drive database, with the test actor.
+    const asTestActor = <T>(drive: string, run: (c: pg.Client) => Promise<T>): Promise<T> =>
+      withAdmin(w0.pg, driveDb(drive), async (c) => {
+        await c.query('begin');
+        try {
+          await c.query(
+            "select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'test setup', true)",
+          );
+          const result = await run(c);
+          await c.query('commit');
+          return result;
+        } catch (error) {
+          await c.query('rollback').catch(ignore);
+          throw error;
+        }
+      });
+
+    // 1 application row (no hold row, no rule).
+    const appRow = async (
+      c: pg.Client,
+      drive: string,
+      accountId: string,
+      state: string,
+      paymentState: string,
+      submittedAt: string,
+    ): Promise<{ id: string; applicationNo: string }> => {
+      const seq = await c.query<{ n: string }>(
+        "select nextval('public.application_no_seq')::text as n",
+      );
+      const no = applicationNumberOf(
+        applicationPrefixOf(drive),
+        2024,
+        Number(seq.rows[0]?.n ?? '0'),
+      );
+      const fee = paymentState === 'not_required' ? '0.00' : '170.00';
+      const result = await c.query<{ id: string }>(
+        'insert into public.application (application_no, name, candidate_id, state, fee, payment_state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, \'Test Name\', $2, $3, $4::numeric, $5, 1, $6, \'{"name":"x"}\'::jsonb, \'Kolkata\', \'{"set":"constable2024","items":["a"]}\'::jsonb, \'["name"]\'::jsonb, \'{"photo":{"textVersion":1},"signature":{"textVersion":1}}\'::jsonb, $7::timestamptz) returning id::text as id',
+        [no, accountId, state, fee, paymentState, `${drive}.v1`, submittedAt],
+      );
+      return { id: result.rows[0]?.id ?? '', applicationNo: no };
+    };
+
+    // A new candidate account of a seed (no profile, no session).
+    const seedAccount = async (): Promise<{ id: string; registrationNo: string }> => {
+      seeds += 1;
+      const made = await w0.seedAccount({
+        name: 'HOLD SEED',
+        dateOfBirth: '1990-01-01',
+        mobile: `97${String(seeds).padStart(8, '0')}`,
+        email: `hold-seed-${String(seeds)}@example.test`,
+        password: CANDIDATE_PASSWORD,
+      });
+      return { id: made.id, registrationNo: made.registrationNo };
+    };
 
     const admin = async (): Promise<StaffApiApp> => {
       if (adminApp !== undefined) return adminApp;
@@ -278,34 +399,68 @@ export function useHoldWorld(): () => HoldWorld {
         const cookie = await w0.login(c, account.mobile, account.password);
         return submit(c, cookie, drive, B0(account.version));
       },
-      async seedApp(account, drive, state, paymentState, submittedAt) {
-        return withAdmin(w0.pg, driveDb(drive), async (c) => {
-          await c.query('begin');
-          try {
-            await c.query(
-              "select set_config('prb.actor_id', 'test-actor', true), set_config('prb.actor_role', 'system', true), set_config('prb.reason', 'test setup', true)",
+      seedApp: (account, drive, state, paymentState, submittedAt) =>
+        asTestActor(drive, (c) => appRow(c, drive, account.id, state, paymentState, submittedAt)),
+      async seedHold(options) {
+        const drive = options.drive ?? Z0;
+        const before = new Date(Date.parse(options.heldAt) - 60_000).toISOString();
+        const validAccount = options.valid === undefined ? await seedAccount() : undefined;
+        const heldAccount = await seedAccount();
+        return asTestActor(drive, async (c) => {
+          let valid = options.valid;
+          if (valid === undefined && validAccount !== undefined) {
+            const row = await appRow(
+              c,
+              drive,
+              validAccount.id,
+              'submitted',
+              'not_required',
+              before,
             );
-            const seq = await c.query<{ n: string }>(
-              "select nextval('public.application_no_seq')::text as n",
-            );
-            const no = applicationNumberOf(
-              applicationPrefixOf(drive),
-              2024,
-              Number(seq.rows[0]?.n ?? '0'),
-            );
-            const fee = paymentState === 'not_required' ? '0.00' : '170.00';
-            const result = await c.query<{ id: string }>(
-              'insert into public.application (application_no, name, candidate_id, state, fee, payment_state, config_version, rules_version, profile_snapshot, place, declaration, checklist, declarations, submitted_at) values ($1, \'Test Name\', $2, $3, $4::numeric, $5, 1, $6, \'{"name":"x"}\'::jsonb, \'Kolkata\', \'{"set":"constable2024","items":["a"]}\'::jsonb, \'["name"]\'::jsonb, \'{"photo":{"textVersion":1},"signature":{"textVersion":1}}\'::jsonb, $7::timestamptz) returning id::text as id',
-              [no, account.id, state, fee, paymentState, `${drive}.v1`, submittedAt],
-            );
-            await c.query('commit');
-            return { id: result.rows[0]?.id ?? '', applicationNo: no };
-          } catch (error) {
-            await c.query('rollback').catch(ignore);
-            throw error;
+            valid = {
+              accountId: validAccount.id,
+              registrationNo: validAccount.registrationNo,
+              ...row,
+            };
           }
+          if (valid === undefined) throw new Error('no valid application');
+          const row = await appRow(
+            c,
+            drive,
+            heldAccount.id,
+            'held',
+            'not_required',
+            options.heldAt,
+          );
+          const held = {
+            accountId: heldAccount.id,
+            registrationNo: heldAccount.registrationNo,
+            ...row,
+          };
+          const id = randomUUID();
+          await c.query(
+            "insert into public.application_hold (id, application_id, valid_application_id, trigger, held_at) values ($1::uuid, $2::bigint, $3::bigint, 'submit', $4::timestamptz)",
+            [id, held.id, valid.id, options.heldAt],
+          );
+          return { id, held, valid };
         });
       },
+      setHoldStatus: (hold, status, options = {}) =>
+        asTestActor(options.drive ?? Z0, async (c) => {
+          const decided =
+            status === 'released'
+              ? await c.query<{ application_id: string }>(
+                  "update public.application_hold set status = 'released', decided_at = held_at + interval '1 minute', decided_by = $2::uuid, decision_reason = $3 where id = $1::uuid returning application_id::text as application_id",
+                  [hold, options.decidedBy ?? randomUUID(), RD],
+                )
+              : await c.query<{ application_id: string }>(
+                  "update public.application_hold set status = 'lifted', decided_at = held_at + interval '1 minute' where id = $1::uuid returning application_id::text as application_id",
+                  [hold],
+                );
+          await c.query("update public.application set state = 'submitted' where id = $1::bigint", [
+            decided.rows[0]?.application_id,
+          ]);
+        }),
       async entry(x, y) {
         const pair = pairOf(x.id, y.id);
         const found = await w0.central(
@@ -370,7 +525,7 @@ export function useHoldWorld(): () => HoldWorld {
               totpKey: Buffer.from(staffEnv.STAFF_TOTP_KEY ?? '', 'base64'),
               now: w0.now(),
             },
-            { ...STAFF_SEEDS[name], password: testPassword('staff') },
+            { ...HOLD_STAFF[name], password: testPassword('staff') },
           );
           seeded.set(name, account);
         }
@@ -441,6 +596,33 @@ export function useHoldWorld(): () => HoldWorld {
               )
             ).rows,
         ),
+      async reg(account) {
+        const row = await w0.central(
+          async (c) =>
+            (
+              await c.query<{ registration_no: string }>(
+                'select registration_no from public.candidate_account where id = $1::uuid',
+                [account.id],
+              )
+            ).rows[0],
+        );
+        if (row === undefined) throw new Error('no account');
+        return row.registration_no;
+      },
+      async given() {
+        const a1 = await self.account('A1');
+        const a2 = await self.account('A2');
+        await self.link(a1, a2);
+        self.t(0);
+        const s1 = await self.s(a1);
+        expect(s1.status, s1.text).toBe(200);
+        self.t(60);
+        const s2 = await self.s(a2);
+        expect(s2.status, s2.text).toBe(200);
+        const hold = await self.holdOf(a2);
+        if (typeof hold?.id !== 'string') throw new Error('no hold of A2');
+        return { a1, a2, h2: hold.id };
+      },
       centralDb,
       driveDb: drivePool,
     };
@@ -452,3 +634,59 @@ export function useHoldWorld(): () => HoldWorld {
 
 // The route of the duplicate queue of M (for the tests that read an entry).
 export { DUPLICATES };
+
+// The routes of M of the test-case file: HL(d, query), HG(d, h) and HD(d, h, body).
+export function hl(
+  m: StaffApiApp,
+  drive: string,
+  options: SendOptions = {},
+  query: Record<string, string> | string = '',
+): Promise<request.Response> {
+  const text = typeof query === 'string' ? query : new URLSearchParams(query).toString();
+  return m.send(
+    'get',
+    `${HOLDS(drive)}${text === '' ? '' : `?${text.replace(/^\?/, '')}`}`,
+    options,
+  );
+}
+
+export function hg(
+  m: StaffApiApp,
+  drive: string,
+  hold: string,
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return m.send('get', `${HOLDS(drive)}/${hold}`, options);
+}
+
+export function hd(
+  m: StaffApiApp,
+  drive: string,
+  hold: string,
+  body: unknown,
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return m.send('post', `${HOLDS(drive)}/${hold}/decision`, { ...options, body });
+}
+
+// The words that no error answer and no header may have (TC-R1-68-69).
+const TECHNICAL = [
+  'stack',
+  'application_hold',
+  'decided_by',
+  '_check',
+  '_key',
+  '.ts',
+  '/home/',
+  ...Object.values(ACCOUNTS).map((account) => account.name),
+];
+
+// An error answer: the body keys are exactly error and requestId, and the body and the headers
+// have no technical detail and no name of a candidate.
+export function plain(res: request.Response): void {
+  expect(Object.keys(res.body as object).sort(), res.text).toEqual(['error', 'requestId']);
+  const text = `${res.text}\n${JSON.stringify(res.headers)}`;
+  for (const word of TECHNICAL) expect(text, word).not.toContain(word);
+  expect(text).not.toMatch(/SQLSTATE[^0-9A-Z]*[0-9A-Z]{5}/);
+  expect(res.text).not.toMatch(/\bapplication\b/);
+}
