@@ -364,11 +364,12 @@ test('TC-R1-26-76 the structure of the 3 pages', async ({ page, world, playwrigh
   }
 
   await page.goto(`/duplicates/${q.Q1}`);
-  const labels = await page
-    .locator('main textarea')
-    .evaluateAll((all) =>
-      all.map((area) => ((area as HTMLTextAreaElement).labels?.item(0)?.textContent ?? '').trim()),
-    );
+  const labels = await page.locator('main textarea').evaluateAll((all) =>
+    all.map((area) => {
+      const label = (area as HTMLTextAreaElement).labels[0];
+      return label === undefined ? '' : label.textContent.trim();
+    }),
+  );
   expect(labels).toHaveLength(2);
   expect(labels[0]).not.toBe(labels[1]);
 });
@@ -388,7 +389,7 @@ test('TC-R1-26-77 nothing is cut off at 320 px with 120 % text', async ({
     father: 'ABDUL KARIM',
   });
   const bengaliName = 'অনন্যা মণ্ডল '.repeat(5).trim().slice(0, 60);
-  expect([...bengaliName]).toHaveLength(60);
+  expect(Array.from(bengaliName)).toHaveLength(60);
   const bengali = await dup.candidate({
     name: bengaliName,
     dateOfBirth: '2000-05-06',
