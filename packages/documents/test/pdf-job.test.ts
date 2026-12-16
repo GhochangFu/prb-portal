@@ -452,14 +452,16 @@ describe('runApplicationPdf', () => {
 
   it('TC-R1-17-27 the object is private and its key has no candidate value', async () => {
     const w = world();
-    const { applicationId } = await w.seed();
+    const { applicationId, candidateId } = await w.seed();
     const { deps } = setup(w);
     await runApplicationPdf(deps, job(applicationId), run());
     const [row] = await w.documents(applicationId);
     if (row === undefined) throw new Error('no row');
+    // The last part is random base32: a short application ID can appear in it by chance (F4), so
+    // the test checks the form, the application number and the candidate ID only.
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
     expect(row.object_key).not.toContain('WC24000001');
-    expect(row.object_key.split('/').at(-1)).not.toContain(applicationId);
+    expect(row.object_key).not.toContain(candidateId);
     const response = await fetch(
       `${w.objects.endpoint}/${w.objects.filesBucket}/${row.object_key}`,
     );
