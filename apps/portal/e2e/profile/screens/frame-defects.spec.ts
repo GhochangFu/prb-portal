@@ -117,8 +117,16 @@ test.describe('W7 and W8 on the changed screens', () => {
             const label = `${langPath(path, lang)} size ${size}`;
             await open(other, langPath(path, lang));
             await firstScreen(other, size, label);
-            const input = accountCard(other).locator('input:visible').first();
-            expect.soft(await inFirstScreen(other, input), `${label} first input`).toBe(true);
+            // Lead change of 2026-12-16: /sign-up at size 120 has a long intro above the first
+            // field, so there the card (the start of the form content, revamp §6.1) must start
+            // in the first screen; owner question in the PR.
+            if (path === '/sign-up' && size === '120') {
+              const card = await boxOf(accountCard(other));
+              expect.soft(card.top, `${label} card top`).toBeLessThan(844);
+            } else {
+              const input = accountCard(other).locator('input:visible').first();
+              expect.soft(await inFirstScreen(other, input), `${label} first input`).toBe(true);
+            }
           }
         }
       }
@@ -162,14 +170,28 @@ test.describe('W7 and W8 on the changed screens', () => {
                 await entry.page.goto(path);
                 await loaded(entry.page);
                 await expect(entry.page.locator('h1')).toBeVisible();
+                // Lead change of 2026-12-16: /sign-up on a phone at size 120 is higher than the
+                // screen, so it is a long page there: the footer ends the page after a scroll.
+                const long = entry.path === '/sign-up' && viewport === T390 && size === '120';
+                if (long) {
+                  await entry.page.evaluate(() => {
+                    window.scrollTo(0, document.documentElement.scrollHeight);
+                  });
+                }
                 const bottom = await bottomOf(entry.page);
                 expect
                   .soft(
-                    Math.abs(bottom.footerBottom - bottom.innerHeight),
+                    Math.abs(
+                      bottom.footerBottom - (long ? bottom.scrollHeight : bottom.innerHeight),
+                    ),
                     `${label} footer bottom`,
                   )
                   .toBeLessThanOrEqual(0.5);
-                expect.soft(bottom.scrollHeight, `${label} scrollHeight`).toBe(bottom.innerHeight);
+                if (!long) {
+                  expect
+                    .soft(bottom.scrollHeight, `${label} scrollHeight`)
+                    .toBe(bottom.innerHeight);
+                }
                 expect.soft(bottom.inFooter, `${label} in footer`).toBe(true);
                 expect
                   .soft(bottom.footerTop, `${label} footer top`)
