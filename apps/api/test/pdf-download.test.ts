@@ -98,6 +98,15 @@ describe('the download of the application PDF', () => {
     const fake = await pdf(c, '__Host-prb_session=not-a-session', DBW);
     expectError(fake, 401, 'unauthorized');
     answers.push(fake);
+    // (b) A real session that has ended: before its end the owner gets the link; after the TTL of
+    // Redis ended the session, 401.
+    redirectOf(await pdf(c, p1.cookie, DBW));
+    const sessionKey = w.sessionKey(p1.cookie.slice(p1.cookie.indexOf('=') + 1));
+    expect(await w.redis.pexpire(sessionKey, 1)).toBe(1);
+    await expect.poll(() => w.redis.exists(sessionKey)).toBe(0);
+    const ended = await pdf(c, p1.cookie, DBW);
+    expectError(ended, 401, 'unauthorized');
+    answers.push(ended);
     // (c) P3 with the ID and the number of the application of P1 in the query.
     const query = `?applicationId=${p1.applicationId}&applicationNo=${p1.applicationNo}`;
     const notReady = await pdf(c, p3.cookie, DBW, { query });
@@ -236,8 +245,6 @@ describe('the download of the application PDF', () => {
     expect(counts).toStrictEqual({ application: 1, document: 1 });
   });
 
-  // This test runs before the test that stops the store server: just after a restart the store
-  // can answer a write with 500 (startServer waits only for an answer), and this test uploads.
   it('TC-R1-17-32 the other methods of the path give 404 with a session, and no route is public', async () => {
     const { w, c } = await setup();
     const p1 = await submittedCand(w, c);
