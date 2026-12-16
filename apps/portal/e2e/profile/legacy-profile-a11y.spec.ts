@@ -117,6 +117,15 @@ test.describe('the accessibility of the legacy fields', () => {
         expect.soft(await axeViolations(page), `${where} education`).toEqual([]);
       }
     }
+
+    // The conditional husband's name is linked to its error text by aria-describedby.
+    await page.goto('/profile?edit=personal');
+    await page.locator('#maritalStatus').selectOption('married');
+    await page.locator('#husbandName').fill('123');
+    await page.locator('#religion').selectOption('hinduism');
+    await save(page, 'en').click();
+    await expect(page.getByRole('main').getByRole('alert')).toBeFocused();
+    await expectLinked(page, ['husbandName'], 'personal');
   });
 
   test('TC-R1-61-109 the keyboard only', async ({ page, world }) => {
@@ -249,7 +258,7 @@ test.describe('the accessibility of the legacy fields', () => {
 
   test('TC-R1-61-111 the Bengali page', async ({ page, world }) => {
     const account = await world.seedAccount(A1);
-    await world.seedFull(account.id, { husbandName: 'রাহুল দাস', community: null });
+    await world.seedFull(account.id, { husbandName: 'রাহুল দাস', community: 'garwali' });
     await world.logIn(page, A1);
     await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -274,6 +283,10 @@ test.describe('the accessibility of the legacy fields', () => {
     await expect(
       rowValue(page, 'personal', bn('profile.field.religion')).locator('[lang="en"]'),
     ).toHaveText('Hinduism');
+    // The name of the community is English too, with the attribute lang="en".
+    await expect(
+      rowValue(page, 'personal', bn('profile.field.community')).locator('[lang="en"]'),
+    ).toHaveText('Garwali');
 
     // The personal form: the Bengali labels, the English names of the options with lang="en".
     await page.goto('/bn/profile?edit=personal');
