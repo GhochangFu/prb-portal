@@ -59,9 +59,12 @@ describe('the format of the application number', () => {
     expect(files).toContain(STORE);
     // application_no in code: the store (the write), the table types of @prb/db, and the payload
     // of the summary copy (a read), the read of the summary rows of a candidate (R1-23) and the
-    // helpdesk reads (R1-25).
+    // helpdesk reads (R1-25). The 2 files of apps/api/src/helpdesk have the search kind
+    // 'application_no' (a name of the request body, not the column).
     expect(files.filter((file) => /\bapplication_no\b/.test(code(file)))).toEqual([
       STORE,
+      'apps/api/src/helpdesk/helpdesk.service.ts',
+      'apps/api/src/helpdesk/search-input.ts',
       'packages/db/src/schema.ts',
       'packages/summary/src/applications-read.ts',
       'packages/summary/src/helpdesk-read.ts',

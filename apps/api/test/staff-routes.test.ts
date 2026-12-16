@@ -6,6 +6,7 @@ import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import { AuditViewService } from '../src/audit-view/audit-view.service.js';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
+import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -264,6 +265,7 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(AuditViewService)),
       ...spyAll(m.app.get(DashboardService)),
       ...spyAll(m.app.get(DrivePublishService)),
+      ...spyAll(m.app.get(HelpdeskService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),

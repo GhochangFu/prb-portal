@@ -123,6 +123,8 @@ export type HttpErrorCode =
   // The codes of the upload declarations (R1-60).
   | 'declaration_not_found' // 404
   | 'declaration_outdated' // 409: the text version is not the current text version
+  // The code of the helpdesk search (R1-25).
+  | 'candidate_not_found' // 404
   // The codes of the audit log view (R1-28).
   | 'audit_event_not_found' // 404
   | 'export_too_large' // 422: the body also has the limit

@@ -25,6 +25,8 @@ import type { AccountAppOptions } from './account/account.runtime.js';
 import { AppModule } from './app.module.js';
 import { noStore } from './common/no-store.js';
 import type { ApiConfig } from './config.js';
+import { HelpdeskModule } from './helpdesk/helpdesk.module.js';
+import { HELPDESK_SEARCH_PATH, helpdeskSearchBody } from './helpdesk/raw-body.js';
 import { StaffCoreModule } from './staff/staff-core.module.js';
 import type { StaffAppOptions } from './staff/staff.runtime.js';
 
@@ -67,7 +69,8 @@ function telemetryOption(options: CreateAppOptions): { telemetry?: Telemetry } {
 }
 
 // The core modules that need the settings: the candidate accounts in the candidate group (R1-06),
-// the staff accounts in the admin group (R1-07).
+// the staff accounts in the admin group (R1-07). The helpdesk (R1-25) is here and not in
+// GROUP_MODULES of groups.ts: it needs the Aadhaar key ring of the settings of the admin group.
 function groupCoreModules(config: ApiConfig, options: CreateAppOptions): DynamicModule[] {
   const connections = {
     centralDatabaseUrl: config.centralDatabaseUrl,
@@ -77,8 +80,12 @@ function groupCoreModules(config: ApiConfig, options: CreateAppOptions): Dynamic
   if (config.apiGroup === 'admin') {
     // loadApiConfig gives the settings of the staff accounts for this group.
     if (config.staff === undefined) throw new Error('staff_settings_missing');
+    if (config.helpdesk === undefined) throw new Error('helpdesk_settings_missing');
     const staff = { ...options.staff, ...telemetryOption(options) };
-    return [StaffCoreModule.forConfig(config.staff, staff, connections)];
+    return [
+      StaffCoreModule.forConfig(config.staff, staff, connections),
+      HelpdeskModule.forConfig(config.helpdesk.aadhaarKeys),
+    ];
   }
   // loadApiConfig gives the settings of the candidate group for this group.
   if (config.candidate === null) throw new Error('candidate_settings_missing');
@@ -118,6 +125,11 @@ export async function createApp(
     // In place of the JSON parser of Nest (limit 100 KB): Nest does not add its own JSON parser
     // when one is there.
     app.useBodyParser('json', { limit: CANDIDATE_BODY_LIMIT_BYTES });
+  }
+  if (config.apiGroup === 'admin') {
+    // The raw body of the helpdesk search only (R1-25 P4, lead ruling F12: no rawBody for the
+    // whole admin group). It runs before the JSON parser of Nest, which then skips the request.
+    app.use(HELPDESK_SEARCH_PATH, helpdeskSearchBody);
   }
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),

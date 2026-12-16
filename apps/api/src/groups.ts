@@ -18,7 +18,9 @@ import { ProfileModule } from './profile/profile.module.js';
 
 // The modules of each deployment group (design §5.1). A later item registers its module in the
 // group that serves it. A module that is not in the list of a group has no route in that group.
-// The candidate group also gets AccountCoreModule from createApp (it needs the settings).
+// The candidate group also gets AccountCoreModule from createApp (it needs the settings). The admin
+// group also gets StaffCoreModule and HelpdeskModule (R1-25: the Aadhaar key ring) from
+// groupCoreModules of app.factory.ts, for the same reason.
 export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
   candidate: [
     CandidateMetaModule,
