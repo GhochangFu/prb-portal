@@ -608,7 +608,7 @@ describe('runApplicationPdf', () => {
     }
   });
 
-  it('TC-R1-17-28 the insert deletes the todo row of the PDF in its transaction', async () => {
+  it('TC-R1-17-28 the insert of the PDF row deletes its todo row in the same transaction', async () => {
     const w = world();
     const { applicationId } = await w.seed({ paymentState: 'not_required' });
     const todo = () =>
@@ -626,20 +626,6 @@ describe('runApplicationPdf', () => {
     expect(await w.changes('document_todo')).toEqual([
       { table_name: 'document_todo', operation: 'DELETE', txid: event?.txid },
     ]);
-    // A todo row that stays after the row of the digest is made: a run that finds the row
-    // deletes it (no PDF, no second pdf_made event).
-    await w.sql(DATABASE, (client) =>
-      client.query(
-        "insert into document_todo (application_id, kind) values ($1::bigint, 'application_pdf')",
-        [applicationId],
-      ),
-    );
-    await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
-      status: 'exists',
-    });
-    expect(await todo()).toEqual([{ kind: 'confirmation' }]);
-    expect(await w.documents(applicationId)).toHaveLength(1);
-    expect(await w.events('application.pdf_made')).toHaveLength(1);
   });
 
   it('TC-R1-17-57 an ID of the job data is a parameter', async () => {

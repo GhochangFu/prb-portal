@@ -220,7 +220,7 @@ describe('runDocumentsSweep', () => {
       );
       return row?.n ?? -1;
     };
-    // The jobs deleted each todo row: the sweep reads 0 rows and adds nothing.
+    // The inserts of the jobs deleted each todo row: the sweep reads 0 rows and adds nothing.
     expect(await todoCount()).toBe(0);
     const record = recorder();
     await expect(runDocumentsSweep(sweepDeps(w), record.add)).resolves.toEqual({
@@ -237,6 +237,13 @@ describe('runDocumentsSweep', () => {
     await w.sql(DATABASE, (client) =>
       client.query('delete from document_todo where application_id = $1::bigint', [applicationId]),
     );
+    // A todo row of a done application (a race of the trigger and the insert) adds no job.
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into document_todo (application_id, kind) select application_id, kind from (select min(application_id) as application_id from application_document) d, (values ('application_pdf'), ('confirmation')) k(kind)",
+      ),
+    );
+    expect(await todoCount()).toBe(2);
     const again = recorder();
     await expect(runDocumentsSweep(sweepDeps(w), again.add)).resolves.toEqual({
       pdfQueued: 0,

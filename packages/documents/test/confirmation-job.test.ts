@@ -455,7 +455,7 @@ describe('runConfirmation', () => {
     }
   });
 
-  it('TC-R1-17-53 the insert deletes the todo row of the confirmation in its transaction', async () => {
+  it('TC-R1-17-53 the insert of the 2 rows deletes the todo row in the same transaction', async () => {
     const w = world();
     const { applicationId } = await w.seed({ paymentState: 'not_required' });
     const rows = () =>
@@ -473,18 +473,6 @@ describe('runConfirmation', () => {
     expect(await w.changes('document_todo')).toEqual([
       { table_name: 'document_todo', operation: 'DELETE', txid: event?.txid },
     ]);
-    // A todo row that stays after the 2 rows are written: a run that finds them deletes it.
-    await w.sql(DATABASE, (client) =>
-      client.query(
-        "insert into document_todo (application_id, kind) values ($1::bigint, 'confirmation')",
-        [applicationId],
-      ),
-    );
-    await expect(runConfirmation(deps, job(applicationId), run())).resolves.toEqual({
-      status: 'exists',
-    });
-    expect(await rows()).toEqual([{ kind: 'application_pdf' }]);
-    expect(await w.events('application.confirmation_queued')).toHaveLength(1);
   });
 
   it('TC-R1-17-58 a confirmation job of another drive or with a recipient sends nothing', async () => {

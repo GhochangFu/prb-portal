@@ -1,7 +1,8 @@
 // R1-17 drive migration 0015 (lead decision L5): the tables application_document and
 // application_message. prb_app has SELECT and INSERT only. The runner adds the audit triggers.
-// Item gate R2: the table document_todo (the todo list of the documents sweep), filled by a
-// trigger on application; prb_app has SELECT and DELETE only.
+// Item gate R2: the table document_todo (the todo list of the documents sweep): a trigger on
+// application adds the rows, a trigger on application_document and on application_message deletes
+// them; prb_app has SELECT only.
 // @prb/db cannot use @prb/test-world (it depends on @prb/db): the world of this package gives the
 // state A of the plan (prb_central and the drive drive_a with all files).
 import type pg from 'pg';
@@ -226,13 +227,13 @@ describe('R1-17 the drive migration 0015_application_document', () => {
     });
   });
 
-  it('TC-R1-17-30 (todo) prb_app can select and delete the todo rows only', async () => {
+  it('TC-R1-17-30 (todo) prb_app can select the todo rows only', async () => {
     await withAdmin(world, DRIVE, async (client) => {
       for (const [role, privilege, expected] of [
         ['prb_app', 'SELECT', true],
         ['prb_app', 'INSERT', false],
         ['prb_app', 'UPDATE', false],
-        ['prb_app', 'DELETE', true],
+        ['prb_app', 'DELETE', false],
         ['prb_app', 'TRUNCATE', false],
         ['prb_read', 'SELECT', false],
         ['prb_read', 'INSERT', false],
@@ -256,6 +257,7 @@ describe('R1-17 the drive migration 0015_application_document', () => {
         ),
       ).toBe('42501');
       expect(await state("update document_todo set kind = 'application_pdf'")).toBe('42501');
+      expect(await state('delete from document_todo')).toBe('42501');
     });
   });
 
@@ -282,18 +284,38 @@ describe('R1-17 the drive migration 0015_application_document', () => {
       { id: pending, kind: 'application_pdf' },
       { id: pending, kind: 'confirmation' },
     ]);
-    // The jobs delete the rows when they are done; a later change of the row adds none again.
+    // The insert of the PDF row and of the second confirmation row deletes the row of the job;
+    // a later change of the application adds none again.
     await withLogin(world, APP, DRIVE, async (client) => {
-      await withTestActor(client, () =>
-        client.query('delete from document_todo where application_id = any($1::bigint[])', [
-          [pending, complete],
-        ]),
-      );
+      for (const id of [pending, complete]) {
+        await withTestActor(client, () =>
+          insertDocument(client, documentRow({ applicationId: id })),
+        );
+        await withTestActor(client, () =>
+          insertMessage(client, messageRow({ applicationId: id, jobId: null, state: 'skipped' })),
+        );
+        expect(await todoOf([id])).toEqual([{ id, kind: 'confirmation' }]);
+        await withTestActor(client, () =>
+          insertMessage(
+            client,
+            messageRow({ applicationId: id, channel: 'email', jobId: null, state: 'skipped' }),
+          ),
+        );
+      }
       await withTestActor(client, () =>
         client.query("update application set place = 'Howrah' where id = any($1::bigint[])", [
           [pending, complete],
         ]),
       );
+      // An application with its 2 rows that becomes complete again gets no confirmation row.
+      for (const paymentState of ['pending', 'paid']) {
+        await withTestActor(client, () =>
+          client.query('update application set payment_state = $2 where id = $1', [
+            pending,
+            paymentState,
+          ]),
+        );
+      }
     });
     expect(await todoOf([pending, complete, draft])).toEqual([]);
     // The insert and the delete of a todo row write audit rows.
@@ -311,10 +333,14 @@ describe('R1-17 the drive migration 0015_application_document', () => {
 
   it('TC-R1-17-30 (todo) the trigger also runs for a session with the triggers of the origin off', async () => {
     await withAdmin(world, DRIVE, async (client) => {
-      const result = await client.query<{ name: string; enabled: string }>(
-        "select tgname::text as name, tgenabled::text as enabled from pg_trigger where tgrelid = 'public.application'::regclass and tgname = 'document_todo'",
+      const result = await client.query<{ table: string; enabled: string }>(
+        "select tgrelid::regclass::text as table, tgenabled::text as enabled from pg_trigger where tgname = 'document_todo' order by 1",
       );
-      expect(result.rows).toEqual([{ name: 'document_todo', enabled: 'A' }]);
+      expect(result.rows).toEqual([
+        { table: 'application', enabled: 'A' },
+        { table: 'application_document', enabled: 'A' },
+        { table: 'application_message', enabled: 'A' },
+      ]);
       await client.query('set session_replication_role = replica');
       try {
         const id = await insertApplication(client, 'not_required');
