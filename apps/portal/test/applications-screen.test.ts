@@ -198,6 +198,25 @@ describe('the page My applications', () => {
     }
   });
 
+  it('TC-R1-68-74 a held application shows In process and a cancelled one shows Cancelled, each with no action', () => {
+    for (const [lang, state, text] of [
+      ['en', 'held', 'In process'],
+      ['en', 'cancelled', 'Cancelled'],
+      ['bn', 'held', t('bn', 'applications.state.other')],
+      ['bn', 'cancelled', 'বাতিল'],
+    ] as const) {
+      const view = show(lang, [
+        { ...E1, state, paymentState: 'not_required', nextAction: { kind: 'none' } },
+      ]);
+      const card = onlyCard(view);
+      expect(card.textContent, `${lang} ${state}`).toContain(text);
+      expect(card.textContent).not.toContain(state);
+      expect(within(card).queryAllByRole('link')).toHaveLength(0);
+      expect(within(card).queryAllByRole('button')).toHaveLength(0);
+      cleanup();
+    }
+  });
+
   it('TC-R1-23-29 the Bengali page', () => {
     const view = show('bn', [E1, E2]);
     expect(view.container.querySelector('h1')?.textContent).toBe('আমার আবেদন');

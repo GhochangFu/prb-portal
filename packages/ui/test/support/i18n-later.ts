@@ -126,3 +126,6 @@ export const R1_69_KEYS: readonly string[] = [
   'drives.lastDateNoFee',
   'submitted.complete',
 ];
+
+/** The new key of R1-68 (the state text of a cancelled application). */
+export const R1_68_KEYS: readonly string[] = ['applications.state.cancelled'];
