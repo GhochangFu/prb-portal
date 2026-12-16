@@ -8,6 +8,7 @@
 // @prb/files/jobs (it reads application_file of the drive for the print job).
 import type { FormColumns } from '@prb/application';
 import { sql, type Kysely, type Transaction } from 'kysely';
+import { z } from 'zod';
 
 export interface DocumentApplicationRow {
   id: string;
@@ -44,6 +45,14 @@ interface ApplicationResult {
   place: string | null;
   declaration: unknown;
   declarations: unknown;
+}
+
+const DECLARATION = z.object({ language: z.enum(['en', 'bn']) });
+
+/** The language of the declaration of an application: 'en' or 'bn', else 'en'. */
+export function languageOf(declaration: unknown): 'en' | 'bn' {
+  const result = DECLARATION.safeParse(declaration);
+  return result.success ? result.data.language : 'en';
 }
 
 /** The application row of the ID (the columns of the store of the API), or undefined. */

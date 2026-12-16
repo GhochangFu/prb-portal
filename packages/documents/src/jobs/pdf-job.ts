@@ -1,7 +1,10 @@
 // The job `application-pdf` (R1-17 lead decisions L1, L5, L6): 1 application PDF of a submitted
 // application, from its row and its profile snapshot, with the 2 images of the application. The
 // job is safe to run again: a row of the same source digest gives `exists`. 1 run at a time for
-// each application (planner decision P6). A log line has only the fields of L9: never a candidate
+// each application (planner decision P6): the run takes a transaction advisory lock (item gate,
+// finding R1: a session lock breaks behind PgBouncer in transaction mode), and the check, the
+// render, the put and the audited insert run in that 1 transaction. The render timeout
+// (PDF_RENDER_TIMEOUT_MS) and the request timeout of the store bound it. A log line has only the fields of L9: never a candidate
 // value, a key, a link or a part of the HTML or the PDF.
 import { createHash } from 'node:crypto';
 import {
@@ -19,7 +22,7 @@ import { readApplicationImages, type ApplicationImageRow } from '@prb/files/jobs
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 import { applicationHtmlOf } from '../html.js';
-import { newDocumentKey } from '../keys.js';
+import { documentKeyOf } from '../keys.js';
 import { findTemplate, LIBRARY } from '../library/index.js';
 import { documentModelOf, sourceDigestOf } from '../model.js';
 import { PdfRenderError, type PdfRenderer } from '../renderer.js';
@@ -29,6 +32,7 @@ import { parseDocumentJobData, type DocumentJobData } from './queue.js';
 import {
   findDocument,
   insertDocument,
+  languageOf,
   readDocumentApplication,
   type DocumentApplicationRow,
 } from './rows.js';
@@ -70,8 +74,6 @@ const SNAPSHOT = z.object({
     permanent: z.object({ state: z.object({ code: z.string().nullable() }) }),
   }),
 });
-
-const DECLARATION = z.object({ language: z.enum(['en', 'bn']) });
 
 /** The fields of the log lines of 1 run (L9). */
 interface LogFields {
@@ -172,11 +174,12 @@ async function storeCall<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-// The insert made no row: the audit event rolls back.
-class NoRowMade extends Error {
+// The row of the digest exists (before or after the lock): the transaction and its audit event
+// roll back.
+class RowExists extends Error {
   constructor() {
-    super('no_row_made');
-    this.name = 'NoRowMade';
+    super('row_exists');
+    this.name = 'RowExists';
   }
 }
 
@@ -247,8 +250,7 @@ async function runOnDrive(
   if (!version.ok) throw new DocumentJobError('config_unreadable');
   const view = viewOf(row, version);
 
-  const declaration = DECLARATION.safeParse(row.declaration);
-  const language = declaration.success ? declaration.data.language : 'en';
+  const language = languageOf(row.declaration);
   fields.language = language;
   const template = findTemplate(
     'application_pdf',
@@ -290,44 +292,102 @@ async function runOnDrive(
     return { status: 'exists' };
   }
 
-  // 1 run at a time for each application (P6): the lock is on 1 connection of the pool.
-  const lockKey = `application_pdf:${target.applicationId}`;
-  return db.connection().execute(async (connection) => {
-    await sql`select pg_advisory_lock(hashtextextended(${lockKey}, 0))`.execute(connection);
-    try {
-      if ((await findDocument(connection, target.applicationId, digest)) !== undefined) {
-        deps.logger.info({ ...fields, event: 'application_pdf_exists' }, 'application pdf exists');
-        return { status: 'exists' };
-      }
-      const images = {
-        photo: await readImage(deps.store, photo),
-        signature: await readImage(deps.store, signature),
-      };
-      const html = applicationHtmlOf({ template, language, model, images });
-      const bytes = await render(deps.renderer, html);
-      const key = newDocumentKey(target.driveCode);
-      await storeCall(() => deps.store.put(key, bytes, 'application/pdf'));
-      const made = await insertAudited(connection, target, run, {
-        applicationId: target.applicationId,
-        sourceDigest: digest,
-        templateCode: template.code,
-        templateVersion: template.version,
-        language,
-        objectKey: key,
-        sizeBytes: bytes.length,
-        sha256: sha256Base64(bytes),
-        madeAt: (deps.now ?? (() => new Date()))(),
-      });
-      if (!made) {
-        deps.logger.info({ ...fields, event: 'application_pdf_exists' }, 'application pdf exists');
-        return { status: 'exists' };
-      }
-      deps.logger.info({ ...fields, event: 'application_pdf_made' }, 'application pdf made');
-      return { status: 'made' };
-    } finally {
-      await sql`select pg_advisory_unlock(hashtextextended(${lockKey}, 0))`.execute(connection);
-    }
+  const made = await makeLocked(deps, db, target, run, {
+    template,
+    language,
+    model,
+    digest,
+    photo,
+    signature,
   });
+  if (!made) {
+    deps.logger.info({ ...fields, event: 'application_pdf_exists' }, 'application pdf exists');
+    return { status: 'exists' };
+  }
+  deps.logger.info({ ...fields, event: 'application_pdf_made' }, 'application pdf made');
+  return { status: 'made' };
+}
+
+interface PdfSource {
+  template: DocumentTemplate;
+  language: 'en' | 'bn';
+  model: ReturnType<typeof documentModelOf>;
+  digest: string;
+  photo: { key: string; sizeBytes: number; sha256: string };
+  signature: { key: string; sizeBytes: number; sha256: string };
+}
+
+/**
+ * 1 transaction (read committed): the advisory lock of the application, the check of the row of
+ * the digest, the render, the put and the audited insert. False when the row of the digest exists.
+ */
+async function makeLocked(
+  deps: PdfJobDeps,
+  db: Kysely<unknown>,
+  target: DocumentJobData,
+  run: { jobId: string },
+  source: PdfSource,
+): Promise<boolean> {
+  const { template, language, model, digest } = source;
+  const lockKey = `application_pdf:${target.applicationId}`;
+  try {
+    await withAudit(
+      db,
+      {
+        actorId: ACTOR,
+        actorRole: 'system',
+        ip: null,
+        device: null,
+        requestId: run.jobId,
+        action: 'application.pdf_made',
+        objectType: 'application_document',
+      },
+      async (trx) => {
+        await sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${lockKey}, 0))`.execute(
+          trx,
+        );
+        if ((await findDocument(trx, target.applicationId, digest)) !== undefined) {
+          throw new RowExists();
+        }
+        const images = {
+          photo: await readImage(deps.store, source.photo),
+          signature: await readImage(deps.store, source.signature),
+        };
+        const html = applicationHtmlOf({ template, language, model, images });
+        const bytes = await render(deps.renderer, html);
+        const key = documentKeyOf(target.driveCode, target.applicationId, digest);
+        await storeCall(() => deps.store.put(key, bytes, 'application/pdf'));
+        const id = await insertDocument(trx, {
+          applicationId: target.applicationId,
+          sourceDigest: digest,
+          templateCode: template.code,
+          templateVersion: template.version,
+          language,
+          objectKey: key,
+          sizeBytes: bytes.length,
+          sha256: sha256Base64(bytes),
+          madeAt: (deps.now ?? (() => new Date()))(),
+        });
+        if (id === undefined) throw new RowExists();
+        return { id, sizeBytes: bytes.length };
+      },
+      {
+        isolationLevel: 'read committed',
+        objectId: (result) => result.id,
+        newValue: (result) => ({
+          applicationId: target.applicationId,
+          templateCode: template.code,
+          templateVersion: template.version,
+          language,
+          sizeBytes: result.sizeBytes,
+        }),
+      },
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof RowExists) return false;
+    throw error;
+  }
 }
 
 async function readImage(
@@ -348,44 +408,5 @@ async function render(renderer: PdfRenderer, html: string): Promise<Uint8Array> 
   } catch (error) {
     // Never the error of the renderer: its message can hold a part of the HTML.
     throw new DocumentJobError(error instanceof PdfRenderError ? error.code : 'render_failed');
-  }
-}
-
-async function insertAudited(
-  connection: Kysely<unknown>,
-  target: DocumentJobData,
-  run: { jobId: string },
-  row: Parameters<typeof insertDocument>[1],
-): Promise<boolean> {
-  try {
-    await withAudit(
-      connection,
-      {
-        actorId: ACTOR,
-        actorRole: 'system',
-        ip: null,
-        device: null,
-        requestId: run.jobId,
-        action: 'application.pdf_made',
-        objectType: 'application_document',
-        newValue: {
-          applicationId: target.applicationId,
-          templateCode: row.templateCode,
-          templateVersion: row.templateVersion,
-          language: row.language,
-          sizeBytes: row.sizeBytes,
-        },
-      },
-      async (trx) => {
-        const id = await insertDocument(trx, row);
-        if (id === undefined) throw new NoRowMade();
-        return id;
-      },
-      { objectId: (id) => id },
-    );
-    return true;
-  } catch (error) {
-    if (error instanceof NoRowMade) return false;
-    throw error;
   }
 }

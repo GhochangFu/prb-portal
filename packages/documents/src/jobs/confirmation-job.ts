@@ -14,7 +14,7 @@ import type { Kysely } from 'kysely';
 import { DocumentJobError, isPermanentDocumentError } from './errors.js';
 import type { DocumentsLogger } from './pdf-job.js';
 import { parseDocumentJobData, type DocumentJobData } from './queue.js';
-import { countMessages, insertMessages, readDocumentApplication } from './rows.js';
+import { countMessages, insertMessages, languageOf, readDocumentApplication } from './rows.js';
 
 export const CONFIRMATION_PURPOSE = 'application_confirmation';
 
@@ -233,14 +233,6 @@ async function runOnDrive(
   deps.hooks?.afterInsert?.();
   deps.logger.info({ ...fields, event: 'confirmation_queued' }, 'confirmation queued');
   return { status: 'queued' };
-}
-
-function languageOf(declaration: unknown): 'en' | 'bn' {
-  if (typeof declaration === 'object' && declaration !== null) {
-    const language = (declaration as { language?: unknown }).language;
-    if (language === 'en' || language === 'bn') return language;
-  }
-  return 'en';
 }
 
 async function insertAudited(
