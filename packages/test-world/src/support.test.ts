@@ -97,6 +97,7 @@ describe('the support of the test world', () => {
       '0011_candidate_unlink',
       '0012_drive_config_publish',
       '0013_audit_read_index',
+      '0017_summary_draft',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -111,6 +112,7 @@ describe('the support of the test world', () => {
       '0010_draft_declarations',
       '0011_application_submit',
       '0012_application_fee_payment',
+      '0014_draft_summary_outbox',
       '0015_application_document',
     ]);
     expect(await world.link()).toEqual({
@@ -277,6 +279,7 @@ describe('the support of the test world', () => {
       '0010_draft_declarations.sql',
       '0011_application_submit.sql',
       '0012_application_fee_payment.sql',
+      '0014_draft_summary_outbox.sql',
       '0015_application_document.sql',
       '9001_test.sql',
     ]);

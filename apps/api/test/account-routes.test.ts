@@ -113,6 +113,12 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives/:driveCode/application/pdf',
   'PATCH /candidate/v1/drives/:driveCode/application/pdf',
   'DELETE /candidate/v1/drives/:driveCode/application/pdf',
+  // R1-23: My applications; each method that changes data gives 404 after the guard.
+  'GET /candidate/v1/applications',
+  'POST /candidate/v1/applications',
+  'PUT /candidate/v1/applications',
+  'PATCH /candidate/v1/applications',
+  'DELETE /candidate/v1/applications',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';

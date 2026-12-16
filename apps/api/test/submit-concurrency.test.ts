@@ -71,10 +71,13 @@ describe('the final submit at the same time', () => {
         (row) => row.candidate_id === p1.id,
       );
       expect(rows).toHaveLength(1);
+      // R1-23 (drive 0014): the start of the draft writes 1 row of the draft key too (the end of
+      // the draft has candidate_id null).
       const outbox = (await driveRows(w, DBW, 'summary_outbox')).filter(
         (row) => (row.payload as Row).candidate_id === p1.id,
       );
-      expect(outbox).toHaveLength(1);
+      expect(outbox).toHaveLength(2);
+      expect(outbox.filter((row) => Number(row.application_id) > 0)).toHaveLength(1);
       const events = (await driveEvents(w, DBW, 'application.submitted')).filter(
         (event) => event.actor_id === p1.id,
       );
@@ -96,7 +99,11 @@ describe('the final submit at the same time', () => {
     for (const number of numbers) expect(number).toMatch(/^WC24\d{6}$/);
     expect(new Set(numbers).size).toBe(RUNS);
     expect(await driveRows(w, DBW, 'application')).toHaveLength(RUNS);
-    expect(await driveRows(w, DBW, 'summary_outbox')).toHaveLength(RUNS);
+    // R1-23 (drive 0014, L17): for each candidate the start and the end of the draft and the
+    // application.
+    const outbox = await driveRows(w, DBW, 'summary_outbox');
+    expect(outbox).toHaveLength(3 * RUNS);
+    expect(outbox.filter((row) => Number(row.application_id) > 0)).toHaveLength(RUNS);
   });
 
   it('TC-R1-16-43 a save and a submit at the same time', { timeout: 300_000 }, async () => {

@@ -932,12 +932,16 @@ describe('the version trigger and the outbox trigger', () => {
         'summary_version',
       ]);
       // R1-14: the table application_draft has the audit triggers. R1-16 (P9) adds the lock of a
-      // submitted draft; it keeps no counter.
+      // submitted draft; R1-23 (drive 0014) adds the 3 outbox triggers of the draft feed. None
+      // keeps a counter.
       expect(namesOn(triggers, 'application_draft'), code).toEqual([
         'application_draft_lock',
         'audit_delete_guard',
         'audit_row',
         'audit_truncate',
+        'draft_summary_outbox',
+        'draft_summary_outbox_delete',
+        'draft_summary_outbox_submit',
       ]);
       // R1-15: the table application_file has only the audit triggers.
       expect(namesOn(triggers, 'application_file'), code).toEqual([

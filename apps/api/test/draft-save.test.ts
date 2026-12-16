@@ -110,15 +110,20 @@ describe('the save of a section of an application draft', () => {
       device: 'tc-r1-14-17',
       request_id: res.headers['x-request-id'],
     });
+    // R1-23 (drive 0014): the start also wrote the outbox row of the draft; the save writes none.
     const changes = await driveChanges(w, DBW);
-    expect(changes.map((row) => row.operation)).toEqual(['INSERT', 'UPDATE']);
-    expect(changes[1]).toMatchObject({
+    expect(changes.map((row) => [row.table_name, row.operation])).toEqual([
+      ['application_draft', 'INSERT'],
+      ['summary_outbox', 'INSERT'],
+      ['application_draft', 'UPDATE'],
+    ]);
+    expect(changes[2]).toMatchObject({
       table_name: 'application_draft',
       operation: 'UPDATE',
       actor_role: 'candidate',
       actor_id: p1.id,
     });
-    expect(await driveRows(w, DBW, 'summary_outbox')).toEqual([]);
+    expect(await driveRows(w, DBW, 'summary_outbox')).toHaveLength(1);
     expect(await w.auditCounts()).toStrictEqual(central);
   });
 

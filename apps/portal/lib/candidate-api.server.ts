@@ -9,6 +9,10 @@ import {
   type ProfileSection,
 } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
+import {
+  parseApplicationsResponse,
+  type ApplicationsResponse,
+} from '@prb/summary/applications-response';
 import { cache } from 'react';
 import { candidateApiUrl } from './portal-env';
 import { missingSectionsOf } from './profile-sections';
@@ -71,6 +75,18 @@ export async function loadDrives(
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseDriveListResponse(loaded.value);
+  if (value === null) throw new Error('candidate_api_bad_answer');
+  return { status: 'ok', value };
+}
+
+/** GET /candidate/v1/applications (R1-23): the applications of the candidate summary. */
+export async function loadApplications(
+  sessionToken: string | undefined,
+): Promise<Loaded<ApplicationsResponse>> {
+  const loaded = await load('/candidate/v1/applications', sessionToken);
+  if (loaded.status !== 'ok') return loaded;
+  // An answer of another shape is not cast: the portal shows its error page.
+  const value = parseApplicationsResponse(loaded.value);
   if (value === null) throw new Error('candidate_api_bad_answer');
   return { status: 'ok', value };
 }

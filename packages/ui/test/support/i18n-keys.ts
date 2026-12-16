@@ -49,3 +49,19 @@ export const R1_16_KEYS: readonly string[] = [
   ...CONSTABLE_2024,
   ...SI_2024,
 ];
+
+/** The new keys of R1-23 ("My applications"), in the order of the files. */
+export const R1_23_KEYS: readonly string[] = [
+  'applications.intro',
+  'applications.state.draft',
+  'applications.state.complete',
+  'applications.state.feeDue',
+  'applications.state.other',
+  'applications.action.continue',
+  'applications.action.view',
+  'applications.changed',
+  'applications.empty.title',
+  'applications.empty.body',
+  'applications.empty.action',
+  'applications.started',
+];
