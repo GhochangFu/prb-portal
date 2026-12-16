@@ -5,7 +5,7 @@ import { checkAuditChain } from '@prb/audit';
 import { FileStorageError, type FileStore } from '@prb/files';
 import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../src/library/index.js';
-import { DocumentJobError } from '../src/jobs/errors.js';
+import { DocumentJobError, isPermanentDocumentError } from '../src/jobs/errors.js';
 import { runApplicationPdf, type PdfJobDeps } from '../src/jobs/pdf-job.js';
 import { PdfRenderError } from '../src/renderer.js';
 import { createFakeRenderer, type FakeRenderer } from '../src/test-support/fake-renderer.js';
@@ -327,7 +327,7 @@ describe('runApplicationPdf', () => {
     expect(await w.objectAt(first.object_key)).toEqual(firstObject);
   });
 
-  it('TC-R1-17-19 the job waits for the print copy and uses the original after a failed copy', async () => {
+  it('TC-R1-17-19 the job waits for the print copy and makes no PDF without one', async () => {
     const w = world();
     const images = seedImages();
     const { applicationId, candidateId } = await w.seed({ printState: 'none' });
@@ -354,23 +354,38 @@ describe('runApplicationPdf', () => {
     expect(sha256(printPhoto ?? new Uint8Array())).toBe(prints[0]?.print_sha256);
     expect(sha256(printPhoto ?? new Uint8Array())).not.toBe(sha256(images.photo.original));
 
-    for (const state of ['failed', 'skipped'] as const) {
-      const number = state === 'failed' ? '21' : '22';
+    // Design §12.1 and §12.3 (lead decision on DC5): only print copies. Chromium so decodes only
+    // images that the print job re-encoded, never the candidate's upload (F3).
+    for (const state of ['failed', 'skipped', 'no_row'] as const) {
+      const number = { failed: '21', skipped: '22', no_row: '23' }[state];
       const seeded = await w.seed({
-        printState: state,
+        printState: state === 'no_row' ? 'made' : state,
         candidate: {
           applicationNo: `WC240000${number}`,
           mobile: `98766100${number}`,
           email: `p${number}@example.test`,
         },
       });
+      if (state === 'no_row') {
+        await w.sql(DATABASE, (client) =>
+          client.query(
+            "delete from application_file where candidate_id = $1 and slot = 'signature'",
+            [seeded.candidateId],
+          ),
+        );
+      }
       const own = setup(w);
-      await expect(runApplicationPdf(own.deps, job(seeded.applicationId), run())).resolves.toEqual({
-        status: 'made',
-      });
-      const [photo, signature] = dataUrls(own.renderer.calls[0] ?? '');
-      expect(sha256(photo ?? new Uint8Array()), state).toBe(sha256(images.photo.original));
-      expect(sha256(signature ?? new Uint8Array()), state).toBe(sha256(images.signature.original));
+      const before = lines(w, 'application_pdf_failed').length;
+      const error = await errorOf(runApplicationPdf(own.deps, job(seeded.applicationId), run()));
+      expect(error.code, state).toBe('print_copy_missing');
+      expect(isPermanentDocumentError(error), state).toBe(true);
+      expect(own.renderer.calls, state).toEqual([]);
+      expect(await w.documents(seeded.applicationId), state).toEqual([]);
+      const failed = lines(w, 'application_pdf_failed').slice(before);
+      expect(
+        failed.map((entry) => entry.fields.errorCode),
+        state,
+      ).toEqual(['print_copy_missing']);
     }
   });
 
