@@ -188,7 +188,7 @@ test('TC-R1-26-59 the empty state, a bad filter and a list error', async ({
   ]) {
     const answer = await page.goto(path);
     expect(answer?.status(), path).toBe(200);
-    const summary = page.getByRole('alert');
+    const summary = page.getByRole('main').getByRole('alert');
     await expect(summary.getByRole('heading')).toHaveText('There is a problem');
     await expect(summary).toContainText(BAD_FILTER);
     await expect(summary).toBeFocused();
