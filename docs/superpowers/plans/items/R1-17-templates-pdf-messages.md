@@ -204,8 +204,8 @@ Build plan Review Focus line 4 names this item:
 >    - the duplicate check finds "Sk. Rahaman" and "Shaikh Rahman" with the same date of birth and
 >      father's name;
 >    - forms and PDFs show Bengali text correctly.
->    Owners: R1-08 (test `matches common spelling variants`) and R1-17 (test `renders Bengali name
-in PDF`).
+>
+> Owners: R1-08 (test `matches common spelling variants`), R1-17 (`renders Bengali name in PDF`).
 
 Task 6 owns the test `TC-R1-17-90 renders Bengali name in PDF`.
 
