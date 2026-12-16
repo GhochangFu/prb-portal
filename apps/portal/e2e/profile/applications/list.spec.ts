@@ -16,7 +16,6 @@ import {
   NOW,
   P1,
   PAGE,
-  T1,
   card,
   clickUntil,
   expect,
