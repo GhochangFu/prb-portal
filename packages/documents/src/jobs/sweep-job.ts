@@ -3,6 +3,10 @@
 // application with fewer than 2 confirmation rows. The sweep is the only trigger of the 2 jobs.
 // The job IDs come from the data, so a second run adds no second job. A drive that fails and an
 // add that fails do not stop the run (the form of runPrintSweep of @prb/files/jobs).
+// A job that keeps failing never writes its row, so its application stays in the todo list. A
+// keyset cursor per drive and per job name (gate finding F1) lets the sweep move past such
+// applications: a run that reads `limit` IDs keeps the last one, and the next run reads the IDs
+// after it; a run that reads fewer than `limit` IDs starts the next run from the oldest again.
 import { errorFields, openAuditDatabases, type AuditLogger } from '@prb/audit';
 import type { DocumentJobData } from './queue.js';
 import { readConfirmationTodo, readPdfTodo } from './rows.js';
@@ -10,15 +14,47 @@ import { readConfirmationTodo, readPdfTodo } from './rows.js';
 /** The most applications of 1 drive and 1 job name in 1 run. */
 export const DOCUMENTS_SWEEP_LIMIT = 500;
 
+/**
+ * The cursors of the sweep: the key `<driveCode>:<pdf|confirmation>`, the value the last ID that
+ * a full run read. In the memory of the worker process: a new process starts from the oldest.
+ */
+export type SweepCursors = Map<string, string>;
+
+const CURSORS: SweepCursors = new Map();
+
+/** Reads 1 page after the cursor of `key` and moves the cursor (see the head of the file). */
+async function readPage(
+  cursors: SweepCursors,
+  key: string,
+  limit: number,
+  read: (afterId: string) => Promise<string[]>,
+): Promise<string[]> {
+  const ids = await read(cursors.get(key) ?? '0');
+  const last = ids.at(-1);
+  if (ids.length >= limit && last !== undefined) cursors.set(key, last);
+  else cursors.delete(key);
+  return ids;
+}
+
 /** Each `add` gives true when it added, retried or replaced a job, false when the queue has the job. */
 export async function runDocumentsSweep(
-  deps: { centralDatabaseUrl: string; logger: AuditLogger; confirmations: boolean },
+  deps: {
+    centralDatabaseUrl: string;
+    logger: AuditLogger;
+    confirmations: boolean;
+    /** Default DOCUMENTS_SWEEP_LIMIT. */
+    limit?: number;
+    /** Default the cursors of the process. */
+    cursors?: SweepCursors;
+  },
   add: {
     pdf: (data: DocumentJobData) => Promise<boolean>;
     confirmation: (data: DocumentJobData) => Promise<boolean>;
   },
 ): Promise<{ pdfQueued: number; confirmationQueued: number }> {
   const databases = openAuditDatabases(deps.centralDatabaseUrl);
+  const limit = deps.limit ?? DOCUMENTS_SWEEP_LIMIT;
+  const cursors = deps.cursors ?? CURSORS;
   let pdfQueued = 0;
   let confirmationQueued = 0;
   // An error of the queue for 1 application: that job is not queued, the run goes on, and the
@@ -49,9 +85,13 @@ export async function runDocumentsSweep(
       let confirmationTodo: string[];
       try {
         const db = databases.open(ref);
-        pdfTodo = await readPdfTodo(db, DOCUMENTS_SWEEP_LIMIT);
+        pdfTodo = await readPage(cursors, `${driveCode}:pdf`, limit, (afterId) =>
+          readPdfTodo(db, limit, afterId),
+        );
         confirmationTodo = deps.confirmations
-          ? await readConfirmationTodo(db, DOCUMENTS_SWEEP_LIMIT)
+          ? await readPage(cursors, `${driveCode}:confirmation`, limit, (afterId) =>
+              readConfirmationTodo(db, limit, afterId),
+            )
           : [];
       } catch (error) {
         // A drive that fails does not stop the others; the next run tries again.

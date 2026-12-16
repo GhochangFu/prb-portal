@@ -147,20 +147,34 @@ export async function insertMessages(
   return count;
 }
 
-/** The IDs of the submitted applications with no application_pdf row, oldest first. */
-export async function readPdfTodo(db: Kysely<unknown>, limit: number): Promise<string[]> {
+/**
+ * The IDs of the submitted applications with no application_pdf row, oldest first, after the ID
+ * `afterId` (the keyset cursor of the sweep; '0' for the start).
+ */
+export async function readPdfTodo(
+  db: Kysely<unknown>,
+  limit: number,
+  afterId = '0',
+): Promise<string[]> {
   const result = await sql<{ id: string }>`select a.id::text as id from application a
-    where a.submitted_at is not null
+    where a.id > ${afterId}::bigint and a.submitted_at is not null
       and not exists (select 1 from application_document d
                        where d.application_id = a.id and d.kind = 'application_pdf')
     order by a.id limit ${limit}`.execute(db);
   return result.rows.map((row) => row.id);
 }
 
-/** The IDs of the complete applications with fewer than 2 confirmation rows, oldest first. */
-export async function readConfirmationTodo(db: Kysely<unknown>, limit: number): Promise<string[]> {
+/**
+ * The IDs of the complete applications with fewer than 2 confirmation rows, oldest first, after
+ * the ID `afterId` (the keyset cursor of the sweep; '0' for the start).
+ */
+export async function readConfirmationTodo(
+  db: Kysely<unknown>,
+  limit: number,
+  afterId = '0',
+): Promise<string[]> {
   const result = await sql<{ id: string }>`select a.id::text as id from application a
-    where a.submitted_at is not null and a.state = 'submitted'
+    where a.id > ${afterId}::bigint and a.submitted_at is not null and a.state = 'submitted'
       and a.payment_state in ('not_required', 'paid')
       and (select count(*) from application_message m
             where m.application_id = a.id and m.kind = 'confirmation') < 2

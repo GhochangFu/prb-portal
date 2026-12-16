@@ -17,3 +17,4 @@ export type {
   ConfirmationMessage,
 } from './confirmation-job.js';
 export { DOCUMENTS_SWEEP_LIMIT, runDocumentsSweep } from './sweep-job.js';
+export type { SweepCursors } from './sweep-job.js';
