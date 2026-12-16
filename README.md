@@ -2334,8 +2334,9 @@ old columns. The marks and the grade are keys of the JSON items of the education
 ### The `v2` drive files
 
 `kp_cons_2024`, `wbp_cons_2024` and `wbp_si_2024` each have `v2.json`, `v2.candidates.json` and
-`v2.report.json` with the legacy fields (`nco_registration_no`, `msp_area`, `msp_discipline`,
-`govt_employed`, `govt_organisation`, `criminal_case`), the legacy labels and help texts, and the
+`v2.report.json` with the legacy fields (`govt_employed`, `govt_organisation` and `criminal_case` in all 3
+drives; `nco_registration_no`, `msp_area` and `msp_discipline` only in the 2 constable drives,
+`kp_cons_2024` and `wbp_cons_2024`), the legacy labels and help texts, and the
 full legacy preview checklist. A published version does not change: the `v1` files stay byte for
 byte as they are (a hash test guards them), and `kp_si_2023` has no `v2`. The format has no new
 key. The `v2` file of a drive differs from `v1` by new fields and texts, and in `kp_cons_2024` and
@@ -2350,7 +2351,8 @@ both fields.
 The key `previewChecklist` accepts the pseudo IDs `father_name`, `mother_name`, `perm_district`,
 `perm_police_station`, `perm_post_office`, `perm_pin_code` and `community`, with the old `name` and
 `post`. A profile ID gives a box of the kind `profile` (no field). The box `community` shows only
-when the profile has a community. The ID `nco` gives the box of the exempted category (kind
+when the profile has a community. The entry `nco` (the field `nco`, the constant `STANDARD_FIELDS.exemptedCategory`; not
+`nco_registration_no`, which has a normal field box) gives the box of the exempted category (kind
 `exempted`), shown when the field is visible. `@prb/application` makes the boxes, the digest and
 the declaration set from them; no file of `apps/api/src/application`, `apps/portal/components/apply`
 or `packages/application/src` names a drive code or a field ID of a drive file. The preview shows
