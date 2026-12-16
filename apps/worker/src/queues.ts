@@ -13,6 +13,7 @@ export const QUEUES = {
   summaryRebuild: 'summary-rebuild',
   notification: NOTIFICATION_QUEUE,
   duplicateCheck: 'duplicate-check',
+  holdCheck: 'hold-check',
   filePrint: 'file-print',
   filePrintSweep: 'file-print-sweep',
 } as const;
@@ -37,6 +38,11 @@ export const SUMMARY_JOBS = {
 // job scheduler, which runs it each DUPLICATE_CHECK_INTERVAL_MS.
 export const DUPLICATE_JOBS = { check: 'duplicate-check' } as const;
 export const DUPLICATE_CHECK_INTERVAL_MS = 5000;
+
+// The hold re-check job (R1-68), on the queue with the same name. The name is also the ID of its
+// job scheduler, which runs it each HOLD_CHECK_INTERVAL_MS.
+export const HOLD_JOBS = { check: 'hold-check' } as const;
+export const HOLD_CHECK_INTERVAL_MS = 5000;
 
 // The print copy jobs of the uploaded files (R1-15): print-copy on the queue `file-print` (the API
 // and the sweep add it) and the sweep on the queue `file-print-sweep`. The name of the sweep is

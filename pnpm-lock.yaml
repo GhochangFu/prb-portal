@@ -504,6 +504,9 @@ importers:
       '@prb/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@prb/holds':
+        specifier: workspace:*
+        version: link:../../packages/holds
       '@prb/http':
         specifier: workspace:*
         version: link:../../packages/http
