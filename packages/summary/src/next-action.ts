@@ -23,14 +23,16 @@ export type NextAction =
   | { kind: 'none' };
 
 /** The kind of an application from the summary values: the 1 rule of the state text and of the
- * next action. Exact match only; each other pair is 'other'. */
-export type ApplicationKind = 'draft' | 'complete' | 'feeDue' | 'other';
+ * next action. Exact match only; each other pair is 'other' (also 'held' of R1-68: "In process").
+ * 'cancelled': a held application that the PRB admin cancelled (R1-68). */
+export type ApplicationKind = 'draft' | 'complete' | 'feeDue' | 'cancelled' | 'other';
 
 export function applicationKindOf(
   state: string | null,
   paymentState: string | null,
 ): ApplicationKind {
   if (state === 'draft') return 'draft';
+  if (state === 'cancelled') return 'cancelled';
   if (state !== 'submitted' || paymentState === null) return 'other';
   if (isApplicationComplete(state, paymentState)) return 'complete';
   return paymentState === 'pending' ? 'feeDue' : 'other';
@@ -61,6 +63,7 @@ export function nextActionOf(input: NextActionInput): NextAction {
     case 'feeDue':
       // No payment now (owner decision of 2026-12-15): the action is text only.
       return { kind: 'pay', inactive: true };
+    case 'cancelled':
     case 'other':
       return { kind: 'none' };
   }

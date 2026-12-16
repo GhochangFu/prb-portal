@@ -552,6 +552,7 @@
   "applications.state.complete": "Submitted – complete",
   "applications.state.feeDue": "Submitted – fee not paid",
   "applications.state.other": "In process",
+  "applications.state.cancelled": "Cancelled",
   "applications.action.continue": "Continue the application",
   "applications.action.view": "View the application",
   "applications.changed": "Last change: {date}",
