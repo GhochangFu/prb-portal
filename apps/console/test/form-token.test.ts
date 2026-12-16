@@ -88,8 +88,13 @@ describe('the form token of the duplicate actions', () => {
     const changed = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
     expect(duplicateTokenOk(SESSION, entry, 'confirm', changed)).toBe(false);
     // A value that is not a text: false, no error.
-    for (const given of [42, null, undefined, {}]) {
-      expect(duplicateTokenOk(SESSION, entry, 'confirm', given), String(given)).toBe(false);
+    for (const [label, given] of [
+      ['42', 42],
+      ['null', null],
+      ['undefined', undefined],
+      ['object', {}],
+    ] as const) {
+      expect(duplicateTokenOk(SESSION, entry, 'confirm', given), label).toBe(false);
     }
     // The token of a duplicate action is not the token of a drive action of the same texts.
     expect(token).not.toBe(formTokenOf(SESSION, entry, 'confirm', 'approve'));

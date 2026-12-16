@@ -456,3 +456,118 @@ export const AUDIT_TEXT = {
   firstBroken: (seq: string) => ` (first broken sequence ${seq})`,
   backToLog: 'Back to the audit log',
 } as const;
+
+/** The texts of the duplicate-check pages (R1-26, the "Screen texts" of the test-case file). */
+export const DUPLICATE_TEXT = {
+  listTitle: 'Duplicate check – WBPRB Admin Console',
+  pairTitle: 'Duplicate pair – WBPRB Admin Console',
+  notFoundTitle: 'Duplicate pair not found – WBPRB Admin Console',
+  errorPrefix: 'Error: ',
+  heading: 'Duplicate check',
+  pairHeading: 'Duplicate pair',
+  filtersHeading: 'Filters',
+  resultsHeading: 'Results',
+  accountsHeading: 'The 2 candidate accounts',
+  decisionHeading: 'Decision',
+  unlinkHeading: 'Unlink',
+  decideHeading: 'Decide this pair',
+  unlinkFormHeading: 'Unlink the 2 accounts',
+  // The filter form.
+  state: 'State',
+  drive: 'Drive',
+  allDrives: 'All drives',
+  age: 'Age of the pair',
+  anyAge: 'Any age',
+  olderThan7: 'Older than 7 days',
+  olderThan30: 'Older than 30 days',
+  apply: 'Apply filters',
+  clear: 'Clear filters',
+  nextPage: 'Next page',
+  firstPage: 'First page',
+  paging: 'Pages',
+  viewPair: (reg1: string, reg2: string) => `View the pair of ${reg1} and ${reg2}`,
+  backToQueue: 'Back to the queue',
+  confirm: 'Confirm: same person',
+  refuse: 'Refuse: not the same person',
+  unlink: 'Unlink the 2 accounts',
+  // The count, with the number in the Indian digit groups.
+  count: (number: string, one: boolean) =>
+    one ? `${number} pair matches these filters.` : `${number} pairs match these filters.`,
+  emptyTitle: 'No duplicate pairs',
+  emptyBody: 'No duplicate pairs match these filters.',
+  // The list table.
+  listCaption: 'Duplicate pairs',
+  detected: 'Detected',
+  candidate1: 'Candidate 1',
+  candidate2: 'Candidate 2',
+  score: 'Score',
+  pair: 'Pair',
+  // The pair table.
+  pairCaption: 'The 2 candidate accounts',
+  field: 'Field',
+  match: 'Match',
+  registrationNo: 'Registration number',
+  name: 'Name',
+  dateOfBirth: 'Date of birth',
+  fatherName: "Father's name",
+  motherName: "Mother's name",
+  yes: 'Yes',
+  no: 'No',
+  notCompared: 'Not compared',
+  notGiven: 'Not given',
+  scoreOf: (score: string) => `${score} of 100`,
+  // The decision and the unlink.
+  decision: 'Decision',
+  decidedBy: 'Decided by',
+  decidedAt: 'Decided at',
+  reason: 'Reason',
+  unlinkedBy: 'Unlinked by',
+  unlinkedAt: 'Unlinked at',
+  reasonCode: 'Reason code',
+  noDecision: 'No decision yet.',
+  // The form fields.
+  reasonConfirm: 'Reason for the confirm',
+  reasonRefuse: 'Reason for the refusal',
+  selectReasonCode: 'Select a reason code',
+  reasonUnlink: 'Reason for the unlink',
+  // The errors.
+  problem: 'There is a problem',
+  enterReason: 'Enter the reason',
+  reasonTooLong: 'The reason must be 1000 characters or fewer',
+  badFilter: 'The filter is not valid. Check the values and try again.',
+  listError: 'The duplicate queue cannot be shown now. Try again later.',
+  actionFailedTitle: 'The action cannot be done now',
+  actionFailed: 'The action cannot be done now. Try again later.',
+  noAccess: 'You do not have access to this page',
+  notFound: 'Duplicate pair not found',
+  unknown: 'Unknown',
+  requestId: (id: string) => `Request ID: ${id}`,
+  // The words of the values. A value that is not in a list shows "Unknown".
+  /** The state of a pair. */
+  stateWords: {
+    open: 'Open',
+    duplicate: 'Same person (linked)',
+    not_duplicate: 'Not the same person',
+  },
+  /** The state of a pair with the status not_duplicate after an unlink. */
+  unlinkedWord: 'Not the same person (unlinked)',
+  /** The decision of a pair. */
+  decisionWords: { duplicate: 'Same person', not_duplicate: 'Not the same person' },
+  /** The reason code of an unlink. */
+  reasonCodeWords: {
+    different_person: 'Different persons',
+    wrong_decision: 'Wrong decision',
+    data_entry_error: 'Data entry error',
+    other: 'Other',
+  },
+  /** The notices of the pair page after an action. */
+  notices: {
+    confirmed: 'The 2 accounts are linked.',
+    refused: 'The pair is saved as not the same person.',
+    unlinked: 'The 2 accounts are unlinked.',
+    'unlinked-still-linked':
+      'The 2 accounts are unlinked. They are still linked through other confirmed pairs.',
+    'already-decided': 'This pair was already decided. The page shows the current decision.',
+    'not-linked': 'This pair is not linked now. The page shows the current state.',
+  },
+} as const;

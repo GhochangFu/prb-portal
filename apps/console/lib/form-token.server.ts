@@ -8,6 +8,17 @@
 // .server module.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DriveAction } from './admin-api.server';
+import type { DuplicateAction } from './duplicate-view';
+
+// The constant-time compare of a given value with the expected token (a value that is not a text:
+// false).
+function tokenOk(expected: string, given: unknown): boolean {
+  if (typeof given !== 'string') return false;
+  const want = Buffer.from(expected, 'utf8');
+  const actual = Buffer.from(given, 'utf8');
+  if (actual.length !== want.length) return false;
+  return timingSafeEqual(actual, want);
+}
 
 /** base64url(HMAC-SHA256(key = session token, 'drive-act:<code>:<version>:<action>')). */
 export function formTokenOf(
@@ -29,9 +40,29 @@ export function formTokenOk(
   action: DriveAction,
   given: unknown,
 ): boolean {
-  if (typeof given !== 'string') return false;
-  const expected = Buffer.from(formTokenOf(sessionToken, code, version, action), 'utf8');
-  const actual = Buffer.from(given, 'utf8');
-  if (actual.length !== expected.length) return false;
-  return timingSafeEqual(actual, expected);
+  return tokenOk(formTokenOf(sessionToken, code, version, action), given);
+}
+
+// The form token of the action forms of the duplicate pairs (R1-26, planner decision D12): bound to
+// the session, the entry and the action. The path ID is read in lower case.
+
+/** base64url(HMAC-SHA256(key = session token, 'duplicate-act:<entry id in lower case>:<action>')). */
+export function duplicateTokenOf(
+  sessionToken: string,
+  entryId: string,
+  action: DuplicateAction,
+): string {
+  return createHmac('sha256', sessionToken)
+    .update(`duplicate-act:${entryId.toLowerCase()}:${action}`)
+    .digest('base64url');
+}
+
+/** true only for a text that is the token of the session, the entry and the action. */
+export function duplicateTokenOk(
+  sessionToken: string,
+  entryId: string,
+  action: DuplicateAction,
+  given: unknown,
+): boolean {
+  return tokenOk(duplicateTokenOf(sessionToken, entryId, action), given);
 }
