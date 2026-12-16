@@ -4,6 +4,12 @@
 // no permission: the admin group checks each call.
 import 'server-only';
 import { consoleEnv } from './console-env';
+import {
+  ENTRY_ID,
+  type DuplicateAction,
+  type DuplicatePairAnswer,
+  type DuplicateQueueAnswer,
+} from './duplicate-view';
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
 import { STAFF_COOKIE, type Forward } from './request-info';
@@ -61,19 +67,31 @@ const KNOWN: Readonly<Record<number, Exclude<Loaded<unknown>['status'], 'ok' | '
   404: 'not_found',
 };
 
-// 1 GET of the admin group. A 200 body that is not JSON throws (the error page). Each other
-// status, a time-out, a network error and a bad ADMIN_API_URL give unavailable and 1 log line.
-async function load<T>(path: string, token: string, forward: Forward): Promise<Loaded<T>> {
-  let res: Response;
+// The headers of a call: the session cookie, the User-Agent and the client address of the browser.
+function callHeaders(token: string, forward: Forward): Record<string, string> {
+  const headers: Record<string, string> = { cookie: `${STAFF_COOKIE}=${token}` };
+  if (forward.userAgent !== undefined) headers['user-agent'] = forward.userAgent;
+  if (forward.ip !== undefined) headers['x-forwarded-for'] = forward.ip;
+  return headers;
+}
+
+// 1 GET of the admin group, or undefined after a time-out, a network error or a bad ADMIN_API_URL
+// (1 log line). The log line has the path only: the query (the filter values) is not in it.
+async function get(
+  path: string,
+  query: string,
+  token: string,
+  forward: Forward,
+): Promise<Response | undefined> {
   try {
-    const headers: Record<string, string> = { cookie: `${STAFF_COOKIE}=${token}` };
-    if (forward.userAgent !== undefined) headers['user-agent'] = forward.userAgent;
-    if (forward.ip !== undefined) headers['x-forwarded-for'] = forward.ip;
-    res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
-      headers,
-      cache: 'no-store',
-      signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
-    });
+    return await fetch(
+      new URL(query === '' ? path : `${path}?${query}`, consoleEnv().adminApiUrl),
+      {
+        headers: callHeaders(token, forward),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
+      },
+    );
   } catch (error) {
     log({
       event: 'admin_api_unavailable',
@@ -81,14 +99,29 @@ async function load<T>(path: string, token: string, forward: Forward): Promise<L
       path,
       errorName: error instanceof Error ? error.name : 'unknown',
     });
-    return { status: 'unavailable' };
+    return undefined;
   }
+}
+
+// The Loaded value of an answer. A 200 body that is not JSON throws (the error page). Each other
+// status gives unavailable and 1 log line (the path only).
+async function loadedOf<T>(
+  res: Response | undefined,
+  path: string,
+  forward: Forward,
+): Promise<Loaded<T>> {
+  if (res === undefined) return { status: 'unavailable' };
   if (res.status === 200) return { status: 'ok', value: (await res.json()) as T };
   await res.body?.cancel().catch(() => undefined);
   const known = KNOWN[res.status];
   if (known !== undefined) return { status: known };
   log({ event: 'admin_api_unavailable', requestId: forward.requestId, path, status: res.status });
   return { status: 'unavailable' };
+}
+
+// 1 GET of the admin group with no query.
+async function load<T>(path: string, token: string, forward: Forward): Promise<Loaded<T>> {
+  return loadedOf<T>(await get(path, '', token, forward), path, forward);
 }
 
 export function getMe(token: string, forward: Forward): Promise<Loaded<MeView>> {
@@ -371,18 +404,25 @@ export async function act(
   if (base === undefined || !Object.hasOwn(ACTION_ROUTE, action)) {
     return { status: 404, body: null };
   }
-  const path = `${base}/versions/${version}/${ACTION_ROUTE[action]}`;
+  return post(`${base}/versions/${version}/${ACTION_ROUTE[action]}`, token, forward, body);
+}
+
+// 1 POST of the admin group. The body is the JSON of the given keys. The Origin header is the one
+// of the browser request (never a made value; none when the browser sent none). A network error
+// or a time-out gives { network: true } and 1 log line; a body that is not JSON gives a null body.
+async function post(
+  path: string,
+  token: string,
+  forward: Forward & { origin: string | null },
+  body: Record<string, string>,
+): Promise<{ status: number; body: unknown } | { network: true }> {
   try {
-    const headers: Record<string, string> = {
-      cookie: `${STAFF_COOKIE}=${token}`,
-      'content-type': 'application/json',
-    };
-    if (forward.userAgent !== undefined) headers['user-agent'] = forward.userAgent;
-    if (forward.ip !== undefined) headers['x-forwarded-for'] = forward.ip;
-    if (forward.origin !== null) headers.origin = forward.origin;
+    const headers = { ...callHeaders(token, forward), 'content-type': 'application/json' };
+    const withOrigin: Record<string, string> =
+      forward.origin === null ? headers : { ...headers, origin: forward.origin };
     const res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
       method: 'POST',
-      headers,
+      headers: withOrigin,
       body: JSON.stringify(body),
       cache: 'no-store',
       signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
@@ -398,6 +438,63 @@ export async function act(
     });
     return { network: true };
   }
+}
+
+// ---- The duplicate queue (R1-26). The console calls only the admin group (planner decision D3
+// of R1-24): the queue store of @prb/duplicates is not a dependency of the console. ----
+
+const DUPLICATES_PATH = '/admin/v1/duplicates';
+
+// The closed map of the actions to the end of the route.
+const DUPLICATE_ROUTE: Readonly<Record<DuplicateAction, string>> = {
+  confirm: 'decision',
+  refuse: 'decision',
+  unlink: 'unlink',
+};
+
+export type DuplicateListLoaded = Loaded<DuplicateQueueAnswer> | { status: 'bad_request' };
+
+/** GET /admin/v1/duplicates with the query of queueQuery(). The log line has only the path. */
+export async function getDuplicates(
+  token: string,
+  forward: Forward,
+  query: Record<string, string>,
+): Promise<DuplicateListLoaded> {
+  const res = await get(DUPLICATES_PATH, new URLSearchParams(query).toString(), token, forward);
+  if (res?.status === 400) {
+    await res.body?.cancel().catch(() => undefined);
+    return { status: 'bad_request' };
+  }
+  return loadedOf<DuplicateQueueAnswer>(res, DUPLICATES_PATH, forward);
+}
+
+/** GET /admin/v1/duplicates/:id. An id that is not a UUID makes no call and gives not_found. */
+export function getDuplicate(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<DuplicatePairAnswer>> {
+  if (!ENTRY_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${DUPLICATES_PATH}/${id.toLowerCase()}`, token, forward);
+}
+
+/**
+ * 1 POST of an action: confirm and refuse go to /decision, unlink goes to /unlink (a closed map).
+ * The body is the JSON of the given keys. An id that is not a UUID or an action that is not known
+ * makes no call and gives { status: 404, body: null }.
+ */
+export function actDuplicate(
+  token: string,
+  forward: Forward & { origin: string | null },
+  id: string,
+  action: DuplicateAction,
+  body: Record<string, string>,
+): Promise<{ status: number; body: unknown } | { network: true }> {
+  if (!ENTRY_ID.test(id) || !Object.hasOwn(DUPLICATE_ROUTE, action)) {
+    return Promise.resolve({ status: 404, body: null });
+  }
+  const path = `${DUPLICATES_PATH}/${id.toLowerCase()}/${DUPLICATE_ROUTE[action]}`;
+  return post(path, token, forward, body);
 }
 
 // ---- The audit log view (R1-28). ----

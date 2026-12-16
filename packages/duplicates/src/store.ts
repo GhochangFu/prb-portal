@@ -2,8 +2,11 @@
 // candidate_link and duplicate_check_work. Only this module has SQL for these 3 tables. Each
 // statement is a fixed text and each value is a parameter. Each write runs in the transaction of
 // withAudit of the caller. An error of a constraint or of a value can hold values of the row (the
-// detail of PostgreSQL), so a write gives DuplicateStoreError with no value. After its insert, a
-// link row gets only the 4 unlink columns (R1-50): the row stays for the history.
+// detail of PostgreSQL), so a write gives DuplicateStoreError with no value. A link row gets the
+// reason of the confirm (link_reason, R1-26) at its insert. After its insert, a link row gets only
+// the 4 unlink columns (R1-50): the row stays for the history. The list and the count of the queue
+// (R1-26) take a filter: the status, the latest detected_at and a condition on 1 account of the
+// pair (a SQL fragment of the caller with parameters only).
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { MatchFields } from './match/match.js';
 
@@ -135,6 +138,36 @@ async function write<T>(run: () => Promise<T>): Promise<T> {
 // The canonical order of a pair (the order of the lower-case UUID texts, the same order as the
 // PostgreSQL type uuid). Throws Error('duplicate_pair_invalid') when the 2 IDs are equal or one is
 // not a UUID.
+export interface EntryFilter {
+  status: DuplicateStatus;
+  detectedUntil?: Date; // only the entries with detected_at <= this time
+  // A condition on 1 account of the pair (a SQL fragment with parameters only). An entry matches
+  // when the condition is true for account_a or for account_b.
+  accountMatch?: (account: RawBuilder<unknown>) => RawBuilder<unknown>;
+}
+
+export interface EntryLink {
+  linkedAt: Date;
+  linkedBy: string;
+  linkReason: string | null; // null: a link made before 0019
+  unlinkedAt: Date | null;
+  unlinkedBy: string | null;
+  unlinkReasonCode: UnlinkReasonCode | null;
+  unlinkReason: string | null;
+}
+
+// The condition of the filter (1 fixed statement part; each value is a parameter).
+function filterOf(filter: EntryFilter): RawBuilder<unknown> {
+  const until =
+    filter.detectedUntil === undefined ? sql`true` : sql`detected_at <= ${filter.detectedUntil}`;
+  const match =
+    filter.accountMatch === undefined
+      ? sql`true`
+      : sql`(${filter.accountMatch(sql`duplicate_entry.account_a`)}
+          or ${filter.accountMatch(sql`duplicate_entry.account_b`)})`;
+  return sql`status = ${filter.status} and ${until} and ${match}`;
+}
+
 export function pairOf(x: string, y: string): { accountA: string; accountB: string } {
   if (!UUID_PATTERN.test(x) || !UUID_PATTERN.test(y)) throw new Error('duplicate_pair_invalid');
   const a = x.toLowerCase();
@@ -187,10 +220,10 @@ export async function findEntry(db: Db, id: string): Promise<DuplicateEntry | un
   return row === undefined ? undefined : toEntry(row);
 }
 
-// The entries with the status, in the order of detected_at, then id, after the position `after`.
+// The entries of the filter, in the order of detected_at, then id, after the position `after`.
 export async function listEntries(
   db: Db,
-  input: { status: DuplicateStatus; limit: number; after?: { detectedAtText: string; id: string } },
+  input: EntryFilter & { limit: number; after?: { detectedAtText: string; id: string } },
 ): Promise<DuplicateEntry[]> {
   const after: RawBuilder<unknown> =
     input.after === undefined
@@ -198,9 +231,44 @@ export async function listEntries(
       : sql`(detected_at, id) > (${input.after.detectedAtText}::timestamptz,
           ${input.after.id}::uuid)`;
   const result = await sql<EntryRow>`select ${ENTRY_COLUMNS} from public.duplicate_entry
-    where status = ${input.status} and ${after}
+    where ${filterOf(input)} and ${after}
     order by detected_at, id limit ${input.limit}`.execute(db);
   return result.rows.map(toEntry);
+}
+
+// The number of the entries of the filter.
+export async function countEntries(db: Db, filter: EntryFilter): Promise<number> {
+  const result = await sql<{ total: number }>`select count(*)::int as total
+    from public.duplicate_entry where ${filterOf(filter)}`.execute(db);
+  return result.rows[0]?.total ?? 0;
+}
+
+// The link of the entry (1 link for each entry: candidate_link_entry_id_key), or undefined. Not a
+// UUID: undefined.
+export async function findLinkOfEntry(db: Db, entryId: string): Promise<EntryLink | undefined> {
+  if (!UUID_PATTERN.test(entryId)) return undefined;
+  const result = await sql<{
+    linked_at: Date;
+    linked_by: string;
+    link_reason: string | null;
+    unlinked_at: Date | null;
+    unlinked_by: string | null;
+    unlink_reason_code: UnlinkReasonCode | null;
+    unlink_reason: string | null;
+  }>`select linked_at, linked_by::text as linked_by, link_reason, unlinked_at,
+      unlinked_by::text as unlinked_by, unlink_reason_code, unlink_reason
+    from public.candidate_link where entry_id = ${entryId}::uuid`.execute(db);
+  const row = result.rows[0];
+  if (row === undefined) return undefined;
+  return {
+    linkedAt: row.linked_at,
+    linkedBy: row.linked_by,
+    linkReason: row.link_reason,
+    unlinkedAt: row.unlinked_at,
+    unlinkedBy: row.unlinked_by,
+    unlinkReasonCode: row.unlink_reason_code,
+    unlinkReason: row.unlink_reason,
+  };
 }
 
 // Call it inside withAudit. Changes the row only when its status is open. 'not_found': no row
@@ -225,7 +293,7 @@ export async function decideEntry(
   return found.rows.length === 0 ? 'not_found' : 'already_decided';
 }
 
-// Call it inside withAudit.
+// Call it inside withAudit. reason: the reason of the confirm (link_reason, R1-26).
 export async function insertLink(
   trx: Transaction<unknown>,
   input: {
@@ -234,14 +302,15 @@ export async function insertLink(
     accountB: string;
     entryId: string;
     linkedBy: string;
+    reason: string;
     now: Date;
   },
 ): Promise<void> {
   await write(() =>
     sql`insert into public.candidate_link (id, account_a, account_b, entry_id, linked_at,
-      linked_by)
+      linked_by, link_reason)
     values (${input.id}::uuid, ${input.accountA}::uuid, ${input.accountB}::uuid,
-      ${input.entryId}::uuid, ${input.now}, ${input.linkedBy}::uuid)`.execute(trx),
+      ${input.entryId}::uuid, ${input.now}, ${input.linkedBy}::uuid, ${input.reason})`.execute(trx),
   );
 }
 

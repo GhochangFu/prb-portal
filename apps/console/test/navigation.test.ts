@@ -55,7 +55,13 @@ const BOSS: MeLike = { role: 'boss', permissions: [grant('helpdesk.search', 'kps
 describe('console navigation', () => {
   it('TC-R1-24-32 with all 9 keys built, shows only the functions of the role and the grants', () => {
     expect(consoleNavigation(SA1, ALL_KEYS)).toEqual(ALL_KEYS);
-    expect(consoleNavigation(PA1, ALL_KEYS)).toEqual(['dashboard', 'drives', 'audit']);
+    // R1-26: PA1 reads the duplicate queue (duplicate.read).
+    expect(consoleNavigation(PA1, ALL_KEYS)).toEqual([
+      'dashboard',
+      'drives',
+      'duplicates',
+      'audit',
+    ]);
     expect(consoleNavigation(PU1, ALL_KEYS)).toEqual(['helpdesk']);
     expect(consoleNavigation(PU4, ALL_KEYS)).toEqual(['helpdesk', 'duplicates']);
     expect(consoleNavigation(PU2, ALL_KEYS)).toEqual([]);
@@ -66,13 +72,23 @@ describe('console navigation', () => {
     expect(vi.mocked(allows)).toHaveBeenCalled();
   });
 
-  it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration and the audit log', () => {
-    // R1-28 adds the audit log.
-    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'audit']);
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
-    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
+  it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration, the duplicate check and the audit log', () => {
+    // R1-28 adds the audit log, R1-26 the duplicate check.
+    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'duplicates', 'audit']);
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
+      'dashboard',
+      'drives',
+      'duplicates',
+      'audit',
+    ]);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
+      'dashboard',
+      'drives',
+      'duplicates',
+      'audit',
+    ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
-    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
   });
 
   it('TC-R1-29-69 the navigation entry of the drive configuration follows config.read', () => {
@@ -82,13 +98,51 @@ describe('console navigation', () => {
     };
     expect(BUILT_FUNCTIONS).toContain('dashboard');
     expect(BUILT_FUNCTIONS).toContain('drives');
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
-    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(['dashboard', 'drives', 'audit']);
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
+      'dashboard',
+      'drives',
+      'duplicates',
+      'audit',
+    ]);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
+      'dashboard',
+      'drives',
+      'duplicates',
+      'audit',
+    ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
     expect(consoleNavigation({ role: 'vle_operator', permissions: [] }, BUILT_FUNCTIONS)).toEqual(
       [],
     );
     expect(consoleNavigation(forged, BUILT_FUNCTIONS)).toEqual([]);
+  });
+
+  it('TC-R1-26-03 the navigation shows Duplicate check only with duplicate.read', () => {
+    vi.mocked(allows).mockClear();
+    const PU5: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('duplicate.review', 'kpsi26')],
+    };
+    const PU7: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('duplicate.check', null, { revokedAt: '2026-12-15T09:00:00.000Z' })],
+    };
+    const all = ['dashboard', 'drives', 'duplicates', 'audit'];
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(all);
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation(PU5, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation(PU7, BUILT_FUNCTIONS)).toEqual([]);
+    expect(consoleNavigation(BOSS, BUILT_FUNCTIONS)).toEqual([]);
+    expect(firstPath({ ...PU4, passwordMustChange: false }, '/')).toBe('/duplicates');
+    // The rule of the key is allows() of @prb/staff with duplicate.read (no second copy).
+    expect(
+      vi
+        .mocked(allows)
+        .mock.calls.some(([role, , code]) => role === 'prb_user' && code === 'duplicate.read'),
+    ).toBe(true);
   });
 
   it('TC-R1-24-03 (first path) after the sign-in goes to the first function or the returnTo', () => {

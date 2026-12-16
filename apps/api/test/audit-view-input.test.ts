@@ -144,7 +144,8 @@ describe('the input rules of the audit list', () => {
     const changedPayload = `${swap(payload.charAt(0))}${payload.slice(1)}.${check}`;
     const changedCheck = `${payload}.${check.slice(0, -1)}${check.endsWith('0') ? '1' : '0'}`;
     const duplicate = encodeCursor({
-      status: 'open',
+      filter: { status: 'open', drive: null, olderThanDays: null },
+      cutoffText: null,
       detectedAtText: '2026-12-08T07:00:00.000000Z',
       id: randomUUID(),
     });

@@ -58,7 +58,20 @@ export const EMPTY_FORM: AuditFormValues = {
 const IST_OFFSET_MS = 330 * 60_000;
 const RANGE_DEFAULT_MS = 86_400_000;
 const RANGE_MAX_MS = 2_678_400_000;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 const IST_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 // The time rule of the admin group: a calendar time with seconds and milliseconds optional, and an
 // offset.

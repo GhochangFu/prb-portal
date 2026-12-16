@@ -6,11 +6,17 @@ import { CTX_C, MIGRATOR, withAdmin, withLogin, type AuditWorld } from '@prb/tes
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  hasApplicationIn,
   readDashboardDrives,
   readDriveStatistics,
   type DriveStatisticsView,
 } from '../src/index.js';
-import { insertStatisticRows, lockDriveStatistics } from '../src/tables.js';
+import {
+  insertStatisticRows,
+  lockDriveStatistics,
+  upsertSummaryValues,
+  type SummaryValues,
+} from '../src/tables.js';
 import { signal, startSummaryWorld, type SummaryWorld } from './support/world.js';
 
 const CENTRAL = 'prb_central';
@@ -314,5 +320,108 @@ describe('readDriveStatistics', () => {
     expect(view?.byPost).toContainEqual({ value: stored?.post, count: 4 });
     expect(stored?.district).toBe(district);
     expect(stored?.post).toBe(post);
+  });
+});
+
+describe('hasApplicationIn (R1-26)', () => {
+  const U = [
+    '00000000-0000-4000-8000-0000000000a1',
+    '00000000-0000-4000-8000-0000000000a2',
+    '00000000-0000-4000-8000-0000000000a3',
+    '00000000-0000-4000-8000-0000000000a4',
+  ] as const;
+
+  function summary(
+    applicationId: number,
+    candidateId: string | null,
+    state: string | null,
+    deleted = false,
+  ): SummaryValues {
+    return {
+      application_id: applicationId,
+      candidate_id: candidateId,
+      application_no: `APP-${String(applicationId)}`,
+      application_state: state,
+      payment_state: null,
+      current_stage: null,
+      changed_at: T0,
+      version: 1,
+      deleted,
+    };
+  }
+
+  // u1: kpsi26 submitted; u2: kpsi26 with no state; u3: only wbpc26; u4: no row; and 1 deleted
+  // row of kpsi26 (candidate_id null).
+  beforeEach(async () => {
+    await sw.privilegedChange(CENTRAL, 'reset', async (trx) => {
+      await sql`delete from public.candidate_summary`.execute(trx);
+    });
+    await sw.change(CENTRAL, 'kpsi26', async (trx) => {
+      await upsertSummaryValues(trx, 'kpsi26', [
+        summary(1, U[0], 'submitted'),
+        summary(2, U[1], null),
+        summary(3, null, null, true),
+      ]);
+    });
+    await sw.change(CENTRAL, 'wbpc26', async (trx) => {
+      await upsertSummaryValues(trx, 'wbpc26', [summary(4, U[2], 'draft')]);
+    });
+  });
+
+  async function found(driveCode: string): Promise<{ id: string; found: boolean }[]> {
+    const result = await sql<{ id: string; found: boolean }>`select v.id::text as id,
+        ${hasApplicationIn(sql`v.id`, driveCode)} as found
+      from (values (${U[0]}::uuid), (${U[1]}::uuid), (${U[2]}::uuid), (${U[3]}::uuid)) as v(id)
+      order by 1`.execute(db);
+    return result.rows;
+  }
+
+  async function summaryRows(): Promise<unknown[]> {
+    return withAdmin(world, CENTRAL, async (client) => {
+      const rows = await client.query<Record<string, unknown>>(
+        'select drive_code, application_id, candidate_id, application_state, deleted from candidate_summary order by drive_code, application_id',
+      );
+      return rows.rows;
+    });
+  }
+
+  it('TC-R1-26-14 (fragment) hasApplicationIn is true only for an account with a row of the drive that is not deleted', async () => {
+    expect((await found('kpsi26')).map((row) => row.found)).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect((await found('wbpc26')).map((row) => row.found)).toStrictEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it('TC-R1-26-82 (fragment) hasApplicationIn does not count a draft (negative id), only a submitted application', async () => {
+    await sw.change(CENTRAL, 'kpsi26', async (trx) => {
+      await upsertSummaryValues(trx, 'kpsi26', [
+        { ...summary(-7, U[3], 'draft'), application_no: null },
+      ]);
+    });
+    expect((await found('kpsi26')).map((row) => row.found)).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('TC-R1-26-18 (fragment) the drive code is a parameter', async () => {
+    const before = await summaryRows();
+    expect((await found("kpsi26' OR '1'='1")).map((row) => row.found)).toStrictEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(await summaryRows()).toStrictEqual(before);
   });
 });

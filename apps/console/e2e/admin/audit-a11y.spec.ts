@@ -143,10 +143,12 @@ test('TC-R1-28-83: each step works with the keyboard alone', async ({ page, worl
     (name, i, all) => i === 0 || name !== all[i - 1],
   );
   expect(order[0]).toBe('Skip to main content');
-  const nav = ['Dashboard', 'Drive configuration', 'Audit log'].map((name) => order.indexOf(name));
+  const nav = ['Dashboard', 'Drive configuration', 'Duplicate check', 'Audit log'].map((name) =>
+    order.indexOf(name),
+  );
   expect(nav.every((index, i) => index > 0 && (i === 0 || index > (nav[i - 1] ?? 0)))).toBe(true);
   const fields = order.indexOf('Database');
-  expect(fields).toBeGreaterThan(nav[2] ?? 0);
+  expect(fields).toBeGreaterThan(nav[3] ?? 0);
   expect(order.slice(fields)).toEqual([
     'Database',
     'From (IST)',
