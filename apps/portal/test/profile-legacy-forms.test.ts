@@ -279,6 +279,8 @@ describe('the personal form', () => {
     }
     // The name hint under the name of the account.
     expect(container.textContent).toContain(t('bn', 'profile.hint.name'));
+    // A space separates the name from its hint (R1-61 final review).
+    expect(container.textContent).toContain(` ${t('bn', 'profile.hint.name')}`);
   });
 
   it('TC-R1-61-86 the browser rule refuses Rajbansi with OBC and sends no request', async () => {

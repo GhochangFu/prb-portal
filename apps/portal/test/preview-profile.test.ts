@@ -12,6 +12,7 @@ import { ADDRESS_OTHER, ADDRESS_WB, draftView, profileOf } from './apply-fixture
 
 const { checklistTextOf } = await import('../components/apply/preview/checklistText.js');
 const { declarationTextOf } = await import('../components/apply/preview/declarationText.js');
+const { checklistNodeOf } = await import('../components/apply/preview/checklistText.js');
 const { ProfileGroup } = await import('../components/apply/preview/ProfileGroup.js');
 
 afterEach(cleanup);
@@ -277,5 +278,35 @@ describe('R1-61 P13 the wording of declaration (d)', () => {
         }
       }
     }
+  });
+});
+
+describe('R1-61 final review lang of the English option names on the bn preview', () => {
+  it('R1-61 final review the group marks the religion and community names with lang en in bn', () => {
+    const view = viewV2();
+    const { container } = render(
+      createElement(ProfileGroup, { profile: view.profile, lang: 'bn' }),
+    );
+    const english = [...container.querySelectorAll('[lang="en"]')].map((el) => el.textContent);
+    expect(english).toContain('Garwali');
+    expect(english).toContain('Others');
+    expect(english).not.toContain('Others (Sarna)');
+    cleanup();
+    const en = render(createElement(ProfileGroup, { profile: view.profile, lang: 'en' }));
+    expect(en.container.querySelector('[lang]')).toBeNull();
+  });
+
+  it('R1-61 final review the community box text marks the name with lang en in bn only', () => {
+    const view = viewV2();
+    const item = view.checklist.find((entry) => entry.id === 'community') as ChecklistItem;
+    const bn = render(createElement('div', null, checklistNodeOf('bn', view, item)));
+    expect(bn.container.textContent).toBe(checklistTextOf('bn', view, item));
+    expect([...bn.container.querySelectorAll('[lang="en"]')].map((el) => el.textContent)).toEqual([
+      'Garwali',
+    ]);
+    cleanup();
+    const en = render(createElement('div', null, checklistNodeOf('en', view, item)));
+    expect(en.container.textContent).toBe(checklistTextOf('en', view, item));
+    expect(en.container.querySelector('[lang]')).toBeNull();
   });
 });

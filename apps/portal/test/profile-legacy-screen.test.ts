@@ -242,4 +242,20 @@ describe('the read view of the legacy values', () => {
     expect(english).toContain('Rajbansi');
     expect(rowValue(root, 'personal', t('bn', 'profile.field.maritalStatus'))).toBe('বিবাহিত');
   });
+
+  it('R1-61 final review a space separates the value from its hint or help text', () => {
+    const root = screenOf(FULL);
+    expect(rowValue(root, 'personal', "Candidate's name")).toBe(
+      `ANANYA MONDAL ${t('en', 'profile.hint.name')}`,
+    );
+    expect(rowValue(root, 'contact', 'Mobile number')).toContain(
+      ` ${t('en', 'profile.help.mobile')}`,
+    );
+    expect(rowValue(root, 'contact', 'Email address')).toContain(
+      ` ${t('en', 'profile.help.email')}`,
+    );
+    const education = root.querySelector('#education')?.textContent ?? '';
+    expect(education).toContain(`2019 ${t('en', 'profile.field.marks')}`);
+    expect(education).toContain(` ${t('en', 'profile.field.grade')}`);
+  });
 });
