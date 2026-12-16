@@ -4,7 +4,7 @@ import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { driveEvents } from './submit-world.js';
-import { Z0, t1, useHoldWorld, type HoldAccount, type HoldWorld } from './hold-world.js';
+import { RD, Z0, hd, t1, useHoldWorld, type HoldAccount, type HoldWorld } from './hold-world.js';
 
 const world = useHoldWorld();
 const CENTRAL = 'prb_central';
@@ -134,6 +134,38 @@ describe('the re-check after an unlink', () => {
       old_value: { validApplicationNo: 'TN24000001' },
       new_value: { validApplicationNo: 'TN24000002' },
     });
+  });
+
+  it('TC-R1-68-45 a decided hold does not change at the unlink', async () => {
+    const w = world();
+    const a1 = await w.account('A1');
+    const a2 = await w.account('A2');
+    const a3 = await w.account('A3');
+    const a4 = await w.account('A4');
+    await w.link(a1, a2);
+    await w.link(a3, a4);
+    ok(await w.s(a1));
+    w.t(60);
+    ok(await w.s(a2));
+    w.t(120);
+    ok(await w.s(a3));
+    w.t(180);
+    ok(await w.s(a4));
+    const { m, cookie } = await w.staff('PA1');
+    const h2 = String((await w.holdOf(a2))?.id);
+    const h4 = String((await w.holdOf(a4))?.id);
+    ok(await hd(m, Z0, h2, { decision: 'release', reason: RD }, { cookie }));
+    ok(await hd(m, Z0, h4, { decision: 'cancel', reason: RD }, { cookie }));
+
+    await w.unlink(a1, a2);
+    await w.unlink(a3, a4);
+    await w.settle68();
+
+    expect((await w.holdOf(a2))?.status).toBe('released');
+    expect((await w.app(a2))?.state).toBe('submitted');
+    expect((await w.holdOf(a4))?.status).toBe('cancelled');
+    expect((await w.app(a4))?.state).toBe('cancelled');
+    expect(await driveEvents(w, Z0, 'application.hold_lifted')).toHaveLength(0);
   });
 
   it('TC-R1-68-46 a lifted application is held again by a new link', async () => {

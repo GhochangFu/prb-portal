@@ -161,6 +161,8 @@ export interface HoldWorld extends ProfileWorld {
   refuse(x: Cand, y: Cand): Promise<string>; // PU4 sends DD(e, not_duplicate, R1)
   unlink(x: Cand, y: Cand): Promise<request.Response>; // PA1 sends UB(e, UL1), then settle68()
   staff(name: HoldStaffName): Promise<{ m: StaffApiApp; seeded: Seeded; cookie: string }>;
+  // The staff account with no login (for VO1, whose role has no login in M), and M.
+  seedStaff(name: HoldStaffName): Promise<{ m: StaffApiApp; seeded: Seeded }>;
   // E6 of the item plan: 1 open hold row in the drive (default Z0), written with SQL as the
   // superuser (the test actor; no rule): a new account with its held application (submitted_at
   // and held_at are heldAt), and the valid application (a new account with an application 60 s
@@ -513,7 +515,7 @@ export function useHoldWorld(): () => HoldWorld {
         await self.settle68();
         return res;
       },
-      async staff(name) {
+      async seedStaff(name) {
         const m = await admin();
         let account = seeded.get(name);
         if (account === undefined) {
@@ -529,6 +531,10 @@ export function useHoldWorld(): () => HoldWorld {
           );
           seeded.set(name, account);
         }
+        return { m, seeded: account };
+      },
+      async staff(name) {
+        const { m, seeded: account } = await self.seedStaff(name);
         // A login for each step of the clock (a code of a step works 1 time).
         const step = stepOf(w0.now().getTime());
         const known = sessions.get(name);
