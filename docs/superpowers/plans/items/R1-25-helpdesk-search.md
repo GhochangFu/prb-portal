@@ -212,8 +212,7 @@ with P11 (the search goes to `POST /helpdesk/search`). New texts of this plan: f
 **Interfaces:** the migration text of P1, with the first line
 `-- Index for the helpdesk search by application number (design 11.2 item 4). Item R1-25.`
 
-- [ ] **Step 1 (red).** Write `TC-R1-25-85 the index candidate_summary_application_no_idx exists and
-    is partial`: after `migrate`, `pg_indexes.indexdef` of the index contains
+- [ ] **Step 1 (red).** Write the test `TC-R1-25-85 the index candidate_summary_application_no_idx exists and is partial`: after `migrate`, `pg_indexes.indexdef` of the index contains
       `(application_no)` and `WHERE ((application_no IS NOT NULL) AND (NOT deleted))`; the central
       migration list ends with `0024_summary_application_no_index`; `prb_app` has no new right.
       Change the 8 lists. Run `pnpm --filter @prb/db test`. Expected: the new test fails (no such
