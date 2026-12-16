@@ -5,12 +5,16 @@ export type { AadhaarCheck } from './aadhaar.js';
 export {
   ABILITIES,
   CATEGORIES,
+  COMMUNITIES,
   EDUCATION_LEVELS,
   GENDERS,
   LANGUAGES,
   LIMITS,
+  MARITAL_STATUSES,
   MASTER_CODE_PATTERN,
   PIN_CODE_PATTERN,
+  RAJBANSI_CATEGORY,
+  RELIGIONS,
   STATE_CODE_PATTERN,
   WEST_BENGAL_STATE_CODE,
   isMasterCode,
@@ -19,16 +23,19 @@ export {
 export type {
   Ability,
   Category,
+  Community,
   EducationLevel,
   FieldCode,
   FieldError,
   FormResult,
   Gender,
   Language,
+  MaritalStatus,
+  Religion,
   RuleResult,
 } from './codes.js';
 export { checkPersonal } from './personal.js';
-export type { PersonalValues } from './personal.js';
+export type { PersonalInput, PersonalValues } from './personal.js';
 export { checkAddress } from './address.js';
 export type { AddressInput, AddressSection, AddressValues } from './address.js';
 export { checkEducation, highestEducationLevel, istYearOf } from './education.js';

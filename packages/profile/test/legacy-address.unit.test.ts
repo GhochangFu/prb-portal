@@ -81,7 +81,8 @@ describe('checkAddress state confirmation', () => {
       confirmPermanentStateCode: confirm,
     });
     it('refuses a missing key and a wrong state code form', () => {
-      const { confirmPermanentStateCode: _confirm, ...without } = { version: 1, ...ADDRC(null) };
+      const without: Record<string, unknown> = { version: 1, ...ADDRC(null) };
+      delete without.confirmPermanentStateCode;
       expect(parseAddressForm(without)).toEqual({ ok: false });
       expect(parseAddressForm(body('in-wb'))).toEqual({ ok: false });
       expect(parseAddressForm(body('WB'))).toEqual({ ok: false });

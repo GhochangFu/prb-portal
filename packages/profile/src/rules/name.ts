@@ -11,10 +11,11 @@ const BENGALI = /[ঀ-৿]/;
 
 // The same steps as normalizeName: the U+0020 spaces at the 2 ends are removed, each run of
 // spaces becomes 1 space, and the text is made NFC. The value is the result of normalizeName.
-export function checkName(input: string): TextResult {
+// max is the maximum length in code points (the default is the length of a parent name).
+export function checkName(input: string, max: number = NAME_MAX): TextResult {
   const text = trimSpaces(input).replace(/ {2,}/g, ' ').normalize('NFC');
   if (text === '') return { ok: false, code: 'required' };
-  if (codePointCount(text) > NAME_MAX) return { ok: false, code: 'too_long' };
+  if (codePointCount(text) > max) return { ok: false, code: 'too_long' };
   if (LATIN_LETTER.test(text) && BENGALI.test(text)) {
     return { ok: false, code: 'name_mixed_script' };
   }

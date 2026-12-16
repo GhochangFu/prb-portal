@@ -84,7 +84,12 @@ describe('checkEducation marks and grade', () => {
 
   it('TC-R1-61-23 1 of the 2 is required for each item', () => {
     expect(errorsOf([I(null, null)])).toEqual([{ path: 'items.0.marks', code: 'required' }]);
-    expect(errorsOf([I(null, null), I(70, null), I(null, null)])).toEqual([
+    const levels = ['madhyamik', 'higher_secondary', 'graduation'];
+    const three = [I(null, null), I(70, null), I(null, null)].map((item, index) => ({
+      ...item,
+      level: levels[index] ?? 'other',
+    }));
+    expect(errorsOf(three)).toEqual([
       { path: 'items.0.marks', code: 'required' },
       { path: 'items.2.marks', code: 'required' },
     ]);
@@ -100,7 +105,8 @@ describe('checkEducation marks and grade', () => {
 
   describe('TC-R1-61-25 body form of the education list', () => {
     const item = I(78.25, null);
-    const { marks: _marks, ...noMarks } = item;
+    const noMarks: Record<string, unknown> = { ...item };
+    delete noMarks.marks;
     it('refuses an item with no marks key, a text marks or a number grade', () => {
       expect(parseEducationForm({ version: 1, items: [noMarks] })).toEqual({ ok: false });
       expect(parseEducationForm({ version: 1, items: [{ ...item, marks: '78.25' }] })).toEqual({

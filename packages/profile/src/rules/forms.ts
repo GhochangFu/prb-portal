@@ -28,11 +28,17 @@ const personalForm = z.strictObject({
   motherName: z.string(),
   gender: z.string(),
   category: z.string(),
+  maritalStatus: z.string().nullable(),
+  husbandName: z.string().nullable(),
+  religion: z.string().nullable(),
+  religionOther: z.string().nullable(),
+  community: z.string().nullable(),
 });
 
 const addressForm = z.strictObject({
   version,
   permanent: addressValues,
+  confirmPermanentStateCode: z.string().regex(STATE_CODE_PATTERN).nullable(),
   communicationSameAsPermanent: z.boolean(),
   communication: addressValues.nullable(),
 });
@@ -45,6 +51,8 @@ const educationForm = z.strictObject({
       board: z.string(),
       year: z.number().int(),
       rollNumber: z.string().nullable(),
+      marks: z.number().nullable(),
+      grade: z.string().nullable(),
     }),
   ),
 });
@@ -68,6 +76,11 @@ export function parsePersonalForm(body: unknown): FormResult<{
   motherName: string;
   gender: string;
   category: string;
+  maritalStatus: string | null;
+  husbandName: string | null;
+  religion: string | null;
+  religionOther: string | null;
+  community: string | null;
 }> {
   return parseWith(personalForm, body);
 }
@@ -75,6 +88,7 @@ export function parsePersonalForm(body: unknown): FormResult<{
 export function parseAddressForm(body: unknown): FormResult<{
   version: number;
   permanent: AddressInput;
+  confirmPermanentStateCode: string | null;
   communicationSameAsPermanent: boolean;
   communication: AddressInput | null;
 }> {
@@ -83,7 +97,14 @@ export function parseAddressForm(body: unknown): FormResult<{
 
 export function parseEducationForm(body: unknown): FormResult<{
   version: number;
-  items: { level: string; board: string; year: number; rollNumber: string | null }[];
+  items: {
+    level: string;
+    board: string;
+    year: number;
+    rollNumber: string | null;
+    marks: number | null;
+    grade: string | null;
+  }[];
 }> {
   return parseWith(educationForm, body);
 }
