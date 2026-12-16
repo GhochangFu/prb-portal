@@ -169,7 +169,7 @@ export function PreviewStep({
         <h3>{t(lang, 'preview.declaration.title')}</h3>
         <ol className="rb-declare-list" id={declarationListId}>
           {view.declaration.items.map((item) => (
-            <li key={item.id}>{declarationTextOf(lang, view.declaration, item)}</li>
+            <li key={item.id}>{declarationTextOf(lang, view.declaration, item, view.values)}</li>
           ))}
         </ol>
         <div className="rb-choices">

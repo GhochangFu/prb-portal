@@ -1,8 +1,13 @@
 // The texts of the boxes of the preview checklist (R1-16 brief 3): "My <field label> is <value>",
 // the name of the profile, the post, and the 2 checks of the uploads. The values are the stored
 // answers of the draft as text (displayValue); React writes each text as text.
-import type { ChecklistItem, DraftView } from '@prb/application/form';
-import { t, type Lang } from '@prb/ui';
+import {
+  checklistProfileOf,
+  profileKeyOf,
+  type ChecklistItem,
+  type DraftView,
+} from '@prb/application/form';
+import { t, type Lang, type MessageKey } from '@prb/ui';
 import { displayValue } from '../display';
 
 /** In English, the label with a lower-case first letter when its second letter is lower case. */
@@ -30,6 +35,39 @@ function valueOf(
   return { label: field.label[lang], value: text === '' ? t(lang, 'profile.notGiven') : text };
 }
 
+/** The text of the value of a profile box: the master name of the language, the code, or the text. */
+function profileValueOf(lang: Lang, view: DraftView, item: ChecklistItem): string {
+  const key = profileKeyOf(item.id);
+  const notGiven = t(lang, 'profile.notGiven');
+  if (key === null) return notGiven;
+  const values = checklistProfileOf(view.profile);
+  const address = view.profile.address?.permanent ?? null;
+  const master = (
+    name: { nameEn: string; nameBn: string } | null | undefined,
+    text: string | null,
+  ) => (name === null || name === undefined ? text : lang === 'bn' ? name.nameBn : name.nameEn);
+  let text: string | null;
+  switch (key) {
+    case 'district':
+      text = master(address?.district, address?.districtName ?? null);
+      break;
+    case 'policeStation':
+      text = master(address?.policeStation, address?.policeStationName ?? null);
+      break;
+    case 'community': {
+      const name: string | undefined =
+        values.community === null
+          ? undefined
+          : t(lang, `profile.community.${values.community}` as MessageKey);
+      text = name ?? values.community;
+      break;
+    }
+    default:
+      text = values[key];
+  }
+  return text === null || text === '' ? notGiven : text;
+}
+
 /** The text of a box: preview.check.name, .field, .post, .photo or .signature. */
 export function checklistTextOf(lang: Lang, view: DraftView, item: ChecklistItem): string {
   switch (item.kind) {
@@ -39,6 +77,15 @@ export function checklistTextOf(lang: Lang, view: DraftView, item: ChecklistItem
       const { label, value } = valueOf(lang, view, item.fieldId);
       return t(lang, 'preview.check.field', { label: labelInSentence(label, lang), value });
     }
+    case 'profile': {
+      const key = profileKeyOf(item.id);
+      if (key === null) return '';
+      return t(lang, `preview.check.profile.${key}` as MessageKey, {
+        value: profileValueOf(lang, view, item),
+      });
+    }
+    case 'exempted':
+      return t(lang, 'preview.check.exempted', { value: valueOf(lang, view, item.fieldId).value });
     case 'post':
       return t(lang, 'preview.check.post', { value: valueOf(lang, view, item.fieldId).value });
     case 'photo':

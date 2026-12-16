@@ -149,7 +149,7 @@ describe('R1-61 P12 the group From your profile', () => {
     const { container } = render(createElement(ProfileGroup, { profile: view.profile, lang }));
     const out = new Map<string, string>();
     container.querySelectorAll('dt').forEach((dt) => {
-      out.set(dt.textContent ?? '', dt.nextElementSibling?.textContent ?? '');
+      out.set(dt.textContent, dt.nextElementSibling?.textContent ?? '');
     });
     return out;
   }
@@ -160,14 +160,14 @@ describe('R1-61 P12 the group From your profile', () => {
       createElement(ProfileGroup, { profile: view.profile, lang: 'en' }),
     );
     expect(container.querySelector('h3')?.textContent).toBe('From your profile');
-    const text = container.textContent ?? '';
+    const text = container.textContent;
     for (const value of [
       'ANANYA MONDAL',
       'SUBRATA MONDAL',
       'MITA MONDAL',
       'RAJESH MONDAL',
       'Others (Sarna)',
-      '9876500001',
+      '+91 98765 00001',
       'ananya@example.org',
       '12 Station Road',
       'Nadia',
@@ -191,7 +191,7 @@ describe('R1-61 P12 the group From your profile', () => {
     expect(map.get('Marital status')).toBe('Married');
     expect(map.get("Husband's name in full")).toBe('RAJESH MONDAL');
     expect(map.get('Religion')).toBe('Others (Sarna)');
-    expect(map.get('Community')).toBe('Not given');
+    expect(map.get('Community')).toBe('Garwali');
     expect(map.get('Gender')).toBe('Female');
     expect(map.get("Father's name")).toBe('SUBRATA MONDAL');
     expect(text.toLowerCase()).not.toContain('aadhaar');
@@ -202,9 +202,15 @@ describe('R1-61 P12 the group From your profile', () => {
     const { container } = render(
       createElement(ProfileGroup, { profile: view.profile, lang: 'en' }),
     );
-    const text = container.textContent ?? '';
+    const text = container.textContent;
     expect(text).toContain('A');
     expect(text).toContain(t('en', 'profile.notGiven'));
+  });
+
+  it('R1-61 P12 an empty community shows Not given', () => {
+    const profile = profileOf();
+    const map = rows('en', { ...viewV2(), profile });
+    expect(map.get('Community')).toBe('Not given');
   });
 
   it('R1-61 P12 in bn the labels are Bengali', () => {
@@ -213,7 +219,7 @@ describe('R1-61 P12 the group From your profile', () => {
       createElement(ProfileGroup, { profile: view.profile, lang: 'bn' }),
     );
     expect(container.querySelector('h3')?.textContent).toBe(t('bn', 'preview.group.profile'));
-    const labels = [...container.querySelectorAll('dt')].map((dt) => dt.textContent ?? '');
+    const labels = [...container.querySelectorAll('dt')].map((dt) => dt.textContent);
     expect(labels.length).toBeGreaterThan(10);
     for (const label of labels) expect(label).toMatch(BENGALI);
   });
