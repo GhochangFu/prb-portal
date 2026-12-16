@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
-import { R1_16_KEYS } from './support/i18n-keys.js';
+import { R1_16_KEYS, R1_23_KEYS } from './support/i18n-keys.js';
 import { R1_60_EN, R1_69_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -87,7 +87,11 @@ describe('the texts of the upload step with the legacy content', () => {
     ] as const) {
       // R1-16 adds its keys after R1-60: the hash of main before R1-60 does not hold them.
       const old = Object.entries(messages).filter(
-        ([key]) => !NEW.includes(key) && !R1_16_KEYS.includes(key) && !R1_69_KEYS.includes(key),
+        ([key]) =>
+          !NEW.includes(key) &&
+          !R1_16_KEYS.includes(key) &&
+          !R1_23_KEYS.includes(key) &&
+          !R1_69_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],

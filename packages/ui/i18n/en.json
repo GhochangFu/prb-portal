@@ -546,5 +546,17 @@
   "upload.size.kb": "{size} KB",
   "upload.size.mb": "{size} MB",
   "submit.error.uploadDeclarations": "Tick the declarations of the upload step before you submit: {items}.",
-  "submit.error.profileChanged": "Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again."
+  "submit.error.profileChanged": "Your profile changed after this page was opened. We loaded the latest details. Check them and tick the boxes again.",
+  "applications.intro": "Your applications in each recruitment drive, with the next step.",
+  "applications.state.draft": "Draft – not submitted",
+  "applications.state.complete": "Submitted – complete",
+  "applications.state.feeDue": "Submitted – fee not paid",
+  "applications.state.other": "In process",
+  "applications.action.continue": "Continue the application",
+  "applications.action.view": "View the application",
+  "applications.changed": "Last change: {date}",
+  "applications.empty.title": "You have no applications yet.",
+  "applications.empty.body": "When you start an application, it shows here.",
+  "applications.empty.action": "See the advertisements",
+  "applications.started": "Started: {date}"
 }

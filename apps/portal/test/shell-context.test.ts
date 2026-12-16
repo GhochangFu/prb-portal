@@ -62,4 +62,12 @@ describe('the path, the language and the display settings of a request', () => {
     expect(currentNavOf('/no-such-page')).toBeUndefined();
     expect(currentNavOf('/bn/no-such-page')).toBeUndefined();
   });
+
+  it('R1-23 P9 (current) marks My applications as the current page on its page', () => {
+    expect(currentNavOf('/applications')).toBe('applications');
+    expect(currentNavOf('/applications?x=1')).toBe('applications');
+    expect(currentNavOf('/bn/applications')).toBe('applications');
+    expect(currentNavOf('/applications/x')).toBeUndefined();
+    expect(currentNavOf('/bn/applicationsx')).toBeUndefined();
+  });
 });

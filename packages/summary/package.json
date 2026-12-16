@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./next-action": {
+      "types": "./dist/next-action.d.ts",
+      "default": "./dist/next-action.js"
+    },
+    "./applications-response": {
+      "types": "./dist/applications-response.d.ts",
+      "default": "./dist/applications-response.js"
     }
   },
   "files": [
@@ -22,6 +30,7 @@
     "test:ci": "pnpm run build && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
+    "@prb/application": "workspace:*",
     "@prb/audit": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/telemetry": "workspace:*",

@@ -93,3 +93,44 @@ describe('parseSummaryPayload', () => {
     }
   });
 });
+
+// R1-23 (owner decision 2026-12-15, item plan L13): the payload of a draft has a negative id and
+// a null number.
+describe('parseSummaryPayload of a draft', () => {
+  function draft(): Record<string, unknown> {
+    return {
+      ...payload(),
+      application_id: -5,
+      application_no: null,
+      payment_state: null,
+      current_stage: null,
+    };
+  }
+
+  it('TC-R1-23-47 (parser) a draft payload (negative id, null number) is accepted', () => {
+    const result = parseSummaryPayload(draft());
+    expect(result.applicationId).toBe(-5);
+    expect(result.applicationNo).toBeNull();
+    expect(result.applicationState).toBe('draft');
+    const deleted = parseSummaryPayload({
+      ...draft(),
+      candidate_id: null,
+      version: 4,
+      deleted: true,
+    });
+    expect(deleted.applicationId).toBe(-5);
+    expect(deleted.deleted).toBe(true);
+  });
+
+  it.each([
+    ['a negative id with the state submitted', { ...draft(), application_state: 'submitted' }],
+    ['a negative id with a null state', { ...draft(), application_state: null }],
+    ['a null number with a positive id', { ...payload(), application_no: null }],
+    ['application_id 0', { ...draft(), application_id: 0 }],
+    ['application_id -1.5', { ...draft(), application_id: -1.5 }],
+  ])('TC-R1-23-47 (parser) a bad payload throws invalid_summary_payload: %s', (_name, value) => {
+    const error = failure(value);
+    expect(error).toBeInstanceOf(SummaryError);
+    expect((error as SummaryError).code).toBe('invalid_summary_payload');
+  });
+});

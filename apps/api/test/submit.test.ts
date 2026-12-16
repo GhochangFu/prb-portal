@@ -255,7 +255,19 @@ describe('the final submit', () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c);
     expectOk(await submit(c, p1.cookie, DBW, B0(p1.version)));
-    const outbox = await driveRows(w, DBW, 'summary_outbox');
+    // R1-23 (drive 0014, L17): the start and the submit of the draft write 2 rows of the draft key
+    // (the negative draft id); the application has 1 row.
+    const all = await driveRows(w, DBW, 'summary_outbox');
+    expect(all).toHaveLength(3);
+    expect(
+      all
+        .filter((row) => Number(row.application_id) < 0)
+        .map((row) => [(row.payload as Row).candidate_id, (row.payload as Row).deleted]),
+    ).toEqual([
+      [p1.id, false],
+      [null, true],
+    ]);
+    const outbox = all.filter((row) => Number(row.application_id) > 0);
     expect(outbox).toHaveLength(1);
     expect(outbox[0]?.payload).toMatchObject({
       application_no: 'WC24000001',
@@ -282,7 +294,9 @@ describe('the final submit', () => {
       application_no: 'WC24000001',
       application_state: 'submitted',
     });
-    expect((await driveRows(w, DBW, 'summary_outbox'))[0]?.processed_at).not.toBeNull();
+    for (const row of await driveRows(w, DBW, 'summary_outbox')) {
+      expect(row.processed_at).not.toBeNull();
+    }
   });
 
   it('TC-R1-16-47 the submit copies the 2 stored upload declarations of R1-60', async () => {
