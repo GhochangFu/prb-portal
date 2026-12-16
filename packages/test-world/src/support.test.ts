@@ -99,6 +99,7 @@ describe('the support of the test world', () => {
       '0013_audit_read_index',
       '0017_summary_draft',
       '0019_candidate_link_reason',
+      '0023_drive_config_withdraw',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

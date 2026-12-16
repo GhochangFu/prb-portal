@@ -122,6 +122,7 @@ describe('migration 0006_audit_anchor', () => {
         '0013_audit_read_index',
         '0017_summary_draft',
         '0019_candidate_link_reason',
+        '0023_drive_config_withdraw',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -143,6 +144,7 @@ describe('migration 0006_audit_anchor', () => {
       '0013_audit_read_index',
       '0017_summary_draft',
       '0019_candidate_link_reason',
+      '0023_drive_config_withdraw',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,
