@@ -1,10 +1,16 @@
 // The break-glass 2FA reset of a super admin (R1-07, owner change 1): the command
 // reset-super-admin-2fa. 1 withAudit transaction with the actor system: the TOTP secret goes and
 // each unused recovery code is marked as used (clearTotp). The password and the status do not
-// change. The command has no Redis: StaffGuard ends each session of an account with no 2FA at its
-// next request. At the next login the person enrols the authenticator again.
+// change. StaffGuard ends each session of an account with no 2FA at its next request. At the next
+// login the person enrols the authenticator again.
+// Since the owner review of 2026-12-16 the command also clears the login limit of the account in
+// Redis (the account counter, each pair delay, the audit marks and the second-factor lock): else
+// the last super admin can stay locked out. That clear writes 1 audit event staff.login_unlock
+// (new_value {by:'totp_reset_cli'}, the actor system) first, as the unlock of the API. With no 2FA
+// but a login limit, only the clear runs; with neither, the command gives no_change.
 import { withAudit } from '@prb/audit';
 import type { Kysely } from 'kysely';
+import type { StaffLoginUnlock } from './login-limit.js';
 import {
   STAFF_OBJECT_TYPE,
   clearTotp,
@@ -14,6 +20,7 @@ import {
 } from './store.js';
 
 export const TOTP_RESET_CLI_ACTION = 'staff.totp_reset_cli';
+export const LOGIN_UNLOCK_ACTION = 'staff.login_unlock';
 
 export type StaffTotpResetCode =
   'staff_not_found' | 'not_super_admin' | 'staff_not_active' | 'no_change';
@@ -26,14 +33,59 @@ export class StaffTotpResetError extends Error {
   }
 }
 
-// email is the normal form (normalizeStaffEmail). Throws StaffTotpResetError.
+// The account has no 2FA but a login limit: the TOTP transaction rolls back and only the clear runs.
+class NoTotp extends Error {}
+
+export interface StaffTotpResetResult {
+  id: string;
+  totpReset: boolean; // the 2FA was removed (1 staff.totp_reset_cli)
+  loginUnlock: boolean; // the login limit was cleared (1 staff.login_unlock)
+}
+
+// email is the normal form (normalizeStaffEmail). login: the Redis of the login limit (no login:
+// the 2FA only, for the store tests). Throws StaffTotpResetError.
 export async function resetSuperAdminTotp(
   db: Kysely<unknown>,
-  input: { email: string; now: Date },
-): Promise<{ id: string }> {
+  input: { email: string; now: Date; login?: StaffLoginUnlock },
+): Promise<StaffTotpResetResult> {
   const found = await findStaffByEmail(db, input.email);
   if (found === undefined) throw new StaffTotpResetError('staff_not_found');
   const { id } = found;
+  // Read before any change: a Redis that does not answer stops the command with no change.
+  const held = input.login === undefined ? false : await input.login.held(id);
+  let totpReset = true;
+  try {
+    await resetTotpOnce(db, id, input.now, held);
+  } catch (error) {
+    if (!(error instanceof NoTotp)) throw error;
+    totpReset = false;
+  }
+  if (input.login !== undefined && held) {
+    await withAudit(
+      db,
+      {
+        actorId: null,
+        actorRole: 'system',
+        ip: null,
+        action: LOGIN_UNLOCK_ACTION,
+        objectType: STAFF_OBJECT_TYPE,
+        objectId: id,
+        newValue: { by: 'totp_reset_cli' },
+      },
+      () => Promise.resolve(),
+    );
+    await input.login.clear(id);
+  }
+  return { id, totpReset, loginUnlock: held };
+}
+
+// The TOTP transaction. With no 2FA: no_change, or NoTotp (a rollback) when a login limit is held.
+async function resetTotpOnce(
+  db: Kysely<unknown>,
+  id: string,
+  now: Date,
+  held: boolean,
+): Promise<void> {
   await withAudit(
     db,
     {
@@ -52,12 +104,12 @@ export async function resetSuperAdminTotp(
       if (account.role !== 'super_admin') throw new StaffTotpResetError('not_super_admin');
       if (account.status !== 'active') throw new StaffTotpResetError('staff_not_active');
       if (account.totpSecretEnc === null && account.totpEnabledAt === null) {
+        if (held) throw new NoTotp();
         throw new StaffTotpResetError('no_change');
       }
-      if (!(await clearTotp(trx, { id, now: input.now }))) {
+      if (!(await clearTotp(trx, { id, now }))) {
         throw new Error('staff_totp_not_cleared');
       }
     },
   );
-  return { id };
 }

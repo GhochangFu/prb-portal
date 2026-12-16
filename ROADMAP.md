@@ -37,6 +37,10 @@ R1-39, R1-40 and R1-41 come from design revision 3 (the external review of 2026-
   by package (`test (audit)`, `test (db)`, `test (apps)`, `test (e2e)`), each with its own
   PostgreSQL and Redis; the longest took 10.8 min on the pull request. The limit of each job is
   30 min. Follow-up only if a job comes near 20 min: make the tests of `@prb/audit` faster.
+- CI note (2026-12-16): after R1-23 (#94) and R1-46 (#93), `test (apps)` took 22 to 26 min, and
+  1 run on #93 was cancelled at the 30 min limit (each test passed). The limit of each `test` job
+  is now 45 min (owner answer of 2026-12-16). Follow-up: split `test (apps)` or make the API tests
+  faster if a job comes near 35 min.
 
 ## M1 Identity
 
@@ -48,6 +52,9 @@ R1-39, R1-40 and R1-41 come from design revision 3 (the external review of 2026-
 | R1-08 | Duplicate check: name, date of birth, father's name and mother's name with tolerance (Bengali and English), queue, link decision                                                                                                                  | §7             | R1-06, R1-07, R1-12 | `done` | [item plan](docs/superpowers/plans/items/R1-08-duplicate-check.md)    | [#46](https://github.com/GhochangFu/prb-portal/pull/46) |
 | R1-46 | Login lock per account and IP address or device, or a growing delay, for staff and candidates (ASVS 2.2.1), follow-up of R1-07 Q15                                                                                                                | §16            | R1-06, R1-07        | `todo` |                                                                       |                                                         |
 | R1-50 | Unlink with a reason: a PRB admin or a super admin removes a wrong link of 2 candidate accounts (R1-08 owner answer Q7 of 2026-12-10); needed before R1-16 goes live                                                                              | §7             | R1-08               | `done` | [item plan](docs/superpowers/plans/items/R1-50-unlink-reason.md)      | [#54](https://github.com/GhochangFu/prb-portal/pull/54) |
+| R1-70 | Trusted-device cookie for sign-in: a device that signed in before can sign in during an account lock. Repairs the R1-46 limit under a sustained low-rate attack (owner review of R1-46, 2026-12-16; ASVS 2.2.1)                                   | §16            | R1-46               | `todo` |                                                                       |                                                         |
+| R1-71 | OTP limit keys: hash the client IP address in the Redis key names of the R1-05 OTP limit (`otp:ip:<kind>:<ip>:<window>` has it in clear), as `login:lim:*` does (owner review of R1-46, 2026-12-16)                                               | §16            | R1-05, R1-46        | `todo` |                                                                       |                                                         |
+| R1-72 | Login subject link: 1 subject for the mobile number and the registration number lets a 429 or 401 show that the 2 texts are 1 account. Repair it so that the answer does not link them (owner review of R1-46, 2026-12-16)                        | §16            | R1-06, R1-46        | `todo` |                                                                       |                                                         |
 
 R1-05 follow-ups (owner answers of 2026-12-07 in the review of #19):
 
@@ -62,6 +69,19 @@ R1-05 follow-ups (owner answers of 2026-12-07 in the review of #19):
 - The apps stay out of the dev compose file; they run with pnpm in development.
 - The real SMS and e-mail providers and the DLT values (the Board has them in the legacy system) come
   in a later item. Until then a staging system can use `NOTIFY_ALLOW_FAKE_SENDERS=true`.
+
+R1-46 follow-ups (owner review of R1-46, 2026-12-16):
+
+- R1-70: with about 6 IPv4 addresses or IPv6 `/64` networks, 1 wrong try just after the end of each
+  60 s account lock keeps the account locked almost all the time (README, "The limit of the account
+  lock"). A cookie of a trusted device (a device that signed in before) lets the owner sign in during
+  an account lock (design §16, ASVS 2.2.1).
+- R1-71: `packages/notify/src/otp/keys.ts` (`otpIpCounterKey`) writes the IP limit key in clear in the key
+  name `otp:ip:<kind>:<ip>:<window>`. Use a keyed hash, as the keys `login:lim:*` of R1-46 do.
+- R1-72 (from before R1-46): `login.service.ts` uses 1 subject `account:<id>` for the mobile number
+  and the registration number. 5 wrong tries with 1 text, then 1 try with the other text, give `429`
+  when both texts are 1 account and `401` when not. The repair keeps the 2 texts unlinked in the
+  answer.
 
 ## M2 Drive configuration and rules
 

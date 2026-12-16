@@ -46,7 +46,12 @@ describe('loadApiConfig, admin group', () => {
     for (const bad of [
       without(env, 'CONSOLE_ORIGIN'),
       { ...env, CONSOLE_ORIGIN: 'https://console.prb.example.test/x' },
-      { ...env, NODE_ENV: 'production', CONSOLE_ORIGIN: 'http://console.prb.example.test' },
+      {
+        ...env,
+        NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '2',
+        CONSOLE_ORIGIN: 'http://console.prb.example.test',
+      },
     ]) {
       const error = failure(() => loadApiConfig(bad));
       expect(error.variables).toEqual(['CONSOLE_ORIGIN']);

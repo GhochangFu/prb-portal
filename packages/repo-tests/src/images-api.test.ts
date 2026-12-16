@@ -55,6 +55,9 @@ describe('api image', () => {
       'host',
       '-e',
       'NODE_ENV=production',
+      // TRUST_PROXY_HOPS has no default in production (R1-46): no proxy in this test.
+      '-e',
+      'TRUST_PROXY_HOPS=0',
       '-e',
       `API_GROUP=${group}`,
       '-e',

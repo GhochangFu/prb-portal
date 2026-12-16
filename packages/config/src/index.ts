@@ -63,6 +63,36 @@ export function redisUrlSchema() {
   return urlWithScheme(['redis:', 'rediss:']);
 }
 
+// The rule of TRUST_PROXY_HOPS: a whole number from 0 to 10. Not set: 0 (no proxy:
+// X-Forwarded-For is not used), but only outside production (see requireTrustProxyHops).
+export function trustProxyHopsSchema() {
+  return z
+    .string()
+    .regex(/^[0-9]{1,2}$/)
+    .refine((value) => Number(value) <= 10)
+    .optional();
+}
+
+// TRUST_PROXY_HOPS has no default when NODE_ENV is production (R1-46 owner review, 2026-12-16).
+// Behind a CDN or a load balancer (design §16.1) the default 0 makes the address of the proxy the
+// client address of each request: the limits of 1 IP address (the login limit, the OTP limit) then
+// stop all clients, and the audit log keeps the address of the proxy. A service that reads the
+// client address calls this and does not start: ConfigError with the name only.
+export function requireTrustProxyHops(env: NodeJS.ProcessEnv): void {
+  if (env.NODE_ENV === 'production' && env.TRUST_PROXY_HOPS === undefined) {
+    throw new ConfigError(['TRUST_PROXY_HOPS']);
+  }
+}
+
+// TRUST_PROXY_HOPS alone, with the rule of trustProxyHopsSchema and of requireTrustProxyHops: for a
+// service that reads no other setting of loadConfig (the console). Throws ConfigError with the name.
+export function loadTrustProxyHops(env: NodeJS.ProcessEnv): number {
+  requireTrustProxyHops(env);
+  const result = trustProxyHopsSchema().safeParse(env.TRUST_PROXY_HOPS);
+  if (!result.success) throw new ConfigError(['TRUST_PROXY_HOPS']);
+  return result.data === undefined ? 0 : Number(result.data);
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   API_GROUP: z.enum(['candidate', 'admin']),
@@ -79,12 +109,7 @@ const schema = z.object({
     redisUrlSchema().optional(),
   ),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug']),
-  // A whole number from 0 to 10. The default is 0 (no proxy: X-Forwarded-For is not used).
-  TRUST_PROXY_HOPS: z
-    .string()
-    .regex(/^[0-9]{1,2}$/)
-    .refine((value) => Number(value) <= 10)
-    .optional(),
+  TRUST_PROXY_HOPS: trustProxyHopsSchema(),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {

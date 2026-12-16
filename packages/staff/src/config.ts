@@ -1,7 +1,7 @@
 // The settings of the staff accounts (R1-07). Only the admin group of the API reads them. A bad
 // setting gives 1 ConfigError that names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
-import { ConfigError, portalOriginSchema } from '@prb/config';
+import { ConfigError, portalOriginSchema, redisUrlSchema } from '@prb/config';
 import { z } from 'zod';
 
 export interface StaffConfig {
@@ -14,6 +14,11 @@ export interface StaffConfig {
   loginMaxFailures: number; // 3 to 10, default 5
   loginFailureWindowSeconds: number; // 60 to 86400, default 900
   loginLockSeconds: number; // 60 to 3600, default 900
+  // The login limit of step 1 (R1-46). The base is not more than loginLockSeconds (the cap of the
+  // delay).
+  loginDelayBaseSeconds: number; // 1 to 900, default 60
+  loginAccountMaxFailures: number; // 10 to 40, default 20
+  loginAccountLockSeconds: number; // 60 to 300, default 60
   loginIpLimit: number; // 5 to 1000, default 20
   loginIpWindowSeconds: number; // 60 to 3600, default 600
   firstPasswordTtlSeconds: number; // 3600 to 604800, default 259200 (72 h)
@@ -58,6 +63,9 @@ function staffSchema(env: NodeJS.ProcessEnv) {
     STAFF_LOGIN_MAX_FAILURES: wholeNumber(3, 10, 5),
     STAFF_LOGIN_FAILURE_WINDOW_SECONDS: wholeNumber(60, 86400, 900),
     STAFF_LOGIN_LOCK_SECONDS: wholeNumber(60, 3600, 900),
+    STAFF_LOGIN_DELAY_BASE_SECONDS: wholeNumber(1, 900, 60),
+    STAFF_LOGIN_ACCOUNT_MAX_FAILURES: wholeNumber(10, 40, 20),
+    STAFF_LOGIN_ACCOUNT_LOCK_SECONDS: wholeNumber(60, 300, 60),
     STAFF_LOGIN_IP_LIMIT: wholeNumber(5, 1000, 20),
     STAFF_LOGIN_IP_WINDOW_SECONDS: wholeNumber(60, 3600, 600),
     ...firstPasswordShape,
@@ -87,8 +95,43 @@ export function loadFirstPasswordTtlSeconds(env: NodeJS.ProcessEnv): number {
   return parse(z.object(firstPasswordShape), env).STAFF_FIRST_PASSWORD_TTL_SECONDS;
 }
 
+// The settings of the clear of the login limit by the break-glass command reset-super-admin-2fa
+// (owner review of 2026-12-16): the Redis of the API, the HMAC key of the key names and the 3
+// settings of the TTL and the window, with the same rules as loadStaffConfig.
+export interface StaffLoginUnlockConfig {
+  redisUrl: string; // REDIS_URL
+  sessionHmacKey: string; // STAFF_SESSION_HMAC_KEY
+  windowSeconds: number; // STAFF_LOGIN_FAILURE_WINDOW_SECONDS
+  lockSeconds: number; // STAFF_LOGIN_LOCK_SECONDS
+  accountLockSeconds: number; // STAFF_LOGIN_ACCOUNT_LOCK_SECONDS
+}
+
+export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUnlockConfig {
+  const schema = z.object({
+    REDIS_URL: redisUrlSchema(),
+    ...staffSchema(env).pick({
+      STAFF_SESSION_HMAC_KEY: true,
+      STAFF_LOGIN_FAILURE_WINDOW_SECONDS: true,
+      STAFF_LOGIN_LOCK_SECONDS: true,
+      STAFF_LOGIN_ACCOUNT_LOCK_SECONDS: true,
+    }).shape,
+  });
+  const s = parse(schema, env);
+  return {
+    redisUrl: s.REDIS_URL,
+    sessionHmacKey: s.STAFF_SESSION_HMAC_KEY,
+    windowSeconds: s.STAFF_LOGIN_FAILURE_WINDOW_SECONDS,
+    lockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
+    accountLockSeconds: s.STAFF_LOGIN_ACCOUNT_LOCK_SECONDS,
+  };
+}
+
 export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
   const s = parse(staffSchema(env), env);
+  // The base of the login delay is not more than its cap (R1-46).
+  if (s.STAFF_LOGIN_DELAY_BASE_SECONDS > s.STAFF_LOGIN_LOCK_SECONDS) {
+    throw new ConfigError(['STAFF_LOGIN_DELAY_BASE_SECONDS', 'STAFF_LOGIN_LOCK_SECONDS']);
+  }
   return {
     consoleOrigin: s.CONSOLE_ORIGIN,
     sessionHmacKey: s.STAFF_SESSION_HMAC_KEY,
@@ -99,6 +142,9 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
     loginMaxFailures: s.STAFF_LOGIN_MAX_FAILURES,
     loginFailureWindowSeconds: s.STAFF_LOGIN_FAILURE_WINDOW_SECONDS,
     loginLockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
+    loginDelayBaseSeconds: s.STAFF_LOGIN_DELAY_BASE_SECONDS,
+    loginAccountMaxFailures: s.STAFF_LOGIN_ACCOUNT_MAX_FAILURES,
+    loginAccountLockSeconds: s.STAFF_LOGIN_ACCOUNT_LOCK_SECONDS,
     loginIpLimit: s.STAFF_LOGIN_IP_LIMIT,
     loginIpWindowSeconds: s.STAFF_LOGIN_IP_WINDOW_SECONDS,
     firstPasswordTtlSeconds: s.STAFF_FIRST_PASSWORD_TTL_SECONDS,

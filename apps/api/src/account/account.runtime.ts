@@ -2,7 +2,7 @@
 // Redis client for the state (REDIS_URL), 1 Redis client for the queue `notification` (the Redis of
 // REDIS_QUEUE_URL, R1-39), the notifier and the OTP services of @prb/notify on the same Redis and
 // keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
-// the session store, the login lock, the registration drafts, the limit of new contact values and
+// the session store, the login limit and its metrics (R1-46), the registration drafts, the limit of new contact values and
 // the day limit of the password change.
 // The group never sends a message: the worker sends (owner decision O2).
 import { randomBytes } from 'node:crypto';
@@ -27,6 +27,8 @@ import {
 import { traceRedis, type BullmqTelemetry, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
+import { createLoginLimit, type LoginLimit } from '../common/login-limit/login-limit.store.js';
+import { createLoginMetrics, type LoginMetrics } from '../common/login-limit/login-metrics.js';
 import type { CandidateConfig } from '../config.js';
 import {
   createContactValueLimit,
@@ -37,7 +39,6 @@ import {
   type PasswordChangeLimit,
 } from './password/password-limit.store.js';
 import { createDraftStore, type DraftStore } from './registration/draft.store.js';
-import { createLoginAttempts, type LoginAttempts } from './session/login-attempts.store.js';
 import { createSessionStore, type SessionStore } from './session/session.store.js';
 
 export const ACCOUNT_POOL_MAX = 10;
@@ -73,7 +74,8 @@ export interface AccountRuntime {
   botCheck: BotCheckGate;
   hasher: PasswordHasher;
   sessions: SessionStore;
-  attempts: LoginAttempts;
+  loginLimit: LoginLimit; // the login limit of R1-46 (prefix login:lim:)
+  loginMetrics: LoginMetrics; // the counters prb.login.* with the group candidate
   drafts: DraftStore; // the registration drafts
   contactValues: ContactValueLimit; // the new values of a contact change (owner answer Q18)
   passwordChanges: PasswordChangeLimit; // the password changes of a day (owner review 2 I1)
@@ -189,14 +191,19 @@ export async function openAccountRuntime(
       absoluteSeconds: config.sessionAbsoluteSeconds,
       now,
     }),
-    attempts: createLoginAttempts({
+    loginLimit: createLoginLimit({
       redis,
       hmacKey: config.sessionHmacKey,
+      prefix: 'login:lim:',
       maxFailures: config.loginMaxFailures,
+      delayBaseSeconds: config.loginDelayBaseSeconds,
       lockSeconds: config.loginLockSeconds,
+      accountMaxFailures: config.loginAccountMaxFailures,
+      accountLockSeconds: config.loginAccountLockSeconds,
       windowSeconds: config.loginFailureWindowSeconds,
       now,
     }),
+    loginMetrics: createLoginMetrics(options.telemetry, 'candidate'),
     drafts: createDraftStore({
       redis,
       hmacKey: config.sessionHmacKey,

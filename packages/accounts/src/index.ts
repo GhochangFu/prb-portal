@@ -33,3 +33,12 @@ export {
 } from './store.js';
 export type { AccountIdentity, CandidateAccount } from './store.js';
 export { createAccountRecipientDirectory, createStoreRecipientDirectory } from './directory.js';
+export {
+  LOGIN_LIMIT_CLEAN_UP_SECONDS,
+  LOGIN_LIMIT_UNLOCK_LUA,
+  loginLimitAccountKey,
+  loginLimitClaimKey,
+  loginLimitMarkKey,
+  loginLimitTtlSeconds,
+} from './login-limit-keys.js';
+export type { LoginLimitKeyDeps, LoginLimitScope } from './login-limit-keys.js';

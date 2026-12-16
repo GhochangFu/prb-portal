@@ -47,7 +47,7 @@ describe('no account enumeration of the login (timing)', () => {
     const url = await c.app.getUrl();
 
     // 1 wrong login: its answer time, its count of verify calls, and the count of login counters
-    // that the test deletes after it (each wrong login makes 1 counter).
+    // that the test deletes after it (each wrong login makes 2 counters: 1 account key and 1 pair key).
     const wrongLogin = async (login: string) => {
       const verifies = calls.verify;
       const start = performance.now();
@@ -63,7 +63,7 @@ describe('no account enumeration of the login (timing)', () => {
       await res.text();
       const ms = performance.now() - start;
       expect(res.status).toBe(401);
-      const keys = await w.keys('login:try:*');
+      const keys = await w.keys('login:lim:*');
       if (keys.length > 0) await w.redis.del(...keys);
       return { ms, verifies: calls.verify - verifies, counters: keys.length };
     };
@@ -80,7 +80,7 @@ describe('no account enumeration of the login (timing)', () => {
       expect({ login, verifies: answer.verifies, counters: answer.counters }).toEqual({
         login,
         verifies: 1,
-        counters: 1,
+        counters: 2,
       });
       times.get(login)?.push(answer.ms);
     }

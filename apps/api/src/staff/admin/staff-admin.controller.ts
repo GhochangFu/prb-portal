@@ -1,5 +1,5 @@
-// The management routes of the staff accounts (R1-07): only with the permission staff.manage
-// (super_admin). The target ID comes only from the path (not a UUID: 400). The actor is the
+// The management routes of the staff accounts (R1-07, and the login unlock of R1-46): only with the
+// permission staff.manage (super_admin). The target ID comes only from the path (not a UUID: 400). The actor is the
 // account that StaffGuard read for this request, and the audit context comes from auditContextOf.
 // StaffGuard already checked req.ip, the Origin of the console and the Content-Type.
 import {
@@ -22,7 +22,12 @@ import { auditContextOf, type AuditAction } from '../../audit/request-audit.js';
 import { RequirePermission } from '../access.decorators.js';
 import { staffOf } from '../request.js';
 import { CreateStaffDto, GrantDto, ReasonDto, StaffRoleDto } from './staff-admin.dto.js';
-import { StaffAdminService, type AdminCall, type StaffView } from './staff-admin.service.js';
+import {
+  StaffAdminService,
+  type AdminCall,
+  type StaffDetailView,
+  type StaffView,
+} from './staff-admin.service.js';
 
 function callOf(req: Request): AdminCall {
   return {
@@ -44,7 +49,7 @@ export class StaffAdminController {
 
   @RequirePermission('staff.manage', { kind: 'all' })
   @Get(':id')
-  get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<StaffView> {
+  get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<StaffDetailView> {
     return this.admin.get(callOf(req), id);
   }
 
@@ -125,5 +130,17 @@ export class StaffAdminController {
     @Req() req: Request,
   ): Promise<void> {
     return this.admin.resetTotp(callOf(req), id, body.reason);
+  }
+
+  // The login unlock (R1-46): 204, or 409 no_change when no count and no lock is there.
+  @RequirePermission('staff.manage', { kind: 'all' })
+  @Post(':id/login-unlock')
+  @HttpCode(204)
+  loginUnlock(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ReasonDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    return this.admin.loginUnlock(callOf(req), id, body.reason);
   }
 }

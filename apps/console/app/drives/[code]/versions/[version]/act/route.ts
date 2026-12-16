@@ -22,6 +22,7 @@ import {
 } from '../../../../../../lib/drive-view';
 import { formTokenOk } from '../../../../../../lib/form-token.server';
 import { TEXT } from '../../../../../../lib/messages';
+import { consoleTrustProxyHops } from '../../../../../../lib/console-env';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from '../../../../../../lib/request-info';
 import { endedPath } from '../../../../../../lib/session-ended';
 import { requestIdOfRequest } from '../../../../../../lib/staff-context';
@@ -118,7 +119,7 @@ export async function POST(
   const body = bodyOf(action, form);
   if (body === undefined) return notFound();
 
-  const client = clientIpOf(request.headers.get('x-forwarded-for'));
+  const client = clientIpOf(request.headers.get('x-forwarded-for'), consoleTrustProxyHops());
   const answer = await act(
     token,
     {

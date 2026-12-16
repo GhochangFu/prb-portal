@@ -4,9 +4,15 @@
 import type { Browser, Page, Response } from '@playwright/test';
 import { V390 } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
-import { logInOnPage } from './flows';
+import { isSessionPost, logInOnPage, logInStatus, nextLogIn, summary } from './flows';
 import { record } from './recorder';
 import { expect, isFontFile, test } from './support';
+
+// The expected wait text of a Retry-After of 45 to 60 s, as literal text (not the product helper
+// formatWait): 60 s is "1 minute", less is "<n> seconds".
+function waitEn(seconds: number): string {
+  return seconds === 60 ? '1 minute' : `${String(seconds)} seconds`;
+}
 
 const SESSION = '/candidate/v1/session';
 const CHALLENGE = '/candidate/v1/bot-check/challenge';
@@ -14,43 +20,9 @@ const SESSION_COOKIE = '__Host-prb_session';
 const WRONG = 'Wrong-Password-1';
 const LOGIN_FAILED =
   'The mobile number, registration number or password is wrong. Check them and try again.';
-const LOCKED = 'Too many wrong tries. Try again in 15 minutes.';
 
 function pathOf(url: string): string {
   return new URL(url).pathname;
-}
-
-function isSessionPost(method: string, url: string): boolean {
-  return method === 'POST' && pathOf(url) === SESSION;
-}
-
-// The answer of the next POST /candidate/v1/session of the page.
-function nextLogIn(page: Page): Promise<Response> {
-  return page.waitForResponse((res) => isSessionPost(res.request().method(), res.url()));
-}
-
-// Types the values, selects Log in and gives the status of the last answer of the log-in (after
-// a bot check: the answer of the solved request).
-async function logInStatus(page: Page, login: string, password: string): Promise<number> {
-  const statuses: number[] = [];
-  const listener = (res: Response): void => {
-    if (isSessionPost(res.request().method(), res.url())) statuses.push(res.status());
-  };
-  page.on('response', listener);
-  try {
-    const first = nextLogIn(page);
-    await logInOnPage(page, login, password);
-    if ((await first).status() === 428) {
-      await expect.poll(() => statuses.length, { timeout: 30_000 }).toBe(2);
-    }
-    return statuses.at(-1) ?? 0;
-  } finally {
-    page.off('response', listener);
-  }
-}
-
-function summary(page: Page) {
-  return page.getByRole('main').getByRole('alert');
 }
 
 async function newPage(browser: Browser): Promise<Page> {
@@ -169,6 +141,7 @@ test.describe('the log-in page', () => {
   });
 
   test('TC-R1-44-44 the log-in lock shows the wait', async ({ page, browser, world }) => {
+    // Changed by R1-46: the 6th try from 1 IP address waits 60 s (the pair delay), not 900 s.
     await world.seedAccount(A1);
     const retryAfter: string[] = [];
     page.on('response', (res) => {
@@ -184,18 +157,31 @@ test.describe('the log-in page', () => {
     expect(await logInStatus(page, '9876500001', A1.password)).toBe(429);
     expect((await first).status()).toBe(428);
     const seconds = Number(retryAfter[0]);
-    expect(seconds).toBeGreaterThanOrEqual(890);
-    expect(seconds).toBeLessThanOrEqual(900);
-    await expect(summary(page)).toContainText(LOCKED);
+    expect(seconds).toBeGreaterThanOrEqual(45);
+    expect(seconds).toBeLessThanOrEqual(60);
+    await expect(summary(page)).toContainText(
+      `Too many wrong tries. Try again in ${waitEn(seconds)}.`,
+    );
     await expect(page).toHaveURL(`${ORIGIN}/log-in`);
     await expect(page.getByRole('main')).not.toContainText(LOGIN_FAILED);
 
     const other = await newPage(browser);
+    const otherRetryAfter: string[] = [];
+    other.on('response', (res) => {
+      if (isSessionPost(res.request().method(), res.url()) && res.status() === 429) {
+        otherRetryAfter.push(res.headers()['retry-after'] ?? '');
+      }
+    });
     for (let index = 0; index < 5; index += 1) {
       expect(await logInStatus(other, '9876500099', WRONG)).toBe(401);
     }
     expect(await logInStatus(other, '9876500099', WRONG)).toBe(429);
-    await expect(summary(other)).toContainText(LOCKED);
+    const otherSeconds = Number(otherRetryAfter[0]);
+    expect(otherSeconds).toBeGreaterThanOrEqual(45);
+    expect(otherSeconds).toBeLessThanOrEqual(60);
+    await expect(summary(other)).toContainText(
+      `Too many wrong tries. Try again in ${waitEn(otherSeconds)}.`,
+    );
     await other.context().close();
   });
 
