@@ -123,7 +123,7 @@ export type StaffName = 'SA1' | 'PA1' | 'PU1' | 'VO1' | 'PU4' | 'PU5' | 'PU7';
 
 // The staff accounts of the test-case file: SA1, PA1, PU1 and VO1 of R1-07, PU4 and PU5, and PU7
 // of R1-26.
-const STAFF_SEEDS: Record<StaffName, Omit<StaffAccountSeed, 'password'>> = {
+export const STAFF_SEEDS: Record<StaffName, Omit<StaffAccountSeed, 'password'>> = {
   SA1: SEEDS.SA1,
   PA1: SEEDS.PA1,
   PU1: SEEDS.PU1,
@@ -204,7 +204,7 @@ function ignore(): void {
 }
 
 // The send function of an app of M (Origin of the console).
-function sender(server: Server): StaffApiApp['send'] {
+export function sender(server: Server): StaffApiApp['send'] {
   return (method, path, options: SendOptions = {}) => {
     let call = request(server)
       [method](path)
