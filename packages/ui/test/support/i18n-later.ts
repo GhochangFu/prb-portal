@@ -149,4 +149,6 @@ export const R1_62_KEYS: readonly string[] = [
   'drives.badge.unknown',
   'drives.badge.profile_incomplete',
   'dashboard.lead',
+  // Owner answer OQ3 (b) of 2026-12-17: the empty line of the minimal Admit cards page.
+  'admitCards.empty',
 ];

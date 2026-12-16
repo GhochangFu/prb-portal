@@ -51,6 +51,16 @@ describe('the proxy and the account pages', () => {
     expect(gallery).toBe(portal);
   });
 
+  it('TC-R1-62-44 (proxy) the Admit cards page needs a session: no-store in each language', () => {
+    expect(cacheOf('/admit-cards')).toBe('no-store');
+    expect(cacheOf('/bn/admit-cards')).toBe('no-store');
+    expect(cacheOf('/admit-cards/x')).toBeNull();
+    expect(cacheOf('/admit-cardsx')).toBeNull();
+    const portal = readFileSync(new URL('../proxy.ts', import.meta.url), 'utf8');
+    const gallery = readFileSync(new URL('../../ui-gallery/proxy.ts', import.meta.url), 'utf8');
+    expect(gallery).toBe(portal);
+  });
+
   // A client sets these headers as it likes: they must not skip the proxy (the CSP and no-store).
   it('TC-R1-44-77 (prefetch) a prefetch request of an account page runs the proxy', () => {
     const prefetch: Record<string, string>[] = [

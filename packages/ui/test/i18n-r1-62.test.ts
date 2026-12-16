@@ -1,5 +1,5 @@
 // R1-62: the texts of the other candidate screens in layout A (revamp §3 "every new text has
-// both"). Only 5 new keys are added; the keys and values of main do not change. The Bengali texts
+// both"). Only 6 new keys are added; the keys and values of main do not change. The Bengali texts
 // are drafts for the Bengali reader of the Board.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -29,6 +29,11 @@ const NEW: Readonly<Record<string, { en: string; bn: string }>> = {
   'dashboard.lead': {
     en: 'Go to the advertisements, your applications, your admit cards and your profile.',
     bn: 'বিজ্ঞপ্তি, আপনার আবেদন, অ্যাডমিট কার্ড ও প্রোফাইলে যান।',
+  },
+  // Owner answer OQ3 (b) of 2026-12-17: the empty line of the minimal Admit cards page.
+  'admitCards.empty': {
+    en: 'You have no admit card yet.',
+    bn: 'আপনার এখনও কোনো অ্যাডমিট কার্ড নেই।',
   },
 };
 

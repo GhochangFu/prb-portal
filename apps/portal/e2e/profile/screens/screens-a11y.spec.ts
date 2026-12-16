@@ -390,7 +390,8 @@ test.describe('accessibility of the changed screens', () => {
       const exact: Readonly<Record<string, string>> = {
         '/dashboard': pageTitle([t(lang, 'nav.dashboard')]),
         '/drives': pageTitle([t(lang, 'drives.title')]),
-        '/admit-cards': pageTitle([t(lang, 'error.notFoundTitle')]),
+        // Owner answer OQ3 (b) of 2026-12-17: the minimal page (before: the not-found title).
+        '/admit-cards': pageTitle([t(lang, 'nav.admit')]),
       };
       const expected = exact[path];
       if (expected !== undefined) expect.soft(title, full).toBe(expected);

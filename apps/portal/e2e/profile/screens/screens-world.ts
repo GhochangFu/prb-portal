@@ -33,6 +33,15 @@ export const DESTS = [
   { key: 'nav.profile', path: '/profile' },
 ] as const;
 
+/**
+ * The empty line of the Admit cards page (owner answer OQ3 (b) of 2026-12-17, key
+ * `admitCards.empty`). The test keeps the texts, so a red run fails on the page, not on the key.
+ */
+export const ADMIT_EMPTY = {
+  en: 'You have no admit card yet.',
+  bn: 'আপনার এখনও কোনো অ্যাডমিট কার্ড নেই।',
+} as const;
+
 /** The account pages that open with no session. */
 export const ACCOUNT_OPEN = ['/log-in', '/sign-up', '/reset-password'] as const;
 /** The account pages that need a session. */

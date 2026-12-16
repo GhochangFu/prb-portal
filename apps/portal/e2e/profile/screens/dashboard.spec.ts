@@ -1,13 +1,22 @@
 // The dashboard frame (R1-62, revamp §6.5, lead decision L3): /dashboard and /bn/dashboard in the
 // frame with the h1, the lead line and the 4 destinations; the current menu item; no page with no
-// session, no cache; the Admit cards link keeps the not-found page in the frame (L2). Project
+// session, no cache; the Admit cards link opens the minimal Admit cards page (owner answer OQ3 (b)
+// of 2026-12-17; before: the not-found page in the frame, L2). Project
 // `profile` (needs the services).
 import { t } from '@prb/ui';
 import type { Locator, Page } from '@playwright/test';
 import { clickAndLoad, V1280, V390 } from '../../helpers';
 import { P1, T1, clickUntil, expect, test } from '../applications/applications-world';
 import { ORIGIN } from '../world';
-import { DESTS, columnsOf, inFirstScreen, langPath, loaded, openMenu } from './screens-world';
+import {
+  ADMIT_EMPTY,
+  DESTS,
+  columnsOf,
+  inFirstScreen,
+  langPath,
+  loaded,
+  openMenu,
+} from './screens-world';
 
 const LANGS = ['en', 'bn'] as const;
 
@@ -140,10 +149,10 @@ test.describe('the dashboard frame', () => {
           page.getByRole('heading', { level: 2, name: t('en', 'applications.empty.title') }),
         ).toBeVisible();
       }
+      // Owner answer OQ3 (b) of 2026-12-17: the minimal Admit cards page of TC-R1-62-21.
       if (dest.path === '/admit-cards') {
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-          t('en', 'error.notFoundTitle'),
-        );
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('en', 'nav.admit'));
+        await expect(page.locator('main')).toContainText(ADMIT_EMPTY.en);
       }
       if (dest.path === '/profile') await expect(page.locator('h1')).toHaveCount(1);
       for (const name of ['Dashboard', 'My applications', 'Admit cards']) {
@@ -185,23 +194,29 @@ test.describe('the dashboard frame', () => {
     ]);
   });
 
-  test('TC-R1-62-21 Admit cards: the frame with no technical detail', async ({ page, drives }) => {
+  // Owner answer OQ3 (b) of 2026-12-17: the minimal page replaces the not-found page (old -> new
+  // in the table "Changes by the lead agent" of the test-case file).
+  test('TC-R1-62-21 Admit cards: a page in the frame with no technical detail', async ({
+    page,
+    drives,
+  }) => {
     await drives.cand(page, P1);
     for (const viewport of [V1280, V390]) {
       await page.setViewportSize(viewport);
       for (const lang of LANGS) {
         const label = `${lang} ${String(viewport.width)} px`;
-        expect(await open(page, langPath('/admit-cards', lang)), label).toBe(404);
+        expect(await open(page, langPath('/admit-cards', lang)), label).toBe(200);
         await expect(page.getByRole('banner'), label).toHaveCount(1);
         if (viewport === V390) await openMenu(page, t(lang, 'shell.menu'));
         await expect(page.getByRole('banner'), label).toContainText('ANANYA MONDAL');
         await expect(page.locator('h1'), label).toHaveCount(1);
-        await expect(page.locator('h1'), label).toHaveText(t(lang, 'error.notFoundTitle'));
+        await expect(page.locator('main h1'), label).toHaveText(t(lang, 'nav.admit'));
+        await expect(page.locator('main'), label).toContainText(ADMIT_EMPTY[lang]);
+        await expect(page.locator('main'), label).not.toContainText(t(lang, 'error.notFoundTitle'));
         await expect(page.getByRole('contentinfo'), label).toHaveCount(1);
-        await expect(
-          page.locator('main').getByRole('link', { name: t(lang, 'error.home'), exact: true }),
-          label,
-        ).toHaveAttribute('href', lang === 'bn' ? '/bn' : '/');
+        const main = (await page.locator('main').textContent()) ?? '';
+        expect(main, label).not.toContain('ANANYA');
+        expect(main, label).not.toMatch(/WBPRB\d{2}R\d{7}/);
         const text = await page.evaluate(() => document.body.innerText);
         for (const word of ['404', 'Not Found', 'stack', 'NEXT_']) {
           expect(text, `${label} ${word}`).not.toContain(word);
