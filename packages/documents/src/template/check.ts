@@ -285,7 +285,13 @@ function placeholderPlaceOk(
       item.quoted && item.valueStart <= placeholder.start && placeholder.end <= item.valueEnd,
   );
   if (attr === undefined || placeholder.form !== 'value') return false;
-  return attr.name !== 'style' && !attr.name.startsWith('on') && !URL_ATTRS.has(attr.name);
+  // href is a URL attribute too: a fragment link `#...` is allowed as text, but no placeholder.
+  return (
+    attr.name !== 'style' &&
+    attr.name !== 'href' &&
+    !attr.name.startsWith('on') &&
+    !URL_ATTRS.has(attr.name)
+  );
 }
 
 interface Block {
