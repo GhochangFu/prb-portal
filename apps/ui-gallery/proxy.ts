@@ -29,13 +29,14 @@ function buildCsp(nonce: string): string {
   ].join('; ');
 }
 
-// The pages with the data of the candidate (R1-12), the dashboard with the name of the session
-// (R1-62) and the account pages (R1-44). No browser and no CDN keeps their answers (design §7: shared computers; TC-R1-12-72, TC-R1-44-77).
+// The pages with the data of the candidate (R1-12), the dashboard and the Admit cards page with
+// the name of the session (R1-62) and the account pages (R1-44). No browser and no CDN keeps their answers (design §7: shared computers; TC-R1-12-72, TC-R1-44-77).
 // apps/ui-gallery keeps a byte copy of this file (TC-R1-38-83), so this file loads nothing from
 // lib/. The test proxy-no-store.test.ts keeps the account pages equal to ACCOUNT_ROUTES.
 const NO_STORE_PAGES = [
   '/profile',
   '/dashboard',
+  '/admit-cards',
   '/sign-up',
   '/sign-up/done',
   '/log-in',

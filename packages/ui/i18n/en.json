@@ -192,6 +192,7 @@
   "drives.badge.unknown": "Checked in the application form",
   "drives.badge.profile_incomplete": "Complete your profile",
   "dashboard.lead": "Go to the advertisements, your applications, your admit cards and your profile.",
+  "admitCards.empty": "You have no admit card yet.",
   "home.title": "WBPRB Recruitment Portal",
   "home.lead": "Recruitment portal of the West Bengal Police Recruitment Board.",
   "error.notFoundTitle": "Page not found",
