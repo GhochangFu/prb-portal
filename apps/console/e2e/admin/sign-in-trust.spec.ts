@@ -6,8 +6,8 @@
 import type { Browser, BrowserContext, Cookie, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, T0, UA } from './ports';
-import { signIn } from './sign-in-flows';
-import { PENDING_COOKIE, SECOND_FACTOR, SESSION, STAFF_COOKIE } from './world';
+import { enterCode, signIn } from './sign-in-flows';
+import { PENDING_COOKIE, SESSION, STAFF_COOKIE } from './world';
 
 const TRUST_COOKIE = '__Host-prb_staff_trust';
 const WAIT = 'Too many tries. Try again after 1 minute.';
@@ -31,25 +31,9 @@ function pendingOf(cookies: Cookie[]): string | undefined {
   return cookies.find((cookie) => cookie.name === PENDING_COOKIE)?.value;
 }
 
-// Types the code and selects Continue; the click is repeated until the request of step 2 goes (a
-// click before the hydration sends nothing). Then the console home opens.
-async function enterCode(page: Page, code: string): Promise<void> {
-  await expect(page).toHaveURL(/\/sign-in\/code(\?|$)/);
-  const answer = page.waitForResponse(
-    (res) => new URL(res.url()).pathname === SECOND_FACTOR && res.request().method() === 'POST',
-  );
-  let sent = false;
-  void answer.then(() => {
-    sent = true;
-  });
-  await expect(async () => {
-    if (!sent) {
-      await page.getByRole('textbox', { name: 'Code', exact: true }).fill(code);
-      await page.getByRole('button', { name: 'Continue' }).click();
-    }
-    expect(sent).toBe(true);
-  }).toPass({ timeout: 15_000 });
-  expect((await answer).status()).toBe(204);
+// The code step, then the console home opens.
+async function codeStep(page: Page, code: string): Promise<void> {
+  expect(await enterCode(page, code)).toBe(204);
   await expect(page).not.toHaveURL(/\/sign-in/);
   await expect(page.getByRole('banner').getByRole('link', { name: 'Sign out' })).toBeVisible();
 }
@@ -87,7 +71,7 @@ test('TC-R1-70-62 a staff browser that signed in before signs in during an accou
     // X signs in with the password and the code: the trust cookie is a host cookie for 30 days.
     await pageX.goto('/sign-in');
     expect((await signIn(pageX, sa1.email, sa1.password)).status).toBe(200);
-    await enterCode(pageX, await world.code('SA1'));
+    await codeStep(pageX, await world.code('SA1'));
     const cookie = trustOf(await x.cookies());
     expect(cookie).toMatchObject({
       httpOnly: true,
@@ -150,7 +134,7 @@ test('TC-R1-70-62 a staff browser that signed in before signs in during an accou
     // sign-in that passes ends the lock of the account (R1-46).
     await pageX.goto('/sign-in');
     expect((await signIn(pageX, sa1.email, sa1.password)).status).toBe(200);
-    await enterCode(pageX, await world.code('SA1'));
+    await codeStep(pageX, await world.code('SA1'));
   } finally {
     for (const context of contexts) await context.close();
   }
