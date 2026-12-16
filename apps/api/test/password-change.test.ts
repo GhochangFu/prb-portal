@@ -1,7 +1,7 @@
 // The password change of a candidate with a session (R1-06, design 16, owner answers Q9 and Q14):
 // PUT /candidate/v1/account/password with { currentPassword, newPassword }. The route needs the
 // session cookie and the Origin of the portal. A wrong current password uses the counter of the
-// login lock. The change writes the audit rows with the marker, never the hash, ends the other
+// login limit (R1-46). The change writes the audit rows with the marker, never the hash, ends the other
 // sessions, gives the current session a new token and sends the security notice.
 import { createHmac } from 'node:crypto';
 import { hashPassword, verifyPassword } from '@prb/accounts';
@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { UUID_V4 } from './helpers.js';
+import { candidateKeys } from './login-lock-world.js';
 import {
   A1,
   ACCOUNT,
@@ -42,7 +43,8 @@ const EVIL = 'https://evil.example';
 const REDACTED_CHANGED = { redacted: true, changed: true };
 const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
-const LOCK_SECONDS = 900;
+// The pair delay of the 5th wrong try (R1-46).
+const DELAY_SECONDS = 60;
 // 00:00 IST of 2026-12-09 (18:30 UTC of 2026-12-08), in seconds after T0 (15:30 IST).
 const NEXT_IST_DAY = 30_600;
 
@@ -113,12 +115,9 @@ function tokenOfCookie(cookie: string): string {
   return cookie.slice(`${SESSION_COOKIE}=`.length);
 }
 
-// The Redis key of the login lock of an account (login:try:<keyed hash of the subject>).
+// The Redis key of the account counter of the login limit of an account (R1-46).
 function attemptKey(w: AccountWorld, accountId: string): string {
-  const digest = createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
-    .update(`login-subject:account:${accountId}`)
-    .digest('hex');
-  return `login:try:${digest}`;
+  return candidateKeys(w, `account:${accountId}`, IPA).account;
 }
 
 describe('the password change', () => {
@@ -278,11 +277,11 @@ describe('the password change', () => {
     // (b) P1 and P3: 429, the same counter as the login.
     const locked = await change(c, k1, { currentPassword: P1, newPassword: P3 });
     expectError(locked, 429, 'too_many_requests');
-    expect(locked.headers['retry-after']).toBe(String(LOCK_SECONDS));
+    expect(locked.headers['retry-after']).toBe(String(DELAY_SECONDS));
     expectError(await loginOf(c, '9876500001', P1), 429, 'too_many_requests');
 
-    // After the end of the lock, with a new session.
-    w.at(LOCK_SECONDS + 1);
+    // After the end of the delay, with a new session.
+    w.at(DELAY_SECONDS + 1);
     const k3 = await w.login(c, '9876500001', P1);
     // (c) P1 and a password with the name: 422 password_personal_data.
     const personal = await change(c, k3, { currentPassword: P1, newPassword: 'ananyamondal' });
@@ -317,7 +316,7 @@ describe('the password change', () => {
     }
     // No 400 took a try: the login deleted the counter, and it is still not there.
     expect(await w.redis.hget(attemptKey(w, a1.id), 'count')).toBeNull();
-    expect(await w.keys('login:try:*')).toEqual([]);
+    expect(await w.keys('login:lim:*')).toEqual([]);
     // A long new password within 512 units: the rules give 422.
     const long = await change(c, k1, { currentPassword: P1, newPassword: 'x'.repeat(512) });
     expectError(long, 422, 'password_too_long');
