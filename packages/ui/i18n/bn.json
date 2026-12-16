@@ -563,5 +563,15 @@
   "applications.empty.title": "আপনার এখনও কোনো আবেদন নেই।",
   "applications.empty.body": "আপনি একটি আবেদন শুরু করলে তা এখানে দেখা যাবে।",
   "applications.empty.action": "বিজ্ঞপ্তিগুলি দেখুন",
-  "applications.started": "শুরু: {date}"
+  "applications.started": "শুরু: {date}",
+  "pdf.form.title": "আবেদনপত্র",
+  "pdf.form.advertisementNo": "বিজ্ঞাপন নম্বর",
+  "pdf.form.submittedOn": "জমা দেওয়ার সময়",
+  "pdf.form.photo": "ছবি",
+  "pdf.form.signature": "স্বাক্ষর",
+  "pdf.download": "আবেদনপত্র ডাউনলোড করুন (পিডিএফ)",
+  "pdf.note": "জমা দেওয়ার প্রায় এক মিনিটের মধ্যে পোর্টাল আবেদনপত্রটি তৈরি করে।",
+  "pdf.notReady": "আবেদনপত্রটি এখনও তৈরি হয়নি। এক মিনিট পরে আবার চেষ্টা করুন।",
+  "pdf.unavailable": "এখন আবেদনপত্রটি পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।",
+  "applications.action.download": "আবেদনপত্র ডাউনলোড করুন"
 }

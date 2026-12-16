@@ -26,5 +26,11 @@ export const DRIVE_LIMITS = {
   declarationTextLength: 2000,
 } as const;
 
+/** The library codes that `templates.applicationPdf` can name (R1-17 L4, planner decision P3). */
+export const APPLICATION_PDF_TEMPLATE_CODES = ['application_pdf_standard'] as const;
+
+/** The template of the application PDF when the drive file names none (R1-17 L4). */
+export const DEFAULT_APPLICATION_PDF_TEMPLATE = 'application_pdf_standard';
+
 /** The pattern of a drive code: the pattern of `@prb/db` (R1-02), because it names a database. */
 export const DRIVE_CODE_PATTERN = /^[a-z][a-z0-9_]{0,52}$/;

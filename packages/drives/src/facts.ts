@@ -1,4 +1,4 @@
-import { DRIVE_CODE_PATTERN, DRIVE_LIMITS } from './limits.js';
+import { APPLICATION_PDF_TEMPLATE_CODES, DRIVE_CODE_PATTERN, DRIVE_LIMITS } from './limits.js';
 import { childPath, echo, keyPath } from './errors.js';
 import type { ErrorList } from './errors.js';
 import { isIsoDate, parseIstDateTime } from './datetime.js';
@@ -42,11 +42,13 @@ const ROOT_KEYS = [
   'seatMatrix',
   'previewChecklist',
   'declaration',
+  'templates',
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
 const EDIT_WINDOW_KEYS = ['opensAt', 'closesAt', 'maxEdits'];
 const ESAHAJ_KEYS = ['enabled', 'chargePaise'];
+const TEMPLATE_KEYS = ['applicationPdf'];
 const SUPPORTED_FORMATS = [1];
 const MAX_CHARGE = 100_000_000;
 const ADVERTISEMENT_CHARACTERS = /^[A-Za-z0-9/._-]+$/;
@@ -359,6 +361,35 @@ function checkEsahaj(
   return { enabled, chargePaise };
 }
 
+/** The key `templates` (R1-17 L4): `null` when it is absent, `undefined` when it has an error. */
+function checkTemplates(
+  root: JsonObject,
+  errors: ErrorList,
+): { applicationPdf?: string } | null | undefined {
+  const value = root.templates;
+  if (value === undefined) {
+    return null;
+  }
+  if (!isObject(value)) {
+    errors.add('templates', 'invalid_value');
+    return undefined;
+  }
+  const before = errors.size;
+  checkKeys(value, TEMPLATE_KEYS, 'templates', errors);
+  const templates: { applicationPdf?: string } = {};
+  const code = value.applicationPdf;
+  if (typeof code === 'string') {
+    if ((APPLICATION_PDF_TEMPLATE_CODES as readonly string[]).includes(code)) {
+      templates.applicationPdf = code;
+    } else {
+      errors.add('templates.applicationPdf', 'unknown_template');
+    }
+  } else if (code !== undefined) {
+    errors.add('templates.applicationPdf', 'invalid_value');
+  }
+  return errors.size === before ? templates : undefined;
+}
+
 /**
  * Checks the facts of a configuration (each key of the root except the content of `rules`).
  * `fileName` is `null` for a recorded version (no file name check).
@@ -385,6 +416,7 @@ export function checkFacts(
   const uploads = checkUploads(root, errors);
   const seats = checkSeats(root, errors);
   const preview = checkPreview(root, errors);
+  const templates = checkTemplates(root, errors);
   if (root.rules === undefined) {
     errors.add('rules', 'missing');
   }
@@ -425,5 +457,8 @@ export function checkFacts(
     previewChecklist: preview.previewChecklist,
     declaration: preview.declaration,
   };
+  if (templates !== null && templates !== undefined) {
+    facts.templates = templates;
+  }
   return { driveCode, version, esahaj, uploads, facts };
 }

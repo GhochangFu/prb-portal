@@ -107,6 +107,12 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives/:driveCode/application/declarations/:declarationId',
   'PATCH /candidate/v1/drives/:driveCode/application/declarations/:declarationId',
   'DELETE /candidate/v1/drives/:driveCode/application/declarations/:declarationId',
+  // R1-17: the download of the application PDF; the other methods give 404 after the guard.
+  'GET /candidate/v1/drives/:driveCode/application/pdf',
+  'POST /candidate/v1/drives/:driveCode/application/pdf',
+  'PUT /candidate/v1/drives/:driveCode/application/pdf',
+  'PATCH /candidate/v1/drives/:driveCode/application/pdf',
+  'DELETE /candidate/v1/drives/:driveCode/application/pdf',
   // R1-23: My applications; each method that changes data gives 404 after the guard.
   'GET /candidate/v1/applications',
   'POST /candidate/v1/applications',
@@ -202,7 +208,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(60);
+    expect(routes).toHaveLength(65);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

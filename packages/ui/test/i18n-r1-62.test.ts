@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
+import { R1_17_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -74,7 +75,10 @@ describe('the texts of the other candidate screens in layout A', () => {
       ['en', en],
       ['bn', bn],
     ] as const) {
-      const old = Object.entries(messages).filter(([key]) => !(key in NEW));
+      // R1-17 merged into main after this hash: its keys are left out, as the other text tests do.
+      const old = Object.entries(messages).filter(
+        ([key]) => !(key in NEW) && !R1_17_KEYS.includes(key),
+      );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],
       );

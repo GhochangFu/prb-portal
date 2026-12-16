@@ -123,6 +123,9 @@ export type HttpErrorCode =
   // The codes of the upload declarations (R1-60).
   | 'declaration_not_found' // 404
   | 'declaration_outdated' // 409: the text version is not the current text version
+  // The codes of the download of the application PDF (R1-17).
+  | 'application_not_found' // 404: no submitted application of the account in the drive
+  | 'pdf_not_ready' // 404: the application has no PDF yet
   // The codes of the audit log view (R1-28).
   | 'audit_event_not_found' // 404
   | 'export_too_large' // 422: the body also has the limit
