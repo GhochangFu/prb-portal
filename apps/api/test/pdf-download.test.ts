@@ -47,7 +47,7 @@ function redirectOf(res: request.Response): string {
   expect(res.status, res.text).toBe(302);
   expect(res.text).toBe('');
   expect(res.headers['cache-control']).toBe('no-store');
-  const location = res.headers.location as string | undefined;
+  const location = res.headers.location;
   if (location === undefined) throw new Error('no Location');
   expect(new URL(location).origin).toBe(new URL(objectStore().endpoint).origin);
   return location;
@@ -87,7 +87,7 @@ describe('the download of the application PDF', () => {
     const doc1 = await seedDocument(w, DBW, p1.applicationId, pdfBytes('p1'));
     const p3 = await submittedCand(w, c, 'RAHUL DAS');
     expect(p3.applicationNo).toBe('WC24000002');
-    const forbidden = [p1.applicationNo, doc1.key, 'documents/'];
+    const forbidden = [p1.applicationNo, doc1.key, 'ANANYA'];
 
     const answers: request.Response[] = [];
     // (a) No cookie.
@@ -126,7 +126,7 @@ describe('the download of the application PDF', () => {
     answers.push(staffRes);
 
     for (const res of answers) {
-      const text = `${res.text} ${String(res.headers.location ?? '')}`;
+      const text = `${res.text} ${res.headers.location ?? ''}`;
       for (const value of forbidden) expect(text.includes(value), value).toBe(false);
     }
     expect(String(own.headers.location)).not.toContain(doc1.key);

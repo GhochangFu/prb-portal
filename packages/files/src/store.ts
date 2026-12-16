@@ -23,10 +23,14 @@ export interface FileStore {
     headers: { 'Content-Type': string; 'Content-Length': string; 'x-amz-checksum-sha256': string };
     expiresAt: Date;
   }>;
-  /** A GET link for 1 key. attachment: P15. No call to the store. */
+  /**
+   * A GET link for 1 key. attachment: P15. fileName: the name of the download
+   * (^[A-Za-z0-9._-]{1,64}$, not only dots), only with attachment (R1-17 P10); another name gives
+   * FileStorageError. No call to the store.
+   */
   presignGet(
     key: string,
-    options?: { attachment?: boolean },
+    options?: { attachment?: boolean; fileName?: string },
   ): Promise<{ url: string; expiresAt: Date }>;
   /** The size of the object, or undefined when the key has no object (HeadObject). */
   sizeOf(key: string): Promise<number | undefined>;
@@ -48,6 +52,21 @@ export class FileStorageError extends Error {
     const name: unknown = cause instanceof Error ? cause.name : undefined;
     if (typeof name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(name)) this.code = name;
   }
+}
+
+// The name of a download (R1-17 planner decision P10): no quote, no slash, no space.
+const FILE_NAME_PATTERN = /^(?!\.+$)[A-Za-z0-9._-]{1,64}$/;
+
+// The Content-Disposition of a GET link, or undefined for inline. A bad name throws (the caller
+// gets FileStorageError).
+function dispositionOf(options: { attachment?: boolean; fileName?: string }): string | undefined {
+  if (options.fileName !== undefined) {
+    if (options.attachment !== true || !FILE_NAME_PATTERN.test(options.fileName)) {
+      throw new Error('bad file name');
+    }
+    return `attachment; filename="${options.fileName}"`;
+  }
+  return options.attachment === true ? 'attachment' : undefined;
 }
 
 interface Failure {
@@ -159,13 +178,14 @@ export function createFileStore(
 
     async presignGet(key, getOptions = {}) {
       return signed(async () => {
+        const disposition = dispositionOf(getOptions);
         const { signingDate, expiresAt } = signing(config.readLinkTtlSeconds);
         const url = await getSignedUrl(
           linkClient,
           new GetObjectCommand({
             Bucket: s3.bucket,
             Key: key,
-            ...(getOptions.attachment === true ? { ResponseContentDisposition: 'attachment' } : {}),
+            ...(disposition === undefined ? {} : { ResponseContentDisposition: disposition }),
           }),
           { expiresIn: config.readLinkTtlSeconds, signingDate },
         );
