@@ -599,6 +599,7 @@ export const HOLD_TEXT = {
   validApplication: 'Valid application',
   hold: 'Hold',
   viewLink: (applicationNo: string) => `View the hold of ${applicationNo}`,
+  emptyTitle: 'No held applications',
   empty: 'No held applications in this drive.',
   count: (number: string, one: boolean) =>
     one

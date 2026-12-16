@@ -163,21 +163,21 @@ describe('the components of the held-application pages', () => {
     expect(html).toContain('method="post"');
     expect(html).toContain(`action="/holds/kpsi26/${H2}/act"`);
     expect(html).toContain('type="hidden" name="token" value="T"');
-    // The 2 radios in a fieldset with a legend; each radio has its label.
+    // The 2 radios in a fieldset with a legend (ChoiceGroup of @prb/ui); each radio is in its
+    // label.
     const fieldset = html.match(/<fieldset[^>]*>(.*?)<\/fieldset>/s)?.[1] ?? '';
     expect(texts(fieldset, /<legend[^>]*>(.*?)<\/legend>/g)).toEqual(['Decision*']);
-    const radios = Array.from(fieldset.matchAll(/<input[^>]*type="radio"[^>]*>/g), (m) => m[0]);
-    expect(radios).toHaveLength(2);
-    for (const [value, label] of [
+    const labels = Array.from(fieldset.matchAll(/<label[^>]*>(.*?)<\/label>/gs), (m) => m[1] ?? '');
+    expect(labels).toHaveLength(2);
+    for (const [index, [value, label]] of [
       ['release', 'Release: the application becomes valid'],
       ['cancel', 'Cancel the application'],
-    ] as const) {
-      const radio = radios.find((r) => r.includes(`value="${value}"`)) ?? '';
-      expect(radio).toContain('name="decision"');
-      const id = /id="([^"]+)"/.exec(radio)?.[1] ?? 'none';
-      expect(texts(fieldset, new RegExp(`<label[^>]*for="${id}"[^>]*>(.*?)</label>`, 'g'))).toEqual(
-        [label],
+    ].entries()) {
+      const inner = labels[index] ?? '';
+      expect(inner).toMatch(
+        new RegExp(`<input[^>]*type="radio"[^>]*name="decision"[^>]*value="${String(value)}"`),
       );
+      expect(inner.replace(/<[^>]*>/g, '')).toBe(label);
     }
     // The reason with its label.
     expect(html).toMatch(/<label[^>]*for="hold-reason"[^>]*>Reason for the decision/);
@@ -193,15 +193,22 @@ describe('the components of the held-application pages', () => {
         serverErrors={['decision_required', 'reason_required']}
       />,
     );
-    expect(errors).toContain('There is a problem');
+    expect(errors).toContain('There are 2 problems');
     expect(texts(errors, /<li><a [^>]*>(.*?)<\/a><\/li>/g)).toEqual([
       'Select a decision',
       'Enter the reason',
     ]);
-    expect(errors.indexOf('href="#hold-decision-release"')).toBeLessThan(
-      errors.indexOf('href="#hold-reason"'),
-    );
+    expect(errors.indexOf('href="#decision"')).toBeLessThan(errors.indexOf('href="#hold-reason"'));
     expect(errors).toMatch(/<textarea[^>]*aria-invalid="true"/);
+    const one = renderToStaticMarkup(
+      <HoldDecisionForm
+        url={`/holds/kpsi26/${H2}/act`}
+        token="T"
+        serverErrors={['reason_required']}
+      />,
+    );
+    expect(one).toContain('There is a problem');
+    expect(texts(one, /<li><a [^>]*>(.*?)<\/a><\/li>/g)).toEqual(['Enter the reason']);
   });
 
   it('TC-R1-68-80 (components) the notice has role status and its text from the closed list', () => {
