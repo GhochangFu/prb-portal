@@ -4,12 +4,24 @@
 // trusted hops (TRUST_PROXY_HOPS=2, services.ts), and the X-Forwarded-For header of the context is
 // the entry of the first trusted proxy (the CDN of design §16.1).
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { formatWait } from '../../lib/account-format';
 import { axeViolations } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
 import { isSessionPost, logInStatus, summary } from './flows';
 import { record } from './recorder';
 import { expect, test } from './support';
+
+// The expected wait text of a Retry-After of 45 to 60 s, as literal text (not the product helper
+// formatWait): 60 s is "1 minute", less is "<n> seconds".
+function waitEn(seconds: number): string {
+  return seconds === 60 ? '1 minute' : `${String(seconds)} seconds`;
+}
+
+// The same in Bengali: Bengali digits and the unit words of account.bn.json.
+function waitBn(seconds: number): string {
+  if (seconds === 60) return '১ মিনিট';
+  const digits = String(seconds).replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'.charAt(Number(d)));
+  return `${digits} সেকেন্ড`;
+}
 
 const WRONG = 'Wrong-Password-1';
 const LOGIN_FAILED =
@@ -66,7 +78,7 @@ test.describe('the wait message of the login limit', () => {
     expect(seconds).toBeGreaterThanOrEqual(45);
     expect(seconds).toBeLessThanOrEqual(60);
     await expect(summary(page)).toContainText(
-      `Too many wrong tries. Try again in ${formatWait('en', String(seconds)) ?? ''}.`,
+      `Too many wrong tries. Try again in ${waitEn(seconds)}.`,
     );
     const main = page.getByRole('main');
     await expect(main).not.toContainText(LOGIN_FAILED);
@@ -88,7 +100,7 @@ test.describe('the wait message of the login limit', () => {
     const seconds = await waitAfterFiveWrong(page);
     const box = summary(page);
     await expect(box).toContainText(
-      `অনেকবার ভুল চেষ্টা হয়েছে। ${formatWait('bn', String(seconds)) ?? ''} পরে আবার চেষ্টা করুন।`,
+      `অনেকবার ভুল চেষ্টা হয়েছে। ${waitBn(seconds)} পরে আবার চেষ্টা করুন।`,
     );
     expect(await box.innerText()).not.toMatch(/[0-9]/);
     await expect(page).toHaveURL(`${ORIGIN}/bn/log-in`);
@@ -110,7 +122,7 @@ test.describe('the wait message of the login limit', () => {
     }
     expect(await logInStatus(pageX, A1.mobile, WRONG)).toBe(429);
     await expect(summary(pageX)).toContainText(
-      `Too many wrong tries. Try again in ${formatWait('en', retryAfter[0]) ?? ''}.`,
+      `Too many wrong tries. Try again in ${waitEn(Number(retryAfter[0]))}.`,
     );
 
     const y = await contextWithIp(browser, '203.0.113.8');

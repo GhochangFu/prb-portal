@@ -2,12 +2,17 @@
 // number, the same error for each wrong value (Review Focus 5), the lock, the bot check, the safe
 // return path and the page of a candidate who is logged in.
 import type { Browser, Page, Response } from '@playwright/test';
-import { formatWait } from '../../lib/account-format';
 import { V390 } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
 import { isSessionPost, logInOnPage, logInStatus, nextLogIn, summary } from './flows';
 import { record } from './recorder';
 import { expect, isFontFile, test } from './support';
+
+// The expected wait text of a Retry-After of 45 to 60 s, as literal text (not the product helper
+// formatWait): 60 s is "1 minute", less is "<n> seconds".
+function waitEn(seconds: number): string {
+  return seconds === 60 ? '1 minute' : `${String(seconds)} seconds`;
+}
 
 const SESSION = '/candidate/v1/session';
 const CHALLENGE = '/candidate/v1/bot-check/challenge';
@@ -155,7 +160,7 @@ test.describe('the log-in page', () => {
     expect(seconds).toBeGreaterThanOrEqual(45);
     expect(seconds).toBeLessThanOrEqual(60);
     await expect(summary(page)).toContainText(
-      `Too many wrong tries. Try again in ${formatWait('en', String(seconds)) ?? ''}.`,
+      `Too many wrong tries. Try again in ${waitEn(seconds)}.`,
     );
     await expect(page).toHaveURL(`${ORIGIN}/log-in`);
     await expect(page.getByRole('main')).not.toContainText(LOGIN_FAILED);
@@ -175,7 +180,7 @@ test.describe('the log-in page', () => {
     expect(otherSeconds).toBeGreaterThanOrEqual(45);
     expect(otherSeconds).toBeLessThanOrEqual(60);
     await expect(summary(other)).toContainText(
-      `Too many wrong tries. Try again in ${formatWait('en', String(otherSeconds)) ?? ''}.`,
+      `Too many wrong tries. Try again in ${waitEn(otherSeconds)}.`,
     );
     await other.context().close();
   });

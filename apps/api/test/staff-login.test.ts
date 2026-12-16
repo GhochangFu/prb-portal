@@ -348,7 +348,8 @@ describe('login step 1', () => {
     expectActor(locked[0] ?? {}, sa1.account, IPA, last);
     expect(locked[0]).toMatchObject({ object_type: 'staff_account', object_id: sa1.account.id });
     expect(locked[0]?.new_value).toStrictEqual({ scope: 'account_ip', seconds: 60 });
-    // An e-mail with no account: the lock event has no actor and only the masked e-mail.
+    // An e-mail with no account: the lock event has no actor and no object, its new_value has only
+    // the scope and the seconds (R1-46), and no audit row has the e-mail.
     for (let second = 6; second < 11; second += 1) {
       w.at(second);
       const res = await m.send('post', SESSION, {
