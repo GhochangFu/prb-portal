@@ -8,6 +8,14 @@ import type { CandidateApplicationRow } from '@prb/summary';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
 import { nextActionOf } from '@prb/summary/next-action';
 
+/**
+ * The route of the application PDF of a drive (R1-17, application-pdf.controller.ts): the href of
+ * the action download (item gate run 3, G2). The portal uses it as it is (no language part).
+ */
+export function applicationPdfHref(driveCode: string): string {
+  return `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/pdf`;
+}
+
 export type DriveInfo = Pick<DriveFacts, 'names' | 'opensAtInstant' | 'closesAtInstant'>;
 
 /** 1 entry of the answer. `drive` undefined: the drive code is the name, the window is closed. */
@@ -33,7 +41,7 @@ export function applicationItemOf(
       state: row.applicationState,
       paymentState: row.paymentState,
       windowOpen: drive !== undefined && windowOf(drive, now) === 'open',
-      pdfHref: null, // R1-17 gives the link of the application PDF.
+      pdfHref: applicationPdfHref(row.driveCode),
     }),
   };
 }

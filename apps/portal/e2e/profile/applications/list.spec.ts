@@ -1,7 +1,9 @@
 // The page "My applications" in the browser (R1-23): the page from the menu at 1280 px, the page at
 // 390 px, the Bengali page, the empty state, the page after a real submit and the summary copy, a
 // real draft through the draft feed (owner decision of 2026-12-15), and no candidate value in the
-// browser log or in a request URL.
+// browser log or in a request URL. The action of a complete application downloads the application
+// PDF (R1-17, lead request of 2026-12-16, TC-R1-17-64): the rows of the page have no PDF, so a
+// click shows the text "not ready" and the page stays.
 import { readFile } from 'node:fs/promises';
 import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
@@ -10,7 +12,7 @@ import { V1280, V390 } from '../../helpers';
 import { ORIGIN } from '../world';
 import { driveFile } from '../drives/drives-world';
 import { submitByRequest } from '../drives/submit-world';
-import { T_NOFEE, Z0, Z_CONF, Z_NAME, Z_NUMBER, test as zeroBase } from '../drives/zero-fee-world';
+import { T_NOFEE, Z0, Z_NAME, Z_NUMBER, test as zeroBase } from '../drives/zero-fee-world';
 import {
   NAMES,
   NOW,
@@ -26,14 +28,28 @@ import {
 const zeroTest = mergeTests(test, zeroBase);
 
 const SI_APPLY = `${ORIGIN}/drives/wbp_si_2024/apply`;
-const CONS_CONF = `${ORIGIN}/drives/wbp_cons_2024/apply?section=submitted`;
+const CONS_PDF = '/candidate/v1/drives/wbp_cons_2024/application/pdf';
 
 function continueLink(page: Page): Locator {
   return card(page, NAMES.wbp_si_2024).getByRole('link', { name: /Continue the application/ });
 }
 
 function downloadLink(page: Page): Locator {
-  return card(page, NAMES.wbp_cons_2024).getByRole('link', { name: /View the application/ });
+  return card(page, NAMES.wbp_cons_2024).getByRole('link', { name: /^Download the application/ });
+}
+
+/** Clicks the PDF link of a card (after hydration) and waits for the text "not ready" of the card;
+ * the page stays. */
+async function clickNotReady(page: Page, link: Locator, lang: 'en' | 'bn' = 'en'): Promise<void> {
+  await expect(link).toHaveAttribute('data-ready', 'true');
+  const noteId = (await link.getAttribute('aria-describedby')) ?? '';
+  expect(noteId).not.toBe('');
+  const note = page.locator(`[id="${noteId}"]`);
+  await expect(note).toHaveAttribute('role', 'status');
+  await link.click();
+  await expect(note).toHaveText(t(lang, 'pdf.notReady'));
+  await expect(link).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/applications$`));
 }
 
 function payButton(page: Page): Locator {
@@ -95,7 +111,8 @@ test.describe('the page My applications', () => {
 
     await clickUntil(page, continueLink(page), SI_APPLY);
     await page.goto(PAGE);
-    await clickUntil(page, downloadLink(page), CONS_CONF);
+    await expect(downloadLink(page)).toHaveAttribute('href', CONS_PDF);
+    await clickNotReady(page, downloadLink(page));
   });
 
   test('TC-R1-23-32 the page at 390 px', async ({ page, drives, apps }) => {
@@ -164,15 +181,14 @@ test.describe('the page My applications', () => {
       name: new RegExp(t('bn', 'applications.action.continue')),
     });
     const download = main.getByRole('link', {
-      name: new RegExp(t('bn', 'applications.action.view')),
+      name: new RegExp(`^${t('bn', 'applications.action.download')}`),
     });
     await expect(go).toBeVisible();
     await expect(download).toBeVisible();
     await expect(go).toHaveAttribute('href', '/bn/drives/wbp_si_2024/apply');
-    await expect(download).toHaveAttribute(
-      'href',
-      '/bn/drives/wbp_cons_2024/apply?section=submitted',
-    );
+    // The PDF route of the API has no language part (R1-17, TC-R1-17-64).
+    await expect(download).toHaveAttribute('href', CONS_PDF);
+    await clickNotReady(page, download, 'bn');
     const pay = main.getByRole('button', { name: t('bn', 'submitted.pay'), exact: true });
     await expect(pay).toBeVisible();
     await expect(pay).toHaveAccessibleDescription(t('bn', 'submitted.payNote'));
@@ -218,10 +234,10 @@ test.describe('the page My applications', () => {
       await expect(page.locator('main article')).toHaveCount(1);
       await expect(nofee.locator('.rb-id')).toHaveText(Z_NUMBER);
       await expect(nofee.getByText('Submitted – complete', { exact: true })).toBeVisible();
-      await expect(nofee.getByRole('link', { name: /View the application/ })).toHaveAttribute(
-        'href',
-        Z_CONF,
-      );
+      const pdf = nofee.getByRole('link', { name: /^Download the application/ });
+      await expect(pdf).toHaveAttribute('href', `/candidate/v1/drives/${Z0}/application/pdf`);
+      // The PDF jobs did not run: the text "not ready", and the page stays.
+      await clickNotReady(page, pdf);
       await expect(payButton(page)).toHaveCount(0);
     },
   );
@@ -262,7 +278,7 @@ test.describe('the page My applications', () => {
     await page.goto(PAGE);
     await clickUntil(page, continueLink(page), SI_APPLY);
     await page.goto(PAGE);
-    await clickUntil(page, downloadLink(page), CONS_CONF);
+    await clickNotReady(page, downloadLink(page));
     await page.goto(PAGE);
     const pay = payButton(page);
     await expect(pay).toBeVisible();

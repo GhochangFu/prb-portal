@@ -39,7 +39,7 @@ const E1: ApplicationListItem = {
   state: 'submitted',
   paymentState: 'not_required',
   changedAt: '2024-03-10T06:30:00.000Z',
-  nextAction: { kind: 'download', href: '/drives/wbp_cons_2024/apply?section=submitted' },
+  nextAction: { kind: 'download', href: '/candidate/v1/drives/wbp_cons_2024/application/pdf' },
 };
 
 const E2: ApplicationListItem = {
@@ -110,8 +110,11 @@ describe('the page My applications', () => {
     expect(card.getByText('Last change: 10 March 2024, 12:00 pm')).toBeTruthy();
     const links = card.getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]?.textContent.startsWith('View the application')).toBe(true);
-    expect(links[0]?.getAttribute('href')).toBe('/drives/wbp_cons_2024/apply?section=submitted');
+    // R1-17 (lead request of 2026-12-16, TC-R1-17-64): the action downloads the application PDF.
+    expect(links[0]?.textContent.startsWith('Download the application')).toBe(true);
+    expect(links[0]?.getAttribute('href')).toBe(
+      '/candidate/v1/drives/wbp_cons_2024/application/pdf',
+    );
     expect(view.container.querySelector('table')).toBeNull();
   });
 
@@ -225,14 +228,15 @@ describe('the page My applications', () => {
     const text = view.container.textContent;
     for (const key of [
       'applications.state.complete',
-      'applications.action.view',
+      'applications.action.download',
       'submitted.pay',
       'submitted.number',
     ] as const) {
       expect(text, key).toContain(t('bn', key));
     }
     const link = within(all[0] as HTMLElement).getByRole('link');
-    expect(link.getAttribute('href')).toBe('/bn/drives/wbp_cons_2024/apply?section=submitted');
+    // The PDF route of the API has no language part (R1-17, TC-R1-17-64).
+    expect(link.getAttribute('href')).toBe('/candidate/v1/drives/wbp_cons_2024/application/pdf');
     const date = within(all[0] as HTMLElement).getByText(/১০ মার্চ ২০২৪/);
     expect(date.textContent).not.toMatch(/[0-9]/);
   });

@@ -115,6 +115,7 @@ describe('the support of the test world', () => {
       '0011_application_submit',
       '0012_application_fee_payment',
       '0014_draft_summary_outbox',
+      '0015_application_document',
       '0016_application_hold',
     ]);
     expect(await world.link()).toEqual({
@@ -282,6 +283,7 @@ describe('the support of the test world', () => {
       '0011_application_submit.sql',
       '0012_application_fee_payment.sql',
       '0014_draft_summary_outbox.sql',
+      '0015_application_document.sql',
       '0016_application_hold.sql',
       '9001_test.sql',
     ]);

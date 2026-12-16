@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { IPA, ORIGIN, UA, eventsOf, expectError, type ApiApp } from './account-world.js';
 import {
   APPLICATIONS,
-  CONF,
+  PDF,
   NOW,
   T1,
   apps,
@@ -79,7 +79,7 @@ describe('GET /candidate/v1/applications', () => {
       state: 'submitted',
       paymentState: 'not_required',
       changedAt: '2024-03-10T06:30:00.000Z',
-      nextAction: { kind: 'download', href: CONF('wbp_cons_2024') },
+      nextAction: { kind: 'download', href: PDF('wbp_cons_2024') },
     });
     const kp = entryOf(res, 'kp_cons_2024');
     expect(kp).toMatchObject({
@@ -307,7 +307,7 @@ describe('GET /candidate/v1/applications', () => {
     });
     expect(entryOf(res, 'wbp_cons_2024').nextAction).toStrictEqual({
       kind: 'download',
-      href: CONF('wbp_cons_2024'),
+      href: PDF('wbp_cons_2024'),
     });
     const lines = eventsOf(c, 'applications_drive_config_unreadable');
     expect(lines).toHaveLength(1);

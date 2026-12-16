@@ -14,6 +14,8 @@ const PRIORITY_OTP = 1;
 const PRIORITY_OTHER = 10;
 const KEEP_COMPLETED = 1000;
 const KEEP_FAILED = 5000;
+// A job ID of a caller: a lower-case UUID text (the pattern JOB_ID of processor.ts).
+const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export interface NotificationJobOptions {
   jobId: string;
@@ -35,6 +37,8 @@ export interface EnqueueInput {
   variables: Record<string, string>;
   purpose: string;
   expiresAt?: Date; // given for an OTP: priority 1. Not given: priority 10
+  /** R1-17: a job ID of the caller (a lower-case UUID text). Not given: randomUUID(). */
+  jobId?: string;
 }
 
 export interface Notifier {
@@ -62,7 +66,11 @@ export function createNotifier(deps: {
       if (typeof purpose !== 'string' || !PURPOSE_PATTERN.test(purpose)) {
         throw new NotifyError('invalid_purpose');
       }
-      const jobId = randomUUID();
+      const given: unknown = input.jobId;
+      if (given !== undefined && (typeof given !== 'string' || !JOB_ID.test(given))) {
+        throw new NotifyError('invalid_job_id');
+      }
+      const jobId = given ?? randomUUID();
       const payload: JobPayload = {
         templateCode: input.templateCode,
         channel: input.channel,

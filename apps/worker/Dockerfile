@@ -21,5 +21,11 @@ WORKDIR /app
 COPY --from=build /out/package.json ./package.json
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/dist ./dist
+# Chromium of Debian for the application PDF (R1-17 lead decision L1). The image has no font
+# package for the PDF text: the fonts are in the HTML as data: URLs.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends chromium \
+    && rm -rf /var/lib/apt/lists/*
+ENV PDF_CHROMIUM_PATH=/usr/bin/chromium
 USER node
 CMD ["node", "dist/main.js"]

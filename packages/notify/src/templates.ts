@@ -93,6 +93,24 @@ const SMS_NOTICES: readonly SmsTemplate[] = [
     text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk. - WBPRB',
     variables: [],
   },
+  // R1-17 (lead decision L3): the confirmation of a complete application. The only variable is
+  // the application number (no drive name: the DLT limit of a variable is 30 characters).
+  {
+    code: 'application_complete_sms_en',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000016',
+    header: 'WBPRBT',
+    text: `Your application ${SMS_VAR} is complete. Download the application form from the WBPRB portal. - WBPRB`,
+    variables: ['applicationNo'],
+  },
+  {
+    code: 'application_complete_sms_bn',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000017',
+    header: 'WBPRBT',
+    text: `আপনার আবেদন ${SMS_VAR} সম্পূর্ণ হয়েছে। WBPRB পোর্টাল থেকে আবেদনপত্র ডাউনলোড করুন। - WBPRB`,
+    variables: ['applicationNo'],
+  },
 ];
 
 // The e-mail templates that are not OTP templates.
@@ -110,6 +128,21 @@ const EMAIL_NOTICES: readonly EmailTemplate[] = [
     subject: 'WBPRB: your account was changed',
     text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk.',
     variables: [],
+  },
+  // R1-17 (lead decision L3): the confirmation of a complete application. No candidate name.
+  {
+    code: 'application_complete_email_en',
+    channel: 'email',
+    subject: 'WBPRB: application {{applicationNo}} is complete',
+    text: 'Your application {{applicationNo}} for {{driveName}} is complete. Log in to the WBPRB portal to download the application form.',
+    variables: ['applicationNo', 'driveName'],
+  },
+  {
+    code: 'application_complete_email_bn',
+    channel: 'email',
+    subject: 'WBPRB: আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে',
+    text: '{{driveName}}-এর জন্য আপনার আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে। আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
+    variables: ['applicationNo', 'driveName'],
   },
 ];
 

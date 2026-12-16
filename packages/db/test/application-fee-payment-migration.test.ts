@@ -207,6 +207,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
           applied: [
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0015_application_document',
             '0016_application_hold',
           ],
         },
@@ -267,6 +268,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
           applied: [
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
+            '0015_application_document',
             '0016_application_hold',
           ],
         },

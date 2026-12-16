@@ -22,3 +22,8 @@ apps/*/public/logo/
 
 # Local cache of the impeccable design plugin.
 .impeccable/
+
+# No PDF in the repository (R1-17): the tests write each PDF to their output folder or to the
+# temp folder. A PDF of the docs is allowed.
+*.pdf
+!docs/**/*.pdf

@@ -33,6 +33,7 @@
     "@prb/bot-check": "workspace:*",
     "@prb/config": "workspace:*",
     "@prb/db": "workspace:*",
+    "@prb/documents": "workspace:*",
     "@prb/drive-config": "workspace:*",
     "@prb/drives": "workspace:*",
     "@prb/duplicates": "workspace:*",
