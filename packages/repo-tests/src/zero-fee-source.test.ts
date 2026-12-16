@@ -70,6 +70,9 @@ describe('the payment state of a zero-fee application', () => {
     expect(migrations.map((file) => file.slice('packages/db/migrations/'.length))).toEqual([
       'drive/0012_application_fee_payment.sql',
     ]);
+    expect(portalComponents().filter((file) => code(file).includes('not_required'))).toEqual([
+      'apps/portal/components/apply/preview/SubmittedPanel.tsx',
+    ]);
     expect(code(STORE)).toContain('payment_state: row.paymentState');
     expect(code(STORE)).not.toContain("'pending'");
     expect(code(SERVICE)).toContain('paymentStateOf(result.fee)');
