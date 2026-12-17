@@ -434,6 +434,12 @@ async function writeProfile(accountId: string, aadhaar: string): Promise<void> {
             motherName: 'MITA MONDAL',
             gender: 'female',
             category: 'UR',
+            // R1-61: the legacy fields; the detail shows them through the profile view.
+            maritalStatus: 'unmarried',
+            husbandName: null,
+            religion: null,
+            religionOther: null,
+            community: null,
           },
         });
         await writeSection(trx, accountId, 1, {
