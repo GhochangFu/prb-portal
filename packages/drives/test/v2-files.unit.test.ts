@@ -79,10 +79,17 @@ const MSP_LABEL: Text = {
   en: 'Are you a Meritorious Sports Person?',
   bn: 'আপনি কি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন)?',
 };
-// Controller ruling of 2026-12-17: the 2 dates of the MSP question name the MSP period.
+// Owner answer of 2026-12-17 (after PR #101): the 2 dates of the MSP question have the meaning of
+// the legacy form (item 14c "Represented in game / event ... From Date / To Date").
 const MSP_DATE_LABELS: Record<string, Text> = {
-  msp_from: { en: 'MSP period from', bn: 'এমএসপি সময়কাল শুরু' },
-  msp_to: { en: 'MSP period to', bn: 'এমএসপি সময়কাল শেষ' },
+  msp_from: {
+    en: 'Represented in the game or event: from date',
+    bn: 'খেলা বা ইভেন্টে প্রতিনিধিত্ব: শুরুর তারিখ',
+  },
+  msp_to: {
+    en: 'Represented in the game or event: to date',
+    bn: 'খেলা বা ইভেন্টে প্রতিনিধিত্ব: শেষের তারিখ',
+  },
 };
 const MSP_DATE_OLD_LABELS: Record<string, string> = {
   msp_from: 'Military service from',
@@ -254,15 +261,18 @@ describe('TC-R1-61-66 v2 differs from v1 only by the new content', () => {
     },
   );
 
-  it.each(CONSTABLE)('TC-R1-61-66 %s: the msp dates of v2 name the MSP period', (code) => {
-    for (const id of ['msp_from', 'msp_to']) {
-      const { label, ...rest } = fieldOf(v2(code), id);
-      const { label: oldLabel, ...oldRest } = fieldOf(v1(code), id);
-      expect(label, id).toStrictEqual(MSP_DATE_LABELS[id]);
-      expect(oldLabel.en, id).toBe(MSP_DATE_OLD_LABELS[id]);
-      expect(rest, id).toStrictEqual(oldRest);
-    }
-  });
+  it.each(CONSTABLE)(
+    'TC-R1-61-66 %s: the msp dates of v2 name the game or event of the legacy form',
+    (code) => {
+      for (const id of ['msp_from', 'msp_to']) {
+        const { label, ...rest } = fieldOf(v2(code), id);
+        const { label: oldLabel, ...oldRest } = fieldOf(v1(code), id);
+        expect(label, id).toStrictEqual(MSP_DATE_LABELS[id]);
+        expect(oldLabel.en, id).toBe(MSP_DATE_OLD_LABELS[id]);
+        expect(rest, id).toStrictEqual(oldRest);
+      }
+    },
+  );
 
   it('TC-R1-61-66 wbp_si_2024: no v1 field changes other than its help', () => {
     const old = v1(SI);
