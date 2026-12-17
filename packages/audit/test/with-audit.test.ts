@@ -252,6 +252,8 @@ describe('withAudit', () => {
         application_document: ['SELECT', 'INSERT'],
         // R1-14: the draft of an application; no delete.
         application_draft: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-22: the edit records of an application; no update, no delete.
+        application_edit: ['SELECT', 'INSERT'],
         // R1-15: the upload links of a candidate; no delete.
         application_file: ['SELECT', 'INSERT', 'UPDATE'],
         // R1-68: UPDATE only on the 5 decision columns of a hold (TC-R1-68-13 in @prb/db).
@@ -272,6 +274,7 @@ describe('withAudit', () => {
         application: [],
         application_document: [],
         application_draft: [],
+        application_edit: [],
         application_file: [],
         application_hold: ['SELECT'],
         application_message: [],
