@@ -11,14 +11,19 @@ function controlUrl(): string {
   return value;
 }
 
-export async function send(op: ControlOp): Promise<number> {
+// The answer of the control server: { nowMs } and the values of the operation.
+async function answerOf(op: ControlOp): Promise<{ nowMs: number; code?: string }> {
   const res = await fetch(controlUrl(), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(op),
   });
   if (res.status !== 200) throw new Error(`control ${op.op}: ${await res.text()}`);
-  return ((await res.json()) as { nowMs: number }).nowMs;
+  return (await res.json()) as { nowMs: number; code?: string };
+}
+
+export async function send(op: ControlOp): Promise<number> {
+  return (await answerOf(op)).nowMs;
 }
 
 // The actor of a store step of the publish (R1-29).
@@ -47,6 +52,8 @@ export interface Control {
   recordEdited(code: string, version: number, edit: EditName): Promise<void>;
   // The fake port of M gives 1 more application of the drive (a copy of A-0001 with the ID).
   addApplication(code: string, applicationId: string): Promise<void>;
+  // R1-45: the code of the last job of the reset template to the e-mail (the recorder of M).
+  resetCode(email: string): Promise<string>;
 }
 
 function driveStep(
@@ -99,5 +106,10 @@ export const control: Control = {
   },
   addApplication: async (code, applicationId) => {
     await send({ op: 'app-add', driveCode: code, applicationId });
+  },
+  resetCode: async (email) => {
+    const { code } = await answerOf({ op: 'reset-code', email });
+    if (code === undefined) throw new Error('control reset-code: no code');
+    return code;
   },
 };

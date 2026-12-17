@@ -85,6 +85,7 @@ export const TEXT = {
   // The staff password reset (R1-45).
   forgotLink: 'Forgot your password?',
   resetTitle: 'Reset your password',
+  resetLead: 'We send a 6-digit code to your staff e-mail address.',
   resetSendCode: 'Send code',
   resetCodeSent:
     'If this e-mail address belongs to a staff account that can reset its password, we sent a code to it. The code is valid for 10 minutes.',
