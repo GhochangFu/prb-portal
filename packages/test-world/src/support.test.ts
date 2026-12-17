@@ -100,7 +100,8 @@ describe('the support of the test world', () => {
       '0017_summary_draft',
       '0019_candidate_link_reason',
       '0023_drive_config_withdraw',
-      '0024_hold_check_work',
+      '0024_profile_legacy_fields',
+      '0025_hold_check_work',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

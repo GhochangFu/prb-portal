@@ -13,7 +13,8 @@ export interface SelectFieldProps {
   name?: string | undefined;
   /** The first option, with an empty value: "Select district". */
   placeholder?: string | undefined;
-  options: readonly { value: string; label: string }[];
+  /** An option with lang has the attribute lang (for example an English name on a Bengali page). */
+  options: readonly { value: string; label: string; lang?: Lang | undefined }[];
   defaultValue?: string | undefined;
   /** The select has the attribute disabled (for example a dependent select with no parent). */
   disabled?: boolean | undefined;
@@ -58,7 +59,7 @@ export function SelectField(props: SelectFieldProps): ReactElement {
       >
         {placeholder === undefined ? null : <option value="">{placeholder}</option>}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} lang={option.lang}>
             {option.label}
           </option>
         ))}

@@ -52,6 +52,7 @@ const PROFILE_ROUTES: Route[] = [
     body: {
       version: 5,
       permanent: { ...ADDR1, postOffice: 'Ushagram Bazar' },
+      confirmPermanentStateCode: ADDR1.stateCode,
       communicationSameAsPermanent: true,
       communication: null,
     },

@@ -419,7 +419,7 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       columns: 4,
       args: [],
     },
-    // R1-68 (0024_hold_check_work): a link and an unlink make the work rows of the hold re-check
+    // R1-68 (0025_hold_check_work): a link and an unlink make the work rows of the hold re-check
     // (after insert or update of unlinked_at, for each row).
     {
       name: 'hold_check_enqueue',

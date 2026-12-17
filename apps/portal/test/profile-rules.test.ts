@@ -100,4 +100,22 @@ describe('the rules of the portal forms', () => {
       }
     }
   });
+
+  it('TC-R1-61-86 (portal sources) the 3 forms with the legacy fields call the rules', () => {
+    const imported = (file: string): string[] => {
+      const text = readFileSync(join(appDir, file), 'utf8');
+      const imports = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'@prb\/profile\/rules'/g)];
+      return imports.flatMap((match) => (match[1] ?? '').split(',').map((n) => n.trim()));
+    };
+    expect(imported('components/profile/PersonalForm.tsx')).toEqual(
+      expect.arrayContaining(['checkPersonal', 'RELIGIONS', 'COMMUNITIES', 'MARITAL_STATUSES']),
+    );
+    expect(imported('components/profile/AddressForm.tsx')).toContain('checkAddress');
+    expect(imported('components/profile/EducationForm.tsx')).toContain('checkEducation');
+    // The body of the personal form comes from 1 pure function (P17).
+    const personal = readFileSync(join(appDir, 'components/profile/PersonalForm.tsx'), 'utf8');
+    expect(personal).toMatch(/personalBodyOf\(/);
+    const education = readFileSync(join(appDir, 'components/profile/EducationForm.tsx'), 'utf8');
+    expect(education).toMatch(/marksOf\(/);
+  });
 });

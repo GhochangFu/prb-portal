@@ -37,8 +37,12 @@ async function fillAddress(
   stateName: string,
 ): Promise<void> {
   await group.getByLabel('House, street and locality').fill(address.line);
-  await group.getByLabel('State').selectOption({ label: stateName });
-  await expect(group.getByLabel('State')).toHaveValue(address.stateCode);
+  const state = group.getByLabel(/^State/);
+  await state.selectOption({ label: stateName });
+  await expect(state).toHaveValue(address.stateCode);
+  // The state confirmation of the permanent address (R1-61): the communication address has none.
+  const confirm = group.getByLabel('Confirm state of permanent residence');
+  if ((await confirm.count()) > 0) await confirm.selectOption({ label: stateName });
   const district = group.getByLabel('District');
   const station = group.getByLabel('Police station');
   if (address.districtCode === null) {
@@ -76,6 +80,7 @@ test.describe('the full flow of the profile', () => {
     await page.getByLabel("Mother's name").fill(PERS1.motherName);
     await page.getByLabel('Gender').selectOption(PERS1.gender);
     await page.getByLabel('Category').selectOption(PERS1.category);
+    await page.getByLabel('Marital status').selectOption({ label: 'Unmarried' });
     await save(page, 'Personal details saved.');
 
     // The Aadhaar number.
@@ -109,6 +114,7 @@ test.describe('the full flow of the profile', () => {
       await group.getByLabel('Board').fill(item.board);
       await group.getByLabel('Year').fill(String(item.year));
       await group.getByLabel('Roll number').fill(item.rollNumber ?? '');
+      await group.getByLabel('Percentage of marks').fill(String(item.marks));
     }
     await save(page, 'Education saved.');
 
@@ -129,12 +135,12 @@ test.describe('the full flow of the profile', () => {
     await page.reload();
     await expect(page.locator('.rb-profile-meter')).toContainText('5 of 5 sections complete');
     const rows: [section: string, label: string, value: string][] = [
-      ['personal', "Candidate's name", A3.name],
       ['personal', 'Date of birth', '14 August 2003'],
       ['personal', "Father's name", PERS1.fatherName],
       ['personal', "Mother's name", PERS1.motherName],
       ['personal', 'Gender', 'Female'],
       ['personal', 'Category', 'Other Backward Classes (OBC)'],
+      ['personal', 'Marital status', 'Unmarried'],
       [
         'address',
         'Permanent address',
@@ -151,6 +157,7 @@ test.describe('the full flow of the profile', () => {
     for (const [section, label, value] of rows) {
       await expect(rowValue(page, section, label), label).toHaveText(value);
     }
+    await expect(rowValue(page, 'personal', "Candidate's name")).toContainText(A3.name);
     const communication = rowValue(page, 'address', 'Address for communication');
     for (const part of ['Sample District', 'Sample Town', 'Assam']) {
       await expect(communication).toContainText(part);
@@ -161,9 +168,10 @@ test.describe('the full flow of the profile', () => {
     const madhyamik = rowValue(page, 'education', 'Madhyamik');
     await expect(madhyamik).toContainText('West Bengal Board of Secondary Education, 2019');
     await expect(madhyamik).toContainText('Roll number 0412 1190 0087');
-    await expect(rowValue(page, 'education', 'Higher Secondary')).toHaveText(
-      'West Bengal Council of Higher Secondary Education, 2021',
-    );
+    await expect(madhyamik).toContainText('Percentage of marks 60%');
+    const higher = rowValue(page, 'education', 'Higher Secondary');
+    await expect(higher).toContainText('West Bengal Council of Higher Secondary Education, 2021');
+    await expect(higher).toContainText('Percentage of marks 60%');
 
     // The audit events of A3 after the registration.
     const accountId = await world.accountIdOf(registrationNumber);

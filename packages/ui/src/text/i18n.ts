@@ -13,12 +13,29 @@ const MESSAGES: Readonly<Record<Lang, Readonly<Record<MessageKey, string>>>> = {
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
-/** The keys whose Bengali value has no Bengali letter by design (A-, A, A+, English). */
+/**
+ * The keys whose Bengali value has no Bengali letter by design (A-, A, A+, English; R1-61: the
+ * names of the religion and community options stay in English until the translation review, and 2
+ * patterns have only placeholders and signs).
+ */
 const NO_BENGALI_LETTER = new Set([
   'shell.textSmaller',
   'shell.textNormal',
   'shell.textLarger',
   'shell.languageEnglish',
+  'profile.religion.hinduism',
+  'profile.religion.islam',
+  'profile.religion.christianity',
+  'profile.religion.sikhism',
+  'profile.religion.jainism',
+  'profile.religion.buddhism',
+  'profile.religion.jewish',
+  'profile.religion.other',
+  'profile.community.rajbansi',
+  'profile.community.garwali',
+  'profile.community.gorkha',
+  'profile.read.religionOther',
+  'profile.read.marks',
 ]);
 
 const BENGALI_LETTER = /[ঀ-৿]/;

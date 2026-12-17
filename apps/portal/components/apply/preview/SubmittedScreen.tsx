@@ -34,7 +34,9 @@ export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView })
           <div className="rb-panel-body">
             <ol className="rb-declare-list">
               {view.declaration.items.map((item) => (
-                <li key={item.id}>{declarationTextOf(lang, view.declaration, item)}</li>
+                <li key={item.id}>
+                  {declarationTextOf(lang, view.declaration, item, view.values)}
+                </li>
               ))}
             </ol>
             <dl className="rb-kv">

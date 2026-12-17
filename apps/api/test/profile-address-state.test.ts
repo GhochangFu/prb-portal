@@ -57,6 +57,7 @@ describe('an address in another state', () => {
       const res = await w.put('address', cookie, {
         version,
         permanent,
+        confirmPermanentStateCode: (permanent as { stateCode: string }).stateCode,
         communicationSameAsPermanent: true,
         communication: null,
       });

@@ -1,7 +1,7 @@
 // The difference between the stored values of a section and the values of a change (planner
 // decision P12). The audit event of a change holds only the keys that change, with the old and the
 // new value. No difference means that the save writes nothing (a retry after a lost answer).
-import type { ProfileRow, SectionChange } from './store.js';
+import { sixKeyEducation, type ProfileRow, type SectionChange } from './store.js';
 
 export interface SectionDiff {
   oldValue: Record<string, unknown>;
@@ -66,6 +66,11 @@ export function sectionDiff(
       motherName: row?.motherName ?? null,
       gender: row?.gender ?? null,
       category: row?.category ?? null,
+      maritalStatus: row?.maritalStatus ?? null,
+      husbandName: row?.husbandName ?? null,
+      religion: row?.religion ?? null,
+      religionOther: row?.religionOther ?? null,
+      community: row?.community ?? null,
     };
     const next: Record<string, unknown> = { ...change.values };
     return diffOf(stored, next);
@@ -80,7 +85,12 @@ export function sectionDiff(
     return diffOf(stored, next);
   }
   if (change.section === 'education') {
-    return diffOf({ education: row?.education ?? [] }, { education: change.items });
+    // The items are compared in the 6-key form (planner decision P5): a stored item that has no
+    // marks key and no grade key has null for both, so the old value is in the same form.
+    return diffOf(
+      { education: sixKeyEducation(row?.education ?? []) },
+      { education: sixKeyEducation(change.items) },
+    );
   }
   return diffOf({ languages: row?.languages ?? [] }, { languages: change.items });
 }

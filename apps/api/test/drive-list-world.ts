@@ -168,7 +168,17 @@ export async function bare(w: ProfileWorld, c: ApiApp, dob: string): Promise<Can
 
 // The personal section of CAND (version 0 for a new account).
 export function personal(gender: string, category: string): Record<string, unknown> {
-  return { fatherName: 'SUBRATA MONDAL', motherName: 'MITA MONDAL', gender, category };
+  return {
+    fatherName: 'SUBRATA MONDAL',
+    motherName: 'MITA MONDAL',
+    gender,
+    category,
+    maritalStatus: 'unmarried',
+    husbandName: null,
+    religion: null,
+    religionOther: null,
+    community: null,
+  };
 }
 
 // CAND(dob, gender, category, state) of the test-case file: bare, then the 4 sections of the
@@ -183,7 +193,15 @@ export async function cand(
   const permanent = values.state === 'IN-WB' ? ADDR1 : ADDR3;
   const steps: [Parameters<ProfileWorld['put']>[0], Record<string, unknown>][] = [
     ['personal', personal(values.gender, values.category)],
-    ['address', { permanent, communicationSameAsPermanent: true, communication: null }],
+    [
+      'address',
+      {
+        permanent,
+        confirmPermanentStateCode: permanent.stateCode,
+        communicationSameAsPermanent: true,
+        communication: null,
+      },
+    ],
     ['education', { items: EDU1 }],
     ['languages', { items: LANG1 }],
   ];

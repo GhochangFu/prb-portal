@@ -12,6 +12,7 @@ import {
   formValuesOf,
   isPaymentState,
   profileFormValues,
+  type DraftProfile,
   type DraftView,
 } from '@prb/application';
 import { errorFields, openAuditDatabases, withAudit, type AuditLogger } from '@prb/audit';
@@ -60,7 +61,29 @@ const ACTOR = 'documents';
 /** The largest image object that the job reads (the limit of a file row). */
 const MAX_IMAGE_BYTES = 2_097_152;
 
-// The keys of the snapshot that the job reads; the other keys pass.
+const MASTER = z.object({
+  code: z.string(),
+  nameEn: z.string(),
+  nameBn: z.string(),
+  active: z.boolean(),
+});
+
+const ADDRESS = z.object({
+  state: MASTER,
+  line: z.string(),
+  district: MASTER.nullable(),
+  districtName: z.string().nullable(),
+  subdivision: MASTER.nullable(),
+  policeStation: MASTER.nullable(),
+  policeStationName: z.string().nullable(),
+  postOffice: z.string(),
+  pinCode: z.string(),
+  railwayStation: z.string(),
+});
+
+// The stored profile snapshot (the rule of SNAPSHOT of apps/api/src/application/snapshot.ts): the
+// names of the applicant and the profile of the view (R1-61 P12) come from this 1 parse. The other
+// keys (profileVersion) pass.
 const SNAPSHOT = z.object({
   personal: z.object({
     name: z.string(),
@@ -69,11 +92,49 @@ const SNAPSHOT = z.object({
     motherName: z.string().nullable(),
     gender: z.string().nullable(),
     category: z.string().nullable(),
+    // R1-61 P9: a snapshot stored before R1-61 has no such key; it reads as null.
+    maritalStatus: z.string().nullable().default(null),
+    husbandName: z.string().nullable().default(null),
+    religion: z.string().nullable().default(null),
+    religionOther: z.string().nullable().default(null),
+    community: z.string().nullable().default(null),
   }),
-  address: z.object({
-    permanent: z.object({ state: z.object({ code: z.string().nullable() }) }),
-  }),
+  contact: z.object({ mobile: z.string(), email: z.string() }),
+  address: z
+    .object({
+      permanent: ADDRESS,
+      communicationSameAsPermanent: z.boolean().nullable(),
+      communication: ADDRESS.nullable(),
+    })
+    .nullable(),
+  education: z.array(
+    z.object({
+      level: z.string(),
+      board: z.string(),
+      year: z.number(),
+      rollNumber: z.string().nullable(),
+      marks: z.number().nullable().default(null),
+      grade: z.string().nullable().default(null),
+    }),
+  ),
+  languages: z.array(z.object({ language: z.string(), ability: z.string() })),
 });
+
+// R1-61 P12: the parsed snapshot and DraftProfile have the same keys at each level (the drift
+// guard of draftProfileOf of the API). A key that one side adds or drops fails this type check.
+type KeysOf<T> = T extends readonly (infer U)[]
+  ? KeysOf<NonNullable<U>>[]
+  : T extends object
+    ? { [K in keyof T]-?: KeysOf<NonNullable<T[K]>> }
+    : unknown;
+type SameKeys<A, B> = [KeysOf<A>] extends [KeysOf<B>]
+  ? [KeysOf<B>] extends [KeysOf<A>]
+    ? true
+    : false
+  : false;
+type MustBeTrue<T extends true> = T;
+/** The type check of the keys (no value at run time). */
+export type PdfSnapshotKeysCheck = MustBeTrue<SameKeys<z.output<typeof SNAPSHOT>, DraftProfile>>;
 
 /** The fields of the log lines of 1 run (L9). */
 interface LogFields {
@@ -95,7 +156,7 @@ function viewOf(
   const snapshot = SNAPSHOT.safeParse(row.profileSnapshot);
   if (!snapshot.success) throw new DocumentJobError('snapshot_unreadable');
   const { personal } = snapshot.data;
-  const stateCode = snapshot.data.address.permanent.state.code;
+  const stateCode = snapshot.data.address?.permanent.state.code ?? null;
   if (personal.gender === null || personal.category === null || stateCode === null) {
     throw new DocumentJobError('snapshot_unreadable');
   }
@@ -105,6 +166,14 @@ function viewOf(
     name: personal.name,
     fatherName: personal.fatherName,
     motherName: personal.motherName,
+  };
+  // The typed copy (no cast): the same snapshot as `applicant`.
+  const draftProfile: DraftProfile = {
+    personal,
+    contact: snapshot.data.contact,
+    address: snapshot.data.address,
+    education: snapshot.data.education,
+    languages: snapshot.data.languages,
   };
   return buildDraftView({
     facts,
@@ -129,6 +198,7 @@ function viewOf(
     birthDate: personal.dateOfBirth,
     files: [],
     applicant,
+    draftProfile,
     applicantName: personal.name,
     submitted: {
       applicationNo: row.applicationNo,

@@ -1,5 +1,5 @@
 // R1-68 drive migration 0016_application_hold (the hold rows of the rule "the first complete
-// application stays valid", design §7) and central migration 0024_hold_check_work (the work rows
+// application stays valid", design §7) and central migration 0025_hold_check_work (the work rows
 // of the re-check after a link or an unlink, and the trigger hold_check_enqueue on
 // candidate_link). @prb/db cannot use @prb/test-world: the world of this package gives the
 // states. Test-case edits E1 and E2 of the item plan: the start states are "each file before the
@@ -21,7 +21,7 @@ import { APP_PASSWORD, MIGRATOR_PASSWORD, startWorld, type World } from './suppo
 const CENTRAL = 'prb_central';
 const DRIVE = driveDb('drive_a');
 const DRIVE_MIGRATION = '0016_application_hold';
-const CENTRAL_MIGRATION = '0024_hold_check_work';
+const CENTRAL_MIGRATION = '0025_hold_check_work';
 const APP = { user: 'prb_app', password: APP_PASSWORD };
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const T1 = '2024-03-10T06:30:00.000Z';
@@ -377,7 +377,7 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
   });
 });
 
-describe('R1-68 the central migration 0024_hold_check_work', () => {
+describe('R1-68 the central migration 0025_hold_check_work', () => {
   it('TC-R1-68-15 the central migration adds hold_check_work and its trigger, and a second run applies nothing', async () => {
     await world.stateR();
     const before = await testFolder('central', {}, undefined, {

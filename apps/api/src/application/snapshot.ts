@@ -33,6 +33,12 @@ const SNAPSHOT = z.object({
     motherName: z.string().nullable(),
     gender: z.string().nullable(),
     category: z.string().nullable(),
+    // R1-61 P9: a snapshot stored before R1-61 has no such key; it reads as null.
+    maritalStatus: z.string().nullable().default(null),
+    husbandName: z.string().nullable().default(null),
+    religion: z.string().nullable().default(null),
+    religionOther: z.string().nullable().default(null),
+    community: z.string().nullable().default(null),
   }),
   contact: z.object({ mobile: z.string(), email: z.string() }),
   address: z
@@ -48,6 +54,8 @@ const SNAPSHOT = z.object({
       board: z.string(),
       year: z.number(),
       rollNumber: z.string().nullable(),
+      marks: z.number().nullable().default(null),
+      grade: z.string().nullable().default(null),
     }),
   ),
   languages: z.array(z.object({ language: z.string(), ability: z.string() })),

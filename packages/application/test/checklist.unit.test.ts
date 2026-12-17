@@ -24,6 +24,7 @@ function boxes(drive: LoadedDrive, values: Record<string, unknown>): ChecklistIt
     previewChecklist: drive.facts.previewChecklist,
     rules: drive.rules,
     visibleFields: result.visibleFields,
+    community: null,
   });
 }
 
@@ -106,6 +107,7 @@ describe('checklistOf', () => {
       previewChecklist: null,
       rules: noAge,
       visibleFields: ['birth_date', 'gender', 'category', 'domicile_state'],
+      community: null,
     });
     expect(idsOf(items)).toEqual([
       'name',

@@ -338,3 +338,15 @@ describe('the call of the submit route', () => {
     });
   });
 });
+
+describe('R1-61 the notice of the pending sections', () => {
+  it('R1-61 P9 the profile_incomplete notice names the pending sections', () => {
+    const notice = submitNoticeOf('en', draftView(CODE), {
+      status: 'profile_incomplete',
+      missingSections: ['personal', 'education'],
+    });
+    expect(notice?.text).toContain('Personal details');
+    expect(notice?.text).toContain('Education');
+    expect(notice?.links).toEqual([{ href: '/profile', text: 'Edit profile' }]);
+  });
+});

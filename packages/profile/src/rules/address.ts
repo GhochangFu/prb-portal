@@ -149,13 +149,28 @@ function checkOne(input: AddressInput, prefix: string, fields: FieldError[]): Ad
   };
 }
 
+// The confirmation of the state of the permanent address: it must be equal to the state. It is
+// checked and not stored. It runs only when the permanent state has no error.
+function checkConfirmation(
+  confirmation: string | null,
+  stateCode: string | null,
+  fields: FieldError[],
+): void {
+  if (stateCode === null) return;
+  const path = 'confirmPermanentStateCode';
+  if (confirmation === null) fields.push({ path, code: 'required' });
+  else if (confirmation !== stateCode) fields.push({ path, code: 'confirm_mismatch' });
+}
+
 export function checkAddress(input: {
   permanent: AddressInput;
+  confirmPermanentStateCode: string | null;
   communicationSameAsPermanent: boolean;
   communication: AddressInput | null;
 }): RuleResult<AddressSection> {
   const fields: FieldError[] = [];
   const permanent = checkOne(input.permanent, 'permanent', fields);
+  checkConfirmation(input.confirmPermanentStateCode, input.permanent.stateCode, fields);
   let communication: AddressValues | null = null;
   if (input.communicationSameAsPermanent) {
     if (input.communication !== null) fields.push({ path: 'communication', code: 'not_allowed' });

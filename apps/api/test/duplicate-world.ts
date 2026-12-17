@@ -328,6 +328,11 @@ export function useDuplicateWorld(
           motherName: MOTHER,
           gender: 'female',
           category: 'UR',
+          maritalStatus: 'unmarried',
+          husbandName: null,
+          religion: null,
+          religionOther: null,
+          community: null,
           ...change,
         });
       },

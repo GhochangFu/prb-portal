@@ -12,6 +12,7 @@ import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle } from '../ApplyLive';
 import { displayValue } from '../display';
 import { FilePreview } from '../upload/FilePreview';
+import { ProfileGroup } from './ProfileGroup';
 import { kindOf } from '../upload/slot';
 
 interface Row {
@@ -152,6 +153,7 @@ export function PreviewGroups({
           return { key: file.slot, label: title, value };
         })}
       />
+      <ProfileGroup profile={view.profile} lang={lang} />
     </>
   );
 }

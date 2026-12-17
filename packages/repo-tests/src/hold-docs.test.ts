@@ -67,7 +67,7 @@ describe('the README of the held applications', () => {
       'application_hold.read',
       'hold.check',
       '0016_application_hold',
-      '0024_hold_check_work',
+      '0025_hold_check_work',
       'application_held',
       'hold_check_failed',
       'hold_admin_error',

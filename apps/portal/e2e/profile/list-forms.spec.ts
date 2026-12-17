@@ -25,8 +25,10 @@ test.describe('the edit forms of the education and the languages', () => {
     await first.getByLabel('Board').fill('West Bengal Board of Secondary Education');
     await first.getByLabel('Year').fill('2016');
     await first.getByLabel('Roll number').fill('0412 1190 0087');
+    await first.getByLabel('Percentage of marks').fill('60');
     await second.getByLabel('Level').selectOption({ label: 'Madhyamik' });
     await second.getByLabel('Year').fill('1900');
+    await second.getByLabel('Percentage of marks').fill('61.5');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     const summary = page.getByRole('main').getByRole('alert');
@@ -69,9 +71,11 @@ test.describe('the edit forms of the education and the languages', () => {
     await first.getByLabel('Level').selectOption({ label: 'Madhyamik' });
     await first.getByLabel('Board').fill('West Bengal Board of Secondary Education');
     await first.getByLabel('Year').fill('2016');
+    await first.getByLabel('Percentage of marks').fill('60');
     await second.getByLabel('Level').selectOption({ label: 'Madhyamik' });
     await second.getByLabel('Board').fill('West Bengal Board of Secondary Education');
     await second.getByLabel('Year').fill('2017');
+    await second.getByLabel('Percentage of marks').fill('61.5');
     const save = page.getByRole('button', { name: 'Save', exact: true });
     await save.click();
     await expect(summary.getByRole('link')).toHaveText([
@@ -86,7 +90,7 @@ test.describe('the edit forms of the education and the languages', () => {
 
     // Remove: the errors go, and no error moves to another row.
     await save.click();
-    await expect(summary.getByRole('heading')).toHaveText('There are 4 problems');
+    await expect(summary.getByRole('heading')).toHaveText('There are 5 problems');
     await page
       .getByRole('group', { name: 'Qualification 1' })
       .getByRole('button', { name: 'Remove Qualification 1' })

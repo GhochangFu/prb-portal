@@ -3,7 +3,8 @@
 import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { checkAuditChain, openAuditDatabases } from '@prb/audit';
 import { FileStorageError, type FileStore } from '@prb/files';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as application from '@prb/application';
 import { readCurrentDocument } from '../src/index.js';
 import { LIBRARY } from '../src/library/index.js';
 import { DocumentJobError, isPermanentDocumentError } from '../src/jobs/errors.js';
@@ -19,6 +20,19 @@ import {
   useDocumentsWorld,
   type DocumentsWorld,
 } from './support/world.js';
+
+// A call-through spy on buildDraftView: the profile that the job passes to the view.
+const viewInputs = vi.hoisted(() => [] as { draftProfile: unknown }[]);
+vi.mock('@prb/application', async (importOriginal) => {
+  const original = await importOriginal<typeof application>();
+  return {
+    ...original,
+    buildDraftView: (input: Parameters<typeof original.buildDraftView>[0]) => {
+      viewInputs.push({ draftProfile: input.draftProfile });
+      return original.buildDraftView(input);
+    },
+  };
+});
 
 const world = useDocumentsWorld();
 
@@ -733,5 +747,101 @@ describe('runApplicationPdf', () => {
       'application_pdf_skipped',
       'application_pdf_waiting',
     ]);
+  });
+
+  // R1-61: the snapshot of the job is a strict copy of the snapshot of the API.
+  interface Snapshot {
+    [key: string]: unknown;
+    personal: Record<string, unknown>;
+  }
+
+  async function patchSnapshot(
+    w: DocumentsWorld,
+    applicationId: string,
+    change: (snapshot: Snapshot) => void,
+  ): Promise<void> {
+    const rows = await w.sql<{ profile_snapshot: Snapshot }>(DATABASE, (client) =>
+      client.query('select profile_snapshot from application where id = $1::bigint', [
+        applicationId,
+      ]),
+    );
+    const snapshot = rows[0]?.profile_snapshot;
+    if (snapshot === undefined) throw new Error('no row');
+    change(snapshot);
+    await w.sql(DATABASE, (client) =>
+      client.query('update application set profile_snapshot = $2::jsonb where id = $1::bigint', [
+        applicationId,
+        JSON.stringify(snapshot),
+      ]),
+    );
+  }
+
+  it('R1-61 merge PDF job renders a snapshot stored before R1-61 and reads the new keys as null', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    // Old education rows: no marks, no grade. The seed snapshot has none of the 5 R1-61 keys.
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      Object.assign(snapshot, {
+        education: [{ level: 'hs', board: 'WBCHSE', year: 2013, rollNumber: null }],
+      });
+    });
+    viewInputs.length = 0;
+    const { deps, renderer } = setup(w);
+    await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'made',
+    });
+    expect(renderer.calls[0]).toContain('WC24000001');
+    const profile = viewInputs[0]?.draftProfile as application.DraftProfile;
+    expect(profile.personal).toMatchObject({
+      maritalStatus: null,
+      husbandName: null,
+      religion: null,
+      religionOther: null,
+      community: null,
+    });
+    expect(profile.education).toEqual([
+      { level: 'hs', board: 'WBCHSE', year: 2013, rollNumber: null, marks: null, grade: null },
+    ]);
+  });
+
+  it('R1-61 merge PDF job passes the new profile keys of the snapshot to the view', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      Object.assign(snapshot.personal, {
+        maritalStatus: 'married',
+        husbandName: 'RAJ MONDAL',
+        religion: 'other',
+        religionOther: 'Sarna',
+        community: 'ST',
+      });
+    });
+    viewInputs.length = 0;
+    const { deps } = setup(w);
+    await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'made',
+    });
+    const profile = viewInputs[0]?.draftProfile as application.DraftProfile;
+    expect(profile.personal).toMatchObject({
+      maritalStatus: 'married',
+      husbandName: 'RAJ MONDAL',
+      religion: 'other',
+      religionOther: 'Sarna',
+      community: 'ST',
+    });
+    expect(profile.contact).toEqual({ mobile: '9876610001', email: 'ananya@example.test' });
+  });
+
+  it('R1-61 merge PDF job fails a snapshot that misses a required key as snapshot_unreadable', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      delete snapshot.contact;
+    });
+    const { deps, renderer } = setup(w);
+    const error = await errorOf(runApplicationPdf(deps, job(applicationId), run()));
+    expect(error.code).toBe('snapshot_unreadable');
+    expect(renderer.calls).toEqual([]);
+    expect(await w.documents(applicationId)).toEqual([]);
   });
 });

@@ -84,6 +84,7 @@ describe('numeric text codes', () => {
       const res = await w.put('address', k1, {
         version,
         permanent,
+        confirmPermanentStateCode: permanent.stateCode,
         communicationSameAsPermanent: true,
         communication: null,
       });

@@ -127,6 +127,94 @@ export const R1_69_KEYS: readonly string[] = [
   'submitted.complete',
 ];
 
+/** The 8 religion codes, the 3 community codes and the 2 marital statuses (R1-61, `@prb/profile`). */
+export const R1_61_RELIGIONS = [
+  'hinduism',
+  'islam',
+  'christianity',
+  'sikhism',
+  'jainism',
+  'buddhism',
+  'jewish',
+  'other',
+] as const;
+export const R1_61_COMMUNITIES = ['rajbansi', 'garwali', 'gorkha'] as const;
+export const R1_61_MARITAL = ['unmarried', 'married'] as const;
+
+/** The 11 option names of R1-61 (`bn` equals `en` until the translation review). */
+export const R1_61_OPTION_KEYS: readonly string[] = [
+  ...R1_61_RELIGIONS.map((code) => `profile.religion.${code}`),
+  ...R1_61_COMMUNITIES.map((code) => `profile.community.${code}`),
+];
+
+/** The new keys of R1-61 (legacy fields, D5 notices, profile checklist boxes, `_v2` declarations). */
+export const R1_61_KEYS: readonly string[] = [
+  ...R1_61_OPTION_KEYS,
+  'profile.maritalStatus.unmarried',
+  'profile.maritalStatus.married',
+  'profile.field.maritalStatus',
+  'profile.field.husbandName',
+  'profile.field.religion',
+  'profile.field.religionOther',
+  'profile.field.community',
+  'profile.field.confirmState',
+  'profile.field.marks',
+  'profile.field.grade',
+  'profile.select.maritalStatus',
+  'profile.select.religion',
+  'profile.select.community',
+  'profile.hint.name',
+  'profile.help.mobile',
+  'profile.help.email',
+  'profile.pending.personal',
+  'profile.pending.education',
+  'profile.pending.link',
+  'profile.read.religionOther',
+  'profile.read.marks',
+  'profile.error.maritalStatus.required',
+  'profile.error.maritalStatus.value_not_allowed',
+  'profile.error.husbandName.required',
+  'profile.error.husbandName.too_long',
+  'profile.error.husbandName.name_invalid',
+  'profile.error.husbandName.name_mixed_script',
+  'profile.error.husbandName.not_allowed',
+  'profile.error.religion.value_not_allowed',
+  'profile.error.religionOther.required',
+  'profile.error.religionOther.too_long',
+  'profile.error.religionOther.invalid_character',
+  'profile.error.religionOther.not_allowed',
+  'profile.error.community.value_not_allowed',
+  'profile.error.community.community_category',
+  'profile.error.confirmPermanentStateCode.required',
+  'profile.error.confirmPermanentStateCode.confirm_mismatch',
+  'profile.error.marks.required',
+  'profile.error.marks.marks_out_of_range',
+  'profile.error.marks.too_many_decimals',
+  'profile.error.grade.required',
+  'profile.error.grade.too_long',
+  'profile.error.grade.invalid_character',
+  'preview.group.profile',
+  'preview.profile.year',
+  'preview.profile.languages',
+  'preview.check.profile.fatherName',
+  'preview.check.profile.motherName',
+  'preview.check.profile.district',
+  'preview.check.profile.policeStation',
+  'preview.check.profile.postOffice',
+  'preview.check.profile.pinCode',
+  'preview.check.profile.community',
+  'preview.check.exempted',
+  'preview.check.sportsPerson',
+  ...['constable2024_v2', 'si2024_v2'].flatMap((set) => [
+    ...(set === 'si2024_v2' ? ['a', 'b', 'c', 'e', 'f'] : ['a', 'b', 'c', 'e']).map(
+      (id) => `declaration.${set}.${id}`,
+    ),
+    `declaration.${set}.d.yes`,
+    `declaration.${set}.d.no`,
+    `declaration.${set}.d.none`,
+  ]),
+];
+
 /** The new key of R1-68 (the state text of a cancelled application). */
 export const R1_68_KEYS: readonly string[] = ['applications.state.cancelled'];
 /** The new keys of R1-17 (plan "Fixed values": the PDF labels and the texts of the PDF link). */

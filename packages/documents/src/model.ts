@@ -74,15 +74,39 @@ const SET_KEYS: Readonly<Record<string, Readonly<Record<string, MessageKey>>>> =
     e: 'declaration.si2024.e',
     f: 'declaration.si2024.f',
   },
+  // R1-61 P13: item d of a v2 set has a choiceField; its texts are d.yes, d.no and d.none.
+  constable2024_v2: {
+    a: 'declaration.constable2024_v2.a',
+    b: 'declaration.constable2024_v2.b',
+    c: 'declaration.constable2024_v2.c',
+    e: 'declaration.constable2024_v2.e',
+  },
+  si2024_v2: {
+    a: 'declaration.si2024_v2.a',
+    b: 'declaration.si2024_v2.b',
+    c: 'declaration.si2024_v2.c',
+    e: 'declaration.si2024_v2.e',
+    f: 'declaration.si2024_v2.f',
+  },
 };
 
-/** The text of a declaration item (the rule of declarationTextOf of the portal), or ''. */
+/**
+ * The text of a declaration item (the rule of declarationTextOf of the portal), or ''. An item
+ * with a choiceField (R1-61 P13) has the text .yes for the answer true, .no for false and .none for
+ * no answer.
+ */
 function declarationText(
   language: Lang,
   declaration: DeclarationView,
   item: DeclarationItemView,
+  values: DraftView['values'],
 ): string {
   if (item.text !== null) return item.text[language];
+  if (item.choiceField !== null) {
+    const answer = values[item.choiceField];
+    const suffix = answer === true ? 'yes' : answer === false ? 'no' : 'none';
+    return t(language, `declaration.${declaration.set}.${item.id}.${suffix}` as MessageKey);
+  }
   const keys = Object.hasOwn(SET_KEYS, declaration.set) ? SET_KEYS[declaration.set] : undefined;
   const key = keys !== undefined && Object.hasOwn(keys, item.id) ? keys[item.id] : undefined;
   return key === undefined ? '' : t(language, key);
@@ -110,7 +134,7 @@ export function documentModelOf(view: DraftView, language: Lang): ApplicationDoc
       }),
   }));
   const declarations = view.declaration.items
-    .map((item) => ({ text: declarationText(language, view.declaration, item) }))
+    .map((item) => ({ text: declarationText(language, view.declaration, item, view.values) }))
     .filter((item) => item.text !== '');
   return {
     application_no: view.applicationNo,

@@ -9,6 +9,8 @@ import { codeLinesOf } from './code-lines.js';
 import { repoRoot } from './paths.js';
 
 const DRIVE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'] as const;
+// R1-61 P21: the drives of 2024 also have a `v2` file with the legacy fields.
+const V2_CODES = ['kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'] as const;
 
 const FOLDERS = [
   'apps/api/src/application',
@@ -57,14 +59,18 @@ const FORBIDDEN = [
   'Date.now(',
 ];
 
-// The field IDs of the 4 drive files. A field ID that is also a common word is checked as quoted
-// text only.
+// The field IDs of the 4 `v1` drive files and the 3 `v2` files (R1-61 P21). A field ID that is
+// also a common word is checked as quoted text only.
 const WORDS = new Set(['gender', 'category']);
 
 function fieldIds(): string[] {
   const ids = new Set<string>();
-  for (const code of DRIVE_CODES) {
-    const file = JSON.parse(text(`drives/${code}/v1.json`)) as {
+  const files = [
+    ...DRIVE_CODES.map((code) => `drives/${code}/v1.json`),
+    ...V2_CODES.map((code) => `drives/${code}/v2.json`),
+  ];
+  for (const path of files) {
+    const file = JSON.parse(text(path)) as {
       rules: { form: { fields: { id: string }[] } };
     };
     for (const field of file.rules.form.fields) ids.add(field.id);
@@ -116,6 +122,13 @@ describe('the sources of the application draft', () => {
       }
     }
     expect(text('apps/api/src/application/draft.store.ts')).toMatch(DRAFT_TABLE);
+  });
+
+  it('R1-61 P21 the field IDs of the v2 files are in the list of TC-R1-14-54', () => {
+    expect(ids).toContain('msp_area');
+    expect(ids).toContain('criminal_case');
+    expect(ids).toContain('nco_registration_no');
+    expect(ids).toContain('govt_organisation');
   });
 
   it('TC-R1-14-54 @prb/application has no Node module and no database; its form entry imports only @prb/rules, @prb/drives and zod', () => {
