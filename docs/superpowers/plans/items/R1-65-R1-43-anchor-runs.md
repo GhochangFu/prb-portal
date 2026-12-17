@@ -286,7 +286,7 @@ audit_anchor_run`, (c) `TRUNCATE audit_anchor_run` each fail with SQLSTATE `4250
     `prb_read` has no right.
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-run-migration.test.ts`.
       Expected: FAIL, `relation "audit_anchor_run" does not exist` and `column "first_checked_seq"
-  does not exist`.
+does not exist`.
 - [ ] **Step 3: Commit** `test(red): TC-R1-65-12, TC-R1-43-26`.
 - [ ] **Step 4: Add the migration file** with the SQL above. Add `0029_audit_anchor_run` to each
       list of migration names in the existing tests.
@@ -429,7 +429,7 @@ anchor_invalid` (mock `../src/anchors.js` as `anchor-job.seam.test.ts` does): th
 - [ ] **Step 3: Change the existing tests** TC-R1-41-08, TC-R1-41-09 (stopped store) and
       TC-R1-41-17 in `anchor-job.test.ts` to the new text of "Changed existing tests".
 - [ ] **Step 4: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-run.test.ts
-  test/anchor-run.seam.test.ts test/anchor-job.test.ts`. Expected: FAIL, `audit_anchor_run` has
+test/anchor-run.seam.test.ts test/anchor-job.test.ts`. Expected: FAIL, `audit_anchor_run` has
       0 rows (and the import of `recordAnchorRun` fails in the seam test).
 - [ ] **Step 5: Commit** `test(red): TC-R1-65-01 to 11, 13 to 16; changed TC-R1-41-08, 09, 17`.
 - [ ] **Step 6: Write the code** of `jobs/anchor-run.ts` and the 4 steps in `jobs/anchor.ts`.
@@ -570,8 +570,8 @@ on audit_anchor_run`.
     session gets `401`.
   - Change TC-R1-28-57, 58, 59, 61 in `audit-view-chains.test.ts` as in "Changed existing tests".
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/read-chain-status.unit.test.ts
-  test/read-anchor-runs.test.ts` and `pnpm --filter @prb/api exec vitest run
-  test/audit-view-anchor-runs.test.ts test/audit-view-chains.test.ts`. Expected: FAIL
+test/read-anchor-runs.test.ts` and `pnpm --filter @prb/api exec vitest run
+test/audit-view-anchor-runs.test.ts test/audit-view-chains.test.ts`. Expected: FAIL
       (`readLastAnchorRuns` is not exported; `anchorSource` is `'none'`).
 - [ ] **Step 3: Commit** `test(red): TC-R1-65-17 to 23, TC-R1-43-31; changed TC-R1-28-57, 58, 59, 61`.
 - [ ] **Step 4: Write the code** (the interfaces above). Export `ANCHOR_STALE_MS`, `auditChainKeys`,
@@ -746,7 +746,7 @@ export interface AuditJobsConfig {
     `AUDIT_RETENTION_DAYS` `0` too -> `['AUDIT_RETENTION_DAYS', 'AUDIT_CHECK_WINDOW_DAYS']`;
     `String(error)` and `JSON.stringify(error)` hold no bad value and not `s3-Test-Key7`.
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-window.unit.test.ts
-  test/anchor-summary.unit.test.ts test/config.unit.test.ts`. Expected: FAIL (modules not
+test/anchor-summary.unit.test.ts test/config.unit.test.ts`. Expected: FAIL (modules not
       found; `checkWindowDays` is undefined).
 - [ ] **Step 3: Commit** `test(red): TC-R1-43-01, 02, 03`.
 - [ ] **Step 4: Write the code.** Use `istDay`, `addDays` of `days.ts`, `canonicalJson`,
@@ -1047,7 +1047,7 @@ lastModified)`, `calls: { op: 'listOldest' | 'getVersion' | 'put'; name: string 
       the keys of the schema of `config.ts` that start with `AUDIT_` are the 8 of `main` plus
       `AUDIT_CHECK_WINDOW_DAYS`. (Pattern: `anchor-source.unit.test.ts`, which must still pass.)
 - [ ] **Step 5: Run** `pnpm --filter @prb/audit exec vitest run test/window-check.test.ts
-  test/window-check-store.test.ts test/window-source.unit.test.ts`. Expected: FAIL (`windowDays`
+test/window-check-store.test.ts test/window-source.unit.test.ts`. Expected: FAIL (`windowDays`
       is not a known option: the entries have no `firstCheckedSeq` and `checkedRows` is 170;
       `anchor-window.ts` has no `readWindowAnchors`).
 - [ ] **Step 6: Commit** `test(red): TC-R1-43-09 to 24, 27 to 30`.
@@ -1112,7 +1112,7 @@ return runAuditChainCheck({
       chain status section and the console page table (`anchorSource` `run_table`, `anchorState`,
       `lastRunStatus`, `firstCheckedSeq`, the 2 new texts); the retention rule of this plan as "not
       built". In `.env.example`: `# AUDIT_CHECK_WINDOW_DAYS=7`. Run `pnpm --filter @prb/repo-tests
-  test` and repair a document test that names the old text (add it to the changed tests).
+test` and repair a document test that names the old text (add it to the changed tests).
 - [ ] **Step 8: `ROADMAP.md`.** Change only the rows R1-65 and R1-43: state `review`, the item plan
       link `[item plan](docs/superpowers/plans/items/R1-65-R1-43-anchor-runs.md)`, and the pull
       request link when it exists. The lead sets `done` after the merge.
