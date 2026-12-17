@@ -251,6 +251,7 @@ describe('the central table notification_log', () => {
         '0024_profile_legacy_fields',
         '0025_hold_check_work',
         '0026_summary_application_no_index',
+        '0029_audit_anchor_run',
       ],
     });
     await withClient(async (client) => {

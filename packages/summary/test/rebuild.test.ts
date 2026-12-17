@@ -1403,6 +1403,7 @@ describe('runSummaryRebuild', () => {
         '0024_profile_legacy_fields',
         '0025_hold_check_work',
         '0026_summary_application_no_index',
+        '0029_audit_anchor_run',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

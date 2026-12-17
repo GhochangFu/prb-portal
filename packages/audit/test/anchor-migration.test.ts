@@ -48,7 +48,8 @@ type Row = Record<string, unknown>;
 async function checkRows(): Promise<Row[]> {
   return withAdmin(world, CENTRAL, async (c) => {
     const r = await c.query<Row>(
-      'select pg_catalog.to_jsonb(c)::text as row from audit_chain_check c order by id',
+      // R1-43: the column first_checked_seq of 0029 (null in each row here) is not compared.
+      "select (pg_catalog.to_jsonb(c) - 'first_checked_seq')::text as row from audit_chain_check c order by id",
     );
     return r.rows;
   });
@@ -126,6 +127,7 @@ describe('migration 0006_audit_anchor', () => {
         '0024_profile_legacy_fields',
         '0025_hold_check_work',
         '0026_summary_application_no_index',
+        '0029_audit_anchor_run',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -151,6 +153,7 @@ describe('migration 0006_audit_anchor', () => {
       '0024_profile_legacy_fields',
       '0025_hold_check_work',
       '0026_summary_application_no_index',
+      '0029_audit_anchor_run',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,
