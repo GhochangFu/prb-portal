@@ -1,6 +1,7 @@
 // The management of the staff accounts (R1-07, design 10 and 14, permission staff.manage): the
 // list, 1 account (with its login lock, R1-46), create, disable and enable, the role, the grants,
-// the 2FA reset and the login unlock (R1-46). The login unlock and the 2FA reset clear the login
+// the 2FA reset and the login unlock (R1-46). The 2FA reset also ends all trusted devices of the
+// account (R1-70). The login unlock and the 2FA reset clear the login
 // lock in Redis after 1 audit event staff.login_unlock: a failed audit write keeps the lock. R1-07 has no
 // password reset (design §16 asks for an OTP; plan Q3). Each change is 1 withAudit transaction
 // with the actor context of the super admin and a reason. Each check that reads a row for a
@@ -399,8 +400,8 @@ export class StaffAdminService {
   }
 
   // 404, 409 self_change_refused, 409 no_change (no 2FA), 422 reason_required. The secret, the
-  // recovery codes and the stored TOTP step go, and each session of the account ends (also at a 409
-  // no_change: see thenEndSessions). The password does not change.
+  // recovery codes and the stored TOTP step go, and each session and each trusted device of the
+  // account ends (also at a 409 no_change: see thenEndSessions). The password does not change.
   resetTotp(call: AdminCall, id: string, reason?: string): Promise<void> {
     return this.guarded(call, async () => {
       notSelf(call, id);
@@ -413,17 +414,30 @@ export class StaffAdminService {
         reason: why,
         reasonRequired: true,
       });
-      await this.thenEndSessions(id, () =>
-        withAudit(db, context, async (trx) => {
-          const target = await this.target(trx, id);
-          if (target.totpSecretEnc === null && target.totpEnabledAt === null) throw noChange();
-          if (!(await clearTotp(trx, { id, now: now() }))) {
-            throw new Error('staff_totp_not_cleared');
-          }
-        }),
-      );
+      try {
+        await this.thenEndSessions(id, () =>
+          withAudit(db, context, async (trx) => {
+            const target = await this.target(trx, id);
+            if (target.totpSecretEnc === null && target.totpEnabledAt === null) throw noChange();
+            if (!(await clearTotp(trx, { id, now: now() }))) {
+              throw new Error('staff_totp_not_cleared');
+            }
+          }),
+        );
+      } catch (error) {
+        // 409 no_change (the 2FA is already gone, after all checks): the trusted devices still end
+        // (an end can run again), so a retry repairs an end that failed after the commit. No new
+        // audit event: it repeats the end of a reset that has its audit row. An error gives 500.
+        if (error instanceof CodedHttpException && error.code === 'no_change') {
+          await this.endTrusts(call, id);
+        }
+        throw error;
+      }
       // The next enrolment starts with no stored TOTP step of the old secret.
       await this.runtime.totpSteps.clear(id);
+      // All trusted devices of the account end (R1-70), after the sessions (planner decision P5).
+      // The 2FA reset keeps the password hash, so the binding to the hash would not end them.
+      await this.endTrusts(call, id);
       // A new 2FA also clears the login lock (R1-46), with 1 audit event when a lock or a count
       // was there.
       const before = await this.loginLockOf(id);
@@ -535,6 +549,21 @@ export class StaffAdminService {
       throw error;
     }
     await this.runtime.sessions.endAll(id);
+  }
+
+  // All trusted devices of the account end (R1-70), with 1 log line.
+  private async endTrusts(call: AdminCall, id: string): Promise<void> {
+    await this.runtime.loginTrust.revokeAll(id);
+    this.logger.info(
+      {
+        event: 'staff_login_trust_revoked',
+        accountId: call.actor.id,
+        targetId: id,
+        by: 'totp_reset',
+        requestId: call.requestId,
+      },
+      'staff login trust revoked',
+    );
   }
 
   // The login lock of the account: the account counter of step 1, the pair delays of step 1 (of

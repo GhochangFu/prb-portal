@@ -56,4 +56,19 @@ describe('login metrics', () => {
       off.refused();
     }).not.toThrow();
   });
+
+  it('TC-R1-70-37 [metric unit] the counter prb.login.trusted has only the attribute group', async () => {
+    createLoginMetrics(handle, 'staff').trusted();
+
+    const points = (await memory.points()).filter((point) => point.metric === 'prb.login.trusted');
+    expect(points.map(({ metric, attributes, sum }) => ({ metric, attributes, sum }))).toEqual([
+      { metric: 'prb.login.trusted', attributes: { group: 'staff' }, sum: 1 },
+    ]);
+    expect(points[0]?.attributes).toEqual({ group: 'staff' });
+
+    const off = createLoginMetrics(undefined, 'candidate');
+    expect(() => {
+      off.trusted();
+    }).not.toThrow();
+  });
 });

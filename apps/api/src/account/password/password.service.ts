@@ -8,8 +8,10 @@
 // a check verified, in withAudit (the audit trigger writes the marker, never the hash); after a
 // login rehash the check runs 1 more time on the new hash (gate run 3 G1). After the commit the
 // other sessions end, the current session gets a new token, and the security notice goes to the
-// mobile number. The log lines have the account ID, the IP address and the request ID only: never
-// a password, a hash or a token.
+// mobile number. The trusted devices (R1-70): a valid trust cookie of the account is not refused
+// by the account lock in the check of the current password (rule B8); after the commit all trusts
+// of the account end, and the current device gets a new trust. The log lines have the account ID,
+// the IP address and the request ID only: never a password, a hash, a token or a trust value.
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
@@ -25,6 +27,7 @@ import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { auditContextOf } from '../../audit/request-audit.js';
 import { auditLockOnce } from '../../common/login-limit/login-limit.store.js';
+import type { TrustAccount } from '../../common/login-trust/login-trust.store.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
@@ -37,6 +40,15 @@ import { ACCOUNT_RUNTIME } from '../tokens.js';
 export interface ChangeInput {
   currentPassword: string;
   newPassword: string;
+  // The checked token of the trust cookie of the request (trustTokenOf, R1-70), if any.
+  trustToken?: string;
+}
+
+// The answer of a change: the session cookie, and the value of the new trust cookie (absent when
+// the session was cleared, or the trust write failed or was refused).
+export interface ChangeResult {
+  session: SessionCookieChange;
+  trustValue?: string;
 }
 
 // The stored hash changed between the check and the write: no row changed. The cause is a newer
@@ -58,10 +70,10 @@ export class PasswordService {
   ) {}
 
   // Returns the new session token, or 'clear' when the rotation was refused (the answer clears
-  // the cookie). Throws CodedHttpException: 429 too_many_requests (the day limit or the login
+  // the cookie), and the new trust value. Throws CodedHttpException: 429 too_many_requests (the day limit or the login
   // lock), 422 current_password_wrong, 422 password_same, 422 password_too_short |
   // password_too_long | password_personal_data.
-  change(input: ChangeInput, req: Request): Promise<SessionCookieChange> {
+  change(input: ChangeInput, req: Request): Promise<ChangeResult> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
       const { passwordChanges } = this.runtime;
@@ -78,32 +90,43 @@ export class PasswordService {
         });
       }
       let committed = false;
+      let storedHash: string;
       try {
-        await this.commit(input, req, account, ip);
+        storedHash = await this.commit(input, req, account, ip);
         committed = true;
       } finally {
         // A change that did not commit (a refusal or an error) gives its place back. An error of
         // the release is not reported: the place comes back at the end of the IST day.
         if (!committed) await place.release().catch(() => undefined);
       }
-      return this.afterChange(account, { token, record }, ip, requestId);
+      return this.afterChange(account, storedHash, { token, record }, ip, requestId);
     });
   }
 
-  // The checks and the write of the change. It resolves only when the change committed.
+  // The checks and the write of the change. It resolves only when the change committed, with the
+  // new stored hash.
   private async commit(
     input: ChangeInput,
     req: Request,
     account: CandidateAccount,
     ip: string,
-  ): Promise<void> {
-    const { db, hasher, loginLimit, loginMetrics } = this.runtime;
+  ): Promise<string> {
+    const { db, hasher, loginLimit, loginMetrics, loginTrust } = this.runtime;
     const subject = accountSubject(account.id);
     const requestId = requestIdOf(req);
     const current = input.currentPassword.normalize('NFC');
+    // Rule B8 (R1-70): a valid trust of the account is not refused by the account lock. An error
+    // of the check gives 500: the trust never opens a lock on an error.
+    const { trustToken } = input;
+    const trusted =
+      trustToken !== undefined &&
+      (await loginTrust.check(trustToken, {
+        id: account.id,
+        passwordHash: account.passwordHash,
+      }));
     // The try is taken before the hash. A refused change verifies the dummy hash: the same hash
     // work as a check of the current password.
-    const take = await loginLimit.take(subject, ip);
+    const take = await loginLimit.take(subject, ip, { trusted });
     if (!take.allowed) {
       await hasher.verify(hasher.dummyHash, current);
       loginMetrics.refused();
@@ -114,6 +137,13 @@ export class PasswordService {
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
       });
+    }
+    if (take.passedAccountLock === true) {
+      this.logger.info(
+        { event: 'login_lock_trusted', accountId: account.id, requestId },
+        'login lock trusted',
+      );
+      loginMetrics.trusted();
     }
     // The new delays and locks of the take are recorded on each path that does not end in
     // succeed: the wrong current password, and an error after the take (planner decision P6).
@@ -142,6 +172,18 @@ export class PasswordService {
       const verified = await hasher.verify(account.passwordHash, current);
       if (!verified) {
         loginMetrics.failure('password');
+        // The trusted-try limit (R1-70 planner decision P7).
+        if (trusted && (await loginTrust.fail(trustToken, account.id))) {
+          this.logger.info(
+            {
+              event: 'login_trust_revoked',
+              accountId: account.id,
+              by: 'trusted_failures',
+              requestId,
+            },
+            'login trust revoked',
+          );
+        }
         settled = true;
         await record();
         throw currentPasswordWrong();
@@ -165,7 +207,7 @@ export class PasswordService {
       return normal;
     });
     const passwordHash = await hasher.hash(password);
-    if (await this.write(req, account.id, passwordHash, account.passwordHash)) return;
+    if (await this.write(req, account.id, passwordHash, account.passwordHash)) return passwordHash;
     // The stored hash changed after the check (gate run 3 G1). A login rehash of the same password
     // also changes it: the account is read again, and when the given current password verifies
     // against the new stored hash, the write runs 1 more time with that hash as the expected hash.
@@ -175,7 +217,7 @@ export class PasswordService {
       (await hasher.verify(fresh.passwordHash, current)) &&
       (await this.write(req, account.id, passwordHash, fresh.passwordHash))
     ) {
-      return;
+      return passwordHash;
     }
     // The given current password is no longer the stored one (a newer password won). No try is
     // counted.
@@ -215,8 +257,9 @@ export class PasswordService {
   }
 
   // The steps after the commit (owner answer Q9): the other sessions end and the current session
-  // gets a new token, the notice, the log line. Each step runs, also when an earlier step fails.
-  // When the rotation fails, all sessions of the account end. A refused rotation (a password reset
+  // gets a new token, all trusts of the account end (R1-70, after the sessions: planner decision
+  // P5), the current device gets a new trust, the notice, the log line. Each step runs, also when
+  // an earlier step fails. When the rotation fails, all sessions of the account end. A refused rotation (a password reset
   // ended the current session first, item gate run 4 G5) gives 1 log line session_rotate_refused
   // and the normal answer with a cleared cookie: the change is done. A failure gives 1 log line
   // password_change_failed with changeCommitted true (the error of the first failed step) and
@@ -224,11 +267,12 @@ export class PasswordService {
   // logger hides each key that contains "password".
   private async afterChange(
     account: CandidateAccount,
+    storedHash: string,
     session: { token: string; record: SessionRecord },
     ip: string,
     requestId: string | null,
-  ): Promise<SessionCookieChange> {
-    const { sessions } = this.runtime;
+  ): Promise<ChangeResult> {
+    const { sessions, loginTrust } = this.runtime;
     const failures: unknown[] = [];
     const rotation = await rotateOrEndAll(sessions, session, failures);
     if (rotation === 'refused') {
@@ -237,6 +281,22 @@ export class PasswordService {
         'session rotate refused',
       );
     }
+    let revoked = false;
+    try {
+      await loginTrust.revokeAll(account.id);
+      revoked = true;
+      this.logger.info(
+        { event: 'login_trust_revoked', accountId: account.id, by: 'password_change', requestId },
+        'login trust revoked',
+      );
+    } catch (error) {
+      failures.push(error);
+    }
+    // A new trust only for a device that keeps its session.
+    const trustValue =
+      revoked && rotation !== undefined && rotation !== 'refused'
+        ? await this.issueTrust({ id: account.id, passwordHash: storedHash }, requestId)
+        : undefined;
     await sendNotices(
       this.runtime,
       this.logger,
@@ -255,7 +315,7 @@ export class PasswordService {
       { event: 'password_changed', accountId: account.id, ip, requestId },
       'password changed',
     );
-    if (rotation === undefined) {
+    if (rotation === undefined || failures.length > 0) {
       this.logger.error(
         {
           event: 'password_change_failed',
@@ -267,7 +327,29 @@ export class PasswordService {
       );
       throw new InternalServerErrorException();
     }
-    return rotation === 'refused' ? 'clear' : rotation;
+    return {
+      session: rotation === 'refused' ? 'clear' : rotation,
+      ...(trustValue === undefined ? {} : { trustValue }),
+    };
+  }
+
+  // A new trust of the current device after the revocation, with the generation now. undefined:
+  // no trust cookie (a revocation came after the read, or an error: 1 log line).
+  private async issueTrust(
+    account: TrustAccount,
+    requestId: string | null,
+  ): Promise<string | undefined> {
+    const { loginTrust } = this.runtime;
+    try {
+      const generation = await loginTrust.generation(account.id);
+      return (await loginTrust.create({ account, generation }))?.value;
+    } catch (error) {
+      this.logger.error(
+        { event: 'login_trust_error', ...errorFields(error), accountId: account.id, requestId },
+        'login trust error',
+      );
+      return undefined;
+    }
   }
 
   // Runs work. An error of Redis, of the store or of the hasher gives 1 log line

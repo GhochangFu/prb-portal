@@ -43,10 +43,11 @@ describe('the login', () => {
       const res = await c.send('post', SESSION, { body: { login, password: P1 } });
       expect(res.status, login).toBe(200);
       expect(res.body).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
-      // The session cookie, and the device cookie of the bot check (each request has a new device).
+      // The session cookie, the device cookie of the bot check (each request has a new device) and
+      // the trust cookie of the device (R1-70).
       const cookies = sessionCookiesOf(res);
       expect(cookies).toHaveLength(1);
-      expect(setCookiesOf(res)).toHaveLength(2);
+      expect(setCookiesOf(res)).toHaveLength(3);
       const match = SESSION_SET_COOKIE.exec(cookies[0] ?? '');
       expect(match).not.toBeNull();
       tokens.push(match?.[1] ?? '');

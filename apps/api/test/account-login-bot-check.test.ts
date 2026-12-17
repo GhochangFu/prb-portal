@@ -172,9 +172,11 @@ describe('the bot check of the login', () => {
     await w.seedA1();
     const c = await w.c();
     const login = { login: '9876500001', password: P1 };
-    // The cookies of the answer that are not the session cookie.
+    // The cookies of the answer that are not the session cookie or the trust cookie (R1-70).
     const deviceCookies = (res: request.Response): string[] =>
-      setCookiesOf(res).filter((text) => !text.startsWith('__Host-prb_session='));
+      setCookiesOf(res).filter(
+        (text) => !text.startsWith('__Host-prb_session=') && !text.startsWith('__Host-prb_trust='),
+      );
 
     // (b) No device cookie: the answer sets the device cookie with the prefix __Host-.
     const first = await loginOf(c, login);

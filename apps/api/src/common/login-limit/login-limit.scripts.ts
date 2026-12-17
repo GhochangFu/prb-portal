@@ -23,15 +23,19 @@ end
 // 1. Read the 2 hashes. A pair hash with another epoch is empty.
 // 2. A counter is forgotten when now >= max(lastAt, end of its lock or delay) + window.
 // 3. An active lock or delay: refused, {0, the seconds to the later end, rounded up}. No write.
+//    A trusted take (R1-70, a valid trust of the account) is refused only by the pair delay,
+//    {0, the seconds to the end of the delay, rounded up}: it passes the account lock.
 // 4. Both counts + 1, lastAt = now. The pair count at max failures or more sets a delay (and
 //    pairUntil is the later of its value and the end of that delay). The account count at account
 //    max failures or more sets the account lock.
 // 5. The pair hash gets the epoch of the account hash. Both keys get the TTL.
-// Result: {1, 0, pair delay s or 0, account lock s or 0}.
+// A trusted take counts on both counters and can set a new delay and a new lock, as each take.
+// Result: {1, 0, pair delay s or 0, account lock s or 0, passed}. passed is 1 when a trusted take
+// passed an active account lock, else 0.
 export const LOGIN_LIMIT_TAKE_LUA = `
 -- KEYS: 1 account hash, 2 pair hash
 -- ARGV: 1 now ms, 2 max failures, 3 delay base s, 4 cap s, 5 account max failures,
---       6 account lock s, 7 window ms, 8 TTL s
+--       6 account lock s, 7 window ms, 8 TTL s, 9 trusted (1) or not (0)
 ${PAIR_DELAY_LUA}
 ${PUT_LUA}
 local now = tonumber(ARGV[1])
@@ -59,7 +63,13 @@ if now >= math.max(pairLast, delayedUntil) + window then
   pairCount = 0
   delayedUntil = 0
 end
-if lockedUntil > now or delayedUntil > now then
+local passed = 0
+if ARGV[9] == '1' then
+  if delayedUntil > now then
+    return {0, math.ceil((delayedUntil - now) / 1000)}
+  end
+  if lockedUntil > now then passed = 1 end
+elseif lockedUntil > now or delayedUntil > now then
   return {0, math.ceil((math.max(lockedUntil, delayedUntil) - now) / 1000)}
 end
 accountCount = accountCount + 1
@@ -84,7 +94,7 @@ put(KEYS[2], 'delayedUntil', delayedUntil)
 put(KEYS[2], 'epoch', epoch)
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[8]))
 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[8]))
-return {1, 0, delaySeconds, lockSeconds}
+return {1, 0, delaySeconds, lockSeconds, passed}
 `;
 
 // After a verified right password: the pair hash of this IP address is deleted, and count, lastAt

@@ -3,8 +3,15 @@
 // i18n/account.<lang>.json (Appendix A of the plan); the language is the language of the page URL
 // (/bn/... is Bengali). Tasks 7 to 10 make the pages that these helpers drive.
 import { readFileSync } from 'node:fs';
-import { expect, type Locator, type Page, type Response } from '@playwright/test';
-import type { AccountInput, World } from '../profile/world';
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Response,
+} from '@playwright/test';
+import { ORIGIN, type AccountInput, type World } from '../profile/world';
 import { codeFor } from './support';
 
 type Lang = 'en' | 'bn';
@@ -150,4 +157,24 @@ export async function logInStatus(page: Page, login: string, password: string): 
 /** The error summary of the page. */
 export function summary(page: Page): Locator {
   return page.getByRole('main').getByRole('alert');
+}
+
+/**
+ * A browser context with its own client IP address: the e2e stack has 2 trusted hops
+ * (TRUST_PROXY_HOPS=2, services.ts), so the X-Forwarded-For header of the context is the entry of
+ * the first trusted proxy.
+ */
+export function contextWithIp(browser: Browser, ip: string): Promise<BrowserContext> {
+  return browser.newContext({ baseURL: ORIGIN, extraHTTPHeaders: { 'x-forwarded-for': ip } });
+}
+
+/** The Retry-After values of the 429 answers of POST /candidate/v1/session of the page. */
+export function retryAfterOf(page: Page): string[] {
+  const values: string[] = [];
+  page.on('response', (res) => {
+    if (isSessionPost(res.request().method(), res.url()) && res.status() === 429) {
+      values.push(res.headers()['retry-after'] ?? '');
+    }
+  });
+  return values;
 }

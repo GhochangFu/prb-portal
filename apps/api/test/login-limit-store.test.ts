@@ -16,6 +16,7 @@ import {
 const T0 = Date.parse('2026-12-08T10:00:00.000Z');
 const IPA = '203.0.113.7';
 const IPB = '203.0.113.8';
+const IPC = '203.0.113.9';
 const PREFIX = 'login:lim:';
 const S = 'account:s1';
 const S2 = 'account:s2';
@@ -446,5 +447,66 @@ describe('login limit store: succeed, state, unlock, claim', () => {
     expect(second).toBeDefined();
     await first?.release();
     expect(await redis.exists(claimKey)).toBe(1);
+  });
+});
+
+describe('login limit store: trusted take (R1-70)', () => {
+  it('TC-R1-70-07 a trusted take passes the account lock, counts, and obeys the pair delay', async () => {
+    const limit = store();
+    for (let n = 1; n <= 20; n += 1) await limit.take(S, ipn(n));
+    const { account, pair } = keys(S, IPA);
+
+    at(1);
+    // (a) No flag: the account lock refuses.
+    expect(await limit.take(S, IPA)).toEqual(refused(59));
+    expect(await count(account)).toBe('20');
+
+    // (b) Trusted: allowed, counted, and a new account lock.
+    expect(await limit.take(S, IPA, { trusted: true })).toEqual({
+      allowed: true,
+      locks: [{ scope: 'account', seconds: 60 }],
+      passedAccountLock: true,
+    });
+    expect(await count(account)).toBe('21');
+    expect(await redis.hget(account, 'lockedUntil')).toBe(String(T0 + 61000));
+
+    // (c) 4 more trusted takes: the 5th of the pair sets the pair delay.
+    let last: LimitTake | undefined;
+    for (let i = 0; i < 4; i += 1) {
+      last = await limit.take(S, IPA, { trusted: true });
+      expect(last.allowed).toBe(true);
+    }
+    expect(last).toEqual({
+      allowed: true,
+      locks: [
+        { scope: 'account_ip', seconds: 60 },
+        { scope: 'account', seconds: 60 },
+      ],
+      passedAccountLock: true,
+    });
+    expect(await count(pair)).toBe('5');
+
+    // (d) The pair delay refuses a trusted take; no count changes.
+    expect(await limit.take(S, IPA, { trusted: true })).toEqual(refused(60));
+    expect(await count(pair)).toBe('5');
+    expect(await count(account)).toBe('25');
+
+    // (e) Trusted from another address.
+    expect((await limit.take(S, IPB, { trusted: true })).allowed).toBe(true);
+    expect(await count(account)).toBe('26');
+
+    // (f) After the lock, a take with no flag: take 27 sets a new account lock.
+    at(80);
+    expect(await limit.take(S, IPC)).toStrictEqual({
+      allowed: true,
+      locks: [{ scope: 'account', seconds: 60 }],
+    });
+    expect(await count(account)).toBe('27');
+
+    // A trusted take of a subject with no lock.
+    expect(await limit.take(S2, IPA, { trusted: true })).toStrictEqual({
+      allowed: true,
+      locks: [],
+    });
   });
 });

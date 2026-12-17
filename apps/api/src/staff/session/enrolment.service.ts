@@ -4,7 +4,8 @@
 // code makes the session as step 2 of the login, then in 1 transaction makes the 2FA active and
 // stores the hashes of 10 new recovery codes (1 audit event staff.totp_enrolled, which is also the
 // login event). When the session is refused or a write fails, the 2FA stays off. The recovery codes are shown 1 time.
-// The secret and the codes are in no log line and in no audit value.
+// The verify also sets a new trust of the device (R1-70), as step 2 does. The secret, the codes and
+// the trust value are in no log line and in no audit value.
 import {
   HttpException,
   Inject,
@@ -65,11 +66,17 @@ export class EnrolmentService {
     return this.guarded(input, () => this.startEnrolment(input));
   }
 
-  // Throws 401, 401 second_factor_invalid, 409 already_enrolled, 409 enrolment_required, 429,
-  // 500.
+  // trustValue: the value of the new trust cookie (R1-70), absent when the trust write failed or
+  // was refused. Throws 401, 401 second_factor_invalid, 409 already_enrolled, 409
+  // enrolment_required, 429, 500.
   verify(
-    input: { pending: PendingLogin; code: string; previousToken?: string } & StaffLoginContext,
-  ): Promise<{ token: string; recoveryCodes: string[] }> {
+    input: {
+      pending: PendingLogin;
+      code: string;
+      previousToken?: string;
+      trustToken?: string;
+    } & StaffLoginContext,
+  ): Promise<{ token: string; recoveryCodes: string[]; trustValue?: string }> {
     return this.guarded(input, () => this.verifyEnrolment(input));
   }
 
@@ -144,15 +151,23 @@ export class EnrolmentService {
   }
 
   private async verifyEnrolment(
-    input: { pending: PendingLogin; code: string; previousToken?: string } & StaffLoginContext,
-  ): Promise<{ token: string; recoveryCodes: string[] }> {
-    const { config, now, secondFactorTries, ipLimit, totpSteps, recoveryKey } = this.runtime;
+    input: {
+      pending: PendingLogin;
+      code: string;
+      previousToken?: string;
+      trustToken?: string;
+    } & StaffLoginContext,
+  ): Promise<{ token: string; recoveryCodes: string[]; trustValue?: string }> {
+    const { config, now, secondFactorTries, ipLimit, totpSteps, recoveryKey, loginTrust } =
+      this.runtime;
     const ipTake = await ipLimit.take(input.ip);
     if (!ipTake.allowed) {
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: ipTake.retryAfterSeconds,
       });
     }
+    // The trust generation (R1-70, planner decision P5) is read before the account row.
+    const trustGeneration = await loginTrust.generation(input.pending.record.accountId);
     const account = await this.accountOf(input.pending);
     if (account.totpEnabledAt !== null) throw alreadyEnrolled();
     const secretEnc = account.totpSecretEnc;
@@ -183,22 +198,26 @@ export class EnrolmentService {
     // The session comes first: a refused session (401) leaves the 2FA off, so no recovery code is
     // lost. Then the enrolment and its audit event are 1 transaction, which is also the login
     // event. When it fails, the new session ends and the pending state stays open.
-    const { token } = await this.logins.completeLogin(account, input, {
-      action: 'staff.totp_enrolled',
-      newValue: { login: true, secondFactor: 'totp', enrolled: true },
-      write: async (trx) => {
-        const at = now();
-        const enabled = await enableTotp(trx, {
-          id: account.id,
-          expectedSecretEnc: secretEnc,
-          now: at,
-        });
-        // A second verify or a new start came first: no row changes, and the 409 rolls back the
-        // audit row.
-        if (!enabled) throw alreadyEnrolled();
-        await insertRecoveryCodes(trx, { accountId: account.id, hashes, now: at });
+    const { token, trustValue } = await this.logins.completeLogin(
+      account,
+      { ...input, trustGeneration },
+      {
+        action: 'staff.totp_enrolled',
+        newValue: { login: true, secondFactor: 'totp', enrolled: true },
+        write: async (trx) => {
+          const at = now();
+          const enabled = await enableTotp(trx, {
+            id: account.id,
+            expectedSecretEnc: secretEnc,
+            now: at,
+          });
+          // A second verify or a new start came first: no row changes, and the 409 rolls back the
+          // audit row.
+          if (!enabled) throw alreadyEnrolled();
+          await insertRecoveryCodes(trx, { accountId: account.id, hashes, now: at });
+        },
       },
-    });
-    return { token, recoveryCodes };
+    );
+    return { token, recoveryCodes, ...(trustValue === undefined ? {} : { trustValue }) };
   }
 }
