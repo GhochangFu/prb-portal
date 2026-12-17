@@ -172,18 +172,19 @@ body { font-family: ${fontStack}; color: #000; line-height: 1.3; }
 .f0 { font-size: 9.5pt; }
 .f1 { font-size: 8.5pt; }
 .f2 { font-size: 7pt; }
-.wm { position: absolute; inset: 0; z-index: -1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(12, 1fr); align-items: center; justify-items: center; color: #d9d9d9; font-size: 14pt; font-weight: 700; overflow: hidden; }
+.wm { position: absolute; inset: 0; z-index: -1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(12, 1fr); align-items: center; justify-items: center; color: #e3e3e3; font-size: 14pt; font-weight: 700; overflow: hidden; }
 p { margin: 0; }
 b { font-weight: 700; }
 table { border-collapse: collapse; }
 .head { text-align: center; }
 h1 { font-size: 15pt; margin: 0; }
 .title { font-size: 10.5pt; font-weight: 700; margin-top: 1mm; }
-.marks { width: 82mm; margin: 1.5mm 0 0 auto; text-align: right; }
+.marks { display: flex; flex-direction: column; align-items: flex-end; margin: 1.5mm 0 0 auto; text-align: right; }
 .sum { font-size: 6pt; white-space: nowrap; }
 .bc { display: flex; justify-content: flex-end; width: 82mm; height: 9mm; margin: 1mm 0; transform: scaleX(0.2375); transform-origin: right center; }
 .bc i { display: block; flex: none; height: 100%; }
 .bc .b { background: #000; }
+.bc .s { background: #fff; }
 .bc .n { width: 3px; }
 .bc .w { width: 8px; }
 .bc .q { width: 30px; }
