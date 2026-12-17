@@ -6,9 +6,12 @@
 // value. A stored code that is not in its list (an inactive row) shows as no selection. A list
 // that does not load shows a notice, and its select stays disabled. The permanent address has a
 // second state select directly after the state (R1-61 P6): the same list, empty at the start and
-// after each change of the state.
+// after each change of the state. Layout A (R1-78, lead decision L3): the component gives the
+// cells of the field grid of its parent: the notice (3 columns), the state, the confirmation, the
+// district and the police station (selects: 1 column each; text fields of another state: 2), then
+// the other fields of the address. Each cell has the React key of its field.
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
-import { Notice, SelectField, TextField, t, type Lang } from '@prb/ui';
+import { FieldGridItem, Notice, SelectField, TextField, t, type Lang } from '@prb/ui';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { loadMasters, type MasterOption, type MastersPath } from '../../lib/candidate-api.client';
 
@@ -28,7 +31,7 @@ export interface MasterSelectsProps {
   errorOf: (field: string) => string | undefined;
   /** The name and id of the select that confirms the state. undefined: no such select. */
   confirmName?: string | undefined;
-  /** The other fields of the address, in the same grid as the selects. */
+  /** The other cells of the address (FieldGridItem elements), in the same grid as the selects. */
   children?: ReactNode;
 }
 
@@ -111,39 +114,43 @@ export function MasterSelects({
   ): ReactElement => {
     const name = field === 'districtCode' ? 'district' : 'policeStation';
     return (
-      <SelectField
-        key={key}
-        id={`${prefix}-${field}`}
-        name={`${prefix}.${field}`}
-        lang={lang}
-        required
-        disabled={!usable(list)}
-        label={t(lang, `profile.field.${name}`)}
-        placeholder={t(lang, `profile.select.${name}`)}
-        options={options(list)}
-        defaultValue={value}
-        error={errorOf(`${prefix}-${field}`)}
-        onValueChange={onValueChange}
-      />
+      <FieldGridItem key={key}>
+        <SelectField
+          key={key}
+          id={`${prefix}-${field}`}
+          name={`${prefix}.${field}`}
+          lang={lang}
+          required
+          disabled={!usable(list)}
+          label={t(lang, `profile.field.${name}`)}
+          placeholder={t(lang, `profile.select.${name}`)}
+          options={options(list)}
+          defaultValue={value}
+          error={errorOf(`${prefix}-${field}`)}
+          onValueChange={onValueChange}
+        />
+      </FieldGridItem>
     );
   };
 
   // A text field of a lower field in another state. The stored name shows only for the stored
   // state.
   const text = (field: 'districtName' | 'policeStationName'): ReactElement => (
-    <TextField
-      key={`${field}-${stateValue}`}
-      id={`${prefix}-${field}`}
-      name={`${prefix}.${field}`}
-      lang={lang}
-      required
-      label={t(
-        lang,
-        field === 'districtName' ? 'profile.field.district' : 'profile.field.policeStation',
-      )}
-      defaultValue={stateValue === stored?.stateCode ? stored[field] : ''}
-      error={errorOf(`${prefix}-${field}`)}
-    />
+    <FieldGridItem key={`${field}-${stateValue}`} span={2}>
+      <TextField
+        key={`${field}-${stateValue}`}
+        id={`${prefix}-${field}`}
+        name={`${prefix}.${field}`}
+        lang={lang}
+        required
+        label={t(
+          lang,
+          field === 'districtName' ? 'profile.field.district' : 'profile.field.policeStation',
+        )}
+        defaultValue={stateValue === stored?.stateCode ? stored[field] : ''}
+        error={errorOf(`${prefix}-${field}`)}
+      />
+    </FieldGridItem>
   );
 
   let lower: ReactElement;
@@ -188,11 +195,13 @@ export function MasterSelects({
   return (
     <>
       {failed ? (
-        <Notice tone="danger" announce>
-          {t(lang, 'profile.mastersFailed')}
-        </Notice>
+        <FieldGridItem span={3}>
+          <Notice tone="danger" announce>
+            {t(lang, 'profile.mastersFailed')}
+          </Notice>
+        </FieldGridItem>
       ) : null}
-      <div className="rb-grid-2">
+      <FieldGridItem key={`state-${ready(states)}`}>
         <SelectField
           key={`state-${ready(states)}`}
           id={`${prefix}-stateCode`}
@@ -211,7 +220,9 @@ export function MasterSelects({
             setStation('');
           }}
         />
-        {confirmName === undefined ? null : (
+      </FieldGridItem>
+      {confirmName === undefined ? null : (
+        <FieldGridItem key={`confirm-${state}-${ready(states)}`}>
           <SelectField
             key={`confirm-${state}-${ready(states)}`}
             id={confirmName}
@@ -225,10 +236,10 @@ export function MasterSelects({
             defaultValue=""
             error={errorOf(confirmName)}
           />
-        )}
-        {lower}
-        {children}
-      </div>
+        </FieldGridItem>
+      )}
+      {lower}
+      {children}
     </>
   );
 }

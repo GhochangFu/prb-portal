@@ -1,10 +1,10 @@
 {
   "profile": {
-    "compactCount": 0,
-    "inputHeight": 48,
-    "labelFontSize": "16px",
+    "compactCount": 9,
+    "inputHeight": 32,
+    "labelFontSize": "12.5px",
     "bodyFontSize": "16px",
-    "cardPadding": "24px 32px"
+    "cardPadding": null
   },
   "drives": {
     "compactCount": 3,

@@ -2,7 +2,8 @@
 // The edit form of the education list: the stored items, "Add a qualification" (up to the limit
 // of the rules) and "Remove" on each item. Each item has the level, the board, the year and the
 // roll number (optional), then the percentage of marks and the grade (R1-61: 1 of the 2 is
-// needed).
+// needed). Layout A (R1-78): each item is 1 block with its legend and 1 field grid; the board
+// spans 2 columns, and the Remove button is in the cell after the grade (planner decision P10).
 import {
   EDUCATION_LEVELS,
   LIMITS,
@@ -10,7 +11,16 @@ import {
   istYearOf,
   type EducationItem,
 } from '@prb/profile/rules';
-import { Button, SelectField, TextField, formatNumber, t, type Lang } from '@prb/ui';
+import {
+  Button,
+  FieldGrid,
+  FieldGridItem,
+  SelectField,
+  TextField,
+  formatNumber,
+  t,
+  type Lang,
+} from '@prb/ui';
 import { useState, type ReactElement } from 'react';
 import { textOf } from './formData';
 import { marksOf } from './marks';
@@ -75,82 +85,95 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
         const name = `items.${String(index)}`;
         const legend = t(lang, 'profile.education.item', { n: formatNumber(index + 1, lang) });
         return (
-          <fieldset key={key} className="rb-fieldset rb-group">
+          <fieldset key={key} className="rb-fieldset rb-profile-block">
             <legend className="rb-legend">{legend}</legend>
-            <div className="rb-grid-2">
-              <SelectField
-                id={`${id}-level`}
-                name={`${name}.level`}
-                lang={lang}
-                required
-                label={t(lang, 'profile.field.level')}
-                placeholder={t(lang, 'profile.select.level')}
-                options={EDUCATION_LEVELS.map((value) => ({
-                  value,
-                  label: t(lang, LEVEL_KEYS[value]),
-                }))}
-                defaultValue={item?.level ?? ''}
-                error={save.errorOf(`${id}-level`)}
-              />
-              <TextField
-                id={`${id}-board`}
-                name={`${name}.board`}
-                lang={lang}
-                required
-                label={t(lang, 'profile.field.board')}
-                defaultValue={item?.board ?? ''}
-                error={save.errorOf(`${id}-board`)}
-              />
-              <TextField
-                id={`${id}-year`}
-                name={`${name}.year`}
-                lang={lang}
-                required
-                width="xs"
-                inputMode="numeric"
-                label={t(lang, 'field.year')}
-                defaultValue={item === undefined ? '' : String(item.year)}
-                error={save.errorOf(`${id}-year`)}
-              />
-              <TextField
-                id={`${id}-rollNumber`}
-                name={`${name}.rollNumber`}
-                lang={lang}
-                label={t(lang, 'profile.field.rollNumber')}
-                defaultValue={item?.rollNumber ?? ''}
-                error={save.errorOf(`${id}-rollNumber`)}
-              />
-              <TextField
-                id={`${id}-marks`}
-                name={`${name}.marks`}
-                lang={lang}
-                width="xs"
-                inputMode="decimal"
-                label={t(lang, 'profile.field.marks')}
-                defaultValue={item?.marks === null || item === undefined ? '' : String(item.marks)}
-                error={save.errorOf(`${id}-marks`)}
-              />
-              <TextField
-                id={`${id}-grade`}
-                name={`${name}.grade`}
-                lang={lang}
-                width="xs"
-                maxLength={LIMITS.grade}
-                label={t(lang, 'profile.field.grade')}
-                defaultValue={item?.grade ?? ''}
-                error={save.errorOf(`${id}-grade`)}
-              />
-            </div>
-            <Button
-              variant="tertiary"
-              onClick={() => {
-                save.clearErrors();
-                setRows(rows.filter((row) => row.key !== key));
-              }}
-            >
-              {t(lang, 'upload.remove')}
-              <span className="rb-sr"> {legend}</span>
-            </Button>
+            <FieldGrid>
+              <FieldGridItem>
+                <SelectField
+                  id={`${id}-level`}
+                  name={`${name}.level`}
+                  lang={lang}
+                  required
+                  label={t(lang, 'profile.field.level')}
+                  placeholder={t(lang, 'profile.select.level')}
+                  options={EDUCATION_LEVELS.map((value) => ({
+                    value,
+                    label: t(lang, LEVEL_KEYS[value]),
+                  }))}
+                  defaultValue={item?.level ?? ''}
+                  error={save.errorOf(`${id}-level`)}
+                />
+              </FieldGridItem>
+              <FieldGridItem span={2}>
+                <TextField
+                  id={`${id}-board`}
+                  name={`${name}.board`}
+                  lang={lang}
+                  required
+                  label={t(lang, 'profile.field.board')}
+                  defaultValue={item?.board ?? ''}
+                  error={save.errorOf(`${id}-board`)}
+                />
+              </FieldGridItem>
+              <FieldGridItem>
+                <TextField
+                  id={`${id}-year`}
+                  name={`${name}.year`}
+                  lang={lang}
+                  required
+                  inputMode="numeric"
+                  label={t(lang, 'field.year')}
+                  defaultValue={item === undefined ? '' : String(item.year)}
+                  error={save.errorOf(`${id}-year`)}
+                />
+              </FieldGridItem>
+              <FieldGridItem>
+                <TextField
+                  id={`${id}-rollNumber`}
+                  name={`${name}.rollNumber`}
+                  lang={lang}
+                  label={t(lang, 'profile.field.rollNumber')}
+                  defaultValue={item?.rollNumber ?? ''}
+                  error={save.errorOf(`${id}-rollNumber`)}
+                />
+              </FieldGridItem>
+              <FieldGridItem>
+                <TextField
+                  id={`${id}-marks`}
+                  name={`${name}.marks`}
+                  lang={lang}
+                  inputMode="decimal"
+                  label={t(lang, 'profile.field.marks')}
+                  defaultValue={
+                    item?.marks === null || item === undefined ? '' : String(item.marks)
+                  }
+                  error={save.errorOf(`${id}-marks`)}
+                />
+              </FieldGridItem>
+              <FieldGridItem>
+                <TextField
+                  id={`${id}-grade`}
+                  name={`${name}.grade`}
+                  lang={lang}
+                  maxLength={LIMITS.grade}
+                  label={t(lang, 'profile.field.grade')}
+                  defaultValue={item?.grade ?? ''}
+                  error={save.errorOf(`${id}-grade`)}
+                />
+              </FieldGridItem>
+              <div className="rb-span-1 rb-profile-cellaction">
+                <Button
+                  variant="tertiary"
+                  onClick={() => {
+                    save.clearErrors();
+                    setRows(rows.filter((row) => row.key !== key));
+                  }}
+                >
+                  {t(lang, 'upload.remove')}
+                  <span className="rb-sr"> {legend}</span>
+                </Button>
+              </div>
+            </FieldGrid>
           </fieldset>
         );
       })}

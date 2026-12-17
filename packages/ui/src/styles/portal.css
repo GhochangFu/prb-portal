@@ -1986,6 +1986,12 @@ html[lang='bn'] .rb-portal .rb-profile-sec-head h2 {
 .rb-portal .rb-fieldgrid > .rb-profile-cellaction {
   align-self: end;
 }
+/* Gender starts the row of the 3 selects of the personal form (planner decision P4: row 3 Gender,
+ * Category, Marital status; row 4 the husband's name, Religion, Religion (other), Community). With
+ * no row start, Gender fills the free third column next to Mother's name. */
+.rb-portal .rb-fieldgrid > .rb-profile-rowstart {
+  grid-column-start: 1;
+}
 .rb-portal .rb-profile-sec-foot {
   display: flex;
   flex-wrap: wrap;

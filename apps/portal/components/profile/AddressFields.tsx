@@ -2,8 +2,10 @@
 // The fields of 1 address (p11): the line, the state with the district and the police station,
 // the post office, the PIN code and the nearest railway station. The names have the prefix of
 // the body, for example permanent.pinCode; the ids have a hyphen, for example permanent-pinCode.
+// Layout A (R1-78): 1 block with the legend and 1 field grid. The line spans 3 columns, the post
+// office and the railway station 2; each field fills its cell (no width, planner decision P9).
 import type { AddressView } from '@prb/profile';
-import { TextField, t, type Lang } from '@prb/ui';
+import { FieldGrid, FieldGridItem, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { MasterSelects } from './MasterSelects';
 
@@ -27,44 +29,49 @@ export function AddressFields({
 }: AddressFieldsProps): ReactElement {
   const text = (
     field: 'line' | 'postOffice' | 'pinCode' | 'railwayStation',
-    extra: { inputMode?: 'numeric'; width?: 'sm' } = {},
+    span: 1 | 2 | 3,
+    extra: { inputMode?: 'numeric' } = {},
   ): ReactElement => (
-    <TextField
-      id={`${prefix}-${field}`}
-      name={`${prefix}.${field}`}
-      lang={lang}
-      required
-      label={t(lang, `profile.field.${field}`)}
-      defaultValue={stored?.[field] ?? ''}
-      error={errorOf(`${prefix}-${field}`)}
-      {...extra}
-    />
+    <FieldGridItem span={span}>
+      <TextField
+        id={`${prefix}-${field}`}
+        name={`${prefix}.${field}`}
+        lang={lang}
+        required
+        label={t(lang, `profile.field.${field}`)}
+        defaultValue={stored?.[field] ?? ''}
+        error={errorOf(`${prefix}-${field}`)}
+        {...extra}
+      />
+    </FieldGridItem>
   );
   return (
-    <fieldset className="rb-fieldset rb-group">
+    <fieldset className="rb-fieldset rb-profile-block">
       <legend className="rb-legend">{legend}</legend>
-      {text('line')}
-      <MasterSelects
-        lang={lang}
-        prefix={prefix}
-        stored={
-          stored === null
-            ? undefined
-            : {
-                stateCode: stored.state.code,
-                districtCode: stored.district?.code ?? '',
-                policeStationCode: stored.policeStation?.code ?? '',
-                districtName: stored.districtName ?? '',
-                policeStationName: stored.policeStationName ?? '',
-              }
-        }
-        errorOf={errorOf}
-        confirmName={confirmName}
-      >
-        {text('postOffice')}
-        {text('pinCode', { inputMode: 'numeric', width: 'sm' })}
-        {text('railwayStation')}
-      </MasterSelects>
+      <FieldGrid>
+        {text('line', 3)}
+        <MasterSelects
+          lang={lang}
+          prefix={prefix}
+          stored={
+            stored === null
+              ? undefined
+              : {
+                  stateCode: stored.state.code,
+                  districtCode: stored.district?.code ?? '',
+                  policeStationCode: stored.policeStation?.code ?? '',
+                  districtName: stored.districtName ?? '',
+                  policeStationName: stored.policeStationName ?? '',
+                }
+          }
+          errorOf={errorOf}
+          confirmName={confirmName}
+        >
+          {text('postOffice', 2)}
+          {text('pinCode', 1, { inputMode: 'numeric' })}
+          {text('railwayStation', 2)}
+        </MasterSelects>
+      </FieldGrid>
     </fieldset>
   );
 }
