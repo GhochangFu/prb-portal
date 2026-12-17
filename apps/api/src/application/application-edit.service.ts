@@ -25,7 +25,9 @@ import type { CandidateAccount } from '@prb/accounts';
 import {
   applicationColumnsOf,
   editedProfileValues,
+  feeAfterEdit,
   formValuesOf,
+  isApplicationComplete,
   isPaymentState,
   parseEditBody,
   planEdit,
@@ -41,8 +43,13 @@ import {
   type CategoryChange,
   type EditWindowState,
 } from '@prb/drives';
-import { lockHoldRuleOfAccount } from '@prb/holds';
-import { CodedHttpException, clientIpOf } from '@prb/http';
+import {
+  NO_HOLD_CHANGE,
+  holdCheckOfAccount,
+  lockHoldRuleOfAccount,
+  type HoldRuleResult,
+} from '@prb/holds';
+import { CodedHttpException, clientIpOf, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf } from '../account/request.js';
@@ -87,6 +94,7 @@ const ACTION = 'application.edited';
 /** The result of the transaction of a save. */
 interface Saved {
   editNo: number;
+  hold: HoldRuleResult;
 }
 
 @Injectable()
@@ -227,15 +235,34 @@ export class ApplicationEditService {
     if (!plan.ok) throw refusalOf(plan);
     if (!isPaymentState(row.paymentState)) throw new Error('the payment state is not readable');
     const columns = applicationColumnsOf(rules, plan.effective, plan.result.fee);
+    // P17: the 1 place that decides the new fee (the R1-18 hook).
+    const fee = feeAfterEdit({ fee: row.fee, paymentState: row.paymentState }, columns.fee);
+    if (fee.kind === 'refused') throw new CodedHttpException(409, 'fee_change_not_supported');
+    const paid =
+      fee.kind === 'change'
+        ? { fee: fee.fee, paymentState: fee.paymentState }
+        : { fee: row.fee, paymentState: row.paymentState };
     const updated = await updateEditedApplication(trx, {
       id: row.id,
       expectedEditCount: row.editCount,
       columns,
-      fee: row.fee,
-      paymentState: row.paymentState,
+      ...paid,
     });
     if (!updated) throw new CodedHttpException(409, 'application_changed');
     const editNo = row.editCount + 1;
+    // R1-68: an application that becomes complete by the edit (a fee of 0) runs the hold rule as
+    // the submit does.
+    const hold =
+      !isApplicationComplete(row.state, row.paymentState) &&
+      isApplicationComplete(row.state, paid.paymentState)
+        ? await holdCheckOfAccount(trx, {
+            central: this.runtime.db,
+            accountId: account.id,
+            trigger: 'submit',
+            now,
+            requestId: requestIdOf(req),
+          })
+        : NO_HOLD_CHANGE;
     await insertApplicationEdit(trx, {
       applicationId: row.id,
       editNo,
@@ -259,7 +286,7 @@ export class ApplicationEditService {
     if (!(await this.runtime.otp.consumeVerification(token))) {
       throw new CodedHttpException(422, 'verification_invalid');
     }
-    return { editNo };
+    return { editNo, hold };
   }
 
   // The refusals of the state of the row (P12, P14): held, cancelled, no edit window, the window,

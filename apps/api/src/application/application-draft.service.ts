@@ -48,6 +48,7 @@ import {
   checkSection,
   formValuesOf,
   declarationChangeOf,
+  editedProfileValues,
   isDeclarationId,
   isPaymentState,
   parseDeclarationBody,
@@ -443,7 +444,7 @@ export class ApplicationDraftService {
     if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
     if (row.submittedAt !== null) {
       const read = await this.submittedOf(req, current, db, account.id);
-      const { drive, facts, fieldValues, applicant, application } = read;
+      const { drive, facts, fieldValues, applicant, application, profile } = read;
       const now = this.runtime.now();
       return {
         account,
@@ -458,7 +459,7 @@ export class ApplicationDraftService {
         },
         window: windowOf(drive.facts, now),
         facts,
-        profile: profileFormValues(facts, drive.rules),
+        profile,
         applicant,
         now,
         state: 'submitted',
@@ -488,8 +489,8 @@ export class ApplicationDraftService {
     context: DraftContext,
     row: ViewRow = context.row,
   ): Promise<DraftView> {
-    const { db, account, drive, window, facts, applicant, submitted } = context;
-    return this.viewOf(req, db, account, drive, window, row, facts, applicant, submitted);
+    const { db, account, drive, window, facts, applicant, submitted, profile } = context;
+    return this.viewOf(req, db, account, drive, window, row, facts, applicant, submitted, profile);
   }
 
   /**
@@ -744,12 +745,23 @@ export class ApplicationDraftService {
       // The copy of the upload declarations in the application row (R1-60 column of the draft).
       declarations: objectOf(application.declarations),
     };
-    return this.viewOf(req, db, account, drive, window, row, facts, applicant, {
-      applicationNo: application.applicationNo,
-      submittedAt: application.submittedAt,
-      place: application.place,
-      paymentState: submitted.paymentState,
-    });
+    return this.viewOf(
+      req,
+      db,
+      account,
+      drive,
+      window,
+      row,
+      facts,
+      applicant,
+      {
+        applicationNo: application.applicationNo,
+        submittedAt: application.submittedAt,
+        place: application.place,
+        paymentState: submitted.paymentState,
+      },
+      submitted.profile,
+    );
   }
 
   // The reads of a submitted application: the row, the drive at its version, the snapshot.
@@ -764,12 +776,20 @@ export class ApplicationDraftService {
     if (!isPaymentState(application.paymentState)) {
       throw new Error('the payment state is not readable');
     }
+    const fieldValues = formValuesOf(drive.rules, application.columns);
     return {
       application,
       paymentState: application.paymentState,
       drive,
       facts,
-      fieldValues: formValuesOf(drive.rules, application.columns),
+      fieldValues,
+      // R1-22 (P10): the profile values of the snapshot, except the editable fields of the version
+      // of the application: for these the value of the row applies (an edited category shows).
+      profile: editedProfileValues(
+        profileFormValues(facts, drive.rules),
+        fieldValues,
+        drive.facts.editWindow?.fields ?? [],
+      ),
       applicant: applicantOf(snapshot),
     };
   }
@@ -840,6 +860,7 @@ export class ApplicationDraftService {
     facts: ProfileFacts,
     applicant: Applicant,
     submitted?: SubmittedFacts,
+    profile: ProfileFormValues = profileFormValues(facts, drive.rules),
   ): Promise<DraftView> {
     const files = (await readCheckedFiles(db, account.id)).flatMap((file) =>
       file.checkedAt === null
@@ -858,7 +879,7 @@ export class ApplicationDraftService {
       rules: drive.rules,
       window,
       draft: row,
-      profile: profileFormValues(facts, drive.rules),
+      profile,
       birthDate: facts.dateOfBirth,
       files,
       applicant: {
