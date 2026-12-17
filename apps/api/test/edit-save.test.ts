@@ -34,13 +34,18 @@ import {
   rowsOf,
   save,
   submittedOn,
+  withFailingEditAudit,
   type EditDrive,
   type Person,
   type Submitted,
 } from './edit-world.js';
 import { F1 } from '@prb/files/test-support';
 import { APP as APP_LOGIN, driveDb, withLogin } from '@prb/test-world';
-import { SVC_H, driveChanges, saveSection } from './draft-world.js';
+import { checkAuditChain } from '@prb/audit';
+import { runSummaryCopy } from '@prb/summary';
+import { IPA, UA } from './account-world.js';
+import { SVC_H, driveChanges, driveEvents, saveSection } from './draft-world.js';
+import { keyOfLink, pdf, pdfBytes, seedDocument } from './pdf-world.js';
 import { fileRows, link } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import { countsOf, useSubmitWorld } from './submit-world.js';
@@ -515,5 +520,204 @@ describe('the rules and the fee of an edit', () => {
     const before = await todoOf(w, DE, a, 'confirmation');
     expect((await save(c, a.cookie, DE, body(token, { category: 'O' }))).status).toBe(200);
     expect(await todoOf(w, DE, a, 'confirmation')).toStrictEqual(before);
+  });
+});
+
+/** The audit_change rows of 1 request (its x-request-id) in the drive database. */
+async function changesOf(w: ProfileWorld, code: string, res: request.Response): Promise<Row[]> {
+  const id = res.headers['x-request-id'];
+  return (await driveChanges(w, code)).filter((row) => row.request_id === id);
+}
+
+describe('the record, the audit and the messages of an edit', () => {
+  it('TC-R1-22-44 1 edit record with the old and the new values; the row keeps its ID, number and submit time', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const before = await applicationOf(w, DE, a.id);
+    const counts = await countsOf(w, DE, a.id);
+    expect((await save(c, a.cookie, DE, B1(token))).status).toBe(200);
+    const edits = await rowsOf(w, DE, 'application_edit');
+    expect(edits).toHaveLength(1);
+    expect(edits[0]).toMatchObject({
+      application_id: a.applicationId,
+      edit_no: 1,
+      from_version: 1,
+      to_version: 2,
+      old_values: { service_years: 3 },
+      new_values: { service_years: 5 },
+      config_version: 1,
+      edited_by: a.id,
+    });
+    expect((edits[0]?.edited_at as Date).toISOString()).toBe(E_MID);
+    const after = await applicationOf(w, DE, a.id);
+    for (const key of ['id', 'application_no', 'submitted_at']) {
+      expect(after?.[key], key).toStrictEqual(before?.[key]);
+    }
+    expect((await countsOf(w, DE, a.id)).application).toBe(counts.application);
+  });
+
+  it('TC-R1-22-45 (a) an edit adds the todo rows application_pdf and edit_notice', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    expect((await save(c, a.cookie, DE, B1(token))).status).toBe(200);
+    expect(await todoOf(w, DE, a, 'application_pdf')).toHaveLength(1);
+    expect(await todoOf(w, DE, a, 'edit_notice')).toHaveLength(1);
+  });
+
+  it('TC-R1-22-46 (download) the download gives the PDF of the highest edit number; the first row stays', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    expect((await save(c, a.cookie, DE, B1(token))).status).toBe(200);
+    const first = await seedDocument(w, DE, a.applicationId, pdfBytes('first'));
+    const second = await seedDocument(w, DE, a.applicationId, pdfBytes('edit 1'), { editNo: 1 });
+    const res = await pdf(c, a.cookie, DE);
+    expect(res.status, res.text).toBe(302);
+    expect(keyOfLink(String(res.headers.location))).toBe(second.key);
+    const rows = await rowsOf(w, DE, 'application_document');
+    expect(rows.map((row) => [row.object_key, row.edit_no])).toStrictEqual([
+      [first.key, 0],
+      [second.key, 1],
+    ]);
+  });
+
+  it('TC-R1-22-50 an edit adds 1 outbox row with the next version; the summary copy takes it', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const logger = { info: () => undefined, error: () => undefined };
+    await runSummaryCopy({ centralDatabaseUrl: w.pg.appUrl, logger });
+    const summaryOf = async (): Promise<Row | undefined> =>
+      w.central(
+        async (client) =>
+          (
+            await client.query<Row>(
+              'select * from candidate_summary where candidate_id = $1 and drive_code = $2',
+              [a.id, DE],
+            )
+          ).rows[0],
+      );
+    const summary = await summaryOf();
+    const outbox = (await rowsOf(w, DE, 'summary_outbox')).filter(
+      (row) => String(row.application_id) === a.applicationId,
+    );
+    const last = Math.max(...outbox.map((row) => Number(row.version)));
+    expect((await save(c, a.cookie, DE, B1(token))).status).toBe(200);
+    const fresh = (await rowsOf(w, DE, 'summary_outbox')).filter(
+      (row) => String(row.application_id) === a.applicationId && Number(row.version) > last,
+    );
+    expect(fresh).toHaveLength(1);
+    expect(Number(fresh[0]?.version)).toBe(last + 1);
+    expect(fresh[0]?.payload).toMatchObject({
+      application_state: 'submitted',
+      payment_state: 'not_required',
+    });
+    expect(fresh[0]?.processed_at).toBeNull();
+    await runSummaryCopy({ centralDatabaseUrl: w.pg.appUrl, logger });
+    const copied = await summaryOf();
+    expect((copied?.changed_at as Date).getTime()).toBeGreaterThan(
+      (summary?.changed_at as Date).getTime(),
+    );
+    expect(copied?.application_state).toBe(summary?.application_state);
+    expect(copied?.payment_state).toBe(summary?.payment_state);
+  });
+
+  it('TC-R1-22-52 a failed audit insert rolls back all; the token stays valid', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const check = await unchanged(w, DE, a);
+    const todo = await rowsOf(w, DE, 'document_todo');
+    const failed = await withFailingEditAudit(w, DE, () => save(c, a.cookie, DE, B1(token)));
+    expectCode(failed, 500, 'internal_error');
+    expectPlainError(failed);
+    await check();
+    expect(await rowsOf(w, DE, 'document_todo')).toStrictEqual(todo);
+    expect(bodyOf(await ev(c, a.cookie, DE)).editsUsed).toBe(0);
+    const res = await save(c, a.cookie, DE, B1(token));
+    expect(bodyOf(res).editsUsed).toBe(1);
+    expect((await rowsOf(w, DE, 'application_edit')).map((row) => row.edit_no)).toStrictEqual([1]);
+    // The path of the test case: a new EO at + 61 s, EOV and E on a new A1.
+    const b = await submittedOn(w, c, DE, again(E1, 1));
+    await moveTo(w, c, b, plus(E_MID, 61));
+    const fresh = await editToken(w, c, b, DE);
+    expect((await save(c, b.cookie, DE, B1(fresh))).status).toBe(200);
+  });
+
+  it('TC-R1-22-53 1 audit event application.edited with the old and the new values; the changes of the request; the chain holds', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const res = await save(c, a.cookie, DE, body(token, { service_years: 5, category: 'O' }));
+    expect(res.status, res.text).toBe(200);
+    const events = await driveEvents(w, DE, 'application.edited');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      action: 'application.edited',
+      object_type: 'application',
+      object_id: a.applicationId,
+      actor_id: a.id,
+      actor_role: 'candidate',
+      ip: IPA,
+      device: UA,
+      old_value: { service_years: 3, category: 'G' },
+      new_value: { service_years: 5, category: 'O', editNo: 1, version: 2 },
+    });
+    const changes = await changesOf(w, DE, res);
+    expect(
+      changes.map((row) => `${String(row.operation)} ${String(row.table_name)}`).sort(),
+    ).toStrictEqual([
+      'INSERT application_edit',
+      // edit_notice; the todo row application_pdf of the submit is still there (on conflict).
+      'INSERT document_todo',
+      'INSERT summary_outbox',
+      'UPDATE application',
+    ]);
+    await w.pg.link(driveDb(DE));
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const result = await checkAuditChain({ url: w.pg.appUrl, database: driveDb(DE), table });
+      expect(result, table).toMatchObject({ status: 'ok' });
+    }
+  });
+
+  it('TC-R1-22-54 a read, an OTP and a refused edit write no application.edited row and no change of application', async () => {
+    const { w, c } = await setup();
+    const a = await submittedOn(w, c, DE, E1);
+    await moveTo(w, c, a, E_MID);
+    const marks = (await driveChanges(w, DE, 'application')).length;
+    expect((await ev(c, a.cookie, DE)).status).toBe(200);
+    const otp = await requestCode(w, c, a, DE);
+    expect((await eov(c, a.cookie, DE, otp === '123456' ? '654321' : '123456')).status).toBe(422);
+    const ok = await eov(c, a.cookie, DE, otp);
+    const token = String((ok.body as JsonObject).verificationToken);
+    for (const changes of [{ gender: 'F' }, { service_years: 3 }, { service_years: 41 }]) {
+      expect((await save(c, a.cookie, DE, body(token, changes))).status).toBe(422);
+    }
+    expect((await save(c, a.cookie, DE, B1('x'))).status).toBe(422);
+    expect((await save(c, a.cookie, DE, B1(token, 2))).status).toBe(409);
+    expect(await driveEvents(w, DE, 'application.edited')).toEqual([]);
+    expect(await driveChanges(w, DE, 'application')).toHaveLength(marks);
+  });
+
+  it('TC-R1-22-58 the same body 2 times: the second 409 application_changed', async () => {
+    const { w, c } = await setup(DE2);
+    const { a, token } = await ready(w, c, E1, { code: DE2 });
+    const outbox = (await rowsOf(w, DE2, 'summary_outbox')).length;
+    expect((await save(c, a.cookie, DE2, B1(token))).status).toBe(200);
+    const second = await save(c, a.cookie, DE2, B1(token));
+    expectCode(second, 409, 'application_changed');
+    expectPlainError(second);
+    expect(bodyOf(await ev(c, a.cookie, DE2)).editsUsed).toBe(1);
+    expect(await rowsOf(w, DE2, 'application_edit')).toHaveLength(1);
+    expect(await driveEvents(w, DE2, 'application.edited')).toHaveLength(1);
+    expect(await rowsOf(w, DE2, 'summary_outbox')).toHaveLength(outbox + 1);
+  });
+
+  it('TC-R1-22-66 a text with SQL is stored as text', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const text = "x'); drop table application; --";
+    expect((await save(c, a.cookie, DE, body(token, { govt_organisation: text }))).status).toBe(
+      200,
+    );
+    expect(extraOf(await applicationOf(w, DE, a.id)).govt_organisation).toBe(text);
+    const events = await driveEvents(w, DE, 'application.edited');
+    expect((events[0]?.new_value as JsonObject).govt_organisation).toBe(text);
   });
 });
