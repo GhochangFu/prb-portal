@@ -45,11 +45,11 @@ function codeField(page: Page) {
 }
 
 function newPasswordField(page: Page) {
-  return page.getByLabel('New password', { exact: true });
+  return page.getByRole('textbox', { name: 'New password', exact: true });
 }
 
 function repeatField(page: Page) {
-  return page.getByLabel('Repeat the new password', { exact: true });
+  return page.getByRole('textbox', { name: 'Repeat the new password', exact: true });
 }
 
 // "Send code" on /sign-in/forgot for the e-mail. Gives the status of POST .../otp.
@@ -387,8 +387,8 @@ test('TC-R1-45-64 no e-mail, code, token or password in a URL, the page or the s
 
   const storage = await page.evaluate(() => ({
     cookie: document.cookie,
-    local: JSON.stringify({ ...localStorage }),
-    session: JSON.stringify({ ...sessionStorage }),
+    local: JSON.stringify(Object.entries(localStorage)),
+    session: JSON.stringify(Object.entries(sessionStorage)),
   }));
   const secrets = [code, token, n1];
   for (const secret of secrets) {

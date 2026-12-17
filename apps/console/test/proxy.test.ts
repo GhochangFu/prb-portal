@@ -126,10 +126,11 @@ describe('proxy.ts: the session check', () => {
       const pending = { '__Host-prb_staff_pending': PENDING };
       expect(isNext(await proxy(request(path, { cookies: pending }))), path).toBe(true);
     }
-    // Only these 2 paths: a path below them is a session page.
+    // Only these 2 paths: a path below them is a session page (readReturnTo gives / for a
+    // path of the sign-in).
     const below = await proxy(request('/sign-in/forgot/other'));
     expect(below.status).toBe(303);
-    expect(location(below)).toBe('/sign-in?returnTo=%2Fsign-in%2Fforgot%2Fother');
+    expect(location(below)).toBe('/sign-in?returnTo=%2F');
     expect(getMeMock).not.toHaveBeenCalled();
   });
 
