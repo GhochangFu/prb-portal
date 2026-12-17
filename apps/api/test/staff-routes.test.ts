@@ -80,6 +80,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
   'POST /admin/v1/helpdesk/search',
+  'POST /admin/v1/password-reset/otp',
   'POST /admin/v1/probe/write',
   'POST /admin/v1/session',
   'POST /admin/v1/session/enrol',
@@ -99,6 +100,7 @@ const PUBLIC_ROUTES = [
   'DELETE /admin/v1/session',
   'GET /admin/v1/meta',
   'GET /health',
+  'POST /admin/v1/password-reset/otp',
   'POST /admin/v1/session',
 ];
 
