@@ -19,7 +19,13 @@ export {
   readMembers,
 } from './store.js';
 export type { HoldRow, HoldSide, HoldStatus, HoldTrigger, MemberRow } from './store.js';
-export { NO_HOLD_CHANGE, applyHoldRule, decideHold, holdCheckOfAccount } from './rule.js';
+export {
+  NO_HOLD_CHANGE,
+  applyHoldRule,
+  decideHold,
+  holdCheckOfAccount,
+  lockHoldRuleOfAccount,
+} from './rule.js';
 export type { HoldChange, HoldRuleResult } from './rule.js';
 export { claimHoldWork, markHoldWorkProcessed, pendingHoldWork } from './work.js';
 export type { HoldWorkItem } from './work.js';

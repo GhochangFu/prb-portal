@@ -148,6 +148,20 @@ export async function applyHoldRule<DB>(
   return result;
 }
 
+// Lead review N1: the keys of the rule before the submit takes its time. The account key, then
+// (with a linked account) the rule key. The keys are held until the commit, so a linked submit
+// that waits here takes its time (and its application id) after the commit of the one before it:
+// "first" (the earliest submitted_at, then the lower id) follows the commit order. An account
+// with no linked account takes only its own key.
+export async function lockHoldRuleOfAccount<DB>(
+  trx: Transaction<DB>,
+  input: { central: Parameters<typeof linkedAccountsOf>[0]; accountId: string },
+): Promise<void> {
+  await lockAccounts(trx, [input.accountId]);
+  const linked = await linkedAccountsOf(input.central, input.accountId);
+  if (linked.length > 0) await lockRule(trx);
+}
+
 // For the transaction that made an application complete (the submit of R1-16; later the paid
 // result of R1-18). The account key first, then the links (D4): an account with no linked account
 // gives NO_HOLD_CHANGE with no other statement, and never waits for another account. Else the
