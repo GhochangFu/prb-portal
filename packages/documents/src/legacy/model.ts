@@ -506,7 +506,7 @@ export function legacyDocumentModelOf(
     declarations.reduce((sum, item) => sum + linesOf(item.text) * DECLARATION_LINE, 0);
   // P8: no text is cut silently; a page 2 that cannot hold its text is refused.
   if (page2Load > PAGE_2_LIMITS.max) throw new LegacyFormError('legacy_layout_overflow', 'page2');
-  // A board (a column of 45 % of the width), the organisation and the NCO number (a column of
+  // A board (a column of 36 % of the width), the organisation and the NCO number (a column of
   // 50 %) wrap sooner: for the choice of the class, they count 2 times.
   const page2Fit = page2Load + loadOf([...boards, organisation, ncoRegistrationNo]);
 

@@ -2375,6 +2375,28 @@ for the 2 rows of `application_message`. The worker lines start with `applicatio
 `confirmation_` and `documents_sweep_`. No line has a value of the application, a file key, a
 signed link or a message text.
 
+### The legacy layout (R1-76)
+
+A drive version with `"templates": { "applicationPdf": "application_pdf_legacy" }` gets the PDF in
+the layout of the legacy KP Constable 2024 form: A4, 2 pages, English labels, the title of the
+optional drive-file key `formTitle.en`, and the legacy fields of the R1-61 profile snapshot. Each
+page has 3 security marks: a tiled watermark, a Code 39 barcode and a checksum (HMAC-SHA256 with
+the key `APPLICATION_PDF_CHECKSUM_KEY`). Another drive version gets `application_pdf_standard`
+version `1` with no change.
+
+- Without the key, the job of a legacy drive stops with the permanent error
+  `checksum_key_missing`. The key is a secret from the secret manager; never put a value in a file.
+- The checksum is computed at each render and is not stored. A change of the key gives a new PDF
+  row at the next run of the job for an application; a stored PDF does not change.
+- A page 2 text that is too long (more than 3000 code points, in most cases the declaration texts)
+  stops the job with `legacy_layout_overflow`. No text is cut silently.
+- The other permanent errors: `legacy_code_missing`, `barcode_text_invalid`,
+  `checksum_input_invalid`, `legacy_value_invalid`.
+- The PDF has no encryption and no print-only protection (a follow-up item).
+
+The rules, the codes and the operator steps are in
+[packages/documents/README.md](packages/documents/README.md).
+
 ## Legacy fields (R1-61)
 
 R1-61 adds the legacy fields to the profile and to the 3 drives of 2024 (revamp §5 D5, §9.2 to
