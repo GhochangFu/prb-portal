@@ -51,17 +51,6 @@ export const WATERMARK_TILES = 48;
 /** The font size class of a page (planner decision P8). */
 export type LegacyFit = 'f0' | 'f1' | 'f2';
 
-export interface LegacyAddressItem {
-  title: string;
-  line: string;
-  post_office: string;
-  police_station: string;
-  district: string;
-  pin: string;
-  state: string;
-  railway_station: string;
-}
-
 export interface LegacyApplicationDocumentModel {
   label: Record<string, string>;
   application_no: string;
@@ -110,11 +99,22 @@ export interface LegacyApplicationDocumentModel {
   barcode_page_1: { cls: string }[];
   barcode_page_2: { cls: string }[];
   /** 2 items: the mailing address, then the permanent address. */
-  addresses: LegacyAddressItem[];
+  addresses: {
+    title: string;
+    line: string;
+    post_office: string;
+    police_station: string;
+    district: string;
+    pin: string;
+    state: string;
+    railway_station: string;
+  }[];
   /** 4 items: Madhyamik, Higher Secondary, Graduation, Post Graduation. */
   education_rows: { examination: string; year: string; board: string; marks: string }[];
   legacy_declarations: { number: string; text: string; mark: 'plain' | 'struck' }[];
 }
+
+type LegacyAddressItem = LegacyApplicationDocumentModel['addresses'][number];
 
 const MONTHS = [
   'Jan',
@@ -206,9 +206,16 @@ const ROMAN = [
   'xx',
 ] as const;
 
-/** The limits of the load of a page: the largest load of f0 and of f1, and the largest load. */
+// The limits of the load of a page (planner decision P8): the largest load of f0 and of f1, and
+// the largest load of page 2. The page 2 limits were set with a real Chromium (R1-76, Task 7): the
+// 5 texts of the default set constable2024_v2 have 950 code points, and at each limit the page
+// keeps its text above the footer.
 const PAGE_1_LIMITS = { f0: 400, f1: 800 } as const;
-const PAGE_2_LIMITS = { f0: 1400, f1: 2000, max: 3000 } as const;
+const PAGE_2_LIMITS = { f0: 1300, f1: 1800, max: 3000 } as const;
+
+// Each declaration item starts a new line: its load is its count of code points, rounded up to
+// whole lines of DECLARATION_LINE code points (a full line of the page at 9.5 pt).
+const DECLARATION_LINE = 100;
 
 const ZERO_FEE = 'Rs. 0.00';
 
@@ -257,6 +264,11 @@ function textOf(table: Readonly<Record<string, MessageKey>>, code: string | null
   if (code === null || !Object.hasOwn(table, code)) return '';
   const key = table[code];
   return key === undefined ? '' : t('en', key);
+}
+
+/** The count of lines of DECLARATION_LINE code points of a text (1 or more). */
+function linesOf(text: string): number {
+  return Math.max(1, Math.ceil(Array.from(text).length / DECLARATION_LINE));
 }
 
 /** The count of code points of the texts. */
@@ -488,16 +500,15 @@ export function legacyDocumentModelOf(
       item.railway_station,
     ]),
   ]);
-  const page2Load = loadOf([
-    ...educationRows.map((row) => row.board),
-    organisation,
-    ncoRegistrationNo,
-    place,
-    name,
-    ...declarations.map((item) => item.text),
-  ]);
+  const boards = educationRows.map((row) => row.board);
+  const page2Load =
+    loadOf([...boards, organisation, ncoRegistrationNo, place, name]) +
+    declarations.reduce((sum, item) => sum + linesOf(item.text) * DECLARATION_LINE, 0);
   // P8: no text is cut silently; a page 2 that cannot hold its text is refused.
   if (page2Load > PAGE_2_LIMITS.max) throw new LegacyFormError('legacy_layout_overflow', 'page2');
+  // A board (a column of 45 % of the width), the organisation and the NCO number (a column of
+  // 50 %) wrap sooner: for the choice of the class, they count 2 times.
+  const page2Fit = page2Load + loadOf([...boards, organisation, ncoRegistrationNo]);
 
   return {
     label: { title: labelsOf('en').title ?? '' },
@@ -539,7 +550,7 @@ export function legacyDocumentModelOf(
     ...feesOf(view),
     submitted_at: legacyDateTimeOf(view.submittedAt),
     fit_page_1: fitOf(page1Load, PAGE_1_LIMITS),
-    fit_page_2: fitOf(page2Load, PAGE_2_LIMITS),
+    fit_page_2: fitOf(page2Fit, PAGE_2_LIMITS),
     watermark_tiles: Array.from({ length: WATERMARK_TILES }, () => ({ text: watermark })),
     barcode_page_1: barcodePage1,
     barcode_page_2: barcodePage2,

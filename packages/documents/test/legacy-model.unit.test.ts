@@ -474,6 +474,49 @@ describe('legacyDocumentModelOf', () => {
     const long = 'OVERFLOWTEXT '.repeat(240).slice(0, 3100);
     expectLegacyError(() => declared(long), 'legacy_layout_overflow', 'page2', ['OVERFLOWTEXT']);
     expect(declared('Short own text.').fit_page_2).toBe('f0');
+    expect(modelOf(F4).fit_page_2).toBe('f2');
+
+    // The limits of page 2. The load: the code points of the boards, the organisation, the NCO
+    // number, the place and the name, and each declaration item rounded up to whole lines of 100
+    // code points; up to 3000. For the class, the boards, the organisation and the NCO number
+    // count 2 times: up to 1300 f0, up to 1800 f1, else f2.
+    const page2 = (place: number, items: readonly string[]) =>
+      legacyDocumentModelOf(
+        {
+          ...legacyView({
+            ...F1,
+            place: 'p'.repeat(place),
+            values: { ...F1.values, govt_organisation: '' },
+          }),
+          declaration: {
+            source: 'drive',
+            set: 'drive',
+            items: items.map((text, index) => ({
+              id: `i${String(index)}`,
+              text: { en: text, bn: text },
+              choiceField: null,
+            })),
+          },
+        },
+        { formTitle: FT1, checksumKey: K1 },
+      );
+    const lines = (count: number) => Array.from({ length: count }, () => 'd'.repeat(100));
+    // F1 with no organisation: the boards WBBSE and WBCHSE (11), the NCO number (13), the name (9).
+    const load = 11 + 13 + 9;
+    const fit = load + 11 + 13;
+    expect(page2(1300 - fit - 1200, lines(12)).fit_page_2).toBe('f0');
+    expect(page2(1301 - fit - 1200, lines(12)).fit_page_2).toBe('f1');
+    expect(page2(1800 - fit - 1700, lines(17)).fit_page_2).toBe('f1');
+    expect(page2(1801 - fit - 1700, lines(17)).fit_page_2).toBe('f2');
+    // 1 item of 101 code points is 2 lines.
+    expect(page2(1300 - fit - 1200, [...lines(10), 'd'.repeat(101)]).fit_page_2).toBe('f0');
+    expect(page2(1300 - fit - 1200, [...lines(11), 'd'.repeat(101)]).fit_page_2).toBe('f1');
+    expect(page2(3000 - load - 2900, lines(29)).fit_page_2).toBe('f2');
+    expectLegacyError(
+      () => page2(3001 - load - 2900, lines(29)),
+      'legacy_layout_overflow',
+      'page2',
+    );
   });
 
   it('TC-R1-76-36 a value with no legacy code is refused with the field name only', () => {
