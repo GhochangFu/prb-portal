@@ -87,6 +87,10 @@ never reads the run table (TC-R1-65-15).
   (`failed`). `kpc26` (`ready`, its port closed) is in `drive_database` only in the test cases that
   name it. Accounts `SA1` (`super_admin`), `PA1` (`prb_admin`), `PU1` (`prb_user`, grant
   `helpdesk.search` in `kpsi26`) are as in R1-28.
+- For TC-R1-65-01 to TC-R1-65-16 (item plan change), `W` is the audit world of `packages/audit/test`:
+  `drive_a` for `kpsi26`, `drive_b` for `wbpc26`, `drive_c` on a stopped second server for `kpc26`,
+  `drive_n` for `wbn26`, and 2 `drive_database` rows with state `creating` and `failed` for `wbps26`
+  and `wbx26`. `L0` has the same counts.
 - `S3` is the write-once store of R1-41 (SeaweedFS with Object Lock, a new bucket for each test case).
 - `L0` is the linked state: `prb_central` has `audit_event` rows `seq` 1 to 5 and `audit_change` rows
   `seq` 1 to 7; `prb_drive_kpsi26` has `audit_event` `seq` 1 to 3 and `audit_change` `seq` 1 to 20;
