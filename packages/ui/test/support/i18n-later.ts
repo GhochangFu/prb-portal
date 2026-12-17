@@ -242,3 +242,9 @@ export const R1_62_KEYS: readonly string[] = [
   // Owner answer OQ3 (b) of 2026-12-17: the empty line of the minimal Admit cards page.
   'admitCards.empty',
 ];
+
+/** The new keys of R1-65 and R1-43 (plan D18): the texts of the audit chain status page. */
+export const R1_65_KEYS: readonly string[] = [
+  'console.audit.anchorLate',
+  'console.audit.rowsNotChecked',
+];

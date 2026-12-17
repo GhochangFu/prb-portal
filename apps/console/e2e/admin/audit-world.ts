@@ -1,8 +1,8 @@
 // The audit view helpers of the console e2e tests (R1-28, planner decision D16). Test support (no
 // test). reset() makes the start of each audit test on the services of services.ts: the 2 id
 // sequences of the audit tables of each database are 1,000,000 or more (never back), the audit
-// tables and audit_chain_check are empty (as the superuser with session_replication_role =
-// replica: no trigger runs), kpc26 has its server again and the state failed, prb_app has INSERT on
+// tables, audit_chain_check and audit_anchor_run (R1-65) are empty (as the superuser with
+// session_replication_role = replica: no trigger runs), kpc26 has its server again and the state failed, prb_app has INSERT on
 // central audit_event again, and the clock of M is at T0. The seed rows have fixed ids below
 // 1,000,000; a seed of audit_event is then linked by audit_link as prb_app.
 import pg from 'pg';
@@ -46,6 +46,17 @@ export interface SeedCheck {
   checkedRows?: number | null;
   lastSeq?: number | null;
   firstBrokenSeq?: number | null;
+  firstCheckedSeq?: number | null; // R1-43
+}
+
+// R1-65: a row of audit_anchor_run. A value that is not named is null.
+export interface SeedRun {
+  runAt: string;
+  databaseName: string | null;
+  tableName: string | null;
+  status: string;
+  lastSeq?: number | null;
+  errorCode?: string | null;
 }
 
 export interface AuditE2e {
@@ -58,6 +69,10 @@ export interface AuditE2e {
     options: { firstId: number; count: number; from: string; to: string },
   ): Promise<void>;
   seedChecks(rows: readonly SeedCheck[]): Promise<void>;
+  // R1-65: the rows of audit_anchor_run, all with 1 new run_id (the e2e stack has no write-once
+  // store, so the test adds the rows of a run of the anchor job).
+  seedRuns(rows: readonly SeedRun[]): Promise<void>;
+  readyDrive(code: 'kpc26'): Promise<void>; // state 'ready' on the server of the other drives
   closeDrive(code: 'kpc26'): Promise<void>; // state 'ready', a closed port
   revokeEventInsert(): Promise<void>;
   exportEvents(): Promise<number>; // the count of central events with action 'audit.export'
@@ -132,7 +147,7 @@ export function auditWorld(world: World): AuditE2e {
           );
           await c.query('truncate public.audit_event, public.audit_change');
           if (database === CENTRAL) {
-            await c.query('truncate public.audit_chain_check');
+            await c.query('truncate public.audit_chain_check, public.audit_anchor_run');
             await c.query('grant insert on public.audit_event to prb_app');
             // kpc26: the server of the other drives, and not ready (the drives of W).
             await c.query(
@@ -184,7 +199,7 @@ export function auditWorld(world: World): AuditE2e {
       await guardOff(CENTRAL, async (c) => {
         for (const row of rows) {
           await c.query(
-            'insert into public.audit_chain_check (database_name, table_name, checked_at, status, reason, checked_rows, last_seq, first_broken_seq) values ($1, $2, $3::timestamptz, $4, $5, $6, $7, $8)',
+            'insert into public.audit_chain_check (database_name, table_name, checked_at, status, reason, checked_rows, last_seq, first_broken_seq, first_checked_seq) values ($1, $2, $3::timestamptz, $4, $5, $6, $7, $8, $9)',
             [
               row.databaseName,
               row.tableName,
@@ -194,10 +209,35 @@ export function auditWorld(world: World): AuditE2e {
               row.checkedRows ?? null,
               row.lastSeq ?? null,
               row.firstBrokenSeq ?? null,
+              row.firstCheckedSeq ?? null,
             ],
           );
         }
       });
+    },
+    async seedRuns(rows) {
+      await guardOff(CENTRAL, async (c) => {
+        const id = await c.query<{ id: string }>('select gen_random_uuid()::text as id');
+        for (const row of rows) {
+          await c.query(
+            'insert into public.audit_anchor_run (run_id, run_at, database_name, table_name, status, last_seq, error_code) values ($1::uuid, $2::timestamptz, $3, $4, $5, $6, $7)',
+            [
+              id.rows[0]?.id,
+              row.runAt,
+              row.databaseName,
+              row.tableName,
+              row.status,
+              row.lastSeq ?? null,
+              row.errorCode ?? null,
+            ],
+          );
+        }
+      });
+    },
+    async readyDrive(code) {
+      await guardOff(CENTRAL, (c) =>
+        c.query("update public.drive_database set state = 'ready' where drive_code = $1", [code]),
+      );
     },
     async seedAE() {
       const id = await ids();
