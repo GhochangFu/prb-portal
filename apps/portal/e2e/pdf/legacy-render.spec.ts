@@ -895,10 +895,13 @@ test('TC-R1-76-51 the PDF has no key, no script and no link', async () => {
   ]) {
     expect(raw.includes(value), value).toBe(false);
   }
-  const info = (key: 'Title' | 'Producer' | 'Creator'): string => {
-    const match = new RegExp(`/${key}\\s*\\(((?:\\\\.|[^\\\\)])*)\\)`).exec(raw);
-    return match?.[1] ?? '';
-  };
+  // 1 literal pattern for each key (no RegExp from a value: Semgrep detect-non-literal-regexp).
+  const INFO_PATTERNS = {
+    Title: /\/Title\s*\(((?:\\.|[^\\)])*)\)/,
+    Producer: /\/Producer\s*\(((?:\\.|[^\\)])*)\)/,
+    Creator: /\/Creator\s*\(((?:\\.|[^\\)])*)\)/,
+  } as const;
+  const info = (key: keyof typeof INFO_PATTERNS): string => INFO_PATTERNS[key].exec(raw)?.[1] ?? '';
   expect(info('Title')).toBe('Application form');
   for (const key of ['Producer', 'Creator'] as const) {
     for (const part of ['/tmp', '/app', '/home', hostname()]) {

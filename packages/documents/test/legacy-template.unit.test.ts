@@ -320,10 +320,16 @@ describe('the template application_pdf_legacy', () => {
     expect(css).toContain('.bc .s { background: #fff; }');
     expect(css).toContain('transform: scaleX(0.2375); transform-origin: right center;');
     const scale = Number(/transform: scaleX\(([0-9.]+)\)/.exec(css)?.[1]);
-    const width = (cls: string): number =>
-      Number(new RegExp(`\\.bc \\.${cls} \\{ width: ([0-9]+)px; \\}`).exec(css)?.[1]);
+    // 1 literal pattern for each class (no RegExp from a value: Semgrep detect-non-literal-regexp).
+    const WIDTH_PATTERNS = {
+      n: /\.bc \.n \{ width: ([0-9]+)px; \}/,
+      w: /\.bc \.w \{ width: ([0-9]+)px; \}/,
+      q: /\.bc \.q \{ width: ([0-9]+)px; \}/,
+    } as const;
+    const width = (cls: keyof typeof WIDTH_PATTERNS): number =>
+      Number(WIDTH_PATTERNS[cls].exec(css)?.[1]);
     // The drawn width in mm: 1 CSS px is 25.4 / 96 mm.
-    const drawn = (cls: string): number => (width(cls) * scale * 25.4) / 96;
+    const drawn = (cls: keyof typeof WIDTH_PATTERNS): number => (width(cls) * scale * 25.4) / 96;
     expect(drawn('n')).toBeCloseTo(0.19, 2);
     expect(drawn('w')).toBeCloseTo(0.5, 2);
     const ratio = width('w') / width('n');
