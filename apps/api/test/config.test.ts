@@ -95,6 +95,8 @@ describe('loadApiConfig, candidate accounts', () => {
       loginDelayBaseSeconds: 60,
       loginAccountMaxFailures: 20,
       loginAccountLockSeconds: 60,
+      loginTrustSeconds: 2592000,
+      loginTrustMaxDevices: 5,
       registrationDraftTtlSeconds: 1800,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
       portalOrigin: 'https://portal.prb.example.test',
