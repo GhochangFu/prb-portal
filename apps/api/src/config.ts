@@ -2,8 +2,8 @@
 // candidate, the settings of the candidate accounts (R1-06): the session, the login limits, the
 // Argon2 cost, the portal origin, the OTP settings (owner answer Q1), the bot check, and the
 // Aadhaar key ring of the profile (R1-12, owner decision 2). The admin group reads none of them
-// but the key ring (R1-25: only to decrypt the number for the helpdesk); it reads also the
-// settings of the staff accounts (R1-07). A bad setting gives 1 ConfigError that
+// but the key ring (R1-25: only to decrypt the number for the helpdesk) and the OTP settings (R1-45:
+// the staff password reset); it reads also the settings of the staff accounts (R1-07). A bad setting gives 1 ConfigError that
 // names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
@@ -66,6 +66,9 @@ export type ApiConfig = AppConfig & {
   staff?: StaffConfig;
   // Only in the admin group (R1-25): the key ring to decrypt the Aadhaar number for the helpdesk.
   helpdesk?: { aadhaarKeys: AadhaarKeyRing };
+  // Only in the admin group (R1-45): the OTP settings of the staff password reset (OTP_HMAC_KEY,
+  // NOTIFY_JOB_KEY and the OTP_* values). NOTIFY_JOB_KEY must have the value of the worker.
+  staffOtp?: OtpConfig;
   telemetry: TelemetryConfig;
 };
 
@@ -115,6 +118,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
     if (admin) {
       names.push(...namesOf(() => loadStaffConfig(env)));
       names.push(...keyRingNames(env));
+      names.push(...namesOf(() => loadOtpConfig(env)));
     }
     names.push(...namesOf(() => loadTelemetryConfig(env)));
     if (names.length > 0) throw new ConfigError(names);
@@ -122,7 +126,9 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       ...loadConfig(env),
       candidate: null,
       staff: loadStaffConfig(env),
-      ...(admin ? { helpdesk: { aadhaarKeys: loadAadhaarKeyRing(env) } } : {}),
+      ...(admin
+        ? { helpdesk: { aadhaarKeys: loadAadhaarKeyRing(env) }, staffOtp: loadOtpConfig(env) }
+        : {}),
       telemetry: loadTelemetryConfig(env),
     };
   }

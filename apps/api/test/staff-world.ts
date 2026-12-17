@@ -199,10 +199,12 @@ export interface StaffWorld {
   step(): number; // the TOTP step of the clock
   configure(changes: Record<string, string>): void; // for the next apps
   // An app of the admin group M with StaffProbeModule.
-  // telemetry: the handle of the app (R1-40).
+  // telemetry: the handle of the app (R1-40). notifier: wraps the notifier of the app (R1-45: a
+  // recorder of the jobs).
   m(options?: {
     modules?: Type[];
     hasher?: StaffAppOptions['hasher'];
+    notifier?: StaffAppOptions['notifier'];
     telemetry?: Telemetry;
     auditTimeouts?: StaffAppOptions['auditTimeouts'];
   }): Promise<ApiApp>;
@@ -628,6 +630,7 @@ export function useStaffWorld(options: { drives?: string[] } = {}): () => StaffW
           staff: {
             now,
             ...(options.hasher === undefined ? {} : { hasher: options.hasher }),
+            ...(options.notifier === undefined ? {} : { notifier: options.notifier }),
             ...(options.auditTimeouts === undefined
               ? {}
               : { auditTimeouts: options.auditTimeouts }),
