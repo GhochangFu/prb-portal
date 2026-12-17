@@ -16,6 +16,8 @@ import {
   E6,
   EDIT,
   EDIT_FIELDS,
+  EDIT_OTP,
+  EDIT_VERIFY,
   E_AFTER,
   E_BEFORE,
   E_LAST,
@@ -305,6 +307,31 @@ describe('the access rules of the edit routes', () => {
         method === 'GET' ? {} : { body: {} },
       );
       expect(res.status, route).toBe(401);
+    }
+  });
+
+  it('TC-R1-22-67 (b) with a session, the methods that are not served give 404', async () => {
+    const { w, c } = await setup();
+    const a1 = await submittedOn(w, c, DE, E1);
+    const routes: [string, 'get' | 'put' | 'patch' | 'delete'][] = [
+      [EDIT(DE), 'put'],
+      [EDIT(DE), 'patch'],
+      [EDIT(DE), 'delete'],
+      [EDIT_OTP(DE), 'get'],
+      [EDIT_OTP(DE), 'put'],
+      [EDIT_OTP(DE), 'patch'],
+      [EDIT_OTP(DE), 'delete'],
+      [EDIT_VERIFY(DE), 'get'],
+      [EDIT_VERIFY(DE), 'put'],
+      [EDIT_VERIFY(DE), 'patch'],
+      [EDIT_VERIFY(DE), 'delete'],
+    ];
+    for (const [path, method] of routes) {
+      const res = await call(c, method, path, {
+        cookie: a1.cookie,
+        ...(method === 'get' ? {} : { body: {} }),
+      });
+      expect(res.status, `${method} ${path}`).toBe(404);
     }
   });
 });
