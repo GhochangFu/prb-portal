@@ -8,7 +8,7 @@
 import type { DraftView, FieldIssue } from '@prb/application/form';
 import { t, type Lang, type MessageKey } from '@prb/ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestEditOtp, saveEdit, verifyEditOtp } from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
 import { editOutcomeOf, type EditAnswer } from '../../../lib/edit-messages';
@@ -97,8 +97,10 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     if (sendId > 0 || otpFocus > 0) document.getElementById(EDIT_OTP_ID)?.focus();
   }, [sendId, otpFocus]);
   // After a wrong code and after a new code the 6 boxes are empty: a full box of 1 digit takes no
-  // new key, so the candidate could not type a new code (as the boxes of the account pages).
-  useEffect(() => {
+  // new key, so the candidate could not type a new code (as the boxes of the account pages). A
+  // layout effect: the boxes are empty in the same commit that shows them, so a code typed (or
+  // pasted) right after they show is never cleared later.
+  useLayoutEffect(() => {
     if (clearCount === 0) return;
     for (const box of Array.from(document.getElementsByName(EDIT_OTP_NAME))) {
       if (box instanceof HTMLInputElement) box.value = '';
