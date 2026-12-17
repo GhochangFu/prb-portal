@@ -14,7 +14,11 @@ export type FieldCode =
   | 'not_allowed'
   | 'master_unknown'
   | 'master_inactive'
-  | 'master_mismatch';
+  | 'master_mismatch'
+  | 'confirm_mismatch'
+  | 'community_category'
+  | 'marks_out_of_range'
+  | 'too_many_decimals';
 
 // The path is the key of the field in the body, for example permanent.pinCode or items.1.level.
 export interface FieldError {
@@ -35,6 +39,22 @@ export const EDUCATION_LEVELS = [
   'post_graduation',
   'other',
 ] as const;
+// The religion codes, in the order of the list on the screen. The code is stable text (no legacy
+// number). The English names are portal texts.
+export const RELIGIONS = [
+  'hinduism',
+  'islam',
+  'christianity',
+  'sikhism',
+  'jainism',
+  'buddhism',
+  'jewish',
+  'other',
+] as const;
+export const COMMUNITIES = ['rajbansi', 'garwali', 'gorkha'] as const;
+export const MARITAL_STATUSES = ['unmarried', 'married'] as const;
+// The category that permits the community rajbansi.
+export const RAJBANSI_CATEGORY = 'SC';
 export const LANGUAGES = ['bengali', 'nepali'] as const;
 export const ABILITIES = ['read_write_speak', 'none'] as const;
 
@@ -43,6 +63,9 @@ export type Category = (typeof CATEGORIES)[number];
 export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
 export type Language = (typeof LANGUAGES)[number];
 export type Ability = (typeof ABILITIES)[number];
+export type Religion = (typeof RELIGIONS)[number];
+export type Community = (typeof COMMUNITIES)[number];
+export type MaritalStatus = (typeof MARITAL_STATUSES)[number];
 
 // The code of a state: its ISO 3166-2:IN code, for example IN-WB.
 export const STATE_CODE_PATTERN = /^IN-[A-Z0-9]{2}$/;
@@ -73,4 +96,10 @@ export const LIMITS = {
   rollNumber: 30,
   items: 10,
   yearMin: 1950,
+  husbandName: 45,
+  religionOther: 30,
+  grade: 10,
+  marksMin: 0,
+  marksMax: 100,
+  marksDecimals: 2,
 } as const;

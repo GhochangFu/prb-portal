@@ -163,4 +163,58 @@ describe('documentModelOf', () => {
     ) as unknown as ApplicationDocumentModel;
     expect(sourceDigestOf({ ...input, model: reordered })).toBe(digest);
   });
+
+  // R1-61 P13: a `_v2` set (the form has criminal_case) prints each item; item (d) follows the
+  // answer of criminal_case (d.yes, d.no, else d.none), the rule of declarationTextOf of the portal.
+  function v2View(set: 'constable2024_v2' | 'si2024_v2', answer: boolean | undefined): DraftView {
+    const view = viewA1();
+    const ids = set === 'si2024_v2' ? ['a', 'b', 'c', 'd', 'e', 'f'] : ['a', 'b', 'c', 'd', 'e'];
+    const values: DraftView['values'] = { ...view.values };
+    if (answer !== undefined) values.criminal_case = answer;
+    return {
+      ...view,
+      values,
+      declaration: {
+        source: 'default',
+        set,
+        items: ids.map((id) => ({
+          id,
+          text: null,
+          choiceField: id === 'd' ? 'criminal_case' : null,
+        })),
+      },
+    };
+  }
+
+  it('R1-61 merge the PDF prints every item of a v2 declaration with the (d) wording of the answer', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const no = documentModelOf(v2View('constable2024_v2', false), lang);
+      expect(no.declarations).toEqual(
+        ['a', 'b', 'c', 'd.no', 'e'].map((key) => ({
+          text: t(lang, `declaration.constable2024_v2.${key}` as Parameters<typeof t>[1]),
+        })),
+      );
+      const yes = documentModelOf(v2View('constable2024_v2', true), lang);
+      expect(yes.declarations[3]).toEqual({ text: t(lang, 'declaration.constable2024_v2.d.yes') });
+      const none = documentModelOf(v2View('constable2024_v2', undefined), lang);
+      expect(none.declarations[3]).toEqual({
+        text: t(lang, 'declaration.constable2024_v2.d.none'),
+      });
+      const si = documentModelOf(v2View('si2024_v2', false), lang);
+      expect(si.declarations).toEqual(
+        ['a', 'b', 'c', 'd.no', 'e', 'f'].map((key) => ({
+          text: t(lang, `declaration.si2024_v2.${key}` as Parameters<typeof t>[1]),
+        })),
+      );
+    }
+  });
+
+  it('R1-61 merge a v1 set keeps the v1 text of (d) whatever the answer', () => {
+    const view = viewA1();
+    const model = documentModelOf(
+      { ...view, values: { ...view.values, criminal_case: true } },
+      'en',
+    );
+    expect(model.declarations[3]).toEqual({ text: t('en', 'declaration.constable2024.d') });
+  });
 });

@@ -1,6 +1,15 @@
 // The text keys of the profile screens: the names of the values of the closed lists, and the
 // error text of each pair of field and code that the rules of @prb/profile/rules can give.
-import type { Ability, Category, EducationLevel, Gender, Language } from '@prb/profile/rules';
+import type {
+  Ability,
+  Category,
+  Community,
+  EducationLevel,
+  Gender,
+  Language,
+  MaritalStatus,
+  Religion,
+} from '@prb/profile/rules';
 import type { MessageKey } from '@prb/ui';
 
 export const GENDER_KEYS: Readonly<Record<Gender, MessageKey>> = {
@@ -15,6 +24,30 @@ export const CATEGORY_KEYS: Readonly<Record<Category, MessageKey>> = {
   ST: 'profile.category.ST',
   OBC: 'profile.category.OBC',
   EWS: 'profile.category.EWS',
+};
+
+export const MARITAL_STATUS_KEYS: Readonly<Record<MaritalStatus, MessageKey>> = {
+  unmarried: 'profile.maritalStatus.unmarried',
+  married: 'profile.maritalStatus.married',
+};
+
+// The names of the religions and the communities are the same in en and bn until the translation
+// review: the Bengali page marks them with lang="en".
+export const RELIGION_KEYS: Readonly<Record<Religion, MessageKey>> = {
+  hinduism: 'profile.religion.hinduism',
+  islam: 'profile.religion.islam',
+  christianity: 'profile.religion.christianity',
+  sikhism: 'profile.religion.sikhism',
+  jainism: 'profile.religion.jainism',
+  buddhism: 'profile.religion.buddhism',
+  jewish: 'profile.religion.jewish',
+  other: 'profile.religion.other',
+};
+
+export const COMMUNITY_KEYS: Readonly<Record<Community, MessageKey>> = {
+  rajbansi: 'profile.community.rajbansi',
+  garwali: 'profile.community.garwali',
+  gorkha: 'profile.community.gorkha',
 };
 
 export const LEVEL_KEYS: Readonly<Record<EducationLevel, MessageKey>> = {
@@ -51,6 +84,20 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.gender.value_not_allowed',
   'profile.error.category.required',
   'profile.error.category.value_not_allowed',
+  'profile.error.maritalStatus.required',
+  'profile.error.maritalStatus.value_not_allowed',
+  'profile.error.husbandName.required',
+  'profile.error.husbandName.too_long',
+  'profile.error.husbandName.name_invalid',
+  'profile.error.husbandName.name_mixed_script',
+  'profile.error.husbandName.not_allowed',
+  'profile.error.religion.value_not_allowed',
+  'profile.error.religionOther.required',
+  'profile.error.religionOther.too_long',
+  'profile.error.religionOther.invalid_character',
+  'profile.error.religionOther.not_allowed',
+  'profile.error.community.value_not_allowed',
+  'profile.error.community.community_category',
   'profile.error.educationItems.too_many',
   'profile.error.level.required',
   'profile.error.level.value_not_allowed',
@@ -62,6 +109,12 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.rollNumber.required',
   'profile.error.rollNumber.too_long',
   'profile.error.rollNumber.invalid_character',
+  'profile.error.marks.required',
+  'profile.error.marks.marks_out_of_range',
+  'profile.error.marks.too_many_decimals',
+  'profile.error.grade.required',
+  'profile.error.grade.too_long',
+  'profile.error.grade.invalid_character',
   'profile.error.languagesItems.too_many',
   'profile.error.language.required',
   'profile.error.language.value_not_allowed',
@@ -74,6 +127,8 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.stateCode.required',
   'profile.error.stateCode.master_unknown',
   'profile.error.stateCode.master_inactive',
+  'profile.error.confirmPermanentStateCode.required',
+  'profile.error.confirmPermanentStateCode.confirm_mismatch',
   'profile.error.districtCode.required',
   'profile.error.districtCode.master_unknown',
   'profile.error.districtCode.master_inactive',

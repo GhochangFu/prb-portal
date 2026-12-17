@@ -19,7 +19,7 @@ test.describe('the edit form of the personal details', () => {
     await expect(page).toHaveURL(/\?edit=personal#personal$/);
 
     const form = page.locator('form');
-    await expect(form.getByText('SK. RAHAMAN', { exact: true })).toBeVisible();
+    await expect(form.getByText('SK. RAHAMAN')).toBeVisible();
     await expect(form.getByText('31 January 1999', { exact: true })).toBeVisible();
     await expect(page.getByLabel("Candidate's name")).toHaveCount(0);
     await expect(page.getByLabel('Date of birth')).toHaveCount(0);
@@ -29,6 +29,7 @@ test.describe('the edit form of the personal details', () => {
     await page.getByLabel("Mother's name").fill('রহিমা বিবি');
     await page.getByLabel('Gender').selectOption({ label: 'Male' });
     await page.getByLabel('Category').selectOption({ label: 'Unreserved (UR)' });
+    await page.getByLabel('Marital status').selectOption({ label: 'Unmarried' });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(rowValue(page, 'personal', "Father's name")).toHaveText('ABDUL KARIM');

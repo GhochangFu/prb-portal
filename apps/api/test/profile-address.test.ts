@@ -63,6 +63,7 @@ function address(
   return w.put('address', cookie, {
     version,
     permanent,
+    confirmPermanentStateCode: permanent.stateCode,
     communicationSameAsPermanent: same,
     communication,
   });
@@ -216,8 +217,14 @@ describe('the address of the profile', () => {
       object_type: 'candidate_profile',
       object_id: id,
     });
-    expect(event.old_value).toStrictEqual({ permanent: null, communicationSameAsPermanent: null });
-    expect(event.new_value).toStrictEqual({ permanent: ADDR1, communicationSameAsPermanent: true });
+    expect(event.old_value).toStrictEqual({
+      permanent: null,
+      communicationSameAsPermanent: null,
+    });
+    expect(event.new_value).toStrictEqual({
+      permanent: ADDR1,
+      communicationSameAsPermanent: true,
+    });
     const newValue = event.new_value as { permanent: Record<string, unknown> };
     // The 9 keys of the body (jsonb keeps no key order).
     expect(Object.keys(newValue.permanent).sort()).toEqual(Object.keys(ADDR1).sort());

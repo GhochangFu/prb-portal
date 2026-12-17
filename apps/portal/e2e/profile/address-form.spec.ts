@@ -5,13 +5,14 @@ import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import { recordRequests } from './page-helpers';
-import { A1, A2, ADDR1, ADDR2, ADDR3, PERS1 } from './world';
+import { A1, A2, ADDR1, ADDR2, ADDR3, PERS1, addressBody } from './world';
 import { expect, test } from './fixtures';
 
 const EN = JSON.parse(
   readFileSync(new URL('../../../../packages/ui/i18n/en.json', import.meta.url), 'utf8'),
 ) as Record<string, string>;
 const LINE = 'House, street and locality';
+const CONFIRM = 'Confirm state of permanent residence';
 const HTML_LINE = '<img src=x onerror="window.__x=1">';
 
 // The error summary in the main area (the route announcer of Next.js also has role="alert").
@@ -45,7 +46,8 @@ test.describe('the edit form of the address', () => {
 
     // (a) West Bengal, no police station, and a PIN code of 5 digits.
     const requests = recordRequests(page);
-    await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+    await page.getByLabel(/^State/).selectOption({ label: 'West Bengal' });
+    await page.getByLabel(CONFIRM).selectOption({ label: 'West Bengal' });
     await expect(page.getByLabel('District')).toBeEnabled();
     await page.getByLabel(LINE).fill(ADDR1.line);
     await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
@@ -124,7 +126,8 @@ test.describe('the edit form of the address', () => {
     // communication has no state.
     const permanent = page.getByRole('group', { name: 'Permanent address' });
     await permanent.getByLabel(LINE).fill(ADDR1.line);
-    await permanent.getByLabel('State').selectOption({ label: 'West Bengal' });
+    await permanent.getByLabel(/^State/).selectOption({ label: 'West Bengal' });
+    await permanent.getByLabel(CONFIRM).selectOption({ label: 'West Bengal' });
     await expect(permanent.getByLabel('District').locator('option')).toHaveCount(3);
     await permanent.getByLabel('Post office').fill(ADDR1.postOffice);
     await permanent.getByLabel('PIN code').fill(ADDR1.pinCode);
@@ -132,7 +135,7 @@ test.describe('the edit form of the address', () => {
     await page.getByRole('radio', { name: 'No', exact: true }).check();
     const communication = page.getByRole('group', { name: 'Address for communication' });
     await communication.getByLabel(LINE).fill(ADDR2.line);
-    await expect(communication.getByLabel('State').locator('option')).toHaveCount(4);
+    await expect(communication.getByLabel(/^State/).locator('option')).toHaveCount(4);
     await communication.getByLabel('Post office').fill(ADDR2.postOffice);
     await communication.getByLabel('PIN code').fill(ADDR2.pinCode);
     await communication.getByLabel('Nearest railway station').fill(ADDR2.railwayStation);
@@ -145,7 +148,7 @@ test.describe('the edit form of the address', () => {
     // Each link goes to a select that is enabled.
     const fields: [link: string, field: Locator][] = [
       ['Select your district', permanent.getByLabel('District')],
-      ['Select your state', communication.getByLabel('State')],
+      ['Select your state', communication.getByLabel(/^State/)],
     ];
     for (const [text, field] of fields) {
       await expect(field).toBeEnabled();
@@ -181,7 +184,7 @@ test.describe('the edit form of the address', () => {
     );
     await page.goto('/profile?edit=address');
     await expect(notice).toHaveText(failed);
-    await expect(page.getByLabel('State')).toBeDisabled();
+    await expect(page.getByLabel(/^State/)).toBeDisabled();
     await expect(page.getByLabel('District')).toBeDisabled();
     await expect(page.getByLabel('Police station')).toBeDisabled();
     await page.unrouteAll();
@@ -190,9 +193,9 @@ test.describe('the edit form of the address', () => {
     await page.route('**/candidate/v1/masters/districts', (route) => route.abort('failed'));
     await page.goto('/profile?edit=address');
     await expect(notice).toHaveCount(0);
-    await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+    await page.getByLabel(/^State/).selectOption({ label: 'West Bengal' });
     await expect(notice).toHaveText(failed);
-    await expect(page.getByLabel('State')).toBeEnabled();
+    await expect(page.getByLabel(/^State/)).toBeEnabled();
     await expect(page.getByLabel('District')).toBeDisabled();
     await expect(page.getByLabel('Police station')).toBeDisabled();
     await page.unrouteAll();
@@ -203,7 +206,7 @@ test.describe('the edit form of the address', () => {
     );
     await page.goto('/profile?edit=address');
     await expect(notice).toHaveCount(0);
-    await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+    await page.getByLabel(/^State/).selectOption({ label: 'West Bengal' });
     await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
     await expect(notice).toHaveText(failed);
     await expect(page.getByLabel('District')).toBeEnabled();
@@ -231,7 +234,7 @@ test.describe('the edit form of the address', () => {
     });
     await page.goto('/profile?edit=address');
     await expect.poll(() => asked).toBe(true);
-    const state = page.getByLabel('State');
+    const state = page.getByLabel(/^State/);
     await expect(state).toBeDisabled();
     await expect(page.getByLabel('District')).toBeDisabled();
     await expect(page.getByLabel('Police station')).toBeDisabled();
@@ -251,7 +254,7 @@ test.describe('the edit form of the address', () => {
     await page.goto('/profile?edit=address');
 
     const group = page.getByRole('group', { name: 'Permanent address' });
-    const state = group.getByLabel('State');
+    const state = group.getByLabel(/^State/);
     const district = group.getByLabel('District');
     const station = group.getByLabel('Police station');
     await expect(state.locator('option')).toHaveText([
@@ -280,6 +283,9 @@ test.describe('the edit form of the address', () => {
     ]);
     await expect(station).toBeDisabled();
 
+    // The state confirmation (R1-61) is directly after the state in the tab order.
+    await page.keyboard.press('Tab');
+    await expect(group.getByLabel(CONFIRM)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(district).toBeFocused();
     await page.keyboard.type('P');
@@ -311,6 +317,8 @@ test.describe('the edit form of the address', () => {
 
     // Another state: 2 empty text fields, and no select for them.
     await page.keyboard.press('Shift+Tab');
+    await expect(group.getByLabel(CONFIRM)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(state).toBeFocused();
     await page.keyboard.type('A');
     await expect(state).toHaveValue('IN-AS');
@@ -319,7 +327,7 @@ test.describe('the edit form of the address', () => {
       await expect(field).toHaveAttribute('type', 'text');
       await expect(field).toHaveValue('');
     }
-    await expect(group.locator('select')).toHaveCount(1);
+    await expect(group.locator('select')).toHaveCount(2);
   });
 
   test('TC-R1-12-69 (stored, another state) the form shows the stored names of the state', async ({
@@ -330,17 +338,12 @@ test.describe('the edit form of the address', () => {
     await world.logIn(page, A2);
     const api = world.api(page);
     expect((await api.put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
-    const address = {
-      version: 1,
-      permanent: ADDR3,
-      communicationSameAsPermanent: true,
-      communication: null,
-    };
+    const address = { version: 1, ...addressBody(ADDR3) };
     expect((await api.put('address', address)).status()).toBe(200);
 
     await page.goto('/profile?edit=address');
     const group = page.getByRole('group', { name: 'Permanent address' });
-    const state = group.getByLabel('State');
+    const state = group.getByLabel(/^State/);
     const district = group.getByLabel('District');
     const station = group.getByLabel('Police station');
     await expect(state).toHaveValue(ADDR3.stateCode);
@@ -367,12 +370,7 @@ test.describe('the edit form of the address', () => {
     await world.logIn(page, A1);
     const api = world.api(page);
     expect((await api.put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
-    const address = {
-      version: 1,
-      permanent: { ...ADDR1, line: HTML_LINE },
-      communicationSameAsPermanent: true,
-      communication: null,
-    };
+    const address = { version: 1, ...addressBody({ ...ADDR1, line: HTML_LINE }) };
     expect((await api.put('address', address)).status()).toBe(200);
 
     const dialogs: string[] = [];
@@ -393,7 +391,7 @@ test.describe('the edit form of the address', () => {
     await page.goto('/profile?edit=address');
     await expect(page.getByLabel(LINE)).toHaveValue(HTML_LINE);
     // The stored master codes are the selected values.
-    await expect(page.getByLabel('State')).toHaveValue(ADDR1.stateCode);
+    await expect(page.getByLabel(/^State/)).toHaveValue(ADDR1.stateCode);
     await expect(page.getByLabel('District')).toHaveValue('TD1');
     await expect(page.getByLabel('Police station')).toHaveValue('TP111');
     await expect(page.locator('img[src="x"]')).toHaveCount(0);

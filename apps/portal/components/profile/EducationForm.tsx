@@ -1,7 +1,8 @@
 'use client';
 // The edit form of the education list: the stored items, "Add a qualification" (up to the limit
 // of the rules) and "Remove" on each item. Each item has the level, the board, the year and the
-// roll number (optional).
+// roll number (optional), then the percentage of marks and the grade (R1-61: 1 of the 2 is
+// needed).
 import {
   EDUCATION_LEVELS,
   LIMITS,
@@ -12,6 +13,7 @@ import {
 import { Button, SelectField, TextField, formatNumber, t, type Lang } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
 import { textOf } from './formData';
+import { marksOf } from './marks';
 import { LEVEL_KEYS } from './messages';
 import { SectionForm } from './SectionForm';
 import { useSectionSave } from './useSectionSave';
@@ -42,11 +44,16 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
     check: (data) => {
       const values = rows.map((_, index) => {
         const roll = textOf(data, `items.${String(index)}.rollNumber`);
+        const marks = marksOf(textOf(data, `items.${String(index)}.marks`));
+        const grade = textOf(data, `items.${String(index)}.grade`);
         return {
           level: textOf(data, `items.${String(index)}.level`),
           board: textOf(data, `items.${String(index)}.board`),
           year: yearOf(textOf(data, `items.${String(index)}.year`)),
           rollNumber: roll === '' ? null : roll,
+          // A text that is not a number: NaN, which the rule refuses with marks_out_of_range.
+          marks: marks === 'invalid' ? Number.NaN : marks,
+          grade: grade === '' ? null : grade,
         };
       });
       const checked = checkEducation(values, istYearOf(new Date()));
@@ -113,10 +120,29 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
                 defaultValue={item?.rollNumber ?? ''}
                 error={save.errorOf(`${id}-rollNumber`)}
               />
+              <TextField
+                id={`${id}-marks`}
+                name={`${name}.marks`}
+                lang={lang}
+                width="xs"
+                inputMode="decimal"
+                label={t(lang, 'profile.field.marks')}
+                defaultValue={item?.marks === null || item === undefined ? '' : String(item.marks)}
+                error={save.errorOf(`${id}-marks`)}
+              />
+              <TextField
+                id={`${id}-grade`}
+                name={`${name}.grade`}
+                lang={lang}
+                width="xs"
+                maxLength={LIMITS.grade}
+                label={t(lang, 'profile.field.grade')}
+                defaultValue={item?.grade ?? ''}
+                error={save.errorOf(`${id}-grade`)}
+              />
             </div>
             <Button
               variant="tertiary"
-              size="sm"
               onClick={() => {
                 save.clearErrors();
                 setRows(rows.filter((row) => row.key !== key));

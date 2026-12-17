@@ -125,6 +125,11 @@ describe('the personal details of the profile', () => {
       motherName: 'Mita Mondal',
       gender: 'female',
       category: 'OBC',
+      maritalStatus: 'unmarried',
+      husbandName: null,
+      religion: null,
+      religionOther: null,
+      community: null,
     });
     expect(res.status).toBe(200);
     expect(versionOf(res)).toBe(1);
@@ -135,6 +140,11 @@ describe('the personal details of the profile', () => {
       motherName: 'MITA MONDAL',
       gender: 'female',
       category: 'OBC',
+      maritalStatus: 'unmarried',
+      husbandName: null,
+      religion: null,
+      religionOther: null,
+      community: null,
     });
     expect((res.body as { completeSections: string[] }).completeSections).toStrictEqual([
       'personal',
@@ -167,12 +177,14 @@ describe('the personal details of the profile', () => {
       motherName: null,
       gender: null,
       category: null,
+      maritalStatus: null,
     });
     expect(event.new_value).toStrictEqual({
       fatherName: 'SUBRATA MONDAL',
       motherName: 'MITA MONDAL',
       gender: 'female',
       category: 'OBC',
+      maritalStatus: 'unmarried',
     });
     const changes = await w.auditChanges('candidate_profile');
     expect(changes).toHaveLength(1);

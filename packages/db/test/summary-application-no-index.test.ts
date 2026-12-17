@@ -1,4 +1,4 @@
-// R1-25 central migration 0024_summary_application_no_index: the partial index of the exact search
+// R1-25 central migration 0026_summary_application_no_index: the partial index of the exact search
 // by application number (design 11.2 item 4).
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ describe('R1-25 the index of candidate_summary.application_no', () => {
       .filter((file) => file.endsWith('.sql'))
       .map((file) => file.slice(0, -'.sql'.length))
       .sort();
-    expect(files.at(-1)).toBe('0024_summary_application_no_index');
+    expect(files.at(-1)).toBe('0026_summary_application_no_index');
 
     // prb_app has no new right: the rights on the table are the ones of 0003 and no more.
     await withLogin(world, APP, 'prb_central', async (app) => {

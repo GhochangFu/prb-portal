@@ -331,7 +331,12 @@ describe('the saves with an unreadable Aadhaar number', () => {
         ],
         [
           'address',
-          { permanent: ADDR2, communicationSameAsPermanent: true, communication: null },
+          {
+            permanent: ADDR2,
+            confirmPermanentStateCode: ADDR2.stateCode,
+            communicationSameAsPermanent: true,
+            communication: null,
+          },
           (res) => {
             // The codes and the texts of ADDR2; the master rows give the codes.
             expect((res.body as { address: unknown }).address).toMatchObject({

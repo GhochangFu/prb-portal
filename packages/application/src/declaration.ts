@@ -11,12 +11,21 @@ import type { DeclarationView } from './view-types.js';
 export const DEFAULT_DECLARATION_SETS = {
   constable2024: ['a', 'b', 'c', 'd', 'e'],
   si2024: ['a', 'b', 'c', 'd', 'e', 'f'],
+  constable2024_v2: ['a', 'b', 'c', 'd', 'e'],
+  si2024_v2: ['a', 'b', 'c', 'd', 'e', 'f'],
 } as const;
+
+/** The item of a default set whose wording comes from the answer of STANDARD_FIELDS.criminalCase
+ *  (R1-61 P13). Its texts are `declaration.<set>.d.yes`, `.d.no` and `.d.none`. */
+export const DECLARATION_CHOICE_ITEM = 'd';
 
 /**
  * The declaration of a drive: the items of the drive file (source 'drive', set 'drive', each with
- * its text), else the default set (source 'default', text null): si2024 when the form has the
- * field STANDARD_FIELDS.paperLanguage, else constable2024. choiceField is null.
+ * its text, choiceField null), else the default set (source 'default', text null): si2024 when the
+ * form has the field STANDARD_FIELDS.paperLanguage, else constable2024. When the form has the
+ * field STANDARD_FIELDS.criminalCase, the set is the `_v2` set and its item
+ * DECLARATION_CHOICE_ITEM has choiceField STANDARD_FIELDS.criminalCase (R1-61 P13); each other
+ * choiceField is null.
  */
 export function declarationOf(
   facts: Pick<DriveFacts, 'declaration'>,
@@ -33,9 +42,21 @@ export function declarationOf(
       })),
     };
   }
-  const set = rules.form.fields.some((field) => field.id === STANDARD_FIELDS.paperLanguage)
-    ? 'si2024'
-    : 'constable2024';
+  const hasField = (id: string) => rules.form.fields.some((field) => field.id === id);
+  const si = hasField(STANDARD_FIELDS.paperLanguage);
+  if (hasField(STANDARD_FIELDS.criminalCase)) {
+    const set = si ? 'si2024_v2' : 'constable2024_v2';
+    return {
+      source: 'default',
+      set,
+      items: DEFAULT_DECLARATION_SETS[set].map((id) => ({
+        id,
+        text: null,
+        choiceField: id === DECLARATION_CHOICE_ITEM ? STANDARD_FIELDS.criminalCase : null,
+      })),
+    };
+  }
+  const set = si ? 'si2024' : 'constable2024';
   return {
     source: 'default',
     set,

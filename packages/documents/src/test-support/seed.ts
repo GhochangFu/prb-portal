@@ -8,6 +8,7 @@ import {
   buildDraftView,
   declarationOf,
   profileFormValues,
+  type DraftProfile,
   type DraftView,
 } from '@prb/application';
 import { loadDriveConfigText } from '@prb/drives';
@@ -31,6 +32,30 @@ interface SeedCandidate {
   gender: 'male' | 'female';
   applicant: { name: string; fatherName: string | null; motherName: string | null };
   submitted: { applicationNo: string; submittedAt: Date; place: string };
+}
+
+// The profile of the view (R1-61 P12): the synthetic profile of the candidate, without the keys of
+// R1-61 (a snapshot stored before R1-61 reads them as null).
+function draftProfileOf(candidate: SeedCandidate): DraftProfile {
+  return {
+    personal: {
+      name: candidate.applicant.name,
+      dateOfBirth: '1995-06-15',
+      fatherName: candidate.applicant.fatherName,
+      motherName: candidate.applicant.motherName,
+      gender: candidate.gender,
+      category: 'UR',
+      maritalStatus: null,
+      husbandName: null,
+      religion: null,
+      religionOther: null,
+      community: null,
+    },
+    contact: { mobile: '9876610001', email: 'candidate@example.test' },
+    address: null,
+    education: [],
+    languages: [],
+  };
 }
 
 function viewOf(candidate: SeedCandidate): DraftView {
@@ -67,6 +92,7 @@ function viewOf(candidate: SeedCandidate): DraftView {
     birthDate: '1995-06-15',
     files: [],
     applicant: candidate.applicant,
+    draftProfile: draftProfileOf(candidate),
     submitted: { ...candidate.submitted, paymentState: 'not_required' },
     applicantName: candidate.applicant.name,
   });

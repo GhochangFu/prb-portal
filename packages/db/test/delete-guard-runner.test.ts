@@ -337,7 +337,8 @@ describe('R1-42 the migration runner', () => {
         '0017_summary_draft',
         '0019_candidate_link_reason',
         '0023_drive_config_withdraw',
-        '0024_summary_application_no_index',
+        '0024_profile_legacy_fields',
+        '0026_summary_application_no_index',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

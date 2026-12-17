@@ -1,5 +1,6 @@
 // The profile page p08 (ux §5.2): the summary, the list of the 5 sections with a tick for each
-// complete section, and the read view of each section. React writes each value as text.
+// complete section, the notices of the sections that miss a value of the final submit (R1-61 D5),
+// and the read view of each section. React writes each value as text.
 import type { AddressView, ProfileView, SectionName } from '@prb/profile';
 import {
   Button,
@@ -29,13 +30,18 @@ import { LanguagesForm } from './LanguagesForm';
 import {
   ABILITY_KEYS,
   CATEGORY_KEYS,
+  COMMUNITY_KEYS,
   GENDER_KEYS,
   LANGUAGE_KEYS,
   LEVEL_KEYS,
+  MARITAL_STATUS_KEYS,
+  RELIGION_KEYS,
   savedKey as savedKeyOf,
 } from './messages';
+import { PendingNotices } from './PendingNotices';
 import { PersonalForm } from './PersonalForm';
-import { ProfileSummary } from './ProfileSummary';
+import { religionRead } from './religionRead';
+import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
 import { SectionRead, type EditableSection } from './SectionRead';
 
 const SECTIONS: readonly SectionName[] = [
@@ -126,7 +132,9 @@ export function ProfileScreen({
   removeAadhaar = false,
   savedKey,
 }: ProfileScreenProps): ReactElement {
-  const complete = new Set(profile.completeSections);
+  // A pending section has no tick and does not count (R1-61 P19).
+  const pending = new Set<SectionName>(profile.pendingSections);
+  const complete = new Set(profile.completeSections.filter((section) => !pending.has(section)));
   const notGiven = t(lang, 'profile.notGiven');
   const text = (value: string | null): string => value ?? notGiven;
   const address = (value: AddressView | null): string =>
@@ -134,6 +142,39 @@ export function ProfileScreen({
   const digits = (value: number): string =>
     lang === 'bn' ? toBengaliDigits(String(value)) : String(value);
   const { personal, contact } = profile;
+  // The names of the religions and the communities are English on the Bengali page too (P17).
+  const english = (value: string): ReactNode =>
+    lang === 'bn' ? <span lang="en">{value}</span> : value;
+  const religion = (): ReactNode =>
+    personal.religion === null
+      ? notGiven
+      : religionRead(
+          lang,
+          personal.religion,
+          personal.religionOther,
+          choice(lang, RELIGION_KEYS, personal.religion),
+        );
+  // The rows of the legacy fields (R1-61). The husband's name shows only with the status married.
+  const legacyRows: { label: string; value: ReactNode }[] = [
+    {
+      label: t(lang, 'profile.field.maritalStatus'),
+      value:
+        personal.maritalStatus === null
+          ? notGiven
+          : choice(lang, MARITAL_STATUS_KEYS, personal.maritalStatus),
+    },
+    ...(personal.maritalStatus === 'married'
+      ? [{ label: t(lang, 'profile.field.husbandName'), value: text(personal.husbandName) }]
+      : []),
+    { label: t(lang, 'profile.field.religion'), value: religion() },
+    {
+      label: t(lang, 'profile.field.community'),
+      value:
+        personal.community === null
+          ? notGiven
+          : english(choice(lang, COMMUNITY_KEYS, personal.community)),
+    },
+  ];
 
   const aadhaarLabel = t(lang, 'profile.field.aadhaar');
   // The Aadhaar row: no number, the last 4 digits, or a stored number that does not decrypt
@@ -188,10 +229,22 @@ export function ProfileScreen({
             <>
               {item.board}, {digits(item.year)}
               {item.rollNumber === null ? null : (
-                <span className="rb-dd-sub">
-                  {t(lang, 'profile.field.rollNumber')} <Identifier>{item.rollNumber}</Identifier>
-                </span>
-              )}
+                <>
+                  {' '}
+                  <span className="rb-dd-sub">
+                    {t(lang, 'profile.field.rollNumber')} <Identifier>{item.rollNumber}</Identifier>
+                  </span>
+                </>
+              )}{' '}
+              <span className="rb-dd-sub">
+                {t(lang, 'profile.field.marks')}{' '}
+                {item.marks === null
+                  ? notGiven
+                  : t(lang, 'profile.read.marks', { marks: digits(item.marks) })}
+              </span>{' '}
+              <span className="rb-dd-sub">
+                {t(lang, 'profile.field.grade')} {item.grade ?? notGiven}
+              </span>
             </>
           ),
         }));
@@ -211,7 +264,8 @@ export function ProfileScreen({
         lang={lang}
         name={personal.name}
         registrationNumber={registrationNumber}
-        completeCount={profile.completeSections.length}
+        completeCount={complete.size}
+        canApply={profile.completeSections.length === SECTION_COUNT}
       />
       <div className="rb-app rb-app-2">
         <nav className="rb-secnav" aria-label={t(lang, 'profile.sectionsNav')}>
@@ -235,6 +289,7 @@ export function ProfileScreen({
               {t(lang, savedKey)}
             </Notice>
           )}
+          <PendingNotices lang={lang} pendingSections={profile.pendingSections} />
           {edit === 'personal' ? (
             <div id="personal">
               <PersonalForm lang={lang} version={profile.version} personal={personal} />
@@ -250,7 +305,15 @@ export function ProfileScreen({
               edit="personal"
               title={t(lang, SECTION_KEYS.personal)}
               rows={[
-                { label: t(lang, 'profile.field.name'), value: personal.name },
+                {
+                  label: t(lang, 'profile.field.name'),
+                  value: (
+                    <>
+                      {personal.name}{' '}
+                      <span className="rb-dd-sub">{t(lang, 'profile.hint.name')}</span>
+                    </>
+                  ),
+                },
                 {
                   label: t(lang, 'profile.field.dateOfBirth'),
                   value: formatDate(personal.dateOfBirth, lang),
@@ -271,6 +334,7 @@ export function ProfileScreen({
                       ? notGiven
                       : choice(lang, CATEGORY_KEYS, personal.category),
                 },
+                ...legacyRows,
                 { label: aadhaarLabel, value: aadhaar },
               ]}
             />
@@ -280,8 +344,24 @@ export function ProfileScreen({
             id="contact"
             title={t(lang, SECTION_KEYS.contact)}
             rows={[
-              { label: t(lang, 'profile.field.mobile'), value: formatMobile(contact.mobile) },
-              { label: t(lang, 'profile.field.email'), value: contact.email },
+              {
+                label: t(lang, 'profile.field.mobile'),
+                value: (
+                  <>
+                    {formatMobile(contact.mobile)}{' '}
+                    <span className="rb-dd-sub">{t(lang, 'profile.help.mobile')}</span>
+                  </>
+                ),
+              },
+              {
+                label: t(lang, 'profile.field.email'),
+                value: (
+                  <>
+                    {contact.email}{' '}
+                    <span className="rb-dd-sub">{t(lang, 'profile.help.email')}</span>
+                  </>
+                ),
+              },
             ]}
           />
           <p>

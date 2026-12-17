@@ -248,6 +248,12 @@ async function insertCandidate(
           motherName: mother as string,
           gender: 'female',
           category: 'UR',
+          // R1-61: the legacy fields are not part of the duplicate check.
+          maritalStatus: 'unmarried',
+          husbandName: null,
+          religion: null,
+          religionOther: null,
+          community: null,
         },
       });
       if (version !== 1) throw new Error('the profile of the candidate exists');

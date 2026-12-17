@@ -381,6 +381,11 @@ export async function changePersonal(
     motherName,
     gender: 'male',
     category: 'UR',
+    maritalStatus: 'unmarried',
+    husbandName: null,
+    religion: null,
+    religionOther: null,
+    community: null,
     ...values,
   });
   expect(res.status, res.text).toBe(200);

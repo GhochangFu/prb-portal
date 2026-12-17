@@ -115,6 +115,7 @@ test.describe('the Bengali profile', () => {
       await expect(page.locator('label', { hasText: removed })).toHaveCount(0);
       await expect(page.locator('option', { hasText: removed })).toHaveCount(0);
     }
-    await expect(page.locator('main select')).toHaveCount(3);
+    // The state, the state confirmation (R1-61), the district and the police station.
+    await expect(page.locator('main select')).toHaveCount(4);
   });
 });

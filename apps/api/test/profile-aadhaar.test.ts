@@ -54,7 +54,15 @@ interface Started {
 // The sections of FULL(A) before the Aadhaar, in this order (versions 1 to 4).
 const STEPS: [ProfileSection, Record<string, unknown>][] = [
   ['personal', { ...PERS1 }],
-  ['address', { permanent: ADDR1, communicationSameAsPermanent: true, communication: null }],
+  [
+    'address',
+    {
+      permanent: ADDR1,
+      confirmPermanentStateCode: ADDR1.stateCode,
+      communicationSameAsPermanent: true,
+      communication: null,
+    },
+  ],
   ['education', { items: EDU1 }],
   ['languages', { items: LANG1 }],
 ];
@@ -547,6 +555,7 @@ describe('the Aadhaar number of the profile', () => {
       education: EDU1,
       languages: LANG1,
       completeSections: ALL_SECTIONS,
+      pendingSections: [],
     });
     const headers = JSON.stringify(res.headers);
     const secrets = await secretTexts(w);

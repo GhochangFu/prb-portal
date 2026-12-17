@@ -1,8 +1,8 @@
 'use client';
-// The edit form of the address (p11): the permanent address, the question "the same address for
-// communication?", and the address for communication when the answer is No. The rules of
-// @prb/profile/rules check the values in the browser. The API checks them again, with the master
-// codes.
+// The edit form of the address (p11): the permanent address with the confirmation of its state,
+// the question "the same address for communication?", and the address for communication when the
+// answer is No. The rules of @prb/profile/rules check the values in the browser. The API checks
+// them again, with the master codes.
 import type { ProfileView } from '@prb/profile';
 import { checkAddress, WEST_BENGAL_STATE_CODE, type AddressInput } from '@prb/profile/rules';
 import { ChoiceGroup, t, type Lang } from '@prb/ui';
@@ -19,6 +19,9 @@ export interface AddressFormProps {
 }
 
 const SAME = 'communicationSame';
+// The select that confirms the state of the permanent address (R1-61 P6). It is checked and not
+// stored, so it opens empty.
+const CONFIRM = 'confirmPermanentStateCode';
 // The address of the fields. No state: the 4 values of the district and the police station are
 // null. West Bengal: the 2 codes ('' gives null) and no names. Another state: the 2 names and no
 // codes.
@@ -52,7 +55,13 @@ export function AddressForm({ lang, version, address }: AddressFormProps): React
       const permanent = addressOf(data, 'permanent');
       const sameAsPermanent = textOf(data, SAME) !== 'no';
       const communication = sameAsPermanent ? null : addressOf(data, 'communication');
-      const body = { permanent, communicationSameAsPermanent: sameAsPermanent, communication };
+      const confirm = textOf(data, CONFIRM);
+      const body = {
+        permanent,
+        confirmPermanentStateCode: confirm === '' ? null : confirm,
+        communicationSameAsPermanent: sameAsPermanent,
+        communication,
+      };
       const checked = checkAddress(body);
       if (checked.ok) return { ok: true, body: { version, ...body } };
       // No district: the police station select is disabled, so a link of the error summary to
@@ -76,6 +85,7 @@ export function AddressForm({ lang, version, address }: AddressFormProps): React
         legend={t(lang, 'profile.field.permanentAddress')}
         stored={address?.permanent ?? null}
         errorOf={save.errorOf}
+        confirmName={CONFIRM}
       />
       <div
         onChange={(event) => {

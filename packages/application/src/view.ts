@@ -10,7 +10,7 @@ import type { PaymentState } from './payment.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
 import { storedDeclarationsOf } from './declarations.js';
 import { documentRowsOf, uploadSlotsOf } from './uploads.js';
-import type { DraftFile, DraftRuleItem, DraftView } from './view-types.js';
+import type { DraftFile, DraftProfile, DraftRuleItem, DraftView } from './view-types.js';
 
 export type { DraftRuleItem, DraftView } from './view-types.js';
 
@@ -172,6 +172,8 @@ export function buildDraftView(input: {
   files: readonly CheckedFile[];
   /** The names of the profile for the preview. */
   applicant: { name: string; fatherName: string | null; motherName: string | null };
+  /** The profile snapshot without profileVersion (R1-61 P12): the same snapshot as `applicant`. */
+  draftProfile: DraftProfile;
   /** With it, the view has the state 'submitted'. */
   submitted?: {
     applicationNo: string;
@@ -221,10 +223,13 @@ export function buildDraftView(input: {
       fatherName: applicant.fatherName,
       motherName: applicant.motherName,
     },
+    // A copy: the view holds no object of the input.
+    profile: JSON.parse(JSON.stringify(input.draftProfile)) as DraftProfile,
     checklist: checklistOf({
       previewChecklist: facts.previewChecklist,
       rules,
       visibleFields: result.visibleFields,
+      community: input.draftProfile.personal.community,
     }),
     declaration: declarationOf(facts, rules),
     declarations: storedDeclarationsOf(draft.declarations),

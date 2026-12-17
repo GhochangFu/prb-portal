@@ -23,6 +23,7 @@ export function ProfileValue({
         lang={lang}
         label={field.label[lang]}
         value={displayValue(field, view.values[field.id], lang)}
+        hint={field.help?.[lang]}
       />
     </div>
   );
