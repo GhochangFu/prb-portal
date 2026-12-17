@@ -28,7 +28,8 @@ const portalHref = z.string().regex(/^\/(?!\/)/);
 
 const nextAction = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('continue'), href: portalHref }),
-  z.object({ kind: z.literal('download'), href: portalHref }),
+  // R1-22: the link "Edit the application" while the edit window is open.
+  z.object({ kind: z.literal('download'), href: portalHref, edit: portalHref.exactOptional() }),
   z.object({ kind: z.literal('pay'), inactive: z.literal(true) }),
   z.object({ kind: z.literal('none') }),
 ]);
