@@ -82,6 +82,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
   const [saving, setSaving] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [otpFocus, setOtpFocus] = useState(0);
+  const [clearCount, setClearCount] = useState(0);
   const [notice, setNotice] = useState<EditNotice | undefined>(undefined);
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
   // The token of the verified code: in memory only. It saves 1 edit.
@@ -95,6 +96,15 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
   useEffect(() => {
     if (sendId > 0 || otpFocus > 0) document.getElementById(EDIT_OTP_ID)?.focus();
   }, [sendId, otpFocus]);
+  // After a wrong code the 6 boxes are empty: a full box of 1 digit takes no new key, so the
+  // candidate could not type a new code (as the boxes of the account pages, useOtp).
+  useEffect(() => {
+    if (clearCount === 0) return;
+    for (const box of Array.from(document.getElementsByName(EDIT_OTP_NAME))) {
+      if (box instanceof HTMLInputElement) box.value = '';
+    }
+    document.getElementById(EDIT_OTP_ID)?.focus();
+  }, [clearCount]);
 
   const show = (key: MessageKey, tone: EditNotice['tone']): void => {
     noticeCount.current += 1;
@@ -113,6 +123,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     if (sent && code !== null && CODE_ERRORS.includes(code)) {
       setOtpError(t(lang, outcome.key));
       setOtpFocus((n) => n + 1);
+      if (code === 'otp_invalid') setClearCount((n) => n + 1);
       return;
     }
     if (code === 'draft_invalid') setErrors(shownErrorsOf(lang, edit.view.form, issues));

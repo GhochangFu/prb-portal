@@ -3,7 +3,8 @@
 // takes the focus at the load. The state text says if the window is open, when it closes or
 // closed, and the edits that are left. While the page can edit: each visible field of
 // `editWindow.fields` is an input (FieldControl), "Send OTP", then the OTP field and "Save
-// changes". Each other value shows as text (ReadOnlyAnswers). The form has the React key of the
+// changes". Each other value shows as text (ReadOnlyAnswers). The panel shows the application
+// number (TC-R1-22-81). The form has the React key of the
 // version: after a save or a change in another window the inputs get the latest values.
 import { effectiveValues, formRulesOf, type DraftView } from '@prb/application/form';
 import { EDIT_PROFILE_FIELDS } from '@prb/drives';
@@ -84,6 +85,14 @@ export function EditForm({ lang, edit }: { lang: Lang; edit: EditView }): ReactE
           </h2>
         </div>
         <div className="rb-panel-body">
+          <dl className="rb-kv">
+            <div>
+              <dt>{t(lang, 'submitted.number')}</dt>
+              <dd>
+                <span className="rb-id">{edit.applicationNo}</span>
+              </dd>
+            </div>
+          </dl>
           {state === null ? null : <p>{state}</p>}
           {notice === undefined ? null : (
             // The box takes the focus, and a screen reader reads it then (as the submit notice).
