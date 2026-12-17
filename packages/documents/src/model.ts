@@ -95,7 +95,7 @@ const SET_KEYS: Readonly<Record<string, Readonly<Record<string, MessageKey>>>> =
  * with a choiceField (R1-61 P13) has the text .yes for the answer true, .no for false and .none for
  * no answer.
  */
-function declarationText(
+export function declarationText(
   language: Lang,
   declaration: DeclarationView,
   item: DeclarationItemView,

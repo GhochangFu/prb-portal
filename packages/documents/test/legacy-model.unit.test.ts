@@ -23,7 +23,7 @@ import {
   type LegacyCandidate,
 } from '../src/test-support/legacy-seed.js';
 import { decodeCode39 } from './support/code39-decoder.js';
-import { expectLegacyError } from './support/legacy-error.js';
+import { expectLegacyError, thrownBy } from './support/legacy-error.js';
 
 /** The model of the view of the candidate on the test drive file, with the key K1. */
 function modelOf(
@@ -373,9 +373,9 @@ describe('legacyDocumentModelOf', () => {
 
   it('TC-R1-76-31 the form title of the model', () => {
     expect(modelOf(F1, FT1).form_title).toBe(FT1);
-    expect(modelOf(F1, undefined).form_title).toBe(
-      'APPLICATION FORM FOR THE POST OF WBP CONSTABLE / LADY CONSTABLE 2024',
-    );
+    expect(
+      legacyDocumentModelOf(legacyView(F1), { formTitle: undefined, checksumKey: K1 }).form_title,
+    ).toBe('APPLICATION FORM FOR THE POST OF WBP CONSTABLE / LADY CONSTABLE 2024');
   });
 
   it('TC-R1-76-27 the fee texts', () => {
@@ -479,13 +479,15 @@ describe('legacyDocumentModelOf', () => {
   it('TC-R1-76-36 a value with no legacy code is refused with the field name only', () => {
     const view = legacyView(F1);
     const options = { formTitle: FT1, checksumKey: K1 };
-    const absent = ['X', 'TV26', '98765'];
-    expectLegacyError(
-      () => legacyDocumentModelOf({ ...view, values: { ...view.values, gender: 'X' } }, options),
-      'legacy_code_missing',
-      'gender',
-      absent,
-    );
+    const absent = ['TV26', '98765'];
+    const unknownGender = () =>
+      legacyDocumentModelOf({ ...view, values: { ...view.values, gender: 'X' } }, options);
+    expectLegacyError(unknownGender, 'legacy_code_missing', 'gender', absent);
+    // The 1 letter X is in the file names of the stack of the test runner, so the check of X
+    // reads the message and the text of the error; the field gender is the only detail.
+    const error = thrownBy(unknownGender);
+    expect((error as Error).message).not.toContain('X');
+    expect(String(error)).not.toContain('X');
     expectLegacyError(
       () => legacyDocumentModelOf({ ...view, applicationNo: 'TV26_000001' }, options),
       'barcode_text_invalid',
