@@ -114,6 +114,25 @@ describe('proxy.ts: the session check', () => {
     expect(getMeMock).not.toHaveBeenCalled();
   });
 
+  it('TC-R1-45-60 (proxy) the 2 pages of the password reset need no cookie', async () => {
+    for (const path of ['/sign-in/forgot', '/sign-in/forgot/code']) {
+      const res = await proxy(request(path));
+      expect(isNext(res), path).toBe(true);
+      expect(res.headers.get('location'), path).toBeNull();
+      expect(res.headers.get('content-security-policy'), path).toContain("default-src 'self'");
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      // A session cookie or a pending cookie does not change the answer.
+      expect(isNext(await proxy(request(path, { cookies: session }))), path).toBe(true);
+      const pending = { '__Host-prb_staff_pending': PENDING };
+      expect(isNext(await proxy(request(path, { cookies: pending }))), path).toBe(true);
+    }
+    // Only these 2 paths: a path below them is a session page.
+    const below = await proxy(request('/sign-in/forgot/other'));
+    expect(below.status).toBe(303);
+    expect(location(below)).toBe('/sign-in?returnTo=%2Fsign-in%2Fforgot%2Fother');
+    expect(getMeMock).not.toHaveBeenCalled();
+  });
+
   it('TC-R1-24-24 (proxy) a session page with no cookie gives 303 with its returnTo', async () => {
     const cases: [string, string][] = [
       ['/dashboard?drive=kpsi26', '/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dkpsi26'],
