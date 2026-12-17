@@ -6,7 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { editedProfileValues, parseEditBody, planEdit } from '../src/edit.js';
 import * as mainEntry from '../src/index.js';
 import type { DraftValues, ProfileFormValues } from '../src/types.js';
-import { EDU_W, SVC_N, editDrive, profileOf, svcH } from './support/drives.js';
+import {
+  EDU_W,
+  SVC_N,
+  crossSectionEditDrive,
+  editDrive,
+  profileOf,
+  svcH,
+} from './support/drives.js';
 
 const DRIVE = editDrive();
 const WINDOW = DRIVE.facts.editWindow as EditWindowFacts;
@@ -126,6 +133,35 @@ describe('planEdit (R1-22 P9)', () => {
     expect(result.oldValues).toEqual({ category: 'O', class_x_year: 2011 });
     expect(result.newValues).toEqual({ category: 'G', class_x_year: 2012 });
     expect(result.effective.category).toBe('G');
+  });
+});
+
+describe('planEdit checks the full value set (R1-22 gate finding)', () => {
+  it('R1-22 P9 i a change that shows a required empty field of another section gives draft_invalid', () => {
+    const cross = crossSectionEditDrive();
+    const window = cross.facts.editWindow as EditWindowFacts;
+    const base = profileOf({});
+    const stored: DraftValues = {
+      ...base.values,
+      ...PERSONAL,
+      govt_employed: false,
+      ...svcH(3, 0, 0),
+      ...EDU_W,
+    };
+    delete stored.govt_organisation;
+    const profile = editedProfileValues(base, stored, window.fields);
+    const result = planEdit({
+      rules: cross.rules,
+      editWindow: window,
+      stored,
+      profile,
+      changes: { govt_employed: true },
+    });
+    expect(result).toMatchObject({ ok: false, code: 'draft_invalid' });
+    if (result.ok || result.code !== 'draft_invalid') throw new Error('not draft_invalid');
+    expect(result.issues).toEqual([
+      expect.objectContaining({ fieldId: 'govt_organisation', path: 'values.govt_organisation' }),
+    ]);
   });
 });
 

@@ -227,6 +227,28 @@ export function editDrive(): LoadedDrive {
   );
 }
 
+/**
+ * `t_edit_cross_2024` (R1-22 gate finding): as editDrive, but `govt_organisation` (required,
+ * showIf `govt_employed`) is in the section `service`, and `govt_employed` (section `personal`) is
+ * editable too. An edit of `govt_employed` makes a required field of another section visible.
+ */
+export function crossSectionEditDrive(): LoadedDrive {
+  return editedDrive(
+    'wbp_cons_2024',
+    (config) => {
+      renamed(config, 't_edit_cross_2024');
+      config.version = 1;
+      feeRowsOf(config).forEach(zeroFee);
+      const field = formOf(config).fields.find((entry) => entry.id === 'govt_organisation') as {
+        section: string;
+      };
+      field.section = 'service';
+      config.editWindow = { ...EDIT_WINDOW, fields: [...EDIT_WINDOW.fields, 'govt_employed'] };
+    },
+    2,
+  );
+}
+
 interface BandJson {
   id: string;
   when?: unknown;
