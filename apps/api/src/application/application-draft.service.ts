@@ -298,6 +298,23 @@ export function newDraftFactsOf(input: ProfileInput): ProfileFacts {
   return profileFactsOf(input);
 }
 
+// The profile values of the final submit (rule D5, R1-61 P9): the start rule of newDraftFactsOf,
+// and no pending section. 1 refusal 409 profile_incomplete names the missing and the pending
+// sections together (owner answer 2026-12-17), in the order of the profile sections, each 1 time.
+export function submitFactsOf(input: ProfileInput): ProfileFacts {
+  const pending = input.pendingSections;
+  if (pending.length === 0) return newDraftFactsOf(input);
+  const missing = missingSectionsOf(input.completeSections);
+  const startRefuses = REQUIRED_SECTIONS.some((section) => missing.includes(section));
+  // With the start rule met, only the pending sections. Else the missing sections of the start
+  // rule and the pending sections: a pending section counts as not complete, and
+  // missingSectionsOf gives the order.
+  const missingSections = startRefuses
+    ? missingSectionsOf(input.completeSections.filter((section) => !pending.includes(section)))
+    : [...pending];
+  throw new CodedHttpException(409, 'profile_incomplete', { missingSections });
+}
+
 // The body of a start: no body, null or an object with no own key.
 function isEmptyBody(body: unknown): boolean {
   if (body === undefined || body === null) return true;

@@ -69,7 +69,7 @@ import { educationLevelOf, profileOf } from '../drives/profile-input.js';
 import {
   ApplicationDraftService,
   draftProfileOf,
-  newDraftFactsOf,
+  submitFactsOf,
   type Drive,
 } from './application-draft.service.js';
 import {
@@ -202,14 +202,9 @@ export class ApplicationSubmitService {
       throw new CodedHttpException(409, 'drive_not_open');
     }
     if (parsed.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
-    const facts = newDraftFactsOf(profile.input);
     // Rule D5 (R1-61 P9): a profile section that the final submit needs (the marital status,
-    // marks or a grade) gives the same refusal as an incomplete profile.
-    if (profile.input.pendingSections.length > 0) {
-      throw new CodedHttpException(409, 'profile_incomplete', {
-        missingSections: [...profile.input.pendingSections],
-      });
-    }
+    // marks or a grade) gives the same refusal as an incomplete profile, in 1 answer.
+    const facts = submitFactsOf(profile.input);
     const { rules } = drive;
     const formProfile = profileFormValues(facts, rules);
     const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
