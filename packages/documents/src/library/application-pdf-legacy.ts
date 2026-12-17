@@ -157,6 +157,12 @@ const HTML = `<section class="page p1 {{fit_page_1}}">
 `;
 
 // 1 rule on each line. The tests read the rules of the page size, the watermark and the bars.
+// The bars (planner decision P5): Chromium puts the edges of a box on whole CSS pixels, so a bar
+// of 0.19 mm (0.72 px) became 0 px or 1 px wide and 2 bars could touch (R1-76, Task 10). Thus
+// each element has a width of whole pixels (narrow 3 px, wide 8 px, ratio 2.67; quiet zone
+// 30 px = 10 narrow elements), and the box is scaled to 0.2375 in x: narrow 0.19 mm, wide
+// 0.50 mm, quiet zone 1.88 mm, 80 mm for a text of 25 characters. The education table: each
+// head and each row of a candidate with short values stays on 1 line at 9.5 pt.
 function cssOf(fontStack: string): string {
   return `@page { size: A4; margin: 0; }
 html, body { margin: 0; padding: 0; }
@@ -175,12 +181,12 @@ h1 { font-size: 15pt; margin: 0; }
 .title { font-size: 10.5pt; font-weight: 700; margin-top: 1mm; }
 .marks { width: 82mm; margin: 1.5mm 0 0 auto; text-align: right; }
 .sum { font-size: 6pt; white-space: nowrap; }
-.bc { display: flex; justify-content: flex-end; height: 9mm; margin: 1mm 0; }
+.bc { display: flex; justify-content: flex-end; width: 82mm; height: 9mm; margin: 1mm 0; transform: scaleX(0.2375); transform-origin: right center; }
 .bc i { display: block; flex: none; height: 100%; }
 .bc .b { background: #000; }
-.bc .n { width: 0.19mm; }
-.bc .w { width: 0.5mm; }
-.bc .q { width: 1.9mm; }
+.bc .n { width: 3px; }
+.bc .w { width: 8px; }
+.bc .q { width: 30px; }
 .letter { display: flex; justify-content: space-between; gap: 6mm; margin: 1mm 0 2mm; }
 .to { flex: 1; }
 .sir { margin-top: 2mm; }
@@ -200,9 +206,9 @@ h1 { font-size: 15pt; margin: 0; }
 .head2 .bc, .head2 .sum { justify-self: end; }
 .edu { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0.3em 0 0.6em; }
 .edu th, .edu td, .svc th, .svc td { border: 0.2mm solid #000; padding: 0.5mm 1mm; text-align: left; font-weight: 400; }
-.edu th:nth-child(1) { width: 20%; }
-.edu th:nth-child(2) { width: 13%; }
-.edu th:nth-child(3) { width: 45%; }
+.edu th:nth-child(1) { width: 22.5%; }
+.edu th:nth-child(2) { width: 21%; }
+.edu th:nth-child(3) { width: 36%; }
 .dh { font-weight: 700; margin-top: 0.6em; }
 .decl { margin: 0.3em 0; text-align: justify; }
 .struck { text-decoration: line-through; }

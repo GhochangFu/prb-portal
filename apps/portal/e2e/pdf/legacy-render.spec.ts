@@ -710,11 +710,13 @@ test('TC-R1-76-48 the longest values keep 2 pages and cut no text', async () => 
     const photo = one.images[0];
     if (photo === undefined) throw new Error('1 photo');
     expect(overlaps(code, photo)).toBe(false);
-    const checksumLines = one.lines.filter((line) => /^[0-9A-F]{64}$/.test(line.text));
-    expect(checksumLines).toHaveLength(2);
-    for (const line of checksumLines) {
-      const box = lineBox(line);
-      const rect = { x: box.x0, y: box.y, width: box.x1 - box.x0, height: box.size };
+    // The checksum: the line of 64 hex digits at the top, and the same text in the footer.
+    const checksum = one.lines.find((line) => /^[0-9A-F]{64}$/.test(line.text))?.text ?? '';
+    const sums = findAll(one, checksum);
+    expect(checksum).not.toBe('');
+    expect(sums).toHaveLength(2);
+    for (const sum of sums) {
+      const rect = { x: sum.x, y: sum.y, width: sum.end - sum.x, height: sum.size };
       expect(overlaps(code, rect)).toBe(false);
     }
   }

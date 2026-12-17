@@ -310,18 +310,29 @@ describe('the template application_pdf_legacy', () => {
       '*TV26000001FC990731B*',
     ]);
 
+    // The elements have whole CSS pixels, and the box is scaled in x (Chromium puts the edges of
+    // a box on whole pixels: R1-76, Task 10). The drawn sizes are the sizes of P5.
     const css = LEGACY_APPLICATION_PDF.texts.en.css;
-    expect(css).toContain('.bc .n { width: 0.19mm; }');
-    expect(css).toContain('.bc .w { width: 0.5mm; }');
-    expect(css).toContain('.bc .q { width: 1.9mm; }');
+    expect(css).toContain('.bc .n { width: 3px; }');
+    expect(css).toContain('.bc .w { width: 8px; }');
+    expect(css).toContain('.bc .q { width: 30px; }');
+    expect(css).toContain('transform: scaleX(0.2375); transform-origin: right center;');
+    const scale = Number(/transform: scaleX\(([0-9.]+)\)/.exec(css)?.[1]);
     const width = (cls: string): number =>
-      Number(new RegExp(`\\.bc \\.${cls} \\{ width: ([0-9.]+)mm; \\}`).exec(css)?.[1]);
+      Number(new RegExp(`\\.bc \\.${cls} \\{ width: ([0-9]+)px; \\}`).exec(css)?.[1]);
+    // The drawn width in mm: 1 CSS px is 25.4 / 96 mm.
+    const drawn = (cls: string): number => (width(cls) * scale * 25.4) / 96;
+    expect(drawn('n')).toBeCloseTo(0.19, 2);
+    expect(drawn('w')).toBeCloseTo(0.5, 2);
     const ratio = width('w') / width('n');
     expect(ratio).toBeGreaterThanOrEqual(2.5);
     expect(ratio).toBeLessThanOrEqual(3);
-    expect(ratio.toFixed(2)).toBe('2.63');
+    expect(ratio.toFixed(2)).toBe('2.67');
     // The quiet zone is 10 narrow elements.
     expect(width('q') / width('n')).toBeCloseTo(10, 6);
+    // A text of 25 characters (27 with the start and the stop character) is 80 mm or less.
+    const bars = 27 * (6 * width('n') + 3 * width('w')) + 26 * width('n') + 2 * width('q');
+    expect((bars * scale * 25.4) / 96).toBeLessThanOrEqual(80.5);
   });
 
   it('TC-R1-76-32 the legacy HTML has no key and the 2 images as data URLs', () => {
