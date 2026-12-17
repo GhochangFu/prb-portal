@@ -90,36 +90,36 @@ inside the window: TC-R1-43-15 (b) shows it for the start row.
 
 ## Decisions of this plan
 
-| ID  | Decision | Reason |
-| --- | -------- | ------ |
-| D1  | **Run table columns** as L1: `id`, `run_id` (uuid), `run_at`, `database_name`, `table_name`, `status`, `last_seq`, `error_code`, `recorded_at`. Statuses: `anchored`, `skipped`, `unavailable`, `failed`, `not_put`, `run_failed`. Check constraints fix the status list, the code list, and which columns can be null (see Task 1). Unique: (`run_id`, `database_name`, `table_name`). | The owner asked for database, table, time, last sequence number and result. The constraints make a row that does not agree with itself not possible (for example `anchored` without a database). |
-| D2  | **6 error codes**, not 5: `lock_timeout`, `table_failed`, `bucket_not_write_once`, `storage_error`, `central_failed`, and the new `anchor_invalid`. `failed` uses `lock_timeout` or `table_failed`. `not_put` uses `storage_error` or `anchor_invalid`. `run_failed` uses `bucket_not_write_once`, `storage_error` or `central_failed`. | `anchorBytes` can refuse the body before the put (`anchor_too_large`, `anchor_database_invalid`). That is not a storage error. With `storage_error`, an operator would look at the store. |
-| D3  | **Failed runs are recorded.** Store check fails or the central read fails: 1 row `run_failed` with no database and no table. Put fails: each table that was read gets `not_put` with `last_seq` null; each table that was not read keeps its own status (`skipped`, `unavailable`, `failed`). The first error is thrown as before. An invalid `emptyReadLockTimeoutMs` writes no row (the run did not start). | Brief: "a failed run records the failure". `last_seq` null for `not_put`: no object holds that seq, so the page must not show it. |
-| D4  | **`last_seq` comes from the bigint of the anchor** (`AuditAnchor.seq`), as decimal text with a `::bigint` cast. Never from `AuditAnchorEntry.seq`. | The entry seq is a JavaScript number: a seq above 2^53 loses digits (TC-R1-65-05). |
-| D5  | **1 `withAudit` transaction for each run**, on a new central pool, after the put: actor `audit-anchor`, role `system`, action `audit.anchor_run`. An error of this write gives 1 error line `audit_anchor_run_record_failed` with `errorFields(error)` (`errorName`, `errorCode`) and nothing more. After a good put the run still returns. | A retry after a good put would put a second anchor object. The fields are those of `errorFields` of `jobs/failures.ts`: 1 convention for all audit jobs. |
-| D6  | **Who reads: `audit.read`** (`super_admin`, `prb_admin`), only through `GET /admin/v1/audit/chains`. `prb_app` has SELECT and INSERT. `prb_read` has no right. No new permission. | The page that shows the value has `audit.read` now. Open question Q4. |
-| D7  | **Status answer.** `anchorSource` is `'run_table'`. Each chain has `lastAnchorAt` (`run_at` of its newest `anchored` row, or null), `anchorState` (`not_recorded`, `recent`, `stale`), `lastRunStatus` (status of its newest row, or null). The field `anchorTime` goes away. `stale` is: read time minus `lastAnchorAt` is more than `ANCHOR_STALE_MS` = 7 200 000 (a constant, not a setting). The read time is the clock of the admin group (`runtime.now()`). The page does not show `lastRunStatus` in this item. | L4. A constant until the owner answers Q2: the warning text has the words "2 hours". A `run_failed` row has no chain: the stale state shows that problem after 2 hours. |
-| D8  | **The read is 1 statement with 2 lateral reads for each chain**, on 2 indexes of `audit_anchor_run`. Run rows add no chain to the answer. | The read time then does not grow with the number of run rows (TC-R1-65-23). 1 statement is 1 snapshot (TC-R1-65-22). |
-| D9  | **Window rule: IST days.** `anchorWindow(readAt, W)`: the anchor days are `istDay(readAt) − W` to `istDay(readAt)` (`W + 1` prefixes `audit-anchor/YYYY/MM/DD/`). The start day is `istDay(readAt) − W − 1`. `W` is `AUDIT_CHECK_WINDOW_DAYS`, a whole number 1 to 366, default 7. | L6. Day prefixes are the layout of the keys, so a listing reads only its day. A window of "the last N anchors" needs a listing of all keys to find them. |
-| D10 | **Daily summary** `audit-anchor-day/YYYY/MM/DD/<32 hex>.json`: canonical JSON `{ anchors, day, objectCount }`; for each database and table the point anchor with the highest seq of that day; anchors in byte order of `database`, then `table`. Object Lock `COMPLIANCE`, retain-until `anchorRetainUntil(<run time>, retentionDays)`. No signature. The job writes the summary of day D only in a run at or after 01:00 IST of day D + 1, only when D has 1 or more anchor objects and the summary prefix of D has no key. Only the day before the run is looked at. A storage error of this step gives 1 error line `audit_anchor_day_failed` and the run returns. | L7 and lead answer 3: at 01:00 the 23:05 run of day D has finished its put, so `objectCount` is complete. A missed summary is not written later: the check then uses rule (b) of D11. Open question Q5 for a signature. |
-| D11 | **Start of a windowed walk** for each table, in this order: (a) the point of the table in the summaries of the start day; (b) else the point anchor with the lowest seq in the window; (c) else a full walk from seq 1. The walk reads from row `s`: no row `s` is `missing_row` at `s`; then `hash_mismatch` at `s` when the stored hash is not the computed hash; then `anchor_mismatch` at `s` when the hash is not the 1 hash of the start point. On a problem of row `s`: `checkedRows` 0, `lastSeq` null. `prev_hash` of row `s` is not compared (for `s` = 1 it must be 64 zeros, as now). Rows below `s` are not read. | L8. The summary is write-once, so the hash of row `s` is fixed outside the database. Row `s` links each later row to it by `prev_hash`. |
-| D12 | **Summaries of the start day.** Each key under the prefix is read in its oldest version. A summary that cannot be read (P-e) gives each table 1 `anchor_mismatch` without a seq. A summary whose `LastModified` is before the end of its IST day (or has no `LastModified`) is not a start point: each of its points gives its table 1 `anchor_mismatch` at the seq of the point. 2 points of 1 table that differ (seq or hash) give `anchor_mismatch` at the lower seq, and the walk starts at the lower seq. | L7, L8. An object that was put before its day ended cannot hold the last anchor of that day. |
-| D13 | **Result field `firstCheckedSeq`** is in the result only in a windowed check: `s`, or 1 for a full walk (rule c) of a table with a linked row, or null for a table with no linked row. A check without `windowDays` has no such field, and the job then writes `first_checked_seq` null. | Hard rule: without the option, the R1-41 result object and the R1-41 tests do not change. The test helpers of R1-41 and R1-03 compare the full result object with `toEqual`. Null and 1 both show no "not checked" text on the page. |
-| D14 | **Copies in a windowed check** (lead answer 1 and 2). The manifests are listed for each copy day: the start day and the window days (`W + 2` prefixes `audit/<database>/<table>/YYYY/MM/DD.`). Each manifest with rows is compared with the rows as now. Coverage rule: a linked row with `linked_at` at or after 00:00 IST of the start day and before 00:00 IST of the day before the check day, and a seq above the higher of (the highest `lastSeq` of these manifests, the start seq `s`; 0 when there is none), is `copy_mismatch` at the lowest such seq. | A row that was linked before the copy days is outside the window: an older copy holds it, and the check does not read that copy. So a table with no row in the window gets no false `copy_mismatch` (TC-R1-43-10). The bound by seq keeps the query on the index of `seq`. Only 1 day before the window is read, not 2: with the bound by `linked_at`, the second day is not necessary, and TC-R1-43-20 permits no call for a day before the start day. |
-| D15 | **Other anchor rules in a window** (L9, lead answer 4): the compare of anchors, the 2-hour rule, the empty-anchor rule and the orphan rule use only the anchors of the window days. The empty-anchor rule still reports at the seq of the first linked row of the table (R1-41). A point of a summary is not an anchor for these rules. | TC-R1-43-21, 22. |
-| D16 | **A full check for an operator:** an `audit-chain-check` job with the data `{ "full": true }` runs without the window. Each other data value runs with the window. | L10 ("a full check stays possible"). The worker always has the setting, so the option must come with the job. |
-| D17 | **Retention: nothing is deleted, and no setting deletes.** The rule for a later item is in "Retention rule for a later item". | L5, L12. The value is an owner decision. |
-| D18 | **New texts** are keys of `packages/ui/i18n/en.json` and `bn.json`: `console.audit.anchorLate` and `console.audit.rowsNotChecked`. The console shows the English text with `t('en', …)`. | The console is English only (TC-R1-28-86). The brief asks for English and Bengali keys. `t` of `@prb/ui` is in use in the console now. |
+| ID  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **Run table columns** as L1: `id`, `run_id` (uuid), `run_at`, `database_name`, `table_name`, `status`, `last_seq`, `error_code`, `recorded_at`. Statuses: `anchored`, `skipped`, `unavailable`, `failed`, `not_put`, `run_failed`. Check constraints fix the status list, the code list, and which columns can be null (see Task 1). Unique: (`run_id`, `database_name`, `table_name`).                                                                                                                                                                                                                                                                               | The owner asked for database, table, time, last sequence number and result. The constraints make a row that does not agree with itself not possible (for example `anchored` without a database).                                                                                                                                                                                                                                                        |
+| D2  | **6 error codes**, not 5: `lock_timeout`, `table_failed`, `bucket_not_write_once`, `storage_error`, `central_failed`, and the new `anchor_invalid`. `failed` uses `lock_timeout` or `table_failed`. `not_put` uses `storage_error` or `anchor_invalid`. `run_failed` uses `bucket_not_write_once`, `storage_error` or `central_failed`.                                                                                                                                                                                                                                                                                                                               | `anchorBytes` can refuse the body before the put (`anchor_too_large`, `anchor_database_invalid`). That is not a storage error. With `storage_error`, an operator would look at the store.                                                                                                                                                                                                                                                               |
+| D3  | **Failed runs are recorded.** Store check fails or the central read fails: 1 row `run_failed` with no database and no table. Put fails: each table that was read gets `not_put` with `last_seq` null; each table that was not read keeps its own status (`skipped`, `unavailable`, `failed`). The first error is thrown as before. An invalid `emptyReadLockTimeoutMs` writes no row (the run did not start).                                                                                                                                                                                                                                                         | Brief: "a failed run records the failure". `last_seq` null for `not_put`: no object holds that seq, so the page must not show it.                                                                                                                                                                                                                                                                                                                       |
+| D4  | **`last_seq` comes from the bigint of the anchor** (`AuditAnchor.seq`), as decimal text with a `::bigint` cast. Never from `AuditAnchorEntry.seq`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The entry seq is a JavaScript number: a seq above 2^53 loses digits (TC-R1-65-05).                                                                                                                                                                                                                                                                                                                                                                      |
+| D5  | **1 `withAudit` transaction for each run**, on a new central pool, after the put: actor `audit-anchor`, role `system`, action `audit.anchor_run`. An error of this write gives 1 error line `audit_anchor_run_record_failed` with `errorFields(error)` (`errorName`, `errorCode`) and nothing more. After a good put the run still returns.                                                                                                                                                                                                                                                                                                                           | A retry after a good put would put a second anchor object. The fields are those of `errorFields` of `jobs/failures.ts`: 1 convention for all audit jobs.                                                                                                                                                                                                                                                                                                |
+| D6  | **Who reads: `audit.read`** (`super_admin`, `prb_admin`), only through `GET /admin/v1/audit/chains`. `prb_app` has SELECT and INSERT. `prb_read` has no right. No new permission.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | The page that shows the value has `audit.read` now. Open question Q4.                                                                                                                                                                                                                                                                                                                                                                                   |
+| D7  | **Status answer.** `anchorSource` is `'run_table'`. Each chain has `lastAnchorAt` (`run_at` of its newest `anchored` row, or null), `anchorState` (`not_recorded`, `recent`, `stale`), `lastRunStatus` (status of its newest row, or null). The field `anchorTime` goes away. `stale` is: read time minus `lastAnchorAt` is more than `ANCHOR_STALE_MS` = 7 200 000 (a constant, not a setting). The read time is the clock of the admin group (`runtime.now()`). The page does not show `lastRunStatus` in this item.                                                                                                                                                | L4. A constant until the owner answers Q2: the warning text has the words "2 hours". A `run_failed` row has no chain: the stale state shows that problem after 2 hours.                                                                                                                                                                                                                                                                                 |
+| D8  | **The read is 1 statement with 2 lateral reads for each chain**, on 2 indexes of `audit_anchor_run`. Run rows add no chain to the answer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | The read time then does not grow with the number of run rows (TC-R1-65-23). 1 statement is 1 snapshot (TC-R1-65-22).                                                                                                                                                                                                                                                                                                                                    |
+| D9  | **Window rule: IST days.** `anchorWindow(readAt, W)`: the anchor days are `istDay(readAt) − W` to `istDay(readAt)` (`W + 1` prefixes `audit-anchor/YYYY/MM/DD/`). The start day is `istDay(readAt) − W − 1`. `W` is `AUDIT_CHECK_WINDOW_DAYS`, a whole number 1 to 366, default 7.                                                                                                                                                                                                                                                                                                                                                                                    | L6. Day prefixes are the layout of the keys, so a listing reads only its day. A window of "the last N anchors" needs a listing of all keys to find them.                                                                                                                                                                                                                                                                                                |
+| D10 | **Daily summary** `audit-anchor-day/YYYY/MM/DD/<32 hex>.json`: canonical JSON `{ anchors, day, objectCount }`; for each database and table the point anchor with the highest seq of that day; anchors in byte order of `database`, then `table`. Object Lock `COMPLIANCE`, retain-until `anchorRetainUntil(<run time>, retentionDays)`. No signature. The job writes the summary of day D only in a run at or after 01:00 IST of day D + 1, only when D has 1 or more anchor objects and the summary prefix of D has no key. Only the day before the run is looked at. A storage error of this step gives 1 error line `audit_anchor_day_failed` and the run returns. | L7 and lead answer 3: at 01:00 the 23:05 run of day D has finished its put, so `objectCount` is complete. A missed summary is not written later: the check then uses rule (b) of D11. Open question Q5 for a signature.                                                                                                                                                                                                                                 |
+| D11 | **Start of a windowed walk** for each table, in this order: (a) the point of the table in the summaries of the start day; (b) else the point anchor with the lowest seq in the window; (c) else a full walk from seq 1. The walk reads from row `s`: no row `s` is `missing_row` at `s`; then `hash_mismatch` at `s` when the stored hash is not the computed hash; then `anchor_mismatch` at `s` when the hash is not the 1 hash of the start point. On a problem of row `s`: `checkedRows` 0, `lastSeq` null. `prev_hash` of row `s` is not compared (for `s` = 1 it must be 64 zeros, as now). Rows below `s` are not read.                                        | L8. The summary is write-once, so the hash of row `s` is fixed outside the database. Row `s` links each later row to it by `prev_hash`.                                                                                                                                                                                                                                                                                                                 |
+| D12 | **Summaries of the start day.** Each key under the prefix is read in its oldest version. A summary that cannot be read (P-e) gives each table 1 `anchor_mismatch` without a seq. A summary whose `LastModified` is before the end of its IST day (or has no `LastModified`) is not a start point: each of its points gives its table 1 `anchor_mismatch` at the seq of the point. 2 points of 1 table that differ (seq or hash) give `anchor_mismatch` at the lower seq, and the walk starts at the lower seq.                                                                                                                                                        | L7, L8. An object that was put before its day ended cannot hold the last anchor of that day.                                                                                                                                                                                                                                                                                                                                                            |
+| D13 | **Result field `firstCheckedSeq`** is in the result only in a windowed check: `s`, or 1 for a full walk (rule c) of a table with a linked row, or null for a table with no linked row. A check without `windowDays` has no such field, and the job then writes `first_checked_seq` null.                                                                                                                                                                                                                                                                                                                                                                              | Hard rule: without the option, the R1-41 result object and the R1-41 tests do not change. The test helpers of R1-41 and R1-03 compare the full result object with `toEqual`. Null and 1 both show no "not checked" text on the page.                                                                                                                                                                                                                    |
+| D14 | **Copies in a windowed check** (lead answer 1 and 2). The manifests are listed for each copy day: the start day and the window days (`W + 2` prefixes `audit/<database>/<table>/YYYY/MM/DD.`). Each manifest with rows is compared with the rows as now. Coverage rule: a linked row with `linked_at` at or after 00:00 IST of the start day and before 00:00 IST of the day before the check day, and a seq above the higher of (the highest `lastSeq` of these manifests, the start seq `s`; 0 when there is none), is `copy_mismatch` at the lowest such seq.                                                                                                      | A row that was linked before the copy days is outside the window: an older copy holds it, and the check does not read that copy. So a table with no row in the window gets no false `copy_mismatch` (TC-R1-43-10). The bound by seq keeps the query on the index of `seq`. Only 1 day before the window is read, not 2: with the bound by `linked_at`, the second day is not necessary, and TC-R1-43-20 permits no call for a day before the start day. |
+| D15 | **Other anchor rules in a window** (L9, lead answer 4): the compare of anchors, the 2-hour rule, the empty-anchor rule and the orphan rule use only the anchors of the window days. The empty-anchor rule still reports at the seq of the first linked row of the table (R1-41). A point of a summary is not an anchor for these rules.                                                                                                                                                                                                                                                                                                                               | TC-R1-43-21, 22.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| D16 | **A full check for an operator:** an `audit-chain-check` job with the data `{ "full": true }` runs without the window. Each other data value runs with the window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | L10 ("a full check stays possible"). The worker always has the setting, so the option must come with the job.                                                                                                                                                                                                                                                                                                                                           |
+| D17 | **Retention: nothing is deleted, and no setting deletes.** The rule for a later item is in "Retention rule for a later item".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | L5, L12. The value is an owner decision.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| D18 | **New texts** are keys of `packages/ui/i18n/en.json` and `bn.json`: `console.audit.anchorLate` and `console.audit.rowsNotChecked`. The console shows the English text with `t('en', …)`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | The console is English only (TC-R1-28-86). The brief asks for English and Bengali keys. `t` of `@prb/ui` is in use in the console now.                                                                                                                                                                                                                                                                                                                  |
 
 ## Open questions for the owner (PR body; not decided here)
 
-| Question | Default of the build | Options | Recommendation |
-| -------- | -------------------- | ------- | -------------- |
-| Q1. Window size and summary period. | `AUDIT_CHECK_WINDOW_DAYS` 7; 1 summary for each IST day. | 7 days; 31 days; 1 day. | 7 days: the daily check then reads about 200 anchor objects. |
-| Q2. Stale-anchor alert time. | 2 hours (`ANCHOR_STALE_MS`, the value of `ANCHOR_MAX_AGE_MS`). | 2 hours; 3 hours; a setting. | 2 hours, the same as the `anchor_missing` rule. |
-| Q3. How long to keep run rows. | No deletion. | Keep for ever; the audit retention value; 1 year. | The audit retention value, in the later retention item. |
-| Q4. Who reads the run table. | `audit.read`. | `audit.read`; a new permission `audit.anchor_read`. | `audit.read`: the value is on a page that needs it now. |
-| Q5. Sign the daily summary. | Object Lock, oldest version, random key and the `LastModified` rule; no HMAC. | No signature; HMAC with a key of the secret manager. | No signature in release 1: a person with the store keys cannot change a locked object, and a key adds a secret to the worker. |
+| Question                            | Default of the build                                                          | Options                                              | Recommendation                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Q1. Window size and summary period. | `AUDIT_CHECK_WINDOW_DAYS` 7; 1 summary for each IST day.                      | 7 days; 31 days; 1 day.                              | 7 days: the daily check then reads about 200 anchor objects.                                                                  |
+| Q2. Stale-anchor alert time.        | 2 hours (`ANCHOR_STALE_MS`, the value of `ANCHOR_MAX_AGE_MS`).                | 2 hours; 3 hours; a setting.                         | 2 hours, the same as the `anchor_missing` rule.                                                                               |
+| Q3. How long to keep run rows.      | No deletion.                                                                  | Keep for ever; the audit retention value; 1 year.    | The audit retention value, in the later retention item.                                                                       |
+| Q4. Who reads the run table.        | `audit.read`.                                                                 | `audit.read`; a new permission `audit.anchor_read`.  | `audit.read`: the value is on a page that needs it now.                                                                       |
+| Q5. Sign the daily summary.         | Object Lock, oldest version, random key and the `LastModified` rule; no HMAC. | No signature; HMAC with a key of the secret manager. | No signature in release 1: a person with the store keys cannot change a locked object, and a key adds a secret to the worker. |
 
 ## Retention rule for a later item (not built here)
 
@@ -145,43 +145,43 @@ retention item must keep these rules:
 
 The lead agent updates the 2 test-case files. The build uses the text below. Nothing else changes.
 
-| Test case | Old | New | Reason |
-| --------- | --- | --- | ------ |
-| TC-R1-65-01 to 16 | World `W` with `kpsi26`, `wbpc26`, `kpc26`, `wbn26`, `wbps26`, `wbx26`. | The audit world of `packages/audit/test`: `drive_a` for `kpsi26`, `drive_b` for `wbpc26`, `drive_c` on a stopped second server for `kpc26`, `drive_n` for `wbn26`, and 2 `drive_database` rows with state `creating` and `failed`. `L0` has the same counts. | The job tests are in `packages/audit`, with its test world (as R1-41). |
-| TC-R1-65-03, L1 | "the 5 codes of L1". | The 6 codes of D2. | D2. |
-| TC-R1-65-08 | 2 runs. | New part `(invalid)`: a seam test where `anchorBytes` throws `AuditJobError('anchor_too_large')`: the tables that were read get `not_put` with `anchor_invalid`, and the run throws that error. | D2. |
-| TC-R1-65-09, 10, 13 | Log fields `event`, `name`, `code`. | `event`, `errorName`, `errorCode` (for example `errorCode: '42501'`). | D5. |
-| TC-R1-65-17, 18 | Level unit; `buildChainStatus` gets run rows. | 2 tests each: unit (`buildChainStatus` gets the newest values of each chain) and integration `(read)` (`readLastAnchorRuns` from seeded rows). Part (e) of TC-R1-65-18 is in the `(read)` test. | D8: SQL finds the newest rows. |
-| TC-R1-65-22 | The anchor job writes the rows of `R2` during the 50 requests. | The test holds 1 open transaction with the 6 rows of `R2`, sends 25 requests, commits, and sends 25 requests. | A fixed order. TC-R1-65-11 (b) shows that the job uses 1 transaction. |
-| TC-R1-65-23 | `seedRun` with triggers. | 1 `insert … select` statement with the audit triggers off for that session, then `analyze audit_anchor_run`. | 100,000 audit rows are not the subject of the test. |
-| TC-R1-65-24 | "each new key". | The 2 keys of D18. English: "Late: no anchor for more than 2 hours" and "Rows before seq {seq} were not checked". | Names fixed. |
-| TC-R1-65-26 | The anchor job ran at `R1` with `S3`. | The e2e test adds the 6 run rows with `seedRuns`. | The e2e stack has no write-once store. TC-R1-65-01 shows the job. |
-| TC-R1-43-04, 07, 08, 09, 29 | The anchor job runs at `2026-12-08T00:05:00+05:30` and puts the summary. | It runs at `2026-12-08T01:05:00+05:30`; its own anchor is under `audit-anchor/2026/12/08/01/`. The second run of TC-R1-43-08 is at `02:05`. TC-R1-43-09: only the first run moves; the run of `2026-12-09T00:05` stays. New part TC-R1-43-04 `(early)`: a run at `00:05` puts no summary and lists no summary prefix. | D10, lead answer 3. |
-| TC-R1-43-04 | "No row of any table changes". | No row of a drive database changes. `prb_central` gets only the run rows of R1-65: 6 `audit_anchor_run` rows, 1 `audit_event` row, 6 `audit_change` rows. | R1-65 is in the same branch. |
-| TC-R1-43-05 | (a) retry `00:05`; (b) `01:05`; (c) `2026-12-09T00:05`. | (a) retry `01:05`; (b) `02:05`; (c) `2026-12-09T01:05`. `objectCount` of `2026-12-08` stays `3`. | D10. |
-| TC-R1-43-11 (b) | `anchor_mismatch`, `firstBrokenSeq: 130`. | `copy_mismatch`, `firstBrokenSeq: 125`, `checkedRows: 81`. | State `W` has the copy of `2026-12-13`, which holds the first hash of row 125. The lowest seq is the result (rule of R1-41). Part (d) shows the anchor path. |
-| TC-R1-43-12, 24 | Full check: `firstCheckedSeq: 1`. | Full check: the result has no field `firstCheckedSeq`, and `first_checked_seq` is null. | D13. |
-| TC-R1-43-19 (a) | "no `getVersion` of a key of a day before `2026-12-10`". | "no `getVersion` of a key under `audit-anchor/` of a day before `2026-12-10`". | The summary and the manifest of the start day `2026-12-09` are read (D11, D14). |
-| TC-R1-43-24 | The 4 R1-41 test files pass without a change. | `anchor-check.test.ts`, `anchor-job.seam.test.ts` and `anchor.unit.test.ts` pass without a change. `anchor-job.test.ts` has only the R1-65 changes of "Changed existing tests". | R1-65. |
-| TC-R1-43-25 | (a), (b). | New part (c): a job with the data `{ full: true }` writes `first_checked_seq` null and `checked_rows` `170` for `DA`. | D16. |
-| TC-R1-43-31 | "each chain has `firstCheckedSeq`: `1`, `90`, `null`". | `lastCheck.firstCheckedSeq` is `'1'`, `'90'` and `null` (decimal text, as the other bigint fields). | The value belongs to the check row. |
-| TC-R1-43-32 | The page in English, then in Bengali. | The page in English only. A unit test shows `t('bn', 'console.audit.rowsNotChecked', { seq: '90' })`: it has `90`, a Bengali letter and no English word. | D18: the console has no language switch. |
-| L9, P-g | "Only the copies of the days of the window". | D14: the start day and the window days, with the coverage rule of D14. | Lead answer 1. |
+| Test case                   | Old                                                                      | New                                                                                                                                                                                                                                                                                                                   | Reason                                                                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TC-R1-65-01 to 16           | World `W` with `kpsi26`, `wbpc26`, `kpc26`, `wbn26`, `wbps26`, `wbx26`.  | The audit world of `packages/audit/test`: `drive_a` for `kpsi26`, `drive_b` for `wbpc26`, `drive_c` on a stopped second server for `kpc26`, `drive_n` for `wbn26`, and 2 `drive_database` rows with state `creating` and `failed`. `L0` has the same counts.                                                          | The job tests are in `packages/audit`, with its test world (as R1-41).                                                                                       |
+| TC-R1-65-03, L1             | "the 5 codes of L1".                                                     | The 6 codes of D2.                                                                                                                                                                                                                                                                                                    | D2.                                                                                                                                                          |
+| TC-R1-65-08                 | 2 runs.                                                                  | New part `(invalid)`: a seam test where `anchorBytes` throws `AuditJobError('anchor_too_large')`: the tables that were read get `not_put` with `anchor_invalid`, and the run throws that error.                                                                                                                       | D2.                                                                                                                                                          |
+| TC-R1-65-09, 10, 13         | Log fields `event`, `name`, `code`.                                      | `event`, `errorName`, `errorCode` (for example `errorCode: '42501'`).                                                                                                                                                                                                                                                 | D5.                                                                                                                                                          |
+| TC-R1-65-17, 18             | Level unit; `buildChainStatus` gets run rows.                            | 2 tests each: unit (`buildChainStatus` gets the newest values of each chain) and integration `(read)` (`readLastAnchorRuns` from seeded rows). Part (e) of TC-R1-65-18 is in the `(read)` test.                                                                                                                       | D8: SQL finds the newest rows.                                                                                                                               |
+| TC-R1-65-22                 | The anchor job writes the rows of `R2` during the 50 requests.           | The test holds 1 open transaction with the 6 rows of `R2`, sends 25 requests, commits, and sends 25 requests.                                                                                                                                                                                                         | A fixed order. TC-R1-65-11 (b) shows that the job uses 1 transaction.                                                                                        |
+| TC-R1-65-23                 | `seedRun` with triggers.                                                 | 1 `insert … select` statement with the audit triggers off for that session, then `analyze audit_anchor_run`.                                                                                                                                                                                                          | 100,000 audit rows are not the subject of the test.                                                                                                          |
+| TC-R1-65-24                 | "each new key".                                                          | The 2 keys of D18. English: "Late: no anchor for more than 2 hours" and "Rows before seq {seq} were not checked".                                                                                                                                                                                                     | Names fixed.                                                                                                                                                 |
+| TC-R1-65-26                 | The anchor job ran at `R1` with `S3`.                                    | The e2e test adds the 6 run rows with `seedRuns`.                                                                                                                                                                                                                                                                     | The e2e stack has no write-once store. TC-R1-65-01 shows the job.                                                                                            |
+| TC-R1-43-04, 07, 08, 09, 29 | The anchor job runs at `2026-12-08T00:05:00+05:30` and puts the summary. | It runs at `2026-12-08T01:05:00+05:30`; its own anchor is under `audit-anchor/2026/12/08/01/`. The second run of TC-R1-43-08 is at `02:05`. TC-R1-43-09: only the first run moves; the run of `2026-12-09T00:05` stays. New part TC-R1-43-04 `(early)`: a run at `00:05` puts no summary and lists no summary prefix. | D10, lead answer 3.                                                                                                                                          |
+| TC-R1-43-04                 | "No row of any table changes".                                           | No row of a drive database changes. `prb_central` gets only the run rows of R1-65: 6 `audit_anchor_run` rows, 1 `audit_event` row, 6 `audit_change` rows.                                                                                                                                                             | R1-65 is in the same branch.                                                                                                                                 |
+| TC-R1-43-05                 | (a) retry `00:05`; (b) `01:05`; (c) `2026-12-09T00:05`.                  | (a) retry `01:05`; (b) `02:05`; (c) `2026-12-09T01:05`. `objectCount` of `2026-12-08` stays `3`.                                                                                                                                                                                                                      | D10.                                                                                                                                                         |
+| TC-R1-43-11 (b)             | `anchor_mismatch`, `firstBrokenSeq: 130`.                                | `copy_mismatch`, `firstBrokenSeq: 125`, `checkedRows: 81`.                                                                                                                                                                                                                                                            | State `W` has the copy of `2026-12-13`, which holds the first hash of row 125. The lowest seq is the result (rule of R1-41). Part (d) shows the anchor path. |
+| TC-R1-43-12, 24             | Full check: `firstCheckedSeq: 1`.                                        | Full check: the result has no field `firstCheckedSeq`, and `first_checked_seq` is null.                                                                                                                                                                                                                               | D13.                                                                                                                                                         |
+| TC-R1-43-19 (a)             | "no `getVersion` of a key of a day before `2026-12-10`".                 | "no `getVersion` of a key under `audit-anchor/` of a day before `2026-12-10`".                                                                                                                                                                                                                                        | The summary and the manifest of the start day `2026-12-09` are read (D11, D14).                                                                              |
+| TC-R1-43-24                 | The 4 R1-41 test files pass without a change.                            | `anchor-check.test.ts`, `anchor-job.seam.test.ts` and `anchor.unit.test.ts` pass without a change. `anchor-job.test.ts` has only the R1-65 changes of "Changed existing tests".                                                                                                                                       | R1-65.                                                                                                                                                       |
+| TC-R1-43-25                 | (a), (b).                                                                | New part (c): a job with the data `{ full: true }` writes `first_checked_seq` null and `checked_rows` `170` for `DA`.                                                                                                                                                                                                 | D16.                                                                                                                                                         |
+| TC-R1-43-31                 | "each chain has `firstCheckedSeq`: `1`, `90`, `null`".                   | `lastCheck.firstCheckedSeq` is `'1'`, `'90'` and `null` (decimal text, as the other bigint fields).                                                                                                                                                                                                                   | The value belongs to the check row.                                                                                                                          |
+| TC-R1-43-32                 | The page in English, then in Bengali.                                    | The page in English only. A unit test shows `t('bn', 'console.audit.rowsNotChecked', { seq: '90' })`: it has `90`, a Bengali letter and no English word.                                                                                                                                                              | D18: the console has no language switch.                                                                                                                     |
+| L9, P-g                     | "Only the copies of the days of the window".                             | D14: the start day and the window days, with the coverage rule of D14.                                                                                                                                                                                                                                                | Lead answer 1.                                                                                                                                               |
 
 ## Changed existing tests (list each in the PR body)
 
-| File | Test | Change |
-| ---- | ---- | ------ |
-| `packages/audit/test/anchor-job.test.ts` | TC-R1-41-08 | Old: no row of any table changes. New: `prb_central` gets 1 `run_failed` row and its audit rows; the drives do not change; the log lines get no new line. |
-| same | TC-R1-41-09 (stopped store) | As TC-R1-41-08, with `error_code` `storage_error`. |
-| same | TC-R1-41-17 | Old: the job changes no row; `audit_anchor` is not a table. New: the job changes only `audit_anchor_run`, `audit_event` and `audit_change` of `prb_central`; no drive row changes. |
-| same | TC-R1-41-12, TC-R1-41-15 | Only if they compare all log lines: the line `audit_anchor_run_record_failed` is added when `prb_central` does not answer. |
-| `packages/audit/test/read-chain-status.unit.test.ts` | all | New arguments of `buildChainStatus`; the new fields of D7 and `lastCheck.firstCheckedSeq`. |
-| `packages/audit/test/anchor-migration.test.ts` and each test that lists the central migration names (search for `0026_summary_application_no_index` in `packages/**/test`, `packages/test-world/src`, `packages/repo-tests/src`) | lists | Add `0029_audit_anchor_run`. |
-| `apps/api/test/audit-view-chains.test.ts` | TC-R1-28-57, 58, 59, 61 | `anchorSource` `'none'` -> `'run_table'`; `anchorTime: 'not_recorded'` -> `anchorState: 'not_recorded'`; `lastRunStatus: null`; `lastCheck` gets `firstCheckedSeq: null`. |
-| `apps/console/test/audit-components.test.tsx`, `apps/console/test/audit-api.test.ts` | "R1-28 support: the chain table …"; the fixture of the chains answer | The new answer type. "Not recorded" still shows 5 times. |
-| `apps/worker/test/config.test.ts` | TC-R1-03-80 | The expected `audit` config gets `checkWindowDays: 7`. |
-| `packages/ui/test/i18n-r1-*.test.ts` | hash of the keys of `main` | Each filter of later keys also leaves out `R1_65_KEYS`. |
+| File                                                                                                                                                                                                                             | Test                                                                 | Change                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/audit/test/anchor-job.test.ts`                                                                                                                                                                                         | TC-R1-41-08                                                          | Old: no row of any table changes. New: `prb_central` gets 1 `run_failed` row and its audit rows; the drives do not change; the log lines get no new line.                          |
+| same                                                                                                                                                                                                                             | TC-R1-41-09 (stopped store)                                          | As TC-R1-41-08, with `error_code` `storage_error`.                                                                                                                                 |
+| same                                                                                                                                                                                                                             | TC-R1-41-17                                                          | Old: the job changes no row; `audit_anchor` is not a table. New: the job changes only `audit_anchor_run`, `audit_event` and `audit_change` of `prb_central`; no drive row changes. |
+| same                                                                                                                                                                                                                             | TC-R1-41-12, TC-R1-41-15                                             | Only if they compare all log lines: the line `audit_anchor_run_record_failed` is added when `prb_central` does not answer.                                                         |
+| `packages/audit/test/read-chain-status.unit.test.ts`                                                                                                                                                                             | all                                                                  | New arguments of `buildChainStatus`; the new fields of D7 and `lastCheck.firstCheckedSeq`.                                                                                         |
+| `packages/audit/test/anchor-migration.test.ts` and each test that lists the central migration names (search for `0026_summary_application_no_index` in `packages/**/test`, `packages/test-world/src`, `packages/repo-tests/src`) | lists                                                                | Add `0029_audit_anchor_run`.                                                                                                                                                       |
+| `apps/api/test/audit-view-chains.test.ts`                                                                                                                                                                                        | TC-R1-28-57, 58, 59, 61                                              | `anchorSource` `'none'` -> `'run_table'`; `anchorTime: 'not_recorded'` -> `anchorState: 'not_recorded'`; `lastRunStatus: null`; `lastCheck` gets `firstCheckedSeq: null`.          |
+| `apps/console/test/audit-components.test.tsx`, `apps/console/test/audit-api.test.ts`                                                                                                                                             | "R1-28 support: the chain table …"; the fixture of the chains answer | The new answer type. "Not recorded" still shows 5 times.                                                                                                                           |
+| `apps/worker/test/config.test.ts`                                                                                                                                                                                                | TC-R1-03-80                                                          | The expected `audit` config gets `checkWindowDays: 7`.                                                                                                                             |
+| `packages/ui/test/i18n-r1-*.test.ts`                                                                                                                                                                                             | hash of the keys of `main`                                           | Each filter of later keys also leaves out `R1_65_KEYS`.                                                                                                                            |
 
 If one more existing test must change, add it to this list in the PR body (old -> new). Do not
 change an assertion for another reason.
@@ -269,12 +269,12 @@ alter table audit_chain_check add column first_checked_seq bigint;
       `sqlState`).
   - `TC-R1-65-12 prb_app can only read and add run rows`: seed the 6 rows of TC-R1-65-01 as the
     superuser. As `prb_app`: (a) `UPDATE audit_anchor_run SET last_seq = 99`, (b) `DELETE FROM
-    audit_anchor_run`, (c) `TRUNCATE audit_anchor_run` each fail with SQLSTATE `42501`; in
+audit_anchor_run`, (c) `TRUNCATE audit_anchor_run` each fail with SQLSTATE `42501`; in
     `withAudit`, (d) status `x`, (e) `anchored` with `database_name` null, (f) `run_failed` with
     `table_name` `other` each fail with `23514`; (g) SELECT gives 6 rows. The 6 rows keep their
     values. As the superuser, `DELETE FROM audit_anchor_run` with no audit context fails with
     `42501` and the message `audit_delete_context_missing`. `has_table_privilege('prb_read',
-    'audit_anchor_run', 'select')` is false. `audit_trigger_problems()` gives no row.
+'audit_anchor_run', 'select')` is false. `audit_trigger_problems()` gives no row.
   - `TC-R1-43-26 the migration 0029 adds first_checked_seq and keeps the rows`: start with the
     files before `0029` and 3 `audit_chain_check` rows (reason null, `hash_mismatch`,
     `anchor_mismatch`). Run `migrateCentral` 2 times: the first run applies only
@@ -286,7 +286,7 @@ alter table audit_chain_check add column first_checked_seq bigint;
     `prb_read` has no right.
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-run-migration.test.ts`.
       Expected: FAIL, `relation "audit_anchor_run" does not exist` and `column "first_checked_seq"
-      does not exist`.
+    does not exist`.
 - [ ] **Step 3: Commit** `test(red): TC-R1-65-12, TC-R1-43-26`.
 - [ ] **Step 4: Add the migration file** with the SQL above. Add `0029_audit_anchor_run` to each
       list of migration names in the existing tests.
@@ -313,8 +313,12 @@ alter table audit_chain_check add column first_checked_seq bigint;
 export type AnchorRunStatus =
   'anchored' | 'skipped' | 'unavailable' | 'failed' | 'not_put' | 'run_failed';
 export type AnchorRunErrorCode =
-  | 'lock_timeout' | 'table_failed' | 'bucket_not_write_once'
-  | 'storage_error' | 'central_failed' | 'anchor_invalid';
+  | 'lock_timeout'
+  | 'table_failed'
+  | 'bucket_not_write_once'
+  | 'storage_error'
+  | 'central_failed'
+  | 'anchor_invalid';
 export interface AnchorRunRow {
   database: string | null; // null only for run_failed
   table: AuditTable | null;
@@ -374,7 +378,7 @@ In `jobs/anchor.ts`: the type `Read` gets `errorCode?: 'lock_timeout' | 'table_f
     each entry; `skipped` and `unavailable` rows have `last_seq` null and `error_code` null; no 2
     rows have the same database and table.
   - `TC-R1-65-03 a failed table has a fixed error code`: `drive_n` `audit_event` with the lock `(7263,
-    1)` held and `emptyReadLockTimeoutMs: 1000` gives `failed`, `lock_timeout`; `audit_change` of
+1)` held and `emptyReadLockTimeoutMs: 1000` gives `failed`, `lock_timeout`; `audit_change` of
     `drive_a` with SELECT revoked from `prb_app` gives `failed`, `table_failed`; each `error_code` of
     the table is null or 1 of the 6 codes.
   - `TC-R1-65-04 an empty anchor has last_seq null`: the 2 rows of `drive_n` are `anchored`, null,
@@ -420,12 +424,12 @@ In `jobs/anchor.ts`: the type `Read` gets `errorCode?: 'lock_timeout' | 'table_f
     same values. No file of `packages/audit/src` and `apps/worker/src` has `delete from` or
     `truncate` with `audit_anchor_run`.
   - In `anchor-run.seam.test.ts`: `TC-R1-65-08 (invalid) a body that anchorBytes refuses records
-    anchor_invalid` (mock `../src/anchors.js` as `anchor-job.seam.test.ts` does): the read tables
+anchor_invalid` (mock `../src/anchors.js` as `anchor-job.seam.test.ts` does): the read tables
     get `not_put`, `anchor_invalid`; the run throws the `AuditJobError`.
 - [ ] **Step 3: Change the existing tests** TC-R1-41-08, TC-R1-41-09 (stopped store) and
       TC-R1-41-17 in `anchor-job.test.ts` to the new text of "Changed existing tests".
 - [ ] **Step 4: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-run.test.ts
-      test/anchor-run.seam.test.ts test/anchor-job.test.ts`. Expected: FAIL, `audit_anchor_run` has
+    test/anchor-run.seam.test.ts test/anchor-job.test.ts`. Expected: FAIL, `audit_anchor_run` has
       0 rows (and the import of `recordAnchorRun` fails in the seam test).
 - [ ] **Step 5: Commit** `test(red): TC-R1-65-01 to 11, 13 to 16; changed TC-R1-41-08, 09, 17`.
 - [ ] **Step 6: Write the code** of `jobs/anchor-run.ts` and the 4 steps in `jobs/anchor.ts`.
@@ -470,7 +474,9 @@ export async function readLastAnchorRuns(
 
 // read/chain-status.ts
 export const ANCHOR_STALE_MS = 2 * 60 * 60 * 1000;
-export interface AuditChainCheck { /* as now */ firstCheckedSeq: string | null }
+export interface AuditChainCheck {
+  /* as now */ firstCheckedSeq: string | null;
+}
 export interface AuditChainEntry {
   database: string;
   driveCode: string | null;
@@ -480,7 +486,10 @@ export interface AuditChainEntry {
   lastRunStatus: AuditChainRunStatus | null;
   lastCheck: Omit<AuditChainCheck, 'databaseName' | 'tableName'> | null;
 }
-export interface AuditChainStatus { anchorSource: 'run_table'; chains: AuditChainEntry[] }
+export interface AuditChainStatus {
+  anchorSource: 'run_table';
+  chains: AuditChainEntry[];
+}
 // The chains of the answer, in its order: the ready databases, then the other check rows.
 export function auditChainKeys(
   databases: AuditReadDatabase[],
@@ -521,7 +530,7 @@ and the read event `audit.chain_status_read` do not change.
 - [ ] **Step 1: Write the failing tests.**
   - `read-chain-status.unit.test.ts`:
     `TC-R1-65-17 the status has the last anchor time, the state and the last run status of each
-    chain`: `buildChainStatus` with `prb_central` and `prb_drive_kpsi26`, no checks, read time
+chain`: `buildChainStatus` with `prb_central` and `prb_drive_kpsi26`, no checks, read time
     `2026-12-17T05:00:00.000Z` and the 4 values of the test case: `anchorSource` `'run_table'`;
     the 4 entries of the test case (`recent`/`anchored`; `not_recorded`/null;
     `not_recorded`/`failed`; `recent`/`anchored`).
@@ -553,7 +562,7 @@ and the read event `audit.chain_status_read` do not change.
     `TC-R1-65-23 the read of the run rows uses an index`: 100,000 rows by 1 statement (16,667 hourly
     runs × 6 chains back from `R1`), `analyze`; `200` in less than 2 s, each `lastAnchorAt`
     `2026-12-17T04:35:00.000Z`; `EXPLAIN` of `lastAnchorRunsQuery(…)` has `Index` and no `Seq Scan
-    on audit_anchor_run`.
+on audit_anchor_run`.
     `TC-R1-43-31 the answer has firstCheckedSeq of the newest check of each chain`: 3 check rows
     (`first_checked_seq` 1, 90, null): `super_admin` and `prb_admin` get `200` with
     `lastCheck.firstCheckedSeq` `'1'`, `'90'`, `null` and 1 `audit.chain_status_read` event for
@@ -561,8 +570,8 @@ and the read event `audit.chain_status_read` do not change.
     session gets `401`.
   - Change TC-R1-28-57, 58, 59, 61 in `audit-view-chains.test.ts` as in "Changed existing tests".
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/read-chain-status.unit.test.ts
-      test/read-anchor-runs.test.ts` and `pnpm --filter @prb/api exec vitest run
-      test/audit-view-anchor-runs.test.ts test/audit-view-chains.test.ts`. Expected: FAIL
+    test/read-anchor-runs.test.ts` and `pnpm --filter @prb/api exec vitest run
+    test/audit-view-anchor-runs.test.ts test/audit-view-chains.test.ts`. Expected: FAIL
       (`readLastAnchorRuns` is not exported; `anchorSource` is `'none'`).
 - [ ] **Step 3: Commit** `test(red): TC-R1-65-17 to 23, TC-R1-43-31; changed TC-R1-28-57, 58, 59, 61`.
 - [ ] **Step 4: Write the code** (the interfaces above). Export `ANCHOR_STALE_MS`, `auditChainKeys`,
@@ -592,9 +601,9 @@ and the read event `audit.chain_status_read` do not change.
 
 New keys (add at the end of each file; no key that exists changes):
 
-| Key | English | Bengali (draft; list it in the PR body) |
-| --- | ------- | --------------------------------------- |
-| `console.audit.anchorLate` | `Late: no anchor for more than 2 hours` | `দেরি: ২ ঘণ্টার বেশি সময় কোনো অ্যাঙ্কর নেই` |
+| Key                            | English                                  | Bengali (draft; list it in the PR body)     |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------- |
+| `console.audit.anchorLate`     | `Late: no anchor for more than 2 hours`  | `দেরি: ২ ঘণ্টার বেশি সময় কোনো অ্যাঙ্কর নেই`    |
 | `console.audit.rowsNotChecked` | `Rows before seq {seq} were not checked` | `ক্রম {seq}-এর আগের সারিগুলি পরীক্ষা করা হয়নি` |
 
 `AuditChainAnswer` gets the shape of `AuditChainStatus` of Task 3. In `AuditChainTable`:
@@ -608,7 +617,7 @@ New keys (add at the end of each file; no key that exists changes):
 
 - [ ] **Step 1: Write the failing tests.**
   - `i18n-r1-65.test.ts`: `TC-R1-65-24 the 2 new keys are in en.json and bn.json, and no other key
-    or value changes`: `R1_65_KEYS` is the 2 keys; the English values are the texts above; each
+or value changes`: `R1_65_KEYS` is the 2 keys; the English values are the texts above; each
     Bengali value is not empty, is not the English value, has a Bengali letter and is NFC;
     `checkTranslations(en, bn)` is `[]`; the SHA-256 of the other entries is the value of `main`
     (pattern of `i18n-r1-68.test.ts`, with the later key lists left out).
@@ -616,9 +625,9 @@ New keys (add at the end of each file; no key that exists changes):
     `t('bn', 'console.audit.rowsNotChecked', { seq: '90' })` contains `90`, matches `/[ঀ-৿]/` and
     does not contain `Rows` or `console.audit`.
   - `audit-components.test.tsx`: `TC-R1-65-25 the last anchor cell shows the IST time, the late
-    warning and "Not recorded"`: the 4 chains of the test case give (a) `17 Dec 2026, 10:05:00 IST`
+warning and "Not recorded"`: the 4 chains of the test case give (a) `17 Dec 2026, 10:05:00 IST`
     with no warning, (b) the same time and `Late: no anchor for more than 2 hours`, (c) `Not
-    recorded`, (d) `16 Dec 2026, 23:59:59 IST`; `Not recorded` is in the HTML 1 time; the warning 1
+recorded`, (d) `16 Dec 2026, 23:59:59 IST`; `Not recorded` is in the HTML 1 time; the warning 1
     time. `TC-R1-43-32 (table) a check that started above seq 1 shows the not-checked text`:
     `firstCheckedSeq` `'90'` gives `Rows before seq 90 were not checked`; `'1'` and null give no
     such text. Update the R1-28 support test to the new type.
@@ -680,8 +689,17 @@ export function anchorWindow(readAt: Date, windowDays: number): AnchorWindow;
 
 // anchor-summary.ts
 export const SUMMARY_PREFIX = 'audit-anchor-day/';
-export interface SummaryPoint { database: string; table: AuditTable; seq: bigint; hash: string }
-export interface AnchorSummary { day: string; anchors: SummaryPoint[]; objectCount: number }
+export interface SummaryPoint {
+  database: string;
+  table: AuditTable;
+  seq: bigint;
+  hash: string;
+}
+export interface AnchorSummary {
+  day: string;
+  anchors: SummaryPoint[];
+  objectCount: number;
+}
 export function summaryPrefix(day: string): string; // 'audit-anchor-day/YYYY/MM/DD/'
 export function summaryKey(day: string, nonce: string): string; // TypeError: bad day or nonce
 export function isSummaryKey(key: string): boolean;
@@ -699,7 +717,9 @@ export function summaryBytes(
 export function readSummaryObject(key: string, bytes: Uint8Array): AnchorSummary | null;
 
 // config.ts
-export interface AuditJobsConfig { /* as now */ checkWindowDays: number } // default 7
+export interface AuditJobsConfig {
+  /* as now */ checkWindowDays: number;
+} // default 7
 // schema, after AUDIT_UNLINKED_MAX_AGE_MINUTES:
 //   AUDIT_CHECK_WINDOW_DAYS: wholeNumber(1, 366).optional(),
 ```
@@ -726,7 +746,7 @@ export interface AuditJobsConfig { /* as now */ checkWindowDays: number } // def
     `AUDIT_RETENTION_DAYS` `0` too -> `['AUDIT_RETENTION_DAYS', 'AUDIT_CHECK_WINDOW_DAYS']`;
     `String(error)` and `JSON.stringify(error)` hold no bad value and not `s3-Test-Key7`.
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-window.unit.test.ts
-      test/anchor-summary.unit.test.ts test/config.unit.test.ts`. Expected: FAIL (modules not
+    test/anchor-summary.unit.test.ts test/config.unit.test.ts`. Expected: FAIL (modules not
       found; `checkWindowDays` is undefined).
 - [ ] **Step 3: Commit** `test(red): TC-R1-43-01, 02, 03`.
 - [ ] **Step 4: Write the code.** Use `istDay`, `addDays` of `days.ts`, `canonicalJson`,
@@ -769,7 +789,7 @@ Steps of `writeDaySummary`:
    less, 8 at a time, with `readAnchorObject`. For each database and table keep the `point` anchor
    with the highest seq (same seq: the first key in byte order). Empty and bad anchors give no point.
 5. `put(summaryKey(day, randomBytes(16).toString('hex')), summaryBytes(day, points, objectCount),
-   anchorRetainUntil(now, retentionDays))` -> `written`.
+anchorRetainUntil(now, retentionDays))` -> `written`.
 
 In `runAuditAnchor`, after the run rows are recorded and before the info line:
 
@@ -777,7 +797,10 @@ In `runAuditAnchor`, after the run rows are recorded and before the info line:
 try {
   await writeDaySummary(deps.store, now, deps.retentionDays);
 } catch (error) {
-  deps.logger.error({ event: 'audit_anchor_day_failed', ...errorFields(error) }, 'audit anchor day failed');
+  deps.logger.error(
+    { event: 'audit_anchor_day_failed', ...errorFields(error) },
+    'audit anchor day failed',
+  );
 }
 ```
 
@@ -810,7 +833,7 @@ The summary writes no database row and no run row.
   - `TC-R1-43-08 a failed summary put does not fail the run`: the first put under
     `audit-anchor-day/` fails with `SlowDown`: the run returns 6 `anchored` entries; its anchor
     object is there; no summary key; exactly 1 error line `{ event: 'audit_anchor_day_failed',
-    errorName: 'SlowDown', errorCode: 'SlowDown' }`; then the info line. Run at `02:05`: exactly 1
+errorName: 'SlowDown', errorCode: 'SlowDown' }`; then the info line. Run at `02:05`: exactly 1
     summary with `objectCount` 2.
 - [ ] **Step 2: Run** `pnpm --filter @prb/audit exec vitest run test/anchor-day.test.ts`. Expected:
       FAIL (no key under `audit-anchor-day/`).
@@ -838,7 +861,10 @@ The summary writes no database row and no run row.
 
 ```ts
 // anchors.ts
-export interface AnchorStart { seq: bigint; hashes: ReadonlySet<string> }
+export interface AnchorStart {
+  seq: bigint;
+  hashes: ReadonlySet<string>;
+}
 export interface AnchorSet {
   /* as now, plus 2 optional members; a set of readAnchors has neither */
   window?: AnchorWindow;
@@ -871,8 +897,12 @@ export async function readWindowAnchors(
 ): Promise<AnchorSet>;
 
 // chain-check.ts
-export interface ChainCheckResult { /* as now */ firstCheckedSeq?: number | null }
-export interface ChainCheckOptions { /* as now */ windowDays?: number }
+export interface ChainCheckResult {
+  /* as now */ firstCheckedSeq?: number | null;
+}
+export interface ChainCheckOptions {
+  /* as now */ windowDays?: number;
+}
 
 // jobs/chain-check.ts
 export type AuditChainCheckDeps = AuditJobDeps & {
@@ -901,7 +931,7 @@ Rules of the code (see D11 to D15):
 - `Walk` gets `firstCheckedSeq: bigint | null`: `start.seq` with a start; else 1 after the first
   page gave a row; else null. `result()` adds `firstCheckedSeq` only in a windowed check.
 - Coverage in a windowed check: 1 new fixed statement for each table, `min(t.seq)` with `t.seq >
-  ${after}::bigint and t.linked_at >= ${from}::timestamptz and t.linked_at < ${before}::timestamptz`;
+${after}::bigint and t.linked_at >= ${from}::timestamptz and t.linked_at < ${before}::timestamptz`;
   `after` is the higher of the highest `lastSeq` of the manifests and the start seq (0 when none);
   `from` is `endOfIstDay(addDays(window.startDay, -1))`; `before` is `coverageStart(checkTime)` as
   now.
@@ -912,7 +942,7 @@ Rules of the code (see D11 to D15):
 
 - [ ] **Step 1: Write the support files.**
   - `memory-store.ts`: `memoryStore()` gives an `AuditStore` `M` plus `putAt(key, bytes,
-    lastModified)`, `calls: { op: 'listOldest' | 'getVersion' | 'put'; name: string }[]` and
+lastModified)`, `calls: { op: 'listOldest' | 'getVersion' | 'put'; name: string }[]` and
     `resetCalls()`. `put` adds a version; `listOldest(prefix)` gives the keys in byte order with the
     oldest version (lowest `lastModified`); nothing removes a version; `assertWriteOnce` passes.
   - `window-world.ts`: `stateW(world, M)` (the 5 steps of state `W`: rows with `seedRange`, the
@@ -967,7 +997,7 @@ Rules of the code (see D11 to D15):
     is equal in the 2 worlds; no call has a day before `2026-12-09`. Timeout 300 s.
   - `TC-R1-43-21 the 2-hour rule uses the anchors of the window days`: `W` = 1: (a)
     `2026-12-17T00:30:00+05:30`: 6 `ok`, `DA` `firstCheckedSeq: 150`, `checkedRows: 21`, `lastSeq:
-    170`; (b) `01:06:00`: 6 entries `anchor_missing`, `firstBrokenSeq: null`.
+170`; (b) `01:06:00`: 6 entries `anchor_missing`, `firstBrokenSeq: null`.
   - `TC-R1-43-22 the orphan rule and the empty-anchor rule use the anchors of the window`: (a)
     windowed: 4 entries `ok` and no `anchor_orphan`; full: 1 more entry `prb_drive_drive_b` /
     `audit_event` `anchor_orphan`; (b) ghost at `2026-12-05`: 6 `ok`, no ghost entry; at
@@ -1017,7 +1047,7 @@ Rules of the code (see D11 to D15):
       the keys of the schema of `config.ts` that start with `AUDIT_` are the 8 of `main` plus
       `AUDIT_CHECK_WINDOW_DAYS`. (Pattern: `anchor-source.unit.test.ts`, which must still pass.)
 - [ ] **Step 5: Run** `pnpm --filter @prb/audit exec vitest run test/window-check.test.ts
-      test/window-check-store.test.ts test/window-source.unit.test.ts`. Expected: FAIL (`windowDays`
+    test/window-check-store.test.ts test/window-source.unit.test.ts`. Expected: FAIL (`windowDays`
       is not a known option: the entries have no `firstCheckedSeq` and `checkedRows` is 170;
       `anchor-window.ts` has no `readWindowAnchors`).
 - [ ] **Step 6: Commit** `test(red): TC-R1-43-09 to 24, 27 to 30`.
@@ -1047,7 +1077,8 @@ In `createAuditProcessor`, `run` gets the job: `run(job.name, job.data)`. For
 `AUDIT_JOBS.chainCheck`:
 
 ```ts
-const full = typeof data === 'object' && data !== null && (data as { full?: unknown }).full === true;
+const full =
+  typeof data === 'object' && data !== null && (data as { full?: unknown }).full === true;
 return runAuditChainCheck({
   ...base,
   unlinkedMaxAgeMinutes: config.audit.unlinkedMaxAgeMinutes,
@@ -1081,7 +1112,7 @@ return runAuditChainCheck({
       chain status section and the console page table (`anchorSource` `run_table`, `anchorState`,
       `lastRunStatus`, `firstCheckedSeq`, the 2 new texts); the retention rule of this plan as "not
       built". In `.env.example`: `# AUDIT_CHECK_WINDOW_DAYS=7`. Run `pnpm --filter @prb/repo-tests
-      test` and repair a document test that names the old text (add it to the changed tests).
+    test` and repair a document test that names the old text (add it to the changed tests).
 - [ ] **Step 8: `ROADMAP.md`.** Change only the rows R1-65 and R1-43: state `review`, the item plan
       link `[item plan](docs/superpowers/plans/items/R1-65-R1-43-anchor-runs.md)`, and the pull
       request link when it exists. The lead sets `done` after the merge.
@@ -1097,16 +1128,16 @@ needs Tasks 2 and 5 (both change `jobs/anchor.ts`). Task 7 needs Tasks 5 and 6. 
 
 ## Where each test case is
 
-| Task | Test cases |
-| ---- | ---------- |
-| 1 | TC-R1-65-12; TC-R1-43-26 |
-| 2 | TC-R1-65-01 to 11, 13, 14, 15, 16 |
-| 3 | TC-R1-65-17, 18, 19, 20, 21 (API), 22, 23; TC-R1-43-31 |
-| 4 | TC-R1-65-21 (console), 24, 25, 26; TC-R1-43-32 |
-| 5 | TC-R1-43-01, 02, 03 |
-| 6 | TC-R1-43-04, 05, 06, 07, 08 |
-| 7 | TC-R1-43-09 to 24, 27, 28, 29, 30 |
-| 8 | TC-R1-43-25 |
+| Task | Test cases                                             |
+| ---- | ------------------------------------------------------ |
+| 1    | TC-R1-65-12; TC-R1-43-26                               |
+| 2    | TC-R1-65-01 to 11, 13, 14, 15, 16                      |
+| 3    | TC-R1-65-17, 18, 19, 20, 21 (API), 22, 23; TC-R1-43-31 |
+| 4    | TC-R1-65-21 (console), 24, 25, 26; TC-R1-43-32         |
+| 5    | TC-R1-43-01, 02, 03                                    |
+| 6    | TC-R1-43-04, 05, 06, 07, 08                            |
+| 7    | TC-R1-43-09 to 24, 27, 28, 29, 30                      |
+| 8    | TC-R1-43-25                                            |
 
 All 26 cases of R1-65 and all 32 cases of R1-43 have a task.
 
