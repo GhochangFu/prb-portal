@@ -328,4 +328,47 @@ describe('GET /candidate/v1/applications', () => {
     expect(res.status).toBe(200);
     expect(res.text).toBe('{"applications":[]}');
   });
+  it('R1-22 P21 b a complete application in the open edit window of t_edit_2024 has the edit link', async () => {
+    const w = world();
+    // E_MID of the R1-22 test cases: in the edit window of the drive file (8 to 14 April 2024).
+    setClock(w, '2024-04-10T06:30:00.000Z');
+    const c = await w.c();
+    const p1 = await bare(w, c, DOB);
+    await seedVersion(w, {
+      code: 't_edit_2024',
+      version: 1,
+      edit: (config) => {
+        const window = config.editWindow as Record<string, unknown>;
+        config.editWindow = { ...window, fields: ['category', 'class_x_year'] };
+      },
+    });
+    await seedSummary(w, [
+      {
+        driveCode: 't_edit_2024',
+        applicationId: 1,
+        candidateId: p1.id,
+        applicationNo: 'TE24000001',
+        state: 'submitted',
+        paymentState: 'not_required',
+        changedAt: T1,
+      },
+      rows(p1.id, 'other').R1,
+    ]);
+    const res = await apps(c, p1.cookie);
+    expect(res.status, res.text).toBe(200);
+    expect(entryOf(res, 't_edit_2024').nextAction).toStrictEqual({
+      kind: 'download',
+      href: PDF('t_edit_2024'),
+      edit: '/drives/t_edit_2024/apply?section=edit',
+    });
+    // wbp_cons_2024 v1 has an edit window with no fields: no edit link.
+    expect(entryOf(res, 'wbp_cons_2024').nextAction).toStrictEqual({
+      kind: 'download',
+      href: PDF('wbp_cons_2024'),
+    });
+    expect(parseApplicationsResponse(res.body)).toStrictEqual(res.body);
+    // The permission gate of the route: no session, no list.
+    const anonymous = await apps(c, undefined);
+    expect(anonymous.status).toBe(401);
+  });
 });
