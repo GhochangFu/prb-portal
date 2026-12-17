@@ -4,10 +4,10 @@
 // with no account gets a decoy mobile number and the decoy service, and a limit of R1-05 gives the
 // same answer as a request or a verify under the limit (owner answer Q17). The complete checks the
 // token before the rules with the data of the account, changes the hash 1 time for 1 token in
-// withAudit, then ends all sessions, clears the login limit of the account (R1-46: 1 audit row
-// account.login_unlock when a delay or a lock was active) and adds the security notice. The log
-// lines have the account ID, the IP address and the request ID only: never the mobile number, a
-// password, a hash, a code or a token.
+// withAudit, then ends all sessions and all trusted devices (R1-70), clears the login limit of the
+// account (R1-46: 1 audit row account.login_unlock when a delay or a lock was active) and adds the
+// security notice. The log lines have the account ID, the IP address and the request ID only:
+// never the mobile number, a password, a hash, a code or a token.
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
@@ -201,10 +201,10 @@ export class PasswordResetService {
     });
   }
 
-  // The steps after the commit (owner answer Q9): the end of all sessions, the clear of the limit,
-  // the notice and the log line. Each step runs, also when an earlier step fails. A failure gives 1
-  // log line password_reset_failed with changeCommitted true (the error of the first failed step)
-  // and InternalServerErrorException (500). The field is not passwordChanged: the logger hides each
+  // The steps after the commit (owner answer Q9): the end of all sessions and of all trusts (R1-70),
+  // the clear of the limit, the notice and the log line. Each step runs, also when an earlier step
+  // fails. A failure gives 1 log line password_reset_failed with changeCommitted true (the error of
+  // the first failed step) and InternalServerErrorException (500). The field is not passwordChanged: the logger hides each
   // key that contains "password".
   private async afterReset(
     account: CandidateAccount,
@@ -212,7 +212,7 @@ export class PasswordResetService {
     requestId: string | null,
     unlockContext: AuditContext,
   ): Promise<void> {
-    const { sessions, loginLimit, db } = this.runtime;
+    const { sessions, loginLimit, loginTrust, db } = this.runtime;
     const failures: unknown[] = [];
     const step = async (work: () => Promise<void>): Promise<void> => {
       try {
@@ -222,6 +222,15 @@ export class PasswordResetService {
       }
     };
     await step(() => sessions.endAll(account.id));
+    // All trusted devices of the account end (R1-70), after the sessions (planner decision P5).
+    // The reset sets no trust cookie.
+    await step(async () => {
+      await loginTrust.revokeAll(account.id);
+      this.logger.info(
+        { event: 'login_trust_revoked', accountId: account.id, by: 'password_reset', requestId },
+        'login trust revoked',
+      );
+    });
     // The clear of the login limit: 1 audit row when a delay or a lock is active, then the clear of
     // each counter of the account (the epoch).
     await step(async () => {

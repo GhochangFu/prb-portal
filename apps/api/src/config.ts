@@ -33,6 +33,10 @@ export interface CandidateConfig {
   loginDelayBaseSeconds: number; // 1 to 900, default 60
   loginAccountMaxFailures: number; // 10 to 40, default 20
   loginAccountLockSeconds: number; // 60 to 300, default 60
+  // The trusted-device cookie (R1-70): the fixed life of a trust and the cap of the trusted devices
+  // of an account.
+  loginTrustSeconds: number; // 86400 to 7776000, default 2592000
+  loginTrustMaxDevices: number; // 1 to 20, default 5
   registrationDraftTtlSeconds: number; // 600 to 3600, default 1800
   // The bounds are inside the bounds of the verify of @prb/accounts (memory 8 to 1048576 KiB, time
   // 1 to 10, parallelism 1 to 16).
@@ -84,6 +88,8 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
     LOGIN_DELAY_BASE_SECONDS: wholeNumber(1, 900, 60),
     LOGIN_ACCOUNT_MAX_FAILURES: wholeNumber(10, 40, 20),
     LOGIN_ACCOUNT_LOCK_SECONDS: wholeNumber(60, 300, 60),
+    LOGIN_TRUST_SECONDS: wholeNumber(86400, 7776000, 2592000),
+    LOGIN_TRUST_MAX_DEVICES: wholeNumber(1, 20, 5),
     REGISTRATION_DRAFT_TTL_SECONDS: wholeNumber(600, 3600, 1800),
     ARGON2_MEMORY_KIB: wholeNumber(19456, 1048576, 19456),
     ARGON2_TIME_COST: wholeNumber(2, 10, 2),
@@ -142,6 +148,8 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       loginDelayBaseSeconds: s.LOGIN_DELAY_BASE_SECONDS,
       loginAccountMaxFailures: s.LOGIN_ACCOUNT_MAX_FAILURES,
       loginAccountLockSeconds: s.LOGIN_ACCOUNT_LOCK_SECONDS,
+      loginTrustSeconds: s.LOGIN_TRUST_SECONDS,
+      loginTrustMaxDevices: s.LOGIN_TRUST_MAX_DEVICES,
       registrationDraftTtlSeconds: s.REGISTRATION_DRAFT_TTL_SECONDS,
       argon2: {
         memoryKib: s.ARGON2_MEMORY_KIB,

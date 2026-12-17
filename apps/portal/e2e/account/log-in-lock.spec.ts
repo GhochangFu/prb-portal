@@ -3,10 +3,10 @@
 // the first address waits. Each browser context has its own IP address: the e2e stack has 2
 // trusted hops (TRUST_PROXY_HOPS=2, services.ts), and the X-Forwarded-For header of the context is
 // the entry of the first trusted proxy (the CDN of design §16.1).
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { axeViolations } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
-import { isSessionPost, logInStatus, summary } from './flows';
+import { contextWithIp, isSessionPost, logInStatus, retryAfterOf, summary } from './flows';
 import { record } from './recorder';
 import { expect, test } from './support';
 
@@ -26,21 +26,6 @@ function waitBn(seconds: number): string {
 const WRONG = 'Wrong-Password-1';
 const LOGIN_FAILED =
   'The mobile number, registration number or password is wrong. Check them and try again.';
-
-function contextWithIp(browser: Browser, ip: string): Promise<BrowserContext> {
-  return browser.newContext({ baseURL: ORIGIN, extraHTTPHeaders: { 'x-forwarded-for': ip } });
-}
-
-// The Retry-After values of the 429 answers of POST /candidate/v1/session of the page.
-function retryAfterOf(page: Page): string[] {
-  const values: string[] = [];
-  page.on('response', (res) => {
-    if (isSessionPost(res.request().method(), res.url()) && res.status() === 429) {
-      values.push(res.headers()['retry-after'] ?? '');
-    }
-  });
-  return values;
-}
 
 // 5 wrong log-ins of A1, then 1 with the right password: the 6th gives 429. Gives the seconds of
 // its Retry-After (45 to 60).

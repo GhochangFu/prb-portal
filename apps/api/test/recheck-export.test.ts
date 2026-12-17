@@ -299,7 +299,9 @@ describe('the input of route 12', () => {
   });
 
   // The 4 cases of a drive that is not there run in 1 test: the server log is read 1 time before
-  // and 1 time after them (a long log is slow to read).
+  // and 1 time after them (a long log is slow to read). The test runs late in the file, when the
+  // server log is long: in CI the 2 reads took more than the 60 s of vitest.config.ts (main run of
+  // 0e45d030, 61 s). The test has its own limit of 180 s, as the other tests that read a long log.
   it('TC-R1-55-07 the exact query and the input order: (i), (j), (k), (n) no drive', async () => {
     const w = world();
     await w.g3();
@@ -320,7 +322,7 @@ describe('the input of route 12', () => {
     for (const statement of statementsOf(log)) {
       expect(statement).not.toContain('drive_config_recheck');
     }
-  });
+  }, 180_000);
 });
 
 describe('the permission of route 12', () => {
