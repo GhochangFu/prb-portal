@@ -2,9 +2,8 @@
 // the worker sends. The data change is already committed when a notice is added, so an error of
 // the queue does not fail the answer (planner decision P12).
 import { errorFields } from '@prb/audit';
-import type { Channel } from '@prb/notify';
+import type { Channel, Notifier } from '@prb/notify';
 import type { Logger } from 'pino';
-import type { AccountRuntime } from './account.runtime.js';
 
 export interface Notice {
   templateCode: string;
@@ -15,9 +14,10 @@ export interface Notice {
 }
 
 // Adds the notice jobs. An error gives 1 log line notice_enqueue_failed (the template, the
-// channel, the name and the code of the error; never the recipient) and is not thrown.
+// channel, the name and the code of the error; never the recipient) and is not thrown. runtime: the
+// runtime of the candidate accounts or of the staff accounts (R1-45).
 export async function sendNotices(
-  runtime: AccountRuntime,
+  runtime: { notifier: Notifier },
   logger: Logger,
   notices: readonly Notice[],
   requestId: string | null,

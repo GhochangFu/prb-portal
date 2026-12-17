@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { ApiGroup } from '@prb/config';
+import { loadOtpConfig } from '@prb/notify';
 import { loadAadhaarKeyRing } from '@prb/profile';
 import { loadStaffConfig } from '@prb/staff';
 import { accountTestEnv, adminTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
@@ -80,6 +81,7 @@ export function testConfig(
       ? {
           staff: loadStaffConfig({ NODE_ENV: 'test', ...staffTestEnv() }),
           helpdesk: { aadhaarKeys: loadAadhaarKeyRing({ ...adminTestEnv() }) },
+          staffOtp: loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
         }
       : {}),
   };

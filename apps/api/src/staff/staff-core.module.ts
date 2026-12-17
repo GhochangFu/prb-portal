@@ -4,6 +4,7 @@
 // the group inject STAFF_RUNTIME.
 import { type DynamicModule, Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
+import type { OtpConfig } from '@prb/notify';
 import type { StaffConfig } from '@prb/staff';
 import { StaffAdminController } from './admin/staff-admin.controller.js';
 import { StaffAdminService } from './admin/staff-admin.service.js';
@@ -21,6 +22,7 @@ import { STAFF_RUNTIME } from './tokens.js';
 export class StaffCoreModule {
   static forConfig(
     config: StaffConfig,
+    otp: OtpConfig,
     options: StaffAppOptions,
     connections: StaffConnections,
   ): DynamicModule {
@@ -35,10 +37,10 @@ export class StaffCoreModule {
         StaffAdminController,
       ],
       providers: [
-        // The runtime closes its pool and its Redis client in its onModuleDestroy.
+        // The runtime closes its queue, its pool and its Redis clients in its onModuleDestroy.
         {
           provide: STAFF_RUNTIME,
-          useFactory: () => openStaffRuntime(config, connections, options),
+          useFactory: () => openStaffRuntime(config, otp, connections, options),
         },
         StaffRouteCheck,
         StaffLoginService,

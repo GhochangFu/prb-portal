@@ -11,7 +11,7 @@ import {
 import type { EnqueueInput } from '@prb/notify';
 import { testPassword } from '@prb/testing';
 import type { Redis } from 'ioredis';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createLoginLimit,
   type LimitTake,
@@ -287,8 +287,11 @@ describe('staff runtime', () => {
     expect((await w.keys('bull:notification:*')).length).toBeGreaterThan(0);
 
     // The close of the app closes the queue Redis and the Redis of the state.
+    // The disconnect ends each client after its socket closes.
     await m.app.close();
-    expect(runtime.queueRedis.status).toBe('end');
-    expect(runtime.redis.status).toBe('end');
+    await vi.waitFor(() => {
+      expect(runtime.queueRedis.status).toBe('end');
+      expect(runtime.redis.status).toBe('end');
+    });
   });
 });
