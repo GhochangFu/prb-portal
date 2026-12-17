@@ -198,6 +198,35 @@ export function mixFeeDrive(): LoadedDrive {
   });
 }
 
+/** The edit window of `D_E` (R1-22 test-case file), with `CC`. */
+export const EDIT_WINDOW = {
+  opensAt: '2024-04-08T00:00:00+05:30',
+  closesAt: '2024-04-14T23:59:59+05:30',
+  maxEdits: 1,
+  fields: ['category', 'service_years', 'class_x_year', 'govt_organisation'],
+  categoryChanges: [
+    { from: 'G', to: ['O', 'C', 'T'] },
+    { from: 'O', to: ['G', 'C', 'T'] },
+  ],
+};
+
+/**
+ * `t_edit_2024` (R1-22): a copy of `wbp_cons_2024` v2 with each fee row at an online total of 0 and
+ * the edit window of `D_E` with `CC`.
+ */
+export function editDrive(): LoadedDrive {
+  return editedDrive(
+    'wbp_cons_2024',
+    (config) => {
+      renamed(config, 't_edit_2024');
+      config.version = 1;
+      feeRowsOf(config).forEach(zeroFee);
+      config.editWindow = JSON.parse(JSON.stringify(EDIT_WINDOW)) as unknown;
+    },
+    2,
+  );
+}
+
 interface BandJson {
   id: string;
   when?: unknown;
