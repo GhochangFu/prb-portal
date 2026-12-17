@@ -16,7 +16,6 @@ import {
   EDIT_API,
   MA,
   NUMBER,
-  WE,
   answerOf,
   editLinkOf,
   editNotice,
@@ -247,7 +246,7 @@ test.describe('the edit of a submitted application', () => {
         const active = document.activeElement as HTMLElement | null;
         if (active === null || active === document.body) return null;
         const style = getComputedStyle(active);
-        const what = `${active.tagName} ${active.getAttribute('name') ?? ''} ${(active.textContent ?? '').trim().slice(0, 30)}`;
+        const what = `${active.tagName} ${active.getAttribute('name') ?? ''} ${active.textContent.trim().slice(0, 30)}`;
         return {
           what,
           outline: `${style.outlineWidth} ${style.outlineStyle}`,
