@@ -6,9 +6,15 @@ import { NotifyError } from './errors.js';
 
 export const CHANNELS = ['sms', 'email'] as const;
 export type Channel = (typeof CHANNELS)[number];
-export const PURPOSES = ['registration', 'password_reset', 'contact_change'] as const;
+// R1-45: staff_password_reset is the reset of a staff password (admin group, e-mail only).
+export const PURPOSES = [
+  'registration',
+  'password_reset',
+  'contact_change',
+  'staff_password_reset',
+] as const;
 export type Purpose = (typeof PURPOSES)[number];
-// The purposes of the public routes.
+// The purposes of the public candidate routes (not staff_password_reset).
 export const PUBLIC_PURPOSES = ['registration', 'password_reset'] as const;
 
 const MOBILE_INPUT_MAX = 20;
