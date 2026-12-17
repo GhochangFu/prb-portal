@@ -157,3 +157,149 @@ describe('Modal', () => {
     expect(container.textContent).not.toMatch(/withdraw/i);
   });
 });
+
+// R1-52: the alert variant for the staff session warning of the console. The default (no `alert`)
+// keeps the markup of R1-38.
+function staffWarning(
+  options: {
+    safe?: boolean;
+    onStay?: () => void;
+    onSignOut?: () => void;
+    onClose?: () => void;
+  } = {},
+) {
+  const { safe = true, onStay = vi.fn(), onSignOut = vi.fn(), onClose = vi.fn() } = options;
+  return (
+    <Modal
+      open
+      alert
+      title="Your session will end soon"
+      {...(safe ? { safeAction: { label: 'Stay signed in', onClick: onStay } } : {})}
+      otherAction={{ label: 'Sign out', onClick: onSignOut }}
+      onClose={onClose}
+    >
+      <p>Your session ends in 2 minutes.</p>
+    </Modal>
+  );
+}
+
+describe('Modal alert variant (R1-52)', () => {
+  it('TC-R1-52-30 (unit) Modal alert: alertdialog, modal, labelled, described, no Close button, 2 buttons', () => {
+    const onStay = vi.fn();
+    const onSignOut = vi.fn();
+    const { container } = render(staffWarning({ onStay, onSignOut }));
+    const dialog = dialogOf(container);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(dialog.getAttribute('class')).toBe('rb-modal');
+    expect(dialog.getAttribute('role')).toBe('alertdialog');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(screen.getByRole('alertdialog', { name: 'Your session will end soon' })).toBe(dialog);
+
+    const titleId = dialog.getAttribute('aria-labelledby') ?? '';
+    expect(titleId).not.toBe('');
+    expect(document.getElementById(titleId)?.tagName).toBe('H2');
+    expect(document.getElementById(titleId)?.textContent).toBe('Your session will end soon');
+
+    const bodyId = dialog.getAttribute('aria-describedby') ?? '';
+    expect(bodyId).not.toBe('');
+    expect(bodyId).not.toBe(titleId);
+    const body = document.getElementById(bodyId);
+    expect(body?.getAttribute('class')).toBe('rb-modal-body');
+    expect(body?.textContent).toBe('Your session ends in 2 minutes.');
+    expect(body?.closest('dialog')).toBe(dialog);
+    // The body is not a live region (the dialog role announces it one time).
+    expect(dialog.querySelector('[aria-live]')).toBeNull();
+
+    expect(dialog.querySelector('.rb-modal-close')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    const buttons = dialog.querySelectorAll('button');
+    expect(buttons).toHaveLength(2);
+    expect(dialog.querySelectorAll('a')).toHaveLength(0);
+
+    const safe = screen.getByRole('button', { name: 'Stay signed in' });
+    expect(safe.getAttribute('class')).toBe('rb-btn rb-btn-primary');
+    expect(document.activeElement).toBe(safe);
+
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    expect(signOut.tagName).toBe('BUTTON');
+    expect(signOut.getAttribute('type')).toBe('button');
+    expect(signOut.getAttribute('class')).toBe('rb-btn rb-btn-secondary');
+    fireEvent.click(signOut);
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+    expect(onStay).not.toHaveBeenCalled();
+    fireEvent.click(safe);
+    expect(onStay).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-52-30 (unit) Modal alert: Escape calls onClose; the host decides what it does', () => {
+    const onClose = vi.fn();
+    const { container } = render(staffWarning({ onClose }));
+    const cancel = new Event('cancel', { cancelable: true });
+    act(() => {
+      dialogOf(container).dispatchEvent(cancel);
+    });
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-52-30 (unit) Modal alert: an otherAction with href stays a link', () => {
+    const { container } = render(
+      <Modal
+        open
+        alert
+        title="Your session will end soon"
+        safeAction={{ label: 'Stay signed in', onClick: vi.fn() }}
+        otherAction={{ label: 'Sign out', href: '/sign-out' }}
+        onClose={vi.fn()}
+      >
+        <p>Text</p>
+      </Modal>,
+    );
+    const link = screen.getByRole('link', { name: 'Sign out' });
+    expect(link.getAttribute('href')).toBe('/sign-out');
+    expect(dialogOf(container).querySelectorAll('button')).toHaveLength(1);
+  });
+
+  it('TC-R1-52-37 (unit) Modal alert with no safeAction: exactly 1 button, with the focus', () => {
+    const onSignOut = vi.fn();
+    const { container } = render(staffWarning({ safe: false, onSignOut }));
+    const dialog = dialogOf(container);
+    expect(dialog.getAttribute('role')).toBe('alertdialog');
+    const buttons = dialog.querySelectorAll('button');
+    expect(buttons).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Stay signed in' })).toBeNull();
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    expect(document.activeElement).toBe(signOut);
+    fireEvent.click(signOut);
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+
+    const html = renderToStaticMarkup(staffWarning({ safe: false }));
+    expect(html).toContain(
+      '<button type="button" class="rb-btn rb-btn-secondary" autofocus="">Sign out</button>',
+    );
+  });
+
+  it('TC-R1-52-30 (unit) Modal default does not change: the markup of today', () => {
+    const html = renderToStaticMarkup(
+      <Modal
+        open
+        title="T"
+        safeAction={{ label: 'Stay logged in', onClick: () => undefined }}
+        otherAction={{ label: 'Log out', href: '/log-out' }}
+        onClose={() => undefined}
+      >
+        <p>Body</p>
+      </Modal>,
+    );
+    const id = /aria-labelledby="([^"]+)"/.exec(html)?.[1] ?? '';
+    expect(id).not.toBe('');
+    expect(html.split(id).join('ID')).toBe(
+      '<dialog class="rb-modal" aria-labelledby="ID"><div class="rb-modal-head"><h2 id="ID">T</h2>' +
+        '<button type="button" class="rb-modal-close" aria-label="Close"><svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>' +
+        '<div class="rb-modal-body"><p>Body</p></div><div class="rb-modal-foot">' +
+        '<a class="rb-btn rb-btn-secondary" href="/log-out">Log out</a>' +
+        '<button type="button" class="rb-btn rb-btn-primary" autofocus="">Stay logged in</button></div></dialog>',
+    );
+  });
+});
