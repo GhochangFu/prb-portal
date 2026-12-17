@@ -368,8 +368,8 @@
           "section": "service",
           "type": "yes_no",
           "label": {
-            "en": "Military service",
-            "bn": "সামরিক পরিষেবা"
+            "en": "Are you a Meritorious Sports Person?",
+            "bn": "আপনি কি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন)?"
           },
           "required": true
         },
