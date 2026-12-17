@@ -13,3 +13,4 @@ export {
   viewA10,
 } from './seed.js';
 export type { SeedPerson, SeedImages, SeedOptions, SeedWorld } from './seed.js';
+export { H1, H2, H3, K1, K2 } from './legacy-seed.js';
