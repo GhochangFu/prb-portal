@@ -6,9 +6,11 @@ import {
   profileFormValues,
   type DraftAddress,
   type DraftProfile,
+  type DraftValues,
   type DraftView,
 } from '@prb/application';
 import { loadDriveConfigText } from '@prb/drives';
+import type { SeedOptions } from './seed.js';
 
 /** K1: the checksum key of the tests (38 characters). */
 export const K1 = 'fake-application-pdf-checksum-key-0001';
@@ -49,7 +51,7 @@ export interface LegacyCandidate {
   applicationNo: string;
   profile: DraftProfile;
   /** The form values that do not come from the profile (drive codes). */
-  values: Record<string, unknown>;
+  values: DraftValues;
   place: string;
   submittedAt: Date;
   language: 'en' | 'bn';
@@ -144,7 +146,7 @@ const F1_PROFILE: DraftProfile = {
   languages: [{ language: 'bengali', ability: 'read_write_speak' }],
 };
 
-const F1_VALUES: Record<string, unknown> = {
+const F1_VALUES: DraftValues = {
   service_group: 'H',
   service_years: 3,
   service_months: 2,
@@ -342,4 +344,32 @@ export function legacyView(candidate: LegacyCandidate): DraftView {
     },
     applicantName: personal.name,
   });
+}
+
+/**
+ * The seed options of the candidate on the test drive file (version 2 with the legacy template):
+ * the profile snapshot and the form values of the candidate, its account and its submit.
+ */
+export function legacySeedOptions(candidate: LegacyCandidate): SeedOptions {
+  const { personal, contact } = candidate.profile;
+  return {
+    driveFile: LEGACY_DRIVE_FILE,
+    edit: legacyDriveEdit,
+    profile: candidate.profile,
+    values: candidate.values,
+    candidate: {
+      name: personal.name,
+      fatherName: personal.fatherName,
+      motherName: personal.motherName,
+      gender: personal.gender ?? '',
+      mobile: contact.mobile,
+      email: contact.email,
+      applicationNo: candidate.applicationNo,
+      place: candidate.place,
+      language: candidate.language,
+    },
+    paymentState: candidate.paymentState,
+    submittedAt: candidate.submittedAt,
+    configVersion: 2,
+  };
 }

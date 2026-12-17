@@ -1,6 +1,6 @@
 // The document model of the legacy form (R1-76, plan Task 6). The expected values are the values
 // of the test-case file; the checksum H2 is a literal made with openssl.
-import type { DraftAddress } from '@prb/application';
+import type { DraftAddress, DraftValues } from '@prb/application';
 import { t } from '@prb/ui/text';
 import { describe, expect, it } from 'vitest';
 import {
@@ -217,7 +217,7 @@ describe('legacyDocumentModelOf', () => {
   });
 
   it('TC-R1-76-25 the service texts have 2 digits', () => {
-    const cases: [Record<string, unknown>, [string, string, string]][] = [
+    const cases: [DraftValues, [string, string, string]][] = [
       [{ service_group: 'N' }, ['00', '00', '00']],
       [
         { service_group: 'H', service_years: 3, service_months: 2, service_days: 5 },

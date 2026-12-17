@@ -29,6 +29,7 @@ export {
   T2,
   legacyDrive,
   legacyDriveEdit,
+  legacySeedOptions,
   legacyView,
 } from './legacy-seed.js';
 export type { LegacyCandidate } from './legacy-seed.js';
