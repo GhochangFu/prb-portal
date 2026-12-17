@@ -24,6 +24,12 @@ const nextConfig: NextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         ],
       },
+      // R1-25 (planner decision P14): the helpdesk pages send no Referer, also not to the console
+      // origin. For the same header, the last matching entry wins (test TC-R1-25-60).
+      {
+        source: '/helpdesk/:path*',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
     ]);
   },
 };

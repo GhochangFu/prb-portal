@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ConfigError } from '@prb/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { consoleTrustProxyHops, loadConsoleEnv } from '../lib/console-env.js';
+import { consoleTrustProxyHops, loadConsoleEnv, loadFilesOrigin } from '../lib/console-env.js';
 
 /** The error of loadConsoleEnv for an environment, or undefined. */
 function errorOf(env: NodeJS.ProcessEnv): unknown {
@@ -86,5 +86,60 @@ describe('console TRUST_PROXY_HOPS', () => {
     expect((error as ConfigError).variables).toEqual(['TRUST_PROXY_HOPS']);
     vi.stubEnv('TRUST_PROXY_HOPS', '2');
     expect(consoleTrustProxyHops()).toBe(2);
+  });
+});
+
+describe('console FILES_S3_PUBLIC_ENDPOINT', () => {
+  type NodeEnv = NodeJS.ProcessEnv['NODE_ENV'];
+
+  /** The error of loadFilesOrigin for an environment, or undefined. */
+  function filesErrorOf(env: NodeJS.ProcessEnv): unknown {
+    try {
+      loadFilesOrigin(env);
+      return undefined;
+    } catch (error) {
+      return error;
+    }
+  }
+
+  it.each([
+    ['test', 'http://store.test:8333'],
+    ['development', 'http://localhost:9000'],
+    ['production', 'https://files.prb.example.test'],
+    ['production', 'http://127.0.0.1:3112'],
+    ['production', 'http://localhost:3112'],
+    ['production', 'http://[::1]:3112'],
+  ])('TC-R1-25-62 (env) NODE_ENV %s: %s is the origin of the store', (nodeEnv, value) => {
+    expect(loadFilesOrigin({ NODE_ENV: nodeEnv as NodeEnv, FILES_S3_PUBLIC_ENDPOINT: value })).toBe(
+      value,
+    );
+  });
+
+  it.each([
+    ['test', undefined],
+    ['test', ''],
+    ['test', 'ftp://store.test'],
+    ['test', 'http://store.test:8333/bucket'],
+    ['test', 'http://user:pw@store.test:8333'],
+    ['test', 'http://store.test:8333?x=1'],
+    ['production', 'http://store.test:8333'],
+    ['production', 'http://files.prb.example.test'],
+  ])(
+    'TC-R1-25-62 (env) NODE_ENV %s: %s gives a ConfigError with only the name',
+    (nodeEnv, value) => {
+      const env: NodeJS.ProcessEnv =
+        value === undefined
+          ? { NODE_ENV: nodeEnv as NodeEnv }
+          : { NODE_ENV: nodeEnv as NodeEnv, FILES_S3_PUBLIC_ENDPOINT: value };
+      const error = filesErrorOf(env);
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).variables).toEqual(['FILES_S3_PUBLIC_ENDPOINT']);
+      if (value) expect((error as ConfigError).message).not.toContain(value);
+    },
+  );
+
+  it('TC-R1-25-62 (env) .env.example names FILES_S3_PUBLIC_ENDPOINT for the console server', () => {
+    const text = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+    expect(text).toMatch(/^# The console server .*FILES_S3_PUBLIC_ENDPOINT/m);
   });
 });

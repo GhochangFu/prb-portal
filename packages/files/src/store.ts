@@ -26,11 +26,12 @@ export interface FileStore {
   /**
    * A GET link for 1 key. attachment: P15. fileName: the name of the download
    * (^[A-Za-z0-9._-]{1,64}$, not only dots), only with attachment (R1-17 P10); another name gives
-   * FileStorageError. No call to the store.
+   * FileStorageError. contentType: the type of the answer (the signed response-content-type,
+   * R1-25). No call to the store.
    */
   presignGet(
     key: string,
-    options?: { attachment?: boolean; fileName?: string },
+    options?: { attachment?: boolean; fileName?: string; contentType?: string },
   ): Promise<{ url: string; expiresAt: Date }>;
   /** The size of the object, or undefined when the key has no object (HeadObject). */
   sizeOf(key: string): Promise<number | undefined>;
@@ -186,6 +187,9 @@ export function createFileStore(
             Bucket: s3.bucket,
             Key: key,
             ...(disposition === undefined ? {} : { ResponseContentDisposition: disposition }),
+            ...(getOptions.contentType === undefined
+              ? {}
+              : { ResponseContentType: getOptions.contentType }),
           }),
           { expiresIn: config.readLinkTtlSeconds, signingDate },
         );

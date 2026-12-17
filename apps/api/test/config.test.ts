@@ -7,7 +7,7 @@ import { ConfigError } from '@prb/config';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
 import { AadhaarKeyRing, createAadhaarKeyRing, decryptAadhaar, encryptAadhaar } from '@prb/profile';
-import { accountTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
+import { accountTestEnv, adminTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
@@ -127,7 +127,7 @@ describe('loadApiConfig, candidate accounts', () => {
     });
   });
 
-  it('TC-R1-06-03 (a) the admin group with only the R1-01 settings loads and candidate is null', () => {
+  it('TC-R1-06-03 (a-admin) the admin group with the staff settings and the 2 key settings loads and candidate is null', () => {
     const config = loadApiConfig({
       NODE_ENV: 'test',
       API_GROUP: 'admin',
@@ -135,14 +135,15 @@ describe('loadApiConfig, candidate accounts', () => {
       CENTRAL_DATABASE_URL: 'postgres://prb_app@localhost:5432/prb_central',
       REDIS_URL: 'redis://localhost:6379',
       LOG_LEVEL: 'info',
-      ...staffTestEnv(),
+      ...adminTestEnv(),
     });
     expect(config.candidate).toBeNull();
     expect(config.apiGroup).toBe('admin');
+    expect(config.helpdesk?.aadhaarKeys).toBeInstanceOf(AadhaarKeyRing);
     // The admin group reads none of the candidate settings: a bad value is not seen.
     const bad = loadApiConfig({
       ...s1(),
-      ...staffTestEnv(),
+      ...adminTestEnv(),
       API_GROUP: 'admin',
       SESSION_HMAC_KEY: 'short',
     });
@@ -258,16 +259,22 @@ describe('loadApiConfig, candidate accounts', () => {
     expectNoValue(all, secretsOf(env));
   });
 
-  it('TC-R1-06-03 (names) only the candidate group reads the AADHAAR settings', () => {
-    // R1-12: the candidate group reads AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. The admin
-    // group reads none: a bad value or no value is not seen.
-    const admin = loadApiConfig({
-      ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
-      ...staffTestEnv(),
-      API_GROUP: 'admin',
-      AADHAAR_ENC_KEYS: 'x',
-    });
+  it('TC-R1-06-03 (names) only the candidate group and the admin group read the AADHAAR settings', () => {
+    // R1-12 and R1-25: the candidate group and the admin group read AADHAAR_ENC_KEYS and
+    // AADHAAR_ENC_ACTIVE_KEY_ID (the admin group only to decrypt). The other services do not.
+    const admin = loadApiConfig({ ...s1(), ...adminTestEnv(), API_GROUP: 'admin' });
     expect(admin.candidate).toBeNull();
+    expect(admin.helpdesk?.aadhaarKeys.keyIds).toEqual(['k1']);
+    expect(
+      failure(() =>
+        loadApiConfig({
+          ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
+          ...staffTestEnv(),
+          API_GROUP: 'admin',
+          AADHAAR_ENC_KEYS: 'x',
+        }),
+      ).variables,
+    ).toEqual(['AADHAAR_ENC_ACTIVE_KEY_ID']);
     for (const file of [
       '../../otp/src/config.ts',
       '../../../packages/bot-check/src/config.ts',

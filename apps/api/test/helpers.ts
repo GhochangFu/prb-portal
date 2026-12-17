@@ -3,8 +3,9 @@ import { Writable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { ApiGroup } from '@prb/config';
+import { loadAadhaarKeyRing } from '@prb/profile';
 import { loadStaffConfig } from '@prb/staff';
-import { accountTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
+import { accountTestEnv, adminTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
 import { loadApiConfig, type ApiConfig } from '../src/config.js';
 
 export const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -45,7 +46,8 @@ function hasWholeWord(text: string, word: string): boolean {
 
 // The settings of an app of the group. The candidate group gets the settings of the candidate
 // accounts (S1: accountTestEnv and notifyTestEnv, with new keys at each call). The admin group gets
-// the settings of the staff accounts (staffTestEnv, with new keys at each call).
+// the settings of the staff accounts (staffTestEnv, with new keys at each call) and the Aadhaar key
+// ring of the helpdesk (R1-25, adminTestEnv, a new key at each call).
 export function testConfig(
   group: ApiGroup,
   urls: { postgresUrl: string; redisUrl: string },
@@ -75,7 +77,10 @@ export function testConfig(
     telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
     candidate,
     ...(group === 'admin'
-      ? { staff: loadStaffConfig({ NODE_ENV: 'test', ...staffTestEnv() }) }
+      ? {
+          staff: loadStaffConfig({ NODE_ENV: 'test', ...staffTestEnv() }),
+          helpdesk: { aadhaarKeys: loadAadhaarKeyRing({ ...adminTestEnv() }) },
+        }
       : {}),
   };
 }

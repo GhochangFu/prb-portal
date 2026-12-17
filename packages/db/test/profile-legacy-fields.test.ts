@@ -155,8 +155,11 @@ describe('R1-61 central migration 0024 (the legacy profile fields)', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-68: the hold work file (0025_hold_check_work) sorts after this file, so it is applied too.
-    expect(first.lines).toContain('central: applied 2');
+    // The new file and each later central file (R1-68 0025, R1-25 0026) apply in this run.
+    const fromNew = (await readdir(CENTRAL_DIR)).filter(
+      (file) => file.endsWith('.sql') && file.slice(0, -'.sql'.length) >= MIGRATION,
+    ).length;
+    expect(first.lines).toContain(`central: applied ${String(fromNew)}`);
     expect(first.lines).toContain(`  ${MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {

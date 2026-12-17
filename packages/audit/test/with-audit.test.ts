@@ -1114,6 +1114,22 @@ describe('withAudit', () => {
     ).toBe('ok');
   });
 
+  it('TC-R1-25-42 (isolation) the option repeatable read gives 1 snapshot for the reads of fn', async () => {
+    await world.stateA();
+    const drive = world.appDb(DRIVE);
+    const start = await mark();
+    const level = async (trx: Trx): Promise<string | undefined> => {
+      const result = await sql<{
+        level: string;
+      }>`select pg_catalog.current_setting('transaction_isolation') as level`.execute(trx);
+      return result.rows[0]?.level;
+    };
+    expect(await withAudit(drive, CTX1, level, { isolationLevel: 'repeatable read' })).toBe(
+      'repeatable read',
+    );
+    expect((await eventsAfter(start)).map((row) => row.action)).toEqual([CTX1.action]);
+  });
+
   it('TC-R1-03-73 (isolation) the option read committed holds on a database whose default is repeatable read', async () => {
     await world.stateA();
     await withAdmin(world, 'postgres', async (client) => {

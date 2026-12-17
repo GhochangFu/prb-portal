@@ -12,7 +12,7 @@ import { createWriteStream } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startOneOrigin } from './one-origin.ts';
-import { API_PORT, NEXT_PORT, ORIGIN_PORT, TAP_PORT } from './ports.ts';
+import { API_PORT, FILES_ORIGIN, NEXT_PORT, ORIGIN_PORT, TAP_PORT } from './ports.ts';
 import { consoleLogFile } from './state.ts';
 
 const appDir = fileURLToPath(new URL('../../', import.meta.url));
@@ -44,6 +44,8 @@ async function main(): Promise<void> {
     if (copy.status !== 0) throw new Error('copy-assets failed');
   } else {
     env.ADMIN_API_URL = `http://127.0.0.1:${String(TAP_PORT)}`;
+    // R1-25: the origin of the signed links of the file store (FILES_S3_PUBLIC_ENDPOINT of M).
+    env.FILES_S3_PUBLIC_ENDPOINT = FILES_ORIGIN;
   }
 
   const proxy = await startOneOrigin(ORIGIN_PORT, {

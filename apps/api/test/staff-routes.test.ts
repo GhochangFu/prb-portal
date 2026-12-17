@@ -7,6 +7,7 @@ import { AuditViewService } from '../src/audit-view/audit-view.service.js';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
+import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -57,6 +58,8 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/drives/:driveCode/versions/:version/recheck/export',
   'GET /admin/v1/duplicates',
   'GET /admin/v1/duplicates/:id',
+  'GET /admin/v1/helpdesk/candidates/:candidateId',
+  'GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link',
   'GET /admin/v1/me',
   'GET /admin/v1/meta',
   'GET /admin/v1/probe/drives/:d/boards/:b/verification',
@@ -76,6 +79,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/drives/:driveCode/versions/:version/withdraw',
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
+  'POST /admin/v1/helpdesk/search',
   'POST /admin/v1/probe/write',
   'POST /admin/v1/session',
   'POST /admin/v1/session/enrol',
@@ -168,6 +172,18 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ],
     ['GET /admin/v1/duplicates', 'get', '/admin/v1/duplicates', undefined],
     ['GET /admin/v1/duplicates/:id', 'get', `/admin/v1/duplicates/${id}`, undefined],
+    [
+      'GET /admin/v1/helpdesk/candidates/:candidateId',
+      'get',
+      `/admin/v1/helpdesk/candidates/${id}`,
+      undefined,
+    ],
+    [
+      'GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link',
+      'get',
+      `/admin/v1/helpdesk/candidates/${id}/files/${D1}/photo/link`,
+      undefined,
+    ],
     ['GET /admin/v1/me', 'get', ME, undefined],
     ['GET /admin/v1/probe/drives/:d/boards/:b/verification', 'get', PV(D1, 'B1'), undefined],
     ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
@@ -235,6 +251,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       `/admin/v1/duplicates/${id}/unlink`,
       { reasonCode: 'other', reason },
     ],
+    [
+      'POST /admin/v1/helpdesk/search',
+      'post',
+      '/admin/v1/helpdesk/search',
+      { kind: 'mobile', value: '9876543210' },
+    ],
     ['POST /admin/v1/probe/write', 'post', PW, undefined],
     ['POST /admin/v1/session/enrol', 'post', ENROL, undefined],
     ['POST /admin/v1/session/enrol/verify', 'post', ENROL_VERIFY, { code: totp }],
@@ -294,6 +316,7 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(DashboardService)),
       ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(RecheckExportService)),
+      ...spyAll(m.app.get(HelpdeskService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),

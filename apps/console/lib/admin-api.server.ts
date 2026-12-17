@@ -3,13 +3,14 @@
 // and the client address of the browser (D8), with no cache and a time limit. The console decides
 // no permission: the admin group checks each call.
 import 'server-only';
-import { consoleEnv } from './console-env';
+import { consoleEnv, consoleFilesOrigin } from './console-env';
 import {
   ENTRY_ID,
   type DuplicateAction,
   type DuplicatePairAnswer,
   type DuplicateQueueAnswer,
 } from './duplicate-view';
+import { CANDIDATE_ID, SLOT_PATH } from './helpdesk-view';
 import {
   HOLD_ID,
   type ActAnswer,
@@ -507,6 +508,172 @@ export function actDuplicate(
   }
   const path = `${DUPLICATES_PATH}/${id.toLowerCase()}/${DUPLICATE_ROUTE[action]}`;
   return post(path, token, forward, body);
+}
+
+// ---- The helpdesk search (R1-25). The search text goes only in the POST body: never in a URL or
+// a log line. ----
+
+/** 1 item of the search answer (the mobile number and the e-mail address are masked). */
+export interface HelpdeskItem {
+  candidateId: string;
+  registrationNo: string;
+  name: string;
+  dateOfBirth: string;
+  mobile: string;
+  email: string;
+  applications: number;
+  lastActivityAt: string | null;
+}
+
+/** The answer of POST /admin/v1/helpdesk/search. */
+export interface HelpdeskSearchAnswer {
+  kind: string;
+  items: HelpdeskItem[];
+  more: boolean;
+}
+
+const HELPDESK_SEARCH_PATH = '/admin/v1/helpdesk/search';
+
+/** 1 POST of /admin/v1/helpdesk/search with post(). The log line has only the path. */
+export function searchHelpdesk(
+  token: string,
+  forward: Forward & { origin: string | null },
+  body: Record<string, string>,
+): Promise<{ status: number; body: unknown } | { network: true }> {
+  return post(HELPDESK_SEARCH_PATH, token, forward, body);
+}
+
+/** 1 checked file of an application (no object key, no upload ID, no sha256, no link). */
+export interface HelpdeskFile {
+  slot: string;
+  label: { en: string; bn: string } | null;
+  contentType: string;
+  sizeBytes: number;
+  checkedAt: string | null;
+}
+
+/** 1 application of the detail; files null: the drive database did not answer (P7). */
+export interface HelpdeskApplication {
+  driveCode: string;
+  applicationNo: string | null;
+  applicationState: string | null;
+  paymentState: string | null;
+  changedAt: string;
+  files: HelpdeskFile[] | null;
+}
+
+/** The answer of GET /admin/v1/helpdesk/candidates/:id (the full values, owner Q2). */
+export interface HelpdeskCandidateAnswer {
+  candidateId: string;
+  registrationNo: string;
+  registeredAt: string;
+  profile: unknown; // the ProfileView of the admin group, shown with profileGroups()
+  applications: HelpdeskApplication[];
+}
+
+/** GET /admin/v1/helpdesk/candidates/:id. An id that fails CANDIDATE_ID makes no call: not_found. */
+export function getHelpdeskCandidate(
+  token: string,
+  forward: Forward,
+  candidateId: string,
+): Promise<Loaded<HelpdeskCandidateAnswer>> {
+  if (!CANDIDATE_ID.test(candidateId)) return Promise.resolve({ status: 'not_found' });
+  return load(`/admin/v1/helpdesk/candidates/${candidateId.toLowerCase()}`, token, forward);
+}
+
+/** The answer of the file route of the console for the link route of the admin group. */
+export type HelpdeskLinkLoaded =
+  | { status: 'ok'; url: string }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'bad_request' }
+  | { status: 'not_found'; code: 'drive_not_found' | 'slot_not_found' | 'file_not_found' | null }
+  | { status: 'unavailable' };
+
+// The pattern of the link route: the only path of a log line of a link call (the path has the
+// candidate ID, and the answer has the signed link).
+const HELPDESK_LINK_PATTERN =
+  '/admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link';
+const LINK_NOT_FOUND = new Set(['drive_not_found', 'slot_not_found', 'file_not_found']);
+
+// A link text of the admin group: printable ASCII with no space (a signed link of S3 is in this
+// form). Control characters (CR, LF, tab, NUL) never reach the URL parser, which drops some.
+const LINK_TEXT = /^[\x21-\x7e]+$/;
+
+// The url of a link answer: the href of an absolute URL of the origin of the store (storeOrigin),
+// with no user part, else null. Only the href goes to Location, never the text of the answer.
+function linkUrlOf(body: unknown, storeOrigin: string): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { url } = body as { url?: unknown };
+  if (typeof url !== 'string' || !LINK_TEXT.test(url) || !URL.canParse(url)) return null;
+  const parsed = new URL(url);
+  if (parsed.origin !== storeOrigin || parsed.username !== '' || parsed.password !== '') {
+    return null;
+  }
+  return parsed.href;
+}
+
+/**
+ * GET /admin/v1/helpdesk/candidates/:id/files/:driveCode/:slot/link. A candidate ID, a drive code
+ * (DRIVE_CODE) or a slot (SLOT_PATH: the slot rule of parseSlot) that fails its check makes no
+ * call: bad_request. A bad FILES_S3_PUBLIC_ENDPOINT makes no call: unavailable, with a log line
+ * that names only the setting. ok only for a link of the origin of the store (its href). The log
+ * line has only the route pattern, never the url.
+ */
+export async function getHelpdeskFileLink(
+  token: string,
+  forward: Forward,
+  target: { candidateId: string; driveCode: string; slot: string },
+): Promise<HelpdeskLinkLoaded> {
+  const { candidateId, driveCode, slot } = target;
+  if (!CANDIDATE_ID.test(candidateId) || !DRIVE_CODE.test(driveCode) || !SLOT_PATH.test(slot)) {
+    return { status: 'bad_request' };
+  }
+  let storeOrigin: string;
+  try {
+    storeOrigin = consoleFilesOrigin();
+  } catch (error) {
+    logUnavailable(forward, HELPDESK_LINK_PATTERN, {
+      errorName: error instanceof Error ? error.name : 'unknown',
+      setting: 'FILES_S3_PUBLIC_ENDPOINT',
+    });
+    return { status: 'unavailable' };
+  }
+  const path = `/admin/v1/helpdesk/candidates/${candidateId.toLowerCase()}/files/${driveCode}/${slot}/link`;
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
+      headers: callHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
+    });
+  } catch (error) {
+    logUnavailable(forward, HELPDESK_LINK_PATTERN, {
+      errorName: error instanceof Error ? error.name : 'unknown',
+    });
+    return { status: 'unavailable' };
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (res.status === 200) {
+    const url = linkUrlOf(body, storeOrigin);
+    if (url !== null) return { status: 'ok', url };
+    logUnavailable(forward, HELPDESK_LINK_PATTERN, { status: 200 });
+    return { status: 'unavailable' };
+  }
+  if (res.status === 400) return { status: 'bad_request' };
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 403) return { status: 'forbidden' };
+  if (res.status === 404) {
+    const error = (body as { error?: unknown } | null)?.error;
+    const code =
+      typeof error === 'string' && LINK_NOT_FOUND.has(error)
+        ? (error as 'drive_not_found' | 'slot_not_found' | 'file_not_found')
+        : null;
+    return { status: 'not_found', code };
+  }
+  // 503 drive_unavailable or storage_unavailable: a known state of the admin group, no log line.
+  if (res.status !== 503) logUnavailable(forward, HELPDESK_LINK_PATTERN, { status: res.status });
+  return { status: 'unavailable' };
 }
 
 // ---- The held applications (R1-68). The console calls only the admin group: the store of

@@ -68,10 +68,18 @@ describe('the functions of the audit log pages', () => {
   it('TC-R1-28-63: the navigation and the export control follow the catalogue', () => {
     // R1-26 adds the duplicate check (duplicate.read), R1-68 the held applications (hold.decide).
     const all = ['dashboard', 'drives', 'duplicates', 'holds', 'audit'];
-    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(all);
+    // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant).
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
+      'dashboard',
+      'drives',
+      'helpdesk',
+      'duplicates',
+      'holds',
+      'audit',
+    ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);
-    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
-    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['helpdesk', 'duplicates']);
     expect(consoleNavigation(FORGED, BUILT_FUNCTIONS)).not.toContain('audit');
     expect(vi.mocked(allows)).toHaveBeenCalled();
 

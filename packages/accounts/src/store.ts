@@ -215,6 +215,101 @@ export async function findAccountIdentities(
   return result.rows.map(toIdentity);
 }
 
+// The account for the helpdesk (R1-25): the identity, the mobile number and the e-mail address.
+// No password hash.
+export interface AccountContact extends AccountIdentity {
+  mobile: string;
+  email: string;
+}
+
+export type AccountContactKey =
+  | { by: 'id'; id: string }
+  | { by: 'ids'; ids: readonly string[] }
+  | { by: 'registrationNo'; registrationNo: string }
+  | { by: 'mobile'; mobile: string }
+  | { by: 'email'; email: string }
+  | { by: 'dateOfBirth'; dateOfBirth: string; after?: string };
+
+// The most rows of 1 read by date of birth (a date is shared by many accounts): 1 page. The next
+// page is the read with `after` = the registration number of the last row of the page.
+export const ACCOUNT_CONTACT_DATE_LIMIT = 1000;
+
+interface AccountContactRow extends AccountIdentityRow {
+  mobile: string;
+  email: string;
+}
+
+const CONTACT_COLUMNS = sql`id::text as id, registration_no, name,
+  pg_catalog.to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth, mobile, email,
+  created_at as registered_at`;
+
+// True for YYYY-MM-DD that is a real calendar date (the database would refuse 2003-13-45, and that
+// error would abort the transaction of the caller).
+function isRealDate(value: string): boolean {
+  if (!DATE_PATTERN.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    year >= 1 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+// The fixed statement of findAccountContacts for the key (a test reads its plan with EXPLAIN), or
+// undefined when the key cannot match an account (a bad UUID, a bad date or an empty list of IDs):
+// no query then. Each value is a parameter; the compare is an equal compare (no LIKE).
+export function accountContactsStatement(
+  key: AccountContactKey,
+): RawBuilder<AccountContactRow> | undefined {
+  const order = sql`order by registration_no collate "C"`;
+  switch (key.by) {
+    case 'id':
+      return UUID_PATTERN.test(key.id)
+        ? sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
+            where id = ${key.id}::uuid ${order}`
+        : undefined;
+    case 'ids': {
+      const valid = key.ids.filter((id) => UUID_PATTERN.test(id));
+      return valid.length === 0
+        ? undefined
+        : sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
+            where id = any(${valid}::uuid[]) ${order}`;
+    }
+    case 'registrationNo':
+      return sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
+        where registration_no = ${key.registrationNo} ${order}`;
+    case 'mobile':
+      return sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
+        where mobile = ${key.mobile} ${order}`;
+    case 'email':
+      return sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
+        where email = ${key.email} ${order}`;
+    case 'dateOfBirth':
+      return isRealDate(key.dateOfBirth)
+        ? sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
+            where date_of_birth = ${key.dateOfBirth}::date
+            ${key.after === undefined ? sql`` : sql`and registration_no collate "C" > ${key.after}`}
+            ${order} limit ${ACCOUNT_CONTACT_DATE_LIMIT}`
+        : undefined;
+  }
+}
+
+// The accounts of the key, in the order of registration_no collate "C". A date of birth gives at
+// most ACCOUNT_CONTACT_DATE_LIMIT accounts (1 page), with `after` only the accounts with a
+// registration number after it ("C" order; keyset paging). The key 'ids' reads many accounts with 1 statement
+// (an ID that is not a UUID is ignored). A date that is not a real date: [] with no query.
+export async function findAccountContacts(
+  db: Db,
+  key: AccountContactKey,
+): Promise<AccountContact[]> {
+  const statement = accountContactsStatement(key);
+  if (statement === undefined) return [];
+  const result = await statement.execute(db);
+  return result.rows.map((row) => ({ ...toIdentity(row), mobile: row.mobile, email: row.email }));
+}
+
 // Call it inside withAudit. id is the given UUID (the caller makes it before withAudit, for the
 // objectId of the audit context), or a new random UUID. The registration number comes from
 // nextval('public.candidate_registration_no_seq') and registrationNumber(now, value).

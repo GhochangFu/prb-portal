@@ -185,7 +185,9 @@ test('TC-R1-26-72 the browser sends each request of the duplicate pages to the c
   const [a1, a2] = [a[0], a[1]];
   if (a1 === undefined || a2 === undefined) throw new Error('no accounts');
   await signIn(page, world, 'PU4');
-  await expect(page).toHaveURL(/\/duplicates$/);
+  // R1-25: the first page of PU4 is the helpdesk search (its grant helpdesk.search in wbpc26).
+  await expect(page).toHaveURL(/\/helpdesk$/);
+  await page.goto('/duplicates');
 
   // The record starts after the sign-in (planner decision D21).
   const urls: string[] = [];

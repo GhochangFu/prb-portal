@@ -10,6 +10,7 @@ export interface LogFields {
   status?: number;
   errorName?: string;
   role?: string; // the code of a staff role (no secret)
+  setting?: string; // the name of a bad setting (never its value)
 }
 
 export function log(fields: LogFields): void {

@@ -430,7 +430,11 @@ describe('R1-68 the central migration 0025_hold_check_work', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    expect(first.lines).toContain('central: applied 1');
+    // The new file and each later central file (R1-25 0026) apply in this run.
+    const fromNew = (await readdir(DIRS.central)).filter(
+      (file) => file.endsWith('.sql') && file.slice(0, -'.sql'.length) >= CENTRAL_MIGRATION,
+    ).length;
+    expect(first.lines).toContain(`central: applied ${String(fromNew)}`);
     expect(first.lines).toContain(`  ${CENTRAL_MIGRATION}`);
     await withAdmin(world, CENTRAL, async (client) => {
       const problems = await client.query(

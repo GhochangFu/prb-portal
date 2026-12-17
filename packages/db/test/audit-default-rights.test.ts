@@ -150,6 +150,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0023_drive_config_withdraw',
         '0024_profile_legacy_fields',
         '0025_hold_check_work',
+        '0026_summary_application_no_index',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });

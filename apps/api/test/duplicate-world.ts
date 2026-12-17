@@ -16,7 +16,7 @@ import {
   type DuplicateStatus,
 } from '@prb/duplicates';
 import { createStaffPasswordHasher, loadArgon2Params, type StaffPasswordHasher } from '@prb/staff';
-import { staffTestEnv, testPassword } from '@prb/testing';
+import { adminTestEnv, testPassword } from '@prb/testing';
 import type { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -191,7 +191,7 @@ export interface DuplicateWorld extends ProfileWorld {
     name: StaffName,
     change?: { status?: 'active' | 'disabled'; mustChange?: boolean },
   ): Promise<Seeded>;
-  staffEnv: Record<string, string>; // 1 staffTestEnv() for each test
+  staffEnv: Record<string, string>; // 1 adminTestEnv() for each test
   admin(): Promise<StaffApiApp>; // M with the admin settings of this test and the clock
   staffLogin(app: StaffApiApp, seeded: Seeded): Promise<string>; // the Cookie header text
   // The values of the candidates of this test that a text must not have.
@@ -271,7 +271,7 @@ export function useDuplicateWorld(
       return hasher;
     };
     const baseAt = base.at.bind(base);
-    const staffEnv: Record<string, string> = { ...staffTestEnv() };
+    const staffEnv: Record<string, string> = { ...adminTestEnv() };
     const known_: {
       names: string[];
       fathers: string[];

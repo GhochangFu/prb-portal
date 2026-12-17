@@ -6,7 +6,7 @@ import {
   freePort,
   otlpPoints,
   otlpSpans,
-  staffTestEnv,
+  adminTestEnv,
   startEntry,
   startOtlpReceiver,
   waitForHttp,
@@ -50,7 +50,7 @@ async function start(group: 'candidate' | 'admin', r: OtlpReceiver): Promise<str
     TRUST_PROXY_HOPS: '1',
     OTEL_EXPORTER_OTLP_ENDPOINT: r.url,
     OTEL_METRIC_EXPORT_INTERVAL: '1000',
-    ...(group === 'admin' ? staffTestEnv() : {}),
+    ...(group === 'admin' ? adminTestEnv() : {}),
   });
   processes.push(p);
   const url = `http://127.0.0.1:${String(port)}`;

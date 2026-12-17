@@ -46,7 +46,10 @@ test('TC-R1-26-56 a PRB user with the grant lands on the queue and sees the open
   const dup = duplicateWorld(world, playwright);
   await dup.reset();
   const { q, a } = await dup.fq();
-  await signInInBrowser(page, world, 'PU4');
+  // R1-25: PU4 has helpdesk.search too (its first page is the helpdesk search); PU7 has only
+  // duplicate.check.
+  await world.seed('PU7');
+  await signInInBrowser(page, world, 'PU7');
 
   await expect(page).toHaveURL(/\/duplicates$/);
   expect(new URL(page.url()).pathname).toBe('/duplicates');
@@ -88,7 +91,9 @@ test('TC-R1-26-57 the filters change the list, the count and the URL', async ({
   await dup.reset();
   const { q } = await dup.fq();
   await signInInBrowser(page, world, 'PU4');
-  await expect(page).toHaveURL(/\/duplicates$/);
+  // R1-25: the first page of PU4 is the helpdesk search (its grant helpdesk.search in wbpc26).
+  await expect(page).toHaveURL(/\/helpdesk$/);
+  await page.goto('/duplicates');
 
   await expect(field(page, 'Drive').locator('option')).toHaveText([
     'All drives',
@@ -135,7 +140,9 @@ test('TC-R1-26-58 Next page and First page walk the 120 pairs', async ({
   const ids = await dup.pg();
   await world.seed('PU4');
   await signInInBrowser(page, world, 'PU4');
-  await expect(page).toHaveURL(/\/duplicates$/);
+  // R1-25: the first page of PU4 is the helpdesk search (its grant helpdesk.search in wbpc26).
+  await expect(page).toHaveURL(/\/helpdesk$/);
+  await page.goto('/duplicates');
 
   const total = '120 pairs match these filters.';
   await expect(count(page)).toHaveText(total);
@@ -168,7 +175,9 @@ test('TC-R1-26-59 the empty state, a bad filter and a list error', async ({
   await dup.reset();
   await dup.fq();
   await signInInBrowser(page, world, 'PU4');
-  await expect(page).toHaveURL(/\/duplicates$/);
+  // R1-25: the first page of PU4 is the helpdesk search (its grant helpdesk.search in wbpc26).
+  await expect(page).toHaveURL(/\/helpdesk$/);
+  await page.goto('/duplicates');
   const first = (await (await page.request.get('/admin/v1/duplicates?limit=1')).json()) as {
     nextCursor: string;
   };

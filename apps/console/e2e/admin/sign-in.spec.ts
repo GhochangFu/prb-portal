@@ -192,8 +192,9 @@ test('TC-R1-24-34 a PRB user with no function sees the notice and gets 403 on th
   world,
 }) => {
   await world.seedST();
-  await world.seed('PU1');
-  await signInInBrowser(page, world, 'PU1');
+  // R1-25: PU1 has helpdesk.search (a built function now); PU5 (duplicate.review only) has none.
+  await world.seed('PU5');
+  await signInInBrowser(page, world, 'PU5');
   await expect(page).toHaveURL(`${E2E_ORIGIN}/`);
   await expect(
     page.getByText('Your account has no function in the console now. Ask a super admin.'),

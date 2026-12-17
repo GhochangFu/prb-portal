@@ -7,16 +7,23 @@
 // (ready: kpsi26, wbpc26); the rights of prb_app that a test takes away are given back; the clock
 // of M is at T26.
 import { randomUUID } from 'node:crypto';
-import { hashPassword, insertAccount } from '@prb/accounts';
-import { openDatabase, parseConnectionUrl, withAudit, type AuditContext } from '@prb/audit';
+import { insertAccount } from '@prb/accounts';
+import { withAudit } from '@prb/audit';
 import { writeSection } from '@prb/profile';
 import type { APIRequest, APIRequestContext } from '@playwright/test';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import pg from 'pg';
+import {
+  asApp,
+  clearCandidates,
+  guardOff,
+  SEED_CONTEXT,
+  seedHash,
+  setting,
+} from './candidate-seed';
 import { control } from './control';
 import { E2E_ORIGIN, UA } from './ports';
-import { readState } from './state';
 import type { Row, SeedName, World } from './world';
 
 // T0 of the test-case file of R1-26 (15:30 IST).
@@ -180,53 +187,6 @@ const FQ_NAMES = [
   'LIPIKA NANDI',
 ] as const;
 
-// The context of the seed writes of the candidates.
-const SEED_CONTEXT: AuditContext = {
-  actorId: null,
-  actorRole: 'system',
-  action: 'test.seed',
-  objectType: 'candidate_account',
-  ip: null,
-};
-
-// The smallest Argon2id settings that hashPassword accepts: the seeded candidates never log in.
-const CHEAP_ARGON2 = { memoryKib: 8, timeCost: 1, parallelism: 1 };
-let passwordHash: Promise<string> | undefined;
-// 1 password hash for all the seeded candidates.
-function seedHash(): Promise<string> {
-  passwordHash ??= hashPassword(randomUUID(), CHEAP_ARGON2);
-  return passwordHash;
-}
-
-function setting(name: string): string {
-  const value = readState()?.env[name];
-  if (value === undefined || value === '') throw new Error(`${name} is not set`);
-  return value;
-}
-
-// The superuser on prb_central with no trigger (a test set-up, not a change of the portal).
-async function guardOff<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: setting('PRB_E2E_ADMIN_URL') });
-  client.on('error', () => undefined);
-  await client.connect();
-  try {
-    await client.query('set session_replication_role = replica');
-    return await fn(client);
-  } finally {
-    await client.end();
-  }
-}
-
-// prb_app on prb_central for the time of fn.
-async function asApp<T>(fn: (db: Kysely<unknown>) => Promise<T>): Promise<T> {
-  const db = openDatabase<unknown>(parseConnectionUrl(setting('PRB_E2E_APP_URL')), 1);
-  try {
-    return await fn(db);
-  } finally {
-    await db.destroy();
-  }
-}
-
 // Removes the last accepted TOTP steps of the staff accounts (R1-07: a code is accepted 1 time,
 // and no code of an earlier step after it). The Given steps move the clock of M back and log in
 // again at the same time: this is test support for the moves of the clock, not a change of M.
@@ -346,21 +306,7 @@ export function duplicateWorld(world: World, playwright: { request: APIRequest }
   const dup: DuplicateE2e = {
     async reset() {
       await guardOff(async (c) => {
-        // R1-68: the work rows of the hold re-check refer to the accounts.
-        await c.query('delete from public.hold_check_work');
-        await c.query('delete from public.candidate_link');
-        await c.query('delete from public.duplicate_entry');
-        await c.query('delete from public.duplicate_check_work');
-        await c.query('delete from public.candidate_summary');
-        await c.query('delete from public.candidate_profile');
-        await c.query('delete from public.candidate_account');
-        await c.query("update public.drive_database set state = 'failed' where drive_code = $1", [
-          'kpc26',
-        ]);
-        await c.query(
-          "update public.drive_database set state = 'ready' where drive_code = any($1::text[])",
-          [['kpsi26', 'wbpc26']],
-        );
+        await clearCandidates(c);
         await setRight(c, 'audit-insert', true);
         await setRight(c, 'entry-update', true);
       });

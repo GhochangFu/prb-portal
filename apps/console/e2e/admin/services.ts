@@ -46,7 +46,7 @@ import {
   type TreeDrive,
 } from '@prb/drive-config/test-support';
 import { startAuditWorld } from '@prb/test-world';
-import { staffTestEnv, startOwnRedis } from '@prb/testing';
+import { adminTestEnv, startObjectStore, startOwnRedis } from '@prb/testing';
 import { createApp, loadApiConfig } from 'api/app';
 import { applicationSourceModule } from 'api/application-source';
 import type { Kysely } from 'kysely';
@@ -56,6 +56,8 @@ import {
   CONFIG_DRIVES,
   CONTROL_PORT,
   E2E_ORIGIN,
+  FILES_ORIGIN,
+  FILES_PORT,
   TAP_PORT,
 } from './ports.ts';
 import { STATE_FILE, consoleLogFile, type ServicesState } from './state.ts';
@@ -236,13 +238,34 @@ async function start(
   stops: (() => Promise<unknown>)[],
 ): Promise<Record<string, string>> {
   // allSettled: a container that started is stopped also when the other did not start.
-  const [auditStart, redisStart] = await Promise.allSettled([startAuditWorld(), startOwnRedis()]);
+  // R1-25: the store S (SeaweedFS) of the candidate files of the helpdesk.
+  const [auditStart, redisStart, filesStart] = await Promise.allSettled([
+    startAuditWorld(),
+    startOwnRedis(),
+    // A fixed port: the console server reads FILES_S3_PUBLIC_ENDPOINT (FILES_ORIGIN) at its start.
+    startObjectStore({ hostPort: FILES_PORT }),
+  ]);
+  if (filesStart.status === 'fulfilled') stops.unshift(() => filesStart.value.stop());
   if (redisStart.status === 'fulfilled') stops.unshift(() => redisStart.value.stop());
   if (auditStart.status === 'fulfilled') stops.unshift(() => auditStart.value.stop());
   if (auditStart.status === 'rejected') throw auditStart.reason;
   if (redisStart.status === 'rejected') throw redisStart.reason;
+  if (filesStart.status === 'rejected') throw filesStart.reason;
   const audit = auditStart.value;
   const redis = redisStart.value;
+  const files = filesStart.value;
+  // M reads the settings FILES_S3_* from process.env at the first use of the store.
+  Object.assign(process.env, {
+    FILES_S3_BUCKET: files.filesBucket,
+    FILES_S3_ENDPOINT: files.endpoint,
+    FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,
+    FILES_S3_REGION: files.region,
+    FILES_S3_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
+    FILES_S3_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
+    // R1-25: M opens the drive databases (the files of the helpdesk detail) with the login of this
+    // setting, read from process.env at the first use (drive-connections.provider.ts).
+    CENTRAL_DATABASE_URL: audit.appUrl,
+  });
   await audit.stateA(...READY_DRIVES);
   // The registry of E. No row goes through a trigger (a test set-up, not a change of the portal).
   await audit.guardOff(CENTRAL, async (c) => {
@@ -295,7 +318,7 @@ async function start(
   };
 
   // S7: the staff settings with new keys at each run, and the origin of the tests.
-  const staffEnv = staffTestEnv();
+  const staffEnv = adminTestEnv();
   const baseEnv: Record<string, string> = {
     ...staffEnv,
     NODE_ENV: 'test',
@@ -538,6 +561,17 @@ async function start(
     PRB_E2E_APP_URL: audit.appUrl,
     PRB_E2E_REDIS_URL: redis.url,
     PRB_E2E_TOTP_KEY: staffEnv.STAFF_TOTP_KEY,
+    // R1-25: the key ring of M, so that the helpdesk world stores the Aadhaar numbers that M reads.
+    PRB_E2E_AADHAAR_KEYS: staffEnv.AADHAAR_ENC_KEYS,
+    PRB_E2E_AADHAAR_ACTIVE_KEY_ID: staffEnv.AADHAAR_ENC_ACTIVE_KEY_ID,
+    // R1-25 Task 12: the settings FILES_S3_* of M, so that the helpdesk world puts the objects of
+    // the checked files into S, and TC-R1-25-58 looks for their values in the logs.
+    PRB_E2E_FILES_BUCKET: files.filesBucket,
+    PRB_E2E_FILES_ENDPOINT: files.endpoint,
+    PRB_E2E_FILES_PUBLIC_ENDPOINT: FILES_ORIGIN,
+    PRB_E2E_FILES_REGION: files.region,
+    PRB_E2E_FILES_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
+    PRB_E2E_FILES_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
     PRB_E2E_CONTROL_URL: `http://127.0.0.1:${String(CONTROL_PORT)}/control`,
     PRB_E2E_API_LOG: apiLog,
     PRB_E2E_CONSOLE_LOG: consoleLogFile(),

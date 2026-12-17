@@ -9,7 +9,7 @@
 import { parseConnectionUrl, openDatabase } from '@prb/audit';
 import { F1 } from '@prb/files/test-support';
 import { createStaffPasswordHasher, loadArgon2Params, type StaffPasswordHasher } from '@prb/staff';
-import { staffTestEnv, testPassword } from '@prb/testing';
+import { adminTestEnv, testPassword } from '@prb/testing';
 import type { Kysely } from 'kysely';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, expect } from 'vitest';
@@ -139,7 +139,7 @@ export function useAuditFlowsWorld(): () => AuditFlowsWorld {
   });
 
   function makeWorld(base: ProfileWorld): AuditFlowsWorld {
-    const staffEnv: Record<string, string> = { ...staffTestEnv() };
+    const staffEnv: Record<string, string> = { ...adminTestEnv() };
     const kept: string[] = [];
     let m: Promise<ApiApp> | undefined;
     let sa1: Promise<{ seeded: Seeded; cookie: string }> | undefined;

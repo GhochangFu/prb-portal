@@ -1,8 +1,9 @@
 // The settings of the API: the settings of all services (@prb/config) and, for the group
 // candidate, the settings of the candidate accounts (R1-06): the session, the login limits, the
 // Argon2 cost, the portal origin, the OTP settings (owner answer Q1), the bot check, and the
-// Aadhaar key ring of the profile (R1-12, owner decision 2). The admin group reads none of them:
-// it reads the settings of the staff accounts (R1-07). A bad setting gives 1 ConfigError that
+// Aadhaar key ring of the profile (R1-12, owner decision 2). The admin group reads none of them
+// but the key ring (R1-25: only to decrypt the number for the helpdesk); it reads also the
+// settings of the staff accounts (R1-07). A bad setting gives 1 ConfigError that
 // names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
@@ -63,6 +64,8 @@ function keyRingNames(env: NodeJS.ProcessEnv): string[] {
 export type ApiConfig = AppConfig & {
   candidate: CandidateConfig | null;
   staff?: StaffConfig;
+  // Only in the admin group (R1-25): the key ring to decrypt the Aadhaar number for the helpdesk.
+  helpdesk?: { aadhaarKeys: AadhaarKeyRing };
   telemetry: TelemetryConfig;
 };
 
@@ -108,13 +111,18 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
     }),
   );
   if (env.API_GROUP !== 'candidate') {
-    if (env.API_GROUP === 'admin') names.push(...namesOf(() => loadStaffConfig(env)));
+    const admin = env.API_GROUP === 'admin';
+    if (admin) {
+      names.push(...namesOf(() => loadStaffConfig(env)));
+      names.push(...keyRingNames(env));
+    }
     names.push(...namesOf(() => loadTelemetryConfig(env)));
     if (names.length > 0) throw new ConfigError(names);
     return {
       ...loadConfig(env),
       candidate: null,
       staff: loadStaffConfig(env),
+      ...(admin ? { helpdesk: { aadhaarKeys: loadAadhaarKeyRing(env) } } : {}),
       telemetry: loadTelemetryConfig(env),
     };
   }

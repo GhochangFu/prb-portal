@@ -1,7 +1,7 @@
 // The settings of the admin group (R1-07): loadApiConfig reads the staff settings only when
 // API_GROUP is admin. The candidate group does not change.
 import { ConfigError } from '@prb/config';
-import { accountTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
+import { accountTestEnv, notifyTestEnv, adminTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
@@ -17,7 +17,7 @@ const R1_01 = {
 
 // S7: the admin group with the staff settings, with new keys at each call.
 function s7(): Record<string, string> {
-  return { ...R1_01, API_GROUP: 'admin', ...staffTestEnv() };
+  return { ...R1_01, API_GROUP: 'admin', ...adminTestEnv() };
 }
 
 // S1: the candidate group of R1-06.

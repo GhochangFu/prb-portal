@@ -48,3 +48,30 @@ export function consoleEnv(): ConsoleEnv {
 export function consoleTrustProxyHops(): number {
   return loadTrustProxyHops(process.env);
 }
+
+// The hosts of the loopback: an http store on them is allowed in production too (the e2e set-up
+// runs next start, which is production, with a local store of http).
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * FILES_S3_PUBLIC_ENDPOINT of an environment: the origin of the file store in the signed links of
+ * the API (the setting of the API, R1-15). The file route of the helpdesk (R1-25) sends a link
+ * only to this origin. Required: an https: origin, or an http: origin when NODE_ENV is not
+ * production or the host is a loopback host; no path, no query and no user. If not, a
+ * ConfigError that names only the variable (the message has no value).
+ */
+export function loadFilesOrigin(env: NodeJS.ProcessEnv): string {
+  const value = env.FILES_S3_PUBLIC_ENDPOINT;
+  const url = value !== undefined && URL.canParse(value) ? new URL(value) : undefined;
+  const http =
+    url?.protocol === 'http:' && (env.NODE_ENV !== 'production' || LOOPBACK.has(url.hostname));
+  if (url === undefined || !(url.protocol === 'https:' || http) || url.origin !== value) {
+    throw new ConfigError(['FILES_S3_PUBLIC_ENDPOINT']);
+  }
+  return url.origin;
+}
+
+/** FILES_S3_PUBLIC_ENDPOINT of process.env, read at each use (a small check). */
+export function consoleFilesOrigin(): string {
+  return loadFilesOrigin(process.env);
+}
