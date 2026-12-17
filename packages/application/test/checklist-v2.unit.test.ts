@@ -106,6 +106,11 @@ describe('the checklist of the v2 drives', () => {
         kind: 'exempted',
         fieldId: STANDARD_FIELDS.exemptedCategory,
       });
+      expect(b.find((item) => item.id === 'msp')).toStrictEqual({
+        id: 'msp',
+        kind: 'sportsPerson',
+        fieldId: STANDARD_FIELDS.mspClaim,
+      });
       expect(b.find((item) => item.id === 'nco_registration_no')).toStrictEqual({
         id: 'nco_registration_no',
         kind: 'field',
@@ -141,6 +146,22 @@ describe('the checklist of the v2 drives', () => {
       id: 'nco',
       kind: 'exempted',
       fieldId: STANDARD_FIELDS.exemptedCategory,
+    });
+  });
+
+  it('R1-61 P22 the box of msp has the kind sportsPerson and shows only when its field is visible', () => {
+    const drive = editedDrive('wbp_cons_2024', (config) => {
+      config.previewChecklist = ['name', 'msp'];
+      const rules = config.rules as { form: { fields: Record<string, unknown>[] } };
+      const msp = rules.form.fields.find((field) => field.id === 'msp');
+      if (msp === undefined) throw new Error('no msp field');
+      msp.showIf = { op: 'is_true', field: 'nco' };
+    });
+    expect(idsOf(boxes(drive, consValues(false), null))).toEqual(['name', 'photo', 'signature']);
+    expect(boxes(drive, consValues(true), null)[1]).toStrictEqual({
+      id: 'msp',
+      kind: 'sportsPerson',
+      fieldId: STANDARD_FIELDS.mspClaim,
     });
   });
 
@@ -207,6 +228,7 @@ describe('the checklist of the v2 drives', () => {
       '["perm_post_office","Shyambazar"]',
       '["perm_pin_code","700004"]',
       '["community","garwali"]',
+      '["msp",false]',
       '["nco",true]',
       '["nco_registration_no","LAB/2020/1234"]',
     ]) {

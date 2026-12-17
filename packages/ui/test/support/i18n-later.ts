@@ -204,6 +204,7 @@ export const R1_61_KEYS: readonly string[] = [
   'preview.check.profile.pinCode',
   'preview.check.profile.community',
   'preview.check.exempted',
+  'preview.check.sportsPerson',
   ...['constable2024_v2', 'si2024_v2'].flatMap((set) => [
     ...(set === 'si2024_v2' ? ['a', 'b', 'c', 'e', 'f'] : ['a', 'b', 'c', 'e']).map(
       (id) => `declaration.${set}.${id}`,

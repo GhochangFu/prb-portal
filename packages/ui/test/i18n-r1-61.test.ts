@@ -103,6 +103,10 @@ describe('the texts of the legacy profile fields', () => {
     expect(en['profile.read.marks']).toBe('{marks}%');
     expect(en['preview.group.profile']).toBe('From your profile');
     expect(en['preview.check.exempted']).toBe('I belong to the exempted category: {value}');
+    expect(en['preview.check.sportsPerson']).toBe('I am a Meritorious Sports Person: {value}');
+    expect(bn['preview.check.sportsPerson']).toBe(
+      'আমি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন): {value}',
+    );
     expect(en['profile.error.community.community_category']).toBe(
       'Rajbansi is allowed only with the category Scheduled Caste (SC). Clear the community, or select SC.',
     );

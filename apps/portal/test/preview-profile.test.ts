@@ -61,6 +61,7 @@ function checklistB(): ChecklistItem[] {
     if (id === 'photo' || id === 'signature') return { id, kind: id, fieldId: null };
     if (PROFILE_IDS.includes(id)) return { id, kind: 'profile', fieldId: null };
     if (id === 'nco') return { id, kind: 'exempted', fieldId: id };
+    if (id === 'msp') return { id, kind: 'sportsPerson', fieldId: id };
     return { id, kind: 'field', fieldId: id };
   });
 }
@@ -105,8 +106,8 @@ describe('TC-R1-61-125 the text of each box', () => {
     expect(text.perm_police_station).toBe('My permanent police station is Kotwali');
     expect(text.community).toBe('My community is Garwali');
     expect(text.nco).toBe('I belong to the exempted category: Yes');
-    // The label of msp in v2 is a question (owner answer OQ1 2026-12-17).
-    expect(text.msp).toBe('My are you a Meritorious Sports Person? is Yes');
+    // The msp box has its own text, not "My {label} is {value}" (P22, ruling of 2026-12-17).
+    expect(text.msp).toBe('I am a Meritorious Sports Person: Yes');
     expect(text.service_group).toMatch(/^My service group is (?!H$)\S/);
     expect(Object.values(text).join('|')).not.toMatch(/\btrue\b|\bfalse\b/);
   });
@@ -116,6 +117,21 @@ describe('TC-R1-61-125 the text of each box', () => {
     view.values = { ...view.values, nco: false };
     const item = view.checklist.find((entry) => entry.id === 'nco') as ChecklistItem;
     expect(checklistTextOf('en', view, item)).toBe('I belong to the exempted category: No');
+  });
+
+  it('TC-R1-61-125 the msp box shows No for the answer false', () => {
+    const view = viewV2();
+    view.values = { ...view.values, msp: false };
+    const item = view.checklist.find((entry) => entry.id === 'msp') as ChecklistItem;
+    expect(checklistTextOf('en', view, item)).toBe('I am a Meritorious Sports Person: No');
+  });
+
+  it('TC-R1-61-125 the msp box in bn', () => {
+    const view = viewV2();
+    const item = view.checklist.find((entry) => entry.id === 'msp') as ChecklistItem;
+    expect(checklistTextOf('bn', view, item)).toBe(
+      `আমি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন): ${t('bn', 'apply.yes')}`,
+    );
   });
 
   it('TC-R1-61-125 district and police station of another state are the free-text names', () => {

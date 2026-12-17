@@ -590,6 +590,7 @@ describe('the profile of the view', () => {
     });
     expect(draft.checklist.filter((item) => item.kind === 'profile')).toHaveLength(7);
     expect(draft.checklist.find((item) => item.id === 'nco')?.kind).toBe('exempted');
+    expect(draft.checklist.find((item) => item.id === 'msp')?.kind).toBe('sportsPerson');
     expect(draft.declaration.set).toBe('constable2024_v2');
     expect(parseDraftView(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
     const none = view({ drive: k2, profile, fieldValues, draftProfile: draftProfileOf() });
