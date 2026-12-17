@@ -13,4 +13,22 @@ export {
   viewA10,
 } from './seed.js';
 export type { SeedPerson, SeedImages, SeedOptions, SeedWorld } from './seed.js';
-export { H1, H2, H3, K1, K2 } from './legacy-seed.js';
+export {
+  F1,
+  F2,
+  F3,
+  F4,
+  F4B,
+  FT1,
+  H1,
+  H2,
+  H3,
+  K1,
+  K2,
+  LEGACY_DRIVE_FILE,
+  T2,
+  legacyDrive,
+  legacyDriveEdit,
+  legacyView,
+} from './legacy-seed.js';
+export type { LegacyCandidate } from './legacy-seed.js';
