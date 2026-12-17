@@ -34,6 +34,7 @@ import {
   rowsOf,
   save,
   submittedOn,
+  textOf,
   withFailingEditAudit,
   type EditDrive,
   type Person,
@@ -405,7 +406,7 @@ describe('the rules and the fee of an edit', () => {
     const res = await save(c, a.cookie, DE, body(token, { category: 'G' }));
     expectCode(res, 409, 'not_eligible', { rules: ['age'] });
     expectPlainError(res, 'rules');
-    expect(res.text).not.toContain('1992');
+    expect(textOf(res)).not.toContain('1992');
     await check();
     const view = bodyOf(await ev(c, a.cookie, DE));
     expect(view).toMatchObject({ editsUsed: 0, version: 1 });

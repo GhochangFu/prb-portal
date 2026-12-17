@@ -27,6 +27,7 @@ import {
   rowsOf,
   save,
   submittedOn,
+  textOf,
   again,
   type EditDrive,
   type Person,
@@ -253,27 +254,29 @@ describe('the OTP of the edit', () => {
     const { w, c } = await setup();
     const a = await inWindow(w, c);
     let at = E_MID;
-    let otp = '';
     const texts: string[] = [];
-    for (;;) {
+    const issued = async (): Promise<string> => {
       await moveTo(w, c, a, at);
       const res = await eo(c, a.cookie, DE);
       expect(res.status, res.text).toBe(202);
-      texts.push(res.text);
-      otp = (await editSmsJobs(w)).at(-1)?.code ?? '';
-      if (otp !== '000000' && otp !== '666666') break;
+      texts.push(textOf(res));
+      return (await editSmsJobs(w)).at(-1)?.code ?? '';
+    };
+    let otp = await issued();
+    while (otp === '000000' || otp === '666666') {
       at = plus(at, 61);
+      otp = await issued();
     }
     for (const fixed of ['000000', '666666']) {
       const res = await eov(c, a.cookie, DE, fixed);
       expectCode(res, 422, 'otp_invalid');
-      texts.push(res.text);
+      texts.push(textOf(res));
     }
     const ok = await eov(c, a.cookie, DE, otp);
-    texts.push(ok.text);
+    texts.push(textOf(ok));
     const saved = await save(c, a.cookie, DE, B1(tokenOf(ok)));
     expect(saved.status, saved.text).toBe(200);
-    texts.push(saved.text);
+    texts.push(textOf(saved));
     for (const text of texts) expect(text).not.toContain(otp);
     // The files of the item call no Math.random.
     const dir = new URL('../src/application/', import.meta.url);

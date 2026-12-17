@@ -480,6 +480,12 @@ export async function editToken(
   return token;
 }
 
+/** The text of an answer without its request ID (a random UUID can hold any digits by chance). */
+export function textOf(res: request.Response): string {
+  const id = res.headers['x-request-id'];
+  return typeof id === 'string' && id.length > 0 ? res.text.split(id).join('') : res.text;
+}
+
 /** The status and the exact body { error, ...extra, requestId }. */
 export function expectCode(
   res: request.Response,
@@ -501,12 +507,13 @@ export function expectPlainError(res: request.Response, extraKey?: string): void
   expect(keys).toStrictEqual(
     ['error', 'requestId', ...(extraKey === undefined ? [] : [extraKey])].sort(),
   );
+  const text = textOf(res);
   for (const word of ['stack', 'SQL', '_check', 'RITWIK', '1996', 'Kolkata']) {
-    expect(res.text, word).not.toContain(word);
+    expect(text, word).not.toContain(word);
   }
   const fields = (res.body as { fields?: unknown }).fields;
   if (Array.isArray(fields)) {
-    for (const item of fields) {
+    for (const item of fields as unknown[]) {
       if (typeof item === 'object' && item !== null) {
         expect(Object.keys(item)).not.toContain('value');
       }
