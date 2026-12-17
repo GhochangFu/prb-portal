@@ -22,11 +22,19 @@ function defaultList(rules: RuleConfig): string[] {
   ];
 }
 
+/** The kind of the box of a shown form field: 'exempted', 'sportsPerson' or 'field' (P22). */
+function fieldKindOf(id: string): 'exempted' | 'sportsPerson' | 'field' {
+  if (id === STANDARD_FIELDS.exemptedCategory) return 'exempted';
+  if (id === STANDARD_FIELDS.mspClaim) return 'sportsPerson';
+  return 'field';
+}
+
 /**
  * The boxes of the preview checklist. The list of the drive, or the default list: name, the birth
  * date field of the age rule, PROFILE_FIELDS.gender, .category, .domicile, post. A field entry
  * gives a box only when the form has the field and the field is visible; the field
- * STANDARD_FIELDS.exemptedCategory gives a box of the kind 'exempted' (P22). `post` gives a box
+ * STANDARD_FIELDS.exemptedCategory gives a box of the kind 'exempted' and the field
+ * STANDARD_FIELDS.mspClaim a box of the kind 'sportsPerson' (P22). `post` gives a box
  * only when STANDARD_FIELDS.post is a visible field. A profile pseudo ID that is not a form field
  * gives a box of the kind 'profile' (P10); `community` only when the community of the profile is
  * not null. A form field with the ID of a pseudo ID is the field. Then photo and signature, always.
@@ -55,8 +63,7 @@ export function checklistOf(input: {
         items.push({ id, kind: 'profile', fieldId: null });
       }
     } else if (shown(id)) {
-      const kind = id === STANDARD_FIELDS.exemptedCategory ? 'exempted' : 'field';
-      items.push({ id, kind, fieldId: id });
+      items.push({ id, kind: fieldKindOf(id), fieldId: id });
     }
   }
   items.push({ id: PHOTO, kind: 'photo', fieldId: null });

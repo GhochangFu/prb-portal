@@ -52,7 +52,7 @@ export interface ChecklistItem {
   /** The ID of the box in the body: 'name', a field ID, 'post', a profile pseudo ID, 'photo' or
    *  'signature'. */
   id: string;
-  kind: 'name' | 'field' | 'post' | 'photo' | 'signature' | 'profile' | 'exempted';
+  kind: 'name' | 'field' | 'post' | 'photo' | 'signature' | 'profile' | 'exempted' | 'sportsPerson';
   /** The form field of the value. null for name, a profile box, photo and signature. */
   fieldId: string | null;
 }

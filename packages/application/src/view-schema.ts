@@ -123,7 +123,16 @@ const draftProfile = z.object({
 
 const checklistItem = z.object({
   id: z.string(),
-  kind: z.enum(['name', 'field', 'post', 'photo', 'signature', 'profile', 'exempted']),
+  kind: z.enum([
+    'name',
+    'field',
+    'post',
+    'photo',
+    'signature',
+    'profile',
+    'exempted',
+    'sportsPerson',
+  ]),
   fieldId: z.string().nullable(),
 });
 

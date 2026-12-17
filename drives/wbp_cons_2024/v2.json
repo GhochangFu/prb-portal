@@ -400,8 +400,8 @@
           "section": "service",
           "type": "date",
           "label": {
-            "en": "Military service from",
-            "bn": "সামরিক পরিষেবা শুরুর তারিখ"
+            "en": "MSP period from",
+            "bn": "এমএসপি সময়কাল শুরু"
           },
           "required": true,
           "showIf": {
@@ -414,8 +414,8 @@
           "section": "service",
           "type": "date",
           "label": {
-            "en": "Military service to",
-            "bn": "সামরিক পরিষেবা শেষের তারিখ"
+            "en": "MSP period to",
+            "bn": "এমএসপি সময়কাল শেষ"
           },
           "required": true,
           "showIf": {

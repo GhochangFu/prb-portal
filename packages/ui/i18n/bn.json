@@ -484,6 +484,7 @@
   "preview.check.profile.pinCode": "আমার স্থায়ী পিন কোড {value}",
   "preview.check.profile.community": "আমার সম্প্রদায় {value}",
   "preview.check.exempted": "আমি অব্যাহতিপ্রাপ্ত বর্গের অন্তর্ভুক্ত: {value}",
+  "preview.check.sportsPerson": "আমি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন): {value}",
   "preview.declaration.title": "ঘোষণা",
   "preview.declaration.agree": "আমি ওপরের ঘোষণায় সম্মতি দিচ্ছি।",
   "preview.place": "স্থান",

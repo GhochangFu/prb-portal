@@ -484,6 +484,7 @@
   "preview.check.profile.pinCode": "My permanent PIN code is {value}",
   "preview.check.profile.community": "My community is {value}",
   "preview.check.exempted": "I belong to the exempted category: {value}",
+  "preview.check.sportsPerson": "I am a Meritorious Sports Person: {value}",
   "preview.declaration.title": "Declaration",
   "preview.declaration.agree": "I agree to the declaration above.",
   "preview.place": "Place",

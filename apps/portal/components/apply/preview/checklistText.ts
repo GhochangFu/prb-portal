@@ -69,7 +69,8 @@ function profileValueOf(lang: Lang, view: DraftView, item: ChecklistItem): strin
   return text === null || text === '' ? notGiven : text;
 }
 
-/** The text of a box: preview.check.name, .field, .post, .photo or .signature. */
+/** The text of a box: preview.check.name, .field, .profile.*, .exempted, .sportsPerson, .post,
+ *  .photo or .signature. */
 export function checklistTextOf(lang: Lang, view: DraftView, item: ChecklistItem): string {
   switch (item.kind) {
     case 'name':
@@ -87,6 +88,10 @@ export function checklistTextOf(lang: Lang, view: DraftView, item: ChecklistItem
     }
     case 'exempted':
       return t(lang, 'preview.check.exempted', { value: valueOf(lang, view, item.fieldId).value });
+    case 'sportsPerson':
+      return t(lang, 'preview.check.sportsPerson', {
+        value: valueOf(lang, view, item.fieldId).value,
+      });
     case 'post':
       return t(lang, 'preview.check.post', { value: valueOf(lang, view, item.fieldId).value });
     case 'photo':

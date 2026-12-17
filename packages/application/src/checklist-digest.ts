@@ -37,7 +37,8 @@ function valueOf(item: ChecklistItem, input: ChecklistValues): DraftValue | null
 /**
  * The canonical form: the JSON of the list of [box ID, value] in the order of the checklist. The
  * value is the stored value (not the text of a language): the name of the applicant for `name`,
- * the value of the field for a field, `post` and the exempted category (null when it has none),
+ * the value of the field for a field, `post`, the exempted category and the MSP claim (null when
+ * it has none),
  * the value of checklistProfileOf for a profile box (R1-61 P11), null for the photo and the
  * signature (a new file changes the version of the draft).
  */

@@ -2418,8 +2418,9 @@ drives; `nco_registration_no`, `msp_area` and `msp_discipline` only in the 2 con
 full legacy preview checklist. A published version does not change: the `v1` files stay byte for
 byte as they are (a hash test guards them), and `kp_si_2023` has no `v2`. The format has no new
 key. The `v2` file of a drive differs from `v1` by new fields and texts, and in `kp_cons_2024` and
-`wbp_cons_2024` by the label and the help of `nco` and the label of `msp` (the Meritorious Sports
-Person quota, owner answer of 2026-12-17).
+`wbp_cons_2024` by the label and the help of `nco` and the labels of `msp` (the Meritorious Sports
+Person quota, owner answer of 2026-12-17), `msp_from` and `msp_to` ("MSP period from" and "MSP
+period to", 2026-12-17).
 
 The `wbp_si_2024` rule "departmental employee gives government employment Yes and the organisation
 `KP`" is not in `v2` (the rule engine has no derived value; roadmap R1-73). The candidate answers
@@ -2432,7 +2433,10 @@ The key `previewChecklist` accepts the pseudo IDs `father_name`, `mother_name`, 
 `post`. A profile ID gives a box of the kind `profile` (no field). The box `community` shows only
 when the profile has a community. The entry `nco` (the field `nco`, the constant `STANDARD_FIELDS.exemptedCategory`; not
 `nco_registration_no`, which has a normal field box) gives the box of the exempted category (kind
-`exempted`), shown when the field is visible. `@prb/application` makes the boxes, the digest and
+`exempted`, "I belong to the exempted category: Yes"), shown when the field is visible. The entry
+`msp` (the field `msp`, the constant `STANDARD_FIELDS.mspClaim`) gives the box of the Meritorious
+Sports Person quota (kind `sportsPerson`, "I am a Meritorious Sports Person: Yes"), shown when the
+field is visible. The digest holds the value of the field for the 2 kinds. `@prb/application` makes the boxes, the digest and
 the declaration set from them; no file of `apps/api/src/application`, `apps/portal/components/apply`
 or `packages/application/src` names a drive code or a field ID of a drive file. The preview shows
 the group "From your profile" from `DraftView.profile`.
