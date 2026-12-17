@@ -302,6 +302,64 @@ describe('@prb/http', () => {
     }
   });
 
+  it('R1-22 P15 the edit codes: fields of field_not_editable, maxEdits of edit_limit_reached', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const sentOf = (exception: CodedHttpException): unknown => {
+      const { host, sent } = hostOf('req-22');
+      filter.catch(exception, host);
+      return sent.body;
+    };
+    expect(
+      sentOf(
+        new CodedHttpException(422, 'field_not_editable', {
+          lists: { fields: ['birth_date', 'domicile_state', 'Bad Text'] },
+        }),
+      ),
+    ).toStrictEqual({
+      error: 'field_not_editable',
+      fields: ['birth_date', 'domicile_state'],
+      requestId: 'req-22',
+    });
+    expect(
+      sentOf(new CodedHttpException(409, 'edit_limit_reached', { details: { maxEdits: 2 } })),
+    ).toStrictEqual({ error: 'edit_limit_reached', maxEdits: 2, requestId: 'req-22' });
+    for (const maxEdits of [0, 11, 1.5, Number.NaN]) {
+      expect(
+        sentOf(new CodedHttpException(409, 'edit_limit_reached', { details: { maxEdits } })),
+        String(maxEdits),
+      ).toStrictEqual({ error: 'edit_limit_reached', requestId: 'req-22' });
+    }
+    // maxEdits and the field list of another code are not written.
+    expect(
+      sentOf(
+        new CodedHttpException(409, 'application_changed', {
+          details: { maxEdits: 2 },
+          lists: { fields: ['gender'] },
+        }),
+      ),
+    ).toStrictEqual({ error: 'application_changed', requestId: 'req-22' });
+    for (const [status, code] of [
+      [404, 'application_not_found'],
+      [409, 'application_not_submitted'],
+      [409, 'edit_not_available'],
+      [409, 'edit_window_not_open'],
+      [409, 'edit_window_closed'],
+      [409, 'application_held'],
+      [409, 'application_cancelled'],
+      [409, 'application_changed'],
+      [422, 'category_change_not_allowed'],
+      [422, 'no_change'],
+      [409, 'fee_change_not_supported'],
+    ] as const) {
+      expect(sentOf(new CodedHttpException(status, code)), code).toStrictEqual({
+        error: code,
+        requestId: 'req-22',
+      });
+    }
+  });
+
   it('TC-R1-14-30 (filter) the other new codes give only error and requestId with their status', () => {
     const filter = new SafeErrorFilter(
       createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
