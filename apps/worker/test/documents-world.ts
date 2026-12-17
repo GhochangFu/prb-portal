@@ -118,6 +118,8 @@ export interface DocumentsWorld {
   seed(options?: SeedInput): Promise<{ applicationId: string; candidateId: string }>;
   /** Sets payment_state of an application (a test change as the superuser). */
   setPaymentState(applicationId: string, state: string): Promise<void>;
+  /** Runs 1 SQL statement on the drive database as the superuser (session_replication_role replica). */
+  sql<R extends object>(text: string, params?: unknown[]): Promise<R[]>;
   /** Adds 1 job of the sweep queue; the ID of the job. */
   addSweepJob(): Promise<string>;
   /** Adds 1 job of the queue `documents`; the ID of the job. */
@@ -240,7 +242,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
     memory.clear();
     await audit.guardOff(DATABASE, (client) =>
       client.query(
-        'delete from document_todo; delete from application_message; delete from application_document; delete from application_draft; delete from application; delete from application_file',
+        'delete from document_todo; delete from application_message; delete from application_document; delete from application_edit; delete from application_draft; delete from application; delete from application_file',
       ),
     );
     await audit.guardOff('prb_central', (client) =>
@@ -318,6 +320,8 @@ export function useDocumentsWorld(): () => DocumentsWorld {
           ),
         );
       },
+      sql: <R extends object>(text: string, params: unknown[] = []) =>
+        audit.guardOff(DATABASE, async (client) => (await client.query(text, params)).rows as R[]),
       async addSweepJob() {
         const job = await sweepQueue.add(
           DOCUMENT_JOBS.sweep,
