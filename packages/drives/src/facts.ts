@@ -43,12 +43,14 @@ const ROOT_KEYS = [
   'previewChecklist',
   'declaration',
   'templates',
+  'formTitle',
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
 const EDIT_WINDOW_KEYS = ['opensAt', 'closesAt', 'maxEdits'];
 const ESAHAJ_KEYS = ['enabled', 'chargePaise'];
 const TEMPLATE_KEYS = ['applicationPdf'];
+const FORM_TITLE_KEYS = ['en'];
 const SUPPORTED_FORMATS = [1];
 const MAX_CHARGE = 100_000_000;
 const ADVERTISEMENT_CHARACTERS = /^[A-Za-z0-9/._-]+$/;
@@ -391,6 +393,34 @@ function checkTemplates(
 }
 
 /**
+ * The key `formTitle` (R1-76 planner decision P3): the title of the legacy application form.
+ * `null` when the key is absent, `undefined` when it has an error.
+ */
+function checkFormTitle(root: JsonObject, errors: ErrorList): { en: string } | null | undefined {
+  const value = root.formTitle;
+  if (value === undefined) {
+    return null;
+  }
+  if (!isObject(value)) {
+    errors.add('formTitle', 'invalid_value');
+    return undefined;
+  }
+  const before = errors.size;
+  checkKeys(value, FORM_TITLE_KEYS, 'formTitle', errors);
+  const en = required(value, 'en', 'formTitle', errors);
+  if (en === undefined) {
+    return undefined;
+  }
+  const max = DRIVE_LIMITS.formTitleLength;
+  if (typeof en !== 'string' || en === '' || en.trim() !== en) {
+    errors.add('formTitle.en', 'invalid_value');
+  } else if (en.length > 2 * max || codePoints(en) > max) {
+    errors.add('formTitle.en', 'too_long', { max });
+  }
+  return errors.size === before && typeof en === 'string' ? { en } : undefined;
+}
+
+/**
  * Checks the facts of a configuration (each key of the root except the content of `rules`).
  * `fileName` is `null` for a recorded version (no file name check).
  */
@@ -417,6 +447,7 @@ export function checkFacts(
   const seats = checkSeats(root, errors);
   const preview = checkPreview(root, errors);
   const templates = checkTemplates(root, errors);
+  const formTitle = checkFormTitle(root, errors);
   if (root.rules === undefined) {
     errors.add('rules', 'missing');
   }
@@ -459,6 +490,9 @@ export function checkFacts(
   };
   if (templates !== null && templates !== undefined) {
     facts.templates = templates;
+  }
+  if (formTitle !== null && formTitle !== undefined) {
+    facts.formTitle = formTitle;
   }
   return { driveCode, version, esahaj, uploads, facts };
 }

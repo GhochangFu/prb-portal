@@ -120,7 +120,7 @@ describe('R1-76 the drive-file key formTitle', () => {
     ];
     for (const [value, expected] of cases) {
       const result = loadWith((c) => {
-        setAt(c, 'formTitle', value as JsonObject);
+        setAt(c, 'formTitle', value);
       });
       expect(errorsOf(result), JSON.stringify(value)).toEqual(expected);
     }

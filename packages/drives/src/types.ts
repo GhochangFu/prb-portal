@@ -59,6 +59,8 @@ export interface DriveFacts {
   declaration: DeclarationFacts | null;
   /** R1-17: the templates that the drive file names. Absent: the file has no `templates`. */
   templates?: { applicationPdf?: string };
+  /** R1-76: the title of the legacy application form. Absent: the file has no `formTitle`. */
+  formTitle?: { en: string };
 }
 
 /** 1 item of the declaration of a drive. */
