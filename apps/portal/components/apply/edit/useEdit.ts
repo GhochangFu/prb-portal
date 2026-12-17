@@ -96,8 +96,8 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
   useEffect(() => {
     if (sendId > 0 || otpFocus > 0) document.getElementById(EDIT_OTP_ID)?.focus();
   }, [sendId, otpFocus]);
-  // After a wrong code the 6 boxes are empty: a full box of 1 digit takes no new key, so the
-  // candidate could not type a new code (as the boxes of the account pages, useOtp).
+  // After a wrong code and after a new code the 6 boxes are empty: a full box of 1 digit takes no
+  // new key, so the candidate could not type a new code (as the boxes of the account pages).
   useEffect(() => {
     if (clearCount === 0) return;
     for (const box of Array.from(document.getElementsByName(EDIT_OTP_NAME))) {
@@ -150,6 +150,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
         setSent(true);
         setResendAfter(result.value.resendAfterSeconds);
         setSendId((n) => n + 1);
+        setClearCount((n) => n + 1);
         return true;
       }
       if (codeOf(result.answer) === 'too_many_requests') {
