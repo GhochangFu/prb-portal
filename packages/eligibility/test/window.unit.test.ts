@@ -42,6 +42,7 @@ describe('the window (support tests)', () => {
         eligibility: { overall: 'eligible', missingSections: [], rules: [] },
         fee: null,
         canStart: window === 'open',
+        categoryLabel: null,
       };
     }
     const items = [

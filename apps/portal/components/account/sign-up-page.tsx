@@ -19,6 +19,7 @@ import { loadAccountView, loadSessionUser } from '../../lib/account-api.server';
 import { logInHrefFor } from '../../lib/account-paths';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
 import { otpMaxTries } from '../../lib/portal-env';
+import { AccountFrame } from './AccountFrame';
 import { at } from './messages';
 import { SignUpFlow } from './SignUpFlow';
 
@@ -40,9 +41,14 @@ export async function signUpDonePage(lang: Lang): Promise<ReactElement> {
   if (loaded.status !== 'ok') redirect(logInHrefFor(lang));
   const { registrationNumber, name } = loaded.value;
   return (
-    <>
-      <Notice tone="success">{at(lang, 'account.done.ready')}</Notice>
-      <PageHeader title={at(lang, 'account.done.h1')} />
+    <AccountFrame
+      head={
+        <>
+          <Notice tone="success">{at(lang, 'account.done.ready')}</Notice>
+          <PageHeader title={at(lang, 'account.done.h1')} />
+        </>
+      }
+    >
       <p>
         <Identifier>{registrationNumber}</Identifier>
       </p>
@@ -51,7 +57,7 @@ export async function signUpDonePage(lang: Lang): Promise<ReactElement> {
       <Button variant="primary" href={languageHref(PORTAL_ROUTES.profile, lang)}>
         {at(lang, 'account.done.profile')}
       </Button>
-    </>
+    </AccountFrame>
   );
 }
 

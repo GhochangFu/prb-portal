@@ -147,10 +147,11 @@ export function stripOfView(view: DraftView, lang: Lang): StripValues {
   };
 }
 
-/** No category (P4). */
-export function stripOfItem(item: DriveListItem): StripValues {
+/** The category is item.categoryLabel in the language; null gives no category (R1-67). */
+export function stripOfItem(item: DriveListItem, lang: Lang): StripValues {
   return {
     advtNo: item.advertisementNo,
+    category: item.categoryLabel === null ? undefined : item.categoryLabel[lang],
     feePaise: item.fee === null ? undefined : item.fee.onlinePaise,
     lastDate: item.closesAt,
   };

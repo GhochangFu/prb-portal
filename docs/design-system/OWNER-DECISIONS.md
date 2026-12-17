@@ -83,6 +83,21 @@ approved design §6.3. In the candidate portal:
 This replaces "48px for form controls" of `Accessibility.md` for the portal, and `Accessibility.md`
 has a note that says so. The console keeps 48 px controls and 32 px utility-bar controls.
 
+## Notes of R1-62 (2026-12-16, not owner decisions)
+
+These notes record lead decisions of the R1-62 pull request. They are not owner approvals; the
+pull request lists them as open questions.
+
+- The Advertisements list, the account screens and the new dashboard frame (`/dashboard`) use
+  layout A. The profile screen does not change yet: it moves to layout A in a follow-up item after
+  R1-61.
+- The drive cards of the Advertisements list are compact cards (`rb-compact`) in 2 columns from
+  768 px and 1 column below. Each card has 1 overall eligibility badge with an icon (the badge
+  classes of `recipes.css`; no new colour) and the rule rows under it.
+- Each account screen is 1 card of `30rem` (480 px at size 100) in a centred column. The account
+  card is **not** compact: its controls keep 48 px (R1-44 TC-R1-44-82). Only its padding uses the
+  density table of revamp §6.3. This is an exception to the 32 px note above.
+
 ## Not in this copy
 
 - `assets/Logos/wbprb-logo.png`: the artifact does not serve the image file. The logo README says

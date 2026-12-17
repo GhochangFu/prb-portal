@@ -282,6 +282,7 @@ export function driveItem(
     },
     fee: { onlinePaise: 17000 },
     canStart: true,
+    categoryLabel: { en: 'General', bn: 'সাধারণ' },
     ...changes,
   };
 }

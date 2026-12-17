@@ -3,7 +3,7 @@
 // last date while the step is open. After the refusal the page shows the answers with no control:
 // the notice of the closed drive takes the focus and the live region of the page reads its text.
 import { formatDateTime, t } from '@prb/ui';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { V1280 } from '../../helpers';
 import { W, draftD2 } from './layout-world';
 import { U, declarationBox, draftD3F, tickByApi } from './legacy-world';
@@ -115,12 +115,19 @@ test.describe('the focus and the message after a refusal drive_not_open', () => 
       await expect(box).toBeChecked();
       await expect(box).toBeEnabled();
       await drives.setClock(CONS_AFTER);
-      const answer = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'PUT' && response.url().includes('/declarations/photo'),
-      );
-      await box.uncheck();
-      const refused = await answer;
+      // The box is enabled in the server HTML, so a click before hydration sends no PUT: click
+      // again until the PUT comes (the pattern of TC-R1-58-43 and downloadOf of R1-17).
+      let refused: Response | undefined;
+      await expect(async () => {
+        const answer = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' && response.url().includes('/declarations/photo'),
+          { timeout: 3000 },
+        );
+        await box.click();
+        refused = await answer;
+      }).toPass();
+      if (refused === undefined) throw new Error('no PUT of the declaration');
       expect(refused.status()).toBe(409);
       expect(((await refused.json()) as { error: string }).error).toBe('drive_not_open');
       await expectClosedSettle(page, lang, CONS_CLOSES);

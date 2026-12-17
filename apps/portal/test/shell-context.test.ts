@@ -70,4 +70,31 @@ describe('the path, the language and the display settings of a request', () => {
     expect(currentNavOf('/applications/x')).toBeUndefined();
     expect(currentNavOf('/bn/applicationsx')).toBeUndefined();
   });
+
+  it('TC-R1-62-17 (current), TC-R1-62-11 (current) marks Dashboard and Advertisements on their pages', () => {
+    for (const path of ['/dashboard', '/dashboard?x=1', '/bn/dashboard']) {
+      expect(currentNavOf(path), path).toBe('dashboard');
+    }
+    for (const path of ['/drives', '/drives?x=1', '/bn/drives']) {
+      expect(currentNavOf(path), path).toBe('adverts');
+    }
+    for (const path of [
+      '/drives/wbp_cons_2024/apply',
+      '/bn/drives/x/apply',
+      '/dashboardx',
+      '/admit-cardsx',
+      '/profile',
+    ]) {
+      expect(currentNavOf(path), path).toBeUndefined();
+    }
+  });
+
+  it('TC-R1-62-43 (current) marks Admit cards on its page in each language', () => {
+    for (const path of ['/admit-cards', '/admit-cards?x=1', '/bn/admit-cards']) {
+      expect(currentNavOf(path), path).toBe('admit');
+    }
+    for (const path of ['/admit-cardsx', '/admit-cards/x', '/bn/admit-cards/x']) {
+      expect(currentNavOf(path), path).toBeUndefined();
+    }
+  });
 });

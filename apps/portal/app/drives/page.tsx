@@ -1,8 +1,13 @@
+import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
-import { drivesPage } from '../../components/drives/DrivesScreen';
+import { drivesMetadata, drivesPage } from '../../components/drives/DrivesScreen';
 
 // Each answer is made for the session of the request, and no cache keeps it.
 export const dynamic = 'force-dynamic';
+
+export function generateMetadata(): Metadata {
+  return drivesMetadata('en');
+}
 
 export default function DrivesPage(): Promise<ReactElement> {
   return drivesPage('en');

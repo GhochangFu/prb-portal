@@ -32,6 +32,8 @@ const driveItem = z.object({
   }),
   fee: z.object({ onlinePaise: z.number().int().nonnegative() }).nullable(),
   canStart: z.boolean(),
+  // R1-67. An older API has no key: the check gives null, so the portal reads 1 type.
+  categoryLabel: localText.nullable().default(null),
 });
 
 const driveListResponse = z.object({ drives: z.array(driveItem) });

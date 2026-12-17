@@ -1,7 +1,7 @@
 // The server pages of the account screens (components/account/*-page.tsx): what each page does
 // with and without a session. The cookie store, the redirect and the loaders of C are mocks; the
 // pages return React elements, which the test reads (no render).
-import { isValidElement, type ReactElement } from 'react';
+import { Fragment, isValidElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 class Redirect extends Error {
@@ -42,6 +42,7 @@ const { LogInForm } = await import('../components/account/LogInForm.js');
 const { LogOutForm } = await import('../components/account/LogOutForm.js');
 const { ResetFlow } = await import('../components/account/ResetFlow.js');
 const { SignUpFlow } = await import('../components/account/SignUpFlow.js');
+const { AccountFrame } = await import('../components/account/AccountFrame.js');
 
 const TOKEN = 'c'.repeat(43);
 const VIEW = {
@@ -64,11 +65,27 @@ async function redirectOf(page: Promise<unknown>): Promise<string> {
   throw new Error('no redirect');
 }
 
-// The elements of a fragment (or the element itself).
+// The elements of a value: an element, a fragment or a list (a fragment gives its children).
+function elementsOf(value: unknown): ReactElement[] {
+  const list: unknown[] = Array.isArray(value) ? value : [value];
+  return list.flatMap((child) => {
+    if (!isValidElement(child)) return [];
+    if (child.type !== Fragment) return [child];
+    return elementsOf((child.props as { children?: unknown }).children);
+  });
+}
+
+// The elements of a fragment (or the element itself). R1-62 (X9): an AccountFrame gives the parts
+// of its head prop, then the parts of its children.
 function partsOf(element: ReactElement): ReactElement[] {
+  if (element.type === AccountFrame) {
+    const props = element.props as { head?: unknown; children?: unknown };
+    return [...elementsOf(props.head), ...elementsOf(props.children)];
+  }
   const props = element.props as { children?: unknown };
-  const children: unknown[] = Array.isArray(props.children) ? props.children : [props.children];
-  return children.filter((child): child is ReactElement => isValidElement(child));
+  return elementsOf(props.children).flatMap((child) =>
+    child.type === AccountFrame ? partsOf(child) : [child],
+  );
 }
 
 function propsOf(element: ReactElement | undefined): Record<string, unknown> {
