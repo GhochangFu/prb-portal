@@ -53,7 +53,7 @@ function profileValue(page: Page, term: string) {
   return page
     .getByRole('main')
     .locator('dl > div')
-    .filter({ has: page.locator(':scope > dt', { hasText: new RegExp(`^${term}$`) }) })
+    .filter({ has: page.locator(':scope > dt').and(page.getByText(term, { exact: true })) })
     .locator(':scope > dd')
     .first();
 }

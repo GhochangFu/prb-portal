@@ -199,9 +199,15 @@ test('TC-R1-25-58 no log line of M or of the console has a candidate value, a to
     ...mLines.map((line): [string, string] => ['M', JSON.stringify(line)]),
     ...consoleLines.map((line): [string, string] => ['console', line]),
   ];
-  const queries = storeHosts.map(
-    (host) => new RegExp(`${host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^"\\s]*\\?`),
-  );
+  // A store host followed by a query (a "?" before the next quote or white space): a signed link.
+  const hasQuery = (text: string, host: string): boolean => {
+    for (let at = text.indexOf(host); at !== -1; at = text.indexOf(host, at + 1)) {
+      const rest = text.slice(at + host.length);
+      const end = rest.search(/["\s]/);
+      if ((end === -1 ? rest : rest.slice(0, end)).includes('?')) return true;
+    }
+    return false;
+  };
   // The message of a failure names the index of the value, never the value (it can be a secret).
   const values = [...forbidden];
   for (const [source, text] of texts) {
@@ -212,8 +218,8 @@ test('TC-R1-25-58 no log line of M or of the console has a candidate value, a to
         `${source} log has forbidden value #${String(index)}`,
       ).toBe(false);
     }
-    for (const query of queries) {
-      expect(query.test(text), `${source} log has the store host with a query`).toBe(false);
+    for (const host of storeHosts) {
+      expect(hasQuery(text, host), `${source} log has the store host with a query`).toBe(false);
     }
     expect(text.includes('X-Amz-'), `${source} log has a signed link`).toBe(false);
   }

@@ -347,8 +347,19 @@ describe('helpdesk view functions of the console', () => {
       fileURLToPath(new URL('../lib/helpdesk-view.ts', import.meta.url)),
       'utf8',
     );
-    const rule = (text: string, name: string) =>
-      new RegExp(`const ${name} =\\s*(/.*/[a-z]*);`).exec(text)?.[1];
+    // The value of `const <name> = <value>;` (the value can start on the next line).
+    const valueOf = (text: string, name: string): string | undefined => {
+      const head = `const ${name} =`;
+      const at = text.indexOf(head);
+      if (at === -1) return undefined;
+      const rest = text.slice(at + head.length).trimStart();
+      const line = rest.slice(0, rest.indexOf('\n') === -1 ? undefined : rest.indexOf('\n'));
+      return line.endsWith(';') ? line.slice(0, -1) : undefined;
+    };
+    const rule = (text: string, name: string) => {
+      const value = valueOf(text, name);
+      return value !== undefined && /^\/.*\/[a-z]*$/.test(value) ? value : undefined;
+    };
     for (const name of [
       'ASCII_ONLY',
       'APPLICATION_NO',
@@ -361,8 +372,10 @@ describe('helpdesk view functions of the console', () => {
       expect(rule(api, name), name).toBeDefined();
       expect(rule(view, name), name).toBe(rule(api, name));
     }
-    const limit = (text: string, name: string) =>
-      new RegExp(`const ${name} = (\\d+);`).exec(text)?.[1];
+    const limit = (text: string, name: string) => {
+      const value = valueOf(text, name);
+      return value !== undefined && /^\d+$/.test(value) ? value : undefined;
+    };
     for (const name of ['EMAIL_MIN', 'EMAIL_MAX', 'NAME_MAX']) {
       expect(limit(api, name), name).toBeDefined();
       expect(limit(view, name), name).toBe(limit(api, name));
