@@ -4,7 +4,7 @@ import type { CandidateResult, EditWindowFacts } from '@prb/drives';
 import { PROFILE_FIELDS } from '@prb/eligibility';
 import type { RuleConfig } from '@prb/rules';
 import { z } from 'zod';
-import { checkSection } from './check.js';
+import { checkSection, paramsOf } from './check.js';
 import { effectiveValues } from './merge.js';
 import { isDraftValue, ownValue } from './own.js';
 import type { DraftValues, FieldIssue, ProfileFormValues } from './types.js';
@@ -128,6 +128,11 @@ function diffOf(
   return { oldValues, newValues };
 }
 
+/** The field ID of a `values.<fieldId>` path, else ''. */
+function fieldOfPath(path: string): string {
+  return path.startsWith('values.') ? path.slice('values.'.length) : '';
+}
+
 /** The issues of the changed values: the field check of R1-14 (checkSection), section by section. */
 function checkChanges(
   rules: RuleConfig,
@@ -199,8 +204,19 @@ export function planEdit(input: {
     .filter((key) => ownValue(changes, key) !== null && !visible.has(key))
     .filter((key) => !checked.issues.some((issue) => issue.fieldId === key))
     .map((key) => ({ path: `values.${key}`, fieldId: key, code: NOT_VISIBLE, params: {} }));
-  if (checked.issues.length > 0 || hidden.length > 0) {
-    return { ok: false, code: 'draft_invalid', issues: [...checked.issues, ...hidden] };
+  // All field errors of the full value set, also those of the sections that the body does not
+  // change (a showIf or a cross-field rule can reach another section): as the submit does.
+  const known = new Set([...checked.issues, ...hidden].map((issue) => issue.path));
+  const others = after.result.fieldErrors
+    .filter((error) => !known.has(error.path))
+    .map((error) => ({
+      path: error.path,
+      fieldId: fieldOfPath(error.path),
+      code: error.code,
+      params: paramsOf(error),
+    }));
+  if (checked.issues.length > 0 || hidden.length > 0 || others.length > 0) {
+    return { ok: false, code: 'draft_invalid', issues: [...checked.issues, ...hidden, ...others] };
   }
   const category = PROFILE_FIELDS.category;
   if (
