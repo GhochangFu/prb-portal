@@ -85,21 +85,22 @@ async function controlIds(page: Page): Promise<string[]> {
     .evaluate((form) => [...form.querySelectorAll('input[id], select[id]')].map((c) => c.id));
 }
 
-/** The boxes of the direct children of the grid. */
+/** The boxes of the direct children of the grid, relative to the top left of the grid (a scroll does not move them). */
 async function cellBoxes(locator: Locator): Promise<Box[]> {
-  return locator.evaluate((element) =>
-    [...element.children].map((child) => {
+  return locator.evaluate((element) => {
+    const g = element.getBoundingClientRect();
+    return [...element.children].map((child) => {
       const r = child.getBoundingClientRect();
       return {
-        top: r.top,
-        bottom: r.bottom,
-        left: r.left,
-        right: r.right,
+        top: r.top - g.top,
+        bottom: r.bottom - g.top,
+        left: r.left - g.left,
+        right: r.right - g.left,
         width: r.width,
         height: r.height,
       };
-    }),
-  );
+    });
+  });
 }
 
 function noOverlap(boxes: readonly Box[], at: string): void {
@@ -241,7 +242,7 @@ test.describe('the edit forms of the profile in layout A', () => {
     await open(page, '/profile?edit=address');
     await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
     const body = await contentBoxOf(page.locator('#address .rb-profile-sec-body'));
-    const permanent = page.getByRole('group', { name: 'Permanent address' });
+    const permanent = page.getByRole('group', { name: 'Permanent address', exact: true });
     near((await boxOf(permanent)).width, body.width, 'block width');
 
     near(
@@ -287,7 +288,10 @@ test.describe('the edit forms of the profile in layout A', () => {
     near(no.top, yes.top, 'Yes and No on 1 line');
 
     await question.getByLabel('No', { exact: true }).check();
-    const communication = page.getByRole('group', { name: 'Address for communication' });
+    const communication = page.getByRole('group', {
+      name: 'Address for communication',
+      exact: true,
+    });
     await expect(communication).toBeVisible();
     const commBox = await boxOf(communication);
     expect(commBox.top).toBeGreaterThanOrEqual((await boxOf(question)).bottom - 0.5);
@@ -358,8 +362,8 @@ test.describe('the edit forms of the profile in layout A', () => {
     await fullA1(page, world);
     await page.setViewportSize(V1280);
     await open(page, '/profile?edit=languages');
-    const bengali = page.getByRole('group', { name: 'Bengali', exact: true });
-    const nepali = page.getByRole('group', { name: 'Nepali', exact: true });
+    const bengali = page.getByRole('group', { name: /^Bengali/ });
+    const nepali = page.getByRole('group', { name: /^Nepali/ });
     const b = await boxOf(bengali);
     const n = await boxOf(nepali);
     near(n.top, b.top, 'same row');
