@@ -5,7 +5,11 @@
 import { Body, Controller, HttpCode, Inject, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { Public } from '../../common/public.decorator.js';
-import { StaffResetOtpDto, StaffResetVerifyDto } from './staff-password-reset.dto.js';
+import {
+  StaffResetCompleteDto,
+  StaffResetOtpDto,
+  StaffResetVerifyDto,
+} from './staff-password-reset.dto.js';
 import {
   StaffPasswordResetService,
   type ResetOtpAccepted,
@@ -32,5 +36,21 @@ export class StaffPasswordResetController {
   @HttpCode(200)
   verifyOtp(@Body() body: StaffResetVerifyDto, @Req() req: Request): Promise<ResetVerified> {
     return this.resets.verifyOtp(body.email, body.code, req);
+  }
+
+  // The complete: 204 with no cookie. The reset gives no session: the next sign-in still asks the
+  // second factor.
+  @Public()
+  @Post('complete')
+  @HttpCode(204)
+  complete(@Body() body: StaffResetCompleteDto, @Req() req: Request): Promise<void> {
+    return this.resets.complete(
+      {
+        email: body.email,
+        verificationToken: body.verificationToken,
+        newPassword: body.newPassword,
+      },
+      req,
+    );
   }
 }

@@ -312,13 +312,13 @@ describe('POST /admin/v1/password-reset/complete', () => {
       redis: runtime.redis,
       config: runtime.otpConfig,
       notifier: {
-        enqueue(input) {
+        enqueue: (input) => {
           candidateJobs.push(input);
           return Promise.resolve({ jobId: 'test' });
         },
       },
       directory: { hasAccount: () => Promise.resolve(true) },
-      now: w.now,
+      now: () => w.now(),
     });
     const target = { purpose: 'password_reset', channel: 'sms', recipient: '9876500001' } as const;
     await candidate.requestOtp({ ...target, ip: IPB });
@@ -737,7 +737,14 @@ describe('POST /admin/v1/password-reset/complete', () => {
       requestIds.has(String(row.request_id)),
     );
     expect(rows.length).toBeGreaterThan(0);
-    expectNoSecret(JSON.stringify([rows, changes]), secrets);
+    expectNoSecret(JSON.stringify(rows), secrets);
+    // The trigger rows (design 14 point 2) keep the stored row of staff_account, with its e-mail
+    // column: the e-mail is data of the account there, not a value of the request. No other secret.
+    expect(changes.length).toBeGreaterThan(0);
+    expectNoSecret(
+      JSON.stringify(changes),
+      secrets.filter((secret) => !emails.includes(secret)),
+    );
     expectNoSecret(JSON.stringify([points, spans]), secrets);
     expectNoSecret(await w.dump(), secrets);
     const answerSecrets = [...codes, N1, N2, Q3, Q9, '$argon2id$', ...hashes];

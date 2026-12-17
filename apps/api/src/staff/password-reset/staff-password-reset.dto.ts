@@ -21,3 +21,20 @@ export class StaffResetVerifyDto {
   @Matches(/^[0-9]{6}$/)
   code!: string;
 }
+
+export class StaffResetCompleteDto {
+  // 1 to 320 units.
+  @IsString()
+  @Matches(/^[\s\S]{1,320}$/)
+  email!: string;
+
+  // The token of the verify.
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  verificationToken!: string;
+
+  // 0 to 1024 units. The service then applies the staff password rules (422).
+  @IsString()
+  @Matches(/^[\s\S]{0,1024}$/)
+  newPassword!: string;
+}
