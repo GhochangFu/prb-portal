@@ -88,5 +88,13 @@ export {
 } from './read/changes.js';
 export { readReadyAuditDatabases } from './read/databases.js';
 export type { AuditReadDatabase } from './read/databases.js';
-export { buildChainStatus, readLastChainChecks } from './read/chain-status.js';
+export {
+  ANCHOR_STALE_MS,
+  auditChainKeys,
+  buildChainStatus,
+  readLastChainChecks,
+} from './read/chain-status.js';
 export type { AuditChainCheck, AuditChainEntry, AuditChainStatus } from './read/chain-status.js';
+// R1-65: the last anchor time of each chain from the run rows of the anchor job.
+export { lastAnchorRunsQuery, readLastAnchorRuns } from './read/anchor-runs.js';
+export type { AuditAnchorRunLast, AuditChainKey, AuditChainRunStatus } from './read/anchor-runs.js';
