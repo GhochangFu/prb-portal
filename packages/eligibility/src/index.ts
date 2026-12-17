@@ -4,6 +4,7 @@ export {
   GENDER_CODES,
   NO_CLAIM_VALUES,
   PROFILE_FIELDS,
+  categoryLabelOf,
   driveValuesOf,
 } from './mapping.js';
 export type { DriveValues, ProfileFacts } from './mapping.js';

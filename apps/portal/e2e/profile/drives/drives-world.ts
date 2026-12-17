@@ -28,6 +28,7 @@ import {
 // The clock values of the test-case file.
 export const T1 = '2024-03-10T06:30:00.000Z';
 export const T2 = '2023-09-10T06:30:00.000Z';
+export const T3 = '2025-01-01T06:30:00.000Z';
 
 // The 4 drives of drives/ (D4).
 export const DRIVE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'] as const;

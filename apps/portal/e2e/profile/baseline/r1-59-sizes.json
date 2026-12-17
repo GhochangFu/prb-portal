@@ -7,7 +7,7 @@
     "cardPadding": "24px 32px"
   },
   "drives": {
-    "compactCount": 0,
+    "compactCount": 3,
     "inputHeight": null,
     "labelFontSize": null,
     "bodyFontSize": "16px",

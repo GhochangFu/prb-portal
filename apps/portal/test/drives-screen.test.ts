@@ -46,6 +46,7 @@ function drive(code: string, changes: Partial<DriveListItem> = {}): DriveListIte
     eligibility: { overall: 'eligible', missingSections: [], rules: [AGE] },
     fee: { onlinePaise: 17000 },
     canStart: true,
+    categoryLabel: null,
     ...changes,
   };
 }

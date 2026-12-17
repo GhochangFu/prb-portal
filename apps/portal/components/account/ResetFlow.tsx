@@ -12,6 +12,7 @@ import { withBotCheck } from '../../lib/bot-check.client';
 import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
+import { AccountFrame } from './AccountFrame';
 import { FormAlert, HelpLine, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
 import { accountErrorMessage, at, type AccountMessageKey } from './messages';
 import { OtpPanel } from './OtpPanel';
@@ -172,8 +173,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
     passwordErrors.find((e) => e.field === field)?.message;
 
   return (
-    <>
-      <PageHeader title={at(lang, 'account.reset.title')} />
+    <AccountFrame head={<PageHeader title={at(lang, 'account.reset.title')} />}>
       {step === 'done' ? null : (
         <p>
           {at(lang, 'account.reset.remembered')}{' '}
@@ -289,6 +289,6 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
         </section>
       ) : null}
       <HelpLine lang={lang} text={at(lang, 'account.reset.help')} helpline={helpline} />
-    </>
+    </AccountFrame>
   );
 }

@@ -394,3 +394,138 @@ describe('the form rules of R1-59 (CSS)', () => {
     }
   });
 });
+
+/** The class names of the markup of the profile screen and of the preview (R1-61 owns them). */
+function profileAndPreviewClasses(): Set<string> {
+  const names = new Set<string>();
+  for (const dir of ['apps/portal/components/profile', 'apps/portal/components/apply/preview']) {
+    const full = join(repoDir, dir);
+    for (const file of readdirSync(full).filter((name) => name.endsWith('.tsx'))) {
+      for (const match of readText(join(full, file)).matchAll(/className="([^"]*)"/g)) {
+        for (const name of (match[1] ?? '').split(/\s+/)) if (name !== '') names.add(name);
+      }
+    }
+  }
+  return names;
+}
+
+/** The classes that the drive card, the account card and the dashboard share with other screens. */
+const SHARED_CLASSES = ['rb-btn', 'rb-card', 'rb-card-body', 'rb-card-foot', 'rb-badge'];
+
+/** The rules of R1-62: a selector names the drive card, the account card or the dashboard. */
+function screenRules(rules: CssRule[]): CssRule[] {
+  return rules.filter((rule) => /rb-drive-|rb-account|rb-dash/.test(rule.selector));
+}
+
+describe('the screen rules of R1-62 (CSS)', () => {
+  it('TC-R1-62-29 (css) the screen rules stay in the portal scope and name no profile or preview class', () => {
+    const css = readText(PORTAL_CSS);
+    const rules = parseRules(css);
+    for (const rule of rules) {
+      for (const selector of rule.selectors) {
+        expect(selector.includes('.rb-portal'), selector).toBe(true);
+      }
+    }
+    expect(stripComments(css)).not.toContain('!important');
+    const density = rules.filter((rule) =>
+      rule.declarations.some((d) => d.property.startsWith('--density-')),
+    );
+    expect(density.map((rule) => rule.selector).sort()).toEqual([
+      '.rb-portal',
+      '.rb-portal',
+      "html[lang='bn'] .rb-portal",
+      "html[lang='bn'] .rb-portal",
+    ]);
+    expect(
+      rules.filter((rule) => rule.declarations.some((d) => d.property === '--container-max')),
+    ).toHaveLength(1);
+
+    const screen = screenRules(rules);
+    for (const part of ['rb-drive-', 'rb-account', 'rb-dash']) {
+      expect(screen.filter((rule) => rule.selector.includes(part)).length, part).toBeGreaterThan(0);
+    }
+    const profileClasses = profileAndPreviewClasses();
+    expect(profileClasses.size).toBeGreaterThan(0);
+    for (const rule of screen) {
+      for (const selector of rule.selectors) {
+        for (const part of ['rb-profile', 'rb-review', 'rb-preview', 'rb-section']) {
+          expect(selector.includes(part), `${selector} ${part}`).toBe(false);
+        }
+        for (const match of selector.matchAll(/\.([a-z][a-z0-9-]*)/g)) {
+          const name = match[1] ?? '';
+          if (SHARED_CLASSES.includes(name)) continue;
+          expect(profileClasses.has(name), `${selector} .${name}`).toBe(false);
+        }
+      }
+      for (const declaration of rule.declarations) {
+        if (declaration.property !== 'font-size') continue;
+        expect(declaration.value, rule.selector).not.toMatch(/px/);
+      }
+    }
+  });
+
+  it('TC-R1-62-02 (css) the drive grid has 2 columns from 768 px', () => {
+    const rules = parseRules(readText(PORTAL_CSS));
+    const at = (media: string[]): CssRule[] =>
+      rules.filter((rule) => rule.media.join(' ') === media.join(' '));
+    const grid = rulesWith(at([]), '.rb-portal .rb-drive-grid');
+    expect(valueOf(grid, 'display')).toBe('grid');
+    expect(valueOf(grid, 'grid-template-columns')).toBe('minmax(0, 1fr)');
+    expect(
+      valueOf(
+        rulesWith(at(['(width >= 768px)']), '.rb-portal .rb-drive-grid'),
+        'grid-template-columns',
+      ),
+    ).toBe('repeat(2, minmax(0, 1fr))');
+    expect(
+      valueOf(
+        rulesWith(at(['(width < 768px)']), '.rb-portal .rb-drive-card .rb-card-foot .rb-btn'),
+        'width',
+      ),
+    ).toBe('100%');
+  });
+
+  it('TC-R1-62-04 (css) the drive card uses the density tokens', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    expect(
+      valueOf(
+        rulesWith(rules, '.rb-portal .rb-drive-card :is(.rb-card-body, .rb-card-foot)'),
+        'padding',
+      ),
+    ).toBe('var(--density-card-pad)');
+    expect(valueOf(rulesWith(rules, '.rb-portal .rb-drive-card h2'), 'font-size')).toBe(
+      '1.0625rem',
+    );
+    expect(
+      valueOf(rulesWith(rules, "html[lang='bn'] .rb-portal .rb-drive-card h2"), 'font-size'),
+    ).toBe('1.125rem');
+  });
+
+  it('TC-R1-62-12 (css) the account column is 30rem and centred', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    const column = rulesWith(rules, '.rb-portal .rb-account');
+    expect(valueOf(column, 'max-width')).toBe('30rem');
+    expect(valueOf(column, 'margin')).toBe('0 auto');
+    expect(valueOf(rulesWith(rules, '.rb-portal .rb-account-card'), 'padding')).toBe(
+      'var(--density-card-pad)',
+    );
+  });
+
+  it('TC-R1-62-22 (css) the dashboard links are 1 column on a phone and keep the target size', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    expect(valueOf(rulesWith(rules, '.rb-portal .rb-dash'), 'grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+    expect(valueOf(rulesWith(rules, '.rb-portal .rb-dash-card'), 'min-height')).toBe(
+      'max(3rem, var(--target-min))',
+    );
+  });
+
+  it('TC-R1-62-35 (css) a link on its own line of an account card keeps the target size', () => {
+    const rules = parseRules(readText(PORTAL_CSS)).filter((rule) => rule.media.length === 0);
+    const link = rulesWith(rules, '.rb-portal .rb-account-link');
+    expect(valueOf(link, 'display')).toBe('inline-flex');
+    expect(valueOf(link, 'align-items')).toBe('center');
+    expect(valueOf(link, 'min-height')).toBe('var(--target-min)');
+  });
+});
