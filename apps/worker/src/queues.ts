@@ -54,10 +54,12 @@ export const FILE_PRINT_SWEEP_INTERVAL_MS = 60_000;
 
 // The document jobs (R1-17 lead decision L6): application-pdf and confirmation on the queue
 // `documents`, and the sweep on the queue `documents-sweep`. The name of the sweep is also the ID
-// of its job scheduler. The sweep is the only trigger of the 2 document jobs.
+// of its job scheduler. The sweep is the only trigger of the document jobs. R1-22 (item plan P19):
+// edit-notice, the SMS and the e-mail after an edit.
 export const DOCUMENT_JOBS = {
   applicationPdf: 'application-pdf',
   confirmation: 'confirmation',
+  editNotice: 'edit-notice',
   sweep: 'documents-sweep',
 } as const;
 export const DOCUMENTS_SWEEP_INTERVAL_MS = 60_000;

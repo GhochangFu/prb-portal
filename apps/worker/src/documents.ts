@@ -1,5 +1,5 @@
 // The document workers (R1-17 lead decisions L1, L6): 1 worker on `documents` (the jobs
-// application-pdf and confirmation, 2 jobs at a time) and 1 on `documents-sweep`. The renderer is
+// application-pdf, confirmation and, R1-22, edit-notice, 2 jobs at a time) and 1 on `documents-sweep`. The renderer is
 // the Chromium renderer of the settings (the browser starts at the first job). The confirmation
 // job adds its messages with the notifier of @prb/notify on the queue `notification`. Without the
 // file settings it starts nothing and writes 1 warn line.
@@ -95,7 +95,12 @@ export function startDocuments(
   // was complete): replace it. BullMQ does not add a job with an ID that it keeps, so a plain add
   // would do nothing.
   const adder =
-    (name: typeof DOCUMENT_JOBS.applicationPdf | typeof DOCUMENT_JOBS.confirmation) =>
+    (
+      name:
+        | typeof DOCUMENT_JOBS.applicationPdf
+        | typeof DOCUMENT_JOBS.confirmation
+        | typeof DOCUMENT_JOBS.editNotice,
+    ) =>
     async (data: DocumentJobData): Promise<boolean> => {
       const jobOptions = documentJobOptions(name, data);
       const job = await documentsQueue.getJob(jobOptions.jobId);
@@ -124,11 +129,16 @@ export function startDocuments(
     add: {
       pdf: adder(DOCUMENT_JOBS.applicationPdf),
       confirmation: adder(DOCUMENT_JOBS.confirmation),
+      editNotice: adder(DOCUMENT_JOBS.editNotice),
     },
   };
   const documents = new Worker(
     QUEUES.documents,
-    createDocumentsProcessor(deps, [DOCUMENT_JOBS.applicationPdf, DOCUMENT_JOBS.confirmation]),
+    createDocumentsProcessor(deps, [
+      DOCUMENT_JOBS.applicationPdf,
+      DOCUMENT_JOBS.confirmation,
+      DOCUMENT_JOBS.editNotice,
+    ]),
     { connection, concurrency: 2, ...common },
   );
   const sweep = new Worker(

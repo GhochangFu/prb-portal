@@ -16,9 +16,11 @@ const world = useDocumentsWorld();
 interface Recorder {
   pdf: DocumentJobData[];
   confirmation: DocumentJobData[];
+  editNotice: DocumentJobData[];
   add: {
     pdf: (data: DocumentJobData) => Promise<boolean>;
     confirmation: (data: DocumentJobData) => Promise<boolean>;
+    editNotice: (data: DocumentJobData) => Promise<boolean>;
   };
 }
 
@@ -27,6 +29,7 @@ function recorder(fail: readonly string[] = []): Recorder {
   const record: Recorder = {
     pdf: [],
     confirmation: [],
+    editNotice: [],
     add: {
       pdf(data) {
         record.pdf.push(data);
@@ -36,6 +39,11 @@ function recorder(fail: readonly string[] = []): Recorder {
       confirmation(data) {
         record.confirmation.push(data);
         if (fail.includes(data.applicationId)) return Promise.reject(new Error('queue down'));
+        return Promise.resolve(true);
+      },
+      // R1-22: the third adder (no test of R1-17 has an edit).
+      editNotice(data) {
+        record.editNotice.push(data);
         return Promise.resolve(true);
       },
     },

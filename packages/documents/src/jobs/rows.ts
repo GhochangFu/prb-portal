@@ -26,6 +26,8 @@ export interface DocumentApplicationRow {
   /** { language } is read from it. */
   declaration: unknown;
   declarations: unknown;
+  /** R1-22: the count of the saved edits (0 to 10). The version is editCount + 1. */
+  editCount: number;
 }
 
 interface ApplicationResult {
@@ -47,6 +49,7 @@ interface ApplicationResult {
   place: string | null;
   declaration: unknown;
   declarations: unknown;
+  edit_count: number;
 }
 
 const DECLARATION = z.object({ language: z.enum(['en', 'bn']) });
@@ -65,7 +68,7 @@ export async function readDocumentApplication(
   const result = await sql<ApplicationResult>`select id::text as id, application_no,
       candidate_id, state, payment_state, submitted_at, config_version, dob::text as dob, gender,
       caste, domicile_state, post, post_preferences, extra_fields, profile_snapshot, place,
-      declaration, declarations
+      declaration, declarations, edit_count
     from application where id = ${applicationId}::bigint`.execute(db);
   const row = result.rows[0];
   if (row === undefined) return undefined;
@@ -90,6 +93,7 @@ export async function readDocumentApplication(
     place: row.place,
     declaration: row.declaration,
     declarations: row.declarations,
+    editCount: row.edit_count,
   };
 }
 
@@ -105,7 +109,10 @@ export async function findDocument(
   return result.rows[0];
 }
 
-/** The id of the new row, or undefined when the row of the digest exists (on conflict do nothing). */
+/**
+ * The id of the new row, or undefined when the row of the digest exists (on conflict do nothing).
+ * `editNo` is the edit_count that the job read (R1-22 P18): 0 for the PDF of the submit.
+ */
 export async function insertDocument(
   trx: Transaction<unknown>,
   row: {
@@ -118,31 +125,49 @@ export async function insertDocument(
     sizeBytes: number;
     sha256: string;
     madeAt: Date;
+    editNo: number;
   },
 ): Promise<string | undefined> {
   const result = await sql<{ id: string }>`insert into application_document (application_id,
       kind, source_digest, template_code, template_version, language, object_key, size_bytes,
-      sha256, made_at)
+      sha256, made_at, edit_no)
     values (${row.applicationId}::bigint, 'application_pdf', ${row.sourceDigest},
       ${row.templateCode}, ${row.templateVersion}, ${row.language}, ${row.objectKey},
-      ${row.sizeBytes}, ${row.sha256}, ${row.madeAt})
+      ${row.sizeBytes}, ${row.sha256}, ${row.madeAt}, ${row.editNo})
     on conflict (application_id, kind, source_digest) do nothing
     returning id::text as id`.execute(trx);
   return result.rows[0]?.id;
 }
 
-/** The count of the confirmation rows of the application (0 to 2). */
-export async function countMessages(db: Kysely<unknown>, applicationId: string): Promise<number> {
+/** The kind of a message row: the confirmation of the submit, or the notice of an edit (R1-22). */
+export type MessageKind = 'confirmation' | 'edit';
+
+/**
+ * The count of the message rows of the application of the kind and the edit number (0 to 2). The
+ * confirmation has the edit number 0.
+ */
+export async function countMessages(
+  db: Kysely<unknown>,
+  applicationId: string,
+  kind: MessageKind,
+  editNo: number,
+): Promise<number> {
   const result = await sql<{ count: number }>`select count(*)::int as count
     from application_message
-    where application_id = ${applicationId}::bigint and kind = 'confirmation'`.execute(db);
+    where application_id = ${applicationId}::bigint and kind = ${kind}
+      and edit_no = ${editNo}`.execute(db);
   return result.rows[0]?.count ?? 0;
 }
 
-/** The count of the new rows (0 to 2): insert ... on conflict (application_id, kind, channel) do nothing. */
+/**
+ * The count of the new rows (0 to 2): insert ... on conflict (application_id, kind, edit_no,
+ * channel) do nothing. The confirmation has the edit number 0; an edit notice its edit number.
+ */
 export async function insertMessages(
   trx: Transaction<unknown>,
   applicationId: string,
+  kind: MessageKind,
+  editNo: number,
   rows: readonly {
     channel: 'sms' | 'email';
     state: 'queued' | 'skipped';
@@ -154,10 +179,10 @@ export async function insertMessages(
   let count = 0;
   for (const row of rows) {
     const result = await sql<{ id: string }>`insert into application_message (application_id,
-        kind, channel, state, job_id, template_code, queued_at)
-      values (${applicationId}::bigint, 'confirmation', ${row.channel}, ${row.state},
+        kind, edit_no, channel, state, job_id, template_code, queued_at)
+      values (${applicationId}::bigint, ${kind}, ${editNo}, ${row.channel}, ${row.state},
         ${row.jobId}::uuid, ${row.templateCode}, ${row.queuedAt})
-      on conflict (application_id, kind, channel) do nothing
+      on conflict (application_id, kind, edit_no, channel) do nothing
       returning id::text as id`.execute(trx);
     count += result.rows.length;
   }
@@ -166,23 +191,49 @@ export async function insertMessages(
 
 /**
  * The IDs of the submitted applications with a todo row 'application_pdf' and no application_pdf
- * row, oldest first, after the ID `afterId` (the keyset cursor of the sweep; '0' for the start).
- * The sweep reads the todo list (item gate R2): its cost follows the backlog, not the size of the
- * drive. The triggers of migration 0015 add and delete the todo rows.
+ * row of the current edit (edit_no >= edit_count; R1-22 P18), with the current edit_count, oldest
+ * first, after the ID `afterId` (the keyset cursor of the sweep; '0' for the start). The sweep
+ * reads the todo list (item gate R2): its cost follows the backlog, not the size of the drive. The
+ * triggers of migrations 0015 and 0018 add and delete the todo rows.
  */
 export async function readPdfTodo(
   db: Kysely<unknown>,
   limit: number,
   afterId = '0',
-): Promise<string[]> {
-  const result = await sql<{ id: string }>`select t.application_id::text as id
+): Promise<{ id: string; editNo: number }[]> {
+  const result = await sql<{ id: string; edit_no: number }>`select t.application_id::text as id,
+      a.edit_count as edit_no
     from document_todo t join application a on a.id = t.application_id
     where t.kind = 'application_pdf' and t.application_id > ${afterId}::bigint
       and a.submitted_at is not null
       and not exists (select 1 from application_document d
-                       where d.application_id = t.application_id and d.kind = 'application_pdf')
+                       where d.application_id = t.application_id and d.kind = 'application_pdf'
+                         and d.edit_no >= a.edit_count)
     order by t.application_id limit ${limit}`.execute(db);
-  return result.rows.map((row) => row.id);
+  return result.rows.map((row) => ({ id: row.id, editNo: row.edit_no }));
+}
+
+/**
+ * R1-22 P19: the IDs of the submitted applications with a todo row 'edit_notice', at least 1 edit
+ * and fewer than 2 message rows of kind 'edit' of the current edit, with the current edit_count,
+ * oldest first, after the ID `afterId` (the keyset cursor of the sweep). The notice is for the
+ * latest edit only.
+ */
+export async function readEditNoticeTodo(
+  db: Kysely<unknown>,
+  limit: number,
+  afterId = '0',
+): Promise<{ id: string; editNo: number }[]> {
+  const result = await sql<{ id: string; edit_no: number }>`select t.application_id::text as id,
+      a.edit_count as edit_no
+    from document_todo t join application a on a.id = t.application_id
+    where t.kind = 'edit_notice' and t.application_id > ${afterId}::bigint
+      and a.submitted_at is not null and a.edit_count > 0
+      and (select count(*) from application_message m
+            where m.application_id = t.application_id and m.kind = 'edit'
+              and m.edit_no = a.edit_count) < 2
+    order by t.application_id limit ${limit}`.execute(db);
+  return result.rows.map((row) => ({ id: row.id, editNo: row.edit_no }));
 }
 
 /**
@@ -206,7 +257,10 @@ export async function readConfirmationTodo(
   return result.rows.map((row) => row.id);
 }
 
-/** The newest application_pdf row of an application (the highest id), or undefined. */
+/**
+ * The current application_pdf row of an application: the highest edit number, then the highest id
+ * (R1-22 P18; the older rows stay), or undefined.
+ */
 export async function readCurrentDocument<DB>(
   db: Kysely<DB>,
   applicationId: string,
@@ -214,7 +268,7 @@ export async function readCurrentDocument<DB>(
   const result = await sql<{ id: string; object_key: string }>`select id::text as id, object_key
     from application_document
     where application_id = ${applicationId}::bigint and kind = 'application_pdf'
-    order by id desc limit 1`.execute(db);
+    order by edit_no desc, id desc limit 1`.execute(db);
   const row = result.rows[0];
   return row === undefined ? undefined : { id: row.id, objectKey: row.object_key };
 }
