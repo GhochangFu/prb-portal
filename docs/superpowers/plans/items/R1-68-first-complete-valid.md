@@ -2079,6 +2079,14 @@ TDD gaps:
 | C3  | §10 role table                                                   | The row "PRB admin" does not name the decision of a held application. §7 names it. The super admin is not named for it. | The catalogue gives `hold.decide` to `prb_admin` and `super_admin`.                                                                                                       | Add the function to the PRB admin row of §10 when the owner answers Q2.                                                                                                                                                                                                             |
 | C4  | §14 point 1 "The API logs each action of each user"              | 1 audit event for each action.                                                                                          | The submit of a linked account writes 2 events in 1 transaction (`application.submitted` by the candidate, `application.held` by `system`). `withAudit` writes exactly 1. | The 2 new functions of `@prb/audit` (D6). No change of the design text is necessary; the owner sees the new functions in the PR.                                                                                                                                                    |
 
+### Owner answers (2026-12-17)
+
+- **C1: A.** `@prb/holds` is approved as a part of the application module for the column
+  `state` (design §5.1 exception, owner 2026-12-17). It reads the 7 columns of `application` and
+  changes only `state`; `hold-boundaries.test.ts` keeps it to these columns.
+- **C2: A.** The automatic lift after an unlink stays (status `lifted`, actor `system`): the
+  unlink already has the reason of a PRB admin or a super admin (design §7, owner 2026-12-17).
+
 ### Open questions for the owner (not blocking; the plan uses the recommendation)
 
 | No. | Question                                                                                                                                                   | Options                                                                                                                                                                                                                     | Recommendation                                                                                                                                                                                                             |
