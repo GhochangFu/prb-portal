@@ -130,8 +130,12 @@ export const EDIT_DRIVES = {
   }),
   // As the 2024 drive files: an edit window with no key fields.
   [DF]: fromV2('zero', () => undefined),
+  // TC-R1-22-41: the fee rows of v2 (fee_full kept, the others 0) and also the pair C to G, so a
+  // change to a higher fee reaches the fee check.
   [DFEE]: fromV2('keep_full', (config) => {
-    config.editWindow = editWindow(1);
+    const window = editWindow(1);
+    window.categoryChanges = [...CC, { from: 'C', to: ['G'] }];
+    config.editWindow = window;
   }),
 } as const;
 
@@ -204,6 +208,13 @@ export const E5: Person = {
   mobile: '9876620005',
   email: 'e5@example.test',
 };
+/** The fee of the row fee_full of wbp_cons_2024 v2 (rupees text, as the fee column). */
+export function fullFee(): string {
+  const row = feeRows(v2()).find((item) => item.id === 'fee_full');
+  if (row === undefined) throw new Error('no fee_full');
+  return ((row.applicationFee + row.processingCharge) / 100).toFixed(2);
+}
+
 export const E6: Person = {
   name: 'PRIYA SEN',
   dob: '1997-03-03',

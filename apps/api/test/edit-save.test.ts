@@ -8,7 +8,10 @@ import {
   DE,
   DE10,
   DE2,
+  DFEE,
   E1,
+  E2,
+  E4,
   E5,
   E_MID,
   again,
@@ -24,6 +27,7 @@ import {
   ev,
   expectCode,
   expectPlainError,
+  fullFee,
   moveTo,
   plus,
   requestCode,
@@ -35,6 +39,8 @@ import {
   type Submitted,
 } from './edit-world.js';
 import { F1 } from '@prb/files/test-support';
+import { APP as APP_LOGIN, driveDb, withLogin } from '@prb/test-world';
+import { SVC_H, driveChanges, saveSection } from './draft-world.js';
 import { fileRows, link } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import { countsOf, useSubmitWorld } from './submit-world.js';
@@ -319,5 +325,195 @@ describe('the edit count', () => {
     expect(view.editsUsed).toBe(1);
     const edits = await rowsOf(w, DE, 'application_edit');
     expect(edits.map((row) => row.edit_no)).toStrictEqual([1]);
+  });
+});
+
+/** The document_todo rows of a kind for an application. */
+async function todoOf(w: ProfileWorld, code: string, a: Submitted, kind: string): Promise<Row[]> {
+  return (await rowsOf(w, code, 'document_todo')).filter(
+    (row) => String(row.application_id) === a.applicationId && row.kind === kind,
+  );
+}
+
+describe('the rules and the fee of an edit', () => {
+  it('TC-R1-22-17 the field checks of R1-14: the limits, the type and the rules', async () => {
+    const { w, c } = await setup();
+    // "5": first the answer of the R1-14 section save for a text in a number field
+    // (in the application window, at T1).
+    const draft = await draftOf(w, c, DE, again(E1, 21));
+    const section = await saveSection(c, draft.cookie, DE, 'service', draft.version, {
+      ...SVC_H(3, 0, 0),
+      service_years: '5',
+    });
+    // service_years 0 on E5 (a Home Guard of 33 years, eligible only with the service band).
+    const e5 = await ready(w, c, E5);
+    const keep = await unchanged(w, DE, e5.a);
+    const rules = await save(c, e5.a.cookie, DE, body(e5.token, { service_years: 0 }));
+    expectCode(rules, 409, 'not_eligible', { rules: ['min_service'] });
+    expectPlainError(rules, 'rules');
+    await keep();
+    let n = 0;
+    for (const changes of [
+      { service_years: 4 },
+      { service_years: 40 },
+      { class_x_year: 1970 },
+      { class_x_year: 2023 },
+    ]) {
+      n += 1;
+      const { a, token } = await ready(w, c, again(E1, n));
+      const res = await save(c, a.cookie, DE, body(token, changes));
+      expect(res.status, `${JSON.stringify(changes)}: ${res.text}`).toBe(200);
+    }
+    const { a, token } = await ready(w, c, again(E1, 20));
+    const check = await unchanged(w, DE, a);
+    for (const [id, value] of [
+      ['service_years', 41],
+      ['service_years', -1],
+      ['service_years', 5.5],
+      ['class_x_year', 1969],
+      ['class_x_year', 2024],
+      ['category', null],
+      ['category', ''],
+      ['category', 'X'],
+    ] as const) {
+      const res = await save(c, a.cookie, DE, body(token, { [id]: value }));
+      expect(res.status, `${id} ${String(value)}: ${res.text}`).toBe(422);
+      expect((res.body as JsonObject).error).toBe('draft_invalid');
+      const fields = (res.body as { fields: { fieldId?: string }[] }).fields;
+      expect(
+        fields.filter((item) => item.fieldId === id),
+        `${id} ${String(value)}`,
+      ).toHaveLength(1);
+      expectPlainError(res, 'fields');
+    }
+    // "5" in the edit: the same answer.
+    const text = await save(c, a.cookie, DE, body(token, { service_years: '5' }));
+    expect(text.status, text.text).toBe(section.status);
+    expect((text.body as JsonObject).error).toBe((section.body as JsonObject).error);
+    await check();
+  });
+
+  it('TC-R1-22-36 a change that fails a rule: 409 not_eligible with the rule IDs only; the token stays', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E2, { service: 'N' });
+    const check = await unchanged(w, DE, a);
+    const res = await save(c, a.cookie, DE, body(token, { category: 'G' }));
+    expectCode(res, 409, 'not_eligible', { rules: ['age'] });
+    expectPlainError(res, 'rules');
+    expect(res.text).not.toContain('1992');
+    await check();
+    const view = bodyOf(await ev(c, a.cookie, DE));
+    expect(view).toMatchObject({ editsUsed: 0, version: 1 });
+    expect(valuesOf(view).category).toBe('O');
+    expect((await save(c, a.cookie, DE, body(token, { category: 'C' }))).status).toBe(200);
+  });
+
+  it('TC-R1-22-37 a change of the category: the row and the view have the new category; fee 0 stays', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const confirmations = await todoOf(w, DE, a, 'confirmation');
+    const view = bodyOf(await save(c, a.cookie, DE, body(token, { category: 'O' })));
+    expect(valuesOf(view).category).toBe('O');
+    expect(valuesOf(bodyOf(await ev(c, a.cookie, DE))).category).toBe('O');
+    expect(await applicationOf(w, DE, a.id)).toMatchObject({
+      caste: 'O',
+      fee: '0.00',
+      payment_state: 'not_required',
+      config_version: 1,
+    });
+    expect(await todoOf(w, DE, a, 'confirmation')).toStrictEqual(confirmations);
+  });
+
+  it('TC-R1-22-38 a category pair that is not in the list: 422 category_change_not_allowed', async () => {
+    const { w, c } = await setup();
+    const e4 = await ready(w, c, E4);
+    const check = await unchanged(w, DE, e4.a);
+    for (const category of ['G', 'O']) {
+      const res = await save(c, e4.a.cookie, DE, body(e4.token, { category }));
+      expectCode(res, 422, 'category_change_not_allowed');
+      expectPlainError(res);
+    }
+    await check();
+    const e1 = await ready(w, c, E1);
+    expect((await save(c, e1.a.cookie, DE, body(e1.token, { category: 'C' }))).status).toBe(200);
+  });
+
+  it('TC-R1-22-39 all rules run: service_years 0 fails the service band; the minimum service passes', async () => {
+    const { w, c } = await setup();
+    // E5: 33 years on 2024-01-01 (born 1990-02-20), category G, Home Guard with 4 years. The band
+    // g_mf (18 to 30) does not match; the band ex_hv (18 to 40, minService 3 years) does.
+    const { a, token } = await ready(w, c, E5, { values: { service_years: 4 } });
+    const check = await unchanged(w, DE, a);
+    expectCode(
+      await save(c, a.cookie, DE, body(token, { service_years: 0 })),
+      409,
+      'not_eligible',
+      {
+        rules: ['min_service'],
+      },
+    );
+    await check();
+    const view = bodyOf(await save(c, a.cookie, DE, body(token, { service_years: 3 })));
+    expect(valuesOf(view).service_years).toBe(3);
+  });
+
+  it('TC-R1-22-41 a lower fee: fee and payment_state change in 1 update; a higher fee: 409 fee_change_not_supported', async () => {
+    const { w, c } = await setup(DFEE);
+    const { a, token } = await ready(w, c, E1, { code: DFEE });
+    expect(await applicationOf(w, DFEE, a.id)).toMatchObject({
+      fee: fullFee(),
+      payment_state: 'pending',
+    });
+    const marks = (await driveChanges(w, DFEE, 'application')).length;
+    expect((await save(c, a.cookie, DFEE, body(token, { category: 'C' }))).status).toBe(200);
+    expect(await applicationOf(w, DFEE, a.id)).toMatchObject({
+      fee: '0.00',
+      payment_state: 'not_required',
+      caste: 'C',
+    });
+    const changes = (await driveChanges(w, DFEE, 'application')).slice(marks);
+    expect(changes.map((row) => row.operation)).toStrictEqual(['UPDATE']);
+    const [change] = changes;
+    const oldRow = change?.old_row as JsonObject;
+    const newRow = change?.new_row as JsonObject;
+    expect([oldRow.payment_state, newRow.payment_state]).toStrictEqual(['pending', 'not_required']);
+    expect(Number(oldRow.fee)).toBe(Number(fullFee()));
+    expect(Number(newRow.fee)).toBe(0);
+    // A direct update of the fee alone (as prb_app) breaks application_fee_payment_check.
+    const second = await submittedOn(w, c, DFEE, again(E1, 1));
+    await expect(
+      withLogin(w.pg, APP_LOGIN, driveDb(DFEE), (client) =>
+        client.query('update public.application set fee = 0 where id = $1', [second.applicationId]),
+      ),
+    ).rejects.toThrow(/application_fee_payment_check/);
+    // C to G: a higher fee.
+    const e4 = await ready(w, c, E4, { code: DFEE });
+    const check = await unchanged(w, DFEE, e4.a);
+    const res = await save(c, e4.a.cookie, DFEE, body(e4.token, { category: 'G' }));
+    expectCode(res, 409, 'fee_change_not_supported');
+    expectPlainError(res);
+    await check();
+  });
+
+  it('TC-R1-22-43 the rules use the profile snapshot, not the current profile', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    await w.pg.guardOff('prb_central', async (client) => {
+      await client.query(
+        "update public.candidate_account set date_of_birth = '1990-02-20' where id = $1",
+        [a.id],
+      );
+    });
+    const snapshot = (await applicationOf(w, DE, a.id))?.profile_snapshot;
+    expect((await save(c, a.cookie, DE, body(token, { category: 'O' }))).status).toBe(200);
+    expect((await applicationOf(w, DE, a.id))?.profile_snapshot).toStrictEqual(snapshot);
+  });
+
+  it('TC-R1-22-51 an edit of the category adds no confirmation todo row', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const before = await todoOf(w, DE, a, 'confirmation');
+    expect((await save(c, a.cookie, DE, body(token, { category: 'O' }))).status).toBe(200);
+    expect(await todoOf(w, DE, a, 'confirmation')).toStrictEqual(before);
   });
 });
