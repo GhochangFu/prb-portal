@@ -8,6 +8,7 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { Login } from './clients.js';
 import { testFolder } from './folders.js';
+import { createServerLogReader } from './server-log.js';
 
 // The passwords are made at run time for each test process (no password text in the repository;
 // CI runs gitleaks on each commit).
@@ -185,6 +186,12 @@ export async function startAuditWorld(): Promise<AuditWorld> {
   };
   let scripts = 0;
 
+  // 1 log stream for all serverLog reads of the world (server-log.ts).
+  const serverLogReader = createServerLogReader({
+    open: () => container.logs(),
+    waitMs: SERVER_LOG_WAIT_MS,
+    newMark: () => `prb-test-world-log-mark-${randomBytes(8).toString('hex')}`,
+  });
   const world: AuditWorld = {
     adminUrl,
     containerDatabase: container.getDatabase(),
@@ -282,45 +289,22 @@ export async function startAuditWorld(): Promise<AuditWorld> {
       const result = await container.exec(command, { env: { PGPASSWORD: login.password } });
       return { exitCode: result.exitCode, output: result.output };
     },
-    async serverLog() {
-      // A mark that the server writes after the lines that it wrote before the call. It goes to
-      // the server as a parameter.
-      const mark = `prb-test-world-log-mark-${randomBytes(8).toString('hex')}`;
-      await asAdmin('postgres', async (client) => {
-        await client.query("select pg_catalog.set_config('test_world.log_mark', $1, false)", [
-          mark,
-        ]);
-        await client.query(
-          "do $$ begin raise log '%', pg_catalog.current_setting('test_world.log_mark'); end $$",
-        );
-      });
-      const stream = await container.logs();
-      // The stream decodes the bytes with 1 UTF-8 decoder (a character that 2 chunks split stays
-      // whole), so each chunk is text.
-      stream.setEncoding('utf8');
-      return new Promise<string>((resolve, reject) => {
-        let text = '';
-        const timer = setTimeout(() => {
-          stream.destroy();
-          reject(new Error('server_log_mark_not_found'));
-        }, SERVER_LOG_WAIT_MS);
-        stream.on('data', (chunk: string) => {
-          // Only the new text, and the end of the old text that can hold the start of the mark.
-          const from = Math.max(0, text.length - mark.length + 1);
-          text += chunk;
-          if (text.includes(mark, from)) {
-            clearTimeout(timer);
-            stream.destroy();
-            resolve(text);
-          }
-        });
-        stream.on('error', (error: unknown) => {
-          clearTimeout(timer);
-          reject(error instanceof Error ? error : new Error('server_log_failed'));
-        });
-      });
+    serverLog() {
+      // The mark goes to the server as a parameter; the server writes it after the lines that it
+      // wrote before the call.
+      return serverLogReader.read((mark) =>
+        asAdmin('postgres', async (client) => {
+          await client.query("select pg_catalog.set_config('test_world.log_mark', $1, false)", [
+            mark,
+          ]);
+          await client.query(
+            "do $$ begin raise log '%', pg_catalog.current_setting('test_world.log_mark'); end $$",
+          );
+        }),
+      );
     },
     async stop() {
+      serverLogReader.close();
       await closeAppDbs();
       await container.stop();
     },

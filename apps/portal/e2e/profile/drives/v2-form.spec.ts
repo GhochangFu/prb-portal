@@ -86,9 +86,9 @@ async function fillServiceMsp(page: Page, exempted: 'Yes' | 'No'): Promise<void>
   await main(page).getByRole('textbox', { name: 'Service: days', exact: true }).fill('0');
   await group(page, NCO_LABEL).getByRole('radio', { name: exempted }).check();
   await group(page, MSP_LABEL).getByRole('radio', { name: 'Yes' }).check();
-  // TC-R1-61-66: the 2 dates of v2 name the MSP period.
-  await expect(group(page, 'MSP period from')).toBeVisible();
-  await expect(group(page, 'MSP period to')).toBeVisible();
+  // TC-R1-61-66: the 2 dates of v2 name the game or event (legacy item 14c).
+  await expect(group(page, 'Represented in the game or event: from date')).toBeVisible();
+  await expect(group(page, 'Represented in the game or event: to date')).toBeVisible();
   await fillDate(page, 'msp_from', '01', '06', '2021');
   await fillDate(page, 'msp_to', '01', '06', '2023');
 }

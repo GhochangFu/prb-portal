@@ -101,6 +101,7 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 - TC-R1-61-133 (2026-12-17, owner answer on PR #101): new. A profile with the address section missing and the marital status null gets 1 submit answer `409 profile_incomplete` with `missingSections` `['personal', 'address']`.
 - TC-R1-61-66 (2026-12-17, owner answer OQ1): the exception also has the `label` of `msp` in `K2` and `W2` (`Are you a Meritorious Sports Person?`).
 - TC-R1-61-66 and TC-R1-61-125 (2026-12-17, controller ruling on PR #101): the exception also has the `label` of `msp_from` and `msp_to` in `K2` and `W2` (en `MSP period from` / `MSP period to`, bn `এমএসপি সময়কাল শুরু` / `এমএসপি সময়কাল শেষ`). The box `msp` has exactly the text `I am a Meritorious Sports Person: Yes` (P22), not the "My {label} is {value}" form.
+- TC-R1-61-66 (2026-12-17, owner answer after PR #101): the labels of `msp_from` and `msp_to` have the meaning of the legacy form item 14c ("Represented in game / event ... From Date / To Date"): en `Represented in the game or event: from date` / `Represented in the game or event: to date`, bn `খেলা বা ইভেন্টে প্রতিনিধিত্ব: শুরুর তারিখ` / `খেলা বা ইভেন্টে প্রতিনিধিত্ব: শেষের তারিখ`. They replace `MSP period from` / `MSP period to`.
 
 ## File structure
 

@@ -31,18 +31,19 @@ const HASHES: Record<string, string> = {
 };
 
 // R1-61 (TC-R1-61-65): the 9 `v2` files of the 3 drives of 2024 are the only new files. Their
-// hashes are the values of R1-61 (the `msp`, `msp_from` and `msp_to` labels of 2026-12-17
-// included); the 13 old values above do not change.
+// hashes are the values of R1-61 (the `msp`, `msp_from` and `msp_to` labels of 2026-12-17, with
+// the `msp_from` and `msp_to` labels of the legacy item 14c, included); the 13 old values above do
+// not change.
 const V2_HASHES: Record<string, string> = {
   'kp_cons_2024/v2.candidates.json':
     '09e76f23b1b69d59d77fb62b3b36a1902054edb0db947157ef47696a336d4f43',
-  'kp_cons_2024/v2.json': '33a12a6fa670f0dfe96f80c3f8ea22b833a0133c1838a3ad721f42f1305c2176',
-  'kp_cons_2024/v2.report.json': 'ea967142a1fd65c2d8213e83e302c19ec137137bef15132eb8c59892e7a68993',
+  'kp_cons_2024/v2.json': '571ea458fa7395272e40f82151434166b0efb071caf9856d31f223a73f04d972',
+  'kp_cons_2024/v2.report.json': '278f5e8750d8a6fc7909b67c900411c36fae92aecb36a41f63d431861c2a77e5',
   'wbp_cons_2024/v2.candidates.json':
     '7de79af1142ed1795d0636df325af39f393b0b412e1001fd7920ca9459f18f92',
-  'wbp_cons_2024/v2.json': 'cf8955044c00f9cd52277697b46fa3101d2202fa4b3bcf2bbd9e6d8a63d79ada',
+  'wbp_cons_2024/v2.json': '80ff93f64b4a5da1dcd2d35e35df2cc3f790086a6e1a02c102483bf1eb434677',
   'wbp_cons_2024/v2.report.json':
-    '40f71eb232375e3459be230cd9f33bbb9e1a4a9797e21c7c8f693663d5181a52',
+    '35606ac97d1d02a6efea84cfe9ffeea4c1bcc56a0fe8a288a160d23cd8d2c51b',
   'wbp_si_2024/v2.candidates.json':
     '1be7c0f8a2894d3d1b22265ebaac0dabfe326f31c664c7c4b4fb4dabcc730481',
   'wbp_si_2024/v2.json': 'f662aeab34c959de245172cf4eff8bb7f48362ef1f28d50a0395f492a3e849e0',
