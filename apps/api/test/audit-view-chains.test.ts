@@ -1,6 +1,7 @@
 // The chain status of the audit log view (R1-28, design §14 points 3 and 4, lead decision Q2): the
-// last check of each audit chain from audit_chain_check. The admin group reads no write-once store,
-// so the anchor time is 'not_recorded'. The route only reads: no check row, no job.
+// last check of each audit chain from audit_chain_check. The admin group reads no write-once store.
+// R1-65: the last anchor time comes from audit_anchor_run; with no run row it is 'not_recorded'.
+// The route only reads: no check row, no job.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,7 +68,8 @@ interface Chain {
   driveCode: string | null;
   table: string;
   lastAnchorAt: unknown;
-  anchorTime: unknown;
+  anchorState: unknown;
+  lastRunStatus: unknown;
   lastCheck: Record<string, unknown> | null;
 }
 
@@ -82,7 +84,7 @@ function chainOf(body: Body, driveCode: string | null, table: string): Chain | u
 
 // The checks of TC-R1-28-58 in the answer.
 function expectChecks58(body: Body): void {
-  expect(body.anchorSource).toBe('none');
+  expect(body.anchorSource).toBe('run_table');
   expect(chainOf(body, null, 'audit_event')?.lastCheck).toStrictEqual({
     checkedAt: '2026-12-08T09:10:00.000Z',
     status: 'ok',
@@ -90,6 +92,7 @@ function expectChecks58(body: Body): void {
     checkedRows: '510',
     lastSeq: '510',
     firstBrokenSeq: null,
+    firstCheckedSeq: null,
   });
   expect(chainOf(body, 'kpsi26', 'audit_change')?.lastCheck).toMatchObject({
     status: 'broken',
@@ -108,7 +111,8 @@ function expectChecks58(body: Body): void {
   }
   for (const chain of body.chains) {
     expect(chain.lastAnchorAt).toBeNull();
-    expect(chain.anchorTime).toBe('not_recorded');
+    expect(chain.anchorState).toBe('not_recorded');
+    expect(chain.lastRunStatus).toBeNull();
   }
 }
 
@@ -135,13 +139,14 @@ describe('the chain status of the audit log', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.body as Body;
-    expect(body.anchorSource).toBe('none');
+    expect(body.anchorSource).toBe('run_table');
     expect(body.chains.map((chain) => [chain.driveCode, chain.table])).toEqual(CHAIN_ORDER);
     expect(body.chains[0]?.database).toBe('prb_central');
     expect(body.chains[1]?.database).toBe('prb_central');
     for (const chain of body.chains) {
       expect(chain.lastAnchorAt).toBeNull();
-      expect(chain.anchorTime).toBe('not_recorded');
+      expect(chain.anchorState).toBe('not_recorded');
+      expect(chain.lastRunStatus).toBeNull();
       expect(chain.lastCheck).toBeNull();
     }
   });
@@ -194,14 +199,15 @@ describe('the chain status of the audit log', () => {
     const res = await m.send('get', CHAINS, { cookie });
     expect(res.status).toBe(200);
     const body = res.body as Body;
-    expect(body.anchorSource).toBe('none');
+    expect(body.anchorSource).toBe('run_table');
     expect(body.chains).toHaveLength(7);
     expect(body.chains[6]).toMatchObject({
       database: 'prb_drive_old25',
       driveCode: null,
       table: 'audit_event',
       lastAnchorAt: null,
-      anchorTime: 'not_recorded',
+      anchorState: 'not_recorded',
+      lastRunStatus: null,
       lastCheck: { status: 'broken', reason: 'anchor_orphan' },
     });
   });
