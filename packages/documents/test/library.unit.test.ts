@@ -23,8 +23,9 @@ function filesOf(dir: string): string[] {
 
 describe('the library', () => {
   it('TC-R1-17-10 the library has the standard template at version 1', () => {
-    expect(LIBRARY).toHaveLength(1);
-    const [standard] = LIBRARY as [DocumentTemplate];
+    // R1-76 adds the template application_pdf_legacy; the standard template does not change.
+    const standard = LIBRARY.find((item) => item.code === 'application_pdf_standard');
+    if (standard === undefined) throw new Error('no standard template');
     expect(standard.code).toBe('application_pdf_standard');
     expect(standard.version).toBe(1);
     expect(standard.kind).toBe('application_pdf');
@@ -89,13 +90,8 @@ describe('the library', () => {
     const codes = LIBRARY.filter((item: { kind: string }) => item.kind === 'application_pdf').map(
       (item) => item.code,
     );
-    // Each library code is a code that a drive file can name. R1-76: @prb/drives knows the code
-    // application_pdf_legacy before the library has its template (plan Task 5). Plan Task 7 adds
-    // the template; then the 2 lists are equal again and this test compares them as before.
-    const pending = ['application_pdf_legacy'];
-    expect([...new Set(codes), ...pending].sort()).toEqual(
-      [...APPLICATION_PDF_TEMPLATE_CODES].sort(),
-    );
+    // Each library code is a code that a drive file can name.
+    expect([...new Set(codes)].sort()).toEqual([...APPLICATION_PDF_TEMPLATE_CODES].sort());
   });
 
   it('TC-R1-17-11 one renderer serves all drives', () => {
