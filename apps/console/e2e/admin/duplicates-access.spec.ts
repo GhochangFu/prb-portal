@@ -11,7 +11,7 @@ import { field, openPair, pairLink, pairUrl } from './duplicate-pages';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN, UA } from './ports';
 import { navLinks, signInInBrowser } from './pages';
-import type { SeedName, World } from './world';
+import { SESSION, type SeedName, type World } from './world';
 
 test.afterEach(async ({ world, playwright }) => {
   await duplicateWorld(world, playwright).reset();
@@ -226,7 +226,10 @@ test('TC-R1-26-72 the browser sends each request of the duplicate pages to the c
   expect(urls.length).toBeGreaterThan(0);
   for (const url of urls) {
     expect(url.startsWith(`${E2E_ORIGIN}/`), url).toBe(true);
-    expect(new URL(url).pathname.startsWith('/admin/v1/'), url).toBe(false);
+    // R1-52: the session warning of each session page reads the end of the session (GET
+    // /admin/v1/session, no data of a pair). No other request goes to the admin group.
+    const path = new URL(url).pathname;
+    expect(path.startsWith('/admin/v1/') && path !== SESSION, url).toBe(false);
   }
   const texts = await Promise.all(bodies);
   expect(texts.length).toBeGreaterThan(0);
