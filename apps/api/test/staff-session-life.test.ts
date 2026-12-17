@@ -41,8 +41,10 @@ type Response = Awaited<ReturnType<ApiApp['send']>>;
 function withoutSessions(dump: string): string[] {
   const blocks: string[] = [];
   for (const line of dump.split('\n')) {
-    if (line.startsWith('  ') && blocks.length > 0) blocks[blocks.length - 1] += `\n${line}`;
-    else blocks.push(line);
+    const last = blocks.pop();
+    if (last === undefined) blocks.push(line);
+    else if (line.startsWith('  ')) blocks.push(`${last}\n${line}`);
+    else blocks.push(last, line);
   }
   return blocks.filter((block) => !block.startsWith('staff:sess:'));
 }
@@ -319,9 +321,15 @@ describe('the staff session end and extend', () => {
     const pa1 = await w.seed('PA1');
     const m = await w.m();
     const answers: Response[] = [];
+    // The answers of GET /admin/v1/session and of the extend.
+    const lives: Response[] = [];
     const keep = (res: Response): Response => {
       answers.push(res);
       return res;
+    };
+    const life = (res: Response): Response => {
+      lives.push(res);
+      return keep(res);
     };
     // The login: its Set-Cookie has the pending token and the session token.
     const { res: first, pending } = await w.step1(m, pa1);
@@ -333,19 +341,19 @@ describe('the staff session end and extend', () => {
     expect(sessionToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     // The steps of -10, -11, -13 and -16.
-    keep(await m.send('get', SESSION, { cookie, headers: BACKGROUND }));
+    life(await m.send('get', SESSION, { cookie, headers: BACKGROUND }));
     w.at(60);
     keep(await m.send('get', STATISTICS, { cookie, headers: BACKGROUND }));
-    keep(await m.send('get', SESSION, { cookie }));
+    life(await m.send('get', SESSION, { cookie }));
     w.at(600);
-    keep(await extend(m, cookie));
-    keep(await extend(m, cookie, BACKGROUND));
+    life(await extend(m, cookie));
+    life(await extend(m, cookie, BACKGROUND));
     const both = await Promise.all([extend(m, cookie), extend(m, cookie)]);
-    both.forEach(keep);
+    both.forEach(life);
     // The keyed hashes of the session keys, before the log out.
     const hashes = (await w.keys('staff:sess:*')).map((key) => key.split(':').pop() ?? '');
     keep(await m.send('delete', SESSION, { cookie }));
-    keep(await extend(m, cookie));
+    life(await extend(m, cookie));
 
     const secrets = [sessionToken, pendingToken, pa1.password];
     for (const res of answers) {
@@ -354,11 +362,11 @@ describe('the staff session end and extend', () => {
       delete headers['set-cookie'];
       expectNoSecret(JSON.stringify(headers), secrets);
       expect(setCookiesOf(res).join('\n')).not.toContain(sessionToken);
-      if (res.status === 200 && res.req.path.startsWith(SESSION)) {
-        expect(Object.keys(res.body as object)).toEqual(['expiresInSeconds', 'endsBy']);
-      }
     }
-    expect(answers.filter((res) => res.status === 200).length).toBeGreaterThanOrEqual(5);
+    const ok = lives.filter((res) => res.status === 200);
+    expect(ok).toHaveLength(5);
+    for (const res of ok)
+      expect(Object.keys(res.body as object)).toEqual(['expiresInSeconds', 'endsBy']);
     expectNoSecret(m.logs.text, [...secrets, ...hashes.filter((hash) => hash.length > 0)]);
     expect(m.logs.text.toLowerCase()).not.toContain('__host-prb_staff=');
     for (const line of records(m)) expect(line).not.toHaveProperty('headers');

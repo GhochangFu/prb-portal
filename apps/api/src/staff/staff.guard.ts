@@ -11,6 +11,7 @@
 // 6. A session or permission route: only the cookie __Host-prb_staff (never the header
 //    Authorization), else 401. A request from another site does not move the idle end. A request
 //    with the header X-Prb-Background: 1 (the automatic refresh of the console) does not move it.
+//    A route with @NoSessionTouch() does not move it either: its handler moves it (R1-52).
 // 7. The account and its active grants. No account, not active, or the role vle_operator (design
 //    §5.1: the VLE requests are in the candidate group): all its sessions end, then 401. !sameSite
 //    gives 403.
@@ -50,7 +51,12 @@ import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { IS_PUBLIC } from '../common/public.decorator.js';
 import { canLogIn } from './access-rule.js';
-import { accessMarkersOf, type RouteScope, type StaffAccess } from './access.decorators.js';
+import {
+  NO_SESSION_TOUCH,
+  accessMarkersOf,
+  type RouteScope,
+  type StaffAccess,
+} from './access.decorators.js';
 import { attachPending, attachStaff } from './request.js';
 import {
   STAFF_PENDING_COOKIE,
@@ -119,7 +125,11 @@ export class StaffGuard implements CanActivate {
         throw new UnauthorizedException();
       }
       if (access.kind === 'pending') await this.pending(req, sameSite);
-      else await this.session(req, access, sameSite);
+      else {
+        const noTouch =
+          this.reflector.getAllAndOverride<boolean | undefined>(NO_SESSION_TOUCH, targets) === true;
+        await this.session(req, access, sameSite, noTouch);
+      }
     }
 
     const type = req.headers['content-type'];
@@ -144,6 +154,7 @@ export class StaffGuard implements CanActivate {
     req: Request,
     access: Exclude<StaffAccess, { kind: 'pending' }>,
     sameSite: boolean,
+    noTouch: boolean,
   ): Promise<void> {
     const token = cookieValue(req.headers.cookie, STAFF_SESSION_COOKIE);
     if (token === undefined || !STAFF_TOKEN_PATTERN.test(token)) {
@@ -152,7 +163,7 @@ export class StaffGuard implements CanActivate {
     const { sessions, db } = this.runtime;
     const background = req.headers[BACKGROUND_HEADER] === '1';
     const record = await this.redisStep(req, () =>
-      sessions.use(token, { touch: sameSite && !background }),
+      sessions.use(token, { touch: sameSite && !background && !noTouch }),
     );
     if (record === undefined) throw new UnauthorizedException();
 
