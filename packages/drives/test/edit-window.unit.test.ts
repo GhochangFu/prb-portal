@@ -109,7 +109,9 @@ describe('TC-R1-22-01 the edit keys are optional; an old file keeps its hash', (
   });
 
   it('TC-R1-22-01 (d) the category pairs as written', () => {
-    const facts = factsOf(withWindow({ fields: ['category', 'service_years'], categoryChanges: CC }));
+    const facts = factsOf(
+      withWindow({ fields: ['category', 'service_years'], categoryChanges: CC }),
+    );
     expect(facts.editWindow?.categoryChanges).toEqual(CC);
   });
 

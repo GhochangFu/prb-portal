@@ -1,6 +1,12 @@
 import type { Outcome, RuleConfig, RuleError } from '@prb/rules';
 import type { Json } from './json.js';
 
+/** R1-22: 1 permitted category change of an edit (legacy `MST_CategoryAllowedEdit`). */
+export interface CategoryChange {
+  from: string;
+  to: readonly string[];
+}
+
 /** The edit window of a drive. The date-times as written (IST) and as UTC instants. */
 export interface EditWindowFacts {
   opensAt: string;
@@ -9,7 +15,14 @@ export interface EditWindowFacts {
   opensAtInstant: string;
   closesAtInstant: string;
   maxEdits: number;
+  /** R1-22: the form fields that an edit can change, in the order of the file. `[]`: no field. */
+  fields: readonly string[];
+  /** R1-22: the permitted category changes. `[]`: each option of the category field. */
+  categoryChanges: readonly CategoryChange[];
 }
+
+/** R1-22: the state of the edit window at a time. `none`: no window or no editable field. */
+export type EditWindowState = 'none' | 'not_open' | 'open' | 'closed';
 
 /** The file limits of a photo or a signature. */
 export interface ImageUploadRule {

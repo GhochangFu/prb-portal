@@ -74,6 +74,8 @@ describe('the loader: the committed file', () => {
       opensAtInstant: '2024-03-31T18:30:00.000Z',
       closesAtInstant: '2024-04-07T18:29:59.000Z',
       maxEdits: 1,
+      fields: [],
+      categoryChanges: [],
     });
     expect(result.facts.esahaj).toEqual({ enabled: true, chargePaise: 2300 });
     expect(result.facts.names).toEqual({

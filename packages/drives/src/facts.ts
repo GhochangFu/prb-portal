@@ -6,7 +6,7 @@ import type { Json } from './json.js';
 import { checkPreview } from './preview.js';
 import { checkSeats } from './seat-matrix.js';
 import { checkUploads } from './uploads.js';
-import type { DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
+import type { CategoryChange, DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
 
 export type JsonObject = { [key: string]: Json };
 
@@ -46,7 +46,10 @@ const ROOT_KEYS = [
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
-const EDIT_WINDOW_KEYS = ['opensAt', 'closesAt', 'maxEdits'];
+const EDIT_WINDOW_KEYS = ['opensAt', 'closesAt', 'maxEdits', 'fields', 'categoryChanges'];
+// The keys of 1 category change. Written as object keys: the bundle test (TC-R1-10-37) reads a
+// quoted text after the word `from` as an import.
+const CATEGORY_CHANGE_KEYS = Object.keys({ from: null, to: null });
 const ESAHAJ_KEYS = ['enabled', 'chargePaise'];
 const TEMPLATE_KEYS = ['applicationPdf'];
 const SUPPORTED_FORMATS = [1];
@@ -260,6 +263,81 @@ function isAfter(later: IstValue | null, earlier: IstValue | null): boolean {
   return later === null || earlier === null || later.epochSeconds > earlier.epochSeconds;
 }
 
+/**
+ * A list of 1 or more texts (R1-22 `editWindow.fields`, the `to` of a category change). Absent:
+ * `[]` when `optional`. `undefined` when it has an error. The meaning of each text is checked
+ * after the rules (`checkEditFields` of the loader).
+ */
+function checkTextList(
+  value: Json | undefined,
+  path: string,
+  errors: ErrorList,
+  optional: boolean,
+): string[] | undefined {
+  if (value === undefined) {
+    if (optional) {
+      return [];
+    }
+    errors.add(path, 'missing');
+    return undefined;
+  }
+  if (!Array.isArray(value)) {
+    errors.add(path, 'invalid_value');
+    return undefined;
+  }
+  if (value.length === 0) {
+    errors.add(path, 'empty_list');
+    return undefined;
+  }
+  const before = errors.size;
+  value.forEach((entry, index) => {
+    if (typeof entry !== 'string') {
+      errors.add(`${path}[${String(index)}]`, 'invalid_value');
+    }
+  });
+  return errors.size === before ? (value as string[]) : undefined;
+}
+
+/** R1-22: the shape of `editWindow.categoryChanges`. `undefined` when it has an error. */
+function checkCategoryChanges(
+  value: Json | undefined,
+  errors: ErrorList,
+): CategoryChange[] | undefined {
+  const path = 'editWindow.categoryChanges';
+  if (value === undefined) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    errors.add(path, 'invalid_value');
+    return undefined;
+  }
+  if (value.length === 0) {
+    errors.add(path, 'empty_list');
+    return undefined;
+  }
+  const out: CategoryChange[] = [];
+  const before = errors.size;
+  value.forEach((entry, index) => {
+    const at = `${path}[${String(index)}]`;
+    if (!isObject(entry)) {
+      errors.add(at, 'invalid_value');
+      return;
+    }
+    checkKeys(entry, CATEGORY_CHANGE_KEYS, at, errors);
+    const from = entry.from;
+    if (from === undefined) {
+      errors.add(`${at}.from`, 'missing');
+    } else if (typeof from !== 'string') {
+      errors.add(`${at}.from`, 'invalid_value');
+    }
+    const to = checkTextList(entry.to, childPath(at, 'to'), errors, false);
+    if (typeof from === 'string' && to !== undefined) {
+      out.push({ from, to });
+    }
+  });
+  return errors.size === before ? out : undefined;
+}
+
 /** The edit window: `null` when the file has none, `undefined` when it has an error. */
 function checkEditWindow(
   root: JsonObject,
@@ -278,6 +356,8 @@ function checkEditWindow(
   const opens = checkDateTime(value, 'opensAt', 'editWindow', errors);
   const closes = checkDateTime(value, 'closesAt', 'editWindow', errors);
   const maxEdits = required(value, 'maxEdits', 'editWindow', errors);
+  const fields = checkTextList(value.fields, 'editWindow.fields', errors, true);
+  const categoryChanges = checkCategoryChanges(value.categoryChanges, errors);
   let valid = opens !== null && closes !== null;
   if (maxEdits !== undefined && !isIntegerIn(maxEdits, 1, DRIVE_LIMITS.maxEdits)) {
     errors.add('editWindow.maxEdits', 'invalid_value');
@@ -291,7 +371,14 @@ function checkEditWindow(
     errors.add('editWindow.closesAt', 'closes_before_opens');
     valid = false;
   }
-  if (!valid || opens === null || closes === null || typeof maxEdits !== 'number') {
+  if (
+    !valid ||
+    opens === null ||
+    closes === null ||
+    typeof maxEdits !== 'number' ||
+    fields === undefined ||
+    categoryChanges === undefined
+  ) {
     return undefined;
   }
   return {
@@ -300,6 +387,8 @@ function checkEditWindow(
     opensAtInstant: opens.instant,
     closesAtInstant: closes.instant,
     maxEdits,
+    fields,
+    categoryChanges,
   };
 }
 
