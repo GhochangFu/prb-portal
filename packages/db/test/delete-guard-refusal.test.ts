@@ -204,10 +204,10 @@ describe('R1-42 refusal without the context', () => {
     await withClient('su', DRIVE_A, async (c) => {
       // R1-16 (review fix 6): application_draft has a foreign key to application.
       // R1-17: application_document and application_message also have one. R1-68: also
-      // application_hold.
+      // application_hold. R1-22: also application_edit.
       await expectRefused(
         c.query(
-          'truncate application, application_document, application_draft, application_hold, application_message',
+          'truncate application, application_document, application_draft, application_edit, application_hold, application_message',
         ),
       );
     });
@@ -409,6 +409,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'application',
         'application_document',
         'application_draft',
+        'application_edit',
         'application_file',
         'application_hold',
         'application_message',
@@ -422,6 +423,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'application',
         'application_document',
         'application_draft',
+        'application_edit',
         'application_file',
         'application_hold',
         'application_message',

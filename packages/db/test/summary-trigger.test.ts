@@ -957,6 +957,12 @@ describe('the version trigger and the outbox trigger', () => {
         'audit_row',
         'audit_truncate',
       ]);
+      // R1-22 (drive 0018): the table application_edit has only the audit triggers.
+      expect(namesOn(triggers, 'application_edit'), code).toEqual([
+        'audit_delete_guard',
+        'audit_row',
+        'audit_truncate',
+      ]);
       // R1-17: the tables application_document and application_message have the audit triggers
       // and the trigger document_todo, which deletes a todo row (item gate R2); the table
       // document_todo has only the audit triggers. No trigger keeps a counter.
@@ -991,6 +997,7 @@ describe('the version trigger and the outbox trigger', () => {
         'application',
         'application_document',
         'application_draft',
+        'application_edit',
         'application_file',
         'application_hold',
         'application_message',

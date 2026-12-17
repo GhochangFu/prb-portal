@@ -140,6 +140,23 @@ export interface ApplicationTable {
   // The copy of the 2 upload declarations of the draft (R1-60 column application_draft.declarations).
   declarations: ColumnType<Record<string, unknown> | null, string | null | undefined, never>;
   submitted_at: ColumnType<Date | null, Date | null | undefined, never>;
+  // R1-22 (drive file 0018): the count of the saved edits (0 to 10). The version of the
+  // application is edit_count + 1.
+  edit_count: Generated<number>;
+}
+
+// R1-22 (drive file 0018): 1 row for each saved edit. prb_app can select and insert only.
+export interface ApplicationEditTable {
+  id: GeneratedAlways<string>;
+  application_id: string;
+  edit_no: number;
+  from_version: number;
+  to_version: number;
+  config_version: number;
+  old_values: ColumnType<Record<string, unknown>, string, never>; // JSON text in, object out
+  new_values: ColumnType<Record<string, unknown>, string, never>; // JSON text in, object out
+  edited_by: string;
+  edited_at: ColumnType<Date, Date, never>;
 }
 
 export interface DriveColumnTable {
@@ -202,29 +219,34 @@ export interface ApplicationDocumentTable {
   size_bytes: number;
   sha256: string;
   made_at: ColumnType<Date, Date, never>;
+  // R1-22 (drive file 0018): the edit count that the job read; 0 is the PDF of the submit.
+  edit_no: ColumnType<number, number | undefined, never>;
 }
 
 export interface ApplicationMessageTable {
   id: GeneratedAlways<string>;
   application_id: string;
-  kind: 'confirmation';
+  kind: 'confirmation' | 'edit';
   channel: 'sms' | 'email';
   state: 'queued' | 'skipped';
   job_id: string | null;
   template_code: string;
   queued_at: ColumnType<Date, Date, never>;
+  // R1-22 (drive file 0018): 0 for a confirmation; the edit number for a message of kind 'edit'.
+  edit_no: ColumnType<number, number | undefined, never>;
 }
 
 // R1-17 item gate R2: the todo list of the documents sweep (filled by the trigger document_todo).
 export interface DocumentTodoTable {
   application_id: string;
-  kind: 'application_pdf' | 'confirmation';
+  kind: 'application_pdf' | 'confirmation' | 'edit_notice';
   created_at: ColumnType<Date, never, never>;
 }
 
 export interface DriveDatabase {
   application: ApplicationTable;
   application_draft: ApplicationDraftTable;
+  application_edit: ApplicationEditTable;
   application_file: ApplicationFileTable;
   application_document: ApplicationDocumentTable;
   application_message: ApplicationMessageTable;

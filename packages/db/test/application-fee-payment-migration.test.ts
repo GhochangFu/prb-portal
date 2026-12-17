@@ -209,12 +209,14 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
             '0014_draft_summary_outbox',
             '0015_application_document',
             '0016_application_hold',
+            '0018_application_edit',
           ],
         },
       ],
       skipped: [],
     });
-    expect(await rowsOf()).toEqual(before);
+    // R1-22: drive file 0018 adds the edit count, 0 in each old row.
+    expect(await rowsOf()).toEqual(before.map((row) => ({ ...(row as object), edit_count: 0 })));
     expect(await countsOf()).toEqual(counts);
   });
 
@@ -270,6 +272,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
             '0014_draft_summary_outbox',
             '0015_application_document',
             '0016_application_hold',
+            '0018_application_edit',
           ],
         },
       ],

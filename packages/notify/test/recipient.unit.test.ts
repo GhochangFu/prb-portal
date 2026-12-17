@@ -65,7 +65,13 @@ describe('the recipient rules', () => {
 
   it('TC-R1-05-15 (lists) the channels and the purposes', () => {
     expect(CHANNELS).toEqual(['sms', 'email']);
-    expect(PURPOSES).toEqual(['registration', 'password_reset', 'contact_change']);
+    // R1-22 adds application_edit (the OTP before an edit; not public).
+    expect(PURPOSES).toEqual([
+      'registration',
+      'password_reset',
+      'contact_change',
+      'application_edit',
+    ]);
     expect(PUBLIC_PURPOSES).toEqual(['registration', 'password_reset']);
   });
 

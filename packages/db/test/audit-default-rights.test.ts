@@ -175,6 +175,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0014_draft_summary_outbox',
             '0015_application_document',
             '0016_application_hold',
+            '0018_application_edit',
           ],
         },
       ],
@@ -202,6 +203,8 @@ describe('default rights of prb_app (migration 0002)', () => {
         'checklist',
         'declarations',
         'submitted_at',
+        // R1-22 (drive 0018): the edit count.
+        'edit_count',
       ];
       const oldColumns = (rows: unknown[]): unknown[] =>
         rows.map((row) =>
