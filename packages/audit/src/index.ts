@@ -34,6 +34,9 @@ export { errorFields } from './jobs/failures.js';
 export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
 export { AUDIT_ANCHOR_JOB, AUDIT_ANCHOR_QUEUE, runAuditAnchor } from './jobs/anchor.js';
 export type { AuditAnchorDeps, AuditAnchorEntry } from './jobs/anchor.js';
+// R1-65: the run rows of the anchor job.
+export { recordAnchorRun } from './jobs/anchor-run.js';
+export type { AnchorRunErrorCode, AnchorRunRow, AnchorRunStatus } from './jobs/anchor-run.js';
 export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
 export type {
   AuditS3Config,

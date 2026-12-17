@@ -36,11 +36,12 @@ export const L0_ROWS: readonly [string, string, string, string][] = [
   [DRIVE_B, 'audit_change', 'anchored', '4'],
 ];
 
-// All rows of audit_anchor_run as admin, in id order.
+// All rows of audit_anchor_run as admin, in id order (the column t.id, a bigint, not the output
+// name id, a text).
 export async function runRows(world: AuditWorld): Promise<RunRow[]> {
   return withAdmin(world, CENTRAL, async (admin) => {
     const result = await admin.query<RunRow>(
-      'select id::text as id, run_id::text as run_id, pg_catalog.to_char(run_at at time zone \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\') as run_at, database_name, table_name, status, last_seq::text as last_seq, error_code from audit_anchor_run order by id',
+      'select id::text as id, run_id::text as run_id, pg_catalog.to_char(run_at at time zone \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\') as run_at, database_name, table_name, status, last_seq::text as last_seq, error_code from audit_anchor_run t order by t.id',
     );
     return result.rows;
   });
