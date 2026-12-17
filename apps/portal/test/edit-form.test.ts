@@ -365,6 +365,52 @@ describe('the edit form of a submitted application', () => {
     });
   });
 
+  it('R1-22 P22 k the edit panel shows the application number in each state (TC-R1-22-81)', () => {
+    const states: EditView[] = [
+      editView(),
+      editView({ window: 'closed' }),
+      editView({ window: 'none', fields: undefined, editsLeft: 0 }),
+    ];
+    for (const [lang, label] of [
+      ['en', 'Application number'],
+      ['bn', 'আবেদন নম্বর'],
+    ] as const) {
+      for (const edit of states) {
+        const page = show(edit, lang);
+        const id = page.container.querySelector('.rb-id');
+        expect(id?.textContent, edit.window).toBe('TE24000001');
+        expect(page.container.textContent, edit.window).toContain(label);
+        cleanup();
+      }
+    }
+  });
+
+  it('R1-22 P22 l after a wrong code the 6 boxes are empty, so a new code can be typed (TC-R1-22-83)', async () => {
+    requestEditOtp.mockResolvedValue({
+      ok: true,
+      value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
+    });
+    verifyEditOtp.mockResolvedValue({
+      ok: false,
+      answer: { status: 422, code: 'otp_invalid' },
+      issues: [],
+    });
+    const page = show(editView());
+    await changeAndType(page.container);
+    fireEvent.click(saveButton(page.container));
+    await waitFor(() => {
+      expect(page.container.textContent).toContain(
+        'The code is not correct or has expired. Check the SMS or send a new OTP.',
+      );
+    });
+    const boxes = [...page.container.querySelectorAll<HTMLInputElement>('.rb-otp input')];
+    expect(boxes).toHaveLength(6);
+    expect(boxes.map((box) => box.value)).toEqual(['', '', '', '', '', '']);
+    expect(document.activeElement).toBe(boxes[0]);
+    // The changed value of the field stays.
+    expect(input(page.container, 'service_years').value).toBe('5');
+  });
+
   it('R1-22 P22 f the card of a complete application shows Edit the application only with the edit key', () => {
     const base: ApplicationListItem = {
       driveCode: 't_edit_2024',
