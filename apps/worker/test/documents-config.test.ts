@@ -14,7 +14,7 @@ import { DOCUMENT_JOBS } from '../src/queues.js';
 
 vi.mock('@prb/documents/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('@prb/documents/jobs')>();
-  return { ...real, runApplicationPdf: vi.fn(async () => ({ status: 'made' as const })) };
+  return { ...real, runApplicationPdf: vi.fn(() => Promise.resolve({ status: 'made' as const })) };
 });
 
 // The worker environment of file-print-world.ts (with fixed values: no service is started).
@@ -76,7 +76,7 @@ describe('the checksum key of the worker', () => {
         store: {} as FileStore,
         renderer: {} as PdfRenderer,
         notifier: null,
-        add: { pdf: async () => true, confirmation: async () => true },
+        add: { pdf: () => Promise.resolve(true), confirmation: () => Promise.resolve(true) },
       },
       [DOCUMENT_JOBS.applicationPdf],
     );

@@ -75,7 +75,7 @@ describe('loadDocumentsConfig', () => {
     expect(loadDocumentsConfig({ APPLICATION_PDF_CHECKSUM_KEY: key32 }).checksumKey).toBe(key32);
     expect(loadDocumentsConfig({ APPLICATION_PDF_CHECKSUM_KEY: key256 }).checksumKey).toBe(key256);
 
-    const key31 = 'fake-secretvalue-mustnotshow-1';
+    const key31 = 'fake-secretvalue-mustnotshow-01';
     const key257 = `fake-secretvalue-mustnotshow-${'c'.repeat(228)}`;
     expect(key31).toHaveLength(31);
     expect(key257).toHaveLength(257);

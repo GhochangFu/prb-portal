@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { loadDocumentsConfig } from '@prb/documents';
 import { loadNotifyConfig } from '@prb/notify';
 import { notifyTestEnv, startRedis, type StartedService } from '@prb/testing';
 import { Queue, QueueEvents } from 'bullmq';
@@ -50,7 +51,7 @@ function config(): WorkerConfig {
     summary: { copyIntervalSeconds: 5, batchSize: 1000 },
     notify: loadNotifyConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
     files: null,
-    documents: { chromiumPath: undefined, renderTimeoutMs: 30000 },
+    documents: loadDocumentsConfig({}),
     telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
   };
 }

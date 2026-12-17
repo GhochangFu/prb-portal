@@ -48,6 +48,8 @@ export interface PdfJobDeps {
   store: FileStore;
   renderer: PdfRenderer;
   logger: DocumentsLogger;
+  /** APPLICATION_PDF_CHECKSUM_KEY (R1-76). undefined: not set. The job never logs it. */
+  checksumKey?: string | undefined;
   /** Tests only. Default LIBRARY. */
   library?: readonly DocumentTemplate[];
   now?: () => Date;
