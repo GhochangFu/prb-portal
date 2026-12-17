@@ -1809,3 +1809,227 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   border-radius: var(--radius-lg);
   font-weight: 600;
 }
+
+/* ---------- Profile in layout A (R1-78, revamp §6.5) ---------- */
+/* Summary strip. */
+.rb-portal .rb-profile-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--density-gap-row) var(--density-gap-col);
+  padding: var(--density-card-pad);
+  margin: 0 0 0.75rem;
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.rb-portal .rb-profile-card .rb-avatar {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1rem;
+}
+.rb-portal .rb-profile-card .rb-profile-id {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.rb-portal .rb-profile-card .rb-profile-name {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-profile-card .rb-profile-name {
+  font-size: 1.125rem;
+}
+.rb-portal .rb-profile-card :is(.rb-profile-reg, .rb-verified) {
+  margin: 0;
+  font-size: var(--density-label);
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-profile-card .rb-profile-meter {
+  flex: 0 1 18rem;
+  min-width: min(100%, 12rem);
+}
+/* Section list and cards. */
+.rb-portal .rb-profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem var(--density-gap-col);
+  align-items: start;
+}
+@media (width >= 1024px) {
+  .rb-portal .rb-profile-layout {
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  }
+}
+.rb-portal .rb-profile-layout .rb-secnav {
+  display: block;
+  position: static;
+}
+.rb-portal .rb-profile-layout .rb-secnav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.rb-portal .rb-profile-layout .rb-secnav a {
+  min-height: max(2rem, var(--target-min));
+  min-width: var(--target-min);
+}
+@media (width >= 1024px) {
+  .rb-portal .rb-profile-layout .rb-secnav {
+    position: sticky;
+    top: 0.75rem;
+  }
+  .rb-portal .rb-profile-layout .rb-secnav ul {
+    display: grid;
+  }
+}
+.rb-portal .rb-profile-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+}
+.rb-portal .rb-profile-main > .rb-notice {
+  margin: 0;
+}
+.rb-portal .rb-profile-notice-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+/* Section card: head, values or body, foot. */
+.rb-portal .rb-profile-sec {
+  min-width: 0;
+  background: var(--surface);
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.rb-portal
+  :is(.rb-profile-sec-head, .rb-profile-sec-body, .rb-profile-sec-foot, .rb-profile-values) {
+  padding: var(--density-card-pad);
+}
+.rb-portal .rb-profile-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-profile-sec-head h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-profile-sec-head h2 {
+  font-size: 1.125rem;
+}
+.rb-portal .rb-profile-sec-head > .rb-btn {
+  margin-left: auto;
+}
+.rb-portal .rb-profile-saved {
+  margin: 0 0 0 auto;
+  font-size: var(--density-help);
+  line-height: 1rem;
+  color: var(--ink-muted);
+}
+.rb-portal .rb-profile-saved + .rb-btn {
+  margin-left: 0;
+}
+.rb-portal .rb-profile-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--density-gap-row) var(--density-gap-col);
+  margin: 0;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-profile-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rb-portal .rb-profile-values .rb-review-row {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-portal .rb-profile-values dt {
+  font-size: var(--density-label);
+  line-height: 1rem;
+  font-weight: var(--density-label-weight);
+  color: var(--ink-muted);
+}
+.rb-portal .rb-profile-values dd {
+  margin: 0.125rem 0 0;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-profile-values .rb-dd-sub {
+  font-size: var(--density-help);
+  line-height: 1rem;
+}
+.rb-portal .rb-profile-sec-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.rb-portal .rb-profile-sec-body > :is(.rb-notice, .rb-errsum, .rb-grouphead) {
+  margin: 0;
+}
+.rb-portal .rb-profile-block > .rb-legend {
+  margin-bottom: 0.5rem;
+  font-size: var(--density-help);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.rb-portal .rb-fieldgrid > .rb-profile-cellaction {
+  align-self: end;
+}
+.rb-portal .rb-profile-sec-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  border-top: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.rb-portal .rb-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-profile-note {
+  margin: 0 0 0 auto;
+  font-size: var(--density-help);
+  line-height: 1rem;
+  color: var(--ink-muted);
+}
+@media (width < 768px) {
+  .rb-portal .rb-profile-sec-foot,
+  .rb-portal .rb-profile-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rb-portal .rb-profile-note {
+    margin-left: 0;
+  }
+}
+/* Bengali line heights of the small texts (the form of `.rb-stepcard-saved`). */
+html[lang='bn'] .rb-portal .rb-profile-saved,
+html[lang='bn'] .rb-portal .rb-profile-note,
+html[lang='bn'] .rb-portal .rb-profile-values dt,
+html[lang='bn'] .rb-portal .rb-profile-values .rb-dd-sub,
+html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
+  line-height: 1.125rem;
+}
+@media (width < 768px) {
+  html[lang='bn'] .rb-portal .rb-profile-saved,
+  html[lang='bn'] .rb-portal .rb-profile-note,
+  html[lang='bn'] .rb-portal .rb-profile-values dt,
+  html[lang='bn'] .rb-portal .rb-profile-values .rb-dd-sub,
+  html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
+    line-height: 1.375rem;
+  }
+}
