@@ -26,6 +26,7 @@ import {
   driveEvents,
   driveRows,
   readDraft,
+  removeAddress,
   setClock,
   submit,
   useSubmitWorld,
@@ -129,6 +130,24 @@ describe('R1-61 D5 at the final submit', () => {
     expect(second.status, second.text).toBe(200);
     expect(second.body).toStrictEqual(first.body);
     expect(await countsOf(w, DBW, old.id)).toStrictEqual(counts);
+  });
+
+  it('TC-R1-61-133 one submit refusal names the missing and the pending sections', async () => {
+    const { w, c } = await setup();
+    const a = await completeDraft(
+      await legacyAccount(w, c, { maritalStatus: null, husbandName: null }),
+    );
+    // The address section removed after the start: the start rule refuses and personal is pending.
+    await removeAddress(w, a.id);
+    await refusedWith(
+      w,
+      a,
+      () => submit(c, a.cookie, DBW, B0(a.version)),
+      409,
+      'profile_incomplete',
+      { missingSections: ['personal', 'address'] },
+    );
+    expect(refusedLines()).toHaveLength(1);
   });
 
   it('TC-R1-61-58 optional values do not block the submit', async () => {
