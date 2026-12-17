@@ -328,4 +328,58 @@ describe('the hold at the submit', () => {
     expect(rows).toHaveLength(1);
     expect(await w.counts(Z0)).toEqual(before);
   });
+
+  it('TC-R1-68-84 lead review N1: the submit time is taken after the lock of the rule, so a linked application that committed first stays valid', async () => {
+    const w = world();
+    const a1 = await w.account('A1');
+    const a2 = await w.account('A2');
+    await w.link(a1, a2);
+    // Another transaction holds the rule key (7269, 1) of the drive database.
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked = (): void => undefined;
+    const isLocked = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const holder = w.pg.guardOff(driveDb(Z0), async (c) => {
+      await c.query('select pg_catalog.pg_advisory_lock(7269, 1)');
+      locked();
+      await released;
+      await c.query('select pg_catalog.pg_advisory_unlock(7269, 1)');
+    });
+    await isLocked;
+    w.t(0);
+    const first = w.s(a1);
+    // S(A1) waits for the rule key.
+    await expect
+      .poll(
+        () =>
+          w.pg.guardOff(driveDb(Z0), async (c) => {
+            const result = await c.query<Row>(
+              `select count(*)::int as n from pg_catalog.pg_locks
+                where locktype = 'advisory' and classid = 7269 and objid = 1 and not granted`,
+            );
+            return result.rows[0]?.n;
+          }),
+        { timeout: 20_000 },
+      )
+      .toBe(1);
+    // A2 completes its application at T1+60 and commits first (the rule ran with no other
+    // complete application: A2 is valid).
+    w.t(60);
+    const valid = await w.seedApp(a2, Z0, 'submitted', 'not_required', t1(60));
+    release();
+    await holder;
+    ok(await first);
+    expect(await w.app(a2)).toMatchObject({ state: 'submitted' });
+    expect(await w.app(a1)).toMatchObject({ state: 'held', submitted_at: new Date(t1(60)) });
+    expect(await w.holdOf(a1)).toMatchObject({
+      valid_application_id: valid.id,
+      trigger: 'submit',
+      status: 'open',
+    });
+    expect(await w.holdOf(a2)).toBeUndefined();
+  });
 });
