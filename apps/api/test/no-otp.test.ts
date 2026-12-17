@@ -1,6 +1,6 @@
 // Owner decision O1: the OTP service apps/otp serves the 2 OTP routes. The 2 groups of apps/api
-// have no OTP route. After R1-06 the candidate group reads the OTP settings (owner answer Q1), the
-// admin group reads none.
+// have no route of the OTP service. After R1-06 the candidate group reads the OTP settings (owner
+// answer Q1); after R1-45 the admin group reads them too (the staff password reset).
 import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigError, type ApiGroup } from '@prb/config';
@@ -28,7 +28,7 @@ async function start(group: ApiGroup): Promise<INestApplication> {
 const sms = { purpose: 'registration', channel: 'sms', recipient: '9876500001' };
 
 describe('no OTP route in apps/api', () => {
-  it('TC-R1-05-75 the admin group starts without an OTP setting, the candidate group reads them, and no OTP route', async () => {
+  it('TC-R1-05-75 the admin group needs the OTP settings, the candidate group reads them, and no OTP service route', async () => {
     // The settings of R1-01 only: no OTP key. The candidate group needs the OTP settings.
     const candidateConfig = loadApiConfig({
       NODE_ENV: 'test',
@@ -51,7 +51,7 @@ describe('no OTP route in apps/api', () => {
         LOG_LEVEL: 'info',
       }),
     ).toThrow(ConfigError);
-    const config = loadApiConfig({
+    const adminEnv = {
       NODE_ENV: 'test',
       API_GROUP: 'admin',
       PORT: '3000',
@@ -59,9 +59,31 @@ describe('no OTP route in apps/api', () => {
       REDIS_URL: urls.redisUrl,
       LOG_LEVEL: 'info',
       ...adminTestEnv(),
-    });
+    };
+    // R1-45: the admin group needs OTP_HMAC_KEY and NOTIFY_JOB_KEY (the staff password reset).
+    // The error names the setting and never shows a value.
+    for (const name of ['OTP_HMAC_KEY', 'NOTIFY_JOB_KEY'] as const) {
+      const { [name]: value, ...rest } = adminEnv;
+      let thrown: unknown;
+      try {
+        loadApiConfig(rest);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, name).toBeInstanceOf(ConfigError);
+      const error = thrown as ConfigError;
+      expect(error.variables, name).toContain(name);
+      expect(error.message, name).not.toContain(value);
+      for (const other of Object.values(rest)) {
+        if (other.length >= 16) expect(error.message, name).not.toContain(other);
+      }
+    }
+    const config = loadApiConfig(adminEnv);
     expect(config.candidate).toBeNull();
     expect('otp' in config).toBe(false);
+    expect(config.staffOtp?.otpTtlSeconds).toBe(600);
+    expect(config.staffOtp?.otpMaxTries).toBe(5);
+    expect(config.staffOtp?.verificationTtlSeconds).toBe(600);
     const app = await createApp(config, { logStream: new LogCapture() });
     await app.init();
     open.push(app);

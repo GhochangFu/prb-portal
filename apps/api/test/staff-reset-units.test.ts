@@ -8,6 +8,7 @@ import {
   STAFF_RESET_REQUEST_PREFIX,
   STAFF_RESET_VERIFY_PREFIX,
 } from '@prb/staff';
+import type { EnqueueInput } from '@prb/notify';
 import { testPassword } from '@prb/testing';
 import type { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
@@ -243,5 +244,51 @@ describe('staff recipient directory', () => {
     } finally {
       await otpDirectory.close();
     }
+  });
+});
+
+describe('staff runtime', () => {
+  it('TC-R1-45-02 (runtime) the staff runtime has the 2 reset limits and the OTP service', async () => {
+    const w = world();
+    await w.seed('PA1');
+    const jobs: EnqueueInput[] = [];
+    const m = await w.m({
+      notifier: (inner) => ({
+        enqueue(input) {
+          jobs.push(input);
+          return inner.enqueue(input);
+        },
+      }),
+    });
+    const runtime = m.runtime();
+    expect(await runtime.resetRequestLimit.take('reset:x', IPA)).toEqual(NO_LOCK);
+    expect(await runtime.resetVerifyLimit.take('reset:x', IPA)).toEqual(NO_LOCK);
+    const requestKeys = await w.keys(`${STAFF_RESET_REQUEST_PREFIX}*`);
+    const verifyKeys = await w.keys(`${STAFF_RESET_VERIFY_PREFIX}*`);
+    expect(requestKeys.length).toBeGreaterThan(0);
+    expect(verifyKeys.length).toBeGreaterThan(0);
+    expect(await w.keys(`${STAFF_LOGIN_LIMIT_PREFIX}*`)).toEqual([]);
+
+    const result = await runtime.otp.requestOtp({
+      purpose: 'staff_password_reset',
+      channel: 'email',
+      recipient: 'pa1@prb.example.test',
+      ip: IPA,
+    });
+    expect(result).toEqual({ status: 'accepted', expiresInSeconds: 600, resendAfterSeconds: 60 });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      templateCode: 'otp_staff_password_reset_email',
+      channel: 'email',
+      recipient: 'pa1@prb.example.test',
+    });
+    expect(jobs[0]?.variables.code).toMatch(/^[0-9]{6}$/);
+    // The job is in the queue `notification` of the Redis of the queue (here the own Redis).
+    expect((await w.keys('bull:notification:*')).length).toBeGreaterThan(0);
+
+    // The close of the app closes the queue Redis and the Redis of the state.
+    await m.app.close();
+    expect(runtime.queueRedis.status).toBe('end');
+    expect(runtime.redis.status).toBe('end');
   });
 });
