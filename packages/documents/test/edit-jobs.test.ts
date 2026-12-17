@@ -410,7 +410,8 @@ describe('R1-22 the notice of each edit', () => {
     expect(sent.failed).toBe(0);
     const sms = sent.sms.find((message) => message.to === '+919876610001');
     expect(sms?.text).toContain('WC24000001');
-    for (const value of ['2012', 'ANANYA', 'Kolkata', 'OBC']) expect(sms?.text).not.toContain(value);
+    for (const value of ['2012', 'ANANYA', 'Kolkata', 'OBC'])
+      expect(sms?.text).not.toContain(value);
     expect(sent.email.map((message) => message.to)).toEqual(['ananya@example.test']);
   });
 
@@ -430,12 +431,12 @@ describe('R1-22 the notice of each edit', () => {
       await sweep(w, record);
       expect(record.pdf).toEqual([]);
       expect(record.editNotice).toEqual([]);
-      await expect(runEditNotice(notice, edit1, run(`n-again-${String(again)}`))).resolves.toEqual(
-        { status: 'exists' },
-      );
-      await expect(runApplicationPdf(deps, edit1, run(`pdf-again-${String(again)}`))).resolves.toEqual(
-        { status: 'exists' },
-      );
+      await expect(runEditNotice(notice, edit1, run(`n-again-${String(again)}`))).resolves.toEqual({
+        status: 'exists',
+      });
+      await expect(
+        runApplicationPdf(deps, edit1, run(`pdf-again-${String(again)}`)),
+      ).resolves.toEqual({ status: 'exists' });
     }
     expect(await pdfRows(w, applicationId)).toHaveLength(2);
     expect((await messageRows(w, applicationId)).filter((row) => row.kind === 'edit')).toHaveLength(
@@ -475,7 +476,11 @@ describe('R1-22 the notice of each edit', () => {
     const { applicationId } = await w.seed(editSeed());
     const notifier = fakeNotifier();
     await expect(
-      runEditNotice(noticeDeps(w, notifier), { driveCode: DRIVE, applicationId, editNo: 1 }, run('n')),
+      runEditNotice(
+        noticeDeps(w, notifier),
+        { driveCode: DRIVE, applicationId, editNo: 1 },
+        run('n'),
+      ),
     ).resolves.toEqual({ status: 'not_complete' });
     expect(notifier.inputs).toEqual([]);
     expect(await messageRows(w, applicationId)).toEqual([]);
@@ -574,7 +579,10 @@ describe('R1-22 P18 c the job data, the job IDs and the digest of an edit', () =
       { ...base, editNo: null },
       { ...base, editNo: 1, recipient: '9000000000' },
     ]) {
-      expect(codeOf(() => parseDocumentJobData(data)), JSON.stringify(data)).toBe('bad_job_data');
+      expect(
+        codeOf(() => parseDocumentJobData(data)),
+        JSON.stringify(data),
+      ).toBe('bad_job_data');
     }
   });
 

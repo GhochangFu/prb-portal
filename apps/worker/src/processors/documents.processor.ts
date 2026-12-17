@@ -12,6 +12,7 @@ import {
   runApplicationPdf,
   runConfirmation,
   runDocumentsSweep,
+  runEditNotice,
   type DocumentJobData,
   type DocumentsLogger,
 } from '@prb/documents/jobs';
@@ -34,6 +35,7 @@ export interface DocumentsProcessorDeps {
   add: {
     pdf: (data: DocumentJobData) => Promise<boolean>;
     confirmation: (data: DocumentJobData) => Promise<boolean>;
+    editNotice: (data: DocumentJobData) => Promise<boolean>;
   };
 }
 
@@ -60,6 +62,12 @@ export function createDocumentsProcessor(
             );
           case DOCUMENT_JOBS.confirmation:
             return await runConfirmation(
+              { centralDatabaseUrl, notifier, logger },
+              parseDocumentJobData(job.data),
+              run,
+            );
+          case DOCUMENT_JOBS.editNotice:
+            return await runEditNotice(
               { centralDatabaseUrl, notifier, logger },
               parseDocumentJobData(job.data),
               run,

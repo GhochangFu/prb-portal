@@ -2370,9 +2370,11 @@ account, the drive and the application.
 
 The PDF job writes 1 audit event `application.pdf_made` (actor `documents`) for each new row of
 `application_document`. The confirmation job writes 1 audit event `application.confirmation_queued`
-for the 2 rows of `application_message`. The worker lines start with `application_pdf_`,
-`confirmation_` and `documents_sweep_`. No line has a value of the application, a file key, a
-signed link or a message text.
+for the 2 rows of `application_message`. The edit-notice job (R1-22) writes 1 audit event
+`application.edit_notice_queued` (actor `documents`, the edit number and the channel states only)
+for the 2 rows of kind `edit` of an edit. The worker lines start with `application_pdf_`,
+`confirmation_`, `edit_notice_` and `documents_sweep_`. No line has a value of the application, a
+file key, a signed link or a message text.
 
 ## Legacy fields (R1-61)
 

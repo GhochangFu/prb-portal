@@ -32,9 +32,12 @@ export function confirmationJobId(
   applicationId: string,
   channel: 'sms' | 'email',
 ): string {
-  const hex = createHash('sha256')
-    .update(`confirmation:${driveCode}:${applicationId}:${channel}`)
-    .digest('hex');
+  return uuidOf(`confirmation:${driveCode}:${applicationId}:${channel}`);
+}
+
+/** A UUID text made from sha256(text): the first 32 hex characters as 8-4-4-4-12. */
+export function uuidOf(text: string): string {
+  const hex = createHash('sha256').update(text).digest('hex');
   return [
     hex.slice(0, 8),
     hex.slice(8, 12),
@@ -191,7 +194,7 @@ async function runOnDrive(
     );
     return { status: 'not_complete' };
   }
-  if ((await countMessages(db, target.applicationId)) >= 2) {
+  if ((await countMessages(db, target.applicationId, 'confirmation', 0)) >= 2) {
     deps.logger.info({ ...fields, event: 'confirmation_exists' }, 'confirmation exists');
     return { status: 'exists' };
   }
@@ -269,6 +272,8 @@ async function insertAudited(
         const count = await insertMessages(
           trx,
           target.applicationId,
+          'confirmation',
+          0,
           messages.map((message) => ({
             channel: message.channel,
             state: message.state,

@@ -31,6 +31,7 @@ import {
 import { startTelemetry, type TelemetryMemory } from '@prb/telemetry';
 import { Queue, type JobsOptions } from 'bullmq';
 import { Redis } from 'ioredis';
+import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { loadWorkerConfig, type WorkerConfig } from '../src/config.js';
 import { DOCUMENT_JOBS, QUEUES } from '../src/queues.js';
@@ -118,8 +119,8 @@ export interface DocumentsWorld {
   seed(options?: SeedInput): Promise<{ applicationId: string; candidateId: string }>;
   /** Sets payment_state of an application (a test change as the superuser). */
   setPaymentState(applicationId: string, state: string): Promise<void>;
-  /** Runs 1 SQL statement on the drive database as the superuser (session_replication_role replica). */
-  sql<R extends object>(text: string, params?: unknown[]): Promise<R[]>;
+  /** Runs `run` on the drive database as the superuser (session_replication_role replica). */
+  asOwner<T>(run: (client: pg.Client) => Promise<T>): Promise<T>;
   /** Adds 1 job of the sweep queue; the ID of the job. */
   addSweepJob(): Promise<string>;
   /** Adds 1 job of the queue `documents`; the ID of the job. */
@@ -320,8 +321,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
           ),
         );
       },
-      sql: <R extends object>(text: string, params: unknown[] = []) =>
-        audit.guardOff(DATABASE, async (client) => (await client.query(text, params)).rows as R[]),
+      asOwner: (run) => audit.guardOff(DATABASE, run),
       async addSweepJob() {
         const job = await sweepQueue.add(
           DOCUMENT_JOBS.sweep,

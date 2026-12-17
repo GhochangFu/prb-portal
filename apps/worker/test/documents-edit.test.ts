@@ -7,7 +7,12 @@ import { documentJobOptions } from '@prb/documents/jobs';
 import type { SeedOptions } from '@prb/documents/test-support';
 import { describe, expect, it } from 'vitest';
 import { DOCUMENT_JOBS } from '../src/queues.js';
-import { DRIVE, useDocumentsWorld, type DocumentsWorld, type SeedInput } from './documents-world.js';
+import {
+  DRIVE,
+  useDocumentsWorld,
+  type DocumentsWorld,
+  type SeedInput,
+} from './documents-world.js';
 
 const world = useDocumentsWorld();
 
@@ -43,19 +48,21 @@ async function editByOwner(
   editNo: number,
   snapshot?: unknown,
 ): Promise<void> {
-  await w.sql(
-    "update application set extra_fields = jsonb_set(extra_fields, '{class_x_year}', to_jsonb($2::int)), edit_count = $3, profile_snapshot = coalesce($4::jsonb, profile_snapshot) where id = $1::bigint",
-    [
-      applicationId,
-      2011 + editNo,
-      editNo,
-      snapshot === undefined ? null : JSON.stringify(snapshot),
-    ],
-  );
-  await w.sql(
-    "insert into application_edit (application_id, edit_no, from_version, to_version, config_version, old_values, new_values, edited_by, edited_at) select id, $2, $2, $2 + 1, config_version, '{}'::jsonb, '{}'::jsonb, candidate_id, now() from application where id = $1::bigint",
-    [applicationId, editNo],
-  );
+  await w.asOwner(async (client) => {
+    await client.query(
+      "update application set extra_fields = jsonb_set(extra_fields, '{class_x_year}', to_jsonb($2::int)), edit_count = $3, profile_snapshot = coalesce($4::jsonb, profile_snapshot) where id = $1::bigint",
+      [
+        applicationId,
+        2011 + editNo,
+        editNo,
+        snapshot === undefined ? null : JSON.stringify(snapshot),
+      ],
+    );
+    await client.query(
+      "insert into application_edit (application_id, edit_no, from_version, to_version, config_version, old_values, new_values, edited_by, edited_at) select id, $2, $2, $2 + 1, config_version, '{}'::jsonb, '{}'::jsonb, candidate_id, now() from application where id = $1::bigint",
+      [applicationId, editNo],
+    );
+  });
 }
 
 async function sweep(w: DocumentsWorld): Promise<unknown> {
@@ -66,37 +73,56 @@ async function sweep(w: DocumentsWorld): Promise<unknown> {
   return result.returnvalue;
 }
 
-function editRows(w: DocumentsWorld, applicationId: string) {
-  return w.sql<{ kind: string; edit_no: number; channel: string; state: string }>(
-    "select kind, edit_no, channel, state from application_message where application_id = $1::bigint and kind = 'edit' order by edit_no, channel desc",
-    [applicationId],
-  );
+interface EditRow {
+  kind: string;
+  edit_no: number;
+  channel: string;
+  state: string;
 }
 
-function documentEdits(w: DocumentsWorld, applicationId: string) {
-  return w
-    .sql<{ edit_no: number }>(
+function editRows(w: DocumentsWorld, applicationId: string): Promise<EditRow[]> {
+  return w.asOwner(async (client) => {
+    const result = await client.query<EditRow>(
+      "select kind, edit_no, channel, state from application_message where application_id = $1::bigint and kind = 'edit' order by edit_no, channel desc",
+      [applicationId],
+    );
+    return result.rows;
+  });
+}
+
+function documentEdits(w: DocumentsWorld, applicationId: string): Promise<number[]> {
+  return w.asOwner(async (client) => {
+    const result = await client.query<{ edit_no: number }>(
       'select edit_no from application_document where application_id = $1::bigint order by id',
       [applicationId],
-    )
-    .then((rows) => rows.map((row) => row.edit_no));
+    );
+    return result.rows.map((row) => row.edit_no);
+  });
 }
 
 describe('R1-22 the edit jobs in the worker', () => {
   it('TC-R1-22-45 (b) a failed PDF job of version 1 stays; the PDF job of the edit has another ID and completes', async () => {
     const w = world();
     const { applicationId } = await w.seed(editSeed());
-    const [stored] = await w.sql<{ snapshot: unknown }>(
-      'select profile_snapshot as snapshot from application where id = $1::bigint',
-      [applicationId],
-    );
+    const stored = await w.asOwner(async (client) => {
+      const result = await client.query<{ snapshot: unknown }>(
+        'select profile_snapshot as snapshot from application where id = $1::bigint',
+        [applicationId],
+      );
+      return result.rows[0]?.snapshot;
+    });
     // A snapshot that the job cannot read: the PDF job of version 1 fails with a permanent error.
-    await w.sql("update application set profile_snapshot = '{}'::jsonb where id = $1::bigint", [
-      applicationId,
-    ]);
+    await w.asOwner((client) =>
+      client.query("update application set profile_snapshot = '{}'::jsonb where id = $1::bigint", [
+        applicationId,
+      ]),
+    );
     await w.start();
     await sweep(w);
-    const v1 = documentJobOptions(DOCUMENT_JOBS.applicationPdf, { driveCode: DRIVE, applicationId });
+    const v1 = documentJobOptions(DOCUMENT_JOBS.applicationPdf, {
+      driveCode: DRIVE,
+      applicationId,
+    });
     expect(await w.waitForJob(w.documentsQueue, v1.jobId)).toMatchObject({
       state: 'failed',
       failedReason: 'snapshot_unreadable',
@@ -104,7 +130,7 @@ describe('R1-22 the edit jobs in the worker', () => {
     // The sweep leaves the failed job of version 1.
     expect(await sweep(w)).toMatchObject({ pdfQueued: 0 });
 
-    await editByOwner(w, applicationId, 1, stored?.snapshot);
+    await editByOwner(w, applicationId, 1, stored);
     expect(await sweep(w)).toMatchObject({ pdfQueued: 1 });
     const v2 = documentJobOptions(DOCUMENT_JOBS.applicationPdf, {
       driveCode: DRIVE,
@@ -145,7 +171,8 @@ describe('R1-22 the edit jobs in the worker', () => {
       returnvalue: { status: 'queued' },
     });
     await w.until(() => w.sms.sent.length === 2 && w.email.sent.length === 2);
-    expect(w.sms.sent[1]?.text).toContain('TE24000001');
+    expect(w.sms.sent[1]?.text).toContain('WC24000001');
+    expect(w.sms.sent[1]?.text).toContain('was changed');
 
     const again = await w.addJob(DOCUMENT_JOBS.applicationPdf, {
       driveCode: DRIVE,
