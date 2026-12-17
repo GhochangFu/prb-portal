@@ -42,8 +42,13 @@ const AT_0105 = '2026-12-08T01:05:00+05:30';
 const AT_0205 = '2026-12-08T02:05:00+05:30';
 const AT_0005 = '2026-12-08T00:05:00+05:30';
 const NEXT_0105 = '2026-12-09T01:05:00+05:30';
-const SUMMARY_KEY = (day: string): RegExp =>
-  new RegExp(`^audit-anchor-day/${day.replaceAll('-', '/')}/[0-9a-f]{32}\\.json$`);
+// The summary key of a day: audit-anchor-day/YYYY/MM/DD/<32 hex>.json (fixed regular expressions
+// only, no RegExp built from a value).
+const SUMMARY_KEY_SHAPE = /^audit-anchor-day\/[0-9]{4}\/[0-9]{2}\/[0-9]{2}\/[0-9a-f]{32}\.json$/;
+function expectSummaryKey(key: string, day: string): void {
+  expect(key).toMatch(SUMMARY_KEY_SHAPE);
+  expect(key.startsWith(`audit-anchor-day/${day.replaceAll('-', '/')}/`)).toBe(true);
+}
 // The order of the points of a summary (D10): database, then table, in byte order.
 const ORDER: [string, AuditTable][] = [
   [CENTRAL, 'audit_change'],
@@ -233,7 +238,7 @@ describe('the daily summary of the anchor job', () => {
     const summaries = await summaryObjects(root, bucket);
     expect(summaries).toHaveLength(1);
     const summary = summaries[0] as AnchorObject;
-    expect(summary.key).toMatch(SUMMARY_KEY('2026-12-07'));
+    expectSummaryKey(summary.key, '2026-12-07');
     expect(summary.mode).toBe('COMPLIANCE');
     expect(summary.retainUntil?.toISOString()).toBe('2036-12-05T18:30:00.000Z');
     expect(summary.retainUntil?.toISOString()).toBe(
@@ -293,7 +298,7 @@ describe('the daily summary of the anchor job', () => {
     const summaries = await summaryObjects(root, bucket);
     expect(summaries).toHaveLength(2);
     const next = summaries.find((object) => object.key !== summary.key) as AnchorObject;
-    expect(next.key).toMatch(SUMMARY_KEY('2026-12-08'));
+    expectSummaryKey(next.key, '2026-12-08');
     const view = viewOf(next);
     expect(view.day).toBe('2026-12-08');
     expect(view.objectCount).toBe('3');
@@ -392,7 +397,7 @@ describe('the daily summary of the anchor job', () => {
     expect([...versions.values()].every((n) => n === 1)).toBe(true);
     const views = summaries.map(viewOf);
     for (const view of views) {
-      expect(view.key).toMatch(SUMMARY_KEY('2026-12-07'));
+      expectSummaryKey(view.key, '2026-12-07');
       expect(view.day).toBe('2026-12-07');
       expect(view.objectCount).toBe('2');
       expect(pointsOf(view)).toEqual(stateKPoints());
