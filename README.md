@@ -2376,6 +2376,25 @@ for the 2 rows of kind `edit` of an edit. The worker lines start with `applicati
 `confirmation_`, `edit_notice_` and `documents_sweep_`. No line has a value of the application, a
 file key, a signed link or a message text.
 
+### The drive migration `0018_application_edit` (R1-22)
+
+`packages/db/migrations/drive/0018_application_edit.sql` runs after `0016_application_hold`. It
+adds:
+
+- the column `application.edit_count` (0 to 10); a change of it gives a new summary version;
+- the table `application_edit`: `id`, `application_id`, `edit_no` (1 to 10, unique for each
+  application), `from_version`, `to_version`, `config_version`, `old_values`, `new_values` (the
+  changed fields only), `edited_by` and `edited_at`. `prb_app` can only select and insert;
+- the column `edit_no` of `application_document` and of `application_message` (0: the submit);
+  the kind `edit` of `application_message` and the unique key
+  `(application_id, kind, edit_no, channel)` in place of `(application_id, kind, channel)`;
+- the kind `edit_notice` of `document_todo`.
+
+**Deploy note.** The documents worker of an older release writes the messages with
+`on conflict (application_id, kind, channel)`. After this migration that statement fails and the
+job tries again. Stop the documents worker, run `pnpm --filter @prb/db migrate`, then start the
+documents worker of this release.
+
 ## Legacy fields (R1-61)
 
 R1-61 adds the legacy fields to the profile and to the 3 drives of 2024 (revamp §5 D5, §9.2 to
@@ -3533,7 +3552,8 @@ generated (`pnpm --filter @prb/drives candidates:write`) from the tables in
 ### The configuration file
 
 Root keys: `formatVersion` (`1`), `driveCode`, `version`, `names` (`en`, `bn`), `advertisementNo`,
-`opensAt`, `closesAt`, `editWindow` (optional: `opensAt`, `closesAt`, `maxEdits`),
+`opensAt`, `closesAt`, `editWindow` (optional: `opensAt`, `closesAt`, `maxEdits`, `fields`,
+`categoryChanges`),
 `ageReferenceDate`, `esahaj` (`enabled`, `chargePaise`), `rules` (a `@prb/rules` configuration;
 the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (optional; needs
 `posts`).
@@ -3543,6 +3563,21 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
 - A date-time is `YYYY-MM-DDTHH:mm:ss+05:30`. `closesAt` is after `opensAt`. The edit window
   opens after `closesAt` of the drive. `maxEdits` is 1 to 10. `ageReferenceDate` is equal to
   `rules.age.referenceDate`, and `rules.age` is required.
+- `editWindow.fields` (R1-22): the IDs of the form fields that an edit can change (1 or more, in
+  the order of the file). No `fields` (or no `editWindow`): no edit; the application is read-only
+  after the submit. The loader refuses an entry that is an upload slot (`upload_slot`), that is
+  not a form field (`unknown_field`), an identity field (the birth date field of `rules.age` or
+  the gender field, `identity_field`) or a second time in the list (`duplicate`). A field that is
+  not in the list and is shown (`showIf`) by a listed field gives `shows_unlisted_field`.
+- `editWindow.categoryChanges` (R1-22, optional): a list of `{ from, to }`, `to` a list of 1 or
+  more category codes. It needs the category field in `fields` (`needs_category`). Each code is
+  an option of the category field (`unknown_option`), `from` is unique, and a `to` is not the
+  `from` (`same_category`) and not 2 times in its list (`duplicate`). A category change that is
+  not in the list is refused at the save (`category_change_not_allowed`).
+- The edit window, the fields, the category changes and `maxEdits` of an application are those of
+  the drive version of the application (`config_version`), not of the current version. A new
+  version does not change the window of an application that was submitted with an older version.
+  "My applications" shows the edit link from the current published version.
 - `names.en`, `names.bn`: 200 code points or less, no space at the start or the end. Each text is
   Unicode NFC. `advertisementNo`: `^[A-Za-z0-9/._-]{1,64}$`.
 - Each fee row has the channel `online`. The channel `esahaj` is present when `esahaj.enabled` is
@@ -4164,6 +4199,11 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     clears the lock with a password reset, or waits (at most `LOGIN_LOCK_SECONDS`). Watch
     `prb.login.locks` and `prb.login.refused`: many locks of `scope` `account` can be an attack on
     many accounts.
+24. **The deployment of R1-22.** The drive migration `0018_application_edit` changes the keys of
+    `application_message` (see "The drive migration `0018_application_edit` (R1-22)"). Order:
+    stop the documents worker, run `pnpm --filter @prb/db migrate` outside an application window,
+    start the documents worker of this release, then deploy the API and the portal. A drive gets
+    an edit window only when a PRB admin publishes a version with `editWindow.fields`.
 
 ## Source control
 
