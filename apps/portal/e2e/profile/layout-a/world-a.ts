@@ -3,7 +3,7 @@
 // the audit counts, the recorder of the PUT requests, the 6 forms and the target sizes. The test
 // data is synthetic.
 import type { CandidateAccount } from '@prb/accounts';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { A1, A2, AA1, LANG1, type FullValues, type World } from '../world';
 
 export {
@@ -125,4 +125,28 @@ export async function smallTargetsA(page: Page, min: number): Promise<string[]> 
     }
     return small;
   }, min);
+}
+
+/**
+ * After a load: waits until the top of the element is from -0.5 to 8 px in the viewport, or the
+ * page is at its end and the top is in the viewport (the helper of anchors.spec.ts).
+ */
+export async function atTop(page: Page, selector: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((sel) => {
+          const element = document.querySelector(sel);
+          if (element === null) return `${sel} missing`;
+          const top = element.getBoundingClientRect().top;
+          if (top >= -0.5 && top <= 8) return 'ok';
+          const end =
+            Math.abs(window.scrollY + window.innerHeight - document.documentElement.scrollHeight) <=
+            1;
+          if (end && top >= -0.5 && top < window.innerHeight) return 'ok';
+          return `${sel} top ${String(top)}, scrollY ${String(window.scrollY)}`;
+        }, selector),
+      { message: `${selector} at the top` },
+    )
+    .toBe('ok');
 }
