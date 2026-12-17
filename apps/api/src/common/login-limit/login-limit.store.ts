@@ -57,7 +57,8 @@ export interface LockMark {
 export interface LoginLimitDeps {
   redis: Redis;
   hmacKey: string; // SESSION_HMAC_KEY or STAFF_SESSION_HMAC_KEY
-  prefix: 'login:lim:' | 'staff:lim:';
+  // The login sets, and the 2 sets of the staff password reset (R1-45).
+  prefix: 'login:lim:' | 'staff:lim:' | 'staff:reset:req:' | 'staff:reset:ver:';
   maxFailures: number; // *LOGIN_MAX_FAILURES
   delayBaseSeconds: number; // *LOGIN_DELAY_BASE_SECONDS
   lockSeconds: number; // *LOGIN_LOCK_SECONDS: the cap of the pair delay

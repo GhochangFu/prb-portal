@@ -201,7 +201,9 @@ describe('reset limit sets', () => {
     expect(await snapshot(w.redis, STAFF_LOGIN_LIMIT_PREFIX)).toBe(loginBefore);
 
     const dump = await w.dump();
-    for (const text of ['@', 'pa1', 'pa2', 'prb.example', '203.0.113', '198.51.100', 'reset:']) {
+    // No e-mail, no IP address and no reset subject in clear (the key prefix has the word reset).
+    const subjects = [s, s2, s.slice('reset:'.length), s2.slice('reset:'.length)];
+    for (const text of ['@', 'pa1', 'pa2', 'prb.example', '203.0.113', '198.51.100', ...subjects]) {
       expect(dump.includes(text)).toBe(false);
     }
   });
