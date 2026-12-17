@@ -13,9 +13,13 @@
 // session has exactly 1 login event: staff.login for a TOTP code, or the event of the change in
 // the same transaction (staff.recovery_code_used, staff.totp_enrolled). With no data change also
 // staff.login_failed, staff.login_locked and staff.second_factor_failed. A request that the lock
-// or the IP limit refuses writes no row. The log lines and the audit values have the account ID or the masked e-mail, never the password, a
-// code, the hash, a token or the e-mail of a login with no account. It has the shape of
-// LoginService of the candidate accounts (apps/api/src/account/session).
+// or the IP limit refuses writes no row. The trusted devices (R1-70): the account lock of step 1
+// does not refuse a device with a valid trust of the account; a trusted try is still a try, and
+// the pair delay, the IP limit, the second-factor lock and step 2 still apply. Only the answer that
+// makes the session (step 2 or the enrolment verify) sets a new trust. The log lines and the audit
+// values have the account ID or the masked e-mail, never the password, a code, the hash, a token,
+// a trust cookie value or the e-mail of a login with no account. It has the shape of LoginService
+// of the candidate accounts (apps/api/src/account/session).
 import {
   HttpException,
   Inject,
@@ -41,6 +45,7 @@ import {
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../../audit/request-audit.js';
+import type { TrustAccount } from '../../common/login-trust/login-trust.store.js';
 import { canLogIn } from '../access-rule.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
@@ -114,21 +119,25 @@ export class StaffLoginService {
   // Step 1. Gives the pending token and the next step. email is in its normal form
   // (normalizeStaffEmail). Throws UnauthorizedException (401), CodedHttpException (429
   // too_many_requests, with Retry-After) and InternalServerErrorException (500).
+  // trustToken: the checked token of the trust cookie of the request (R1-70), if any.
   passwordStep(
-    input: { email: string; password: string } & StaffLoginContext,
+    input: { email: string; password: string; trustToken?: string } & StaffLoginContext,
   ): Promise<{ pendingToken: string; next: 'totp' | 'enrol' }> {
     return this.guarded(input, () => this.checkPassword(input));
   }
 
-  // Step 2. Gives the session token. Throws UnauthorizedException (401), CodedHttpException (401
-  // second_factor_invalid, 409 enrolment_required, 429) and InternalServerErrorException (500).
+  // Step 2. Gives the session token and the value of the new trust cookie (R1-70; absent when the
+  // trust write failed or was refused). Throws UnauthorizedException (401), CodedHttpException
+  // (401 second_factor_invalid, 409 enrolment_required, 429) and InternalServerErrorException
+  // (500).
   secondFactor(
     input: {
       pending: PendingLogin;
       factor: SecondFactor;
       previousToken?: string;
+      trustToken?: string;
     } & StaffLoginContext,
-  ): Promise<{ token: string }> {
+  ): Promise<{ token: string; trustValue?: string }> {
     return this.guarded(input, () => this.checkSecondFactor(input));
   }
 
@@ -136,11 +145,17 @@ export class StaffLoginService {
   // then the end of the pending state and of the previous session. The session comes before the
   // change, so a refused session (401) writes no row. When the transaction fails, the new session
   // ends and the pending state stays open: the answer is the HttpException of the change, or 500.
+  // trustGeneration: the trust generation of the account, read before the account row (R1-70).
   completeLogin(
     account: StaffAccount,
-    input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
+    input: {
+      pending: PendingLogin;
+      previousToken?: string;
+      trustToken?: string;
+      trustGeneration: string;
+    } & StaffLoginContext,
     change: LoginChange,
-  ): Promise<{ token: string }> {
+  ): Promise<{ token: string; trustValue?: string }> {
     return this.guarded(input, () => this.complete(account, input, change));
   }
 
@@ -148,8 +163,10 @@ export class StaffLoginService {
   // audit event staff.logout commits first, and then the session ends. When the audit write
   // fails, the session stays and the answer is 500: a retry writes the event and ends the
   // session. When the end fails after the commit, the answer is 500 too, and a retry ends the
-  // session (with 1 more staff.logout event).
-  logout(input: { token: string } & StaffLoginContext): Promise<void> {
+  // session (with 1 more staff.logout event). After the end, the trust of the device (trustToken:
+  // the checked token of the trust cookie of the request) ends when it is a trust of the account
+  // of the session (owner decision Q4 = b); an error there gives 1 log line and no 500.
+  logout(input: { token: string; trustToken?: string } & StaffLoginContext): Promise<void> {
     return this.guarded(input, () => this.end(input));
   }
 
@@ -181,10 +198,18 @@ export class StaffLoginService {
   }
 
   private async checkPassword(
-    input: { email: string; password: string } & StaffLoginContext,
+    input: { email: string; password: string; trustToken?: string } & StaffLoginContext,
   ): Promise<{ pendingToken: string; next: 'totp' | 'enrol' }> {
-    const { db, hasher, sessions, pending, loginLimit, loginMetrics, secondFactorTries } =
-      this.runtime;
+    const {
+      db,
+      hasher,
+      sessions,
+      pending,
+      loginLimit,
+      loginMetrics,
+      loginTrust,
+      secondFactorTries,
+    } = this.runtime;
     // The NFC form. The route already refused more than 256 code points.
     const password = input.password.normalize('NFC');
     const fields = {
@@ -205,8 +230,18 @@ export class StaffLoginService {
     const subject =
       account === undefined ? staffEmailSubject(input.email) : staffAccountSubject(account.id);
     const accountField = account === undefined ? {} : { accountId: account.id };
-    // The try counts at the take, before the hash (planner decision P6).
-    const take = await loginLimit.take(subject, input.ip);
+    // The trust of the device (R1-70): with a trust cookie, 1 check also for an e-mail with no
+    // account (the subject and the dummy hash; the result is false), so the work is the same. An
+    // error gives 500: the trust never opens a lock on an error.
+    const trustAccount: TrustAccount =
+      account === undefined
+        ? { id: staffEmailSubject(input.email), passwordHash: hasher.dummyHash }
+        : { id: account.id, passwordHash: account.passwordHash };
+    const { trustToken } = input;
+    const trusted = trustToken !== undefined && (await loginTrust.check(trustToken, trustAccount));
+    // The try counts at the take, before the hash (planner decision P6). A trusted take is not
+    // refused by the account lock only.
+    const take = await loginLimit.take(subject, input.ip, { trusted });
     if (!take.allowed) {
       // The same hash work as an allowed try: the dummy hash.
       await hasher.verify(hasher.dummyHash, password);
@@ -223,6 +258,13 @@ export class StaffLoginService {
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
       });
+    }
+    if (take.passedAccountLock === true && account !== undefined) {
+      this.logger.info(
+        { event: 'staff_login_lock_trusted', accountId: account.id, requestId: input.requestId },
+        'staff login lock trusted',
+      );
+      loginMetrics.trusted();
     }
     const failure = {
       objectType: STAFF_OBJECT_TYPE,
@@ -269,6 +311,11 @@ export class StaffLoginService {
           () => Promise.resolve(),
         );
         loginMetrics.failure('password');
+        // The trusted-try limit (planner decision P7): the 5th wrong password with 1 trust in the
+        // window ends that trust.
+        if (trusted && account !== undefined) {
+          await this.failTrust(trustToken, account.id, input.requestId);
+        }
         await recordLocks();
         throw new UnauthorizedException();
       }
@@ -334,10 +381,14 @@ export class StaffLoginService {
       pending: PendingLogin;
       factor: SecondFactor;
       previousToken?: string;
+      trustToken?: string;
     } & StaffLoginContext,
-  ): Promise<{ token: string }> {
-    const { db, pending, secondFactorTries } = this.runtime;
+  ): Promise<{ token: string; trustValue?: string }> {
+    const { db, pending, secondFactorTries, loginTrust } = this.runtime;
     await this.takeIp(input.ip);
+    // The trust generation (R1-70, planner decision P5) is read before the account row: a
+    // revocation after this read makes the new trust of this login refused.
+    const trustGeneration = await loginTrust.generation(input.pending.record.accountId);
     const account = await findStaffById(db, input.pending.record.accountId);
     if (!canLogIn(account)) {
       await pending.end(input.pending.token);
@@ -354,7 +405,7 @@ export class StaffLoginService {
         return this.refuseSecondFactor(account, input);
       }
       await secondFactorTries.succeed(subject);
-      return this.complete(account, input, { action: 'staff.login' });
+      return this.complete(account, { ...input, trustGeneration }, { action: 'staff.login' });
     }
     const codeHash = recoveryCodeHash(
       this.runtime.recoveryKey,
@@ -371,15 +422,23 @@ export class StaffLoginService {
     // event exists without a login.
     const { now } = this.runtime;
     try {
-      return await this.complete(account, input, {
-        action: 'staff.recovery_code_used',
-        newValue: { login: true, secondFactor: 'recovery_code' },
-        write: async (trx) => {
-          const used = await useRecoveryCode(trx, { accountId: account.id, codeHash, now: now() });
-          // Another request used the code after the check: the audit row rolls back.
-          if (!used) throw new RecoveryCodeRefused();
+      return await this.complete(
+        account,
+        { ...input, trustGeneration },
+        {
+          action: 'staff.recovery_code_used',
+          newValue: { login: true, secondFactor: 'recovery_code' },
+          write: async (trx) => {
+            const used = await useRecoveryCode(trx, {
+              accountId: account.id,
+              codeHash,
+              now: now(),
+            });
+            // Another request used the code after the check: the audit row rolls back.
+            if (!used) throw new RecoveryCodeRefused();
+          },
         },
-      });
+      );
     } catch (error) {
       if (error instanceof RecoveryCodeRefused) return this.refuseSecondFactor(account, input);
       throw error;
@@ -444,9 +503,14 @@ export class StaffLoginService {
   // 1 log line staff_login_cleanup_failed).
   private async complete(
     account: StaffAccount,
-    input: { pending: PendingLogin; previousToken?: string } & StaffLoginContext,
+    input: {
+      pending: PendingLogin;
+      previousToken?: string;
+      trustToken?: string;
+      trustGeneration: string;
+    } & StaffLoginContext,
     change: LoginChange,
-  ): Promise<{ token: string }> {
+  ): Promise<{ token: string; trustValue?: string }> {
     const { db, sessions, pending } = this.runtime;
     const created = await sessions.create(account.id, input.pending.record.generation);
     if (created === undefined) return this.refuseSession(account, input);
@@ -481,6 +545,7 @@ export class StaffLoginService {
         'staff login clean-up failed',
       );
     }
+    const trustValue = await this.issueTrust(account, input);
     this.logger.info(
       {
         event: 'staff_login_succeeded',
@@ -490,7 +555,50 @@ export class StaffLoginService {
       },
       'staff login',
     );
-    return created;
+    return { token: created.token, ...(trustValue === undefined ? {} : { trustValue }) };
+  }
+
+  // 1 wrong password with a valid trust. The trust ends at the maxFailures-th call in the window.
+  private async failTrust(
+    token: string,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    if (await this.runtime.loginTrust.fail(token, accountId)) {
+      this.logger.info(
+        { event: 'staff_login_trust_revoked', accountId, by: 'trusted_failures', requestId },
+        'staff login trust revoked',
+      );
+    }
+  }
+
+  // A new trust of the device after the session exists (R1-70). It replaces the trust of the
+  // cookie of the request when that trust is of the same account. undefined: no trust cookie (a
+  // revocation came after the read of the generation, or an error: 1 log line, and the login
+  // still succeeds).
+  private async issueTrust(
+    account: StaffAccount,
+    input: { trustToken?: string; trustGeneration: string; requestId: string | null },
+  ): Promise<string | undefined> {
+    try {
+      const made = await this.runtime.loginTrust.create({
+        account: { id: account.id, passwordHash: account.passwordHash },
+        generation: input.trustGeneration,
+        ...(input.trustToken === undefined ? {} : { replaces: input.trustToken }),
+      });
+      return made?.value;
+    } catch (error) {
+      this.logger.error(
+        {
+          event: 'staff_login_trust_error',
+          ...errorFields(error),
+          accountId: account.id,
+          requestId: input.requestId,
+        },
+        'staff login trust error',
+      );
+      return undefined;
+    }
   }
 
   // A change of the account ended its sessions after step 1: this login makes no session. The
@@ -512,13 +620,16 @@ export class StaffLoginService {
     throw new UnauthorizedException();
   }
 
-  private async end(input: { token: string } & StaffLoginContext): Promise<void> {
+  private async end(
+    input: { token: string; trustToken?: string } & StaffLoginContext,
+  ): Promise<void> {
     const { db, sessions } = this.runtime;
     const record = await sessions.use(input.token, { touch: false });
     if (record === undefined) return;
     const account = await findStaffById(db, record.accountId);
     if (account === undefined) {
       await sessions.end(input.token);
+      await this.revokeTrust(input.trustToken, record.accountId, input.requestId);
       return;
     }
     const context = input.auditOf(account, {
@@ -528,10 +639,40 @@ export class StaffLoginService {
     });
     await withAudit(db, context, () => Promise.resolve());
     await sessions.end(input.token);
+    await this.revokeTrust(input.trustToken, account.id, input.requestId);
     this.logger.info(
       { event: 'staff_logout', accountId: account.id, ip: input.ip, requestId: input.requestId },
       'staff logout',
     );
+  }
+
+  // The end of the trust of the device at the log out, after the session ended. No token: nothing
+  // to do. An error of Redis gives 1 log line and does not stop the log out.
+  private async revokeTrust(
+    trustToken: string | undefined,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    if (trustToken === undefined) return;
+    try {
+      if (await this.runtime.loginTrust.revoke(trustToken, accountId)) {
+        this.logger.info(
+          { event: 'staff_login_trust_revoked', accountId, by: 'logout', requestId },
+          'staff login trust revoked',
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        {
+          event: 'staff_login_trust_error',
+          ...errorFields(error),
+          accountId,
+          by: 'logout',
+          requestId,
+        },
+        'staff login trust error',
+      );
+    }
   }
 
   // A new hash with the settings when the stored hash has lower settings. The write changes the

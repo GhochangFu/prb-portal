@@ -23,6 +23,9 @@ import {
 const world = useStaffWorld();
 
 const CLEARED = `${STAFF_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+// R1-70 (owner decision Q4 = b): each log out answer also clears the staff trust cookie.
+const TRUST_CLEARED =
+  '__Host-prb_staff_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0';
 
 describe('the staff session', () => {
   it('TC-R1-07-49 the log out ends the session and writes 1 audit event', async () => {
@@ -40,7 +43,7 @@ describe('the staff session', () => {
     // (b) The console Origin: 204, the cleared cookie and 1 audit event staff.logout.
     const res = await m.send('delete', SESSION, { cookie });
     expect(res.status).toBe(204);
-    expect(setCookiesOf(res)).toEqual([CLEARED]);
+    expect(setCookiesOf(res)).toEqual([CLEARED, TRUST_CLEARED]);
     expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change });
     const events = await w.auditEvents('staff.logout');
     expect(events).toHaveLength(1);
@@ -55,7 +58,7 @@ describe('the staff session', () => {
     // (d) A log out with no session is not an error, and it writes no audit row.
     const again = await m.send('delete', SESSION, { cookie });
     expect(again.status).toBe(204);
-    expect(setCookiesOf(again)).toEqual([CLEARED]);
+    expect(setCookiesOf(again)).toEqual([CLEARED, TRUST_CLEARED]);
     expect(await w.auditCounts()).toEqual({ event: before.event + 1, change: before.change });
   });
 

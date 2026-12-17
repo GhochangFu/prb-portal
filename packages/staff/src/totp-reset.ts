@@ -8,9 +8,16 @@
 // the last super admin can stay locked out. That clear writes 1 audit event staff.login_unlock
 // (new_value {by:'totp_reset_cli'}, the actor system) first, as the unlock of the API. With no 2FA
 // but a login limit, only the clear runs; with neither, the command gives no_change.
+// Since R1-70 a removed 2FA also ends all trusted devices of the account in Redis (the keys and the
+// script of the API), after the TOTP transaction and before the clear of the login limit. No new
+// audit event: the end is a step of the change of staff.totp_reset_cli. When the TOTP transaction
+// finds no 2FA after all checks passed (no_change, or only the clear of a login limit), the end
+// runs too (an end can run again): a retry repairs an end that failed after the commit. A refusal
+// (an unknown e-mail, another role, a disabled account) writes nothing in Redis.
 import { withAudit } from '@prb/audit';
 import type { Kysely } from 'kysely';
 import type { StaffLoginUnlock } from './login-limit.js';
+import type { StaffTrustRevoke } from './login-trust.js';
 import {
   STAFF_OBJECT_TYPE,
   clearTotp,
@@ -25,9 +32,13 @@ export const LOGIN_UNLOCK_ACTION = 'staff.login_unlock';
 export type StaffTotpResetCode =
   'staff_not_found' | 'not_super_admin' | 'staff_not_active' | 'no_change';
 
-// The command changes nothing. The code is fixed text and never holds the e-mail.
+// The command changes nothing. The code is fixed text and never holds the e-mail. trustRevokedFor:
+// at no_change, the account whose trusted devices ended (the repair, R1-70).
 export class StaffTotpResetError extends Error {
-  constructor(readonly code: StaffTotpResetCode) {
+  constructor(
+    readonly code: StaffTotpResetCode,
+    readonly trustRevokedFor?: string,
+  ) {
     super(code);
     this.name = 'StaffTotpResetError';
   }
@@ -40,13 +51,16 @@ export interface StaffTotpResetResult {
   id: string;
   totpReset: boolean; // the 2FA was removed (1 staff.totp_reset_cli)
   loginUnlock: boolean; // the login limit was cleared (1 staff.login_unlock)
+  trustRevoked: boolean; // all trusted devices of the account ended (R1-70)
 }
 
 // email is the normal form (normalizeStaffEmail). login: the Redis of the login limit (no login:
-// the 2FA only, for the store tests). Throws StaffTotpResetError.
+// the 2FA only, for the store tests). trust: the end of the trusted devices (R1-70), after the TOTP
+// transaction when the 2FA was removed or was already gone (no_change). Throws StaffTotpResetError,
+// or the error of a step.
 export async function resetSuperAdminTotp(
   db: Kysely<unknown>,
-  input: { email: string; now: Date; login?: StaffLoginUnlock },
+  input: { email: string; now: Date; login?: StaffLoginUnlock; trust?: StaffTrustRevoke },
 ): Promise<StaffTotpResetResult> {
   const found = await findStaffByEmail(db, input.email);
   if (found === undefined) throw new StaffTotpResetError('staff_not_found');
@@ -57,8 +71,19 @@ export async function resetSuperAdminTotp(
   try {
     await resetTotpOnce(db, id, input.now, held);
   } catch (error) {
+    if (error instanceof StaffTotpResetError && error.code === 'no_change') {
+      // The 2FA is already gone: the end runs again, so a retry repairs a failed end.
+      if (input.trust === undefined) throw error;
+      await input.trust.revokeAll(id);
+      throw new StaffTotpResetError('no_change', id);
+    }
     if (!(error instanceof NoTotp)) throw error;
     totpReset = false;
+  }
+  let trustRevoked = false;
+  if (input.trust !== undefined) {
+    await input.trust.revokeAll(id);
+    trustRevoked = true;
   }
   if (input.login !== undefined && held) {
     await withAudit(
@@ -76,7 +101,7 @@ export async function resetSuperAdminTotp(
     );
     await input.login.clear(id);
   }
-  return { id, totpReset, loginUnlock: held };
+  return { id, totpReset, loginUnlock: held, trustRevoked };
 }
 
 // The TOTP transaction. With no 2FA: no_change, or NoTotp (a rollback) when a login limit is held.

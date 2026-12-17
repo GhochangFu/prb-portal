@@ -23,7 +23,12 @@ const ENV = {
   REDIS_URL: 'redis://:redis-pw-unit@127.0.0.1:1',
   STAFF_SESSION_HMAC_KEY: HMAC_KEY,
 };
-type ResetResult = { id: string; totpReset: boolean; loginUnlock: boolean };
+type ResetResult = {
+  id: string;
+  totpReset: boolean;
+  loginUnlock: boolean;
+  trustRevoked: boolean;
+};
 const RESET_ID = '00000000-0000-4000-8000-000000000002';
 
 interface BootstrapInput {
@@ -39,6 +44,7 @@ interface Run {
   ends: Date[]; // firstPasswordExpiresAt of each call
   resets: string[]; // the e-mail of each call of the fake 2FA reset
   logins: boolean[]; // for each call of the fake reset: a login unlock was given
+  trusts: boolean[]; // for each call of the fake reset: a trust revoke with revokeAll was given
 }
 
 type Bootstrap = NonNullable<StaffCliDeps['bootstrap']>;
@@ -67,6 +73,7 @@ async function run(
     id: RESET_ID,
     totpReset: true,
     loginUnlock: false,
+    trustRevoked: false,
   },
 ): Promise<Run> {
   const out: string[] = [];
@@ -75,6 +82,7 @@ async function run(
   const ends: Date[] = [];
   const resets: string[] = [];
   const logins: boolean[] = [];
+  const trusts: boolean[] = [];
   const code = await runStaffCli(
     args,
     env,
@@ -87,12 +95,13 @@ async function run(
       resetTotp: (_db, input) => {
         resets.push(input.email);
         logins.push(input.login !== undefined);
+        trusts.push(typeof input.trust?.revokeAll === 'function');
         return typeof resetResult === 'function' ? resetResult() : Promise.resolve(resetResult);
       },
       now: () => NOW,
     },
   );
-  return { code, out, err, calls, ends, resets, logins };
+  return { code, out, err, calls, ends, resets, logins, trusts };
 }
 
 function command(email: string | undefined, name: string | undefined): string[] {
@@ -333,6 +342,7 @@ describe('runStaffCli', () => {
       id: RESET_ID,
       totpReset: true,
       loginUnlock: true,
+      trustRevoked: false,
     });
     expect(both.code).toBe(0);
     expect(both.logins).toEqual([true]);
@@ -345,6 +355,7 @@ describe('runStaffCli', () => {
       id: RESET_ID,
       totpReset: false,
       loginUnlock: true,
+      trustRevoked: false,
     });
     expect(unlockOnly.out).toEqual([
       `{"event":"staff_login_unlock_cli","account":"${RESET_ID}","email":"sa***@prb.example.test"}`,
@@ -363,5 +374,35 @@ describe('runStaffCli', () => {
         expect(line).not.toContain(secret);
       }
     }
+  });
+  it('TC-R1-70-47 [reset-super-admin-2fa] the command gives a trust revoke to the reset and writes its line', async () => {
+    const reset = ['reset-super-admin-2fa', '--email', 'SA1@prb.example.test'];
+    const revoked = await run(reset, ENV, undefined, {
+      id: RESET_ID,
+      totpReset: true,
+      loginUnlock: false,
+      trustRevoked: true,
+    });
+    expect(revoked.code).toBe(0);
+    expect(revoked.trusts).toEqual([true]);
+    expect(revoked.out).toEqual([
+      `{"event":"staff_totp_reset_cli","account":"${RESET_ID}","email":"sa***@prb.example.test"}`,
+      `{"event":"staff_login_trust_revoked_cli","account":"${RESET_ID}","email":"sa***@prb.example.test"}`,
+    ]);
+    // No revocation: no line.
+    const none = await run(reset, ENV, undefined, {
+      id: RESET_ID,
+      totpReset: false,
+      loginUnlock: true,
+      trustRevoked: false,
+    });
+    expect(none.trusts).toEqual([true]);
+    expect(none.out.join('\n')).not.toContain('staff_login_trust_revoked_cli');
+    // A bad STAFF_LOGIN_TRUST_SECONDS: exit 1, the name only, and no reset.
+    const bad = await run(reset, { ...ENV, STAFF_LOGIN_TRUST_SECONDS: '30d' });
+    expect(bad.code).toBe(1);
+    expect(bad.out).toEqual([]);
+    expect(bad.err).toEqual(['Invalid or missing settings: STAFF_LOGIN_TRUST_SECONDS']);
+    expect(bad.resets).toEqual([]);
   });
 });

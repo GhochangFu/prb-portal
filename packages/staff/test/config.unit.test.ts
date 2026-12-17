@@ -69,6 +69,8 @@ describe('loadStaffConfig', () => {
       loginDelayBaseSeconds: 60,
       loginAccountMaxFailures: 20,
       loginAccountLockSeconds: 60,
+      loginTrustSeconds: 2592000,
+      loginTrustMaxDevices: 5,
       loginIpLimit: 20,
       loginIpWindowSeconds: 600,
       firstPasswordTtlSeconds: 259200,

@@ -1236,9 +1236,11 @@ each minute never sets a pair delay (each address gets about 2 tries in 900 s, f
 the attacker keeps the account locked almost all the time, for as long as the attack lasts, with
 about 60 tries an hour. The real user then gets `429` at almost each try, also from a new IP
 address. A password reset (or, for a staff account, an unlock or a 2FA reset) clears the count,
-but 20 more tries lock the account again. The repair is the cookie of a trusted device: a device
-that signed in before can sign in during an account lock (roadmap item R1-70). Until then, watch
-the metric `prb.login.locks` with `scope` `account` and the log lines `login_locked` (the audit
+but 20 more tries lock the account again. The repair is the cookie of a trusted device (R1-70,
+see "Trusted devices" below): a trusted device (a browser that signed in before) signs in
+during an account lock, so the attack no longer stops the owner on that device. A new device of
+the owner still gets `429` during the lock. Watch the metric `prb.login.locks` with `scope` `account`, the
+metric `prb.login.trusted` and the log lines `login_locked` and `login_lock_trusted` (the audit
 rows `account.login_locked` come at most 1 time in each window, see below).
 
 The window of each counter is `LOGIN_FAILURE_WINDOW_SECONDS` from the last try: a try after the end
@@ -1267,6 +1269,63 @@ for 1 window) and `login:lim:u:<h>` (not used by the candidates). The keys
 of the old lock of R1-06 are not read after the deployment; they end by their TTL (at most 960 s),
 so a lock that is active at the deployment is dropped.
 
+**Trusted devices.** (R1-70) Each login that makes a session (`200`) also sets the cookie
+`__Host-prb_trust` (see [Sessions](#sessions)) and writes a trust of that device for
+`LOGIN_TRUST_SECONDS` (30 days) from the login: a fixed life, also when the device is not used.
+The registration sets no trust; the first login does. The trust is not a session: no route reads
+it as a login. The log out ends the trust of the device: `DELETE /candidate/v1/session` reads the
+trust cookie of the request (as the login does), deletes that trust when it is a trust of the
+account of the session (1 log line `login_trust_revoked` with `by` `logout`; a cookie of another
+account or a forged cookie changes nothing in Redis), and always clears the cookie
+(`__Host-prb_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`). The other devices of
+the account keep their trusts. A Redis error at that delete gives 1 log line `login_trust_error`
+with `by` `logout`; the session still ends and the cookie is still cleared. A later login of the same account with a valid trust
+cookie skips only the account lock of the login limit. It does not skip the password check, the
+delay of 1 IP address or the bot check. A trusted try still counts on both counters, and it can set a new delay or lock. Each trusted login during an account
+lock writes 1 log line `login_lock_trusted` and counts in the metric `prb.login.trusted`; the
+login, its audit row and its answer are the same as a login with no lock. A login that passes the
+lock clears the account count, as each right login does. Each login with a trust cookie gives a new
+value of the cookie and ends the old value (a copy of an old value is not valid). The rules:
+
+- A trust is valid only for its account, only while the generation of the account is the
+  generation at the login, and only while the stored password hash of the account is the hash at
+  the login. Thus a password change by any path ends it.
+- An account has at most `LOGIN_TRUST_MAX_DEVICES` (5) trusts: a new trust above the cap ends the
+  oldest trust of the account.
+- The 5th wrong password (`LOGIN_MAX_FAILURES`) with 1 trust cookie in
+  `LOGIN_FAILURE_WINDOW_SECONDS` ends that trust (1 log line `login_trust_revoked` with `by` `trusted_failures`). A stolen cookie
+  thus gives at most 5 tries during the locks.
+- A login with no account and a valid cookie does the same Redis work and the same hash work as a
+  login of an account (Review Focus 5). A cookie with a bad form or a bad signature, or 2 cookies
+  of the name, are no cookie: no Redis read.
+- An error of Redis at the read of a trust gives `500` (fail closed: never a pass of the lock). An
+  error at the write of a new trust after the session exists gives the normal answer with no trust
+  cookie and 1 log line `login_trust_error`.
+- The keys and the cookie signature come from `SESSION_HMAC_KEY`: a rotation of the key ends all
+  trusts of the candidates, as it ends all sessions.
+- The current-password check of `PUT /candidate/v1/account/password` uses the trust of the device
+  in the same way.
+
+**The revocation of the trusts.** These events end all trusts of the account, after the end or the
+rotation of its sessions: the candidate password change (`PUT /candidate/v1/account/password`; the
+device of the change gets a new trust with its new session token), the candidate password reset,
+the staff password change (`PUT /admin/v1/me/password`; the device of the change gets a new
+trust), the staff 2FA reset (`POST /admin/v1/staff/:id/totp-reset`) and the break-glass command
+`reset-super-admin-2fa` (staff, see [Database operations](#database-operations-runbook) point 12).
+The 2FA reset and the break-glass command keep the password hash, so the binding to the hash does
+not end the old trusts: the order is each check (a refusal ends no trust and writes nothing in
+Redis), the TOTP change, then the end of the trusts. An error of that end gives `500` or exit code
+1 after the change; a retry finds no 2FA (`409` `no_change`, or the command error `no_change`) and,
+since all checks passed, still ends the trusts (an end can run again), with its log line and no
+new audit row.
+Each revocation writes 1 log line (`login_trust_revoked`, `staff_login_trust_revoked` or the output line
+`staff_login_trust_revoked_cli`) and no new audit row: the change already writes its audit row. The
+5th wrong try with 1 trust (see above) ends only that trust. The log out ends only the trust of its device (the
+candidate log out and the staff log out `DELETE /admin/v1/session`, which clears
+`__Host-prb_staff_trust` in the same way; log lines with `by` `logout`, no audit row). A change of
+the mobile number and a disable of a staff account do not end a trust (a disabled account cannot
+sign in).
+
 The login also has the
 bot check (action `login`, with the same free limits as the OTP request and the registration):
 above a limit, a login without a solution gets `428` before any account is read.
@@ -1282,6 +1341,8 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `LOGIN_DELAY_BASE_SECONDS`        | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong try doubles it up to `LOGIN_LOCK_SECONDS`. Not more than `LOGIN_LOCK_SECONDS`.                             |
 | `LOGIN_ACCOUNT_MAX_FAILURES`      | 10 to 40. Default 20. Wrong logins of 1 subject from all IP addresses in 1 window that lock the subject.                                                                          |
 | `LOGIN_ACCOUNT_LOCK_SECONDS`      | 60 to 300. Default 60. Time of the lock of a subject for all IP addresses.                                                                                                        |
+| `LOGIN_TRUST_SECONDS`             | 86400 to 7776000. Default 2592000 (30 days). The life of the trust of a device (R1-70), from the login that made it, and the `Max-Age` of `__Host-prb_trust`.                     |
+| `LOGIN_TRUST_MAX_DEVICES`         | 1 to 20. Default 5. Trusts of 1 account; a new trust above the cap ends the oldest.                                                                                               |
 | `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                                                                          |
 | `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                                                                                  |
 | `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                                                                              |
@@ -1412,6 +1473,17 @@ The session cookie has no `Max-Age` and no `Expires`:
 __Host-prb_session=<43 characters base64url>; Path=/; HttpOnly; Secure; SameSite=Strict
 ```
 
+The cookie of a trusted device (R1-70, see "Trusted devices" in [Settings](#settings-2)) is set
+with the session cookie of each login that makes a session, and of a password change that keeps
+the session:
+
+```text
+__Host-prb_trust=<value>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=<LOGIN_TRUST_SECONDS>
+```
+
+The value has 87 characters: a token of 32 random bytes (43 characters base64url), a dot, and the
+HMAC-SHA256 signature of the token with `SESSION_HMAC_KEY` (43 characters). It is not a session.
+
 - The prefix `__Host-` (ASVS V3.4.4) makes the browser keep the cookie only with `Secure`,
   `Path=/` and no `Domain`: a subdomain cannot set or replace it.
 - The server reads only this cookie, never the header `Authorization`. The session ID is never in
@@ -1507,6 +1579,9 @@ clock of the service decides each end (a time in the value); the Redis TTL is fo
 | `reg:draft:<h>`                 | A registration draft: JSON `{ name, dateOfBirth, mobile, email?, expiresAt }`. The name, the date and the number are in clear in the value. `<h>` of `registration:<registrationId>`.                                                                                                                                                                                         |
 | `login:lim:a:<h>`               | The account counter of the login limit (R1-46): hash with `count`, `lastAt`, `lockedUntil`, `pairUntil`, `epoch`. `<h>` of `login-limit:account:<subject>`; the subject is `account:<account ID>`, or `login:<text>` (the 10 digits or the registration number) with no account.                                                                                              |
 | `login:lim:p:<h>`               | The pair counter of the login limit: hash with `count`, `lastAt`, `delayedUntil`, `epoch`. `<h>` of `login-limit:pair:` and the JSON of the subject and the IP limit key. A pair hash whose `epoch` is not the `epoch` of the account hash is empty (a password reset adds 1).                                                                                                |
+| `login:trust:<h>`               | A trust of 1 device (R1-70): hash with `acct` (the keyed hash of the account ID), `pw` (the keyed hash of the stored password hash), `gen`, `createdAt`, `endsAt` and, after a wrong try, `fails` and `failAt`. `<h>` of `login-trust:token:<token>`. TTL `LOGIN_TRUST_SECONDS` plus 60 s.                                                                                    |
+| `login:trust:a:<h>`             | The sorted set of the trust keys of 1 account (score `createdAt`). `<h>` of `login-trust:account:<account ID>`.                                                                                                                                                                                                                                                               |
+| `login:trust:g:<h>`             | The trust generation of 1 account (a number; not there is `0`). A revocation adds 1. TTL `LOGIN_TRUST_SECONDS` plus 60 s from the last trust or revocation.                                                                                                                                                                                                                   |
 | `contact:new:<h>:<IST day>`     | The set of the keyed hashes of the new contact values of 1 account in 1 IST day (at most 3, owner answer Q18). `<h>` of `contact-account:<account ID>`. A request that added a value removes it again when an R1-05 limit refuses its OTP (owner review 2 M3) or when `requestOtp` fails (item gate run 5 G9).                                                                |
 | `pwchange:<h>:<IST day>`        | The count of the password changes of 1 account in 1 IST day (at most 3 committed changes, owner review 2 I1). `<h>` of `pwchange-account:<account ID>`.                                                                                                                                                                                                                       |
 | `bot:ip:<action>:<h>:<window>`  | The requests of 1 IP address for 1 action in 1 window. `<h>` of `ip:<IP limit key>`.                                                                                                                                                                                                                                                                                          |
@@ -1554,6 +1629,9 @@ commit of a change, the line has `changeCommitted: true`: the change is done, bu
 | `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `scope`, `seconds`, `requestId` (no `ip`)                                          | A wrong try (or a try that then failed) that set a delay (`account_ip`) or a lock (`account`).                                                                    |
 | `login_refused`            | info  | `accountId` (when known), `loginMasked`, `requestId` (no `ip`)                                                              | A login or a change of password during a delay or a lock: `429`.                                                                                                  |
 | `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
+| `login_lock_trusted`       | info  | `accountId`, `requestId`                                                                                                    | A login (or a password change) with a valid trust cookie passed the account lock (R1-70).                                                                         |
+| `login_trust_revoked`      | info  | `accountId`, `by` (`password_change`, `password_reset`, `trusted_failures` or `logout`), `requestId`                        | All trusts of the account ended, or (`trusted_failures`, `logout`) the trust of 1 device ended.                                                                   |
+| `login_trust_error`        | error | `errorName`, `errorCode`, `accountId`, `by` (only `logout`), `requestId`                                                    | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends. |
 | `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login gave `500`.                                                                                                                                             |
 | `session_rotate_refused`   | info  | `accountId`, `requestId`                                                                                                    | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
 | `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                              | A log out.                                                                                                                                                        |
@@ -2314,23 +2392,25 @@ secrets in the database: a new key makes each stored secret unreadable. Each sto
 to its account (AES-256-GCM with the account ID as associated data): a copy in another account row
 cannot be read.
 
-| Variable                             | Values                                                                                                                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                                             |
-| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                                              |
-| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes.                     |
-| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                                              |
-| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                                           |
-| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                                                  |
-| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong passwords of 1 account (or e-mail) from 1 IP address in 1 window that set the first delay; also the wrong codes that lock the second factor. |
-| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of each counter (of step 1: from the last try).                                                                                   |
-| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. The cap of the delay of 1 IP address, and the time of a lock of the second factor.                                                            |
-| `STAFF_LOGIN_DELAY_BASE_SECONDS`     | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong password doubles it up to `STAFF_LOGIN_LOCK_SECONDS`. Not more than `STAFF_LOGIN_LOCK_SECONDS`. |
-| `STAFF_LOGIN_ACCOUNT_MAX_FAILURES`   | 10 to 40. Default 20. Wrong passwords of 1 account (or e-mail) from all IP addresses in 1 window that lock step 1.                                                     |
-| `STAFF_LOGIN_ACCOUNT_LOCK_SECONDS`   | 60 to 300. Default 60. Time of the lock of step 1 of 1 account for all IP addresses.                                                                                   |
-| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                                         |
-| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                   |
-| `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin` and the create) expires after this time. The command reads it too.           |
+| Variable                             | Values                                                                                                                                                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONSOLE_ORIGIN`                     | Required. The origin of the console: `https://host`, or `http://host` in development and test. No path, query or fragment.                                                                                              |
+| `STAFF_SESSION_HMAC_KEY`             | Required. 32 characters or more. The key of the keyed hashes of the staff sessions and of the Redis keys.                                                                                                               |
+| `STAFF_TOTP_KEY`                     | Required. Standard base64 of exactly 32 bytes (44 characters). The key that encrypts the authenticator secrets and makes the recovery-code hashes.                                                                      |
+| `STAFF_SESSION_IDLE_SECONDS`         | 300 to 3600. Default 900. A session ends after this time with no request.                                                                                                                                               |
+| `STAFF_SESSION_ABSOLUTE_SECONDS`     | 3600 to 43200. Default 28800. A session ends after this time from the login.                                                                                                                                            |
+| `STAFF_PENDING_SECONDS`              | 60 to 600. Default 300. Time from the right password to the second step of the login.                                                                                                                                   |
+| `STAFF_LOGIN_MAX_FAILURES`           | 3 to 10. Default 5. Wrong passwords of 1 account (or e-mail) from 1 IP address in 1 window that set the first delay; also the wrong codes that lock the second factor.                                                  |
+| `STAFF_LOGIN_FAILURE_WINDOW_SECONDS` | 60 to 86400. Default 900. The window of each counter (of step 1: from the last try).                                                                                                                                    |
+| `STAFF_LOGIN_LOCK_SECONDS`           | 60 to 3600. Default 900. The cap of the delay of 1 IP address, and the time of a lock of the second factor.                                                                                                             |
+| `STAFF_LOGIN_DELAY_BASE_SECONDS`     | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong password doubles it up to `STAFF_LOGIN_LOCK_SECONDS`. Not more than `STAFF_LOGIN_LOCK_SECONDS`.                                                  |
+| `STAFF_LOGIN_ACCOUNT_MAX_FAILURES`   | 10 to 40. Default 20. Wrong passwords of 1 account (or e-mail) from all IP addresses in 1 window that lock step 1.                                                                                                      |
+| `STAFF_LOGIN_ACCOUNT_LOCK_SECONDS`   | 60 to 300. Default 60. Time of the lock of step 1 of 1 account for all IP addresses.                                                                                                                                    |
+| `STAFF_LOGIN_TRUST_SECONDS`          | 86400 to 7776000. Default 2592000 (30 days). The life of the trust of a device (R1-70), from the session that made it, and the `Max-Age` of `__Host-prb_staff_trust`. The command `reset-super-admin-2fa` reads it too. |
+| `STAFF_LOGIN_TRUST_MAX_DEVICES`      | 1 to 20. Default 5. Trusts of 1 staff account; a new trust above the cap ends the oldest.                                                                                                                               |
+| `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                                                                                          |
+| `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                                                                    |
+| `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin` and the create) expires after this time. The command reads it too.                                                            |
 
 ### Routes of the login
 
@@ -2454,8 +2534,20 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   (`POST /admin/v1/staff/:id/totp-reset`) also clears it. 1 lock lasts at most
   `STAFF_LOGIN_LOCK_SECONDS`, but an attacker with a few IP addresses can set the next account lock
   just after the end of each lock, as for the candidates (see "The limit of the account lock" in
-  "Candidate accounts"; the repair is R1-70). An unlock then gives only a short time: 20 more tries
-  lock the account again.
+  "Candidate accounts"). An unlock then gives only a short time: 20 more tries lock the account
+  again. The repair is the trusted device (R1-70, below): a browser that signed in before passes
+  the account lock of step 1.
+- A trusted device (R1-70) has the rules of "Trusted devices" in "Candidate accounts", with the
+  `STAFF_LOGIN_*` settings, the key `STAFF_SESSION_HMAC_KEY` and the cookie
+  `__Host-prb_staff_trust=<value>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=<STAFF_LOGIN_TRUST_SECONDS>`.
+  Only the answer that makes a session sets it: step 2 (a TOTP code or a recovery code), the
+  enrolment verify and the password change. Step 1 never sets it. A valid trust skips only the
+  account lock of step 1: step 1 still needs the right password, and step 2 still needs the code.
+  It does not skip the delay of 1 IP address, the IP limit (`STAFF_LOGIN_IP_LIMIT`) or the lock of
+  the second factor. A trusted step 1 during an account lock writes 1 log line
+  `staff_login_lock_trusted` and counts in `prb.login.trusted` with `group` `staff`. The staff
+  password change, the 2FA reset and the command `reset-super-admin-2fa` end all trusts of the
+  account (see "The revocation of the trusts" in "Candidate accounts").
 - Each answer of the admin group has `Cache-Control: no-store`.
 - Each session writes exactly 1 audit event for the login (the actor is the account, with the IP
   address, the device and the request ID): `staff.login` for a TOTP code. A login with a recovery
@@ -2506,6 +2598,9 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 | `staff:lim:p:<h>`     | The pair counter (the account or e-mail and the IP limit key) of the login limit                   |
 | `staff:lim:m:<h>`     | The audit mark of 1 account or e-mail and 1 scope: 1 `staff.login_locked` in each window           |
 | `staff:lim:u:<h>`     | The claim of 1 login unlock (at most 10 s): 2 unlocks at the same time give 1 `204`                |
+| `staff:trust:<h>`     | A trust of 1 device (R1-70), as `login:trust:<h>` of the candidates                                |
+| `staff:trust:a:<h>`   | The sorted set of the trust keys of 1 account                                                      |
+| `staff:trust:g:<h>`   | The trust generation of 1 account; a revocation adds 1                                             |
 | `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account                                     |
 | `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                                                 |
 | `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s); a 2FA reset and an enrolment start remove it |
@@ -2515,23 +2610,26 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                                                                                                     |
-| ------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)      |
-| `staff_login_locked`           | warn  | A wrong password (of step 1 or of the password change) that sets a delay or a lock: `scope`, `seconds`, no `ip`                          |
-| `staff_login_refused`          | info  | Step 1 or the password change during a delay or a lock (`429`), no `ip`                                                                  |
-| `staff_login_unlock`           | info  | A login unlock or a 2FA reset cleared the lock: `accountId` (the super admin), `targetId`; no reason text                                |
-| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                     |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                 |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                        |
-| `staff_login_succeeded`        | info  | A session was made                                                                                                                       |
-| `staff_logout`                 | info  | A log out ended a session                                                                                                                |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                              |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                              |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                           |
-| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                         |
-| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed) |
+| Event                          | Level | When                                                                                                                                                                            |
+| ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)                                             |
+| `staff_login_locked`           | warn  | A wrong password (of step 1 or of the password change) that sets a delay or a lock: `scope`, `seconds`, no `ip`                                                                 |
+| `staff_login_refused`          | info  | Step 1 or the password change during a delay or a lock (`429`), no `ip`                                                                                                         |
+| `staff_login_unlock`           | info  | A login unlock or a 2FA reset cleared the lock: `accountId` (the super admin), `targetId`; no reason text                                                                       |
+| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                                                            |
+| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                                                        |
+| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                                                               |
+| `staff_login_succeeded`        | info  | A session was made                                                                                                                                                              |
+| `staff_logout`                 | info  | A log out ended a session                                                                                                                                                       |
+| `staff_login_lock_trusted`     | info  | Step 1 (or the password change) with a valid trust cookie passed the account lock (R1-70)                                                                                       |
+| `staff_login_trust_revoked`    | info  | All trusts of the account ended (`by` `password_change` or `totp_reset`; with `targetId` for a 2FA reset), or the trust of 1 device ended (`by` `trusted_failures` or `logout`) |
+| `staff_login_trust_error`      | error | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends                |
+| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                                                                     |
+| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                                                                     |
+| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                                                       |
+| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                                                                  |
+| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                                                                |
+| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed)                                        |
 
 ### Roles and permissions
 
@@ -3610,6 +3708,7 @@ has none of them.
 | `prb.worker.job.duration`      | histogram, `s` | `prb.queue`, `prb.job.name` (`other` for a name the worker does not know), `prb.job.result` (`completed` or `failed`)                                                    |
 | `prb.login.failures`           | counter        | `group` (`candidate` or `staff`), `step` (`password` or `second_factor`): 1 for each wrong password or code (R1-46)                                                      |
 | `prb.login.locks`              | counter        | `group`, `scope` (`account_ip` or `account`): 1 for each new delay or lock of the login limit                                                                            |
+| `prb.login.trusted`            | counter        | `group` (`candidate` or `staff`): 1 for each login or change of password with a valid trust that passed an account lock (R1-70)                                          |
 | `prb.login.refused`            | counter        | `group`: 1 for each login or change of password that a delay or a lock refused (`429`)                                                                                   |
 
 A path with no route has no `http.route`. No metric attribute holds a mobile number, an e-mail
@@ -3737,11 +3836,14 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     `pnpm --filter @prb/staff cli reset-super-admin-2fa --email <email>` (the same login
     `prb_migrator` as `create-super-admin`; no other option). The command also needs `REDIS_URL`
     and `STAFF_SESSION_HMAC_KEY` of the admin group (and reads `STAFF_LOGIN_FAILURE_WINDOW_SECONDS`,
-    `STAFF_LOGIN_LOCK_SECONDS` and `STAFF_LOGIN_ACCOUNT_LOCK_SECONDS` when they are set); it
+    `STAFF_LOGIN_LOCK_SECONDS`, `STAFF_LOGIN_ACCOUNT_LOCK_SECONDS` and `STAFF_LOGIN_TRUST_SECONDS`
+    when they are set); it
     reads all settings and the login limit in Redis before any change, so a missing setting or a
     Redis that does not answer gives exit code 1 and no change. For an active super admin with
     that e-mail, it removes the authenticator secret and the recovery codes, and writes 1 audit
-    event `staff.totp_reset_cli` (actor `system`). Then, when Redis has a count, a lock or a delay
+    event `staff.totp_reset_cli` (actor `system`), and ends all trusted devices of the account
+    (R1-70; no audit row; after the transaction, so a Redis error there gives exit code 1 after the
+    change, and a run again ends the trusts at `no_change`). Then, when Redis has a count, a lock or a delay
     of the login limit of the account (R1-46) or tries of its second factor, it writes 1 audit
     event `staff.login_unlock` with `new_value` `{ "by": "totp_reset_cli" }` (actor `system`) and
     clears them: the account counter, each delay of 1 IP address, the audit marks and the
@@ -3749,12 +3851,16 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     2026-12-16). The password does not change. Each session of the account ends at its next
     request, because the admin group refuses a session of an account with no 2FA. At the next
     login the person enrols the authenticator again. The output is 1 JSON line for each change:
-    `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}` and
+    `{"event":"staff_totp_reset_cli","account":"<id>","email":"<masked e-mail>"}`,
+    `{"event":"staff_login_trust_revoked_cli","account":"<id>","email":"<masked e-mail>"}` (when
+    the 2FA was removed or was already gone) and
     `{"event":"staff_login_unlock_cli","account":"<id>","email":"<masked e-mail>"}`. An account
-    with no 2FA but with a login limit gets only the clear (and its line). An unknown e-mail,
-    another role, a disabled account, or an account with no 2FA and no login limit gives exit
-    code 1, 1 JSON line `{"error":"<code>"}` on the error output (`staff_not_found`,
-    `not_super_admin`, `staff_not_active` or `no_change`) and no change.
+    with no 2FA but with a login limit gets the end of the trusts and the clear (and their lines).
+    An unknown e-mail, another role, a disabled account, or an account with no 2FA and no login
+    limit gives exit code 1, 1 JSON line `{"error":"<code>"}` on the error output
+    (`staff_not_found`, `not_super_admin`, `staff_not_active` or `no_change`) and no change in
+    PostgreSQL; at `no_change` (an active super admin) the trusts still end, with their output line.
+    The other refusals write nothing in Redis.
 
 13. The Redis of `REDIS_URL` of the admin group holds the staff sessions (R1-07). It must run with
     `maxmemory-policy noeviction`, as in point 11. The generation keys `staff:sess:gen:<h>` have
