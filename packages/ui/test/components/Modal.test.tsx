@@ -3,6 +3,7 @@
 // showModal and close; TC-R1-38-65 (e2e, Task 9) is the real check in Chromium.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import { useState } from 'react';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -240,6 +241,47 @@ describe('Modal alert variant (R1-52)', () => {
     });
     expect(cancel.defaultPrevented).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-52-37 (unit) a close of the browser while the host keeps open shows the dialog again', () => {
+    // Chromium closes a modal dialog with no cancel event on a second Escape with no user
+    // activation in between. At the time limit the host keeps `open` (planner decision P12).
+    const onClose = vi.fn();
+    const { container } = render(staffWarning({ safe: false, onClose }));
+    const dialog = dialogOf(container);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    act(() => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(showModal).toHaveBeenCalledTimes(2);
+    expect(dialog.open).toBe(true);
+  });
+
+  it('TC-R1-52-37 (unit) a close of the browser that the host accepts does not show the dialog again', () => {
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Modal
+          open={open}
+          alert
+          title="Your session will end soon"
+          otherAction={{ label: 'Sign out', onClick: vi.fn() }}
+          onClose={() => setOpen(false)}
+        >
+          <p>Your session ends in 2 minutes.</p>
+        </Modal>
+      );
+    }
+    const { container } = render(<Host />);
+    const dialog = dialogOf(container);
+    act(() => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    });
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(dialog.open).toBe(false);
   });
 
   it('TC-R1-52-30 (unit) Modal alert: an otherAction with href stays a link', () => {
