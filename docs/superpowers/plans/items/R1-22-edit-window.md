@@ -830,6 +830,21 @@ The PR body lists these. Each is a test that cannot be red before its code, or c
 | Migration `0018`                                                        | The 3 replaced functions are tested through their effects (Task 3), not by a text compare with `0003` and `0015`. The reviewer compares the function bodies by eye.    |
 | `editedProfileValues` in the submitted view and the PDF                 | Tested through TC-R1-22-37 (view) and the PDF of an edited category (add 1 assertion to TC-R1-22-45: a category edit shows in the PDF text).                           |
 
+### TDD gaps found in the build (not planned)
+
+The item gate found these. The history is not rewritten (no rebase); the PR body lists them.
+
+- TC-R1-22-59, -60, -61 (commit `65c7894`): the lock order and the guarded update of the save
+  (`f2b39d5`, `d841347`) came before these tests, so they were green when committed. A scratch
+  check (the version check turned off) makes TC-R1-22-59 fail, so the test does catch the fault.
+- TC-R1-22-22, -44, -50, -52 to -54, -57, -58, -66 (commit `6210fba`): the save, the audit
+  triggers of `0018` and `versionDrive` came first. Only TC-R1-22-56 was red.
+- `R1-22 P22 g` to `j` (commit `442e267`): the portal API calls and the edit branch (`0f7c3af`)
+  came first.
+- The layout-effect fix of the OTP boxes (`2f90917`): its red test was the existing `P22 e`,
+  which failed under load.
+- TC-R1-22-67 (b) (the `404` of the methods that are not served): written after the code.
+
 ## Open questions for the owner
 
 Each default is in force until the owner answers. The lead agent puts the list in the PR body.
