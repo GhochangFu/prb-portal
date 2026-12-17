@@ -277,11 +277,12 @@ describe('R1-08 the central duplicate check tables', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-50, R1-29, R1-28, R1-23, R1-26, R1-56, R1-61 and R1-25: the unlink file (0011), the
+    // R1-50, R1-29, R1-28, R1-23, R1-26, R1-56, R1-61, R1-68 and R1-25: the unlink file (0011), the
     // publish file (0012), the read index file (0013), the summary draft file (0017), the link
-    // reason file (0019), the withdraw file of R1-56 (0023), the profile legacy fields file (0024)
+    // reason file (0019), the withdraw file of R1-56 (0023), the profile legacy fields file (0024),
     // and the application number index file of R1-25 (0026) sort after the duplicate file.
-    expect(first.lines).toContain('central: applied 9');
+    // R1-68: the hold work file (0025) sorts after them too.
+    expect(first.lines).toContain('central: applied 10');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
@@ -312,8 +313,12 @@ describe('R1-08 the central duplicate check tables', () => {
           { name: 'audit_row', enabled: 'O', args: 'id\\000' },
           { name: 'audit_truncate', enabled: 'O', args: '' },
           // R1-50 (0011): an unlink is set 1 time.
+          // R1-68 (0024): a link and an unlink make the work rows of the hold re-check.
           ...(table === 'candidate_link'
-            ? [{ name: 'candidate_link_unlink_once', enabled: 'O', args: '' }]
+            ? [
+                { name: 'candidate_link_unlink_once', enabled: 'O', args: '' },
+                { name: 'hold_check_enqueue', enabled: 'O', args: '' },
+              ]
             : []),
         ]);
       }
@@ -639,11 +644,12 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-29, R1-28, R1-23, R1-26, R1-56, R1-61 and R1-25: the publish file (0012), the read index
+    // R1-29, R1-28, R1-23, R1-26, R1-56, R1-61, R1-68 and R1-25: the publish file (0012), the read index
     // file (0013), the summary draft file (0017), the link reason file (0019), the withdraw file of
     // R1-56 (0023), the profile legacy fields file (0024) and the application number index file of
     // R1-25 (0026) sort after the unlink file.
-    expect(first.lines).toContain('central: applied 8');
+    // R1-68: the hold work file (0025) sorts after them too.
+    expect(first.lines).toContain('central: applied 9');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -886,9 +892,10 @@ describe('R1-26 the reason of the confirm on candidate_link', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    // R1-56, R1-61 and R1-25: the withdraw file (0023), the profile legacy fields file (0024) and
+    // R1-56, R1-61, R1-68 and R1-25: the withdraw file (0023), the profile legacy fields file (0024) and
     // the application number index file (0026) sort after the link reason file.
-    expect(first.lines).toContain('central: applied 4');
+    // R1-68: the hold work file (0025) sorts after them too.
+    expect(first.lines).toContain('central: applied 5');
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
     expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 

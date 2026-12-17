@@ -338,6 +338,7 @@ describe('R1-42 the migration runner', () => {
         '0019_candidate_link_reason',
         '0023_drive_config_withdraw',
         '0024_profile_legacy_fields',
+        '0025_hold_check_work',
         '0026_summary_application_no_index',
       ],
     });
@@ -358,6 +359,7 @@ describe('R1-42 the migration runner', () => {
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
             '0015_application_document',
+            '0016_application_hold',
           ],
         },
         {
@@ -373,6 +375,7 @@ describe('R1-42 the migration runner', () => {
             '0012_application_fee_payment',
             '0014_draft_summary_outbox',
             '0015_application_document',
+            '0016_application_hold',
           ],
         },
       ],

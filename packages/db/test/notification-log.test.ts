@@ -249,6 +249,7 @@ describe('the central table notification_log', () => {
         '0019_candidate_link_reason',
         '0023_drive_config_withdraw',
         '0024_profile_legacy_fields',
+        '0025_hold_check_work',
         '0026_summary_application_no_index',
       ],
     });

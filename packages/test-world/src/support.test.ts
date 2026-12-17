@@ -101,6 +101,7 @@ describe('the support of the test world', () => {
       '0019_candidate_link_reason',
       '0023_drive_config_withdraw',
       '0024_profile_legacy_fields',
+      '0025_hold_check_work',
       '0026_summary_application_no_index',
     ]);
     expect(await history(DRIVE)).toEqual([
@@ -118,6 +119,7 @@ describe('the support of the test world', () => {
       '0012_application_fee_payment',
       '0014_draft_summary_outbox',
       '0015_application_document',
+      '0016_application_hold',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
@@ -285,6 +287,7 @@ describe('the support of the test world', () => {
       '0012_application_fee_payment.sql',
       '0014_draft_summary_outbox.sql',
       '0015_application_document.sql',
+      '0016_application_hold.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

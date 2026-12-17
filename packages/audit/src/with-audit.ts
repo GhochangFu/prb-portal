@@ -56,6 +56,70 @@ export interface WithAuditOptions<T = unknown> {
   objectId?: (result: T) => string;
 }
 
+// The 7 settings of the actor context, for the open transaction only (pooled connections). The
+// data triggers read them for the audit_change rows.
+async function setActor<DB>(trx: Transaction<DB>, ctx: AuditContext): Promise<void> {
+  await sql`select
+    pg_catalog.set_config('prb.actor_id', ${text(ctx.actorId) ?? ''}, true),
+    pg_catalog.set_config('prb.actor_role', ${ctx.actorRole}, true),
+    pg_catalog.set_config('prb.ip', ${ctx.ip ?? ''}, true),
+    pg_catalog.set_config('prb.device', ${text(ctx.device) ?? ''}, true),
+    pg_catalog.set_config('prb.request_id', ${text(ctx.requestId) ?? ''}, true),
+    pg_catalog.set_config('prb.reason', ${text(ctx.reason) ?? ''}, true),
+    pg_catalog.set_config('prb.order_no', ${text(ctx.orderNo) ?? ''}, true)`.execute(trx);
+}
+
+// The values of 1 audit_event row (a validated context). The JSON values are checked here.
+interface EventValues {
+  actorId: string | null;
+  actorRole: string;
+  action: string;
+  objectType: string | null;
+  objectId: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  ip: string | null;
+  device: string | null;
+  reason: string | null;
+  orderNo: string | null;
+  requestId: string | null;
+}
+
+function eventValues(ctx: AuditContext): EventValues {
+  return {
+    actorId: text(ctx.actorId),
+    actorRole: ctx.actorRole,
+    action: ctx.action,
+    objectType: text(ctx.objectType),
+    objectId: text(ctx.objectId),
+    oldValue: jsonText(ctx.oldValue),
+    newValue: jsonText(ctx.newValue),
+    ip: ctx.ip,
+    device: text(ctx.device),
+    reason: text(ctx.reason),
+    orderNo: text(ctx.orderNo),
+    requestId: text(ctx.requestId),
+  };
+}
+
+// Inserts 1 audit_event row. The database sets id, recorded_at, db_user and txid.
+async function insertEvent<DB>(trx: Transaction<DB>, event: EventValues): Promise<void> {
+  await sql`insert into public.audit_event (actor_id, actor_role, action, object_type, object_id,
+      old_value, new_value, ip, device, reason, order_no, request_id)
+    values (${event.actorId}, ${event.actorRole}, ${event.action}, ${event.objectType},
+      ${event.objectId}, ${event.oldValue}::jsonb, ${event.newValue}::jsonb, ${event.ip}::inet,
+      ${event.device}, ${event.reason}, ${event.orderNo}, ${event.requestId})`.execute(trx);
+}
+
+function transactionOf<DB>(
+  db: Kysely<DB>,
+  isolationLevel: WithAuditOptions['isolationLevel'],
+): ReturnType<Kysely<DB>['transaction']> {
+  return isolationLevel === undefined
+    ? db.transaction()
+    : db.transaction().setIsolationLevel(isolationLevel);
+}
+
 export async function withAudit<DB, T>(
   db: Kysely<DB>,
   context: AuditContext,
@@ -63,42 +127,49 @@ export async function withAudit<DB, T>(
   options: WithAuditOptions<T> = {},
 ): Promise<T> {
   const ctx = validateAuditContext(context);
-  const event = {
-    actorId: text(ctx.actorId),
-    objectType: text(ctx.objectType),
-    objectId: text(ctx.objectId),
-    oldValue: jsonText(ctx.oldValue),
-    newValue: jsonText(ctx.newValue),
-    device: text(ctx.device),
-    reason: text(ctx.reason),
-    orderNo: text(ctx.orderNo),
-    requestId: text(ctx.requestId),
-  };
-  const transaction =
-    options.isolationLevel === undefined
-      ? db.transaction()
-      : db.transaction().setIsolationLevel(options.isolationLevel);
-  return transaction.execute(async (trx) => {
-    await sql`select
-      pg_catalog.set_config('prb.actor_id', ${event.actorId ?? ''}, true),
-      pg_catalog.set_config('prb.actor_role', ${ctx.actorRole}, true),
-      pg_catalog.set_config('prb.ip', ${ctx.ip ?? ''}, true),
-      pg_catalog.set_config('prb.device', ${event.device ?? ''}, true),
-      pg_catalog.set_config('prb.request_id', ${event.requestId ?? ''}, true),
-      pg_catalog.set_config('prb.reason', ${event.reason ?? ''}, true),
-      pg_catalog.set_config('prb.order_no', ${event.orderNo ?? ''}, true)`.execute(trx);
-
+  const event = eventValues(ctx);
+  return transactionOf(db, options.isolationLevel).execute(async (trx) => {
+    await setActor(trx, ctx);
     const result = await fn(trx);
     const newValue =
       options.newValue === undefined ? event.newValue : jsonText(options.newValue(result));
     const objectId =
       options.objectId === undefined ? event.objectId : text(options.objectId(result));
-
-    await sql`insert into public.audit_event (actor_id, actor_role, action, object_type, object_id,
-        old_value, new_value, ip, device, reason, order_no, request_id)
-      values (${event.actorId}, ${ctx.actorRole}, ${ctx.action}, ${event.objectType},
-        ${objectId}, ${event.oldValue}::jsonb, ${newValue}::jsonb, ${ctx.ip}::inet,
-        ${event.device}, ${event.reason}, ${event.orderNo}, ${event.requestId})`.execute(trx);
+    await insertEvent(trx, { ...event, newValue, objectId });
     return result;
+  });
+}
+
+// R1-68 (planner decision D6): the actor fields of a transaction (the 7 prb.* settings).
+export type AuditActorContext = Pick<
+  AuditContext,
+  'actorId' | 'actorRole' | 'ip' | 'device' | 'requestId' | 'reason' | 'orderNo'
+>;
+
+// 1 more audit_event row in the transaction of withAudit or withAuditContext, with its own actor.
+// The context is checked with validateAuditContext (an AuditError before the insert). The
+// settings of the transaction do not change: the audit_change rows keep the actor of the
+// transaction. A value that is not plain JSON throws a TypeError.
+export async function addAuditEvent<DB>(
+  trx: Transaction<DB>,
+  context: AuditContext,
+): Promise<void> {
+  await insertEvent(trx, eventValues(validateAuditContext(context)));
+}
+
+// As withAudit: 1 transaction with the 7 settings of the actor for this transaction only. It
+// writes no audit_event row: fn writes each event with addAuditEvent (0 to n events). For a step
+// that can find no change (R1-68). The actor is checked as the context of withAudit (an
+// AuditError before the transaction starts).
+export async function withAuditContext<DB, T>(
+  db: Kysely<DB>,
+  actor: AuditActorContext,
+  fn: (trx: Transaction<DB>) => Promise<T>,
+  options: { isolationLevel?: 'read committed' } = {},
+): Promise<T> {
+  const ctx = validateAuditContext({ ...actor, action: 'context' });
+  return transactionOf(db, options.isolationLevel).execute(async (trx) => {
+    await setActor(trx, ctx);
+    return fn(trx);
   });
 }

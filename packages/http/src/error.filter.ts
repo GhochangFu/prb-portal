@@ -74,6 +74,9 @@ export type HttpErrorCode =
   // The codes of the unlink (R1-50).
   | 'duplicate_not_linked' // 409: the entry has no active link
   | 'reason_code_invalid' // 422: the reason code is not in the list
+  // The codes of the held applications (R1-68).
+  | 'hold_not_found' // 404: no hold with the ID in the drive of the path
+  | 'hold_already_decided' // 409: the hold is not open (decided or lifted)
   // The code of the dashboard (R1-24).
   | 'drive_not_found' // 404: not a ready drive, or not the form of a drive code
   // The codes of the application draft (R1-14).

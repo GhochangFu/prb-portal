@@ -10,6 +10,7 @@ import {
   R1_60_KEYS,
   R1_61_KEYS,
   R1_62_KEYS,
+  R1_68_KEYS,
   R1_69_KEYS,
 } from './support/i18n-later.js';
 
@@ -45,6 +46,7 @@ const LATER = [
   ...R1_61_KEYS,
   ...R1_69_KEYS,
   ...R1_62_KEYS,
+  ...R1_68_KEYS,
 ];
 
 /** The existing keys that the new components use. */

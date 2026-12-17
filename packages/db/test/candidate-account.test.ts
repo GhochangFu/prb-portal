@@ -139,6 +139,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0019_candidate_link_reason',
         '0023_drive_config_withdraw',
         '0024_profile_legacy_fields',
+        '0025_hold_check_work',
         '0026_summary_application_no_index',
       ],
     });

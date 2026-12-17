@@ -106,6 +106,7 @@ describe('R1-60 the column declarations of application_draft', () => {
         '0012_application_fee_payment',
         '0014_draft_summary_outbox',
         '0015_application_document',
+        '0016_application_hold',
       ]);
     });
   });

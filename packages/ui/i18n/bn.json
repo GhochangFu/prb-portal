@@ -639,6 +639,7 @@
   "applications.state.complete": "জমা দেওয়া হয়েছে – সম্পূর্ণ",
   "applications.state.feeDue": "জমা দেওয়া হয়েছে – ফি দেওয়া হয়নি",
   "applications.state.other": "প্রক্রিয়াধীন",
+  "applications.state.cancelled": "বাতিল",
   "applications.action.continue": "আবেদন চালিয়ে যান",
   "applications.action.view": "আবেদন দেখুন",
   "applications.changed": "শেষ পরিবর্তন: {date}",

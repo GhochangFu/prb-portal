@@ -175,6 +175,7 @@ const KEYS: Record<string, string[]> = {
   application_draft: ['id'],
   application_file: ['id'],
   application_document: ['id'],
+  application_hold: ['id'],
   application_message: ['id'],
   document_todo: ['application_id', 'kind'],
   drive_column: ['column_name'],
@@ -200,6 +201,7 @@ const KEYS: Record<string, string[]> = {
   duplicate_entry: ['id'],
   candidate_link: ['id'],
   duplicate_check_work: ['id'],
+  hold_check_work: ['id'],
   drive_config_test_set: ['drive_code', 'version'],
   drive_config_publish: ['drive_code', 'version'],
   drive_config_recheck: ['id'],
@@ -415,6 +417,42 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       fn: 'candidate_link_unlink_once',
       qual: false,
       columns: 4,
+      args: [],
+    },
+    // R1-68 (0025_hold_check_work): a link and an unlink make the work rows of the hold re-check
+    // (after insert or update of unlinked_at, for each row).
+    {
+      name: 'hold_check_enqueue',
+      enabled: 'O',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'hold_check_enqueue',
+      qual: false,
+      columns: 1,
+      args: [],
+    },
+  ],
+  // R1-68 (0016_application_hold, planner decision D9): a decided hold never changes (before
+  // update, for each row).
+  application_hold: [
+    {
+      name: 'application_hold_decided_once',
+      enabled: 'O',
+      type: 19,
+      row: true,
+      before: true,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'application_hold_decided_once',
+      qual: false,
+      columns: 0,
       args: [],
     },
   ],
@@ -729,6 +767,7 @@ describe('the data triggers', () => {
           'duplicate_entry',
           'candidate_link',
           'duplicate_check_work',
+          'hold_check_work',
           'drive_config_test_set',
           'drive_config_publish',
           'drive_config_recheck',
@@ -755,6 +794,7 @@ describe('the data triggers', () => {
           'drive_statistic_run',
           'duplicate_check_work',
           'duplicate_entry',
+          'hold_check_work',
           'notification_log',
           'police_station',
           'schema_migration',
@@ -771,6 +811,7 @@ describe('the data triggers', () => {
           'application_document',
           'application_draft',
           'application_file',
+          'application_hold',
           'application_message',
           'document_todo',
           'drive_column',
@@ -783,6 +824,7 @@ describe('the data triggers', () => {
           'application_document',
           'application_draft',
           'application_file',
+          'application_hold',
           'application_message',
           'audit_change',
           'audit_copy',
@@ -905,9 +947,10 @@ describe('the data triggers', () => {
     // R1-42: a migration file sets the audit context before it truncates a data table. R1-16
     // (review fix 6): application_draft has a foreign key to application, so the statement also
     // names application_draft. R1-17: application_document and application_message also have one.
+    // R1-68: application_hold also has one.
     const dir = await testFolder('drive', {
       '9207_test_truncate':
-        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_document, application_draft, application_message",
+        "select pg_catalog.set_config('prb.actor_role', 'system', true), pg_catalog.set_config('prb.reason', 'test: empty the table', true); truncate application, application_document, application_draft, application_hold, application_message",
     });
     expect(await migrateAllDrives(opts(dir))).toMatchObject({ status: 'ok' });
 

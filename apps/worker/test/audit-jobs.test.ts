@@ -447,6 +447,7 @@ describe('the audit queues of the worker', () => {
       summaryRebuild: 'summary-rebuild',
       notification: 'notification',
       duplicateCheck: 'duplicate-check',
+      holdCheck: 'hold-check',
       filePrint: 'file-print',
       filePrintSweep: 'file-print-sweep',
       documents: 'documents',

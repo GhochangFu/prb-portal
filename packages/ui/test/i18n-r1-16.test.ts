@@ -5,7 +5,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { CONSTABLE_2024, R1_16_KEYS, R1_23_KEYS, SI_2024 } from './support/i18n-keys.js';
-import { R1_17_KEYS, R1_61_KEYS, R1_62_KEYS, R1_69_KEYS } from './support/i18n-later.js';
+import {
+  R1_17_KEYS,
+  R1_61_KEYS,
+  R1_62_KEYS,
+  R1_68_KEYS,
+  R1_69_KEYS,
+} from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -94,7 +100,8 @@ describe('the texts of the preview step and the final submit', () => {
           !R1_23_KEYS.includes(key) &&
           !R1_61_KEYS.includes(key) &&
           !R1_69_KEYS.includes(key) &&
-          !R1_62_KEYS.includes(key),
+          !R1_62_KEYS.includes(key) &&
+          !R1_68_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }

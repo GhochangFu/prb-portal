@@ -330,6 +330,9 @@ async function start(
     REDIS_URL: redis.url,
     LOG_LEVEL: 'info',
   };
+  // R1-68: the drive connections of M (DriveConnectionsHolder of the hold module) read
+  // CENTRAL_DATABASE_URL of the process environment, not of the settings of createApp.
+  process.env.CENTRAL_DATABASE_URL = audit.appUrl;
   const apiLog = join(dir, 'api.log');
   await writeFile(apiLog, '');
 

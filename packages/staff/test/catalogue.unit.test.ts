@@ -257,9 +257,11 @@ describe('the decision function', () => {
       'duplicate.read',
       'config.read',
       'corrigendum.approve',
+      // R1-68
+      'hold.decide',
     ]);
-    // R1-26: duplicate.read is the 19th code.
-    expect(Object.keys(PERMISSIONS)).toHaveLength(19);
+    // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th.
+    expect(Object.keys(PERMISSIONS)).toHaveLength(20);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -334,6 +336,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'duplicate.read',
       'config.read',
       'corrigendum.approve',
+      // R1-68
+      'hold.decide',
     ]);
     // (a) to (e)
     expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);
@@ -438,5 +442,40 @@ describe('the permission duplicate.read (R1-26)', () => {
     expect(checkGrant('prb_user', R, none)).toBe('permission_not_allowed');
     expect(checkGrant('prb_user', 'duplicate.check', none)).toBeNull();
     expect(checkGrant('prb_admin', R, none)).toBe('role_takes_no_grants');
+  });
+});
+
+describe('the permission hold.decide (R1-68)', () => {
+  it('TC-R1-68-10 hold.decide is for super_admin and built-in for prb_admin', () => {
+    expect(PERMISSIONS['hold.decide']).toStrictEqual({
+      scopes: ['all', 'drive'],
+      roles: ['super_admin', 'prb_admin'],
+    });
+    expect(PRB_ADMIN_PERMISSIONS).toStrictEqual([
+      'dashboard.read',
+      'results.confirm',
+      'audit.read',
+      'duplicate.unlink',
+      'duplicate.read',
+      'config.read',
+      'corrigendum.approve',
+      'hold.decide',
+    ]);
+    const target: Target = { kind: 'drive', driveCode: 't_nofee_2024' };
+    const noDrive: GrantView = {
+      code: 'duplicate.check',
+      driveCode: null,
+      boardCode: null,
+      venueCode: null,
+      revokedAt: null,
+    };
+    expect(allows('super_admin', [], 'hold.decide', target), '(a)').toBe(true);
+    expect(allows('prb_admin', [], 'hold.decide', target), '(b)').toBe(true);
+    expect(
+      allows('prb_user', [grant('hold.decide', 't_nofee_2024')], 'hold.decide', target),
+      '(c)',
+    ).toBe(false);
+    expect(allows('prb_user', [noDrive], 'hold.decide', target), '(d)').toBe(false);
+    expect(allows('vle_operator', [], 'hold.decide', target), '(e)').toBe(false);
   });
 });

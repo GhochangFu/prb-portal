@@ -127,3 +127,16 @@ describe('applicationKindOf', () => {
     expect(applicationKindOf(null, null)).toBe('other');
   });
 });
+
+describe('the next action of a held, a cancelled and a released application (R1-68)', () => {
+  it('TC-R1-68-75 held and cancelled have no action; a released application has the download', () => {
+    for (const windowOpen of [true, false]) {
+      const input = { ...COMPLETE, windowOpen };
+      expect(nextActionOf({ ...input, state: 'held' })).toStrictEqual({ kind: 'none' });
+      expect(nextActionOf({ ...input, state: 'cancelled' })).toStrictEqual({ kind: 'none' });
+      expect(nextActionOf({ ...input, state: 'submitted' })).toStrictEqual(DOWNLOAD_CONF);
+    }
+    expect(applicationKindOf('cancelled', 'not_required')).toBe('cancelled');
+    expect(applicationKindOf('held', 'not_required')).toBe('other');
+  });
+});

@@ -259,8 +259,9 @@ denser, for staff who use it all day.
 - **Top bar.** The brand with "Admin console", the drive switch (each permission applies to one
   drive, design §10), the name and the role of the staff member, Sign out.
 - **Side navigation.** 9 functions of design §11.2: Dashboard, Drive configuration, Seat matrix,
-  Helpdesk search, Payment reconciliation, Duplicate check, Templates, Staff accounts, Audit log. A
-  staff member sees only the functions of the role. Under 60rem (960 px) the side navigation goes
+  Helpdesk search, Payment reconciliation, Duplicate check, Templates, Staff accounts, Audit log,
+  and "Held applications" after "Duplicate check" (R1-68, the queue of the held applications of
+  OQ10). A staff member sees only the functions of the role. Under 60rem (960 px) the side navigation goes
   behind a Menu button.
 - **Sign in** (c01) has 2 steps: the password, then the code from an authenticator app (design §10).
 - **Dashboard** (c02, R1-24): one row of figures (registrations, applications started, submitted,

@@ -5,6 +5,8 @@ import {
   duplicateTokenOk,
   formTokenOf,
   formTokenOk,
+  holdTokenOf,
+  holdTokenOk,
 } from '../lib/form-token.server.js';
 
 const SESSION = 'A'.repeat(43);
@@ -102,5 +104,32 @@ describe('the form token of the duplicate actions', () => {
     expect(duplicateTokenOf(SESSION, entry, 'refuse')).not.toBe(
       formTokenOf(SESSION, entry, 'refuse', 'refuse'),
     );
+  });
+});
+
+describe('the form token of the hold decision', () => {
+  it('TC-R1-68-83 (token) the hold token is bound to the session, the drive and the hold', () => {
+    const hold = '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11';
+    const otherHold = '9c1e2d3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+    const token = holdTokenOf(SESSION, 'kpsi26', hold);
+    expect(token).toBe(
+      createHmac('sha256', SESSION).update(`hold-act:kpsi26:${hold}`).digest('base64url'),
+    );
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(holdTokenOk(SESSION, 'kpsi26', hold, token)).toBe(true);
+    // The path ID is read in lower case.
+    expect(holdTokenOk(SESSION, 'kpsi26', hold.toUpperCase(), token)).toBe(true);
+    expect(holdTokenOf(SESSION, 'kpsi26', hold.toUpperCase())).toBe(token);
+    // Another session, drive or hold.
+    expect(holdTokenOk(OTHER_SESSION, 'kpsi26', hold, token)).toBe(false);
+    expect(holdTokenOk(SESSION, 'wbpc26', hold, token)).toBe(false);
+    expect(holdTokenOk(SESSION, 'kpsi26', otherHold, token)).toBe(false);
+    // A changed, empty or non-text value.
+    const changed = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+    for (const given of [changed, '', token.toUpperCase(), 42, null, undefined, {}]) {
+      expect(holdTokenOk(SESSION, 'kpsi26', hold, given), JSON.stringify(given)).toBe(false);
+    }
+    // Not the token of a duplicate action of the same ID.
+    expect(token).not.toBe(duplicateTokenOf(SESSION, hold, 'confirm'));
   });
 });

@@ -267,9 +267,9 @@ describe('R1-42 withAudit and the delete guard', () => {
         [RS],
       );
       // R1-16 (review fix 6): application_draft has a foreign key to application. R1-17:
-      // application_document and application_message also have one.
+      // application_document and application_message also have one. R1-68: application_hold also.
       await c.query(
-        'truncate application, application_document, application_draft, application_message',
+        'truncate application, application_document, application_draft, application_hold, application_message',
       );
       await c.query('commit');
     });

@@ -63,6 +63,8 @@ export async function asApp<T>(fn: (db: Kysely<unknown>) => Promise<T>): Promise
  * The client is the one of guardOff().
  */
 export async function clearCandidates(c: pg.Client): Promise<void> {
+  // R1-68: the work rows of the hold re-check refer to the accounts.
+  await c.query('delete from public.hold_check_work');
   await c.query('delete from public.candidate_link');
   await c.query('delete from public.duplicate_entry');
   await c.query('delete from public.duplicate_check_work');
