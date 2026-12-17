@@ -19,6 +19,7 @@ import {
 import type { DraftView } from '@prb/application';
 import type { Request, Response } from 'express';
 import { ApplicationDraftService } from './application-draft.service.js';
+import { ApplicationEditService, type EditView } from './application-edit.service.js';
 import { ApplicationSubmitService } from './application-submit.service.js';
 
 @Controller('candidate/v1/drives/:driveCode/application')
@@ -26,6 +27,7 @@ export class ApplicationDraftController {
   constructor(
     @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
     @Inject(ApplicationSubmitService) private readonly submits: ApplicationSubmitService,
+    @Inject(ApplicationEditService) private readonly edits: ApplicationEditService,
   ) {}
 
   // 201 for a new draft, 200 when the draft exists.
@@ -136,6 +138,98 @@ export class ApplicationDraftController {
 
   @Delete('declarations/:declarationId')
   deleteDeclaration(): never {
+    throw new NotFoundException();
+  }
+
+  // The edit of a submitted application in the edit window (R1-22): the read, the save, the OTP
+  // and its verify. The other methods of the 3 paths give 404 after the guard.
+  @Get('edit')
+  readEdit(@Req() req: Request, @Param('driveCode') driveCode: string): Promise<EditView> {
+    return this.edits.view(req, driveCode);
+  }
+
+  @Post('edit')
+  @HttpCode(200)
+  saveEdit(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Body() body: unknown,
+  ): Promise<EditView> {
+    return this.edits.save(req, driveCode, body);
+  }
+
+  @Post('edit/otp')
+  @HttpCode(202)
+  requestEditOtp(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Body() body: unknown,
+  ): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
+    return this.edits.requestOtp(req, driveCode, body);
+  }
+
+  @Post('edit/otp/verify')
+  @HttpCode(200)
+  verifyEditOtp(
+    @Req() req: Request,
+    @Param('driveCode') driveCode: string,
+    @Body() body: unknown,
+  ): Promise<{ verificationToken: string }> {
+    return this.edits.verifyOtp(req, driveCode, body);
+  }
+
+  @Put('edit')
+  putEdit(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('edit')
+  patchEdit(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('edit')
+  deleteEdit(): never {
+    throw new NotFoundException();
+  }
+
+  @Get('edit/otp')
+  readEditOtp(): never {
+    throw new NotFoundException();
+  }
+
+  @Put('edit/otp')
+  putEditOtp(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('edit/otp')
+  patchEditOtp(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('edit/otp')
+  deleteEditOtp(): never {
+    throw new NotFoundException();
+  }
+
+  @Get('edit/otp/verify')
+  readEditVerify(): never {
+    throw new NotFoundException();
+  }
+
+  @Put('edit/otp/verify')
+  putEditVerify(): never {
+    throw new NotFoundException();
+  }
+
+  @Patch('edit/otp/verify')
+  patchEditVerify(): never {
+    throw new NotFoundException();
+  }
+
+  @Delete('edit/otp/verify')
+  deleteEditVerify(): never {
     throw new NotFoundException();
   }
 

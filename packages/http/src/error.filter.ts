@@ -129,6 +129,19 @@ export type HttpErrorCode =
   // The codes of the download of the application PDF (R1-17).
   | 'application_not_found' // 404: no submitted application of the account in the drive
   | 'pdf_not_ready' // 404: the application has no PDF yet
+  // The codes of the edit after the submit (R1-22). no_change (above) is also the code of an edit
+  // with no changed value (422).
+  | 'application_not_submitted' // 409: the account has only a draft in the drive
+  | 'edit_not_available' // 409: the version of the application has no edit window or no field
+  | 'edit_window_not_open' // 409
+  | 'edit_window_closed' // 409
+  | 'application_held' // 409: the application has an open hold (R1-68)
+  | 'application_cancelled' // 409: the PRB admin cancelled the application (R1-68)
+  | 'edit_limit_reached' // 409: the body also has maxEdits
+  | 'application_changed' // 409: the version of the body is not the version of the application
+  | 'field_not_editable' // 422: the body also has fields (the field IDs)
+  | 'category_change_not_allowed' // 422
+  | 'fee_change_not_supported' // 409: the fee would change; the hook of R1-18
   // The code of the helpdesk search (R1-25).
   | 'candidate_not_found' // 404
   // The codes of the audit log view (R1-28).
@@ -153,6 +166,8 @@ export type HttpErrorLists = {
   rules?: readonly string[];
   items?: readonly string[];
   declarations?: readonly string[];
+  /** R1-22: the field IDs of field_not_editable. */
+  fields?: readonly string[];
 };
 
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.

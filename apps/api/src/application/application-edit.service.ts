@@ -1,0 +1,360 @@
+// The edit of a submitted application in the edit window of its drive version (R1-22, design
+// §8.6). The routes are on the controller of the draft: GET and POST .../application/edit, POST
+// .../application/edit/otp and POST .../application/edit/otp/verify. LoginGuard gives 403
+// (Origin) and 401 (session) first. The account, the application and the mobile number come only
+// from the session and the databases, never from the body.
+//
+// The edit facts (the window, the fields, the category pairs and maxEdits) are those of the
+// version of the application (planner decision P11); versionDrive copies only the application
+// window of the current version. The state of a version with no edit window or no field is
+// 'none': no edit (P2).
+//
+// The order of the checks of the save (P14): the body (400), the drive (404), no application (404
+// application_not_found) or only a draft (409 application_not_submitted), a key of changes that is
+// not a form field (400), held or cancelled (409), the window (409), the version (409
+// application_changed), then the plan of @prb/application (422 field_not_editable, draft_invalid,
+// category_change_not_allowed, no_change), the token (422 verification_invalid: checked, not
+// consumed), the rules (409 not_eligible), then the write. The save runs in 1 read committed
+// transaction: the keys of the hold rule of R1-68 (lockHoldRuleOfAccount), then the lock of the
+// row, then each check on the locked row. The update of the row, the edit record and 1 audit event
+// application.edited with the old and the new values of the changed fields are in the
+// transaction; the token is consumed as the last step, so a refused edit or a failed write keeps
+// it.
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { CandidateAccount } from '@prb/accounts';
+import {
+  applicationColumnsOf,
+  editedProfileValues,
+  formValuesOf,
+  isPaymentState,
+  parseEditBody,
+  planEdit,
+  profileFormValues,
+  type DraftView,
+  type EditBody,
+  type EditPlan,
+} from '@prb/application';
+import { addAuditEvent, withAuditContext } from '@prb/audit';
+import {
+  editWindowStateOf,
+  editsLeftOf,
+  type CategoryChange,
+  type EditWindowState,
+} from '@prb/drives';
+import { lockHoldRuleOfAccount } from '@prb/holds';
+import { CodedHttpException, clientIpOf } from '@prb/http';
+import type { Request } from 'express';
+import type { AccountRuntime } from '../account/account.runtime.js';
+import { sessionAccountOf } from '../account/request.js';
+import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import { auditContextOf } from '../audit/request-audit.js';
+import { ApplicationDraftService, type Drive } from './application-draft.service.js';
+import { editVerifyCodeOf, isEditOtpBody } from './application-edit.dto.js';
+import {
+  insertApplicationEdit,
+  readApplication,
+  readApplicationForEdit,
+  updateEditedApplication,
+  type ApplicationRow,
+} from './application.store.js';
+import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
+import { readDraft } from './draft.store.js';
+import { parseSnapshot, snapshotFactsOf } from './snapshot.js';
+
+/** The answer of EV and of a saved edit. */
+export interface EditView {
+  applicationNo: string;
+  /** editCount + 1. */
+  version: number;
+  window: EditWindowState;
+  held: boolean;
+  editsUsed: number;
+  /** 0 when the window is 'none'. */
+  editsLeft: number;
+  opensAt?: string;
+  closesAt?: string;
+  maxEdits?: number;
+  fields?: string[];
+  categoryChanges?: CategoryChange[];
+  /** The view of the submitted application (the current values). */
+  view: DraftView;
+}
+
+const PURPOSE = 'application_edit';
+const CHANNEL = 'sms';
+const ACTION = 'application.edited';
+
+/** The result of the transaction of a save. */
+interface Saved {
+  editNo: number;
+}
+
+@Injectable()
+export class ApplicationEditService {
+  constructor(
+    @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
+    @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
+  ) {}
+
+  /** GET edit: the edit facts of the application and its view. Refuses only when no application
+   *  is submitted; the other states are in the view. */
+  view(req: Request, driveCode: string): Promise<EditView> {
+    return this.drafts.guarded(req, driveCode, async () => {
+      const { current, db, account } = await this.contextOf(req, driveCode);
+      const row = await this.submittedRow(db, account.id);
+      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      return this.viewOf(req, { current, db, account, row, drive });
+    });
+  }
+
+  /** POST edit/otp: 1 OTP by SMS to the mobile number of the account. */
+  requestOtp(
+    req: Request,
+    driveCode: string,
+    body: unknown,
+  ): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
+    if (!isEditOtpBody(body)) throw new BadRequestException();
+    return this.drafts.guarded(req, driveCode, async () => {
+      const { current, db, account } = await this.contextOf(req, driveCode);
+      const row = await this.submittedRow(db, account.id);
+      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      this.checkState(row, drive, this.runtime.now());
+      const result = await this.runtime.otp.requestOtp({
+        purpose: PURPOSE,
+        channel: CHANNEL,
+        recipient: account.mobile,
+        ip: clientIpOf(req),
+      });
+      if (result.status === 'limited') {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: result.retryAfterSeconds,
+        });
+      }
+      return {
+        expiresInSeconds: result.expiresInSeconds,
+        resendAfterSeconds: result.resendAfterSeconds,
+      };
+    });
+  }
+
+  /** POST edit/otp/verify: the verification token of the code. */
+  verifyOtp(
+    req: Request,
+    driveCode: string,
+    body: unknown,
+  ): Promise<{ verificationToken: string }> {
+    const code = editVerifyCodeOf(body);
+    if (code === null) throw new BadRequestException();
+    return this.drafts.guarded(req, driveCode, async () => {
+      const { current, db, account } = await this.contextOf(req, driveCode);
+      const row = await this.submittedRow(db, account.id);
+      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      this.checkState(row, drive, this.runtime.now());
+      const result = await this.runtime.otp.verifyOtp({
+        purpose: PURPOSE,
+        channel: CHANNEL,
+        recipient: account.mobile,
+        code,
+        ip: clientIpOf(req),
+      });
+      if ('status' in result) {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: result.retryAfterSeconds,
+        });
+      }
+      if (!result.verified) throw new CodedHttpException(422, 'otp_invalid');
+      return { verificationToken: result.verificationToken };
+    });
+  }
+
+  /** POST edit: the save of an edit. 200 with the new view. */
+  save(req: Request, driveCode: string, body: unknown): Promise<EditView> {
+    const parsed = parseEditBody(body);
+    if (parsed === null) throw new BadRequestException();
+    return this.drafts.guarded(req, driveCode, async () => {
+      const { current, db, account } = await this.contextOf(req, driveCode);
+      // A request with no application row gives its refusal before the transaction.
+      await this.submittedRow(db, account.id);
+      const audit = auditContextOf(req, { action: ACTION, objectType: 'application' });
+      await withAuditContext(
+        db,
+        audit,
+        (trx) => this.write(trx, { req, current, account, parsed }),
+        { isolationLevel: 'read committed' },
+      );
+      const row = await this.submittedRow(db, account.id);
+      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      return this.viewOf(req, { current, db, account, row, drive });
+    });
+  }
+
+  // The checks and the writes of the transaction of a save, in the order of the file comment.
+  private async write(
+    trx: DriveTrx,
+    input: { req: Request; current: Drive; account: CandidateAccount; parsed: EditBody },
+  ): Promise<Saved> {
+    const { req, account, parsed } = input;
+    await lockHoldRuleOfAccount(trx, { central: this.runtime.db, accountId: account.id });
+    const row = await readApplicationForEdit(trx, account.id);
+    if (row === undefined) throw new CodedHttpException(404, 'application_not_found');
+    const now = this.runtime.now();
+    const drive = await this.drafts.versionDrive(req, input.current, row.configVersion);
+    const { rules } = drive;
+    const fieldIds = new Set(rules.form.fields.map((field) => field.id));
+    if (Object.keys(parsed.changes).some((key) => !fieldIds.has(key))) {
+      throw new BadRequestException();
+    }
+    const editWindow = this.checkState(row, drive, now);
+    if (parsed.version !== row.editCount + 1) {
+      throw new CodedHttpException(409, 'application_changed');
+    }
+    const stored = formValuesOf(rules, row.columns);
+    const snapshot = parseSnapshot(row.profileSnapshot);
+    const facts = snapshot === null ? null : snapshotFactsOf(snapshot);
+    if (facts === null) throw new Error('the snapshot is not readable');
+    const profile = editedProfileValues(profileFormValues(facts, rules), stored, editWindow.fields);
+    const plan = planEdit({ rules, editWindow, stored, profile, changes: parsed.changes });
+    if (!plan.ok && plan.code !== 'not_eligible') throw refusalOf(plan);
+    const token = {
+      purpose: PURPOSE,
+      channel: CHANNEL,
+      recipient: account.mobile,
+      token: parsed.verificationToken,
+    } as const;
+    if (!(await this.runtime.otp.checkVerification(token))) {
+      throw new CodedHttpException(422, 'verification_invalid');
+    }
+    if (!plan.ok) throw refusalOf(plan);
+    if (!isPaymentState(row.paymentState)) throw new Error('the payment state is not readable');
+    const columns = applicationColumnsOf(rules, plan.effective, plan.result.fee);
+    const updated = await updateEditedApplication(trx, {
+      id: row.id,
+      expectedEditCount: row.editCount,
+      columns,
+      fee: row.fee,
+      paymentState: row.paymentState,
+    });
+    if (!updated) throw new CodedHttpException(409, 'application_changed');
+    const editNo = row.editCount + 1;
+    await insertApplicationEdit(trx, {
+      applicationId: row.id,
+      editNo,
+      configVersion: row.configVersion,
+      oldValues: plan.oldValues,
+      newValues: plan.newValues,
+      editedBy: account.id,
+      editedAt: now,
+    });
+    await addAuditEvent(
+      trx,
+      auditContextOf(req, {
+        action: ACTION,
+        objectType: 'application',
+        objectId: row.id,
+        oldValue: plan.oldValues,
+        newValue: { ...plan.newValues, editNo, version: editNo + 1 },
+      }),
+    );
+    // Last: the token goes only with a write that commits.
+    if (!(await this.runtime.otp.consumeVerification(token))) {
+      throw new CodedHttpException(422, 'verification_invalid');
+    }
+    return { editNo };
+  }
+
+  // The refusals of the state of the row (P12, P14): held, cancelled, no edit window, the window.
+  // The edit window of the version of the application.
+  private checkState(row: ApplicationRow, drive: Drive, now: Date) {
+    if (row.state === 'held') throw new CodedHttpException(409, 'application_held');
+    if (row.state === 'cancelled') throw new CodedHttpException(409, 'application_cancelled');
+    const editWindow = drive.facts.editWindow;
+    const state = editWindowStateOf(drive.facts, now);
+    if (state === 'none' || editWindow === null) {
+      throw new CodedHttpException(409, 'edit_not_available');
+    }
+    if (state === 'not_open') throw new CodedHttpException(409, 'edit_window_not_open');
+    if (state === 'closed') throw new CodedHttpException(409, 'edit_window_closed');
+    return editWindow;
+  }
+
+  // The current drive, the drive database and the account of the session.
+  private async contextOf(req: Request, driveCode: string) {
+    const current = await this.drafts.currentDrive(req, driveCode);
+    const db = await this.drafts.driveDb(driveCode);
+    const { account } = await sessionAccountOf(this.runtime, req);
+    return { current, db, account };
+  }
+
+  // The submitted application of the account: else 409 application_not_submitted (a draft) or
+  // 404 application_not_found.
+  private async submittedRow(db: DriveDb, accountId: string): Promise<ApplicationRow> {
+    const row = await readApplication(db, accountId);
+    if (row !== undefined) return row;
+    const draft = await readDraft(db, accountId);
+    if (draft !== undefined) throw new CodedHttpException(409, 'application_not_submitted');
+    throw new CodedHttpException(404, 'application_not_found');
+  }
+
+  // The view of EV and of a saved edit.
+  private async viewOf(
+    req: Request,
+    input: {
+      current: Drive;
+      db: DriveDb;
+      account: CandidateAccount;
+      row: ApplicationRow;
+      drive: Drive;
+    },
+  ): Promise<EditView> {
+    const { current, db, account, row, drive } = input;
+    const window = editWindowStateOf(drive.facts, this.runtime.now());
+    const editWindow = drive.facts.editWindow;
+    const draft = await readDraft(db, account.id);
+    if (draft === undefined) throw new Error('the draft is not stored');
+    const view = await this.drafts.submittedView(req, current, db, account, draft.version);
+    const facts =
+      window === 'none' || editWindow === null
+        ? {}
+        : {
+            opensAt: editWindow.opensAt,
+            closesAt: editWindow.closesAt,
+            maxEdits: editWindow.maxEdits,
+            fields: [...editWindow.fields],
+            categoryChanges: editWindow.categoryChanges.map((pair) => ({
+              from: pair.from,
+              to: [...pair.to],
+            })),
+          };
+    return {
+      applicationNo: row.applicationNo,
+      version: row.editCount + 1,
+      window,
+      held: row.state === 'held',
+      editsUsed: row.editCount,
+      editsLeft:
+        window === 'none' || editWindow === null
+          ? 0
+          : editsLeftOf(editWindow.maxEdits, row.editCount),
+      ...facts,
+      view,
+    };
+  }
+}
+
+// The answer of a refused plan.
+function refusalOf(plan: Extract<EditPlan, { ok: false }>): Error {
+  switch (plan.code) {
+    case 'bad_request':
+      return new BadRequestException();
+    case 'field_not_editable':
+      return new CodedHttpException(422, 'field_not_editable', { lists: { fields: plan.fields } });
+    case 'draft_invalid':
+      return new CodedHttpException(422, 'draft_invalid', { fields: plan.issues });
+    case 'category_change_not_allowed':
+      return new CodedHttpException(422, 'category_change_not_allowed');
+    case 'no_change':
+      return new CodedHttpException(422, 'no_change');
+    case 'not_eligible':
+      return new CodedHttpException(409, 'not_eligible', { lists: { rules: plan.rules } });
+  }
+}

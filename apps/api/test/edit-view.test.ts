@@ -54,7 +54,8 @@ const STAFF_COOKIE = '__Host-prb_staff';
 
 async function setup(...codes: EditDrive[]): Promise<{ w: ProfileWorld; c: ApiApp }> {
   const w = world();
-  for (const code of codes.length === 0 ? [DE] : codes) await editDrive(w, code);
+  const list: EditDrive[] = codes.length === 0 ? [DE] : codes;
+  for (const code of list) await editDrive(w, code);
   return { w, c: await w.c() };
 }
 
