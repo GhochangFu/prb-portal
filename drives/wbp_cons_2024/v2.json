@@ -400,8 +400,8 @@
           "section": "service",
           "type": "date",
           "label": {
-            "en": "MSP period from",
-            "bn": "এমএসপি সময়কাল শুরু"
+            "en": "Represented in the game or event: from date",
+            "bn": "খেলা বা ইভেন্টে প্রতিনিধিত্ব: শুরুর তারিখ"
           },
           "required": true,
           "showIf": {
@@ -414,8 +414,8 @@
           "section": "service",
           "type": "date",
           "label": {
-            "en": "MSP period to",
-            "bn": "এমএসপি সময়কাল শেষ"
+            "en": "Represented in the game or event: to date",
+            "bn": "খেলা বা ইভেন্টে প্রতিনিধিত্ব: শেষের তারিখ"
           },
           "required": true,
           "showIf": {

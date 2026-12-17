@@ -2419,8 +2419,8 @@ full legacy preview checklist. A published version does not change: the `v1` fil
 byte as they are (a hash test guards them), and `kp_si_2023` has no `v2`. The format has no new
 key. The `v2` file of a drive differs from `v1` by new fields and texts, and in `kp_cons_2024` and
 `wbp_cons_2024` by the label and the help of `nco` and the labels of `msp` (the Meritorious Sports
-Person quota, owner answer of 2026-12-17), `msp_from` and `msp_to` ("MSP period from" and "MSP
-period to", 2026-12-17).
+Person quota, owner answer of 2026-12-17), `msp_from` and `msp_to` ("Represented in the game or event: from date" and "... to date", the
+meaning of the legacy item 14c, owner answer of 2026-12-17).
 
 The `wbp_si_2024` rule "departmental employee gives government employment Yes and the organisation
 `KP`" is not in `v2` (the rule engine has no derived value; roadmap R1-73). The candidate answers
