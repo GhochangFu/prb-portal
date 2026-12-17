@@ -71,10 +71,12 @@ describe('the payment state of a zero-fee application', () => {
       text(file).includes('not_required'),
     );
     // R1-17 (item gate R2): the trigger document_todo of 0015 only reads the state (a complete
-    // application); it writes no payment state.
+    // application); it writes no payment state. R1-22 (drive 0018) replaces that function with
+    // the same read of the state.
     expect(migrations.map((file) => file.slice('packages/db/migrations/'.length))).toEqual([
       'drive/0012_application_fee_payment.sql',
       'drive/0015_application_document.sql',
+      'drive/0018_application_edit.sql',
     ]);
     expect(portalComponents().filter((file) => code(file).includes('not_required'))).toEqual([
       'apps/portal/components/apply/preview/SubmittedPanel.tsx',

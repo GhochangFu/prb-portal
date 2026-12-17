@@ -161,8 +161,10 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
     const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
-    expect(first.lines).toContain('drive drive_a: applied 1');
+    // R1-22: the drive file 0018_application_edit comes after 0016.
+    expect(first.lines).toContain('drive drive_a: applied 2');
     expect(first.lines).toContain(`  ${DRIVE_MIGRATION}`);
+    expect(first.lines).toContain('  0018_application_edit');
 
     await withAdmin(world, DRIVE, async (client) => {
       expect((await historyOf(client)).map((r) => r.name)).toContain(DRIVE_MIGRATION);
@@ -185,7 +187,10 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
       );
       expect(problems.rows).toEqual([]);
     });
-    expect(await rowsOf('application')).toEqual(rows);
+    // R1-22: drive file 0018 adds the edit count, 0 in each old row.
+    expect(await rowsOf('application')).toEqual(
+      rows.map((row) => ({ ...(row as object), edit_count: 0 })),
+    );
     expect(rows.map((r) => (r as { state: string }).state)).toEqual(['submitted', 'submitted']);
     expect(await rowsOf('application_hold')).toEqual([]);
 
