@@ -7,10 +7,10 @@ import { J } from '@prb/files/test-support';
 import type { Locator, Page } from '@playwright/test';
 import pg from 'pg';
 import { readState } from '../state';
-import { ORIGIN, type AccountInput, type Row } from '../world';
-import type { Apply } from './apply-world';
+import { ADDR1, ADDR2, EDU1, ORIGIN, type AccountInput, type Row } from '../world';
+import { SVC_H, type Apply } from './apply-world';
 import type { CandValues, Drives } from './drives-world';
-import { W, draftD3 } from './layout-world';
+import { EDUCATION, W, draftD3 } from './layout-world';
 import { tickByApi } from './legacy-world';
 import { DBW, P1, expect, type Upload } from './upload-world';
 
@@ -42,15 +42,93 @@ export async function bothFiles(page: Page, upload: Upload, code: string): Promi
   expect((await tickByApi(page, 'signature', code)).status()).toBe(200);
 }
 
-/** D4: draftD3 + the photo and the signature checked through upload.apiUpload. */
+/** The answers of the new required fields of version 2 in the personal section (R1-61). */
+export const V2_PERSONAL = { govt_employed: false, criminal_case: false };
+
+/** The checklist texts of the preview of `DBW` on version 2 for P3 with ADDR1 (TC-R1-61-125). */
+const V2_HEAD: (string | RegExp)[] = [
+  'My name is ANANYA MONDAL',
+  "My father's name is SUBRATA MONDAL",
+  "My mother's name is MITA MONDAL",
+  'My gender is Female',
+  'My category is General',
+  'My date of birth is 15 June 1998',
+];
+const V2_ADDRESS: (string | RegExp)[] = [
+  /^My permanent district is \S.*/,
+  /^My permanent police station is \S.*/,
+  'My permanent post office is Ushagram',
+  'My permanent PIN code is 713303',
+];
+const V2_FILES = [CHECKS[5], CHECKS[6]];
+// The msp box of v2 has its own text (P22, ruling of 2026-12-17).
+const MSP_BOX_NO = 'I am a Meritorious Sports Person: No';
+/** TC-R1-61-124 (a): 15 boxes, no community and no registration number. */
+export const CHECKS_V2_15: (string | RegExp)[] = [
+  ...V2_HEAD,
+  'My service group is Home Guard',
+  ...V2_ADDRESS,
+  MSP_BOX_NO,
+  'I belong to the exempted category: No',
+  ...V2_FILES,
+];
+/** TC-R1-61-124 (b): 17 boxes, community Garwali and nco Yes with the number NCO/123. */
+export const CHECKS_V2_17: (string | RegExp)[] = [
+  ...V2_HEAD,
+  'My service group is Home Guard',
+  ...V2_ADDRESS,
+  MSP_BOX_NO,
+  'My community is Garwali',
+  'I belong to the exempted category: Yes',
+  'My registration and NCO no. issued by the labour department, Govt. of W.B. is NCO/123',
+  ...V2_FILES,
+];
+/** The 13 boxes of wbp_si_2024 on version 2 (community not given). */
+export const CHECKS_V2_13: (string | RegExp)[] = [
+  ...V2_HEAD,
+  'My departmental candidate is No',
+  ...V2_ADDRESS,
+  ...V2_FILES,
+];
+
+/**
+ * R1-61: version 2 of the drive is published, a new account (P1 by default) is logged in and the
+ * draft is started on version 2 (201). No section is saved.
+ */
+export async function startV2(
+  page: Page,
+  drives: Drives,
+  apply: Apply,
+  who: CandValues = P1,
+  code: string = DBW,
+): Promise<AccountInput> {
+  await drives.publishV2(code);
+  const input = await drives.cand(page, who);
+  expect((await apply.draft(page, code)).status()).toBe(201);
+  return input;
+}
+
+/**
+ * D4: draftD3 + the photo and the signature checked through upload.apiUpload. With version 2 the
+ * draft starts on version 2 of the drive and answers the new required fields (R1-61).
+ */
 export async function draftD4(
   page: Page,
   drives: Drives,
   apply: Apply,
   upload: Upload,
   who: CandValues = P1,
+  version: 1 | 2 = 1,
 ): Promise<AccountInput> {
-  const input = await draftD3(page, drives, apply, who);
+  let input: AccountInput;
+  if (version === 2) {
+    input = await startV2(page, drives, apply, who);
+    expect((await apply.save(page, 'personal', 1, V2_PERSONAL)).status()).toBe(200);
+    expect((await apply.save(page, 'service', 2, SVC_H(3, 0, 0))).status()).toBe(200);
+    expect((await apply.save(page, 'education', 3, EDUCATION)).status()).toBe(200);
+  } else {
+    input = await draftD3(page, drives, apply, who);
+  }
   await bothFiles(page, upload, DBW);
   return input;
 }
@@ -62,11 +140,17 @@ export async function draftD4s(
   apply: Apply,
   upload: Upload,
   who: CandValues = P1,
+  version: 1 | 2 = 1,
 ): Promise<AccountInput> {
-  const input = await drives.cand(page, who);
-  expect((await apply.draft(page, SI)).status()).toBe(201);
+  let input: AccountInput;
+  if (version === 2) {
+    input = await startV2(page, drives, apply, who, SI);
+  } else {
+    input = await drives.cand(page, who);
+    expect((await apply.draft(page, SI)).status()).toBe(201);
+  }
   const sections: [string, Record<string, unknown>][] = [
-    ['personal', {}],
+    ['personal', version === 2 ? V2_PERSONAL : {}],
     ['department', { departmental: false }],
     ['post', { post_option: 'UB', paper_language: 'BN' }],
     ['education', { class_x_year: 2011, hs_year: 2013, graduation_year: 2016 }],
@@ -183,14 +267,93 @@ export async function changePersonalByApi(
   expect(read.status(), await read.text()).toBe(200);
   const profile = (await read.json()) as {
     version: number;
-    personal: { fatherName: string; motherName: string; gender: string; category: string };
+    personal: {
+      fatherName: string;
+      motherName: string;
+      gender: string;
+      category: string;
+      maritalStatus: string | null;
+      husbandName: string | null;
+      religion: string | null;
+      religionOther: string | null;
+      community: string | null;
+    };
   };
+  // The 9 keys of the body (R1-61): the legacy keys of the view are the same keys of the body.
   const { fatherName, motherName, gender, category } = profile.personal;
+  const { maritalStatus, husbandName, religion, religionOther, community } = profile.personal;
   const res = await page.request.put('/candidate/v1/profile/personal', {
     headers: { origin: ORIGIN },
-    data: { version: profile.version, fatherName, motherName, gender, category, ...changes },
+    data: {
+      version: profile.version,
+      fatherName,
+      motherName,
+      gender,
+      category,
+      maritalStatus,
+      husbandName,
+      religion,
+      religionOther,
+      community,
+      ...changes,
+    },
   });
   expect(res.status(), await res.text()).toBe(200);
+}
+
+interface ProfileRead {
+  version: number;
+  education: Record<string, unknown>[];
+}
+
+/**
+ * A section of the profile through the profile API, as another tab does: `build` gets the profile
+ * as it is and gives the body (without the version).
+ */
+export async function putProfileSection(
+  page: Page,
+  section: 'address' | 'education',
+  build: (profile: ProfileRead) => Record<string, unknown>,
+): Promise<void> {
+  const read = await page.request.get('/candidate/v1/profile');
+  expect(read.status(), await read.text()).toBe(200);
+  const profile = (await read.json()) as ProfileRead;
+  const res = await page.request.put(`/candidate/v1/profile/${section}`, {
+    headers: { origin: ORIGIN },
+    data: { version: profile.version, ...build(profile) },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+}
+
+/**
+ * FULL of the test-case file for the account of the page (a candidate of drives.cand): married,
+ * husband's name, religion `other` / Sarna, community null; a communication address that is not
+ * the permanent address (ADDR1, ADDR2); marks 78.25 on item 0 and grade A+ on item 1.
+ */
+export async function fullProfile(
+  page: Page,
+  changes: Record<string, unknown> = {},
+): Promise<void> {
+  await changePersonalByApi(page, {
+    maritalStatus: 'married',
+    husbandName: 'RAHUL DAS',
+    religion: 'other',
+    religionOther: 'Sarna',
+    community: null,
+    ...changes,
+  });
+  await putProfileSection(page, 'address', () => ({
+    permanent: ADDR1,
+    confirmPermanentStateCode: ADDR1.stateCode,
+    communicationSameAsPermanent: false,
+    communication: ADDR2,
+  }));
+  await putProfileSection(page, 'education', () => ({
+    items: [
+      { ...EDU1[0], marks: 78.25, grade: null },
+      { ...EDU1[1], marks: null, grade: 'A+' },
+    ],
+  }));
 }
 
 function setting(name: string): string {

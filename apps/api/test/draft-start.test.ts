@@ -63,6 +63,8 @@ const DRAFT_KEYS = [
   // R1-69: the payment state of the application (null for a draft).
   'paymentState',
   'applicant',
+  // R1-61 P12: the profile snapshot of the preview.
+  'profile',
   'checklist',
   'declaration',
   'declarations',

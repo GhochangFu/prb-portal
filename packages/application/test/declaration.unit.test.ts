@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DECLARATION_SETS, declarationOf } from '../src/declaration.js';
+import {
+  DECLARATION_CHOICE_ITEM,
+  DEFAULT_DECLARATION_SETS,
+  declarationOf,
+} from '../src/declaration.js';
 import { editedDrive, repoDrive } from './support/drives.js';
 
 /** The text keys of packages/ui/i18n/en.json. */
@@ -49,8 +53,14 @@ describe('declarationOf', () => {
   it('TC-R1-16-04 each item of the default sets has a text key', () => {
     const keys = textKeys();
     const setKeys = keys.filter((key) => key.startsWith('declaration.'));
+    // R1-61 P13: the choice item of a `_v2` set has the 3 keys `.yes`, `.no`, `.none` in place of
+    // its own key.
     const expected = Object.entries(DEFAULT_DECLARATION_SETS).flatMap(([set, ids]) =>
-      ids.map((id) => `declaration.${set}.${id}`),
+      ids.flatMap((id) =>
+        set.endsWith('_v2') && id === DECLARATION_CHOICE_ITEM
+          ? ['yes', 'no', 'none'].map((choice) => `declaration.${set}.${id}.${choice}`)
+          : [`declaration.${set}.${id}`],
+      ),
     );
     expect([...setKeys].sort()).toEqual([...expected].sort());
   });

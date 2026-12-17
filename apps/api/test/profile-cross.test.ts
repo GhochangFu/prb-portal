@@ -158,6 +158,7 @@ describe('the cross checks of the profile', () => {
       await w.put('address', k1, {
         version: 6,
         permanent: { ...ADDR1, policeStationCode: 'TP112' },
+        confirmPermanentStateCode: ADDR1.stateCode,
         communicationSameAsPermanent: true,
         communication: null,
       }),

@@ -70,7 +70,12 @@ describe('the first save of each section', () => {
     const { res, event } = await firstSave(
       w,
       'address',
-      { permanent: ADDR1, communicationSameAsPermanent: true, communication: null },
+      {
+        permanent: ADDR1,
+        confirmPermanentStateCode: ADDR1.stateCode,
+        communicationSameAsPermanent: true,
+        communication: null,
+      },
       'profile.address_update',
     );
     expect((res.body as { address: { permanent: { line: string } } }).address.permanent.line).toBe(
@@ -80,7 +85,10 @@ describe('the first save of each section', () => {
       'contact',
       'address',
     ]);
-    expect(event.old_value).toStrictEqual({ permanent: null, communicationSameAsPermanent: null });
+    expect(event.old_value).toStrictEqual({
+      permanent: null,
+      communicationSameAsPermanent: null,
+    });
     // The subdivision comes from the police station.
     expect(await w.profileRow(String(event.object_id))).toMatchObject({
       perm_state_code: 'IN-WB',

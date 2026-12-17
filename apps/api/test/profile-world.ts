@@ -38,6 +38,11 @@ export const PERS1 = {
   motherName: 'MITA MONDAL',
   gender: 'female',
   category: 'OBC',
+  maritalStatus: 'unmarried',
+  husbandName: null,
+  religion: null,
+  religionOther: null,
+  community: null,
 };
 // An address in West Bengal (IN-WB): the 2 master codes, no free-text names. The subdivision comes
 // from the police station.
@@ -81,12 +86,16 @@ export const EDU1 = [
     board: 'West Bengal Board of Secondary Education',
     year: 2019,
     rollNumber: '0412 1190 0087',
+    marks: 60,
+    grade: null,
   },
   {
     level: 'higher_secondary',
     board: 'West Bengal Council of Higher Secondary Education',
     year: 2021,
     rollNumber: null,
+    marks: 60,
+    grade: null,
   },
 ];
 export const LANG1 = [
@@ -242,7 +251,12 @@ export function useProfileWorld(
           ['personal', { ...PERS1 }],
           [
             'address',
-            { permanent: ADDR1, communicationSameAsPermanent: true, communication: null },
+            {
+              permanent: ADDR1,
+              confirmPermanentStateCode: ADDR1.stateCode,
+              communicationSameAsPermanent: true,
+              communication: null,
+            },
           ],
           ['education', { items: EDU1 }],
           ['languages', { items: LANG1 }],

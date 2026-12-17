@@ -435,6 +435,80 @@ These legacy notes go into the `help` text of the field in the drive files of 20
   the read-only login and adds the codes and English names to this section before R1-61 starts. The
   Bengali names come with the translation review. A build session does not invent a code.
 
+#### 9.4.1 The option lists (lead extract and owner answers of 2026-12-16)
+
+The lead agent read the lookup tables of the 3 drive databases of 2024 (ExamID 32, 33, 34) with
+the read-only login. The code is a stable text code. The legacy id is only in the mapping column.
+The Bengali name is the English name until the translation review.
+
+**Religion** (profile, personal section, optional; legacy `MST_Religion`, the same 8 rows for
+32, 33 and 34). The order is the order of the list on the screen.
+
+| Code           | English name | Legacy id |
+| -------------- | ------------ | --------- |
+| `hinduism`     | Hinduism     | 2         |
+| `islam`        | Islam        | 3         |
+| `christianity` | Christianity | 4         |
+| `sikhism`      | Sikhism      | 5         |
+| `jainism`      | Jainism      | 6         |
+| `buddhism`     | Buddhism     | 7         |
+| `jewish`       | Jewish       | 8         |
+| `other`        | Others       | 1         |
+
+When the code is `other`, the profile asks "Religion (other)": text, at most 30 characters,
+required with `other` and empty with any other code.
+
+**Community** (profile, personal section, optional; legacy `MST_SubCaste`, the same rows for 32,
+33 and 34).
+
+| Code       | English name | Legacy id | Allowed categories |
+| ---------- | ------------ | --------- | ------------------ |
+| `rajbansi` | Rajbansi     | 1         | SC only            |
+| `garwali`  | Garwali      | 2         | all                |
+| `gorkha`   | Gorkha       | 3         | all                |
+
+The legacy database allows Rajbansi only with the caste SC, in every state. The owner keeps this
+rule (2026-12-16): the profile save refuses `rajbansi` when the category is not `SC`, with a field
+error on the community (error code `community_category`). A save that changes the category away
+from `SC` while the community is `rajbansi` gets the same error, so the candidate clears the
+community first.
+
+**MSP area and MSP discipline** (drive form, 2 `pick_list` fields shown and required when `msp`
+is Yes; only in `v2` of `kp_cons_2024` and `wbp_cons_2024`). The legacy lists of 32 and 34 are
+the same. In 33 (`wbp_si_2024`) each row has `Allowed = 'N'`, so its `v2` gets no MSP field.
+
+| Area code          | English name                                  | Legacy id |
+| ------------------ | --------------------------------------------- | --------- |
+| `international`    | International competition                     | 1         |
+| `national`         | National competition                          | 2         |
+| `inter_university` | Inter-university tournament                   | 3         |
+| `school_games`     | National sports or games for school education | 4         |
+
+| Discipline code  | English name                                 | Legacy id |
+| ---------------- | -------------------------------------------- | --------- |
+| `athletics`      | Athletics (including track and field events) | 1         |
+| `badminton`      | Badminton                                    | 2         |
+| `basketball`     | Basketball                                   | 3         |
+| `boxing`         | Boxing                                       | 4         |
+| `cricket`        | Cricket                                      | 5         |
+| `cycling`        | Cycling                                      | 6         |
+| `football`       | Football                                     | 7         |
+| `gymnastics`     | Gymnastics                                   | 8         |
+| `hockey`         | Hockey                                       | 9         |
+| `judo`           | Judo                                         | 10        |
+| `kabaddi`        | Kabaddi                                      | 11        |
+| `kho_kho`        | Kho-kho                                      | 12        |
+| `rifle_shooting` | Rifle shooting                               | 13        |
+| `swimming`       | Swimming                                     | 14        |
+| `table_tennis`   | Table tennis                                 | 15        |
+| `tennis`         | Tennis                                       | 16        |
+| `volleyball`     | Volleyball                                   | 17        |
+| `weightlifting`  | Weightlifting                                | 18        |
+| `wrestling`      | Wrestling                                    | 19        |
+
+The legacy form also links a certificate form (Form1.pdf to Form4.pdf) to each area. These forms
+are not in R1-61.
+
 ## 10. Effect on R1-16 and later items
 
 - R1-16 (preview, declarations, submit) builds its step in layout A and includes: the preview

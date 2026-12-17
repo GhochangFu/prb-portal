@@ -42,6 +42,7 @@ describe('the commissionerate', () => {
       const res = await w.put('address', k1, {
         version: 5,
         permanent,
+        confirmPermanentStateCode: permanent.stateCode,
         communicationSameAsPermanent: true,
         communication: null,
       });

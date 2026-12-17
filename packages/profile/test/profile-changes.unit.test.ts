@@ -42,6 +42,11 @@ const PERS1 = {
   motherName: 'MITA MONDAL',
   gender: 'female',
   category: 'OBC',
+  maritalStatus: 'unmarried',
+  husbandName: null,
+  religion: null,
+  religionOther: null,
+  community: null,
 } as const;
 
 function row(changes: Partial<ProfileRow> = {}): ProfileRow {
@@ -52,6 +57,11 @@ function row(changes: Partial<ProfileRow> = {}): ProfileRow {
     motherName: null,
     gender: null,
     category: null,
+    maritalStatus: null,
+    husbandName: null,
+    religion: null,
+    religionOther: null,
+    community: null,
     aadhaar: null,
     permanent: null,
     communicationSameAsPermanent: null,
@@ -63,10 +73,22 @@ function row(changes: Partial<ProfileRow> = {}): ProfileRow {
 }
 
 describe('sectionDiff', () => {
-  it('TC-R1-12-30 a new row gives the 4 personal keys with the old value null', () => {
+  it('TC-R1-12-30 a new row gives the personal keys that have a value, with the old value null', () => {
     expect(sectionDiff(undefined, { section: 'personal', values: PERS1 })).toStrictEqual({
-      oldValue: { fatherName: null, motherName: null, gender: null, category: null },
-      newValue: PERS1,
+      oldValue: {
+        fatherName: null,
+        motherName: null,
+        gender: null,
+        category: null,
+        maritalStatus: null,
+      },
+      newValue: {
+        fatherName: 'SUBRATA MONDAL',
+        motherName: 'MITA MONDAL',
+        gender: 'female',
+        category: 'OBC',
+        maritalStatus: 'unmarried',
+      },
     });
   });
 
@@ -120,8 +142,22 @@ describe('sectionDiff', () => {
 
   it('TC-R1-12-50 the education list compares each item in the same order', () => {
     const edu = [
-      { level: 'madhyamik', board: 'WBBSE', year: 2019, rollNumber: '0412' },
-      { level: 'higher_secondary', board: 'WBCHSE', year: 2021, rollNumber: null },
+      {
+        level: 'madhyamik',
+        board: 'WBBSE',
+        year: 2019,
+        rollNumber: '0412',
+        marks: 60,
+        grade: null,
+      },
+      {
+        level: 'higher_secondary',
+        board: 'WBCHSE',
+        year: 2021,
+        rollNumber: null,
+        marks: 60,
+        grade: null,
+      },
     ] as const;
     const items = edu.map((value) => ({ ...value }));
     expect(sectionDiff(undefined, { section: 'education', items })).toStrictEqual({
@@ -130,7 +166,9 @@ describe('sectionDiff', () => {
     });
     // The stored items have their keys in another order (jsonb): the same values.
     const stored = row({
-      education: edu.map(({ rollNumber, year, board, level }) => ({
+      education: edu.map(({ grade, marks, rollNumber, year, board, level }) => ({
+        grade,
+        marks,
         rollNumber,
         year,
         board,

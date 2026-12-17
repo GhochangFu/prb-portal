@@ -13,6 +13,9 @@ export interface ProfileInput {
   permanentStateCode: string | null;
   /** ProfileView.completeSections */
   completeSections: readonly string[];
+  /** ProfileView.pendingSections (R1-61 rule D5). The start rule does not use it; the final submit
+   *  refuses a profile with a pending section. */
+  pendingSections: readonly string[];
 }
 
 /** The sections of the answer, in their order. `contact` is not a section here. */

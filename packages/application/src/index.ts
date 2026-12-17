@@ -12,7 +12,7 @@ export {
   driveYearOf,
 } from './number.js';
 export { checklistOf } from './checklist.js';
-export { DEFAULT_DECLARATION_SETS, declarationOf } from './declaration.js';
+export { DECLARATION_CHOICE_ITEM, DEFAULT_DECLARATION_SETS, declarationOf } from './declaration.js';
 export { applicationColumnsOf, formValuesOf } from './record.js';
 export type { ApplicationColumns, FormColumns } from './record.js';
 export { PHOTO_LABEL, SIGNATURE_LABEL, documentRowsOf, uploadSlotsOf } from './uploads.js';

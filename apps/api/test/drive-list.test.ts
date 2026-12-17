@@ -257,6 +257,7 @@ describe('the drive list', () => {
     const address = (stationCode: string) => ({
       version: 1,
       permanent: { ...ADDR1, policeStationCode: stationCode },
+      confirmPermanentStateCode: ADDR1.stateCode,
       communicationSameAsPermanent: true,
       communication: null,
     });

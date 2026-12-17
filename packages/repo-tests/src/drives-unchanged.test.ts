@@ -30,6 +30,38 @@ const HASHES: Record<string, string> = {
   'wbp_si_2024/v1.report.json': 'cbd28cfeedc3964894640e2520dbbcdd7a3cbd3dcfae811427090321f63d0026',
 };
 
+// R1-61 (TC-R1-61-65): the 9 `v2` files of the 3 drives of 2024 are the only new files. Their
+// hashes are the values of R1-61 (the `msp`, `msp_from` and `msp_to` labels of 2026-12-17
+// included); the 13 old values above do not change.
+const V2_HASHES: Record<string, string> = {
+  'kp_cons_2024/v2.candidates.json':
+    '09e76f23b1b69d59d77fb62b3b36a1902054edb0db947157ef47696a336d4f43',
+  'kp_cons_2024/v2.json': '33a12a6fa670f0dfe96f80c3f8ea22b833a0133c1838a3ad721f42f1305c2176',
+  'kp_cons_2024/v2.report.json': 'ea967142a1fd65c2d8213e83e302c19ec137137bef15132eb8c59892e7a68993',
+  'wbp_cons_2024/v2.candidates.json':
+    '7de79af1142ed1795d0636df325af39f393b0b412e1001fd7920ca9459f18f92',
+  'wbp_cons_2024/v2.json': 'cf8955044c00f9cd52277697b46fa3101d2202fa4b3bcf2bbd9e6d8a63d79ada',
+  'wbp_cons_2024/v2.report.json':
+    '40f71eb232375e3459be230cd9f33bbb9e1a4a9797e21c7c8f693663d5181a52',
+  'wbp_si_2024/v2.candidates.json':
+    '1be7c0f8a2894d3d1b22265ebaac0dabfe326f31c664c7c4b4fb4dabcc730481',
+  'wbp_si_2024/v2.json': 'f662aeab34c959de245172cf4eff8bb7f48362ef1f28d50a0395f492a3e849e0',
+  'wbp_si_2024/v2.report.json': 'c96595b15ed514ad1867702ece6388ed35414ad0c72defb4a76c269d511208f3',
+};
+
+// The 13 files of TC-R1-16-03 (v1, kp_si_2023, open-points.json).
+const OLD_FILES = Object.keys(HASHES).sort();
+
+// The 22 files of drives/ after R1-61.
+const PATHS = [
+  ...OLD_FILES,
+  ...['kp_cons_2024', 'wbp_cons_2024', 'wbp_si_2024'].flatMap((code) =>
+    ['v2.candidates.json', 'v2.json', 'v2.report.json'].map((name) => `${code}/${name}`),
+  ),
+].sort();
+
+const ALL_HASHES: Record<string, string> = { ...HASHES, ...V2_HASHES };
+
 // Each file under drives/, relative to drives/, with / as separator, sorted.
 function driveFiles(): string[] {
   const root = join(repoRoot, DRIVES);
@@ -44,18 +76,21 @@ function driveFiles(): string[] {
     .sort();
 }
 
+function hashOf(file: string): string {
+  return createHash('sha256')
+    .update(readFileSync(join(repoRoot, DRIVES, file)))
+    .digest('hex');
+}
+
 describe('TC-R1-16-03 the files of drives/ do not change', () => {
   it('TC-R1-16-03 the files of drives/ do not change', () => {
     const files = driveFiles();
     // An item that adds or changes a file of drives/ (for example R1-61 adds v2.json files) also
-    // updates HASHES and the count below in the same change.
-    expect(files).toStrictEqual(Object.keys(HASHES).sort());
-    expect(files).toHaveLength(13);
+    // updates the hashes and the count below in the same change.
+    expect(files).toStrictEqual(PATHS);
+    expect(files).toHaveLength(22);
     for (const file of files) {
-      const hash = createHash('sha256')
-        .update(readFileSync(join(repoRoot, DRIVES, file)))
-        .digest('hex');
-      expect({ file, hash }).toStrictEqual({ file, hash: HASHES[file] });
+      expect({ file, hash: hashOf(file) }).toStrictEqual({ file, hash: ALL_HASHES[file] });
     }
   });
 });
@@ -66,13 +101,25 @@ describe('TC-R1-16-03 the files of drives/ do not change', () => {
 describe('TC-R1-69-37 the files of drives/ do not change', () => {
   it('TC-R1-69-37, TC-R1-69-39 no published drive file is edited; the full run is the gate', () => {
     const files = driveFiles();
-    expect(files).toStrictEqual(Object.keys(HASHES).sort());
-    expect(files).toHaveLength(13);
+    expect(files).toStrictEqual(PATHS);
+    expect(files).toHaveLength(22);
     for (const file of files) {
-      const hash = createHash('sha256')
-        .update(readFileSync(join(repoRoot, DRIVES, file)))
-        .digest('hex');
-      expect({ file, hash }).toStrictEqual({ file, hash: HASHES[file] });
+      expect({ file, hash: hashOf(file) }).toStrictEqual({ file, hash: ALL_HASHES[file] });
     }
+  });
+});
+
+describe('TC-R1-61-65 the v1 files are byte-for-byte unchanged', () => {
+  it('TC-R1-61-65 the v1 files are byte-for-byte unchanged', () => {
+    expect(OLD_FILES).toHaveLength(13);
+    for (const file of OLD_FILES) {
+      expect({ file, hash: hashOf(file) }).toStrictEqual({ file, hash: HASHES[file] });
+    }
+    expect(driveFiles()).toStrictEqual(PATHS);
+    expect(PATHS).toHaveLength(22);
+    expect(Object.keys(ALL_HASHES).sort()).toStrictEqual(PATHS);
+    expect(
+      readdirSync(join(repoRoot, DRIVES, 'kp_si_2023')).filter((name) => name.startsWith('v2')),
+    ).toStrictEqual([]);
   });
 });

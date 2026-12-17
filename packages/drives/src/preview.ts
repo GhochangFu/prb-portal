@@ -8,6 +8,19 @@ import type { DeclarationFacts, DeclarationItemFacts } from './types.js';
 
 /** The pseudo IDs of a checklist entry that are not form fields. */
 export const PREVIEW_PSEUDO_IDS = ['name', 'post'] as const;
+/** The checklist entries that show a value of the profile (lead decision L2). */
+export const PREVIEW_PROFILE = {
+  fatherName: 'father_name',
+  motherName: 'mother_name',
+  district: 'perm_district',
+  policeStation: 'perm_police_station',
+  postOffice: 'perm_post_office',
+  pinCode: 'perm_pin_code',
+  community: 'community',
+} as const;
+export type PreviewProfileKey = keyof typeof PREVIEW_PROFILE;
+/** The IDs of `PREVIEW_PROFILE`. A form field with the same ID is the field (as `name`, `post`). */
+export const PREVIEW_PROFILE_IDS: readonly string[] = Object.values(PREVIEW_PROFILE);
 /** The 2 upload checks. They are always in the checklist, never in the list of the file. */
 export const PREVIEW_UPLOAD_IDS = ['photo', 'signature'] as const;
 /** The pattern of the ID of a declaration item. */
@@ -59,7 +72,12 @@ function checkChecklist(root: JsonObject, errors: ErrorList): string[] | null | 
     }
     if (isIn(PREVIEW_UPLOAD_IDS, entry)) {
       errors.add(at, 'reserved_id', { id: entry });
-    } else if (!isIn(PREVIEW_PSEUDO_IDS, entry) && fieldIds !== null && !fieldIds.has(entry)) {
+    } else if (
+      !isIn(PREVIEW_PSEUDO_IDS, entry) &&
+      !isIn(PREVIEW_PROFILE_IDS, entry) &&
+      fieldIds !== null &&
+      !fieldIds.has(entry)
+    ) {
       const field = echo(entry);
       errors.add(at, 'unknown_field', field === undefined ? {} : { field });
     } else if (seen.has(entry)) {

@@ -24,7 +24,10 @@ async function addressWithErrors(page: Page): Promise<void> {
   await page.goto('/profile?edit=address');
   const station = page.getByLabel('Police station');
   await expect(station).toHaveValue(ADDR1.policeStationCode);
-  await page.getByLabel('State').selectOption({ label: 'West Bengal' });
+  await page.getByLabel(/^State/).selectOption({ label: 'West Bengal' });
+  await page
+    .getByLabel('Confirm state of permanent residence')
+    .selectOption({ label: 'West Bengal' });
   await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
   await station.selectOption('');
   await page.getByLabel('PIN code').fill('71330');
@@ -39,7 +42,7 @@ async function addressWithErrors(page: Page): Promise<void> {
 async function addressInOtherState(page: Page): Promise<void> {
   await page.goto('/profile?edit=address');
   await expect(page.getByLabel('Police station')).toHaveValue(ADDR1.policeStationCode);
-  await page.getByLabel('State').selectOption({ label: 'Assam' });
+  await page.getByLabel(/^State/).selectOption({ label: 'Assam' });
   await expect(page.getByLabel('District')).toHaveAttribute('type', 'text');
   await expect(page.getByLabel('Police station')).toHaveAttribute('type', 'text');
 }

@@ -13,6 +13,8 @@ export interface AddressFieldsProps {
   legend: string;
   stored: AddressView | null;
   errorOf: (field: string) => string | undefined;
+  /** The name and id of the select that confirms the state (the permanent address). */
+  confirmName?: string | undefined;
 }
 
 export function AddressFields({
@@ -21,6 +23,7 @@ export function AddressFields({
   legend,
   stored,
   errorOf,
+  confirmName,
 }: AddressFieldsProps): ReactElement {
   const text = (
     field: 'line' | 'postOffice' | 'pinCode' | 'railwayStation',
@@ -56,6 +59,7 @@ export function AddressFields({
               }
         }
         errorOf={errorOf}
+        confirmName={confirmName}
       >
         {text('postOffice')}
         {text('pinCode', { inputMode: 'numeric', width: 'sm' })}
