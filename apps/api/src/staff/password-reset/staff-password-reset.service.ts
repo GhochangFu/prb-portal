@@ -30,6 +30,11 @@ export interface ResetOtpAccepted {
   resendAfterSeconds: number;
 }
 
+export interface ResetVerified {
+  verified: true;
+  verificationToken: string;
+}
+
 // The result word of the audit row and of the log line: sent (a code went to the queue), limited
 // (an OTP limit of R1-05 refused the code), not_allowed (the account cannot reset) or no_account.
 export type ResetRequestResult = 'sent' | 'limited' | 'not_allowed' | 'no_account';
@@ -98,6 +103,39 @@ export class StaffPasswordResetService {
         expiresInSeconds: otpConfig.otpTtlSeconds,
         resendAfterSeconds: otpConfig.resendCooldownSeconds,
       };
+    });
+  }
+
+  // The verify of a code. A take that the verify limit refuses gives 429 with Retry-After for each
+  // e-mail, and no code is checked. A wrong, ended or used code, and a code that an OTP limit of
+  // R1-05 refuses, give 422 otp_invalid. A right code clears the count of the pair of the e-mail and
+  // the IP address. The verify writes no audit row and reads no account. Throws
+  // BadRequestException (400) and CodedHttpException (422 otp_invalid, 429 too_many_requests).
+  verifyOtp(emailText: string, code: string, req: Request): Promise<ResetVerified> {
+    const email = emailOf(emailText);
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
+      const { config, resetVerifyLimit, otp } = this.runtime;
+      const ip = clientIpOf(req);
+      const subject = resetSubject(config.sessionHmacKey, email);
+      const take = await resetVerifyLimit.take(subject, ip);
+      if (!take.allowed) {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: take.retryAfterSeconds,
+        });
+      }
+      const result = await otp.verifyOtp({
+        purpose: PURPOSE,
+        channel: CHANNEL,
+        recipient: email,
+        code,
+        ip,
+      });
+      if (!('verified' in result) || !result.verified) {
+        throw new CodedHttpException(422, 'otp_invalid');
+      }
+      await resetVerifyLimit.succeed(subject, ip);
+      return { verified: true, verificationToken: result.verificationToken };
     });
   }
 
