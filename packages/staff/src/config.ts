@@ -19,6 +19,10 @@ export interface StaffConfig {
   loginDelayBaseSeconds: number; // 1 to 900, default 60
   loginAccountMaxFailures: number; // 10 to 40, default 20
   loginAccountLockSeconds: number; // 60 to 300, default 60
+  // The trusted-device cookie (R1-70): the fixed life of a trust and the cap of the trusted devices
+  // of an account.
+  loginTrustSeconds: number; // 86400 to 7776000, default 2592000
+  loginTrustMaxDevices: number; // 1 to 20, default 5
   loginIpLimit: number; // 5 to 1000, default 20
   loginIpWindowSeconds: number; // 60 to 3600, default 600
   firstPasswordTtlSeconds: number; // 3600 to 604800, default 259200 (72 h)
@@ -66,6 +70,8 @@ function staffSchema(env: NodeJS.ProcessEnv) {
     STAFF_LOGIN_DELAY_BASE_SECONDS: wholeNumber(1, 900, 60),
     STAFF_LOGIN_ACCOUNT_MAX_FAILURES: wholeNumber(10, 40, 20),
     STAFF_LOGIN_ACCOUNT_LOCK_SECONDS: wholeNumber(60, 300, 60),
+    STAFF_LOGIN_TRUST_SECONDS: wholeNumber(86400, 7776000, 2592000),
+    STAFF_LOGIN_TRUST_MAX_DEVICES: wholeNumber(1, 20, 5),
     STAFF_LOGIN_IP_LIMIT: wholeNumber(5, 1000, 20),
     STAFF_LOGIN_IP_WINDOW_SECONDS: wholeNumber(60, 3600, 600),
     ...firstPasswordShape,
@@ -104,6 +110,7 @@ export interface StaffLoginUnlockConfig {
   windowSeconds: number; // STAFF_LOGIN_FAILURE_WINDOW_SECONDS
   lockSeconds: number; // STAFF_LOGIN_LOCK_SECONDS
   accountLockSeconds: number; // STAFF_LOGIN_ACCOUNT_LOCK_SECONDS
+  trustSeconds: number; // STAFF_LOGIN_TRUST_SECONDS (R1-70: the TTL of the trust generation key)
 }
 
 export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUnlockConfig {
@@ -114,6 +121,7 @@ export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUn
       STAFF_LOGIN_FAILURE_WINDOW_SECONDS: true,
       STAFF_LOGIN_LOCK_SECONDS: true,
       STAFF_LOGIN_ACCOUNT_LOCK_SECONDS: true,
+      STAFF_LOGIN_TRUST_SECONDS: true,
     }).shape,
   });
   const s = parse(schema, env);
@@ -123,6 +131,7 @@ export function loadStaffLoginUnlockConfig(env: NodeJS.ProcessEnv): StaffLoginUn
     windowSeconds: s.STAFF_LOGIN_FAILURE_WINDOW_SECONDS,
     lockSeconds: s.STAFF_LOGIN_LOCK_SECONDS,
     accountLockSeconds: s.STAFF_LOGIN_ACCOUNT_LOCK_SECONDS,
+    trustSeconds: s.STAFF_LOGIN_TRUST_SECONDS,
   };
 }
 
@@ -145,6 +154,8 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
     loginDelayBaseSeconds: s.STAFF_LOGIN_DELAY_BASE_SECONDS,
     loginAccountMaxFailures: s.STAFF_LOGIN_ACCOUNT_MAX_FAILURES,
     loginAccountLockSeconds: s.STAFF_LOGIN_ACCOUNT_LOCK_SECONDS,
+    loginTrustSeconds: s.STAFF_LOGIN_TRUST_SECONDS,
+    loginTrustMaxDevices: s.STAFF_LOGIN_TRUST_MAX_DEVICES,
     loginIpLimit: s.STAFF_LOGIN_IP_LIMIT,
     loginIpWindowSeconds: s.STAFF_LOGIN_IP_WINDOW_SECONDS,
     firstPasswordTtlSeconds: s.STAFF_FIRST_PASSWORD_TTL_SECONDS,

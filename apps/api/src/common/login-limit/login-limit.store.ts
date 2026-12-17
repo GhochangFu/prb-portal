@@ -35,8 +35,10 @@ export interface NewLock {
 }
 
 // Allowed: locks has the delays and locks that this take set ('account_ip' first).
+// passedAccountLock is present only when a trusted take passed an active account lock (R1-70).
 export type LimitTake =
-  { allowed: true; locks: NewLock[] } | { allowed: false; retryAfterSeconds: number };
+  | { allowed: true; locks: NewLock[]; passedAccountLock?: true }
+  | { allowed: false; retryAfterSeconds: number };
 
 export interface LoginLimitState {
   lockedSeconds: number; // the rest of the account lock, rounded up, or 0
@@ -67,7 +69,9 @@ export interface LoginLimitDeps {
 
 export interface LoginLimit {
   // Takes 1 try on both counters before the hash (1 Lua script). A refused take changes nothing.
-  take(subject: string, ip: string): Promise<LimitTake>;
+  // trusted (R1-70, a valid trust of the account): the account lock does not refuse the take; the
+  // pair delay does. The take still counts and can set a new delay or lock.
+  take(subject: string, ip: string, options?: { trusted?: boolean }): Promise<LimitTake>;
   // After a verified right password: the pair hash of this IP address is deleted, and count, lastAt
   // and lockedUntil of the account hash are deleted. epoch and pairUntil stay: the take of this
   // request was allowed, so the delay of this IP address had ended, and a pairUntil after now is a
@@ -160,18 +164,25 @@ function isWholeNumber(value: unknown): value is number {
 // The result of the take script as a LimitTake.
 function takeResult(result: unknown): LimitTake {
   if (!Array.isArray(result)) throw badResult();
-  const [allowed, retryAfterSeconds, delaySeconds, lockSeconds] = result as unknown[];
+  const [allowed, retryAfterSeconds, delaySeconds, lockSeconds, passed] = result as unknown[];
   if (allowed === 0) {
     if (!isWholeNumber(retryAfterSeconds) || retryAfterSeconds < 1) throw badResult();
     return { allowed: false, retryAfterSeconds };
   }
-  if (allowed !== 1 || !isWholeNumber(delaySeconds) || !isWholeNumber(lockSeconds)) {
+  if (
+    allowed !== 1 ||
+    !isWholeNumber(delaySeconds) ||
+    !isWholeNumber(lockSeconds) ||
+    (passed !== 0 && passed !== 1)
+  ) {
     throw badResult();
   }
   const locks: NewLock[] = [];
   if (delaySeconds > 0) locks.push({ scope: 'account_ip', seconds: delaySeconds });
   if (lockSeconds > 0) locks.push({ scope: 'account', seconds: lockSeconds });
-  return { allowed: true, locks };
+  return passed === 1
+    ? { allowed: true, locks, passedAccountLock: true }
+    : { allowed: true, locks };
 }
 
 export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
@@ -183,7 +194,7 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
   const nowMs = (): number => deps.now().getTime();
 
   return {
-    async take(subject, ip) {
+    async take(subject, ip, options) {
       const names = loginLimitKeys(deps, subject, ip);
       const result = await commands.loginLimitTake(
         names.account,
@@ -196,6 +207,7 @@ export function createLoginLimit(deps: LoginLimitDeps): LoginLimit {
         deps.accountLockSeconds,
         windowMs,
         ttlSeconds,
+        options?.trusted === true ? 1 : 0,
       );
       return takeResult(result);
     },

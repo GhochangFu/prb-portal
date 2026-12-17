@@ -42,3 +42,13 @@ export {
   loginLimitTtlSeconds,
 } from './login-limit-keys.js';
 export type { LoginLimitKeyDeps, LoginLimitScope } from './login-limit-keys.js';
+export {
+  LOGIN_TRUST_REVOKE_LUA,
+  loginTrustAccountHash,
+  loginTrustGenerationKey,
+  loginTrustIndexKey,
+  loginTrustPasswordHash,
+  loginTrustRecordKey,
+  loginTrustTtlSeconds,
+} from './login-trust-keys.js';
+export type { LoginTrustKeyDeps } from './login-trust-keys.js';

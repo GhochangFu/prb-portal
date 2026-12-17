@@ -18,9 +18,16 @@ const SESSION_COOKIE = '__Host-prb_session';
 const WRONG_PASSWORD = 'Wrong-Password-1';
 const NEW_EMAIL = 'ananya.new@example.test';
 const A1_SMS = `+91${A1.mobile}`;
-// The cookies that a context of the portal can have: the session and the device of R1-06, and the
-// display cookies of R1-38.
-const ALLOWED_COOKIES = ['__Host-prb_device', SESSION_COOKIE, 'prb_text_size', 'prb_theme'];
+const TRUST_COOKIE = '__Host-prb_trust';
+// The cookies that a context of the portal can have: the session and the device of R1-06, the
+// display cookies of R1-38 and the trusted device of R1-70.
+const ALLOWED_COOKIES = [
+  '__Host-prb_device',
+  SESSION_COOKIE,
+  TRUST_COOKIE,
+  'prb_text_size',
+  'prb_theme',
+];
 const CODE_IN_MESSAGE = /\b([0-9]{6})\b/;
 
 function main(page: Page): Locator {
@@ -151,6 +158,7 @@ test.describe('the security of the account pages', () => {
     ).toEqual([]);
     const session = cookies.find((cookie) => cookie.name === SESSION_COOKIE);
     expect(session?.httpOnly).toBe(true);
+    expect(cookies.find((cookie) => cookie.name === TRUST_COOKIE)?.httpOnly).toBe(true);
     for (const cookie of cookies) {
       if (cookie.name === SESSION_COOKIE) continue;
       for (const secret of [...typed, ...codes]) {

@@ -21,6 +21,11 @@ import { LOGGER, clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/h
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { anonymousAuditContextOf, loginAuditContextOf } from '../../audit/request-audit.js';
+import {
+  TRUST_COOKIE,
+  trustCookieText,
+  trustTokenOf,
+} from '../../common/login-trust/trust-cookie.js';
 import { Public } from '../../common/public.decorator.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { enforceBotCheck } from '../bot-check.gate.js';
@@ -69,17 +74,31 @@ export class SessionController {
     // session ends on the server (ASVS 3.3), before the log line login_succeeded. An error of
     // Redis gives 500 and no new cookie.
     const previous = cookieValue(req.headers.cookie, SESSION_COOKIE);
+    // The checked token of the trust cookie (R1-70): a cookie with a bad form or a bad signature,
+    // or 2 cookies of the name, is no cookie. The service never gets the Cookie header.
+    const trustToken = trustTokenOf(
+      req.headers.cookie,
+      TRUST_COOKIE,
+      this.runtime.config.sessionHmacKey,
+    );
     const result = await this.logins.login({
       login,
       password: body.password,
       ip,
       requestId,
       ...(previous === undefined ? {} : { previousToken: previous }),
+      ...(trustToken === undefined ? {} : { trustToken }),
       auditOf: (accountId, action) => loginAuditContextOf(req, accountId, action),
       anonymousAuditOf: (action) => anonymousAuditContextOf(req, action),
     });
     // append, not setHeader: an answer can set more than 1 cookie.
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, result.token));
+    if (result.trustValue !== undefined) {
+      res.append(
+        'Set-Cookie',
+        trustCookieText(TRUST_COOKIE, result.trustValue, this.runtime.config.loginTrustSeconds),
+      );
+    }
     return { registrationNumber: result.registrationNumber };
   }
 
@@ -124,16 +143,46 @@ export class SessionController {
     // Nothing more to do.
   }
 
+  // The log out ends the session and the trust of the device (owner decision Q4 = b): the checked
+  // token of the trust cookie of the request (as the login reads it), only when it is a trust of
+  // the account of the session. The answer always clears the session cookie and the trust cookie.
   @Delete()
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     const { token, record } = sessionOf(req);
     const ip = clientIpOf(req);
+    const requestId = requestIdOf(req);
+    const trustToken = trustTokenOf(
+      req.headers.cookie,
+      TRUST_COOKIE,
+      this.runtime.config.sessionHmacKey,
+    );
     await this.runtime.sessions.end(token);
     res.append('Set-Cookie', cookieText(SESSION_COOKIE, '', { maxAgeSeconds: 0 }));
-    this.logger.info(
-      { event: 'logout', accountId: record.accountId, ip, requestId: requestIdOf(req) },
-      'logout',
-    );
+    res.append('Set-Cookie', cookieText(TRUST_COOKIE, '', { maxAgeSeconds: 0 }));
+    if (trustToken !== undefined) await this.revokeTrust(trustToken, record.accountId, requestId);
+    this.logger.info({ event: 'logout', accountId: record.accountId, ip, requestId }, 'logout');
+  }
+
+  // The end of the trust of the device at the log out. An error of Redis gives 1 log line and does
+  // not stop the log out: the session already ended.
+  private async revokeTrust(
+    trustToken: string,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    try {
+      if (await this.runtime.loginTrust.revoke(trustToken, accountId)) {
+        this.logger.info(
+          { event: 'login_trust_revoked', accountId, by: 'logout', requestId },
+          'login trust revoked',
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        { event: 'login_trust_error', ...errorFields(error), accountId, by: 'logout', requestId },
+        'login trust error',
+      );
+    }
   }
 }
