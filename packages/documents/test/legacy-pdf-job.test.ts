@@ -451,7 +451,12 @@ describe('runApplicationPdf with the legacy template', () => {
       const text = JSON.stringify(row.value);
       for (const value of values) expect(text.includes(value), value).toBe(false);
     }
-    for (const entry of w.logs) {
+    // The lines of the PDF job have only the fields of R1-17 (the sweep has its own count lines).
+    const jobLines = w.logs.filter((entry) =>
+      String(entry.fields.event).startsWith('application_pdf_'),
+    );
+    expect(jobLines.length).toBeGreaterThanOrEqual(6);
+    for (const entry of jobLines) {
       for (const key of Object.keys(entry.fields)) {
         expect(ALLOWED_LOG_FIELDS.has(key), key).toBe(true);
       }

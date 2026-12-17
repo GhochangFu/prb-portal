@@ -25,7 +25,8 @@ import { z } from 'zod';
 import { applicationHtmlOf } from '../html.js';
 import { documentKeyOf } from '../keys.js';
 import { findTemplate, LIBRARY } from '../library/index.js';
-import { documentModelOf, sourceDigestOf } from '../model.js';
+import { legacyDocumentModelOf, type LegacyApplicationDocumentModel } from '../legacy/model.js';
+import { documentModelOf, sourceDigestOf, type ApplicationDocumentModel } from '../model.js';
 import { PdfRenderError, type PdfRenderer } from '../renderer.js';
 import type { DocumentTemplate } from '../template/types.js';
 import { DocumentJobError, documentJobErrorOf, isPermanentDocumentError } from './errors.js';
@@ -48,7 +49,10 @@ export interface PdfJobDeps {
   store: FileStore;
   renderer: PdfRenderer;
   logger: DocumentsLogger;
-  /** APPLICATION_PDF_CHECKSUM_KEY (R1-76). undefined: not set. The job never logs it. */
+  /**
+   * APPLICATION_PDF_CHECKSUM_KEY (R1-76). Only a template with the model 'legacy' needs it.
+   * undefined: not set. The job never logs it.
+   */
   checksumKey?: string | undefined;
   /** Tests only. Default LIBRARY. */
   library?: readonly DocumentTemplate[];
@@ -352,7 +356,7 @@ async function runOnDrive(
     throw new DocumentJobError('print_copy_not_ready');
   }
 
-  const model = documentModelOf(view, language);
+  const model = modelOf(deps, template, view, language, version.facts);
   const digest = sourceDigestOf({
     model,
     images: { photo: photo.sha256, signature: signature.sha256 },
@@ -380,10 +384,32 @@ async function runOnDrive(
   return { status: 'made' };
 }
 
+/**
+ * The document model of the template (R1-76 P1): the maker of `template.model`, no code of a drive
+ * or of a template. The legacy model has the checksum of the key: it goes only into the model and
+ * the HTML, never into a log line, an error or an audit value.
+ */
+function modelOf(
+  deps: PdfJobDeps,
+  template: DocumentTemplate,
+  view: DraftView,
+  language: 'en' | 'bn',
+  facts: DriveFacts,
+): ApplicationDocumentModel | LegacyApplicationDocumentModel {
+  if (template.model === 'legacy') {
+    if (deps.checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
+    return legacyDocumentModelOf(view, {
+      formTitle: facts.formTitle?.en,
+      checksumKey: deps.checksumKey,
+    });
+  }
+  return documentModelOf(view, language);
+}
+
 interface PdfSource {
   template: DocumentTemplate;
   language: 'en' | 'bn';
-  model: ReturnType<typeof documentModelOf>;
+  model: ApplicationDocumentModel | LegacyApplicationDocumentModel;
   digest: string;
   photo: { key: string; sizeBytes: number; sha256: string };
   signature: { key: string; sizeBytes: number; sha256: string };
