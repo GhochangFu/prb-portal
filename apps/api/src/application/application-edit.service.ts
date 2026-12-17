@@ -19,7 +19,10 @@
 // hold rule of R1-68 (lockHoldRuleOfAccount), then the lock of the row, then each check on the
 // locked row. The update of the row, the edit record and 1 audit event application.edited with
 // the old and the new values of the changed fields are in the transaction; the token is consumed
-// as the last step, so a refused edit or a failed write keeps it.
+// as the last step, so a refused edit or a failed write keeps it. After the commit: 1 log line
+// application_edited (account, drive, edit number, request); a coded refusal: 1 line
+// application_edit_refused with the code. No line holds a value, a field ID of the body, a code or
+// a token.
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { CandidateAccount } from '@prb/accounts';
 import {
@@ -38,6 +41,7 @@ import {
 } from '@prb/application';
 import { addAuditEvent, withAuditContext } from '@prb/audit';
 import {
+  DRIVE_CODE_PATTERN,
   editWindowStateOf,
   editsLeftOf,
   type CategoryChange,
@@ -49,8 +53,9 @@ import {
   lockHoldRuleOfAccount,
   type HoldRuleResult,
 } from '@prb/holds';
-import { CodedHttpException, clientIpOf, requestIdOf } from '@prb/http';
+import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
+import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
@@ -91,6 +96,11 @@ const PURPOSE = 'application_edit';
 const CHANNEL = 'sms';
 const ACTION = 'application.edited';
 
+/** The account of a request, once the session is read. */
+interface Seen {
+  accountId: string | null;
+}
+
 /** The result of the transaction of a save. */
 interface Saved {
   editNo: number;
@@ -102,13 +112,14 @@ export class ApplicationEditService {
   constructor(
     @Inject(ApplicationDraftService) private readonly drafts: ApplicationDraftService,
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   /** GET edit: the edit facts of the application and its view. Refuses only when no application
    *  is submitted; the other states are in the view. */
   view(req: Request, driveCode: string): Promise<EditView> {
-    return this.drafts.guarded(req, driveCode, async () => {
-      const { current, db, account } = await this.contextOf(req, driveCode);
+    return this.logged(req, driveCode, async (seen) => {
+      const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       return this.viewOf(req, { current, db, account, row, drive });
@@ -122,8 +133,8 @@ export class ApplicationEditService {
     body: unknown,
   ): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
     if (!isEditOtpBody(body)) throw new BadRequestException();
-    return this.drafts.guarded(req, driveCode, async () => {
-      const { current, db, account } = await this.contextOf(req, driveCode);
+    return this.logged(req, driveCode, async (seen) => {
+      const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       this.checkState(row, drive, this.runtime.now());
@@ -153,8 +164,8 @@ export class ApplicationEditService {
   ): Promise<{ verificationToken: string }> {
     const code = editVerifyCodeOf(body);
     if (code === null) throw new BadRequestException();
-    return this.drafts.guarded(req, driveCode, async () => {
-      const { current, db, account } = await this.contextOf(req, driveCode);
+    return this.logged(req, driveCode, async (seen) => {
+      const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       this.checkState(row, drive, this.runtime.now());
@@ -179,17 +190,40 @@ export class ApplicationEditService {
   save(req: Request, driveCode: string, body: unknown): Promise<EditView> {
     const parsed = parseEditBody(body);
     if (parsed === null) throw new BadRequestException();
-    return this.drafts.guarded(req, driveCode, async () => {
-      const { current, db, account } = await this.contextOf(req, driveCode);
+    return this.logged(req, driveCode, async (seen) => {
+      const { current, db, account } = await this.contextOf(req, driveCode, seen);
       // A request with no application row gives its refusal before the transaction.
       await this.submittedRow(db, account.id);
       const audit = auditContextOf(req, { action: ACTION, objectType: 'application' });
-      await withAuditContext(
+      const saved = await withAuditContext(
         db,
         audit,
         (trx) => this.write(trx, { req, current, account, parsed }),
         { isolationLevel: 'read committed' },
       );
+      // After the commit: 1 line with fixed keys; no value, no field ID of the body, no token.
+      this.logger.info(
+        {
+          event: 'application_edited',
+          accountId: account.id,
+          driveCode,
+          editNo: saved.editNo,
+          requestId: requestIdOf(req),
+        },
+        'application edited',
+      );
+      for (const held of saved.hold.held) {
+        this.logger.info(
+          {
+            event: 'application_held',
+            driveCode,
+            holdId: held.holdId,
+            trigger: held.trigger,
+            requestId: requestIdOf(req),
+          },
+          'application held',
+        );
+      }
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       return this.viewOf(req, { current, db, account, row, drive });
@@ -309,12 +343,39 @@ export class ApplicationEditService {
     return editWindow;
   }
 
-  // The current drive, the drive database and the account of the session.
-  private async contextOf(req: Request, driveCode: string) {
+  // The current drive, the drive database and the account of the session (also kept in `seen`
+  // for the log line of a refusal).
+  private async contextOf(req: Request, driveCode: string, seen: Seen) {
     const current = await this.drafts.currentDrive(req, driveCode);
     const db = await this.drafts.driveDb(driveCode);
     const { account } = await sessionAccountOf(this.runtime, req);
+    seen.accountId = account.id;
     return { current, db, account };
+  }
+
+  // Runs fn in the guard of the drive service. A coded refusal gives 1 log line
+  // application_edit_refused with the code only.
+  private logged<T>(req: Request, driveCode: string, fn: (seen: Seen) => Promise<T>): Promise<T> {
+    return this.drafts.guarded(req, driveCode, async () => {
+      const seen: Seen = { accountId: null };
+      try {
+        return await fn(seen);
+      } catch (error) {
+        if (error instanceof CodedHttpException) {
+          this.logger.info(
+            {
+              event: 'application_edit_refused',
+              accountId: seen.accountId,
+              driveCode: DRIVE_CODE_PATTERN.test(driveCode) ? driveCode : null,
+              code: error.code,
+              requestId: requestIdOf(req),
+            },
+            'application edit refused',
+          );
+        }
+        throw error;
+      }
+    });
   }
 
   // The submitted application of the account: else 409 application_not_submitted (a draft) or
