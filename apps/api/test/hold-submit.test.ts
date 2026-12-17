@@ -358,8 +358,7 @@ describe('the hold at the submit', () => {
         () =>
           w.pg.guardOff(driveDb(Z0), async (c) => {
             const result = await c.query<Row>(
-              `select count(*)::int as n from pg_catalog.pg_locks
-                where locktype = 'advisory' and classid = 7269 and objid = 1 and not granted`,
+              "select count(*)::int as n from pg_catalog.pg_locks where locktype = 'advisory' and classid = 7269 and objid = 1 and not granted",
             );
             return result.rows[0]?.n;
           }),

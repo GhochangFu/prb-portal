@@ -27,7 +27,14 @@ export {
   lockHoldRuleOfAccount,
 } from './rule.js';
 export type { HoldChange, HoldRuleResult } from './rule.js';
-export { claimHoldWork, markHoldWorkProcessed, pendingHoldWork } from './work.js';
+export {
+  HOLD_WORK_MAX_ATTEMPTS,
+  claimHoldWork,
+  holdWorkWaitMs,
+  markHoldWorkProcessed,
+  pendingHoldWork,
+  recordHoldWorkFailure,
+} from './work.js';
 export type { HoldWorkItem } from './work.js';
 export { HOLD_CHECK_ACTION, HOLD_CHECK_ACTOR, HOLD_CHECK_BATCH, runHoldCheck } from './check.js';
 export type { HoldCheckDeps, HoldCheckRun, HoldDrive } from './check.js';

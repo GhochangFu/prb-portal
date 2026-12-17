@@ -290,6 +290,8 @@ describe('the hold at a link', () => {
     for (const value of [a1.id, a2.id, 'ANANYA', 'select', 'SELECT']) {
       expect(text).not.toContain(value);
     }
+    // Lead review N2: the rows are taken again after their next attempt time (T + 5 s).
+    w.t(65);
     await w.settle68();
     expect((await w.app(a2))?.state).toBe('held');
     for (const row of await w.holdWork()) expect(row.processed_at).not.toBeNull();

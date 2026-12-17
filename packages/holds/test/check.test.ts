@@ -250,8 +250,7 @@ describe('the re-check step', () => {
   async function attemptRows(): Promise<Row[]> {
     return adminRows(world, CENTRAL, (admin) =>
       admin.query<Row>(
-        `select id::text as id, attempts, next_attempt_at, failed_at, processed_at
-          from hold_check_work order by id`,
+        'select id::text as id, attempts, next_attempt_at, failed_at, processed_at from hold_check_work order by id',
       ),
     );
   }

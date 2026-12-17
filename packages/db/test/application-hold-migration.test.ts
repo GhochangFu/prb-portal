@@ -384,11 +384,7 @@ describe('R1-68 the central migration 0025_hold_check_work', () => {
     expect(await runCli(['migrate'], env, recordIo())).toBe(0);
     await withAdmin(world, CENTRAL, async (client) => {
       const columns = await client.query<Record<string, unknown>>(
-        `select column_name, data_type, is_nullable, column_default
-          from information_schema.columns
-          where table_schema = 'public' and table_name = 'hold_check_work'
-            and column_name in ('attempts', 'next_attempt_at', 'failed_at')
-          order by column_name`,
+        "select column_name, data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'hold_check_work' and column_name in ('attempts', 'next_attempt_at', 'failed_at') order by column_name",
       );
       expect(columns.rows).toEqual([
         { column_name: 'attempts', data_type: 'integer', is_nullable: 'NO', column_default: '0' },

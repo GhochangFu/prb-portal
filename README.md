@@ -3242,13 +3242,16 @@ the 2 tables, the rule in a drive database (`applyHoldRule`, `holdCheckOfAccount
   cannot delete. The trigger `application_hold_decided_once` refuses each change of a hold that
   is not `open` (`23514`), also with SQL. The audit triggers of R1-03 cover the table.
 - `hold_check_work` (central migration `0025_hold_check_work`): `id`, `account_id`, `created_at`,
-  `processed_at`. The trigger `hold_check_enqueue` on `candidate_link` writes 1 work row for each
+  `processed_at`, `attempts`, `next_attempt_at`, `failed_at`. `prb_app` can update only the last 4.
+  The trigger `hold_check_enqueue` on `candidate_link` writes 1 work row for each
   of the 2 accounts of a new link and of an unlink, in the transaction of the link or the unlink.
 
 ### When the rule runs
 
 1. The final submit (R1-16, trigger `submit`): in the transaction of the submit. An account with
-   no linked account takes only its own lock and never waits for another account.
+   no linked account takes only its own lock and never waits for another account. The submit takes
+   the locks before it takes its time (`submitted_at` and the window check), so linked submits get
+   their times in the order of their commits.
 2. A link or an unlink (trigger `link`): the worker step `hold-check` reads the work rows,
    computes the link group of the account (`linkedAccountsOf` of `@prb/duplicates`) and runs the
    rule in each ready drive database (1 drive transaction for each drive). It holds, lifts or
@@ -3310,6 +3313,7 @@ Each event of a drive is in the drive database, in the transaction of the change
 | `application_hold_changed` | info  | Worker | The step moved a hold: `driveCode`, `holdId`, `trigger`                                                          |
 | `hold_check_run`           | info  | Worker | A run processed or failed work rows: `processed`, `skipped`, `failed`, `held`, `lifted`, `moved`                 |
 | `hold_check_failed`        | error | Worker | 1 work row failed: `driveCode` (null for a central error), `workId`, `errorName`, `errorCode`. It stays pending. |
+| `hold_check_set_aside`     | error | Worker | The 10th failed attempt of 1 work row: `workId`, `attempts`, `errorName`, `errorCode`. The row is set aside.     |
 | `hold_job_failed`          | error | Worker | The job failed (for example the database is not reachable)                                                       |
 | `hold_decided`             | info  | API    | A decision: `driveCode`, `holdId`, `decision`, `actorId`, `requestId`                                            |
 | `hold_admin_error`         | error | API    | An error of a hold route; the answer is `500`                                                                    |
@@ -3319,9 +3323,13 @@ account ID or a reason.
 
 Runbook:
 
-- A line `hold_check_failed` that repeats each 5 s for the same `workId`: read `driveCode` and
-  `errorCode`, repair the cause (for example a drive database that does not answer), the next run
-  processes the row.
+- A line `hold_check_failed` for a `workId`: read `driveCode` and `errorCode`, repair the cause
+  (for example a drive database that does not answer). The next attempt comes after 5 s, then 10 s,
+  20 s and so on (at most 1 hour).
+- A line `hold_check_set_aside`: the row has `failed_at` and is not taken again. Find the rows with
+  `select id, attempts, failed_at from hold_check_work where failed_at is not null` (as
+  `prb_read`). After the repair, set `failed_at`, `next_attempt_at` to null and `attempts` to 0
+  as `prb_migrator` (an audited change), and the next run processes the row.
 - A wrong decision cannot be undone in this release: the trigger `application_hold_decided_once`
   refuses each change of a decided hold.
 

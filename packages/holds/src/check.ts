@@ -3,12 +3,15 @@
 // row is 1 central withAudit transaction (read committed): claim the row, read the group (the
 // account and its linked accounts), run the rule in each ready drive (1 drive transaction for each
 // drive, withAuditContext with the actor system), mark the row. An error of a drive rolls back the
-// central transaction: the row stays, the next run tries again. The rule is idempotent, so the
-// drives that passed before the error are safe.
+// central transaction: the row stays, and a second central transaction records the failed attempt
+// (lead review N2: a backoff, and after the last attempt the row is set aside). The rule is
+// idempotent, so the drives that passed before the error are safe.
 //
 // The log lines: application_held, application_hold_lifted, application_hold_changed (after the
 // commit of a drive: driveCode, holdId, trigger), hold_check_failed (driveCode, or null for an
-// error of the central database; workId; the name and the code of the error) and hold_check_run
+// error of the central database; workId; the name and the code of the error), hold_check_set_aside
+// (in place of hold_check_failed at the last attempt: workId, attempts, the name and the code of
+// the error) and hold_check_run
 // (the counts). No line has an account ID or a value of a candidate.
 import { ACCOUNT_OBJECT_TYPE } from '@prb/accounts';
 import {
@@ -27,6 +30,7 @@ import {
   claimHoldWork,
   markHoldWorkProcessed,
   pendingHoldWork,
+  recordHoldWorkFailure,
   type HoldWorkItem,
 } from './work.js';
 
@@ -120,6 +124,30 @@ function checkDrive(
   );
 }
 
+// The audit context of the transactions of 1 work row.
+function contextOf(work: HoldWorkItem): AuditContext {
+  return {
+    actorId: HOLD_CHECK_ACTOR,
+    actorRole: 'system',
+    action: HOLD_CHECK_ACTION,
+    objectType: ACCOUNT_OBJECT_TYPE,
+    objectId: work.accountId,
+    ip: null,
+  };
+}
+
+function logSetAside(
+  deps: HoldCheckDeps,
+  work: HoldWorkItem,
+  attempts: number,
+  cause: Record<string, unknown>,
+): void {
+  deps.logger.error(
+    { event: 'hold_check_set_aside', workId: work.id, attempts, ...cause },
+    'hold check set aside',
+  );
+}
+
 // 1 work row in 1 central withAudit transaction. `markOnly`: the group of the account passed in
 // this batch, so the row is only marked. It never throws. `group` is the group that the item read
 // (the account alone when the item failed before the read).
@@ -129,14 +157,7 @@ async function checkItem(
   markOnly: boolean,
 ): Promise<{ result: ItemResult; group: string[]; sums: Sums }> {
   const now = deps.now?.() ?? new Date();
-  const context: AuditContext = {
-    actorId: HOLD_CHECK_ACTOR,
-    actorRole: 'system',
-    action: HOLD_CHECK_ACTION,
-    objectType: ACCOUNT_OBJECT_TYPE,
-    objectId: work.accountId,
-    ip: null,
-  };
+  const context = contextOf(work);
   const sums: Sums = { drives: 0, held: 0, lifted: 0, moved: 0 };
   let group: string[] = [work.accountId];
   try {
@@ -171,16 +192,42 @@ async function checkItem(
     const none: Sums = { drives: 0, held: 0, lifted: 0, moved: 0 };
     if (error instanceof Skipped) return { result: 'skipped', group, sums: none };
     const failed = error instanceof DriveFailed ? error : null;
-    deps.logger.error(
-      {
-        event: 'hold_check_failed',
-        driveCode: failed?.driveCode ?? null,
-        workId: work.id,
-        ...errorFields(failed?.error ?? error),
-      },
-      'hold check failed',
-    );
+    const cause = errorFields(failed?.error ?? error);
+    const attempt = await recordFailure(deps, context, work, now);
+    if (attempt?.setAside === true) {
+      logSetAside(deps, work, attempt.attempts, cause);
+    } else {
+      deps.logger.error(
+        {
+          event: 'hold_check_failed',
+          driveCode: failed?.driveCode ?? null,
+          workId: work.id,
+          ...cause,
+        },
+        'hold check failed',
+      );
+    }
     return { result: 'failed', group, sums: none };
+  }
+}
+
+// The failed attempt of a work row, in its own central withAudit transaction. null when the row
+// is gone, or when this write fails too (the row then stays as it is, and the next run takes it).
+async function recordFailure(
+  deps: HoldCheckDeps,
+  context: AuditContext,
+  work: HoldWorkItem,
+  now: Date,
+): Promise<{ attempts: number; setAside: boolean } | null> {
+  try {
+    return await withAudit(
+      deps.central,
+      context,
+      (trx) => recordHoldWorkFailure(trx, work.id, now),
+      { isolationLevel: 'read committed', newValue: (result) => ({ ...result }) },
+    );
+  } catch {
+    return null;
   }
 }
 
@@ -193,12 +240,24 @@ export async function runHoldCheck(
   deps: HoldCheckDeps,
   passed: Set<string> = new Set(),
 ): Promise<HoldCheckRun> {
-  const work = await pendingHoldWork(deps.central, deps.batchSize ?? HOLD_CHECK_BATCH, [...passed]);
+  const now = deps.now?.() ?? new Date();
+  const work = await pendingHoldWork(
+    deps.central,
+    deps.batchSize ?? HOLD_CHECK_BATCH,
+    [...passed],
+    now,
+  );
   const run: HoldCheckRun = { processed: 0, skipped: 0, failed: 0, held: 0, lifted: 0, moved: 0 };
   const done = new Set<string>();
   const broken = new Set<string>();
   for (const item of work) {
     if (broken.has(item.accountId)) {
+      // The group of the account failed in this batch: the row counts 1 failed attempt too, with
+      // no second hold_check_failed line (lead review N2).
+      const attempt = await recordFailure(deps, contextOf(item), item, now);
+      if (attempt?.setAside === true) {
+        logSetAside(deps, item, attempt.attempts, { errorName: 'GroupFailed' });
+      }
       run.failed += 1;
       passed.add(item.id);
       continue;
