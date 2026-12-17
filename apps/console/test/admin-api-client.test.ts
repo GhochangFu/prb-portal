@@ -3,13 +3,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   changePassword,
+  completePasswordReset,
+  extendSession,
   loadMe,
   loadStatistics,
+  readSession,
+  requestPasswordReset,
   secondFactor,
   signIn,
   signOut,
   startEnrolment,
   verifyEnrolment,
+  verifyPasswordReset,
 } from '../lib/admin-api.client';
 
 interface Sent {
@@ -249,5 +254,118 @@ describe('admin-api.client (dashboard calls)', () => {
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
     expect(await loadStatistics('kpsi26', { background: true })).toEqual({ status: 'failed' });
+  });
+});
+
+// The header names of a call, in lower case.
+function headerOf(call: Sent | undefined, name: string): string | null {
+  return new Headers(call?.init.headers).get(name);
+}
+
+describe('admin-api.client (session end, R1-52)', () => {
+  it('TC-R1-52-04 extendSession is a POST with an empty JSON body and no background header', async () => {
+    const sent = stubFetch(() => json(200, { expiresInSeconds: 900, endsBy: 'idle' }));
+    expect(await extendSession()).toEqual({
+      status: 'ok',
+      value: { expiresInSeconds: 900, endsBy: 'idle' },
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toBe('/admin/v1/session/extend');
+    expect(sent[0]?.init.method).toBe('POST');
+    expect(headerOf(sent[0], 'content-type')).toBe('application/json');
+    expect(sent[0]?.init.body).toBe('{}');
+    expect(sent[0]?.init.credentials).toBe('same-origin');
+    expect(headerOf(sent[0], 'x-prb-background')).toBeNull();
+  });
+
+  it('TC-R1-52-04 readSession in the background is a GET with X-Prb-Background: 1', async () => {
+    const sent = stubFetch(() => json(200, { expiresInSeconds: 120, endsBy: 'absolute' }));
+    expect(await readSession({ background: true })).toEqual({
+      status: 'ok',
+      value: { expiresInSeconds: 120, endsBy: 'absolute' },
+    });
+    expect(sent[0]?.url).toBe('/admin/v1/session');
+    expect(sent[0]?.init.method).toBe('GET');
+    expect(sent[0]?.init.body).toBeUndefined();
+    expect(headerOf(sent[0], 'x-prb-background')).toBe('1');
+    await readSession({ background: false });
+    expect(headerOf(sent[1], 'x-prb-background')).toBeNull();
+  });
+
+  it('TC-R1-52-04 401 gives unauthorized; a bad body is not a success', async () => {
+    stubFetch(() => json(401, { error: 'unauthorized', requestId: 'r1' }));
+    for (const result of [await extendSession(), await readSession({ background: true })]) {
+      expect(result).toEqual({
+        status: 'error',
+        http: 401,
+        code: 'unauthorized',
+        retryAfterSeconds: undefined,
+      });
+    }
+    stubFetch(() => json(200, { expiresInSeconds: 900, endsBy: 'later' }));
+    expect((await readSession({ background: true })).status).toBe('error');
+    stubFetch(() => json(200, { expiresInSeconds: '900', endsBy: 'idle' }));
+    expect((await extendSession()).status).toBe('error');
+  });
+});
+
+describe('admin-api.client (password reset, R1-45)', () => {
+  const EMAIL = 'pa1@prb.example.test';
+  const TOKEN = 'fake-reset-token-aaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+  it('TC-R1-45-04 (client) the request sends the e-mail in the body of POST .../otp', async () => {
+    const sent = stubFetch(() =>
+      json(202, { status: 'accepted', expiresInSeconds: 600, resendAfterSeconds: 60 }),
+    );
+    expect(await requestPasswordReset(EMAIL)).toEqual({ status: 'ok', value: undefined });
+    expect(sent[0]?.url).toBe('/admin/v1/password-reset/otp');
+    expect(sent[0]?.init.method).toBe('POST');
+    expect(sent[0]?.init.body).toBe('{"email":"pa1@prb.example.test"}');
+    expect(headerOf(sent[0], 'content-type')).toBe('application/json');
+  });
+
+  it('TC-R1-45-04 (client) the verify gives the token; the complete sends the 3 values', async () => {
+    let sent = stubFetch(() => json(200, { verified: true, verificationToken: TOKEN }));
+    expect(await verifyPasswordReset(EMAIL, '123456')).toEqual({
+      status: 'ok',
+      value: { verificationToken: TOKEN },
+    });
+    expect(sent[0]?.url).toBe('/admin/v1/password-reset/verify');
+    expect(sent[0]?.init.method).toBe('POST');
+    expect(JSON.parse(bodyText(sent[0]))).toEqual({ email: EMAIL, code: '123456' });
+
+    sent = stubFetch(() => new Response(null, { status: 204 }));
+    expect(await completePasswordReset(EMAIL, TOKEN, 'fake-New-password-2026')).toEqual({
+      status: 'ok',
+      value: undefined,
+    });
+    expect(sent[0]?.url).toBe('/admin/v1/password-reset/complete');
+    expect(sent[0]?.init.method).toBe('POST');
+    expect(JSON.parse(bodyText(sent[0]))).toEqual({
+      email: EMAIL,
+      verificationToken: TOKEN,
+      newPassword: 'fake-New-password-2026',
+    });
+  });
+
+  it('TC-R1-45-04 (client) the error answers keep the code and the wait', async () => {
+    stubFetch(() => json(422, { error: 'otp_invalid', requestId: 'r1' }));
+    expect(await verifyPasswordReset(EMAIL, '123456')).toEqual({
+      status: 'error',
+      http: 422,
+      code: 'otp_invalid',
+      retryAfterSeconds: undefined,
+    });
+    stubFetch(() =>
+      json(429, { error: 'too_many_requests', requestId: 'r2' }, { 'retry-after': '59' }),
+    );
+    expect(await requestPasswordReset(EMAIL)).toEqual({
+      status: 'error',
+      http: 429,
+      code: 'too_many_requests',
+      retryAfterSeconds: 59,
+    });
+    stubFetch(() => json(200, { verified: true }));
+    expect((await verifyPasswordReset(EMAIL, '123456')).status).toBe('error');
   });
 });

@@ -58,13 +58,15 @@ async function call<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   okStatus: number,
-  options: { body?: unknown; check?: Check<T> } = {},
+  options: { body?: unknown; check?: Check<T>; headers?: Record<string, string> } = {},
 ): Promise<Call<T>> {
   const init: RequestInit = { method, credentials: 'same-origin', cache: 'no-store' };
+  const headers: Record<string, string> = { ...options.headers };
   if (options.body !== undefined) {
-    init.headers = { 'content-type': 'application/json' };
+    headers['content-type'] = 'application/json';
     init.body = JSON.stringify(options.body);
   }
+  if (Object.keys(headers).length > 0) init.headers = headers;
   let res: Response;
   try {
     res = await fetch(path, init);
@@ -155,9 +157,87 @@ export function loadMe(): Promise<Call<MeView>> {
 
 // The dashboard (R1-24 Task 10).
 import type { StatisticCount, StatisticsBody } from './admin-api.server';
+import type { SessionEnd } from './session-warning';
 
 /** The header of the automatic refresh: the admin group does not move the idle end (Q4). */
 const BACKGROUND_HEADER = 'X-Prb-Background';
+
+// The end of the staff session (R1-52).
+function isSessionEnd(body: unknown): body is SessionEnd {
+  return (
+    isObject(body) &&
+    typeof body.expiresInSeconds === 'number' &&
+    Number.isFinite(body.expiresInSeconds) &&
+    (body.endsBy === 'idle' || body.endsBy === 'absolute')
+  );
+}
+
+function sessionEndOf(result: Call<SessionEnd>): Call<SessionEnd> {
+  return result.status === 'ok'
+    ? {
+        status: 'ok',
+        value: { expiresInSeconds: result.value.expiresInSeconds, endsBy: result.value.endsBy },
+      }
+    : result;
+}
+
+/**
+ * GET /admin/v1/session: the end of the session. The timer of the warning reads in the background
+ * (X-Prb-Background: 1), so the read does not move the idle end (R1-24 Q4).
+ */
+export async function readSession(options: { background: boolean }): Promise<Call<SessionEnd>> {
+  const headers: Record<string, string> = options.background ? { [BACKGROUND_HEADER]: '1' } : {};
+  return sessionEndOf(
+    await call('GET', '/admin/v1/session', 200, { check: isSessionEnd, headers }),
+  );
+}
+
+/**
+ * POST /admin/v1/session/extend: "Stay signed in", a real action of the staff member. It never
+ * has the background header.
+ */
+export async function extendSession(): Promise<Call<SessionEnd>> {
+  return sessionEndOf(
+    await call('POST', '/admin/v1/session/extend', 200, { body: {}, check: isSessionEnd }),
+  );
+}
+
+// The staff password reset (R1-45). The e-mail, the code, the token and the password go only in
+// the JSON body, never in a URL.
+
+/** POST /admin/v1/password-reset/otp: the same answer for each e-mail address. */
+export function requestPasswordReset(email: string): Promise<Call> {
+  return call('POST', '/admin/v1/password-reset/otp', 202, { body: { email } });
+}
+
+function isVerified(body: unknown): body is { verificationToken: string } {
+  return isObject(body) && typeof body.verificationToken === 'string';
+}
+
+/** POST /admin/v1/password-reset/verify: the code of the e-mail gives a verification token. */
+export async function verifyPasswordReset(
+  email: string,
+  code: string,
+): Promise<Call<{ verificationToken: string }>> {
+  const result = await call('POST', '/admin/v1/password-reset/verify', 200, {
+    body: { email, code },
+    check: isVerified,
+  });
+  return result.status === 'ok'
+    ? { status: 'ok', value: { verificationToken: result.value.verificationToken } }
+    : result;
+}
+
+/** POST /admin/v1/password-reset/complete: the new password. The answer gives no session. */
+export function completePasswordReset(
+  email: string,
+  verificationToken: string,
+  newPassword: string,
+): Promise<Call> {
+  return call('POST', '/admin/v1/password-reset/complete', 204, {
+    body: { email, verificationToken, newPassword },
+  });
+}
 
 function isCountList(value: unknown): value is StatisticCount[] {
   return (
