@@ -457,3 +457,34 @@ default. Each test case that depends on an answer has the mark **(owner Qn)**.
 | Q6  | Is the registration number a search kind? The brief names 4 kinds; the mockup c03 also names the registration number.                                           | Yes: an exact identifier with low risk, which the candidate sees on each page.                                                                                                                                                                                                                     | 05, 25                                 |
 | Q7  | A limit on the number of searches of 1 staff member (for example 300 in 1 hour)?                                                                                | No limit in R1-25. Each search has its audit row, and the audit log view (R1-28) shows them. No test case.                                                                                                                                                                                         | none                                   |
 | Q8  | A search by Aadhaar number?                                                                                                                                     | No. The number is stored with a random IV (R1-12), so no exact search is possible without a keyed HMAC column (R1-12 open point). The kind `aadhaar` gives `400`.                                                                                                                                  | 33                                     |
+
+## Edits after the plan (lead agent, 2026-12-16)
+
+These edits change the rows above. Where a row and this list differ, this list applies (old -> new).
+
+1. The 19 edits of the plan, section "Test-case edits" (`R1-25-helpdesk-search.md`): TC-R1-25-01,
+   -11, -16, -18, -34, -76 (lead decision L1: `prb_admin` has no `helpdesk.search`); the notes
+   "Drive scope", facts (code), "Detail", "Console pages"; TC-R1-25-60, -61, -63, -64, -65
+   (`POST /helpdesk/search` with a JSON body); TC-R1-25-62 (`zz99`); TC-R1-25-22 (wording); the new
+   TC-R1-25-85 (index of central `0024`); the split test cases.
+2. **TC-R1-25-36.** The label of the photo slot "Photo" -> "Photograph".
+3. **TC-R1-25-47.** The slot rule is `parseSlot` of `@prb/application`: `document.Caste` -> `404
+file_not_found` (not `400`); `Photo` and `video` -> `404 slot_not_found`.
+4. **TC-R1-25-62.** The console slot rule: a slot that does not start with a letter -> `400` in the
+   console (the API gives `404`). `document.Caste`, `Photo` and `video` reach `M` and show "File
+   not found".
+5. **TC-R1-25-76.** `PU4` -> `PU7` (`PU4` now lands on `/helpdesk`).
+6. **TC-R1-25-58.** The check of `files/` keys -> a check of the real object keys of the seeded
+   files.
+7. **TC-R1-25-64.** The `Allow` header of the file route `GET, HEAD` -> `GET` (`HEAD` gives `405`).
+8. **TC-R1-25-83.** The `lang` check excludes the brand of the R1-24 shell (`lang="bn"` outside
+   `main`).
+9. **Detail labels.** The Aadhaar label "Aadhaar" -> "Aadhaar number".
+10. **Messages.** New text `nameInvalid`: "Enter the name with letters only. Do not use control
+    characters."
+11. **TC-R1-25-31 (item gate).** "(cap): more than 1000 accounts on a date: no item, `more` is
+    `true`" -> "(pages): the search reads all accounts of the date of birth, page by page; a match
+    after the first 1000 accounts is found; `more` is `true` only when more items exist than the
+    answer shows (exactly 1000 accounts on a date: `more` is `false`)".
+12. **TC-R1-25-24 (item gate).** A read of an application number with more than 50 rows: the
+    answer has `more: true` (before: a silent cut at 50).
