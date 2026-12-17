@@ -38,7 +38,8 @@ const ANCHOR_NAME =
   /^[0-9]{4}\/(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/([01][0-9]|2[0-3])\/[0-5][0-9][0-5][0-9][0-9]{3}-[0-9a-f]{32}\.json$/;
 const NONCE = /^[0-9a-f]{32}$/;
 const ANCHORED_AT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
-const DATABASE_NAME = /^[a-z0-9_]{1,63}$/;
+// The name of a database in an anchor or a summary (the reader refuses any other).
+export const DATABASE_NAME = /^[a-z0-9_]{1,63}$/;
 const OBJECT_FIELDS = new Set(['anchoredAt', 'anchors']);
 const ANCHOR_FIELDS = new Set(['database', 'table', 'seq', 'hash']);
 
@@ -50,6 +51,11 @@ export function anchorKey(at: Date, nonce: string): string {
   const day = clock.slice(0, 10).replaceAll('-', '/');
   const time = `${clock.slice(14, 16)}${clock.slice(17, 19)}${clock.slice(20, 23)}`;
   return `${ANCHOR_PREFIX}${day}/${clock.slice(11, 13)}/${time}-${nonce}.json`;
+}
+
+// The prefix of the anchor keys of 1 IST day ('YYYY-MM-DD'): audit-anchor/YYYY/MM/DD/.
+export function anchorPrefixOfDay(day: string): string {
+  return `${ANCHOR_PREFIX}${day.replaceAll('-', '/')}/`;
 }
 
 // True when the key is an anchor key.

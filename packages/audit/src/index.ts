@@ -48,15 +48,29 @@ export type {
 export { endOfIstDay, istClock, istDay, objectKeys, retainUntil } from './days.js';
 export {
   ANCHOR_PREFIX,
+  DATABASE_NAME,
   MAX_ANCHOR_BYTES,
   anchorBytes,
   anchorKey,
+  anchorPrefixOfDay,
   anchorRetainUntil,
   isAnchorKey,
   readAnchorObject,
   readAnchors,
 } from './anchors.js';
 export type { AnchorSet, AuditAnchor, ReadAnchor, TableAnchors } from './anchors.js';
+// R1-43: the window of the windowed chain check and the daily summary of the anchors.
+export { MAX_WINDOW_DAYS, anchorWindow } from './anchor-window.js';
+export type { AnchorWindow } from './anchor-window.js';
+export {
+  SUMMARY_PREFIX,
+  isSummaryKey,
+  readSummaryObject,
+  summaryBytes,
+  summaryKey,
+  summaryPrefix,
+} from './anchor-summary.js';
+export type { AnchorSummary, SummaryPoint } from './anchor-summary.js';
 export { loadAuditJobsConfig } from './config.js';
 export type { AuditJobsConfig } from './config.js';
 // R1-28: the read functions of the audit log view.

@@ -7,7 +7,7 @@ import { MAX_WINDOW_DAYS, anchorWindow } from '../src/index.js';
 // The days from `from` to `to` (both included), as 'YYYY-MM-DD'.
 function daysFrom(from: string, to: string): string[] {
   const days: string[] = [];
-  for (let at = Date.parse(`${from}T00:00:00Z`); at <= Date.parse(`${to}T00:00:00Z`); ) {
+  for (let at = Date.parse(`${from}T00:00:00Z`); at <= Date.parse(`${to}T00:00:00Z`);) {
     days.push(new Date(at).toISOString().slice(0, 10));
     at += 24 * 60 * 60 * 1000;
   }
