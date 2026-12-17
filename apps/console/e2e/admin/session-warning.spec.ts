@@ -25,6 +25,10 @@ function isSessionRead(req: Request): boolean {
   return req.method() === 'GET' && pathOf(req) === SESSION;
 }
 
+function statisticsPath(req: Request): boolean {
+  return /^\/admin\/v1\/dashboard\/drives\/[^/]+\/statistics$/.test(pathOf(req));
+}
+
 function isExtend(req: Request): boolean {
   return req.method() === 'POST' && pathOf(req) === EXTEND;
 }
@@ -177,16 +181,18 @@ test('TC-R1-52-32 the automatic refresh does not move the end and does not hide 
     if (pathOf(req).startsWith('/admin/v1/')) toM.push(req);
   });
   await openAtT0(page, world, control, 'PA1', '/dashboard');
-  const statistics = (): Request[] =>
-    toM.filter((req) => /^\/admin\/v1\/dashboard\/drives\/[^/]+\/statistics$/.test(pathOf(req)));
+  const statistics = (): Request[] => toM.filter(statisticsPath);
   const loadReads = toM.length;
   expect(loadReads).toBe(1); // the first read of the warning
 
   // 1 automatic refresh each 60 s up to T0+780 (each with the background header).
+  // The next refresh is set when the answer of the last one comes: each tick waits for it.
+  const refreshed = (): Promise<Response> =>
+    page.waitForResponse((res) => statisticsPath(res.request()));
   for (let s = 60; s <= 780; s += 60) {
-    const before = statistics().length;
+    const answer = refreshed();
     await tick(page, control, s);
-    await expect.poll(() => statistics().length, { message: `T0+${String(s)}` }).toBe(before + 1);
+    expect((await answer).status(), `T0+${String(s)}`).toBe(200);
   }
   await expect(dialogOf(page)).toBeVisible();
   expect(await dialogText(page)).toContain('2 minutes');
@@ -199,13 +205,13 @@ test('TC-R1-52-32 the automatic refresh does not move the end and does not hide 
     const text = document.getElementById(id);
     if (text === null) return;
     new MutationObserver(() => {
-      texts.push(text.textContent ?? '');
+      texts.push(text.textContent);
     }).observe(text, { childList: true, characterData: true, subtree: true });
   });
 
-  const before = statistics().length;
+  const answer = refreshed();
   await tick(page, control, 840);
-  await expect.poll(() => statistics().length).toBe(before + 1);
+  expect((await answer).status()).toBe(200);
   await expect(dialogOf(page)).toBeVisible();
   await expect.poll(() => dialogText(page)).toContain('in 1 minute.');
   await tick(page, control, 899);
@@ -385,6 +391,16 @@ test('TC-R1-52-37 at the time limit the dialog has only "Sign out"', async ({
   );
 });
 
+/**
+ * axe with the browser clock running: axe waits with setTimeout, and the stopped clock never fires
+ * its timers. The dialog stays open: the end of the session is 120 s away.
+ */
+async function axeWithClock(page: Page): Promise<void> {
+  await page.clock.resume();
+  await transitionsDone(page);
+  await expectNoAxeViolations(page);
+}
+
 /** The dialog text has no live region, no status and no timer around it. */
 async function expectNotAnnounced(page: Page): Promise<void> {
   const announced = await dialogOf(page).evaluate((dialog) => {
@@ -405,8 +421,7 @@ test('TC-R1-52-38 the dialog passes axe, keeps the focus, and Escape extends', a
   await refresh.focus();
   await tick(page, control, 780);
   await expect(dialogOf(page)).toBeVisible();
-  await transitionsDone(page);
-  await expectNoAxeViolations(page);
+  await axeWithClock(page);
   await expectNotAnnounced(page);
 
   const inDialog = (): Promise<string> =>
@@ -467,8 +482,7 @@ test('TC-R1-52-38 (helpdesk) the dialog passes axe on /helpdesk', async ({
   await openAtT0(page, world, control, 'PU1', '/helpdesk');
   await tick(page, control, 780);
   await expect(dialogOf(page)).toBeVisible();
-  await transitionsDone(page);
-  await expectNoAxeViolations(page);
+  await axeWithClock(page);
   await expectNotAnnounced(page);
 });
 

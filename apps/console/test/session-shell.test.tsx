@@ -38,6 +38,7 @@ const SIGN_IN_PAGES = [
 ];
 
 async function render(path: string, me: MeView | undefined): Promise<string> {
+  requestHeaders.clear();
   requestHeaders.set('x-prb-path', path);
   requestHeaders.set('x-prb-request-id', 'rid-52');
   if (me !== undefined) requestHeaders.set('x-prb-staff', encodeStaff(me));
@@ -58,7 +59,6 @@ describe('the session warning in the shell', () => {
       const page = await render(path, undefined);
       expect(page, path).not.toContain('alertdialog');
       expect(page, path).not.toContain(TEXT.warningTitle);
-      requestHeaders.clear();
     }
     const sessionCalls = fetchSpy.mock.calls.filter(([input]) =>
       String(input instanceof Request ? input.url : input).includes('/admin/v1/session'),
