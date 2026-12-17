@@ -151,9 +151,15 @@ export type HttpErrorCode =
   | 'audit_database_unavailable'; // 503: the audit database does not answer; try again later
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
-// for version_in_progress and limit only for export_too_large (R1-28), and only a value that
-// passes its check.
-export type HttpErrorDetails = { state?: string; version?: number; limit?: number };
+// for version_in_progress, limit only for export_too_large (R1-28) and maxEdits only for
+// edit_limit_reached (R1-22), and only a value that passes its check.
+export type HttpErrorDetails = {
+  state?: string;
+  version?: number;
+  limit?: number;
+  /** R1-22: the edit count of the version of edit_limit_reached (1 to 10). */
+  maxEdits?: number;
+};
 
 // The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
 // checklist IDs and upload declaration IDs. The filter writes sections only for
@@ -230,6 +236,7 @@ interface ErrorBody {
   state?: string;
   version?: number;
   limit?: number;
+  maxEdits?: number;
   code?: string;
   params?: Record<string, string | number | string[]>;
   sections?: string[];
@@ -247,6 +254,7 @@ const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> 
   not_eligible: 'rules',
   checklist_not_ticked: 'items',
   upload_declarations_missing: 'declarations',
+  field_not_editable: 'fields',
 };
 
 // An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>). The rules
@@ -366,7 +374,16 @@ export class SafeErrorFilter implements ExceptionFilter {
     let missingSections: string[] | undefined;
     let detail: Pick<
       ErrorBody,
-      'state' | 'version' | 'limit' | 'code' | 'params' | 'sections' | 'slots' | 'rules' | 'items'
+      | 'state'
+      | 'version'
+      | 'limit'
+      | 'maxEdits'
+      | 'code'
+      | 'params'
+      | 'sections'
+      | 'slots'
+      | 'rules'
+      | 'items'
     > = {};
     if (keepsCode(status, exception) && exception instanceof CodedHttpException) {
       error = exception.code;
@@ -400,6 +417,16 @@ export class SafeErrorFilter implements ExceptionFilter {
         limit <= 1_000_000
       ) {
         detail = { limit };
+      }
+      const maxEdits = exception.details?.maxEdits;
+      if (
+        error === 'edit_limit_reached' &&
+        maxEdits !== undefined &&
+        Number.isInteger(maxEdits) &&
+        maxEdits >= 1 &&
+        maxEdits <= 10
+      ) {
+        detail = { maxEdits };
       }
     }
     if (error === 'file_invalid' && exception instanceof CodedHttpException && status === 422) {

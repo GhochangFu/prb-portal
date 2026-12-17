@@ -11,15 +11,15 @@
 //
 // The order of the checks of the save (P14): the body (400), the drive (404), no application (404
 // application_not_found) or only a draft (409 application_not_submitted), a key of changes that is
-// not a form field (400), held or cancelled (409), the window (409), the version (409
-// application_changed), then the plan of @prb/application (422 field_not_editable, draft_invalid,
-// category_change_not_allowed, no_change), the token (422 verification_invalid: checked, not
-// consumed), the rules (409 not_eligible), then the write. The save runs in 1 read committed
-// transaction: the keys of the hold rule of R1-68 (lockHoldRuleOfAccount), then the lock of the
-// row, then each check on the locked row. The update of the row, the edit record and 1 audit event
-// application.edited with the old and the new values of the changed fields are in the
-// transaction; the token is consumed as the last step, so a refused edit or a failed write keeps
-// it.
+// not a form field (400), held or cancelled (409), the window (409), the count (409
+// edit_limit_reached with maxEdits), the version (409 application_changed), then the plan of
+// @prb/application (422 field_not_editable, draft_invalid, category_change_not_allowed,
+// no_change), the token (422 verification_invalid: checked, not consumed), the rules (409
+// not_eligible), then the write. The save runs in 1 read committed transaction: the keys of the
+// hold rule of R1-68 (lockHoldRuleOfAccount), then the lock of the row, then each check on the
+// locked row. The update of the row, the edit record and 1 audit event application.edited with
+// the old and the new values of the changed fields are in the transaction; the token is consumed
+// as the last step, so a refused edit or a failed write keeps it.
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { CandidateAccount } from '@prb/accounts';
 import {
@@ -262,8 +262,8 @@ export class ApplicationEditService {
     return { editNo };
   }
 
-  // The refusals of the state of the row (P12, P14): held, cancelled, no edit window, the window.
-  // The edit window of the version of the application.
+  // The refusals of the state of the row (P12, P14): held, cancelled, no edit window, the window,
+  // the count. The edit window of the version of the application.
   private checkState(row: ApplicationRow, drive: Drive, now: Date) {
     if (row.state === 'held') throw new CodedHttpException(409, 'application_held');
     if (row.state === 'cancelled') throw new CodedHttpException(409, 'application_cancelled');
@@ -274,6 +274,11 @@ export class ApplicationEditService {
     }
     if (state === 'not_open') throw new CodedHttpException(409, 'edit_window_not_open');
     if (state === 'closed') throw new CodedHttpException(409, 'edit_window_closed');
+    if (editsLeftOf(editWindow.maxEdits, row.editCount) === 0) {
+      throw new CodedHttpException(409, 'edit_limit_reached', {
+        details: { maxEdits: editWindow.maxEdits },
+      });
+    }
     return editWindow;
   }
 
