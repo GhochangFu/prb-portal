@@ -529,6 +529,26 @@ test('TC-R1-76-44 each page has 1 Code 39 barcode with its page letter', async (
   // Page 2: in the header, above `Educational Qualification`.
   const education = findOne(two, 'Educational Qualification');
   expect(code2.y).toBeGreaterThan(education.y + education.size);
+  // Lead review: the bars and the quiet zones (1.9 mm, 5.4 pt) are opaque. White spaces and black
+  // bars cover the watermark under the barcode, so a scanner reads no grey text in it.
+  for (const [page, code] of [
+    [one, code1],
+    [two, code2],
+  ] as const) {
+    const row = page.rects
+      .filter(
+        (rect) =>
+          rect.y <= code.y + 0.5 &&
+          rect.y + rect.height >= code.y + code.height - 0.5 &&
+          (rect.fill.every((part) => part >= 0.99) || rect.fill.every((part) => part <= 0.01)),
+      )
+      .map((rect) => ({ from: rect.x, to: rect.x + rect.width }))
+      .sort((a, b) => a.from - b.from);
+    let covered = code.x - 5;
+    for (const span of row) if (span.from <= covered + 0.05) covered = Math.max(covered, span.to);
+    expect(covered).toBeGreaterThanOrEqual(code.x + code.width + 5);
+    expect(row[0]?.from ?? Infinity).toBeLessThanOrEqual(code.x - 5);
+  }
 });
 
 test('TC-R1-76-45 the checksum is at the top right, in the header of page 2 and at the bottom left', async () => {
@@ -546,6 +566,11 @@ test('TC-R1-76-45 the checksum is at the top right, in the header of page 2 and 
     expect(top).toHaveLength(1);
     expect(bottom).toHaveLength(1);
     if (topRight) expect(top[0]?.x).toBeGreaterThan(HALF);
+    // Lead review: the checksum stays inside the side margins of 15 mm (42.5 pt).
+    for (const item of found) {
+      expect(item.x).toBeGreaterThanOrEqual(42.5 - 1);
+      expect(item.end).toBeLessThanOrEqual(PAGE_WIDTH - 42.5 + 1);
+    }
     for (const item of found) {
       expect(Math.abs(item.size - 6)).toBeLessThanOrEqual(0.2);
       expect(item.size).toBeLessThan(value.size);

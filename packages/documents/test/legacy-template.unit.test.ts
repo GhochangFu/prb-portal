@@ -316,6 +316,8 @@ describe('the template application_pdf_legacy', () => {
     expect(css).toContain('.bc .n { width: 3px; }');
     expect(css).toContain('.bc .w { width: 8px; }');
     expect(css).toContain('.bc .q { width: 30px; }');
+    // Lead review: the spaces are white, so the watermark does not show between the bars.
+    expect(css).toContain('.bc .s { background: #fff; }');
     expect(css).toContain('transform: scaleX(0.2375); transform-origin: right center;');
     const scale = Number(/transform: scaleX\(([0-9.]+)\)/.exec(css)?.[1]);
     const width = (cls: string): number =>
