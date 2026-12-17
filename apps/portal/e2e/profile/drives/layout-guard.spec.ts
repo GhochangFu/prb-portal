@@ -92,7 +92,9 @@ test.describe('R1-59 guard tests', () => {
       expect(record).toEqual(JSON.parse(await readFile(SIZES, 'utf8')) as unknown);
     }
     expect(profile.compactCount).toBe(0);
-    expect(drivesPage.compactCount).toBe(0);
+    // TC-R1-62-31 (revamp §6.5): the Advertisements list is in layout A, 1 rb-compact card for
+    // each of the 3 drives of T1 (old: 0).
+    expect(drivesPage.compactCount).toBe(3);
     expect(profile.inputHeight).toBe(48);
   });
 });

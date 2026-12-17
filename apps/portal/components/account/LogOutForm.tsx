@@ -7,6 +7,7 @@ import { logOut } from '../../lib/account-api.client';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
+import { AccountFrame } from './AccountFrame';
 import { FormAlert, NoScriptNotice } from './FormParts';
 import { at } from './messages';
 import { useDocumentTitle } from './useDocumentTitle';
@@ -37,9 +38,14 @@ export function LogOutForm({ lang }: { lang: Lang }): ReactElement {
   }
 
   return (
-    <>
-      <NoScriptNotice lang={lang} />
-      <PageHeader title={title} />
+    <AccountFrame
+      head={
+        <>
+          <NoScriptNotice lang={lang} />
+          <PageHeader title={title} />
+        </>
+      }
+    >
       <FormAlert
         key={failures}
         lang={lang}
@@ -67,6 +73,6 @@ export function LogOutForm({ lang }: { lang: Lang }): ReactElement {
           </Button>
         </div>
       </form>
-    </>
+    </AccountFrame>
   );
 }

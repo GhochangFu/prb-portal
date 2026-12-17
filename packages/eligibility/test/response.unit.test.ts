@@ -32,6 +32,7 @@ const ITEM = {
   },
   fee: { onlinePaise: 27000 },
   canStart: true,
+  categoryLabel: null,
 };
 
 describe('parseDriveListResponse', () => {
@@ -79,5 +80,40 @@ describe('parseDriveListResponse', () => {
     }
     const utc = { ...ITEM, opensAt: '2024-03-09T00:30:01Z' };
     expect(parseDriveListResponse({ drives: [utc] })).toStrictEqual({ drives: [utc] });
+  });
+
+  it('TC-R1-67-07 the check accepts an older answer with no key', () => {
+    const OLD: Record<string, unknown> = { ...ITEM };
+    delete OLD.categoryLabel;
+    // (a) An older API: the key is missing; the check gives null.
+    const old = parseDriveListResponse({ drives: [OLD] });
+    expect(old).not.toBeNull();
+    expect(old).toStrictEqual({ drives: [ITEM] });
+    expect(old?.drives[0]?.categoryLabel).toBeNull();
+    // (b) null stays null.
+    expect(parseDriveListResponse({ drives: [ITEM] })?.drives[0]?.categoryLabel).toBeNull();
+    // (c) A text stays the same.
+    const label = { ...ITEM, categoryLabel: { en: 'General', bn: 'সাধারণ' } };
+    expect(parseDriveListResponse({ drives: [label] })).toStrictEqual({ drives: [label] });
+    // (d) A newer API with 1 more key: the key is dropped.
+    expect(parseDriveListResponse({ drives: [{ ...label, posts: 1200 }] })).toStrictEqual({
+      drives: [label],
+    });
+  });
+
+  it('TC-R1-67-08 the check refuses a wrong type', () => {
+    for (const bad of [
+      'General',
+      5,
+      { en: 'General' },
+      { en: 'General', bn: 7 },
+      [],
+      true,
+    ] as unknown[]) {
+      expect(
+        parseDriveListResponse({ drives: [{ ...ITEM, categoryLabel: bad }] }),
+        JSON.stringify(bad),
+      ).toBeNull();
+    }
   });
 });

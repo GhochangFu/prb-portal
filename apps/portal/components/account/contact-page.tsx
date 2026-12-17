@@ -9,6 +9,7 @@ import { loadAccountView } from '../../lib/account-api.server';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
 import { otpMaxTries } from '../../lib/portal-env';
+import { AccountFrame } from './AccountFrame';
 import { ContactChangeFlow } from './ContactChangeFlow';
 import { at } from './messages';
 import { SessionWarning } from './SessionWarning';
@@ -37,8 +38,14 @@ export async function contactPage(lang: Lang, channel: Channel): Promise<ReactEl
   const current = channel === 'sms' ? account.value.mobile : account.value.email;
   return (
     <>
-      <PageHeader title={titleOf(lang, channel)} />
-      <ContactChangeFlow lang={lang} channel={channel} current={current} maxTries={otpMaxTries()} />
+      <AccountFrame head={<PageHeader title={titleOf(lang, channel)} />}>
+        <ContactChangeFlow
+          lang={lang}
+          channel={channel}
+          current={current}
+          maxTries={otpMaxTries()}
+        />
+      </AccountFrame>
       <SessionWarning lang={lang} returnTo={path} />
     </>
   );

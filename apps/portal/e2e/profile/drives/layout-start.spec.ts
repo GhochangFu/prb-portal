@@ -20,9 +20,10 @@ import {
   stepper,
 } from './layout-world';
 
-/** The 3 pairs of the strip of the start page (P4: no category). */
-const STRIP3: [string, string][] = [
+/** The 4 pairs of the strip of the start page (R1-67: the category of the drive for P1). */
+const STRIP4: [string, string][] = [
   ['Advt. no.', 'CONLADYCON24'],
+  ['Category', 'General'],
   ['Fee', '₹170'],
   ['Last date', '5 April 2024, 11:59 pm'],
 ];
@@ -84,9 +85,9 @@ test.describe('the start page in layout A', () => {
     );
     await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(NAME);
     await expect(main(page).getByRole('heading', { level: 1 })).toHaveText([NAME]);
-    expect(await stripPairs(page)).toEqual(STRIP3);
+    expect(await stripPairs(page)).toEqual(STRIP4);
     const pairs = main(page).locator('dl.rb-strip > div');
-    await expect(pairs.nth(2)).toHaveClass(/\brb-strip-warning\b/);
+    await expect(pairs.nth(3)).toHaveClass(/\brb-strip-warning\b/);
     await expect(main(page).locator('dl.rb-strip > div.rb-strip-warning')).toHaveCount(1);
 
     const card = startCard(page);
@@ -146,6 +147,7 @@ test.describe('the start page in layout A', () => {
       if (lang === 'bn') {
         await expect(main(page).locator('dl.rb-strip dt')).toHaveText([
           t('bn', 'frame.advtNo'),
+          t('bn', 'frame.category'),
           t('bn', 'frame.fee'),
           t('bn', 'strip.lastDate'),
         ]);

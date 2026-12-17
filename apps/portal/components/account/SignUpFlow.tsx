@@ -41,6 +41,7 @@ import { withBotCheck } from '../../lib/bot-check.client';
 import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
 import { useHydrated } from '../../lib/use-hydrated';
+import { AccountFrame } from './AccountFrame';
 import { FormAlert, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
 import { accountErrorMessage, at } from './messages';
 import { OtpPanel } from './OtpPanel';
@@ -509,8 +510,7 @@ export function SignUpFlow({
   }
 
   return (
-    <>
-      <PageHeader title={at(lang, 'account.signUp.h1')} />
+    <AccountFrame head={<PageHeader title={at(lang, 'account.signUp.h1')} />}>
       <p>
         {at(lang, 'account.signUp.lead')} <a href={logInHref}>{at(lang, 'account.action.logIn')}</a>
       </p>
@@ -651,6 +651,6 @@ export function SignUpFlow({
           </form>
         </section>
       ) : null}
-    </>
+    </AccountFrame>
   );
 }

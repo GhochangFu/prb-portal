@@ -231,3 +231,14 @@ export const R1_17_KEYS: readonly string[] = [
   // TC-R1-17-64 (lead request of 2026-12-16): the PDF action of a card on My applications.
   'applications.action.download',
 ];
+
+/** The new keys of R1-62 (plan Task 3): the overall badge of a drive card and the dashboard lead. */
+export const R1_62_KEYS: readonly string[] = [
+  'drives.badge.eligible',
+  'drives.badge.not_eligible',
+  'drives.badge.unknown',
+  'drives.badge.profile_incomplete',
+  'dashboard.lead',
+  // Owner answer OQ3 (b) of 2026-12-17: the empty line of the minimal Admit cards page.
+  'admitCards.empty',
+];

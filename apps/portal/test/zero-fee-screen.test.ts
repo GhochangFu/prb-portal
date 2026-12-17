@@ -154,7 +154,7 @@ describe('the confirmation of a zero-fee application', () => {
 describe('the strip and the drive card of a zero fee', () => {
   it('TC-R1-69-26 the strip values of the page', () => {
     const fromView = stripOfView(draftView(CODE, { fee: { onlinePaise: 0 } }), 'en');
-    const fromItem = stripOfItem(driveItem(CODE, { fee: { onlinePaise: 0 } }));
+    const fromItem = stripOfItem(driveItem(CODE, { fee: { onlinePaise: 0 } }), 'en');
     expect(fromView.feePaise).toBe(0);
     expect(fromItem.feePaise).toBe(0);
     for (const strip of [fromView, fromItem]) {

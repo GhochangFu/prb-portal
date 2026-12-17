@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
-import { R1_17_KEYS, R1_61_KEYS, R1_68_KEYS } from './support/i18n-later.js';
+import { R1_17_KEYS, R1_61_KEYS, R1_62_KEYS, R1_68_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -36,10 +36,14 @@ describe('the text of a cancelled application', () => {
       ['en', en],
       ['bn', bn],
     ] as const) {
-      // R1-17 and R1-61 keys came later to main (merges of main); they are not keys of main at
+      // R1-17, R1-61 and R1-62 keys came later to main (merges of main); they are not keys of main at
       // c6fd37d.
       const old = Object.entries(messages).filter(
-        ([key]) => key !== KEY && !R1_17_KEYS.includes(key) && !R1_61_KEYS.includes(key),
+        ([key]) =>
+          key !== KEY &&
+          !R1_17_KEYS.includes(key) &&
+          !R1_61_KEYS.includes(key) &&
+          !R1_62_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }
