@@ -74,6 +74,11 @@ const HELP_CATEGORY =
 const HELP_PAPER = 'Choose carefully. You cannot change this choice later.';
 
 const NCO_LABEL = 'Do you belong to the exempted category?';
+// Owner answer OQ1 (2026-12-17): MSP is the Meritorious Sports Person quota.
+const MSP_LABEL: Text = {
+  en: 'Are you a Meritorious Sports Person?',
+  bn: 'আপনি কি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন)?',
+};
 const NCO_REGISTRATION_LABEL =
   'Registration and NCO no. issued by the labour department, Govt. of W.B.';
 
@@ -215,8 +220,8 @@ describe('TC-R1-61-66 v2 differs from v1 only by the new content', () => {
         if (helped.has(field.id)) {
           delete copy.help;
         }
-        if (field.id === 'nco') {
-          copy.label = fieldOf(old, 'nco').label;
+        if (field.id === 'nco' || field.id === 'msp') {
+          copy.label = fieldOf(old, field.id).label;
         }
         return copy;
       });
@@ -228,6 +233,17 @@ describe('TC-R1-61-66 v2 differs from v1 only by the new content', () => {
       'rules',
     ]);
   });
+
+  it.each(CONSTABLE)(
+    'TC-R1-61-66 %s: the msp label of v2 names the Meritorious Sports Person quota',
+    (code) => {
+      const { label, ...rest } = fieldOf(v2(code), 'msp');
+      const { label: oldLabel, ...oldRest } = fieldOf(v1(code), 'msp');
+      expect(label).toStrictEqual(MSP_LABEL);
+      expect(oldLabel.en).toBe('Military service');
+      expect(rest).toStrictEqual(oldRest);
+    },
+  );
 
   it('TC-R1-61-66 wbp_si_2024: no v1 field changes other than its help', () => {
     const old = v1(SI);

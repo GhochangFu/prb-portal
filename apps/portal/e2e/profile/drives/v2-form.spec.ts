@@ -11,6 +11,7 @@ import { DBW, P1, T1, expect, test } from './apply-world';
 import { SI, V2_PERSONAL, startV2 } from './submit-world';
 
 const NCO_LABEL = 'Do you belong to the exempted category?';
+const MSP_LABEL = 'Are you a Meritorious Sports Person?';
 const NCO_NO_LABEL = 'Registration and NCO no. issued by the labour department, Govt. of W.B.';
 
 function main(page: Page): Locator {
@@ -77,14 +78,14 @@ async function fillDate(page: Page, id: string, day: string, month: string, year
   await main(page).locator(`[id="${id}-year"]`).fill(year);
 }
 
-/** Home Guard 3/0/0, the exempted answer, and Military service Yes with the 2 dates. */
+/** Home Guard 3/0/0, the exempted answer, and MSP Yes with the 2 dates. */
 async function fillServiceMsp(page: Page, exempted: 'Yes' | 'No'): Promise<void> {
   await group(page, 'Service group').getByRole('radio', { name: 'Home Guard' }).check();
   await main(page).getByRole('textbox', { name: 'Service: years', exact: true }).fill('3');
   await main(page).getByRole('textbox', { name: 'Service: months', exact: true }).fill('0');
   await main(page).getByRole('textbox', { name: 'Service: days', exact: true }).fill('0');
   await group(page, NCO_LABEL).getByRole('radio', { name: exempted }).check();
-  await group(page, 'Military service').getByRole('radio', { name: 'Yes' }).check();
+  await group(page, MSP_LABEL).getByRole('radio', { name: 'Yes' }).check();
   await fillDate(page, 'msp_from', '01', '06', '2021');
   await fillDate(page, 'msp_to', '01', '06', '2023');
 }
@@ -145,10 +146,10 @@ test.describe('the v2 form', () => {
     const row = (await apply.draftRows(DBW))[0];
     expect(row?.field_values).toMatchObject({ msp_area: 'national', msp_discipline: 'kabaddi' });
 
-    // Military service No: the 2 fields are not in the page and not in the body.
+    // MSP No: the 2 fields are not in the page and not in the body.
     await page.goto(`${W}?section=service`);
     await expect(heading(page, 'Service')).toBeVisible();
-    await group(page, 'Military service').getByRole('radio', { name: 'No' }).check();
+    await group(page, MSP_LABEL).getByRole('radio', { name: 'No' }).check();
     await expect(main(page).locator('[name="msp_area"]')).toHaveCount(0);
     await expect(main(page).locator('[name="msp_discipline"]')).toHaveCount(0);
     const request = page.waitForRequest((item) => item.method() === 'PUT');

@@ -329,7 +329,7 @@ test.describe('the v2 preview and submit', () => {
     await expect(
       main(page)
         .locator('#preview-checklist')
-        .getByText(/exempted|NCO|military/i),
+        .getByText(/exempted|NCO|military|Sports Person/i),
     ).toHaveCount(0);
   });
 });

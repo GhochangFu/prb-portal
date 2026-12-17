@@ -61,12 +61,14 @@ const V2_ADDRESS: (string | RegExp)[] = [
   'My permanent PIN code is 713303',
 ];
 const V2_FILES = [CHECKS[5], CHECKS[6]];
+// The msp box of v2: its label is a question (owner answer OQ1 2026-12-17).
+const MSP_BOX_NO = 'My are you a Meritorious Sports Person? is No';
 /** TC-R1-61-124 (a): 15 boxes, no community and no registration number. */
 export const CHECKS_V2_15: (string | RegExp)[] = [
   ...V2_HEAD,
   'My service group is Home Guard',
   ...V2_ADDRESS,
-  'My military service is No',
+  MSP_BOX_NO,
   'I belong to the exempted category: No',
   ...V2_FILES,
 ];
@@ -75,7 +77,7 @@ export const CHECKS_V2_17: (string | RegExp)[] = [
   ...V2_HEAD,
   'My service group is Home Guard',
   ...V2_ADDRESS,
-  'My military service is No',
+  MSP_BOX_NO,
   'My community is Garwali',
   'I belong to the exempted category: Yes',
   'My registration and NCO no. issued by the labour department, Govt. of W.B. is NCO/123',

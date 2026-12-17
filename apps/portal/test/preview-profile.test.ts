@@ -105,7 +105,8 @@ describe('TC-R1-61-125 the text of each box', () => {
     expect(text.perm_police_station).toBe('My permanent police station is Kotwali');
     expect(text.community).toBe('My community is Garwali');
     expect(text.nco).toBe('I belong to the exempted category: Yes');
-    expect(text.msp).toBe('My military service is Yes');
+    // The label of msp in v2 is a question (owner answer OQ1 2026-12-17).
+    expect(text.msp).toBe('My are you a Meritorious Sports Person? is Yes');
     expect(text.service_group).toMatch(/^My service group is (?!H$)\S/);
     expect(Object.values(text).join('|')).not.toMatch(/\btrue\b|\bfalse\b/);
   });
