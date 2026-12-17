@@ -167,8 +167,10 @@ describe('findAccountContacts', () => {
     expect((await after(first.registrationNo)).map((row) => row.id)).toStrictEqual([second.id]);
     expect(await after(second.registrationNo)).toStrictEqual([]);
     expect((await after('')).map((row) => row.id)).toStrictEqual([first.id, second.id]);
-    // The cursor is a parameter: a quote is a value that sorts after each number.
-    expect(await after("' or '1'='1")).toStrictEqual([]);
+    // The cursor is a parameter, compared as a text in "C" order: a quote sorts before each
+    // number (all accounts), z sorts after each number (none).
+    expect((await after("' or '1'='1")).map((row) => row.id)).toStrictEqual([first.id, second.id]);
+    expect(await after("z' or '1'='1")).toStrictEqual([]);
   });
 
   it('TC-R1-25-31 (store) the pages of a date with more accounts than the page size give each account 1 time', async () => {

@@ -228,9 +228,10 @@ export type AccountContactKey =
   | { by: 'registrationNo'; registrationNo: string }
   | { by: 'mobile'; mobile: string }
   | { by: 'email'; email: string }
-  | { by: 'dateOfBirth'; dateOfBirth: string };
+  | { by: 'dateOfBirth'; dateOfBirth: string; after?: string };
 
-// The most rows of a read by date of birth (a date is shared by many accounts).
+// The most rows of 1 read by date of birth (a date is shared by many accounts): 1 page. The next
+// page is the read with `after` = the registration number of the last row of the page.
 export const ACCOUNT_CONTACT_DATE_LIMIT = 1000;
 
 interface AccountContactRow extends AccountIdentityRow {
@@ -288,14 +289,16 @@ export function accountContactsStatement(
     case 'dateOfBirth':
       return isRealDate(key.dateOfBirth)
         ? sql<AccountContactRow>`select ${CONTACT_COLUMNS} from public.candidate_account
-            where date_of_birth = ${key.dateOfBirth}::date ${order}
-            limit ${ACCOUNT_CONTACT_DATE_LIMIT}`
+            where date_of_birth = ${key.dateOfBirth}::date
+            ${key.after === undefined ? sql`` : sql`and registration_no collate "C" > ${key.after}`}
+            ${order} limit ${ACCOUNT_CONTACT_DATE_LIMIT}`
         : undefined;
   }
 }
 
 // The accounts of the key, in the order of registration_no collate "C". A date of birth gives at
-// most ACCOUNT_CONTACT_DATE_LIMIT accounts. The key 'ids' reads many accounts with 1 statement
+// most ACCOUNT_CONTACT_DATE_LIMIT accounts (1 page), with `after` only the accounts with a
+// registration number after it ("C" order; keyset paging). The key 'ids' reads many accounts with 1 statement
 // (an ID that is not a UUID is ignored). A date that is not a real date: [] with no query.
 export async function findAccountContacts(
   db: Db,

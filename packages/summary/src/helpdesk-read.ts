@@ -6,8 +6,9 @@ import type { CandidateApplicationRow } from './applications-read.js';
 
 type Db = Kysely<unknown> | Transaction<unknown>;
 
-// The most rows of findApplicationsByNo (the same number can be in each drive).
-const FIND_BY_NO_LIMIT = 50;
+// The most rows of findApplicationsByNo that a caller uses (the same number can be in each drive).
+// The read gives 1 row more when there are more: then the caller says that the read was cut.
+export const FIND_BY_NO_LIMIT = 50;
 
 interface ByNoRow {
   candidate_id: string;
@@ -20,11 +21,12 @@ export function applicationsByNoStatement(applicationNo: string): RawBuilder<ByN
   return sql<ByNoRow>`select s.candidate_id, s.drive_code from public.candidate_summary s
     where s.application_no = ${applicationNo} and not s.deleted and s.candidate_id is not null
     order by s.drive_code collate "C", s.candidate_id collate "C"
-    limit ${FIND_BY_NO_LIMIT}`;
+    limit ${FIND_BY_NO_LIMIT + 1}`;
 }
 
 /** The rows with the application number, deleted false and a candidate (a draft has no number):
- *  at most 50, in the order of drive code ("C" order) and candidate ID. 1 statement, no lock. */
+ *  at most FIND_BY_NO_LIMIT + 1, in the order of drive code ("C" order) and candidate ID. More
+ *  than FIND_BY_NO_LIMIT rows: the read was cut (more rows can exist). 1 statement, no lock. */
 export async function findApplicationsByNo(
   db: Db,
   applicationNo: string,

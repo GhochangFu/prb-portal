@@ -22,6 +22,7 @@ export { readCandidateApplications } from './applications-read.js';
 export type { CandidateApplicationRow } from './applications-read.js';
 export {
   applicationsByNoStatement,
+  FIND_BY_NO_LIMIT,
   findApplicationsByNo,
   readApplicationsOfCandidates,
 } from './helpdesk-read.js';

@@ -25,6 +25,7 @@ import { CodedHttpException, LOGGER } from '@prb/http';
 import type { ProfileView } from '@prb/profile';
 import type { StaffAccount, StaffGrant } from '@prb/staff';
 import {
+  FIND_BY_NO_LIMIT,
   findApplicationsByNo,
   readApplicationsOfCandidates,
   readCandidateApplications,
@@ -154,11 +155,11 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-// The accounts of a search, and whether a read stopped at its limit (then more accounts can
-// match: the answer says more, never a silent cut).
+// The items of a search (more than HELPDESK_MAX_RESULTS when there are more), and whether a read
+// stopped at its limit (then more accounts can match: the answer says more, never a silent cut).
 interface Found {
-  accounts: AccountContact[];
-  capped: boolean;
+  items: SearchItem[];
+  cut: boolean;
 }
 
 type Trx = Transaction<unknown>;
@@ -210,12 +211,14 @@ export class HelpdeskService {
           const scope = helpdeskScope(await readDashboardDrives(trx), call.actor.role, call.grants);
           // The transaction rolls back: no audit event.
           if (scope.drives.length === 0) throw new ForbiddenException();
-          const found = await this.accountsOf(trx, input, scope);
-          const kept = await this.visibleItems(trx, found.accounts, scope);
+          const found =
+            input.kind === 'name_dob'
+              ? await this.nameItems(trx, input, scope)
+              : await this.keyItems(trx, input, scope);
           return {
             kind: input.kind,
-            items: kept.slice(0, HELPDESK_MAX_RESULTS),
-            more: found.capped || kept.length > HELPDESK_MAX_RESULTS,
+            items: found.items.slice(0, HELPDESK_MAX_RESULTS),
+            more: found.cut || found.items.length > HELPDESK_MAX_RESULTS,
           };
         },
         {
@@ -438,17 +441,24 @@ export class HelpdeskService {
     }
   }
 
-  // The accounts of the input, in the order of the registration number. An application number
-  // counts only in a drive of the scope (planner decision P3).
-  private async accountsOf(trx: Trx, input: SearchInput, scope: HelpdeskScope): Promise<Found> {
+  // The items of a search by a key (not name_dob), in the order of the registration number. An
+  // application number counts only in a drive of the scope (planner decision P3); a read of the
+  // number with more than FIND_BY_NO_LIMIT rows was cut (gate finding: the answer says more).
+  private async keyItems(
+    trx: Trx,
+    input: Exclude<SearchInput, { kind: 'name_dob' }>,
+    scope: HelpdeskScope,
+  ): Promise<Found> {
     let accounts: AccountContact[];
-    let capped = false;
+    let cut = false;
     switch (input.kind) {
       case 'application_no': {
         const rows = await findApplicationsByNo(trx, input.value);
+        cut = rows.length > FIND_BY_NO_LIMIT;
         const ids = [
           ...new Set(
             rows
+              .slice(0, FIND_BY_NO_LIMIT)
               .filter((row) => scope.drives.includes(row.driveCode))
               .map((row) => row.candidateId),
           ),
@@ -468,19 +478,38 @@ export class HelpdeskService {
       case 'email':
         accounts = await findAccountContacts(trx, { by: 'email', email: input.value });
         break;
-      case 'name_dob': {
-        const born = await findAccountContacts(trx, {
-          by: 'dateOfBirth',
-          dateOfBirth: input.dateOfBirth,
-        });
-        capped = born.length >= ACCOUNT_CONTACT_DATE_LIMIT;
-        accounts = born.filter(
-          (account) => nameLevel(input.value, account.name, 'name') >= FIELD_THRESHOLD,
-        );
-        break;
-      }
     }
-    return { accounts: [...accounts].sort(byRegistrationNo), capped };
+    const sorted = [...accounts].sort(byRegistrationNo);
+    return { items: await this.visibleItems(trx, sorted, scope), cut };
+  }
+
+  // The items of a search by name and date of birth (gate finding G1): each page of the accounts
+  // of the date (keyset paging on the registration number, ACCOUNT_CONTACT_DATE_LIMIT rows a page),
+  // the name match on each page, until there are more than HELPDESK_MAX_RESULTS items or the pages
+  // end. So no account of the date is lost, and more is true only when more items exist.
+  private async nameItems(
+    trx: Trx,
+    input: Extract<SearchInput, { kind: 'name_dob' }>,
+    scope: HelpdeskScope,
+  ): Promise<Found> {
+    const items: SearchItem[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const page = await findAccountContacts(trx, {
+        by: 'dateOfBirth',
+        dateOfBirth: input.dateOfBirth,
+        ...(after === undefined ? {} : { after }),
+      });
+      const matches = page.filter(
+        (account) => nameLevel(input.value, account.name, 'name') >= FIELD_THRESHOLD,
+      );
+      items.push(...(await this.visibleItems(trx, matches, scope)));
+      const last = page.at(-1);
+      if (items.length > HELPDESK_MAX_RESULTS) break;
+      if (page.length < ACCOUNT_CONTACT_DATE_LIMIT || last === undefined) break;
+      after = last.registrationNo;
+    }
+    return { items, cut: false };
   }
 
   // The items of the accounts with their visible rows (deleted false, drive in the scope), until
