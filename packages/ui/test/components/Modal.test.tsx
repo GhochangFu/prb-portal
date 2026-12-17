@@ -268,7 +268,9 @@ describe('Modal alert variant (R1-52)', () => {
           alert
           title="Your session will end soon"
           otherAction={{ label: 'Sign out', onClick: vi.fn() }}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+          }}
         >
           <p>Your session ends in 2 minutes.</p>
         </Modal>

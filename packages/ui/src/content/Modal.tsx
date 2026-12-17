@@ -4,7 +4,7 @@
 // returns it to the opener. In release 1 the only modal is the session warning (ux §5 p21, owner
 // decision 3). R1-52 adds the alert variant for the staff session warning of the console: the role
 // `alertdialog`, the body as the description, no Close button, and an optional safe action.
-import { useEffect, useId, useRef, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Icon } from '../primitives/Icon.js';
 import { t, type Lang } from '../text/i18n.js';
 
@@ -60,6 +60,9 @@ export function Modal({
   // The action that gets the focus when the dialog opens.
   const otherFirst = safeAction === undefined;
 
+  // Counts the closes of the browser, so that the effect runs again (see onClose below).
+  const [reopen, setReopen] = useState(0);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog === null) return;
@@ -70,7 +73,7 @@ export function Modal({
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open, otherFirst]);
+  }, [open, otherFirst, reopen]);
 
   return (
     <dialog
@@ -85,8 +88,12 @@ export function Modal({
         onClose();
       }}
       onClose={() => {
-        // A close that did not come from `open` (for example a second Escape).
-        if (open) onClose();
+        // A close that did not come from `open` (for example a second Escape: Chromium closes the
+        // dialog with no cancel event). If the host keeps `open`, the effect shows it again.
+        if (open) {
+          onClose();
+          setReopen((n) => n + 1);
+        }
       }}
     >
       <div className="rb-modal-head">
