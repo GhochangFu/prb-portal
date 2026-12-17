@@ -2,8 +2,10 @@
 // packages/audit/test stands for the world W of the test-case file: drive_a for kpsi26, drive_b for
 // wbpc26 (plan change of TC-R1-65-01 to 16). The rows of audit_anchor_run are read and written as
 // the superuser.
-import { CTX1, withAdmin, type AuditWorld } from '@prb/test-world';
-import { CENTRAL, DRIVE_A, DRIVE_B } from './audit-reset.js';
+import { CTX1, driveDb, withAdmin, type AuditWorld } from '@prb/test-world';
+import type { AuditTable } from '../../src/index.js';
+import { seedRange } from './anchor-world.js';
+import { CENTRAL, DRIVE_A, DRIVE_B, emptyAuditTables } from './audit-reset.js';
 
 // The run clocks of the test-case file (IST).
 export const R1 = '2026-12-17T10:05:00+05:30';
@@ -88,4 +90,28 @@ export function l0SeedRows(runAt = R1): SeedRunRow[] {
     last_seq,
     run_at: runAt,
   }));
+}
+
+// The time of each linked row of L0 (plan gap of the item plan: 1 fixed time).
+export const L0_LINKED_AT = '2026-12-17T09:00:00+05:30';
+
+// State L0 of the test-case file: state A with the more drives, the audit tables and
+// audit_anchor_run empty, then the linked rows of L0 (prb_central audit_event 1 to 5 and
+// audit_change 1 to 7; drive_a 1 to 3 and 1 to 20; drive_b 1 to 2 and 1 to 4). The audit tables
+// of the more drives stay empty.
+export async function stateL0(world: AuditWorld, ...moreDrives: string[]): Promise<void> {
+  await world.stateA(...moreDrives);
+  await emptyAuditTables(world, [CENTRAL, DRIVE_A, DRIVE_B, ...moreDrives.map(driveDb)]);
+  await world.guardOff(CENTRAL, (admin) => admin.query('truncate audit_anchor_run'));
+  const counts: readonly [string, AuditTable, number][] = [
+    [CENTRAL, 'audit_event', 5],
+    [CENTRAL, 'audit_change', 7],
+    [DRIVE_A, 'audit_event', 3],
+    [DRIVE_A, 'audit_change', 20],
+    [DRIVE_B, 'audit_event', 2],
+    [DRIVE_B, 'audit_change', 4],
+  ];
+  for (const [database, table, last] of counts) {
+    await seedRange(world, database, table, 1, last, () => L0_LINKED_AT);
+  }
 }
