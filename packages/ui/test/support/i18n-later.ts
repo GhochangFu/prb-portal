@@ -242,3 +242,34 @@ export const R1_62_KEYS: readonly string[] = [
   // Owner answer OQ3 (b) of 2026-12-17: the empty line of the minimal Admit cards page.
   'admitCards.empty',
 ];
+
+/** The new keys of R1-22 (plan Task 8): the edit of a submitted application in its edit window. */
+export const R1_22_KEYS: readonly string[] = [
+  'applications.action.edit',
+  'edit.title',
+  'edit.left.one',
+  'edit.left.many',
+  'edit.left.oneMore',
+  'edit.left.manyMore',
+  'edit.closesOn',
+  'edit.closed',
+  'edit.notOpen',
+  'edit.used',
+  'edit.held',
+  'edit.sendOtp',
+  'edit.otpSent',
+  'edit.otpLabel',
+  'edit.save',
+  'edit.saved',
+  'edit.error.otp',
+  'edit.error.verification',
+  'edit.error.otpWait',
+  'edit.error.notEligible',
+  'edit.error.field',
+  'edit.error.value',
+  'edit.error.category',
+  'edit.error.noChange',
+  'edit.error.fee',
+  'edit.error.unavailable',
+  'edit.error.generic',
+];
