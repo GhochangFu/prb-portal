@@ -50,7 +50,8 @@ function median(values: number[]): number {
 
 // The body of an answer without its request ID.
 function withoutRequestId(body: unknown): Record<string, unknown> {
-  const { requestId: _requestId, ...rest } = body as Record<string, unknown>;
+  const rest = { ...(body as Record<string, unknown>) };
+  delete rest.requestId;
   return rest;
 }
 
@@ -178,8 +179,8 @@ describe('POST /admin/v1/password-reset/otp', () => {
       }
     }
     const medians = Object.fromEntries(
-      paths.map((email) => [
-        email.split('@')[0],
+      paths.map((email): [string, number] => [
+        email.split('@')[0] ?? email,
         Math.round(median(times.get(email) ?? []) * 10) / 10,
       ]),
     );
@@ -289,7 +290,13 @@ describe('POST /admin/v1/password-reset/otp', () => {
     const answer = JSON.stringify({ headers: res.headers, body: res.text });
     const logs = m.logs.lines.join('\n');
     const dump = await w.dump();
-    const audit = JSON.stringify([await w.auditEvents(), await w.auditChanges()]);
+    // The rows of the request (the seed rows of the test have the e-mail of the account).
+    const requestId = res.headers['x-request-id'];
+    const audit = JSON.stringify([
+      (await w.auditEvents()).filter((row) => row.action !== 'test.seed'),
+      (await w.auditChanges()).filter((row) => row.request_id === requestId),
+    ]);
+    expect(audit).toContain(REQUESTED);
     // Redis has the OTP state (a keyed hash of the code); the queue has the job encrypted.
     expect(dump).toContain('otp:state:staff_password_reset:');
     for (const text of [answer, logs, dump, audit]) expectNoSecret(text, [code, PA1]);
