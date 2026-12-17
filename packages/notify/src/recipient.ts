@@ -6,7 +6,14 @@ import { NotifyError } from './errors.js';
 
 export const CHANNELS = ['sms', 'email'] as const;
 export type Channel = (typeof CHANNELS)[number];
-export const PURPOSES = ['registration', 'password_reset', 'contact_change'] as const;
+// R1-22: application_edit is the OTP before an edit of a submitted application (SMS to the mobile
+// of the account, behind a login).
+export const PURPOSES = [
+  'registration',
+  'password_reset',
+  'contact_change',
+  'application_edit',
+] as const;
 export type Purpose = (typeof PURPOSES)[number];
 // The purposes of the public routes.
 export const PUBLIC_PURPOSES = ['registration', 'password_reset'] as const;
