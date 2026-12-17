@@ -56,8 +56,6 @@ const PAGE_HEIGHT = 842;
 const HALF = PAGE_WIDTH / 2;
 /** The footer zone: 57 pt (20 mm) from the bottom. */
 const FOOTER = 57;
-/** The value font of the f0 class (planner decision P8). */
-const VALUE_SIZE = 9.5;
 
 let renderer: PdfRenderer;
 
@@ -192,6 +190,15 @@ function oneLine(text: string): string {
 /** The text of the page without the watermark and without spaces. */
 function pageNoSpace(page: Page): string {
   return noSpace(linesText(page).join(''));
+}
+
+/** The text without spaces of the items of the page that start from x `left` to x `right`. */
+function columnNoSpace(page: Page, left: number, right: number): string {
+  const lines = textLinesOf(
+    page.texts,
+    (item) => isWatermark(item) || item.x < left - 0.5 || item.x >= right - 0.5,
+  );
+  return noSpace(lines.map((line) => line.text).join(''));
 }
 
 function isBold(item: PdfTextItem): boolean {
@@ -665,10 +672,17 @@ test('TC-R1-76-48 the longest values keep 2 pages and cut no text', async () => 
 
     // Page 2: the 4 boards, the organisation, the 5 declaration items and the page number.
     const text2 = pageNoSpace(two);
-    for (const row of candidate.profile.education) expect(text2).toContain(noSpace(row.board));
+    // A board and the organisation wrap in their column: read the text of the column.
+    const boards = columnNoSpace(
+      two,
+      findOne(two, 'Name of the Board / Council / University').x,
+      findOne(two, 'Marks % / Grade').x,
+    );
+    for (const row of candidate.profile.education) expect(boards).toContain(noSpace(row.board));
     const organisation = candidate.values.govt_organisation;
     expect(typeof organisation).toBe('string');
-    expect(text2).toContain(noSpace(String(organisation)));
+    const right = columnNoSpace(two, findOne(two, 'Organization Name :').x, PAGE_WIDTH);
+    expect(right).toContain(noSpace(`Organization Name : ${String(organisation)}`));
     for (const [index, text] of declarationTexts().entries()) {
       expect(text2).toContain(noSpace(`(${['i', 'ii', 'iii', 'iv', 'v'][index] ?? ''}) ${text}`));
     }
@@ -676,14 +690,15 @@ test('TC-R1-76-48 the longest values keep 2 pages and cut no text', async () => 
     expect(two.images).toHaveLength(1);
 
     // Each text item is inside a margin of 8 mm (the watermark covers the full page).
-    for (const page of pages) {
-      for (const item of page.texts.filter((entry) => !isWatermark(entry))) {
-        expect(item.x, item.text).toBeGreaterThanOrEqual(22);
-        expect(item.x + item.width, item.text).toBeLessThanOrEqual(573);
-        expect(item.y, item.text).toBeGreaterThanOrEqual(20);
-        expect(item.y + item.size, item.text).toBeLessThanOrEqual(822);
-      }
-    }
+    const outside = pages
+      .flatMap((page) => page.texts)
+      .filter((item) => !isWatermark(item))
+      .filter(
+        (item) =>
+          item.x < 22 || item.x + item.width > 573 || item.y < 20 || item.y + item.size > 822,
+      )
+      .map((item) => `${item.text} ${String(item.x)} ${String(item.y)}`);
+    expect(outside).toEqual([]);
 
     // The barcode of page 1: its text, inside its box, not over the photo or a checksum line.
     const codes = barcodesOf(one.rects);
