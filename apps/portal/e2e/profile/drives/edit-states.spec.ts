@@ -9,6 +9,7 @@ import { ORIGIN } from '../world';
 import {
   DE,
   DN,
+  DN_NUMBER,
   E1,
   E2,
   E_AFTER,
@@ -145,7 +146,7 @@ test.describe('the states of the edit page', () => {
     await edit.drive(DN);
     await edit.submitted(page, E1, DN);
     await openEdit(page, 'en', DN, false);
-    await expect(main(page)).toContainText(NUMBER);
+    await expect(main(page)).toContainText(DN_NUMBER);
     const text = await main(page).innerText();
     for (const start of EDIT_TEXT_STARTS) expect(text, start).not.toContain(start);
     await readOnly(page, '(c)');
