@@ -31,6 +31,12 @@
 //   run.
 // - The key is different for each run (decision D2), and the job does not read the store before
 //   the put: a retry and 2 workers put 2 objects at 2 keys. No key gets a second version.
+// - R1-43 (decision D10): after the put and the run rows, a run at or after 01:00 IST puts the
+//   daily summary of the day before (jobs/anchor-day.ts) when that day has anchor objects and no
+//   summary. It lists 2 prefixes of that day (the summaries, then the anchors) and reads the
+//   anchor objects of that day. 2 workers can put 2 summaries with the same points. An error of
+//   this step gives 1 error line (audit_anchor_day_failed, name and code only) and the run
+//   returns.
 // - R1-65 (owner answer Q3 of 2026-12-14; it replaces decision D3 of R1-41): the job records each
 //   run in audit_anchor_run of prb_central (jobs/anchor-run.ts), 1 row for each database and table,
 //   in 1 withAudit transaction after the put. A failed run is recorded too: the store check or the
@@ -59,6 +65,7 @@ import {
   type AnchorRunErrorCode,
   type AnchorRunRow,
 } from './anchor-run.js';
+import { writeDaySummary } from './anchor-day.js';
 import { errorFields, logTableFailed } from './failures.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 import { checkStore } from './store-check.js';
@@ -307,6 +314,16 @@ export async function runAuditAnchor(
     throw error;
   }
   await record(runRowsOf(reads));
+  // R1-43: the summary of the day before. An error here does not fail the run: the anchor object
+  // of the run is in the store.
+  try {
+    await writeDaySummary(deps.store, now, deps.retentionDays);
+  } catch (error) {
+    deps.logger.error(
+      { event: 'audit_anchor_day_failed', ...errorFields(error) },
+      'audit anchor day failed',
+    );
+  }
   const entries = reads.map((read) => read.entry);
   const count = (status: AuditAnchorEntry['status']): number =>
     entries.filter((entry) => entry.status === status).length;
