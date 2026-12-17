@@ -548,6 +548,23 @@ test('TC-R1-76-44 each page has 1 Code 39 barcode with its page letter', async (
     for (const span of row) if (span.from <= covered + 0.05) covered = Math.max(covered, span.to);
     expect(covered).toBeGreaterThanOrEqual(code.x + code.width + 5);
     expect(row[0]?.from ?? Infinity).toBeLessThanOrEqual(code.x - 5);
+    // Item gate (nit): the drawn sizes of E13 in the PDF. Narrow 0.19 mm (0.54 pt), wide 0.50 mm
+    // (1.42 pt), quiet zone 1.88 mm (5.33 pt) at each side.
+    const inRow = page.rects.filter(
+      (rect) => Math.abs(rect.y - code.y) < 0.5 && Math.abs(rect.height - code.height) < 0.5,
+    );
+    const bars = inRow.filter((rect) => rect.fill.every((part) => part <= 0.01));
+    const spaces = inRow.filter((rect) => rect.fill.every((part) => part >= 0.99));
+    const narrow = bars.filter((rect) => rect.width < 1);
+    const wide = bars.filter((rect) => rect.width >= 1);
+    expect(narrow.length).toBeGreaterThan(0);
+    expect(wide.length).toBeGreaterThan(0);
+    for (const rect of narrow) expect(Math.abs(rect.width - 0.54)).toBeLessThanOrEqual(0.06);
+    for (const rect of wide) expect(Math.abs(rect.width - 1.42)).toBeLessThanOrEqual(0.06);
+    const first = spaces.reduce((a, b) => (b.x < a.x ? b : a));
+    const last = spaces.reduce((a, b) => (b.x > a.x ? b : a));
+    for (const quiet of [first, last])
+      expect(Math.abs(quiet.width - 5.33)).toBeLessThanOrEqual(0.1);
   }
 });
 
