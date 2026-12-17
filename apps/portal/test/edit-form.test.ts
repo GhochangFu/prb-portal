@@ -411,6 +411,27 @@ describe('the edit form of a submitted application', () => {
     expect(input(page.container, 'service_years').value).toBe('5');
   });
 
+  it('R1-22 P22 m a new code (Send OTP again) empties the 6 boxes', async () => {
+    requestEditOtp.mockResolvedValue({
+      ok: true,
+      value: { expiresInSeconds: 600, resendAfterSeconds: 0 },
+    });
+    const page = show(editView());
+    await changeAndType(page.container);
+    const send = button(page.container, 'Send OTP');
+    if (send === undefined) throw new Error('no Send OTP');
+    fireEvent.click(send);
+    await waitFor(() => {
+      expect(requestEditOtp).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      const boxes = [...page.container.querySelectorAll<HTMLInputElement>('.rb-otp input')];
+      expect(boxes.map((box) => box.value)).toEqual(['', '', '', '', '', '']);
+    });
+    const first = page.container.querySelector<HTMLInputElement>('.rb-otp input');
+    expect(document.activeElement).toBe(first);
+  });
+
   it('R1-22 P22 f the card of a complete application shows Edit the application only with the edit key', () => {
     const base: ApplicationListItem = {
       driveCode: 't_edit_2024',
