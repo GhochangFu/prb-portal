@@ -8,7 +8,7 @@ import { editOutcomeOf, type EditAnswer } from '../lib/edit-messages.js';
 type Messages = Record<string, string>;
 
 function readMessages(lang: 'en' | 'bn'): Messages {
-  const file = new URL(`../../../packages/ui/i18n/${lang}.json`, `file://${process.cwd()}/`);
+  const file = new URL(`../../packages/ui/i18n/${lang}.json`, `file://${process.cwd()}/`);
   return JSON.parse(readFileSync(file, 'utf8')) as Messages;
 }
 

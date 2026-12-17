@@ -14,6 +14,7 @@ import {
   type ApplicationsResponse,
 } from '@prb/summary/applications-response';
 import { cache } from 'react';
+import { parseEditView, type EditView } from './edit-view';
 import { candidateApiUrl } from './portal-env';
 import { missingSectionsOf } from './profile-sections';
 
@@ -143,6 +144,48 @@ export async function loadDraft(
   if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseDraftView((await res.json()) as unknown);
+  if (value === null) throw new Error('candidate_api_bad_answer');
+  return { status: 'ok', value };
+}
+
+export type LoadedEdit =
+  | { status: 'ok'; value: EditView }
+  | { status: 'unauthorized' }
+  | { status: 'drive_not_found' }
+  // 404 application_not_found, 409 application_not_submitted: the page shows the application.
+  | { status: 'not_editable' }
+  | { status: 'unavailable' };
+
+/**
+ * GET /candidate/v1/drives/<code>/application/edit (R1-22): the EditView. 404 drive_not_found
+ * gives its status; 404 application_not_found and 409 application_not_submitted give
+ * `not_editable`; 503 drive_unavailable gives `unavailable`. Each other status, a timeout, and an
+ * answer that parseEditView refuses, throws.
+ */
+export async function loadApplicationEdit(
+  sessionToken: string | undefined,
+  driveCode: string,
+): Promise<LoadedEdit> {
+  if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
+  const res = await get(
+    `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/edit`,
+    sessionToken,
+  );
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 404 || res.status === 409 || res.status === 503) {
+    const code = (await errorBodyOf(res))?.error;
+    if (res.status === 503 && code === 'drive_unavailable') return { status: 'unavailable' };
+    if (res.status === 404 && code === 'drive_not_found') return { status: 'drive_not_found' };
+    if (
+      (res.status === 404 && code === 'application_not_found') ||
+      (res.status === 409 && code === 'application_not_submitted')
+    ) {
+      return { status: 'not_editable' };
+    }
+  }
+  if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
+  // An answer of another shape is not cast: the portal shows its error page.
+  const value = parseEditView((await res.json()) as unknown);
   if (value === null) throw new Error('candidate_api_bad_answer');
   return { status: 'ok', value };
 }

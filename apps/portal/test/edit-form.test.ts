@@ -161,7 +161,7 @@ describe('the edit form of a submitted application', () => {
     );
     expect(button(page.container, 'Send OTP')).toBeDefined();
     // The other values show as text.
-    expect(page.container.textContent).toContain('Domicile');
+    expect(page.container.textContent).toContain('State of domicile');
   });
 
   it('R1-22 P22 b a closed, not open, none, held or used-up view has no input with a name and no Send OTP', () => {
@@ -195,7 +195,7 @@ describe('the edit form of a submitted application', () => {
         expect(page.container.textContent).toContain(text);
       }
       // The values show as text.
-      expect(page.container.textContent).toContain('Domicile');
+      expect(page.container.textContent).toContain('State of domicile');
       cleanup();
     }
   });

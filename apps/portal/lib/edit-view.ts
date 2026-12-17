@@ -1,0 +1,98 @@
+// R1-22 (plan Task 6 contract): the answer of GET and POST .../application/edit (EditView). The
+// page reads it with parseEditView: an answer of another shape is not cast.
+import { parseDraftView, type DraftView } from '@prb/application/form';
+import type { EditWindowState } from '@prb/drives';
+
+export interface CategoryChange {
+  from: string;
+  to: string[];
+}
+
+export interface EditView {
+  applicationNo: string;
+  /** The version of the application: edit count + 1. The save sends it back. */
+  version: number;
+  window: EditWindowState;
+  held: boolean;
+  editsUsed: number;
+  /** 0 when window is 'none'. */
+  editsLeft: number;
+  opensAt?: string | undefined;
+  closesAt?: string | undefined;
+  maxEdits?: number | undefined;
+  /** The fields that an edit can change; not for 'none'. */
+  fields?: string[] | undefined;
+  categoryChanges?: CategoryChange[] | undefined;
+  /** The submitted view: the current values. */
+  view: DraftView;
+}
+
+const WINDOWS: readonly EditWindowState[] = ['none', 'not_open', 'open', 'closed'];
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isTexts(value: unknown): value is string[] {
+  return Array.isArray(value) && (value as unknown[]).every((item) => typeof item === 'string');
+}
+
+function optional<T>(
+  body: Record<string, unknown>,
+  key: string,
+  check: (value: unknown) => value is T,
+): { ok: boolean; value: T | undefined } {
+  const value = body[key];
+  if (value === undefined) return { ok: true, value: undefined };
+  return check(value) ? { ok: true, value } : { ok: false, value: undefined };
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function isChanges(value: unknown): value is CategoryChange[] {
+  return (
+    Array.isArray(value) &&
+    (value as unknown[]).every(
+      (item) => isObject(item) && typeof item.from === 'string' && isTexts(item.to),
+    )
+  );
+}
+
+/** The EditView of an answer, or null when the answer has another shape. */
+export function parseEditView(body: unknown): EditView | null {
+  if (!isObject(body)) return null;
+  const { applicationNo, version, window, held, editsUsed, editsLeft } = body;
+  if (typeof applicationNo !== 'string' || !isCount(version) || version < 1) return null;
+  if (!WINDOWS.includes(window as EditWindowState) || typeof held !== 'boolean') return null;
+  if (!isCount(editsUsed) || !isCount(editsLeft)) return null;
+  const opensAt = optional(body, 'opensAt', isText);
+  const closesAt = optional(body, 'closesAt', isText);
+  const maxEdits = optional(body, 'maxEdits', isCount);
+  const fields = optional(body, 'fields', isTexts);
+  const categoryChanges = optional(body, 'categoryChanges', isChanges);
+  if (![opensAt, closesAt, maxEdits, fields, categoryChanges].every((item) => item.ok)) {
+    return null;
+  }
+  const view = parseDraftView(body.view);
+  if (view === null) return null;
+  return {
+    applicationNo,
+    version,
+    window: window as EditWindowState,
+    held,
+    editsUsed,
+    editsLeft,
+    opensAt: opensAt.value,
+    closesAt: closesAt.value,
+    maxEdits: maxEdits.value,
+    fields: fields.value?.map((id) => id),
+    categoryChanges: categoryChanges.value?.map((item) => ({ from: item.from, to: [...item.to] })),
+    view,
+  };
+}
