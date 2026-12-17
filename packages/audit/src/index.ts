@@ -11,8 +11,8 @@ export {
   parseConnectionUrl,
 } from './connection.js';
 export type { ConnectionTarget, PoolOptions } from './connection.js';
-export { withAudit } from './with-audit.js';
-export type { WithAuditOptions } from './with-audit.js';
+export { addAuditEvent, withAudit, withAuditContext } from './with-audit.js';
+export type { AuditActorContext, WithAuditOptions } from './with-audit.js';
 export { JsonNumber, canonicalJson, parseLossless } from './canonical-json.js';
 export type { JsonValue } from './canonical-json.js';
 export {

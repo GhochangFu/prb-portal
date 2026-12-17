@@ -53,13 +53,15 @@ const REVOKED: MeLike = {
 const BOSS: MeLike = { role: 'boss', permissions: [grant('helpdesk.search', 'kpsi26')] };
 
 describe('console navigation', () => {
-  it('TC-R1-24-32 with all 9 keys built, shows only the functions of the role and the grants', () => {
+  it('TC-R1-24-32 with all 10 keys built, shows only the functions of the role and the grants', () => {
     expect(consoleNavigation(SA1, ALL_KEYS)).toEqual(ALL_KEYS);
-    // R1-26: PA1 reads the duplicate queue (duplicate.read).
+    // R1-26: PA1 reads the duplicate queue (duplicate.read). R1-68: PA1 decides the holds
+    // (hold.decide).
     expect(consoleNavigation(PA1, ALL_KEYS)).toEqual([
       'dashboard',
       'drives',
       'duplicates',
+      'holds',
       'audit',
     ]);
     expect(consoleNavigation(PU1, ALL_KEYS)).toEqual(['helpdesk']);
@@ -73,18 +75,20 @@ describe('console navigation', () => {
   });
 
   it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration, the duplicate check and the audit log', () => {
-    // R1-28 adds the audit log, R1-26 the duplicate check.
-    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'duplicates', 'audit']);
+    // R1-28 adds the audit log, R1-26 the duplicate check, R1-68 the held applications.
+    expect(BUILT_FUNCTIONS).toEqual(['dashboard', 'drives', 'duplicates', 'holds', 'audit']);
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
       'duplicates',
+      'holds',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
       'duplicates',
+      'holds',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
@@ -102,12 +106,14 @@ describe('console navigation', () => {
       'dashboard',
       'drives',
       'duplicates',
+      'holds',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
       'duplicates',
+      'holds',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual([]);
@@ -128,7 +134,7 @@ describe('console navigation', () => {
       role: 'prb_user',
       permissions: [grant('duplicate.check', null, { revokedAt: '2026-12-15T09:00:00.000Z' })],
     };
-    const all = ['dashboard', 'drives', 'duplicates', 'audit'];
+    const all = ['dashboard', 'drives', 'duplicates', 'holds', 'audit'];
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual(all);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);
     expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).toEqual(['duplicates']);
@@ -142,6 +148,32 @@ describe('console navigation', () => {
       vi
         .mocked(allows)
         .mock.calls.some(([role, , code]) => role === 'prb_user' && code === 'duplicate.read'),
+    ).toBe(true);
+  });
+
+  it('TC-R1-68-79 (navigation) the function holds follows hold.decide', () => {
+    vi.mocked(allows).mockClear();
+    const PU5: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('duplicate.review', 't_nofee_2024')],
+    };
+    // A grant of hold.decide to a PRB user: the role cannot have it, so it gives nothing.
+    const forged: MeLike = { role: 'prb_user', permissions: [grant('hold.decide', null)] };
+    expect(BUILT_FUNCTIONS).toContain('holds');
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toContain('holds');
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toContain('holds');
+    expect(consoleNavigation(PU4, BUILT_FUNCTIONS)).not.toContain('holds');
+    expect(consoleNavigation(PU5, BUILT_FUNCTIONS)).not.toContain('holds');
+    expect(consoleNavigation(forged, BUILT_FUNCTIONS)).not.toContain('holds');
+    expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).not.toContain('holds');
+    // The order: after the duplicate check, before the audit log.
+    const keys = consoleNavigation(PA1, BUILT_FUNCTIONS);
+    expect(keys.indexOf('holds')).toBe(keys.indexOf('duplicates') + 1);
+    // The rule of the key is allows() of @prb/staff with hold.decide (no second copy).
+    expect(
+      vi
+        .mocked(allows)
+        .mock.calls.some(([role, , code]) => role === 'prb_admin' && code === 'hold.decide'),
     ).toBe(true);
   });
 

@@ -30,6 +30,7 @@ import { createWorkerLogger } from './logger.js';
 import { createAuditProcessor } from './processors/audit.processor.js';
 import { createDuplicateProcessor } from './processors/duplicate.processor.js';
 import { createFilePrintProcessor } from './processors/file-print.processor.js';
+import { createHoldProcessor } from './processors/hold.processor.js';
 import { createSummaryProcessor } from './processors/summary.processor.js';
 import { processSystemJob } from './processors/system.processor.js';
 import {
@@ -39,6 +40,8 @@ import {
   DUPLICATE_JOBS,
   FILE_JOBS,
   FILE_PRINT_SWEEP_INTERVAL_MS,
+  HOLD_CHECK_INTERVAL_MS,
+  HOLD_JOBS,
   QUEUES,
   SUMMARY_JOBS,
 } from './queues.js';
@@ -49,7 +52,8 @@ export interface WorkerOptions {
   // Default true: register the 4 audit job schedulers (audit-link on the queue `audit-link`,
   // audit-anchor on the queue `audit-anchor`, the other 2 on the queue `audit`) and the 2 summary
   // job schedulers (summary-copy and drive-statistics, each on its queue), and the scheduler of
-  // the duplicate check (duplicate-check, each 5 s).
+  // the duplicate check (duplicate-check, each 5 s), and the scheduler of the hold re-check
+  // (hold-check, each 5 s; R1-68).
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
@@ -155,13 +159,14 @@ async function scheduleSummary(
 }
 
 // 1 error line for each failed attempt of a job of the worker (`event`: audit_job_failed,
-// summary_job_failed, duplicate_job_failed, file_print_job_failed or documents_job_failed), so
-// that a job that fails (for example because the store does not answer) is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
+// summary_job_failed, duplicate_job_failed, hold_job_failed, file_print_job_failed or
+// documents_job_failed), so that a job that fails (for example because the store does not answer)
+// is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
 // its message: it can hold a URL.
 function logFailures(
   worker: Worker,
   logger: Logger,
-  kind: 'audit' | 'summary' | 'duplicate' | 'file_print' | 'documents',
+  kind: 'audit' | 'summary' | 'duplicate' | 'hold' | 'file_print' | 'documents',
   expected: (error: Error) => boolean = () => false,
 ): void {
   worker.on('failed', (job, error) => {
@@ -347,6 +352,7 @@ export async function startWorker(
       AUDIT_ANCHOR_JOB,
       ...Object.values(SUMMARY_JOBS),
       ...Object.values(DUPLICATE_JOBS),
+      ...Object.values(HOLD_JOBS),
       ...Object.values(FILE_JOBS),
       ...Object.values(DOCUMENT_JOBS),
       NOTIFICATION_JOB,
@@ -409,6 +415,13 @@ export async function startWorker(
     { connection, concurrency: 1, ...common },
   );
   logFailures(duplicate, logger, 'duplicate');
+  // 1 hold re-check worker, 1 job at a time (R1-68).
+  const hold = new Worker(
+    QUEUES.holdCheck,
+    createHoldProcessor({ config, logger, now: options.now }),
+    { connection, concurrency: 1, ...common },
+  );
+  logFailures(hold, logger, 'hold');
   const filePrint = startFilePrint(config, options, { connection, logger, common });
   // The document jobs (R1-17) with the store of the print worker.
   const documents = startDocuments(config, options, {
@@ -429,6 +442,7 @@ export async function startWorker(
     anchor,
     ...summary,
     duplicate,
+    hold,
     ...(filePrint?.workers ?? []),
     ...(documents?.workers ?? []),
   ];
@@ -439,6 +453,7 @@ export async function startWorker(
   const statisticsQueue = new Queue(QUEUES.driveStatistics, { connection, ...common });
   // The queue summary-rebuild needs no Queue object here: it has no scheduler.
   const duplicateQueue = new Queue(QUEUES.duplicateCheck, { connection, ...common });
+  const holdQueue = new Queue(QUEUES.holdCheck, { connection, ...common });
   const queues = [
     queue,
     linkQueue,
@@ -446,6 +461,7 @@ export async function startWorker(
     copyQueue,
     statisticsQueue,
     duplicateQueue,
+    holdQueue,
     ...(filePrint?.queues ?? []),
     ...(documents?.queues ?? []),
   ];
@@ -460,6 +476,11 @@ export async function startWorker(
       DUPLICATE_JOBS.check,
       { every: DUPLICATE_CHECK_INTERVAL_MS },
       { name: DUPLICATE_JOBS.check, opts: SUMMARY_TEMPLATE_OPTIONS },
+    );
+    await holdQueue.upsertJobScheduler(
+      HOLD_JOBS.check,
+      { every: HOLD_CHECK_INTERVAL_MS },
+      { name: HOLD_JOBS.check, opts: SUMMARY_TEMPLATE_OPTIONS },
     );
     await filePrint?.schedule();
     await documents?.schedule();

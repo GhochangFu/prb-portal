@@ -71,10 +71,10 @@ describe('R1-42 DELETE and TRUNCATE with the context', () => {
     const before = await lastChangeId(DRIVE_A);
     await withClient('su', DRIVE_A, async (c) => {
       // R1-16 (review fix 6): application_draft has a foreign key to application. R1-17: also
-      // application_document and application_message.
+      // application_document and application_message. R1-68: also application_hold.
       await inTx(c, { id: 'adm-0007', role: 'super_admin', reason: RS }, (k) =>
         k.query(
-          'truncate application, application_document, application_draft, application_message',
+          'truncate application, application_document, application_draft, application_hold, application_message',
         ),
       );
     });
@@ -94,6 +94,7 @@ describe('R1-42 DELETE and TRUNCATE with the context', () => {
       'application',
       'application_document',
       'application_draft',
+      'application_hold',
       'application_message',
     ]);
     const rows = all.filter((row) => row.table_name === 'application');

@@ -10,6 +10,13 @@ import {
   type DuplicatePairAnswer,
   type DuplicateQueueAnswer,
 } from './duplicate-view';
+import {
+  HOLD_ID,
+  type ActAnswer,
+  type HoldAnswer,
+  type HoldDecision,
+  type HoldListAnswer,
+} from './hold-view';
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
 import { STAFF_COOKIE, type Forward } from './request-info';
@@ -500,6 +507,70 @@ export function actDuplicate(
   }
   const path = `${DUPLICATES_PATH}/${id.toLowerCase()}/${DUPLICATE_ROUTE[action]}`;
   return post(path, token, forward, body);
+}
+
+// ---- The held applications (R1-68). The console calls only the admin group: the store of
+// @prb/holds is not a dependency of the console. ----
+
+// The path of the holds of a drive, or undefined for a drive code that fails the check.
+function holdsPath(drive: string): string | undefined {
+  return DRIVE_CODE.test(drive) ? `/admin/v1/drives/${drive}/holds` : undefined;
+}
+
+export type HoldListLoaded = Loaded<HoldListAnswer> | { status: 'bad_request' };
+
+/**
+ * GET /admin/v1/drives/:drive/holds (with the cursor). A drive code that fails the check makes no
+ * call and gives not_found. The log line has only the path.
+ */
+export async function getHolds(
+  token: string,
+  forward: Forward,
+  drive: string,
+  cursor: string | null,
+): Promise<HoldListLoaded> {
+  const path = holdsPath(drive);
+  if (path === undefined) return { status: 'not_found' };
+  const query = cursor === null ? '' : new URLSearchParams({ cursor }).toString();
+  const res = await get(path, query, token, forward);
+  if (res?.status === 400) {
+    await res.body?.cancel().catch(() => undefined);
+    return { status: 'bad_request' };
+  }
+  return loadedOf<HoldListAnswer>(res, path, forward);
+}
+
+/** GET /admin/v1/drives/:drive/holds/:id. A bad drive or ID makes no call and gives not_found. */
+export function getHold(
+  token: string,
+  forward: Forward,
+  drive: string,
+  id: string,
+): Promise<Loaded<HoldAnswer>> {
+  const path = holdsPath(drive);
+  if (path === undefined || !HOLD_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${path}/${id.toLowerCase()}`, token, forward);
+}
+
+/**
+ * POST /admin/v1/drives/:drive/holds/:id/decision with only { decision, reason }. A bad drive or
+ * ID makes no call and gives { status: 404, body: null }.
+ */
+export function actHold(
+  token: string,
+  forward: Forward & { origin: string | null },
+  drive: string,
+  id: string,
+  body: { decision: HoldDecision; reason: string },
+): Promise<ActAnswer> {
+  const path = holdsPath(drive);
+  if (path === undefined || !HOLD_ID.test(id)) {
+    return Promise.resolve({ status: 404, body: null });
+  }
+  return post(`${path}/${id.toLowerCase()}/decision`, token, forward, {
+    decision: body.decision,
+    reason: body.reason,
+  });
 }
 
 // ---- The audit log view (R1-28). ----

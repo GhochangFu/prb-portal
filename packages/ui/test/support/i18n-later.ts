@@ -215,6 +215,8 @@ export const R1_61_KEYS: readonly string[] = [
   ]),
 ];
 
+/** The new key of R1-68 (the state text of a cancelled application). */
+export const R1_68_KEYS: readonly string[] = ['applications.state.cancelled'];
 /** The new keys of R1-17 (plan "Fixed values": the PDF labels and the texts of the PDF link). */
 export const R1_17_KEYS: readonly string[] = [
   'pdf.form.title',

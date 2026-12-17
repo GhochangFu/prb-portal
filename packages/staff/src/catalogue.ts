@@ -33,6 +33,9 @@ export const PERMISSIONS = {
   // R1-26: the read of the duplicate queue (the list and 1 pair). Built-in for prb_admin. No grant
   // can give it: a prb_user has it through an active grant of duplicate.check (IMPLIED_BY).
   'duplicate.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin', 'prb_user'] },
+  // R1-68: the queue of the held applications of a drive and the decision of a hold (design §7).
+  // Built-in for prb_admin; a prb_user cannot get it.
+  'hold.decide': { scopes: ['all', 'drive'], roles: ['super_admin', 'prb_admin'] },
   'esahaj.kiosk': { scopes: ['drive'], roles: ['super_admin', 'vle_operator'] },
   // R1-29: the publish of the drive configuration, the read of it, and the approval of a
   // corrigendum. No grant can give them: only the built-in rules of the roles apply.
@@ -52,6 +55,7 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'duplicate.read',
   'config.read',
   'corrigendum.approve',
+  'hold.decide',
 ];
 
 // A code of this map has no grant of its own. A role of GRANT_ROLES has it when an active grant of

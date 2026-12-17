@@ -28,12 +28,23 @@ const T1_MS = Date.parse('2024-03-10T06:30:00.000Z');
 const HOUR = 3_600_000;
 const SILENT = { info: () => undefined, error: () => undefined };
 
+/** A summary row of a seed: the drive, the application ID and number, and the 2 states. */
+export interface SummarySeed {
+  drive: string;
+  applicationId: number;
+  applicationNo: string;
+  state: string;
+  paymentState: string;
+}
+
 export interface Apps {
   /** The account ID of the mobile number (superuser read). */
   accountId(mobile: string): Promise<string>;
   /** R1, R2 and R3 of the test-case file for the account (superuser, no trigger, parameters only).
    *  R3 is a draft row as the draft feed makes it (R1-23 L16): a negative id and no number. */
   seedRows(candidateId: string): Promise<void>;
+  /** 1 submitted row of the account (R1-68: for example the state held), as seedRows. */
+  seedRow(candidateId: string, row: SummarySeed): Promise<void>;
   /** runSummaryCopy with PRB_E2E_APP_URL and a silent logger. */
   copy(): Promise<void>;
   /** payment_state of the summary row of the candidate in the drive, or undefined. */
@@ -108,6 +119,22 @@ export const test = base.extend<{ apps: Apps }>({
               [drive, id, candidateId, no, state, payment, changedAt],
             );
           }
+        }),
+      seedRow: (candidateId, row) =>
+        asAdmin(async (c) => {
+          await c.query('set session_replication_role = replica');
+          await c.query(
+            'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ($1, $2, $3, $4, $5, $6, null, $7, 1, false)',
+            [
+              row.drive,
+              row.applicationId,
+              candidateId,
+              row.applicationNo,
+              row.state,
+              row.paymentState,
+              t1Plus(0),
+            ],
+          );
         }),
       async copy() {
         await runSummaryCopy({ centralDatabaseUrl: setting('PRB_E2E_APP_URL'), logger: SILENT });

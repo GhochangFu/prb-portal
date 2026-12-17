@@ -37,6 +37,7 @@ console.
 | `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
 | `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
 | `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
+| `packages/holds`        | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job. |
 | `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
 | `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
 | `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
@@ -2731,7 +2732,7 @@ session. The browser never names the role, the permission or the scope.
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage` and `config.publish`.                                                                                                                             |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                                        |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                         |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -2756,6 +2757,7 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `duplicate.check`     | all (a grant with no drive)                                                      | `super_admin`, `prb_user`              |
 | `duplicate.unlink`    | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
 | `duplicate.read`      | all (no grant; a `prb_user` has it through an active grant of `duplicate.check`) | `super_admin`, `prb_admin`, `prb_user` |
+| `hold.decide`         | all, drive (built-in; no grant)                                                  | `super_admin`, `prb_admin`             |
 | `esahaj.kiosk`        | drive                                                                            | `super_admin`, `vle_operator`          |
 | `config.publish`      | drive (no grant)                                                                 | `super_admin`                          |
 | `config.read`         | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
@@ -2924,6 +2926,8 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
 | `/audit-log/export`                          | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                                          |
 | `/duplicates`                                | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).                                                            |
 | `/duplicates/<id>`                           | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason.                                                   |
+| `/holds`                                     | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                             |
+| `/holds/<code>/<id>`                         | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                                                                        |
 | `/sign-out`                                  | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                                                                      |
 | `/`                                          | The home page with the navigation of the role.                                                                                                                                                                                                                                                                                                                    |
 
@@ -3199,6 +3203,135 @@ e-mail address or a reason. `duplicate_check_failed` has only the name and the c
 
 Runbook: a line `duplicate_check_failed` that repeats each 5 s for the same `workId`: read the
 `errorCode`, repair the cause, the next run processes the item.
+
+## Held applications
+
+R1-68 (design §7): in each drive, only the first complete application of 1 person stays valid.
+The system holds each other complete application of the same person (2 accounts linked by a
+confirmed duplicate decision of R1-08) for a decision of a PRB admin. The owner answer OQ10 gives
+the state `held`, the queue for each drive and the decision. The other values are assumptions of
+the lead agent that the owner did not approve yet:
+
+- A1 "First": the application with the earliest `submitted_at` in the link group of the drive;
+  with the same `submitted_at`, the lower `application.id`. "Complete" is
+  `isApplicationComplete` of `@prb/application` (`submitted` and `not_required` or `paid`).
+- A2 State: a held application has `application.state` `held`. Its `payment_state` does not
+  change. The rule counts a held application as a member of the group. The candidate sees
+  "In process" and no action (no download) on "My applications".
+- A3 Decision: a PRB admin decides an open hold with `release` (the application is `submitted`
+  again, and no automatic re-check holds it again) or `cancel` (the application is `cancelled`;
+  the candidate sees "Cancelled"). The decision needs a reason (1 to 1000 characters, the rule of
+  the duplicate decision). A decided hold never changes.
+- A4 Lift: after an unlink (R1-50), the re-check lifts an open hold when the held application is
+  now the first of its group (status `lifted`, the application is `submitted`). A later link can
+  hold a lifted application again.
+- A5 Move: when the valid application of an open hold is no longer the first of the group, the
+  hold stays open and names the new first application.
+
+The code is the package `packages/holds` (`@prb/holds`): the pure rule `holdPlanOf`, the store of
+the 2 tables, the rule in a drive database (`applyHoldRule`, `holdCheckOfAccount`,
+`decideHold`), the worker step `runHoldCheck` and the job `runHoldCheckJob`.
+
+### The tables
+
+- `application_hold` (drive migration `0016_application_hold`): `id`, `application_id` (the held
+  application), `valid_application_id`, `trigger` (`submit` or `link`), `held_at`, `status`
+  (`open`, `released`, `cancelled`, `lifted`), `decided_at`, `decided_by` (the staff ID) and
+  `decision_reason`. At most 1 open hold for each application. `prb_app` can insert and update
+  only `valid_application_id`, `status`, `decided_at`, `decided_by` and `decision_reason`; it
+  cannot delete. The trigger `application_hold_decided_once` refuses each change of a hold that
+  is not `open` (`23514`), also with SQL. The audit triggers of R1-03 cover the table.
+- `hold_check_work` (central migration `0025_hold_check_work`): `id`, `account_id`, `created_at`,
+  `processed_at`, `attempts`, `next_attempt_at`, `failed_at`. `prb_app` can update only the last 4.
+  The trigger `hold_check_enqueue` on `candidate_link` writes 1 work row for each
+  of the 2 accounts of a new link and of an unlink, in the transaction of the link or the unlink.
+
+### When the rule runs
+
+1. The final submit (R1-16, trigger `submit`): in the transaction of the submit. An account with
+   no linked account takes only its own lock and never waits for another account. The submit takes
+   the locks before it takes its time (`submitted_at` and the window check), so linked submits get
+   their times in the order of their commits.
+2. A link or an unlink (trigger `link`): the worker step `hold-check` reads the work rows,
+   computes the link group of the account (`linkedAccountsOf` of `@prb/duplicates`) and runs the
+   rule in each ready drive database (1 drive transaction for each drive). It holds, lifts or
+   moves. 1 work row is 1 central transaction with the audit action `hold.check` (actor
+   `hold-check`). An error of a drive rolls back the central transaction: the work row stays and
+   the next run tries again (the rule is idempotent).
+3. R1-18 (the paid result of a payment): call `holdCheckOfAccount` in the transaction of the paid
+   result, with a new `trigger` value in its own migration.
+
+Locks (transaction advisory locks of the drive database): 1 key `7268` for each account
+(`hashtext` of the account ID), then the key `7269, 1` of the rule. The order is always: the
+account keys in ascending order, then the rule key. A decision takes only the rule key.
+
+The worker queue `hold-check` has a job scheduler (each 5 s, 1 attempt: the next run is the
+retry). 1 job runs batches of at most 100 work rows until a batch finds no work row (at most 50
+batches). The job opens the central pool and 1 pool for each ready drive database, and closes
+them at the end.
+
+### Routes of the admin group
+
+Each route needs the permission `hold.decide` for the drive (`super_admin` and `prb_admin`,
+built-in; no grant) and the `Origin` of the console.
+
+| Route                                              | Answer                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/drives/<code>/holds`                | The open holds of the drive, oldest first (`held_at`, then `id`): `{ items, nextCursor, total }`. Query `limit` (1 to 100, default 50) and `cursor`; another key gives `400`. Item: `{ id, heldAt, trigger, held, valid }`, each party `{ applicationNo, submittedAt, registrationNo, name }`. |
+| `GET /admin/v1/drives/<code>/holds/<id>`           | 1 hold: the item keys, plus `status` and `decision` (`null`, or `{ decision, reason, decidedAt, decidedBy: { name } }`; a lifted hold has `{ decision: 'lifted', reason: null, decidedAt, decidedBy: null }`).                                                                                 |
+| `POST /admin/v1/drives/<code>/holds/<id>/decision` | Body `{ decision: 'release' \| 'cancel', reason }`. `200` `{ id, decision, state, decidedAt }`.                                                                                                                                                                                                |
+
+Errors, in this order: `401` (no session), `403` (`Origin`, permission), `415`, `400`
+`bad_request` (an unknown key, a decision that is not `release` or `cancel`, a value that is not a
+string, a text of more than 4000 characters, a hold ID that is not a UUID, a changed cursor), `422`
+`reason_required`, `422` `reason_too_long`, `404` `drive_not_found` (not a drive, or a drive
+database that is not `ready`), `404` `hold_not_found`, `409` `hold_already_decided`. Another error
+gives `500` and the log line `hold_admin_error`. The admin group opens the drive pools with
+`DRIVE_POOL_MAX` and `CENTRAL_DATABASE_URL` (no new setting).
+
+The console has the function "Held applications" (`/holds`, see "The admin console").
+
+### Audit actions and log events of the held applications
+
+Each event of a drive is in the drive database, in the transaction of the change.
+
+| Action                       | When                                                                                                                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `application.held`           | An application is held (actor `system`): `old_value` `{ state: 'submitted' }`, `new_value` `{ state: 'held', holdId, validApplicationNo, trigger }` |
+| `application.hold_changed`   | An open hold names another valid application (`system`): `validApplicationNo` old and new                                                           |
+| `application.hold_lifted`    | An open hold is lifted after an unlink (`system`): `{ status: 'lifted', state: 'submitted' }`                                                       |
+| `application.hold_decided`   | A decision of a PRB admin, with the reason: `{ status: 'released', state: 'submitted' }` or `{ status: 'cancelled', state: 'cancelled' }`           |
+| `application_hold.list_read` | A read of the queue: `{ limit, page, returned, total }` (no data change)                                                                            |
+| `application_hold.read`      | A read of 1 hold (no data change)                                                                                                                   |
+| `hold.check`                 | Central: the worker step of 1 work row (actor `hold-check`)                                                                                         |
+
+| Event                      | Level | Where  | Meaning                                                                                                          |
+| -------------------------- | ----- | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| `application_held`         | info  | API    | A submit held an application: `driveCode`, `holdId`, `trigger`, `requestId`                                      |
+| `application_held`         | info  | Worker | The step held an application: `driveCode`, `holdId`, `trigger`                                                   |
+| `application_hold_lifted`  | info  | Worker | The step lifted a hold: `driveCode`, `holdId`, `trigger`                                                         |
+| `application_hold_changed` | info  | Worker | The step moved a hold: `driveCode`, `holdId`, `trigger`                                                          |
+| `hold_check_run`           | info  | Worker | A run processed or failed work rows: `processed`, `skipped`, `failed`, `held`, `lifted`, `moved`                 |
+| `hold_check_failed`        | error | Worker | 1 work row failed: `driveCode` (null for a central error), `workId`, `errorName`, `errorCode`. It stays pending. |
+| `hold_check_set_aside`     | error | Worker | The 10th failed attempt of 1 work row: `workId`, `attempts`, `errorName`, `errorCode`. The row is set aside.     |
+| `hold_job_failed`          | error | Worker | The job failed (for example the database is not reachable)                                                       |
+| `hold_decided`             | info  | API    | A decision: `driveCode`, `holdId`, `decision`, `actorId`, `requestId`                                            |
+| `hold_admin_error`         | error | API    | An error of a hold route; the answer is `500`                                                                    |
+
+No log line has a name, an application number, a registration number, a mobile number, an
+account ID or a reason.
+
+Runbook:
+
+- A line `hold_check_failed` for a `workId`: read `driveCode` and `errorCode`, repair the cause
+  (for example a drive database that does not answer). The next attempt comes after 5 s, then 10 s,
+  20 s and so on (at most 1 hour).
+- A line `hold_check_set_aside`: the row has `failed_at` and is not taken again. Find the rows with
+  `select id, attempts, failed_at from hold_check_work where failed_at is not null` (as
+  `prb_read`). After the repair, set `failed_at`, `next_attempt_at` to null and `attempts` to 0
+  as `prb_migrator` (an audited change), and the next run processes the row.
+- A wrong decision cannot be undone in this release: the trigger `application_hold_decided_once`
+  refuses each change of a decided hold.
 
 ## Rule engine
 
