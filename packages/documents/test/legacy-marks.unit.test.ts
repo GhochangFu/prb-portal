@@ -6,14 +6,14 @@ import { H1, H2, H3, K1, K2 } from '../src/test-support/legacy-seed.js';
 import { expectLegacyError } from './support/legacy-error.js';
 
 /** Vector L1 of the test cases (the brief example). */
-const L1 = {
+const L1: Readonly<Parameters<typeof checksumMessageOf>[0]> = {
   applicationNo: '50000001',
   name: 'RAJ KUMAR',
   dateOfBirth: '2002-01-06',
   mobile: '9876500001',
   category: 'G',
   gender: 'M',
-} as const;
+};
 
 /** The parts of F1 for the barcode text. */
 const F1_BARCODE = {
@@ -32,7 +32,7 @@ function count(text: string, part: string): number {
 
 /** The first and the last code point of a text. */
 function ends(text: string): [string, string] {
-  const points = [...text];
+  const points = Array.from(text);
   return [points[0] ?? '', points.at(-1) ?? ''];
 }
 
@@ -92,7 +92,7 @@ describe('watermarkOf', () => {
         Buffer.concat([
           Buffer.from(ramaFirst, 'utf8'),
           Buffer.from('C960304C', 'utf8'),
-          Buffer.from([...'রমা'][1] ?? '', 'utf8'),
+          Buffer.from(Array.from('রমা')[1] ?? '', 'utf8'),
         ]),
       ),
     ).toBe(true);
