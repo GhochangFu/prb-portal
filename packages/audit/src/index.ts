@@ -54,13 +54,21 @@ export {
   anchorKey,
   anchorPrefixOfDay,
   anchorRetainUntil,
+  buildAnchorSet,
   isAnchorKey,
   readAnchorObject,
   readAnchors,
 } from './anchors.js';
-export type { AnchorSet, AuditAnchor, ReadAnchor, TableAnchors } from './anchors.js';
+export type {
+  AnchorSet,
+  AnchorStart,
+  AuditAnchor,
+  ReadAnchor,
+  TableAnchors,
+  WindowAdditions,
+} from './anchors.js';
 // R1-43: the window of the windowed chain check and the daily summary of the anchors.
-export { MAX_WINDOW_DAYS, anchorWindow } from './anchor-window.js';
+export { MAX_WINDOW_DAYS, anchorWindow, readWindowAnchors } from './anchor-window.js';
 export type { AnchorWindow } from './anchor-window.js';
 export {
   SUMMARY_PREFIX,

@@ -28,6 +28,7 @@ import {
   ANCHOR_TABLES,
   linesAt,
   recalculateFrom,
+  recorder,
   runAnchor,
   runCheck,
   seedRange,
@@ -991,18 +992,9 @@ describe('the windowed chain check', () => {
         trx,
       );
     });
-    const link = await (async () => {
-      const recorded: LogLine[] = [];
-      await runAuditLink({
-        centralDatabaseUrl: world.appUrl,
-        logger: {
-          info: (fields, message) => recorded.push({ level: 'info', fields, message }),
-          error: (fields, message) => recorded.push({ level: 'error', fields, message }),
-        },
-      });
-      return recorded;
-    })();
-    lines.push(...link);
+    const link = recorder();
+    await runAuditLink({ centralDatabaseUrl: world.appUrl, logger: link.logger });
+    lines.push(...link.lines);
     const state = stateOf();
 
     // (1) the check of TC-R1-43-10, (2) of TC-R1-43-11 (b).
