@@ -175,8 +175,8 @@ describe('parseEditBody (R1-22 P14)', () => {
   });
 
   it('R1-22 P14 parseEditBody refuses a wrong body', () => {
-    const { changes: _changes, ...noChanges } = good;
-    const { verificationToken: _token, ...noToken } = good;
+    const noChanges = { version: good.version, verificationToken: good.verificationToken };
+    const noToken = { version: good.version, changes: good.changes };
     const bodies: unknown[] = [
       { ...good, applicationNo: 'TE24000002' },
       noChanges,
