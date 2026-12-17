@@ -57,9 +57,9 @@ afterAll(async () => {
 const drives = (db?: Kysely<unknown>) => (): Promise<HoldDrive[]> =>
   Promise.resolve([{ driveCode: 'drive_a', db: db ?? world.drive }]);
 
-function step(db?: Kysely<unknown>, passed?: Set<string>) {
+function step(db?: Kysely<unknown>, passed?: Set<string>, seconds = 600) {
   return runHoldCheck(
-    { central: world.central, drives: drives(db), logger, now: () => at(600) },
+    { central: world.central, drives: drives(db), logger, now: () => at(seconds) },
     passed,
   );
 }
@@ -228,9 +228,94 @@ describe('the re-check step', () => {
     expect(text).not.toContain(x);
     expect(text).not.toContain(y);
     expect(await holdRows()).toEqual([]);
-    await step();
+    // Lead review N2: the row is taken again after its next attempt time (T + 5 s).
+    await step(undefined, undefined, 605);
     for (const row of await workRows()) expect(row.processed_at).not.toBeNull();
     expect((await holdRows())[0]?.application_id).toBe(second);
+  });
+
+  // A pool of a port where no server listens: each check of a work row fails.
+  async function withBadDrive<T>(fn: (bad: Kysely<unknown>) => Promise<T>): Promise<T> {
+    const bad = openDatabase<unknown>(
+      { ...parseConnectionUrl(world.pg.appUrl), host: '127.0.0.1', port: 1, database: DRIVE },
+      1,
+    );
+    try {
+      return await fn(bad);
+    } finally {
+      await bad.destroy();
+    }
+  }
+
+  async function attemptRows(): Promise<Row[]> {
+    return adminRows(world, CENTRAL, (admin) =>
+      admin.query<Row>(
+        `select id::text as id, attempts, next_attempt_at, failed_at, processed_at
+          from hold_check_work order by id`,
+      ),
+    );
+  }
+
+  it('TC-R1-68-85 (step) lead review N2: a work row whose check fails gets a later next attempt', async () => {
+    await linkedPair();
+    await withBadDrive(async (bad) => {
+      const run = await step(bad);
+      expect(run.failed).toBe(2);
+      for (const row of await attemptRows()) {
+        expect(row).toMatchObject({
+          attempts: 1,
+          next_attempt_at: at(605),
+          failed_at: null,
+          processed_at: null,
+        });
+      }
+      // Before the next attempt time the rows are not taken.
+      expect(await pendingHoldWork(world.central, 10, [], at(604))).toEqual([]);
+      const early = await step(bad, undefined, 604);
+      expect(early.failed + early.processed + early.skipped).toBe(0);
+      // At the next attempt time they are taken again; the second wait is 10 s.
+      const again = await step(bad, undefined, 605);
+      expect(again.failed).toBe(2);
+      for (const row of await attemptRows()) {
+        expect(row).toMatchObject({ attempts: 2, next_attempt_at: at(615), failed_at: null });
+      }
+    });
+  });
+
+  it('TC-R1-68-86 (step) lead review N2: after 10 failed attempts the row is set aside with 1 log line', async () => {
+    const { x, y } = await linkedPair();
+    await withBadDrive(async (bad) => {
+      let seconds = 600;
+      for (let attempt = 1; attempt <= 10; attempt += 1) {
+        const run = await step(bad, undefined, seconds);
+        expect(run.failed, `attempt ${String(attempt)}`).toBe(2);
+        const rows = await attemptRows();
+        expect(rows[0]?.attempts).toBe(attempt);
+        if (attempt < 10) {
+          seconds = ((rows[0]?.next_attempt_at as Date).getTime() - at(0).getTime()) / 1000;
+        }
+      }
+      for (const row of await attemptRows()) {
+        expect(row).toMatchObject({ attempts: 10, failed_at: at(seconds), processed_at: null });
+      }
+      const aside = lines.filter((line) => line.fields.event === 'hold_check_set_aside');
+      expect(aside).toHaveLength(2);
+      for (const line of aside) {
+        expect(line.level).toBe('error');
+        const keys = ['attempts', 'errorName', 'event', 'workId'];
+        if (line.fields.errorCode !== undefined) keys.push('errorCode');
+        expect(Object.keys(line.fields).sort()).toEqual(keys.sort());
+      }
+      // The failed lines of the 9 attempts before; the 10th attempt writes the set-aside line.
+      expect(lines.filter((line) => line.fields.event === 'hold_check_failed')).toHaveLength(9);
+      const text = JSON.stringify(lines);
+      expect(text).not.toContain(x);
+      expect(text).not.toContain(y);
+      // A later run does not take the rows; they stay for an operator.
+      const later = await step(undefined, undefined, seconds + 7200);
+      expect(later.failed + later.processed + later.skipped).toBe(0);
+      expect(await attemptRows()).toHaveLength(2);
+    });
   });
 });
 

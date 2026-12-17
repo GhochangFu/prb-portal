@@ -378,6 +378,52 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
 });
 
 describe('R1-68 the central migration 0025_hold_check_work', () => {
+  it('TC-R1-68-87 lead review N2: hold_check_work has attempts, next_attempt_at and failed_at, and prb_app may update only them and processed_at', async () => {
+    await world.stateR();
+    const env = { MIGRATION_DATABASE_URL: world.migratorUrl };
+    expect(await runCli(['migrate'], env, recordIo())).toBe(0);
+    await withAdmin(world, CENTRAL, async (client) => {
+      const columns = await client.query<Record<string, unknown>>(
+        `select column_name, data_type, is_nullable, column_default
+          from information_schema.columns
+          where table_schema = 'public' and table_name = 'hold_check_work'
+            and column_name in ('attempts', 'next_attempt_at', 'failed_at')
+          order by column_name`,
+      );
+      expect(columns.rows).toEqual([
+        { column_name: 'attempts', data_type: 'integer', is_nullable: 'NO', column_default: '0' },
+        {
+          column_name: 'failed_at',
+          data_type: 'timestamp with time zone',
+          is_nullable: 'YES',
+          column_default: null,
+        },
+        {
+          column_name: 'next_attempt_at',
+          data_type: 'timestamp with time zone',
+          is_nullable: 'YES',
+          column_default: null,
+        },
+      ]);
+    });
+    await withLogin(world, APP, CENTRAL, async (client) => {
+      for (const column of ['processed_at', 'attempts', 'next_attempt_at', 'failed_at']) {
+        const right = await client.query<{ ok: boolean }>(
+          "select has_column_privilege('prb_app', 'public.hold_check_work', $1, 'UPDATE') as ok",
+          [column],
+        );
+        expect(right.rows[0]?.ok, column).toBe(true);
+      }
+      for (const column of ['id', 'account_id', 'created_at']) {
+        const right = await client.query<{ ok: boolean }>(
+          "select has_column_privilege('prb_app', 'public.hold_check_work', $1, 'UPDATE') as ok",
+          [column],
+        );
+        expect(right.rows[0]?.ok, column).toBe(false);
+      }
+    });
+  });
+
   it('TC-R1-68-15 the central migration adds hold_check_work and its trigger, and a second run applies nothing', async () => {
     await world.stateR();
     const before = await testFolder('central', {}, undefined, {
