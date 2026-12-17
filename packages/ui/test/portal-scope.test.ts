@@ -529,3 +529,141 @@ describe('the screen rules of R1-62 (CSS)', () => {
     expect(valueOf(link, 'min-height')).toBe('var(--target-min)');
   });
 });
+
+/** The rules of R1-78: a selector names a profile class of layout A or the section list. */
+function profileRules(rules: CssRule[]): CssRule[] {
+  return rules.filter((rule) => /rb-profile-|\.rb-profile-layout|\.rb-secnav/.test(rule.selector));
+}
+
+describe('the profile rules of R1-78 (CSS)', () => {
+  const rules = parseRules(readText(PORTAL_CSS));
+  const at = (media: string[]): CssRule[] =>
+    rules.filter((rule) => rule.media.join(' ') === media.join(' '));
+
+  it('TC-R1-78-55 (css) the profile rules stay in the portal scope', () => {
+    const css = readText(PORTAL_CSS);
+    const profile = profileRules(rules);
+    expect(profile.length).toBeGreaterThanOrEqual(20);
+    for (const rule of rules) {
+      for (const selector of rule.selectors) {
+        expect(selector.includes('.rb-portal'), selector).toBe(true);
+        expect(selector.includes('.rb-console'), selector).toBe(false);
+      }
+    }
+    expect(stripComments(css)).not.toContain('!important');
+    const density = rules.filter((rule) =>
+      rule.declarations.some((d) => d.property.startsWith('--density-')),
+    );
+    expect(density.map((rule) => rule.selector).sort()).toEqual([
+      '.rb-portal',
+      '.rb-portal',
+      "html[lang='bn'] .rb-portal",
+      "html[lang='bn'] .rb-portal",
+    ]);
+    expect(
+      rules.filter((rule) => rule.declarations.some((d) => d.property === '--container-max')),
+    ).toHaveLength(1);
+    for (const rule of profile) {
+      for (const declaration of rule.declarations) {
+        if (declaration.property === 'font-size') {
+          expect(declaration.value, rule.selector).not.toMatch(/px/);
+        }
+        expect(declaration.value, `${rule.selector} ${declaration.property}`).not.toMatch(
+          /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/,
+        );
+        expect(declaration.property.startsWith('--density-'), rule.selector).toBe(false);
+      }
+    }
+  });
+
+  it('TC-R1-78-01 (css) the section list is at the left from 1024 px', () => {
+    const layout = rulesWith(at([]), '.rb-portal .rb-profile-layout');
+    expect(valueOf(layout, 'display')).toBe('grid');
+    expect(valueOf(layout, 'grid-template-columns')).toBe('minmax(0, 1fr)');
+    expect(
+      valueOf(
+        rulesWith(at(['(width >= 1024px)']), '.rb-portal .rb-profile-layout'),
+        'grid-template-columns',
+      ),
+    ).toBe('minmax(0, 13rem) minmax(0, 1fr)');
+  });
+
+  it('TC-R1-78-02 (css) the section list shows at each width and keeps the target size', () => {
+    expect(valueOf(rulesWith(at([]), '.rb-portal .rb-profile-layout .rb-secnav'), 'display')).toBe(
+      'block',
+    );
+    expect(
+      valueOf(rulesWith(at([]), '.rb-portal .rb-profile-layout .rb-secnav a'), 'min-height'),
+    ).toBe('max(2rem, var(--target-min))');
+  });
+
+  it('TC-R1-78-05 (css) the values are in 2 columns from 768 px', () => {
+    expect(
+      valueOf(rulesWith(at([]), '.rb-portal .rb-profile-values'), 'grid-template-columns'),
+    ).toBe('minmax(0, 1fr)');
+    expect(
+      valueOf(
+        rulesWith(at(['(width >= 768px)']), '.rb-portal .rb-profile-values'),
+        'grid-template-columns',
+      ),
+    ).toBe('repeat(2, minmax(0, 1fr))');
+    expect(
+      valueOf(rulesWith(at([]), '.rb-portal .rb-profile-values .rb-review-row'), 'display'),
+    ).toBe('block');
+    expect(valueOf(rulesWith(at([]), '.rb-portal .rb-profile-values dd'), 'overflow-wrap')).toBe(
+      'anywhere',
+    );
+  });
+
+  it('TC-R1-78-06 (css) the cards use the density tokens', () => {
+    const plain = at([]);
+    expect(valueOf(rulesWith(plain, '.rb-portal .rb-profile-card'), 'padding')).toBe(
+      'var(--density-card-pad)',
+    );
+    expect(
+      valueOf(
+        rulesWith(
+          plain,
+          '.rb-portal :is(.rb-profile-sec-head, .rb-profile-sec-body, .rb-profile-sec-foot, .rb-profile-values)',
+        ),
+        'padding',
+      ),
+    ).toBe('var(--density-card-pad)');
+    const dt = rulesWith(plain, '.rb-portal .rb-profile-values dt');
+    expect(valueOf(dt, 'font-size')).toBe('var(--density-label)');
+    expect(valueOf(dt, 'font-weight')).toBe('var(--density-label-weight)');
+    expect(valueOf(rulesWith(plain, '.rb-portal .rb-profile-values .rb-dd-sub'), 'font-size')).toBe(
+      'var(--density-help)',
+    );
+    expect(valueOf(rulesWith(plain, '.rb-portal .rb-profile-sec-head h2'), 'font-size')).toBe(
+      '1.0625rem',
+    );
+    expect(
+      valueOf(rulesWith(plain, "html[lang='bn'] .rb-portal .rb-profile-sec-head h2"), 'font-size'),
+    ).toBe('1.125rem');
+  });
+
+  it('TC-R1-78-12 (css) the saved text has the help size', () => {
+    const saved = rulesWith(at([]), '.rb-portal .rb-profile-saved');
+    expect(valueOf(saved, 'font-size')).toBe('var(--density-help)');
+    expect(valueOf(saved, 'color')).toBe('var(--ink-muted)');
+  });
+
+  it('TC-R1-78-20 (css) the foot of the form card', () => {
+    expect(valueOf(rulesWith(at([]), '.rb-portal .rb-profile-note'), 'font-size')).toBe(
+      'var(--density-help)',
+    );
+    expect(
+      valueOf(
+        rulesWith(at(['(width < 768px)']), '.rb-portal .rb-profile-sec-foot'),
+        'flex-direction',
+      ),
+    ).toBe('column');
+  });
+
+  it('TC-R1-78-45 (css) the link of a notice keeps the target size', () => {
+    const link = rulesWith(at([]), '.rb-portal .rb-profile-notice-link');
+    expect(valueOf(link, 'display')).toBe('inline-flex');
+    expect(valueOf(link, 'min-height')).toBe('var(--target-min)');
+  });
+});
