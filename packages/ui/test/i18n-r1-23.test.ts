@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { R1_23_KEYS } from './support/i18n-keys.js';
-import { R1_17_KEYS, R1_62_KEYS, R1_69_KEYS } from './support/i18n-later.js';
+import { R1_17_KEYS, R1_61_KEYS, R1_62_KEYS, R1_69_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -68,6 +68,7 @@ describe('the texts of the page My applications', () => {
         ([key]) =>
           !NEW.includes(key) &&
           !R1_17_KEYS.includes(key) &&
+          !R1_61_KEYS.includes(key) &&
           !R1_69_KEYS.includes(key) &&
           !R1_62_KEYS.includes(key),
       );

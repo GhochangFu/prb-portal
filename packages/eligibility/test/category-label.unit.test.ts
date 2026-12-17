@@ -20,6 +20,7 @@ function full(category: string | null): ProfileInput {
     category,
     permanentStateCode: 'IN-WB',
     completeSections: ALL_SECTIONS,
+    pendingSections: [],
   };
 }
 

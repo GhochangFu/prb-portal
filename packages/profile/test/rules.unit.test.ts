@@ -33,6 +33,11 @@ const PERS1 = {
   motherName: 'MITA MONDAL',
   gender: 'female',
   category: 'OBC',
+  maritalStatus: 'unmarried',
+  husbandName: null,
+  religion: null,
+  religionOther: null,
+  community: null,
 };
 const ADDR1 = {
   stateCode: 'IN-WB',
@@ -72,6 +77,8 @@ const MADHYAMIK = {
   board: 'West Bengal Board of Secondary Education',
   year: 2019,
   rollNumber: '0412 1190 0087',
+  marks: 60,
+  grade: null,
 };
 const EDU1 = [
   MADHYAMIK,
@@ -80,13 +87,22 @@ const EDU1 = [
     board: 'West Bengal Council of Higher Secondary Education',
     year: 2021,
     rollNumber: null,
+    marks: 60,
+    grade: null,
   },
 ];
 const LANG1 = [
   { language: 'bengali', ability: 'read_write_speak' },
   { language: 'nepali', ability: 'none' },
 ];
-const OTHER = { level: 'other', board: 'Other Board', year: 2022, rollNumber: null };
+const OTHER = {
+  level: 'other',
+  board: 'Other Board',
+  year: 2022,
+  rollNumber: null,
+  marks: 60,
+  grade: null,
+};
 const FOUR_LEVELS = ['madhyamik', 'higher_secondary', 'graduation', 'post_graduation'].map(
   (level) => ({ ...MADHYAMIK, level }),
 );
@@ -348,6 +364,7 @@ describe('the shared field rules', () => {
     ) => ({
       version: 2,
       permanent: { ...base, ...change },
+      confirmPermanentStateCode: change.stateCode === undefined ? base.stateCode : change.stateCode,
       communicationSameAsPermanent: true,
       communication: null,
       ...top,
@@ -650,6 +667,8 @@ describe('the shared field rules', () => {
     const body = (change: Record<string, unknown>) => ({
       version: 1,
       permanent: { ...ADDR1, ...change },
+      confirmPermanentStateCode:
+        change.stateCode === undefined ? ADDR1.stateCode : change.stateCode,
       communicationSameAsPermanent: true,
       communication: null,
     });
@@ -710,7 +729,7 @@ describe('the shared field rules', () => {
         ...education([MADHYAMIK, MADHYAMIK]),
         fields: field('items.1.level', 'duplicate'),
       },
-      { name: '51 (n)', ...education([{ ...MADHYAMIK, marks: 90 }]), form: false },
+      { name: '51 (n)', ...education([{ ...MADHYAMIK, percent: 90 }]), form: false },
       {
         name: '51 (o)',
         ...education([{ ...MADHYAMIK, rollNumber: 'r'.repeat(31) }]),
@@ -726,7 +745,7 @@ describe('the shared field rules', () => {
       {
         name: 'the order of the items and of the keys',
         ...education([
-          { level: '', board: '', year: 2027, rollNumber: '\u0000' },
+          { level: '', board: '', year: 2027, rollNumber: '\u0000', marks: 60, grade: null },
           MADHYAMIK,
           { ...MADHYAMIK, level: 'graduation', board: ' ' },
           { ...MADHYAMIK, rollNumber: null },

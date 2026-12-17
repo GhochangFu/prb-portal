@@ -15,6 +15,11 @@ export interface ProfileRow {
   motherName: string | null;
   gender: string | null;
   category: string | null;
+  maritalStatus: string | null;
+  husbandName: string | null;
+  religion: string | null;
+  religionOther: string | null;
+  community: string | null;
   aadhaar: AadhaarCipherText | null;
   permanent: AddressValues | null;
   communicationSameAsPermanent: boolean | null;
@@ -60,6 +65,11 @@ interface DbProfileRow {
   mother_name: string | null;
   gender: string | null;
   category: string | null;
+  marital_status: string | null;
+  husband_name: string | null;
+  religion: string | null;
+  religion_other: string | null;
+  community: string | null;
   aadhaar_ciphertext: Buffer | null;
   aadhaar_key_id: string | null;
   comm_same_as_perm: boolean | null;
@@ -117,6 +127,24 @@ function address(columns: AddressColumns): AddressValues | null {
   };
 }
 
+// An education item as the jsonb column holds it: a row that was written before R1-61 has no
+// marks key and no grade key.
+type StoredEducationItem = Omit<EducationItem, 'marks' | 'grade'> &
+  Partial<Pick<EducationItem, 'marks' | 'grade'>>;
+
+// The items in the 6-key form (planner decision P5): a missing marks or grade key is null. The
+// items are made again, so the order of the keys is the same for each item.
+export function sixKeyEducation(items: readonly StoredEducationItem[]): EducationItem[] {
+  return items.map((item) => ({
+    level: item.level,
+    board: item.board,
+    year: item.year,
+    rollNumber: item.rollNumber,
+    marks: item.marks ?? null,
+    grade: item.grade ?? null,
+  }));
+}
+
 // The profile row of the account, or undefined when the account has no profile row.
 export async function readProfileRow(
   db: Kysely<unknown> | Transaction<unknown>,
@@ -124,6 +152,7 @@ export async function readProfileRow(
 ): Promise<ProfileRow | undefined> {
   const result = await sql<DbProfileRow>`
     select account_id, version, father_name, mother_name, gender, category,
+           marital_status, husband_name, religion, religion_other, community,
            aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
            perm_state_code, perm_line, perm_district_code, perm_district_name,
            perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code,
@@ -142,6 +171,11 @@ export async function readProfileRow(
     motherName: row.mother_name,
     gender: row.gender,
     category: row.category,
+    maritalStatus: row.marital_status,
+    husbandName: row.husband_name,
+    religion: row.religion,
+    religionOther: row.religion_other,
+    community: row.community,
     aadhaar:
       row.aadhaar_ciphertext === null || row.aadhaar_key_id === null
         ? null
@@ -169,7 +203,7 @@ export async function readProfileRow(
       pin_code: row.comm_pin_code,
       railway_station: row.comm_railway_station,
     }),
-    education: row.education,
+    education: sixKeyEducation(row.education),
     languages: row.languages,
   };
 }
@@ -276,13 +310,25 @@ export async function writeSection(
   change: SectionChange,
 ): Promise<number | undefined> {
   if (change.section === 'personal') {
-    const { fatherName, motherName, gender, category } = change.values;
+    const {
+      fatherName,
+      motherName,
+      gender,
+      category,
+      maritalStatus,
+      husbandName,
+      religion,
+      religionOther,
+      community,
+    } = change.values;
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
         insert into candidate_profile (account_id, version, father_name, mother_name, gender,
-                                       category)
+                                       category, marital_status, husband_name, religion,
+                                       religion_other, community)
         values (${accountId}, ${FIRST_VERSION}, ${fatherName}, ${motherName}, ${gender},
-                ${category})
+                ${category}, ${maritalStatus}, ${husbandName}, ${religion}, ${religionOther},
+                ${community})
         on conflict (account_id) do nothing
         returning version`.execute(trx);
       return versionOfResult(result.rows);
@@ -290,7 +336,10 @@ export async function writeSection(
     const result = await sql<{ version: number }>`
       update candidate_profile
          set father_name = ${fatherName}, mother_name = ${motherName}, gender = ${gender},
-             category = ${category}, version = version + 1, updated_at = now()
+             category = ${category}, marital_status = ${maritalStatus},
+             husband_name = ${husbandName}, religion = ${religion},
+             religion_other = ${religionOther}, community = ${community},
+             version = version + 1, updated_at = now()
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);
     return versionOfResult(result.rows);

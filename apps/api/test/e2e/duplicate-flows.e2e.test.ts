@@ -198,7 +198,18 @@ async function saveFather(
 ): Promise<Answer> {
   return c('put', `${PROFILE}/personal`, {
     cookie,
-    body: { version, fatherName, motherName: 'MITA MONDAL', gender: 'female', category: 'UR' },
+    body: {
+      version,
+      fatherName,
+      motherName: 'MITA MONDAL',
+      gender: 'female',
+      category: 'UR',
+      maritalStatus: 'unmarried',
+      husbandName: null,
+      religion: null,
+      religionOther: null,
+      community: null,
+    },
   });
 }
 

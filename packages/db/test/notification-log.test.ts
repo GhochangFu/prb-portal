@@ -248,6 +248,7 @@ describe('the central table notification_log', () => {
         '0017_summary_draft',
         '0019_candidate_link_reason',
         '0023_drive_config_withdraw',
+        '0024_profile_legacy_fields',
       ],
     });
     await withClient(async (client) => {

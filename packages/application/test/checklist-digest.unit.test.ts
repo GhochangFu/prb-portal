@@ -10,6 +10,7 @@ import {
   sha256Hex,
 } from '../src/form.js';
 import type { ChecklistItem } from '../src/view-types.js';
+import { draftProfileOf } from './support/drives.js';
 
 function nodeSha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -35,7 +36,14 @@ const VALUES = {
   ews: false,
 };
 
-const D4 = { checklist: ITEMS, values: VALUES, applicant: { name: 'ANANYA MONDAL' } };
+const PROFILE = draftProfileOf();
+
+const D4 = {
+  checklist: ITEMS,
+  values: VALUES,
+  applicant: { name: 'ANANYA MONDAL' },
+  profile: PROFILE,
+};
 
 describe('the digest of the checklist', () => {
   it('TC-R1-16-36 (unit) sha256Hex is SHA-256 of the UTF-8 text', () => {
@@ -77,6 +85,7 @@ describe('the digest of the checklist', () => {
         checklist: post,
         values: { ...VALUES, post_option: 'UB' },
         applicant: { name: 'X' },
+        profile: PROFILE,
       }),
     ).toBe('[["post","UB"],["service_years",3],["ews",false],["hs_year",null]]');
     // A value that is not an own key (a key of Object.prototype) is null.
@@ -85,6 +94,7 @@ describe('the digest of the checklist', () => {
         checklist: [{ id: 'f', kind: 'field', fieldId: 'toString' }],
         values: {},
         applicant: { name: 'X' },
+        profile: PROFILE,
       }),
     ).toBe('[["f",null]]');
   });

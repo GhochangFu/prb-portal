@@ -32,7 +32,15 @@ async function start(w: ProfileWorld, education = false): Promise<Started> {
   const cookie = await w.login(c, '9876500001', P1);
   const steps: [Parameters<ProfileWorld['put']>[0], Record<string, unknown>][] = [
     ['personal', { ...PERS1 }],
-    ['address', { permanent: ADDR1, communicationSameAsPermanent: true, communication: null }],
+    [
+      'address',
+      {
+        permanent: ADDR1,
+        confirmPermanentStateCode: ADDR1.stateCode,
+        communicationSameAsPermanent: true,
+        communication: null,
+      },
+    ],
   ];
   if (education) steps.push(['education', { items: EDU1 }]);
   for (const [index, [section, body]] of steps.entries()) {
@@ -62,6 +70,8 @@ function item(changes: Record<string, unknown> = {}): Record<string, unknown> {
     board: 'West Bengal Board of Secondary Education',
     year: 2019,
     rollNumber: null,
+    marks: 60,
+    grade: null,
     ...changes,
   };
 }
@@ -155,7 +165,7 @@ describe('the education and the languages of the profile', () => {
         { path: 'items.1.level', code: 'duplicate' },
       ]);
       // (n) An extra key.
-      expectError(await refused([item({ marks: 512 })]), 400, 'bad_request');
+      expectError(await refused([item({ percent: 512 })]), 400, 'bad_request');
       // (o) A roll number of 31 code points.
       expectFieldErrors(await refused([item({ rollNumber: '1'.repeat(31) })]), [
         { path: 'items.0.rollNumber', code: 'too_long' },

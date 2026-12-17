@@ -3,7 +3,8 @@
 // textOf (components/profile/formData.ts). The router and the PUT call are replaced; the hook
 // itself runs in React (renderHook) with a real form in the jsdom page.
 import { t } from '@prb/ui';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveResult } from '../lib/candidate-api.client.js';
 
@@ -15,6 +16,8 @@ vi.mock('../lib/candidate-api.client', () => ({ saveSection: api.saveSection }))
 
 const { textOf } = await import('../components/profile/formData.js');
 const { fieldIdOf, useSectionSave } = await import('../components/profile/useSectionSave.js');
+const { PersonalForm } = await import('../components/profile/PersonalForm.js');
+const { EducationForm } = await import('../components/profile/EducationForm.js');
 type CheckResult = import('../components/profile/useSectionSave.js').CheckResult;
 
 // A form with text inputs (in this order in the page) and the given values.
@@ -334,5 +337,82 @@ describe('useSectionSave', () => {
     });
     expect(result.current.errors).toEqual([]);
     expect(result.current.errorOf('fatherName')).toBeUndefined();
+  });
+});
+
+describe('server field errors of the legacy fields', () => {
+  // Submits the form of the page and lets the save end.
+  async function submit(container: HTMLElement): Promise<void> {
+    const form = container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    await act(async () => {
+      fireEvent.submit(form);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  function summaryLinks(container: HTMLElement): (string | null)[] {
+    return [...container.querySelectorAll('.rb-errsum a')].map((a) => a.getAttribute('href'));
+  }
+
+  it('TC-R1-61-87 a 422 goes to the community field, then to the marks of qualification 2', async () => {
+    api.saveSection.mockResolvedValueOnce({
+      status: 'invalid',
+      fields: [{ path: 'community', code: 'community_category' }],
+    });
+    const personal = render(
+      createElement(PersonalForm, {
+        lang: 'en',
+        version: 7,
+        personal: {
+          name: 'ANANYA MONDAL',
+          dateOfBirth: '2003-08-14',
+          fatherName: 'SUBRATA MONDAL',
+          motherName: 'MITA MONDAL',
+          gender: 'female',
+          category: 'SC',
+          maritalStatus: 'unmarried',
+          husbandName: null,
+          religion: null,
+          religionOther: null,
+          community: 'rajbansi',
+        },
+      }),
+    );
+    await submit(personal.container);
+    expect(api.saveSection).toHaveBeenCalledTimes(1);
+    expect(personal.container.querySelector('#community-error')?.textContent).toBe(
+      t('en', 'profile.error.community.community_category'),
+    );
+    expect(summaryLinks(personal.container)).toEqual(['#community']);
+    cleanup();
+
+    api.saveSection.mockResolvedValueOnce({
+      status: 'invalid',
+      fields: [{ path: 'items.1.marks', code: 'required' }],
+    });
+    const item = (level: 'madhyamik' | 'higher_secondary', year: number) => ({
+      level,
+      board: 'WBBSE',
+      year,
+      rollNumber: null,
+      marks: 60,
+      grade: null,
+    });
+    const education = render(
+      createElement(EducationForm, {
+        lang: 'en',
+        version: 7,
+        items: [item('madhyamik', 2019), item('higher_secondary', 2021)],
+      }),
+    );
+    await submit(education.container);
+    expect(api.saveSection).toHaveBeenCalledTimes(2);
+    expect(education.container.querySelector('#items-1-marks-error')?.textContent).toBe(
+      t('en', 'profile.error.marks.required'),
+    );
+    expect(education.container.querySelector('#items-0-marks-error')).toBeNull();
+    expect(summaryLinks(education.container)).toEqual(['#items-1-marks']);
   });
 });

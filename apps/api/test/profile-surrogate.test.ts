@@ -37,7 +37,15 @@ describe('a lone surrogate in a text field', () => {
     const k1 = await w.login(c, '9876500001', P1);
     const steps: [ProfileSection, Record<string, unknown>][] = [
       ['personal', { ...PERS1 }],
-      ['address', { permanent: ADDR1, communicationSameAsPermanent: true, communication: null }],
+      [
+        'address',
+        {
+          permanent: ADDR1,
+          confirmPermanentStateCode: ADDR1.stateCode,
+          communicationSameAsPermanent: true,
+          communication: null,
+        },
+      ],
       ['education', { items: EDU1 }],
     ];
     for (const [index, [section, body]] of steps.entries()) {
@@ -57,6 +65,7 @@ describe('a lone surrogate in a text field', () => {
     const address = (permanent: Record<string, unknown>): Record<string, unknown> => ({
       version,
       permanent,
+      confirmPermanentStateCode: permanent.stateCode,
       communicationSameAsPermanent: true,
       communication: null,
     });

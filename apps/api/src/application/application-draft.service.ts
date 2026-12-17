@@ -54,6 +54,7 @@ import {
   parseSaveBody,
   storedDeclarationsOf,
   profileFormValues,
+  type DraftProfile,
   type DraftView,
   type ProfileFormValues,
   type SectionCheck,
@@ -81,7 +82,7 @@ import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
-import { profileOf } from '../drives/profile-input.js';
+import { profileOf, type ProfileSnapshot } from '../drives/profile-input.js';
 import {
   DriveConnectionsHolder,
   DriveNotFoundError,
@@ -121,11 +122,45 @@ export type ViewRow = Pick<
   'version' | 'fieldValues' | 'savedSections' | 'updatedAt' | 'declarations'
 >;
 
-/** The names of the applicant for the preview (R1-16 P14). */
+/** The names of the applicant for the preview (R1-16 P14), and the profile of the view (R1-61
+ *  P12): both come from 1 profile snapshot (applicantOf). */
 export interface Applicant {
   name: string;
   fatherName: string | null;
   motherName: string | null;
+  profile: DraftProfile;
+}
+
+// R1-61 P12: the profile snapshot without profileVersion is a DraftProfile (the typed copy in
+// draftProfileOf, no cast), and both have the same keys at each level (the profile view narrows
+// some codes to unions, so only the keys are compared in that direction). A key that one side
+// adds or drops fails this type check.
+type SnapshotProfile = Omit<ProfileSnapshot, 'profileVersion'>;
+type KeysOf<T> = T extends readonly (infer U)[]
+  ? KeysOf<NonNullable<U>>[]
+  : T extends object
+    ? { [K in keyof T]-?: KeysOf<NonNullable<T[K]>> }
+    : unknown;
+type SameKeys<A, B> = [KeysOf<A>] extends [KeysOf<B>]
+  ? [KeysOf<B>] extends [KeysOf<A>]
+    ? true
+    : false
+  : false;
+type MustBeTrue<T extends true> = T;
+/** The type check of the keys (no value at run time). */
+export type SnapshotProfileKeysCheck = MustBeTrue<SameKeys<SnapshotProfile, DraftProfile>>;
+
+/** The profile of the draft view and of the checklist digest: the snapshot without
+ *  profileVersion (R1-61 P11, P12). */
+export function draftProfileOf(snapshot: ProfileSnapshot): DraftProfile {
+  const profile: DraftProfile = {
+    personal: snapshot.personal,
+    contact: snapshot.contact,
+    address: snapshot.address,
+    education: snapshot.education,
+    languages: snapshot.languages,
+  };
+  return profile;
 }
 
 // A stored JSON object, or {} for another value (the view reads it with storedDeclarationsOf).
@@ -135,9 +170,15 @@ function objectOf(value: unknown): Record<string, unknown> {
     : {};
 }
 
-// The names of the personal section of a profile view.
-function applicantOf(personal: Applicant): Applicant {
-  return { name: personal.name, fatherName: personal.fatherName, motherName: personal.motherName };
+// The names of the personal section and the profile of 1 profile snapshot.
+function applicantOf(snapshot: ProfileSnapshot): Applicant {
+  const { personal } = snapshot;
+  return {
+    name: personal.name,
+    fatherName: personal.fatherName,
+    motherName: personal.motherName,
+    profile: draftProfileOf(snapshot),
+  };
 }
 
 /** The values of a submitted application that the view needs (R1-16, R1-69). */
@@ -257,6 +298,23 @@ export function newDraftFactsOf(input: ProfileInput): ProfileFacts {
   return profileFactsOf(input);
 }
 
+// The profile values of the final submit (rule D5, R1-61 P9): the start rule of newDraftFactsOf,
+// and no pending section. 1 refusal 409 profile_incomplete names the missing and the pending
+// sections together (owner answer 2026-12-17), in the order of the profile sections, each 1 time.
+export function submitFactsOf(input: ProfileInput): ProfileFacts {
+  const pending = input.pendingSections;
+  if (pending.length === 0) return newDraftFactsOf(input);
+  const missing = missingSectionsOf(input.completeSections);
+  const startRefuses = REQUIRED_SECTIONS.some((section) => missing.includes(section));
+  // With the start rule met, only the pending sections. Else the missing sections of the start
+  // rule and the pending sections: a pending section counts as not complete, and
+  // missingSectionsOf gives the order.
+  const missingSections = startRefuses
+    ? missingSectionsOf(input.completeSections.filter((section) => !pending.includes(section)))
+    : [...pending];
+  throw new CodedHttpException(409, 'profile_incomplete', { missingSections });
+}
+
 // The body of a start: no body, null or an object with no own key.
 function isEmptyBody(body: unknown): boolean {
   if (body === undefined || body === null) return true;
@@ -289,7 +347,7 @@ export class ApplicationDraftService {
       const db = await this.driveDb(driveCode);
       const { account } = await sessionAccountOf(this.runtime, req);
       const { input, snapshot } = await profileOf(this.runtime.db, account);
-      const applicant = applicantOf(snapshot.personal);
+      const applicant = applicantOf(snapshot);
       const existing = await readDraft(db, account.id);
       if (existing?.submittedAt != null) {
         // R1-16: the view of the submitted application.
@@ -420,7 +478,7 @@ export class ApplicationDraftService {
     const profile = profileFormValues(facts, drive.rules);
     const now = this.runtime.now();
     const window = windowOf(drive.facts, now);
-    const applicant = applicantOf(snapshot.personal);
+    const applicant = applicantOf(snapshot);
     return { account, db, drive, row, window, facts, profile, applicant, now, state: 'draft' };
   }
 
@@ -712,7 +770,7 @@ export class ApplicationDraftService {
       drive,
       facts,
       fieldValues: formValuesOf(drive.rules, application.columns),
-      applicant: applicantOf(snapshot.personal),
+      applicant: applicantOf(snapshot),
     };
   }
 
@@ -803,7 +861,12 @@ export class ApplicationDraftService {
       profile: profileFormValues(facts, drive.rules),
       birthDate: facts.dateOfBirth,
       files,
-      applicant,
+      applicant: {
+        name: applicant.name,
+        fatherName: applicant.fatherName,
+        motherName: applicant.motherName,
+      },
+      draftProfile: applicant.profile,
       applicantName: account.name,
       ...(submitted === undefined ? {} : { submitted }),
       onTextError: (ruleId) => {

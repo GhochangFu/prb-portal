@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DECLARATION_TEXTS,
+  type DraftAddress,
   type DraftDeclarations,
+  type DraftProfile,
   type DraftView,
   type FormModel,
 } from '@prb/application/form';
@@ -104,6 +106,83 @@ function declarationOf(code: string): DraftView['declaration'] {
   };
 }
 
+function masterOf(code: string, nameEn: string, nameBn: string) {
+  return { code, nameEn, nameBn, active: true };
+}
+
+/** A permanent address of West Bengal with the master rows (the shape of the profile view). */
+export const ADDRESS_WB: DraftAddress = {
+  state: masterOf('36', 'West Bengal', 'পশ্চিমবঙ্গ'),
+  line: '12 Station Road',
+  district: masterOf('D01', 'Nadia', 'নদিয়া'),
+  districtName: null,
+  subdivision: masterOf('S01', 'Krishnanagar', 'কৃষ্ণনগর'),
+  policeStation: masterOf('P01', 'Kotwali', 'কোতোয়ালি'),
+  policeStationName: null,
+  postOffice: 'Krishnanagar',
+  pinCode: '741101',
+  railwayStation: 'Krishnanagar City',
+};
+
+/** An address of another state: the 2 free-text names, no master district. */
+export const ADDRESS_OTHER: DraftAddress = {
+  state: masterOf('10', 'Bihar', 'বিহার'),
+  line: '4 Gandhi Path',
+  district: null,
+  districtName: 'Patna',
+  subdivision: null,
+  policeStation: null,
+  policeStationName: 'Kankarbagh',
+  postOffice: 'Patna GPO',
+  pinCode: '800001',
+  railwayStation: 'Patna Junction',
+};
+
+/** The profile snapshot of the draft view (R1-61 P12): a complete profile with legacy fields. */
+export function profileOf(changes: Partial<DraftProfile> = {}): DraftProfile {
+  return {
+    personal: {
+      name: 'ANANYA MONDAL',
+      dateOfBirth: '1995-06-15',
+      fatherName: 'SUBRATA MONDAL',
+      motherName: 'MITA MONDAL',
+      gender: 'female',
+      category: 'UR',
+      maritalStatus: 'married',
+      husbandName: 'RAJESH MONDAL',
+      religion: 'other',
+      religionOther: 'Sarna',
+      community: null,
+    },
+    contact: { mobile: '9876500001', email: 'ananya@example.org' },
+    address: {
+      permanent: ADDRESS_WB,
+      communicationSameAsPermanent: false,
+      communication: ADDRESS_OTHER,
+    },
+    education: [
+      {
+        level: 'madhyamik',
+        board: 'WBBSE',
+        year: 2011,
+        rollNumber: 'R123',
+        marks: 61.5,
+        grade: null,
+      },
+      {
+        level: 'higher_secondary',
+        board: 'WBCHSE',
+        year: 2013,
+        rollNumber: null,
+        marks: null,
+        grade: 'A',
+      },
+    ],
+    languages: [{ language: 'bengali', ability: 'read_write_speak' }],
+    ...changes,
+  };
+}
+
 /** A new draft of P1 in a drive of drives/ (version 1), with the changes. */
 export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = {}): DraftView {
   const file = driveFile(code);
@@ -163,6 +242,7 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
       missingFile('signature', { en: 'Signature', bn: 'স্বাক্ষর' }, SIGNATURE_LIMITS),
     ],
     applicant: { name: 'ANANYA MONDAL', fatherName: 'BIMAL MONDAL', motherName: 'RINA MONDAL' },
+    profile: profileOf(),
     checklist: checklistOf(code),
     declaration: declarationOf(code),
     // R1-60 (lead decision L3): no declaration, no document of the drive, the name of P1.

@@ -8,16 +8,29 @@ export interface ReadOnlyFieldProps {
   lang: Lang;
   label: string;
   value?: string | undefined;
+  /** The help text of the field (R1-61 TC-R1-61-114): under the label; the group is described by it. */
+  hint?: string | undefined;
 }
 
-export function ReadOnlyField({ lang, label, value }: ReadOnlyFieldProps): ReactElement {
+export function ReadOnlyField({ lang, label, value, hint }: ReadOnlyFieldProps): ReactElement {
   const id = useId();
+  const hintId = `${id}-hint`;
   const empty = value === undefined || value.trim() === '';
   return (
-    <div className="rb-rofield" role="group" aria-labelledby={id}>
+    <div
+      className="rb-rofield"
+      role="group"
+      aria-labelledby={id}
+      aria-describedby={hint === undefined ? undefined : hintId}
+    >
       <span className="rb-label" id={id}>
         {label}
       </span>
+      {hint === undefined ? null : (
+        <p className="rb-hint" id={hintId}>
+          {hint}
+        </p>
+      )}
       {empty ? (
         <span className="rb-rofield-value rb-muted">{t(lang, 'profile.notGiven')}</span>
       ) : (

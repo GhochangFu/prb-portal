@@ -31,6 +31,7 @@ function p1(completeSections: readonly string[] = ALL_SECTIONS): ProfileInput {
     category: 'UR',
     permanentStateCode: 'IN-WB',
     completeSections,
+    pendingSections: [],
   };
 }
 

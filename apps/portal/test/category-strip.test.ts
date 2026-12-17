@@ -76,7 +76,7 @@ describe('the category of the start page strip (R1-67)', () => {
       for (const category of CATEGORIES) {
         const item = buildDriveItem(
           drive,
-          { ...facts(category), completeSections: ALL_SECTIONS },
+          { ...facts(category), completeSections: ALL_SECTIONS, pendingSections: [] },
           'open',
         );
         const { values } = profileFormValues(facts(category), drive.rules);
@@ -95,7 +95,11 @@ describe('the category of the start page strip (R1-67)', () => {
 
     // (c) The drive AB with OBC: no single text on the start page; the step pages show the pick.
     const ab = driveAB();
-    const item = buildDriveItem(ab, { ...facts('OBC'), completeSections: ALL_SECTIONS }, 'open');
+    const item = buildDriveItem(
+      ab,
+      { ...facts('OBC'), completeSections: ALL_SECTIONS, pendingSections: [] },
+      'open',
+    );
     for (const lang of LANGS) {
       expect(stripOfItem(item, lang).category, lang).toBeUndefined();
     }

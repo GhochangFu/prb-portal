@@ -2370,6 +2370,100 @@ for the 2 rows of `application_message`. The worker lines start with `applicatio
 `confirmation_` and `documents_sweep_`. No line has a value of the application, a file key, a
 signed link or a message text.
 
+## Legacy fields (R1-61)
+
+R1-61 adds the legacy fields to the profile and to the 3 drives of 2024 (revamp §5 D5, §9.2 to
+§9.4.1). Plan: [R1-61](docs/superpowers/plans/items/R1-61-legacy-fields.md).
+
+### New profile keys
+
+| Section     | Key                             | Rule                                                                                                                                                                                                  |
+| ----------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal`  | `maritalStatus`                 | `unmarried` or `married`, or `null` (not answered yet).                                                                                                                                               |
+| `personal`  | `husbandName`                   | Only with `married`: `unmarried` and a name gives `not_allowed`. The name rule of the other names, with a maximum of 45 characters.                                                                   |
+| `personal`  | `religion`, `religionOther`     | `religion` is 1 code of the list (`hinduism`, `islam`, `christianity`, `sikhism`, `jainism`, `buddhism`, `jewish`, `other`). `religionOther` is text of 30 characters or less, and only with `other`. |
+| `personal`  | `community`                     | `rajbansi`, `garwali` or `gorkha`, or `null`. `rajbansi` needs the category `SC` (`community_category`).                                                                                              |
+| `education` | `marks` or `grade` of each item | `marks` is from 0 to 100 with 2 decimals at most (`marks_out_of_range`, then `too_many_decimals`). `grade` is text of 10 characters or less. An item can have both.                                   |
+| `address`   | `confirmPermanentStateCode`     | A key of the body, next to `permanent`. It must be equal to `permanent.stateCode` (`confirm_mismatch`). It is not stored.                                                                             |
+
+The rules are pure functions of `@prb/profile/rules`: the browser and the server call the same
+functions. The name field shows a hint "As in your Madhyamik certificate" (`profile.hint.name`).
+The religion and the community are plain in `audit_event` and `audit_change`.
+
+### Rule D5: the start rule does not change
+
+`completeSections` and `REQUIRED_SECTIONS` do not change: a candidate with the 5 old sections can
+start an application. The profile view has a second indicator, `pendingSections`, directly after
+`completeSections`: `personal` is pending when it is complete and `maritalStatus` is `null`;
+`education` is pending when it is complete and 1 or more items have no `marks` and no `grade`. The
+profile screen shows a notice for each pending section. The final submit refuses with
+`409 profile_incomplete` and `missingSections` when `pendingSections` is not empty (the same code
+as an incomplete profile). The profile snapshot of a draft does not hold `pendingSections`; a
+stored snapshot without the new keys is read with `null` for them.
+
+### The migration
+
+The central migration `0024_profile_legacy_fields` adds 5 nullable columns to `candidate_profile`:
+`marital_status`, `husband_name`, `religion`, `religion_other` and `community`, with CHECK
+constraints that accept each old row (all 5 columns `null`). The trigger `audit_row` covers the
+new columns; the column rights of `prb_app` (update) and `prb_read` (select) are the same as for the
+old columns. The marks and the grade are keys of the JSON items of the education list: no column.
+
+### The `v2` drive files
+
+`kp_cons_2024`, `wbp_cons_2024` and `wbp_si_2024` each have `v2.json`, `v2.candidates.json` and
+`v2.report.json` with the legacy fields (`govt_employed`, `govt_organisation` and `criminal_case` in all 3
+drives; `nco_registration_no`, `msp_area` and `msp_discipline` only in the 2 constable drives,
+`kp_cons_2024` and `wbp_cons_2024`), the legacy labels and help texts, and the
+full legacy preview checklist. A published version does not change: the `v1` files stay byte for
+byte as they are (a hash test guards them), and `kp_si_2023` has no `v2`. The format has no new
+key. The `v2` file of a drive differs from `v1` by new fields and texts, and in `kp_cons_2024` and
+`wbp_cons_2024` by the label and the help of `nco` and the labels of `msp` (the Meritorious Sports
+Person quota, owner answer of 2026-12-17), `msp_from` and `msp_to` ("Represented in the game or event: from date" and "... to date", the
+meaning of the legacy item 14c, owner answer of 2026-12-17).
+
+The `wbp_si_2024` rule "departmental employee gives government employment Yes and the organisation
+`KP`" is not in `v2` (the rule engine has no derived value; roadmap R1-73). The candidate answers
+both fields.
+
+### Profile pseudo IDs of `previewChecklist`
+
+The key `previewChecklist` accepts the pseudo IDs `father_name`, `mother_name`, `perm_district`,
+`perm_police_station`, `perm_post_office`, `perm_pin_code` and `community`, with the old `name` and
+`post`. A profile ID gives a box of the kind `profile` (no field). The box `community` shows only
+when the profile has a community. The entry `nco` (the field `nco`, the constant `STANDARD_FIELDS.exemptedCategory`; not
+`nco_registration_no`, which has a normal field box) gives the box of the exempted category (kind
+`exempted`, "I belong to the exempted category: Yes"), shown when the field is visible. The entry
+`msp` (the field `msp`, the constant `STANDARD_FIELDS.mspClaim`) gives the box of the Meritorious
+Sports Person quota (kind `sportsPerson`, "I am a Meritorious Sports Person: Yes"), shown when the
+field is visible. The digest holds the value of the field for the 2 kinds. `@prb/application` makes the boxes, the digest and
+the declaration set from them; no file of `apps/api/src/application`, `apps/portal/components/apply`
+or `packages/application/src` names a drive code or a field ID of a drive file. The preview shows
+the group "From your profile" from `DraftView.profile`.
+
+### The `_v2` declaration sets
+
+A form with the standard field `criminal_case` gets the sets `constable2024_v2` or `si2024_v2`.
+Item (d) of these sets takes its wording from the answer of `criminal_case`: Yes, No, or, with no
+answer, the "I have / have not" text. The stored declaration record does not change. The PDF of
+R1-17 prints declaration (d) of the `_v2` sets from the `criminal_case` answer in the same way. The
+sets of 2024 (`constable2024`, `si2024`) keep their text.
+
+### Operator steps for a new drive version
+
+1. `pnpm --filter @prb/drive-config cli record drives/<code>/v2.json --actor <actor> --reason "..."`
+   (see [Make a new version](#make-a-new-version)). The record of the next version needs the
+   previous version (`version_gap` otherwise).
+2. The publish with 2 super admins (see [Publish a version](#publish-a-version)).
+3. The refresh of `v_application` with the new form keys: call `refreshFlatViews` of `@prb/db`.
+   No command does this yet (known limit, roadmap R1-33). Until then the flat view has no column
+   for a new key.
+
+### Log rule
+
+No log line, no span attribute and no span event holds a value of the profile. A line has only the
+keys of the R1-12 and R1-16 log rules (`accountId`, `section`, `result`, `requestId`, a code).
+
 ## Staff accounts
 
 A staff member has a personal account in the admin group of the API (`API_GROUP=admin`, R1-07).

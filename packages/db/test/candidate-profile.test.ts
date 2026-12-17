@@ -370,6 +370,12 @@ const COLUMNS: Record<string, Column[]> = {
     ['education', 'jsonb', false],
     ['languages', 'jsonb', false],
     ...STAMPS,
+    // R1-61 (0024): the legacy fields, added at the end of the table.
+    ['marital_status', 'text', true],
+    ['husband_name', 'text', true],
+    ['religion', 'text', true],
+    ['religion_other', 'text', true],
+    ['community', 'text', true],
   ],
 };
 
@@ -525,6 +531,27 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
       ...addressConstraints('perm'),
       ['candidate_profile_pkey', 'PRIMARY KEY (account_id)'],
       ['candidate_profile_version_check', 'CHECK ((version >= 1))'],
+      // R1-61 (0024): the checks of the legacy fields.
+      [
+        'candidate_profile_community_check',
+        "CHECK (((community IS NULL) OR (community = ANY (ARRAY['garwali'::text, 'gorkha'::text])) OR ((community = 'rajbansi'::text) AND (category = 'SC'::text))))",
+      ],
+      [
+        'candidate_profile_husband_name_check',
+        "CHECK (((husband_name IS NULL) OR ((marital_status = 'married'::text) AND ((char_length(husband_name) >= 1) AND (char_length(husband_name) <= 45)))))",
+      ],
+      [
+        'candidate_profile_marital_status_check',
+        "CHECK (((marital_status IS NULL) OR (marital_status = ANY (ARRAY['unmarried'::text, 'married'::text]))))",
+      ],
+      [
+        'candidate_profile_religion_check',
+        "CHECK (((religion IS NULL) OR (religion = ANY (ARRAY['hinduism'::text, 'islam'::text, 'christianity'::text, 'sikhism'::text, 'jainism'::text, 'buddhism'::text, 'jewish'::text, 'other'::text]))))",
+      ],
+      [
+        'candidate_profile_religion_other_check',
+        "CHECK ((((religion_other IS NULL) AND (religion IS DISTINCT FROM 'other'::text)) OR ((religion = 'other'::text) AND (religion_other IS NOT NULL) AND ((char_length(religion_other) >= 1) AND (char_length(religion_other) <= 30)))))",
+      ],
     ] satisfies [string, string][]
   ).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
 };

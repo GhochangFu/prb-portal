@@ -1,5 +1,5 @@
 // The rules of the education list: 0 to 10 items, 1 item for each level except other.
-import type { EducationLevel, FieldError, RuleResult } from './codes.js';
+import type { EducationLevel, FieldCode, FieldError, RuleResult } from './codes.js';
 import { EDUCATION_LEVELS, LIMITS } from './codes.js';
 import { checkChoice, checkText } from './text.js';
 
@@ -8,6 +8,8 @@ export interface EducationItem {
   board: string;
   year: number;
   rollNumber: string | null;
+  marks: number | null;
+  grade: string | null;
 }
 
 // The order of the levels, lowest first: other is below each named level.
@@ -36,9 +38,25 @@ export function istYearOf(now: Date): number {
   return new Date(now.getTime() + IST_OFFSET_MS).getUTCFullYear();
 }
 
+// The code of a marks value that is not valid, or null. The range runs first, then the decimals.
+// A value that is not finite is out of range.
+function marksErrorOf(marks: number): FieldCode | null {
+  if (!Number.isFinite(marks) || marks < LIMITS.marksMin || marks > LIMITS.marksMax) {
+    return 'marks_out_of_range';
+  }
+  return Number(marks.toFixed(LIMITS.marksDecimals)) === marks ? null : 'too_many_decimals';
+}
+
 // istYear is the year of the service clock in IST (istYearOf): a year after it is refused.
 export function checkEducation(
-  items: readonly { level: string; board: string; year: number; rollNumber: string | null }[],
+  items: readonly {
+    level: string;
+    board: string;
+    year: number;
+    rollNumber: string | null;
+    marks: number | null;
+    grade: string | null;
+  }[],
   istYear: number,
 ): RuleResult<EducationItem[]> {
   if (items.length > LIMITS.items)
@@ -68,8 +86,26 @@ export function checkEducation(
       if (roll.ok) rollNumber = roll.value;
       else fields.push({ path: `${path}.rollNumber`, code: roll.code });
     }
+    const marksCode = item.marks === null ? null : marksErrorOf(item.marks);
+    if (marksCode !== null) fields.push({ path: `${path}.marks`, code: marksCode });
+    else if (item.marks === null && item.grade === null) {
+      fields.push({ path: `${path}.marks`, code: 'required' });
+    }
+    let grade: string | null = null;
+    if (item.grade !== null) {
+      const text = checkText(item.grade, LIMITS.grade);
+      if (text.ok) grade = text.value;
+      else fields.push({ path: `${path}.grade`, code: text.code });
+    }
     if (fields.length === count && level.ok && board.ok) {
-      values.push({ level: level.value, board: board.value, year: item.year, rollNumber });
+      values.push({
+        level: level.value,
+        board: board.value,
+        year: item.year,
+        rollNumber,
+        marks: item.marks,
+        grade,
+      });
     }
   });
   return fields.length > 0 ? { ok: false, fields } : { ok: true, value: values };

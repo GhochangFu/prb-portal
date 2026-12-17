@@ -9,7 +9,7 @@ import {
   SIGNATURE_LABEL,
   uploadSlotsOf,
 } from '../src/uploads.js';
-import { DOCS, docsDrive, repoDrive } from './support/drives.js';
+import { DOCS, docsDrive, draftProfileOf, repoDrive } from './support/drives.js';
 
 /** `t_docs_2024`: `wbp_cons_2024` with 4 documents and no `uploads` key. */
 const DOCS_DRIVE = docsDrive();
@@ -176,6 +176,7 @@ describe('the files of the view', () => {
       birthDate: '1995-06-15',
       files,
       applicant: { name: 'ANANYA MONDAL', fatherName: null, motherName: null },
+      draftProfile: draftProfileOf(),
       applicantName: 'ANANYA MONDAL',
     });
   }

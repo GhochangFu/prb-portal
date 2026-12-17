@@ -14,47 +14,75 @@ export const REPORT_FILE = 'v1.report.json';
 /** The 4 acceptance drives. */
 export const ACCEPTANCE_CODES = ['kp_si_2023', 'kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'];
 
+/** The drives with a `v2` file (R1-61; `kp_si_2023` has no `v2`). */
+export const V2_CODES = ['kp_cons_2024', 'wbp_si_2024', 'wbp_cons_2024'] as const;
+
+/** The version of an acceptance drive file: `1` or the `v2` of R1-61. */
+export type DriveVersion = 1 | 2;
+
+/** The name of the configuration file of a version. */
+export function configFileName(version: DriveVersion): string {
+  return `v${String(version)}.json`;
+}
+
+/** The name of the candidate file of a version. */
+export function candidateFileName(version: DriveVersion): string {
+  return `v${String(version)}.candidates.json`;
+}
+
+/** The name of the report file of a version. */
+export function reportFileName(version: DriveVersion): string {
+  return `v${String(version)}.report.json`;
+}
+
 /** The report of a run of the files of a drive, with a candidate file text. */
-export function reportOf(code: string, candidates: Uint8Array): RunnerReport {
+export function reportOf(
+  code: string,
+  candidates: Uint8Array,
+  version: DriveVersion = 1,
+): RunnerReport {
   return runDrive({
-    configPath: drivePath(code),
-    config: driveBytes(code),
+    configPath: drivePath(code, configFileName(version)),
+    config: driveBytes(code, configFileName(version)),
     candidates,
     openPoints: rootBytes('open-points.json'),
   });
 }
 
 /** The committed report file of a drive, as text. */
-export function committedReportText(code: string): string {
-  return driveText(code, REPORT_FILE);
+export function committedReportText(code: string, version: DriveVersion = 1): string {
+  return driveText(code, reportFileName(version));
 }
 
 /** The committed report file of a drive, as an object. */
-export function committedReportFile(code: string): RunnerReport {
-  return JSON.parse(committedReportText(code)) as RunnerReport;
+export function committedReportFile(code: string, version: DriveVersion = 1): RunnerReport {
+  return JSON.parse(committedReportText(code, version)) as RunnerReport;
 }
 
 /** The candidates of the committed candidate file of a drive. */
-export function committedCandidates(code: string): CandidateSource[] {
-  const file = JSON.parse(driveText(code, CANDIDATE_FILE)) as { candidates: CandidateSource[] };
+export function committedCandidates(code: string, version: DriveVersion = 1): CandidateSource[] {
+  const file = JSON.parse(driveText(code, candidateFileName(version))) as {
+    candidates: CandidateSource[];
+  };
   return file.candidates;
 }
 
 const reports = new Map<string, RunnerReport>();
 
 /** The report of a run of the committed files of a drive (configuration, candidates, open points). */
-export function committedReport(code: string): RunnerReport {
-  let report = reports.get(code);
+export function committedReport(code: string, version: DriveVersion = 1): RunnerReport {
+  const key = `${code}/${String(version)}`;
+  let report = reports.get(key);
   if (report === undefined) {
-    report = reportOf(code, driveBytes(code, CANDIDATE_FILE));
-    reports.set(code, report);
+    report = reportOf(code, driveBytes(code, candidateFileName(version)), version);
+    reports.set(key, report);
   }
   return report;
 }
 
 /** The result of a candidate in the committed run of its drive. */
-export function resultOf(code: string, id: string): CandidateResult {
-  const report = committedReport(code);
+export function resultOf(code: string, id: string, version: DriveVersion = 1): CandidateResult {
+  const report = committedReport(code, version);
   const result = report.results.find((entry) => entry.id === id);
   if (result === undefined) {
     throw new Error(`${code}: no result for ${id} (${report.status})`);
@@ -63,8 +91,12 @@ export function resultOf(code: string, id: string): CandidateResult {
 }
 
 /** The candidates of a committed file whose id starts with a prefix. */
-export function committedWith(code: string, prefix: string): CandidateSource[] {
-  return committedCandidates(code).filter((candidate) => candidate.id.startsWith(prefix));
+export function committedWith(
+  code: string,
+  prefix: string,
+  version: DriveVersion = 1,
+): CandidateSource[] {
+  return committedCandidates(code, version).filter((candidate) => candidate.id.startsWith(prefix));
 }
 
 /** A list of the result, with only the keys that the expected entries have. */
@@ -83,8 +115,12 @@ function projected(actual: readonly object[], expected: unknown): unknown[] {
  * Asserts each key of `expected` against the result of the committed run. `rules` and
  * `fieldErrors`: each entry with the keys of the expected entry (as the runner compares them).
  */
-export function expectResult(code: string, candidate: CandidateSource): CandidateResult {
-  const result = resultOf(code, candidate.id);
+export function expectResult(
+  code: string,
+  candidate: CandidateSource,
+  version: DriveVersion = 1,
+): CandidateResult {
+  const result = resultOf(code, candidate.id, version);
   const view = result as unknown as Record<string, unknown>;
   for (const [key, want] of Object.entries(candidate.expected)) {
     const got =
@@ -95,7 +131,7 @@ export function expectResult(code: string, candidate: CandidateSource): Candidat
           : view[key];
     expect(got, `${candidate.id} ${key}`).toEqual(want);
   }
-  const mismatches = committedReport(code).mismatches.filter(
+  const mismatches = committedReport(code, version).mismatches.filter(
     (entry) => entry.candidateId === candidate.id,
   );
   expect(mismatches, candidate.id).toStrictEqual([]);
@@ -125,6 +161,6 @@ export function expectCase(entry: AcceptanceCase): CaseRun {
 }
 
 /** The entry of `openPointResults` of a candidate in the committed run of its drive. */
-export function openPointResultOf(code: string, id: string) {
-  return committedReport(code).openPointResults.find((entry) => entry.candidateId === id);
+export function openPointResultOf(code: string, id: string, version: DriveVersion = 1) {
+  return committedReport(code, version).openPointResults.find((entry) => entry.candidateId === id);
 }

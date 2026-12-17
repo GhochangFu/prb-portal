@@ -220,13 +220,20 @@ describe('the log rules and the secrets of the profile', () => {
         { ...ADDR1, districtCode: 'TD8' },
       ].map((permanent): [ProfileSection, Record<string, unknown>] => [
         'address',
-        { version: 5, permanent, communicationSameAsPermanent: true, communication: null },
+        {
+          version: 5,
+          permanent,
+          confirmPermanentStateCode: permanent.stateCode,
+          communicationSameAsPermanent: true,
+          communication: null,
+        },
       ]),
       [
         'address',
         {
           version: 5,
           permanent: ADDR1,
+          confirmPermanentStateCode: ADDR1.stateCode,
           communicationSameAsPermanent: false,
           communication: { ...ADDR2, policeStationCode: 'TP111' },
         },
@@ -337,7 +344,13 @@ describe('the log rules and the secrets of the profile', () => {
     await put(
       k1,
       'address',
-      { version: 1, permanent: ADDR1, communicationSameAsPermanent: true, communication: null },
+      {
+        version: 1,
+        permanent: ADDR1,
+        confirmPermanentStateCode: ADDR1.stateCode,
+        communicationSameAsPermanent: true,
+        communication: null,
+      },
       200,
     );
     await put(k1, 'education', { version: 2, items: EDU1 }, 200);
