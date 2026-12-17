@@ -76,6 +76,11 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 ## Owner and lead answers of 2026-12-16 (after the first version of this plan)
 
 - In `v2` of `kp_cons_2024` and `wbp_cons_2024` the field `nco` gets the legacy label `Do you belong to the exempted category?` and a help text (registration with the labour department, Govt. of W.B.). `nco_registration_no` has the label `Registration and NCO no. issued by the labour department, Govt. of W.B.`. This is the 1 exception of TC-R1-61-66.
+
+## Owner answers of 2026-12-17 (PR #101)
+
+- **D5, 1 refusal.** When the start rule of the profile refuses at the final submit and the profile also has pending sections, the submit gives 1 answer `409 profile_incomplete`. Its `missingSections` holds the missing sections of the start rule and the `pendingSections`, in the order of the profile sections (`personal`, `address`, `education`, `languages`), each section 1 time. Before, the candidate got the pending sections only at a second submit. The start of a draft does not change (it does not use `pendingSections`). Test case TC-R1-61-133.
+- **OQ1, label of `msp`.** MSP is the Meritorious Sports Person quota, not military service. In `v2` of `kp_cons_2024` and `wbp_cons_2024` the field `msp` gets the label en `Are you a Meritorious Sports Person?` (no legacy text for the question exists in the repository) and bn `আপনি কি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন)?`. Each other key of `msp` is equal to `v1`. The `v1` files do not change. This is the second exception of TC-R1-61-66.
 - No operator command for `refreshFlatViews` in R1-61 (known limit, below).
 - P13 (the constant `criminal_case`), P9 (no `pendingSections` in the snapshot) and the Bengali rule of the Global Constraints are accepted.
 
@@ -84,7 +89,7 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 - **`wbp_si_2024` departmental rule (L1).** The legacy form sets 23a to Yes and the organisation to `KP` for a departmental employee. The rule engine has no conditional or derived value. `S2` does not have the rule. Task 15 adds a roadmap row for it (proposal: "Rule engine: derived value of a field; `wbp_si_2024` departmental employee").
 - **Flat view refresh (P16), known limit (lead call 2026-12-16).** No command refreshes `v_application` after a publish, and R1-61 adds none. TC-R1-61-83 runs the step in the test. Task 15 names the step in the README and adds a note to the roadmap row R1-33 (operations). No new roadmap item.
 
-## Changes to the test-case file (made on 2026-12-16)
+## Changes to the test-case file (made on 2026-12-16 and 2026-12-17)
 
 - TC-R1-61-66: "the `choiceField` source" is the field `criminal_case` (P13). The `label` and the `help` of `nco` in `K2` and `W2` are the 1 exception of "each `v1` field is equal".
 - TC-R1-61-68: the new label of `nco_registration_no`; the label and the help of `nco`.
@@ -93,6 +98,8 @@ No Review Focus line of the build plan names R1-61. 2 lines apply to the new col
 - TC-R1-61-125: the box text `I belong to the exempted category: Yes` (P22).
 - TC-R1-61-79 (2026-12-16): the record writes 1 `audit_change` row on `drive_config_test_set` in the same audited transaction, not an event `drive_config.test_set_recorded`. The product writes that event only in the backfill.
 - TC-R1-61-71 (2026-12-16): the gender `help.en` says "the Board will cancel your candidature" (not "can cancel") and the `help.bn` ends "বাতিল করবে।": the legacy note is firm (design §13 call 5).
+- TC-R1-61-133 (2026-12-17, owner answer on PR #101): new. A profile with the address section missing and the marital status null gets 1 submit answer `409 profile_incomplete` with `missingSections` `['personal', 'address']`.
+- TC-R1-61-66 (2026-12-17, owner answer OQ1): the exception also has the `label` of `msp` in `K2` and `W2` (`Are you a Meritorious Sports Person?`).
 
 ## File structure
 
@@ -510,7 +517,8 @@ export const PREVIEW_PROFILE_IDS: readonly string[]; // Object.values(PREVIEW_PR
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`, `rules.version`                                                                  | `2`, `<driveCode>.v2`                                                                                                                                                                                                                                                                                                                                                                                 | the same                                                                                                                                                                    |
 | New fields (section `service`)                                                              | `msp_area`, `msp_discipline` directly after `msp_to`: `pick_list`, `required: true`, `showIf` `{ "op": "is_true", "field": "msp" }`, labels en `MSP area`, `MSP discipline`. `nco_registration_no` directly after `nco`: `text`, `maxLength` 30, `required: true`, `showIf` `{ "op": "is_true", "field": "nco" }`, label en `Registration and NCO no. issued by the labour department, Govt. of W.B.` | none                                                                                                                                                                        |
-| Changed `v1` field (the 1 exception, owner answer 2026-12-16)                               | `nco`: `label.en` `Do you belong to the exempted category?`; new `help.en` `The exempted category means a registration with the labour department, Govt. of W.B.` (builder: keep the meaning of the legacy note); `label.bn` and `help.bn` are Bengali translations. Each other key of `nco` is equal to `v1`.                                                                                        | none                                                                                                                                                                        |
+| Changed `v1` field (exception 1, owner answer 2026-12-16)                                   | `nco`: `label.en` `Do you belong to the exempted category?`; new `help.en` `The exempted category means a registration with the labour department, Govt. of W.B.` (builder: keep the meaning of the legacy note); `label.bn` and `help.bn` are Bengali translations. Each other key of `nco` is equal to `v1`.                                                                                        | none                                                                                                                                                                        |
+| Changed `v1` field (exception 2, owner answer OQ1 2026-12-17)                               | `msp`: `label.en` `Are you a Meritorious Sports Person?`; `label.bn` `আপনি কি একজন কৃতী ক্রীড়াবিদ (মেরিটোরিয়াস স্পোর্টস পার্সন)?`. Each other key of `msp` is equal to `v1` (`msp_from` and `msp_to` keep their `v1` labels).                                                                                                                                                                              | none                                                                                                                                                                        |
 | New fields (section `personal`, directly after `ews`)                                       | `govt_employed` (`yes_no`, `required: true`); `govt_organisation` (`text`, `maxLength` 200, `required: true`, `showIf` `{ "op": "is_true", "field": "govt_employed" }`); `criminal_case` (`yes_no`, `required: true`). The en labels are the item texts of revamp §9.2 rows 23a, 23b, 24.                                                                                                             | the same 3 fields                                                                                                                                                           |
 | Options                                                                                     | `msp_area`: `international`, `national`, `inter_university`, `school_games`; `msp_discipline`: the 19 codes `athletics` to `wrestling`; the en labels of the tables of revamp §9.4.1 exactly; `label.bn` = `label.en`                                                                                                                                                                                 | none                                                                                                                                                                        |
 | `help`                                                                                      | `gender`, `category` (texts of TC-R1-61-71); `nco` (row above)                                                                                                                                                                                                                                                                                                                                        | `gender`, `category`, `paper_language`                                                                                                                                      |
@@ -546,7 +554,7 @@ export function candidateFileText(driveCode: string, version?: 1 | 2): string;
 
 - [ ] **Step 1: Write the failing tests.**
   - `packages/repo-tests/src/drives-unchanged.test.ts`: in the 2 existing tests the path list gets the 9 new paths and the count 22; the 13 old entries of `HASHES` do not change; the 9 new hashes are added in Step 5 (computed, not written by hand). Add `it('TC-R1-61-65 the v1 files are byte-for-byte unchanged', ...)`: the SHA-256 of each of the 13 old files is its value of `HASHES`; the list of `drives/` is exactly the 22 paths; `drives/kp_si_2023` has no file that starts with `v2`.
-  - `packages/drives/test/v2-files.unit.test.ts`: `TC-R1-61-04` (the 2 lists with the en labels of revamp §9.4.1; `label.bn === label.en`; `K2` and `W2` lists are equal), `TC-R1-61-66` (remove the new fields, the `help` keys of the named fields, `previewChecklist`, `version` and `rules.version` from the parsed `v2`, and in `K2` and `W2` put the `v1` `label` back on `nco` and remove its `help`; the result `toEqual` the parsed `v1`; in `S2` no `v1` field has a change other than the `help` keys; the index of each new field is higher than the index of the field of its `showIf`), `TC-R1-61-67`, `TC-R1-61-68` (also: `nco` has the en label `Do you belong to the exempted category?`, a `help.en` that holds `labour department, Govt. of W.B.`, a `help.bn` with Bengali letters, and each other key equal to `v1`), `TC-R1-61-69`, `TC-R1-61-70` (16 field IDs), `TC-R1-61-71` (the 3 en texts exactly; each `help.bn` matches `/[ঀ-৿]/`; each text has 2000 characters or fewer; `paper_language` has `help` only in `S2`), `TC-R1-61-123` (the 2 lists exactly; no entry `domicile_state`, `photo`, `signature`).
+  - `packages/drives/test/v2-files.unit.test.ts`: `TC-R1-61-04` (the 2 lists with the en labels of revamp §9.4.1; `label.bn === label.en`; `K2` and `W2` lists are equal), `TC-R1-61-66` (remove the new fields, the `help` keys of the named fields, `previewChecklist`, `version` and `rules.version` from the parsed `v2`, and in `K2` and `W2` put the `v1` `label` back on `nco` and `msp` (2026-12-17) and remove the `help` of `nco`; the result `toEqual` the parsed `v1`; in `S2` no `v1` field has a change other than the `help` keys; the index of each new field is higher than the index of the field of its `showIf`), `TC-R1-61-67`, `TC-R1-61-68` (also: `nco` has the en label `Do you belong to the exempted category?`, a `help.en` that holds `labour department, Govt. of W.B.`, a `help.bn` with Bengali letters, and each other key equal to `v1`), `TC-R1-61-69`, `TC-R1-61-70` (16 field IDs), `TC-R1-61-71` (the 3 en texts exactly; each `help.bn` matches `/[ঀ-৿]/`; each text has 2000 characters or fewer; `paper_language` has `help` only in `S2`), `TC-R1-61-123` (the 2 lists exactly; no entry `domicile_state`, `photo`, `signature`).
   - `packages/drives/test/v2-form.unit.test.ts` (the loader gives the rules; `evaluateForm` of `@prb/rules`; the values of a valid candidate of the committed set): `TC-R1-61-72` ((a) to (e)), `TC-R1-61-73`, `TC-R1-61-74` ((a) to (f), with `S2`).
   - `packages/drives/test/v2-candidates.unit.test.ts`: `TC-R1-61-76`: each `v1` candidate ID is in the `v2` set; its values are the `v1` values plus the values of `tables/legacy-fields.ts`; its expected `overall`, `ageResult`, `bandId`, `limits`, `failedRules`, `fee`, `requiredDocuments` are equal; the `LF-` candidates have their exact `fieldErrors`; the run of the `v2` set gives `status` `passed`; `candidateFileText(code, 2)` is byte-equal to the committed `v2.candidates.json`; `candidateFileText(code, 1)` is byte-equal to the committed `v1.candidates.json` (guard).
   - `packages/drive-config/test/check-v2.test.ts` (as `check-process.test.ts`): `TC-R1-61-75`: for the 3 drives and for `TZ=UTC` and `TZ=Asia/Kolkata`: exit code `0`; stdout byte-equal to the committed `v2.report.json`; the report has `status` `passed`, `mismatches` `[]`, `gaps` `[]`; the loader gives `ok: true`.
@@ -653,6 +661,9 @@ export const DECLARATION_CHOICE_ITEM = 'd';
 //   if (profile.input.pendingSections.length > 0) -> the same refusal as an incomplete profile:
 //   CodedHttpException(409, 'profile_incomplete', { missingSections: [...profile.input.pendingSections] })
 //   and the log line application_submit_refused with the code only.
+// Change of 2026-12-17 (owner, TC-R1-61-133): when the start rule also refuses, 1 refusal holds
+//   both: missingSections = the start-rule missing sections and pendingSections, in the order of
+//   the profile sections, each 1 time.
 // checklistOf gets `community: profile.snapshot.personal.community`.
 // The digest input gets `profile` (the snapshot without profileVersion).
 
@@ -864,19 +875,19 @@ export function ProfileGroup(props: { profile: DraftProfile; lang: Lang }): Reac
 
 ## Test case map
 
-| TC       | Task                 | TC       | Task                                        | TC            | Task |
-| -------- | -------------------- | -------- | ------------------------------------------- | ------------- | ---- |
-| 01       | 1 (codes), 3 (names) | 53 to 64 | 8                                           | 100 to 112    | 13   |
-| 02       | 1 (codes), 3 (names) | 65 to 77 | 6                                           | 113 to 120    | 14   |
-| 03       | 3                    | 78       | 12                                          | 121           | 9    |
-| 04       | 6                    | 79 to 83 | 9                                           | 122           | 5    |
-| 05       | 10                   | 84       | 7 (texts: 3)                                | 123           | 6    |
-| 06 to 25 | 1                    | 85 to 89 | 10 (texts: 3)                               | 124, 126, 127 | 7    |
-| 26       | 2                    | 34       | 7 (`buildDriveItem`), 8 (`newDraftFactsOf`) | 125           | 11   |
-| 27 to 30 | 1                    | 35, 52   | 2                                           | 128 to 130    | 8    |
-| 31 to 33 | 2                    | 36 to 51 | 4                                           | 131, 132      | 14   |
+| TC       | Task                 | TC            | Task                                        | TC            | Task |
+| -------- | -------------------- | ------------- | ------------------------------------------- | ------------- | ---- |
+| 01       | 1 (codes), 3 (names) | 53 to 64, 133 | 8                                           | 100 to 112    | 13   |
+| 02       | 1 (codes), 3 (names) | 65 to 77      | 6                                           | 113 to 120    | 14   |
+| 03       | 3                    | 78            | 12                                          | 121           | 9    |
+| 04       | 6                    | 79 to 83      | 9                                           | 122           | 5    |
+| 05       | 10                   | 84            | 7 (texts: 3)                                | 123           | 6    |
+| 06 to 25 | 1                    | 85 to 89      | 10 (texts: 3)                               | 124, 126, 127 | 7    |
+| 26       | 2                    | 34            | 7 (`buildDriveItem`), 8 (`newDraftFactsOf`) | 125           | 11   |
+| 27 to 30 | 1                    | 35, 52        | 2                                           | 128 to 130    | 8    |
+| 31 to 33 | 2                    | 36 to 51      | 4                                           | 131, 132      | 14   |
 
-All 122 test cases have a task. The IDs 90 to 99 are not used.
+All 123 test cases have a task. The IDs 90 to 99 are not used.
 
 ## Design conflicts
 
