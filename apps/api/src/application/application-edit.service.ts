@@ -18,8 +18,12 @@
 // not_eligible), then the write. The save runs in 1 read committed transaction: the keys of the
 // hold rule of R1-68 (lockHoldRuleOfAccount), then the lock of the row, then each check on the
 // locked row. The update of the row, the edit record and 1 audit event application.edited with
-// the old and the new values of the changed fields are in the transaction; the token is consumed
-// as the last step, so a refused edit or a failed write keeps it. After the commit: 1 log line
+// the old and the new values of the changed fields are in the transaction. The token (Redis) is
+// consumed as the last step in the transaction, before its COMMIT: a refused edit or a failed
+// write keeps the token; a token that is already used rolls the write back (422
+// verification_invalid); a failure of the COMMIT after the consume loses the token (a new OTP is
+// necessary) and saves no edit, so no edit is saved without a consumed token. After the commit: 1
+// log line
 // application_edited (account, drive, edit number, request); a coded refusal: 1 line
 // application_edit_refused with the code. No line holds a value, a field ID of the body, a code or
 // a token.
@@ -318,7 +322,8 @@ export class ApplicationEditService {
         newValue: { ...plan.newValues, editNo, version: editNo + 1 },
       }),
     );
-    // Last: the token goes only with a write that commits.
+    // Last, before the COMMIT of the transaction: the consume (Redis) is not in the transaction. A
+    // used token throws and rolls the write back; a failed COMMIT after it loses the token.
     if (!(await this.runtime.otp.consumeVerification(token))) {
       throw new CodedHttpException(422, 'verification_invalid');
     }
