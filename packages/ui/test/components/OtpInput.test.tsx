@@ -69,6 +69,23 @@ describe('OtpInput', () => {
     expect(text(one(root, 'button'))).toBe('০:৪২ পরে আবার ওটিপি পাঠান');
   });
 
+  it('R1-22 P22 o a host can give the legend (2 OTP fields on 1 page have 2 names)', () => {
+    const { root } = renderDom(
+      <OtpInput
+        sentTo=""
+        hint="We sent another OTP to your e-mail address."
+        legend="OTP from the e-mail"
+      />,
+    );
+    expect(text(one(root, 'legend.rb-legend'))).toBe('OTP from the e-mail');
+    expect(text(one(root, 'fieldset.rb-fieldset'))).toContain(
+      'We sent another OTP to your e-mail address.',
+    );
+    // Without a legend the default text stays.
+    const plain = renderDom(<OtpInput sentTo="x" />).root;
+    expect(text(one(plain, 'legend.rb-legend'))).toBe('Enter the 6-digit OTP');
+  });
+
   it('TC-R1-38-49 (fixture) otp-input shows the error with ?error=1', () => {
     const fixture = formFixtures['otp-input'];
     if (fixture === undefined) throw new Error('no fixture otp-input');
