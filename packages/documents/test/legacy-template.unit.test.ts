@@ -67,7 +67,8 @@ function namesOf(fields: Readonly<Record<string, FieldSpec>>): string[] {
 
 describe('the template application_pdf_legacy', () => {
   it('TC-R1-76-17 the library has the standard and the legacy template', () => {
-    expect(LIBRARY).toHaveLength(2);
+    // R1-22 Q13 (b): version 2 of each code is in the library also.
+    expect(LIBRARY).toHaveLength(4);
     for (const template of LIBRARY) {
       expect(template.kind).toBe('application_pdf');
       for (const language of ['en', 'bn'] as const) {
@@ -78,11 +79,12 @@ describe('the template application_pdf_legacy', () => {
       validateLibrary(LIBRARY);
     }).not.toThrow();
     const standard = findTemplate('application_pdf', 'application_pdf_standard');
-    expect(standard?.version).toBe(1);
+    expect(standard?.version).toBe(2);
     expect(standard === undefined ? true : Object.hasOwn(standard, 'model')).toBe(false);
     const found = legacy();
-    expect(found).toBe(LEGACY_APPLICATION_PDF);
-    expect(found.version).toBe(1);
+    expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
+    expect(LEGACY_APPLICATION_PDF.version).toBe(1);
+    expect(found.version).toBe(2);
     expect(found.model).toBe('legacy');
 
     expect(() => {
@@ -104,7 +106,7 @@ describe('the template application_pdf_legacy', () => {
       validateLibrary([{ ...found, code: 'other_standard', model: 'standard' }]);
     }).not.toThrow();
 
-    expect(LIBRARY.map((template) => template.code).sort()).toEqual(
+    expect([...new Set(LIBRARY.map((template) => template.code))].sort()).toEqual(
       [...APPLICATION_PDF_TEMPLATE_CODES].sort(),
     );
     // 1 renderer, 1 HTML maker and 1 job for each drive: the layout is a template.

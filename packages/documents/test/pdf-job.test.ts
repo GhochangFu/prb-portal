@@ -6,7 +6,7 @@ import { FileStorageError, type FileStore } from '@prb/files';
 import { describe, expect, it, vi } from 'vitest';
 import * as application from '@prb/application';
 import { readCurrentDocument } from '../src/index.js';
-import { LIBRARY } from '../src/library/index.js';
+import { findTemplate, LIBRARY } from '../src/library/index.js';
 import { DocumentJobError, isPermanentDocumentError } from '../src/jobs/errors.js';
 import { runApplicationPdf, type PdfJobDeps } from '../src/jobs/pdf-job.js';
 import { PdfRenderError } from '../src/renderer.js';
@@ -150,7 +150,7 @@ describe('runApplicationPdf', () => {
       kind: 'application_pdf',
       language: 'en',
       template_code: 'application_pdf_standard',
-      template_version: 1,
+      template_version: 2,
     });
     expect(row.source_digest).toMatch(/^[0-9a-f]{64}$/);
     const object = await w.objectAt(row.object_key);
@@ -249,17 +249,18 @@ describe('runApplicationPdf', () => {
     const digest = sourceDigestOf({
       model: documentModelOf(view, 'en'),
       images: { photo: prints[0]?.print_sha256 ?? '', signature: prints[1]?.print_sha256 ?? '' },
-      template: { code: 'application_pdf_standard', version: 1 },
+      template: { code: 'application_pdf_standard', version: 2 },
       language: 'en',
     });
     expect(first.source_digest).toBe(digest);
     const firstObject = await w.objectAt(first.object_key);
 
-    const v1 = LIBRARY[0];
+    // R1-22 Q13 (b): the library has version 2; the new version of this test is 3.
+    const v1 = findTemplate('application_pdf', 'application_pdf_standard');
     if (v1 === undefined) throw new Error('no template');
     const v2 = {
       ...v1,
-      version: 2,
+      version: 3,
       texts: {
         en: { html: v1.texts.en.html, css: `${v1.texts.en.css}\nh1 { letter-spacing: 0.01em; }` },
         bn: { html: v1.texts.bn.html, css: `${v1.texts.bn.css}\nh1 { letter-spacing: 0.01em; }` },
@@ -272,7 +273,7 @@ describe('runApplicationPdf', () => {
     const rows = await w.documents(applicationId);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toEqual(first);
-    expect(rows[1]?.template_version).toBe(2);
+    expect(rows[1]?.template_version).toBe(3);
     expect(rows[1]?.source_digest).not.toBe(first.source_digest);
     expect(await w.objectAt(first.object_key)).toEqual(firstObject);
   });
@@ -633,7 +634,7 @@ describe('runApplicationPdf', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_standard',
-      templateVersion: 1,
+      templateVersion: 2,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
