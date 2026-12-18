@@ -3,35 +3,48 @@
 // prefix __Host- and no Domain. A cookie of the request is never used as a new token. Step 2 also
 // sets the cookie of a new trust of the device (R1-70); the service gets only the checked token of
 // the trust cookie of the request. StaffGuard already checked req.ip, the Origin of the console
-// and the Content-Type.
+// and the Content-Type. R1-52: the time to the end of the session, and the extend of the session
+// ("Stay signed in" of the console) with 1 audit row.
 import {
   BadRequestException,
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
+  HttpException,
   Inject,
+  InternalServerErrorException,
   Post,
   Req,
   Res,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/http';
+import { errorFields, withAudit } from '@prb/audit';
+import { LOGGER, clientIpOf, cookieText, cookieValue, requestIdOf } from '@prb/http';
 import {
+  STAFF_OBJECT_TYPE,
   STAFF_PASSWORD_MAX,
   normalizeRecoveryCode,
   normalizeStaffEmail,
   type StaffAccount,
 } from '@prb/staff';
 import type { Request, Response } from 'express';
-import { anonymousAuditContextOf, type AuditAction } from '../../audit/request-audit.js';
+import type { Logger } from 'pino';
+import {
+  anonymousAuditContextOf,
+  auditContextOf,
+  type AuditAction,
+} from '../../audit/request-audit.js';
 import {
   STAFF_TRUST_COOKIE,
   trustCookieText,
   trustTokenOf,
 } from '../../common/login-trust/trust-cookie.js';
 import { Public } from '../../common/public.decorator.js';
-import { StaffPending } from '../access.decorators.js';
-import { pendingOf, staffLoginAuditContextOf } from '../request.js';
+import { NoSessionTouch, StaffPending, StaffSession } from '../access.decorators.js';
+import { pendingOf, staffLoginAuditContextOf, staffOf } from '../request.js';
+import { BACKGROUND_HEADER } from '../staff.guard.js';
 import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 import {
@@ -39,7 +52,8 @@ import {
   type SecondFactor,
   type StaffLoginContext,
 } from './staff-login.service.js';
-import { SecondFactorDto, StaffLoginDto } from './staff-session.dto.js';
+import { sessionLife, type SessionLife } from './session-life.js';
+import { ExtendSessionDto, SecondFactorDto, StaffLoginDto } from './staff-session.dto.js';
 import { STAFF_PENDING_COOKIE, STAFF_SESSION_COOKIE } from './staff-session.store.js';
 
 // The IP address, the request ID and the audit context of a login request.
@@ -81,7 +95,62 @@ export class StaffSessionController {
   constructor(
     @Inject(StaffLoginService) private readonly logins: StaffLoginService,
     @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
+
+  // R1-52: the time to the end of the session. The read never moves the idle end (@NoSessionTouch),
+  // with or without X-Prb-Background (lead review): only "Stay signed in" (the extend) moves it.
+  @StaffSession({ whenPasswordMustChange: true })
+  @NoSessionTouch()
+  @Get()
+  read(@Req() req: Request): SessionLife {
+    return sessionLife(staffOf(req).session.record, this.runtime.config, this.runtime.now());
+  }
+
+  // R1-52: "Stay signed in" of the console, a real user action. StaffGuard does not move the idle
+  // end (@NoSessionTouch). The steps: a background request gives 400; the audit row
+  // staff.session_extended (the time to the new end, never a token); then the touch. A failed
+  // audit write gives 500 and does not move the end. A session that ended in the meantime gives
+  // 401 (the audit row stays: the action was asked).
+  @StaffSession({ whenPasswordMustChange: true })
+  @NoSessionTouch()
+  @Post('extend')
+  @HttpCode(200)
+  async extend(@Body() _body: ExtendSessionDto, @Req() req: Request): Promise<SessionLife> {
+    if (req.headers[BACKGROUND_HEADER] === '1') throw new BadRequestException();
+    const { account, session } = staffOf(req);
+    const { config, db, sessions, now } = this.runtime;
+    try {
+      const at = now();
+      const life = sessionLife(
+        { createdAt: session.record.createdAt, lastSeenAt: at.getTime() },
+        config,
+        at,
+      );
+      const context = auditContextOf(req, {
+        action: 'staff.session_extended',
+        objectType: STAFF_OBJECT_TYPE,
+        objectId: account.id,
+        newValue: { expiresInSeconds: life.expiresInSeconds },
+      });
+      await withAudit(db, context, () => Promise.resolve());
+      const touched = await sessions.use(session.token, { touch: true });
+      if (touched === undefined) throw new UnauthorizedException();
+      return life;
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(
+        {
+          event: 'staff_session_extend_failed',
+          ...errorFields(error),
+          accountId: account.id,
+          requestId: requestIdOf(req),
+        },
+        'staff session extend failed',
+      );
+      throw new InternalServerErrorException();
+    }
+  }
 
   // Step 1. The checks of the body come before any hash: a bad e-mail or a password of more than
   // 256 code points in NFC gives 400. The answer sets only the pending cookie.

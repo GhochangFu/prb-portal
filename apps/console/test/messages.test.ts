@@ -91,4 +91,10 @@ describe('console messages', () => {
     expect(noticeText('toString')).toBeUndefined();
     expect(noticeText(undefined)).toBeUndefined();
   });
+  it('TC-R1-52-05 (notice) the notice of the password reset; the list stays closed', () => {
+    expect(noticeText('password-reset')).toBe(
+      'Your password is changed. Sign in with your new password and your authenticator app.',
+    );
+    expect(noticeText('password_reset')).toBeUndefined();
+  });
 });

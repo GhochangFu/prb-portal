@@ -467,6 +467,62 @@ describe('the staff store', () => {
     ).toBe(false);
   });
 
+  it('TC-R1-45-49 (store) the password write needs the status active (lead review)', async () => {
+    const id = randomUUID();
+    const hash1 = fakeHash();
+    await withAudit(
+      world.db,
+      { ...SEED_CONTEXT, objectType: STAFF_OBJECT_TYPE, objectId: id },
+      (trx) =>
+        insertStaffAccount(trx, {
+          id,
+          email: newEmail('pd'),
+          name: 'Staff Member',
+          role: 'prb_user',
+          passwordHash: hash1,
+          firstPasswordExpiresAt: FIRST_END,
+          now: T0,
+        }),
+    );
+    expect(
+      await withAudit(world.db, SEED_CONTEXT, (trx) =>
+        updateStaffStatus(trx, { id, from: 'active', to: 'disabled', now: T1 }),
+      ),
+    ).toBe(true);
+    // A disable between the check and the write: the right expected hash changes nothing.
+    const before = await maxIds();
+    expect(
+      await withAudit(world.db, SEED_CONTEXT, (trx) =>
+        updateStaffPassword(trx, {
+          id,
+          passwordHash: fakeHash(),
+          expectedHash: hash1,
+          mustChange: false,
+          now: T2,
+        }),
+      ),
+    ).toBe(false);
+    expect(await changesOf('staff_account', before.change)).toEqual([]);
+    expect((await findStaffById(world.db, id))?.passwordHash).toBe(hash1);
+    // Active again: the same write changes the hash.
+    expect(
+      await withAudit(world.db, SEED_CONTEXT, (trx) =>
+        updateStaffStatus(trx, { id, from: 'disabled', to: 'active', now: T2 }),
+      ),
+    ).toBe(true);
+    expect(
+      await withAudit(world.db, SEED_CONTEXT, (trx) =>
+        updateStaffPassword(trx, {
+          id,
+          passwordHash: fakeHash(),
+          expectedHash: hash1,
+          mustChange: false,
+          now: T2,
+        }),
+      ),
+    ).toBe(true);
+  });
+
   it('TC-R1-07-08 (store) each write gives audit_change rows with the marker, and the reads give the real values', async () => {
     const id = randomUUID();
     const email = newEmail('pu');

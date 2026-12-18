@@ -8,14 +8,16 @@ export const CHANNELS = ['sms', 'email'] as const;
 export type Channel = (typeof CHANNELS)[number];
 // R1-22: application_edit is the OTP before an edit of a submitted application (SMS to the mobile
 // of the account, behind a login).
+// R1-45: staff_password_reset is the reset of a staff password (admin group, e-mail only).
 export const PURPOSES = [
   'registration',
   'password_reset',
   'contact_change',
   'application_edit',
+  'staff_password_reset',
 ] as const;
 export type Purpose = (typeof PURPOSES)[number];
-// The purposes of the public routes.
+// The purposes of the public candidate routes (not staff_password_reset).
 export const PUBLIC_PURPOSES = ['registration', 'password_reset'] as const;
 
 const MOBILE_INPUT_MAX = 20;

@@ -216,6 +216,13 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'a change of your WBPRB contact details',
         valid,
       ),
+      // R1-45: the staff password reset of the admin console. E-mail only, no SMS template.
+      emailOtp(
+        'staff_password_reset',
+        'WBPRB Console: your code for password reset',
+        'your WBPRB Console password reset',
+        valid,
+      ),
       ...EMAIL_NOTICES,
     ]),
   });

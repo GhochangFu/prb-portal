@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   EMAIL_TEMPLATES,
   NotifyError,
+  PUBLIC_PURPOSES,
+  PURPOSES,
   SMS_TEMPLATES,
   TEMPLATES,
   createFakeSmsAdapter,
@@ -136,6 +138,8 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   application_complete_email_bn: 'WBPRB: আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে',
   application_edited_email_en: 'WBPRB: application {{applicationNo}} was changed',
   application_edited_email_bn: 'WBPRB: আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে',
+  // R1-45: the staff password reset (its own test is TC-R1-45-01 below).
+  otp_staff_password_reset_email: 'WBPRB Console: your code for password reset',
 };
 
 const BN_TEXT = 'আপনার পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ OTP হল {#var#}। এটি ৫ মিনিট বৈধ।';
@@ -319,6 +323,8 @@ describe('the template registry', () => {
       // text (application-edit.unit.test.ts).
       if (template.code.startsWith('application_complete_')) continue;
       if (template.code.startsWith('application_edited_')) continue;
+      // R1-45: the staff reset e-mail has no SMS template of the same purpose (TC-R1-45-01).
+      if (template.code === 'otp_staff_password_reset_email') continue;
       // The body is the SMS text of the same purpose, with {{name}} and without ' - WBPRB'.
       const smsCode = template.code.slice(0, -'_email'.length) + '_sms';
       const smsText = SMS_TEXTS[smsCode] ?? '';
@@ -341,7 +347,8 @@ describe('the template registry', () => {
       ...EMAIL_TEMPLATES.filter((template) => template.code.startsWith('otp_')),
     ];
     // R1-22 adds the SMS OTP of application_edit (no e-mail OTP: SMS only).
-    expect(otpTexts).toHaveLength(7);
+    // R1-45 adds the e-mail template otp_staff_password_reset_email.
+    expect(otpTexts).toHaveLength(8);
     for (const template of otpTexts) {
       expect(template.text, template.code).toContain(`It is valid for ${String(minutes)} minutes.`);
       expect(template.text, template.code).not.toContain('5 minutes');
@@ -350,9 +357,10 @@ describe('the template registry', () => {
       validateTemplates(TEMPLATES);
     }).not.toThrow();
     // R1-17 adds 2 SMS and 2 e-mail templates (the confirmation of a complete application).
-    // R1-22 adds 3 SMS (the OTP and the edit notice) and 2 e-mail templates (the edit notice).
+    // R1-22 adds 3 SMS (the OTP and the edit notice) and 2 e-mail templates (the edit notice);
+    // R1-45 adds 1 e-mail template (the staff password reset).
     expect(SMS_TEMPLATES).toHaveLength(10);
-    expect(EMAIL_TEMPLATES).toHaveLength(9);
+    expect(EMAIL_TEMPLATES).toHaveLength(10);
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe('1007000000000000014');
     expect(ids.account_security_notice_sms).toBe('1007000000000000015');
@@ -379,7 +387,8 @@ describe('the template registry', () => {
         validateTemplates(registry);
       }).not.toThrow();
       const otp = otpOf(registry);
-      expect(otp).toHaveLength(7);
+      // R1-22 adds the SMS OTP of application_edit; R1-45 adds the e-mail OTP of the staff reset.
+      expect(otp).toHaveLength(8);
       for (const template of otp) {
         const text = defaults.get(template.code) ?? '';
         expect(template.text, `${template.code} ${String(ttl)}`).toBe(
@@ -389,5 +398,58 @@ describe('the template registry', () => {
       expect(othersOf(registry)).toStrictEqual(othersOf(TEMPLATES));
     }
     expect(templatesFor(600)).toStrictEqual(TEMPLATES);
+  });
+});
+
+// The 2 candidate reset templates of main before R1-45 (with the default life of 600 s).
+const CANDIDATE_RESET_SMS = {
+  code: 'otp_password_reset_sms',
+  channel: 'sms',
+  dltTemplateId: '1007000000000000012',
+  header: 'WBPRBT',
+  text: '{#var#} is your OTP for WBPRB password reset. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
+  variables: ['code'],
+};
+const CANDIDATE_RESET_EMAIL = {
+  code: 'otp_password_reset_email',
+  channel: 'email',
+  subject: 'WBPRB: your OTP for password reset',
+  text: '{{code}} is your OTP for WBPRB password reset. It is valid for 10 minutes. Do not share it with anyone.',
+  variables: ['code'],
+};
+
+describe('the staff password reset (R1-45)', () => {
+  it('TC-R1-45-01 PURPOSES has staff_password_reset and PUBLIC_PURPOSES does not', () => {
+    expect(PURPOSES).toContain('staff_password_reset');
+    expect(PUBLIC_PURPOSES).not.toContain('staff_password_reset');
+    expect([...PUBLIC_PURPOSES]).toStrictEqual(['registration', 'password_reset']);
+  });
+
+  it('TC-R1-45-01 the template otp_staff_password_reset_email', () => {
+    for (const [ttl, valid] of [
+      [600, 'It is valid for 10 minutes.'],
+      [60, 'It is valid for 1 minute.'],
+      [659, 'It is valid for 10 minutes.'],
+    ] as const) {
+      const registry = templatesFor(ttl);
+      expect(() => {
+        validateTemplates(registry);
+      }).not.toThrow();
+      const template = registry.email.find(
+        (item) => item.code === 'otp_staff_password_reset_email',
+      );
+      expect(template, String(ttl)).toBeDefined();
+      expect(template?.channel).toBe('email');
+      expect(template?.variables).toStrictEqual(['code']);
+      expect(template?.subject).toBe('WBPRB Console: your code for password reset');
+      expect(template?.text).toContain('{{code}}');
+      expect(template?.text).toContain(valid);
+      expect(template?.text).not.toMatch(/https?:|www\./);
+      expect(registry.sms.some((item) => item.code.includes('staff'))).toBe(false);
+    }
+    const sms = TEMPLATES.sms.find((item) => item.code === 'otp_password_reset_sms');
+    const email = TEMPLATES.email.find((item) => item.code === 'otp_password_reset_email');
+    expect(sms).toStrictEqual(CANDIDATE_RESET_SMS);
+    expect(email).toStrictEqual(CANDIDATE_RESET_EMAIL);
   });
 });

@@ -97,6 +97,8 @@ export { runStaffCli } from './run-cli.js';
 export type { StaffCliDeps, StaffCliIo } from './run-cli.js';
 export {
   STAFF_LOGIN_LIMIT_PREFIX,
+  STAFF_RESET_REQUEST_PREFIX,
+  STAFF_RESET_VERIFY_PREFIX,
   STAFF_SECOND_FACTOR_PREFIX,
   createStaffLoginUnlock,
   staffAccountSubject,

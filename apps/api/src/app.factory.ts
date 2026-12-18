@@ -48,7 +48,7 @@ export interface CreateAppOptions {
   logStream?: DestinationStream;
   // The clock, the queue prefix and the hasher of the candidate accounts (tests).
   account?: AccountAppOptions;
-  // The clock and the hasher of the staff accounts (tests).
+  // The clock, the hasher and the notifier of the staff accounts (tests).
   staff?: StaffAppOptions;
   // The telemetry handle of the group (R1-40). Default: no spans and no metrics.
   telemetry?: Telemetry;
@@ -81,9 +81,10 @@ function groupCoreModules(config: ApiConfig, options: CreateAppOptions): Dynamic
     // loadApiConfig gives the settings of the staff accounts for this group.
     if (config.staff === undefined) throw new Error('staff_settings_missing');
     if (config.helpdesk === undefined) throw new Error('helpdesk_settings_missing');
+    if (config.staffOtp === undefined) throw new Error('staff_otp_settings_missing');
     const staff = { ...options.staff, ...telemetryOption(options) };
     return [
-      StaffCoreModule.forConfig(config.staff, staff, connections),
+      StaffCoreModule.forConfig(config.staff, config.staffOtp, staff, connections),
       HelpdeskModule.forConfig(config.helpdesk.aadhaarKeys),
     ];
   }

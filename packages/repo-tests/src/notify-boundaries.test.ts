@@ -118,6 +118,8 @@ const API_USES = [
   'NotifyError',
   // The contact change (R1-06): the body rule @IsIn(CHANNELS) of the channel.
   'CHANNELS',
+  // The staff password reset (changed by R1-45): the staff directory of the admin group.
+  'RecipientDirectory',
 ];
 
 // A named import of @prb/notify, with single quotes.
