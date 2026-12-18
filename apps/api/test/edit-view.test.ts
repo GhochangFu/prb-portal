@@ -78,6 +78,7 @@ describe('the read of the edit and the window', () => {
       version: 1,
       window: 'open',
       held: false,
+      cancelled: false,
       opensAt: '2024-04-08T00:00:00+05:30',
       closesAt: '2024-04-14T23:59:59+05:30',
       maxEdits: 1,
@@ -357,12 +358,13 @@ describe('a held or a cancelled application', () => {
     expect(bodyOf(await save(c, a1.cookie, DE, B1(again1))).version).toBe(2);
   });
 
-  it('TC-R1-22-70 cancelled: EO and E 409 application_cancelled; no write', async () => {
+  it('TC-R1-22-70 cancelled: EV shows cancelled; EO and E 409 application_cancelled; no write', async () => {
     const { w, c } = await setup();
     const a1 = await submittedOn(w, c, DE, E1);
     await moveTo(w, c, a1, E_MID);
     const token = await editToken(w, c, a1, DE);
     await setState(w, DE, a1.id, 'cancelled');
+    expect(bodyOf(await ev(c, a1.cookie, DE))).toMatchObject({ held: false, cancelled: true });
     const row: Row | undefined = await applicationOf(w, DE, a1.id);
     const jobs = (await editSmsJobs(w)).length;
     await moveTo(w, c, a1, plus(E_MID, 61));

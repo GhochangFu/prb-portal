@@ -85,6 +85,7 @@ function editView(changes: Partial<EditView> = {}): EditView {
     version: 1,
     window: 'open',
     held: false,
+    cancelled: false,
     editsUsed: 0,
     editsLeft: 1,
     opensAt: '2024-04-08T00:00:00+05:30',
@@ -164,7 +165,7 @@ describe('the edit form of a submitted application', () => {
     expect(page.container.textContent).toContain('State of domicile');
   });
 
-  it('R1-22 P22 b a closed, not open, none, held or used-up view has no input with a name and no Send OTP', () => {
+  it('R1-22 P22 b a closed, not open, none, held, cancelled or used-up view has no input with a name and no Send OTP', () => {
     const cases: [EditView, string | null][] = [
       [editView({ window: 'closed' }), 'The edit window closed on 14 April 2024, 11:59 pm.'],
       [editView({ window: 'not_open' }), 'The edit window opens on 8 April 2024, 12:00 am.'],
@@ -181,6 +182,7 @@ describe('the edit form of a submitted application', () => {
         null,
       ],
       [editView({ held: true }), 'You cannot edit this application now.'],
+      [editView({ cancelled: true }), 'You cannot edit this application.'],
       [editView({ editsUsed: 1, editsLeft: 0, version: 2 }), 'You have used all your edits.'],
     ];
     for (const [edit, text] of cases) {
