@@ -277,4 +277,5 @@ export const R1_22_KEYS: readonly string[] = [
   'edit.otpEmailSent',
   'edit.otpEmailLabel',
   'edit.error.otpEmail',
+  'edit.error.emailRequired',
 ];

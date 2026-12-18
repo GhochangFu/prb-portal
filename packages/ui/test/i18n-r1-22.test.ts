@@ -59,6 +59,8 @@ const NEW_EN: Readonly<Record<string, string>> = {
     'We sent 2 OTPs: 1 by SMS and 1 by e-mail. You need both to save your changes.',
   'edit.otpEmailSent': 'We sent another OTP to your e-mail address.',
   'edit.otpEmailLabel': 'OTP from the e-mail',
+  'edit.error.emailRequired':
+    'Your account has no e-mail address, so we cannot send the second OTP. Call the helpline to add an e-mail address.',
   'edit.error.otpEmail':
     'The code is not correct or has expired. Check the e-mail or send a new OTP.',
 };

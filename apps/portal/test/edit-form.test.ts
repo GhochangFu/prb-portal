@@ -573,6 +573,25 @@ describe('the edit form of a submitted application', () => {
     expect(saveEdit).not.toHaveBeenCalled();
   });
 
+  it('R1-22 P22 r an account with no e-mail address: Send OTP shows a notice with the focus', async () => {
+    requestEditOtp.mockResolvedValue({
+      ok: false,
+      answer: { status: 409, code: 'email_required' },
+      issues: [],
+    });
+    const page = show(editView());
+    const send = button(page.container, 'Send OTP');
+    if (send === undefined) throw new Error('no Send OTP');
+    fireEvent.click(send);
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toContain(
+        'Your account has no e-mail address, so we cannot send the second OTP. Call the helpline to add an e-mail address.',
+      );
+    });
+    expect(page.container.querySelectorAll('.rb-otp input')).toHaveLength(0);
+    expect(page.container.textContent).not.toMatch(/email_required|\b409\b/);
+  });
+
   it('R1-22 P22 f the card of a complete application shows Edit the application only with the edit key', () => {
     const base: ApplicationListItem = {
       driveCode: 't_edit_2024',
