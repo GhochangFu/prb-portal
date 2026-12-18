@@ -2,8 +2,9 @@
 // application_edit, SMS only, the mobile number of the account; the limits of R1-05.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ApiApp } from './account-world.js';
 import {
   B1,
@@ -38,6 +39,18 @@ import type { ProfileWorld } from './profile-world.js';
 import { countsOf, useSubmitWorld } from './submit-world.js';
 
 const world = useSubmitWorld();
+
+// TC-R1-22-31: the next OTP code that randomInt of node:crypto gives (the OTP service makes a code
+// from 1 call of randomInt). Empty: the real randomInt. A code is never written to a log.
+const nextCodes = vi.hoisted((): number[] => []);
+vi.mock('node:crypto', async (original) => {
+  const crypto = await original<typeof import('node:crypto')>();
+  const randomInt = (...args: Parameters<typeof crypto.randomInt>): unknown => {
+    const next = nextCodes.shift();
+    return next === undefined ? Reflect.apply(crypto.randomInt, crypto, args) : next;
+  };
+  return { ...crypto, default: { ...crypto, randomInt }, randomInt };
+});
 
 async function setup(...codes: EditDrive[]): Promise<{ w: ProfileWorld; c: ApiApp }> {
   const w = world();
@@ -157,8 +170,15 @@ describe('the OTP of the edit', () => {
     }
     expectCode(await eov(c, a.cookie, DE, otp), 422, 'otp_invalid');
     await moveTo(w, c, a, plus(E_MID, 61));
+    // The new code is fixed and differs from the old code, so the check of the old code is
+    // always made.
+    const other = (Number(otp) + 1) % 1_000_000;
+    nextCodes.push(other);
     const fresh = await requestCode(w, c, a, DE);
-    if (fresh !== otp) expectCode(await eov(c, a.cookie, DE, otp), 422, 'otp_invalid');
+    expect(nextCodes).toEqual([]);
+    expect(fresh).toBe(String(other).padStart(6, '0'));
+    expect(fresh).not.toBe(otp);
+    expectCode(await eov(c, a.cookie, DE, otp), 422, 'otp_invalid');
     tokenOf(await eov(c, a.cookie, DE, fresh));
   });
 
@@ -279,9 +299,9 @@ describe('the OTP of the edit', () => {
     texts.push(textOf(saved));
     for (const text of texts) expect(text).not.toContain(otp);
     // The files of the item call no Math.random.
-    const dir = new URL('../src/application/', import.meta.url);
+    const dir = fileURLToPath(new URL('../src/application/', import.meta.url));
     for (const file of readdirSync(dir).filter((name) => name.startsWith('application-edit'))) {
-      expect(readFileSync(join(dir.pathname, file), 'utf8'), file).not.toContain('Math.random');
+      expect(readFileSync(join(dir, file), 'utf8'), file).not.toContain('Math.random');
     }
   });
 });
