@@ -31,12 +31,15 @@ import {
   moveTo,
   plus,
   requestCode,
+  requestCodes,
   rowsOf,
   save,
   submittedOn,
   textOf,
+  tokenOf,
   withFailingEditAudit,
   type EditDrive,
+  type EditProof,
   type Person,
   type Submitted,
 } from './edit-world.js';
@@ -82,7 +85,7 @@ async function ready(
   c: ApiApp,
   person: Person,
   options: { code?: EditDrive; values?: JsonObject; service?: 'H' | 'N' } = {},
-): Promise<{ a: Submitted; token: string; code: EditDrive }> {
+): Promise<{ a: Submitted; token: EditProof; code: EditDrive }> {
   const code = options.code ?? DE;
   const a = await submittedOn(w, c, code, person, options);
   await moveTo(w, c, a, E_MID);
@@ -156,7 +159,7 @@ describe('the allowed fields and the values of an edit', () => {
     expectCode(empty, 422, 'no_change');
     expectPlainError(empty);
     for (const bad of [
-      { version: 1, verificationToken: token },
+      { version: 1, ...token },
       body(token, { xyz: 1 }),
       { ...B1(token), applicationNo: 'TE24000002' },
     ]) {
@@ -714,10 +717,14 @@ describe('the record, the audit and the messages of an edit', () => {
     await moveTo(w, c, a, E_MID);
     const marks = (await driveChanges(w, DE, 'application')).length;
     expect((await ev(c, a.cookie, DE)).status).toBe(200);
-    const otp = await requestCode(w, c, a, DE);
-    expect((await eov(c, a.cookie, DE, otp === '123456' ? '654321' : '123456')).status).toBe(422);
-    const ok = await eov(c, a.cookie, DE, otp);
-    const token = String((ok.body as JsonObject).verificationToken);
+    const otp = await requestCodes(w, c, a, DE);
+    expect((await eov(c, a.cookie, DE, otp.sms === '123456' ? '654321' : '123456')).status).toBe(
+      422,
+    );
+    const token: EditProof = {
+      smsToken: tokenOf(await eov(c, a.cookie, DE, otp.sms)),
+      emailToken: tokenOf(await eov(c, a.cookie, DE, otp.email, { channel: 'email' })),
+    };
     for (const changes of [{ gender: 'F' }, { service_years: 3 }, { service_years: 41 }]) {
       expect((await save(c, a.cookie, DE, body(token, changes))).status).toBe(422);
     }

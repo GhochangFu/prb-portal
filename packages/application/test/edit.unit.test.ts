@@ -200,7 +200,13 @@ describe('editedProfileValues (R1-22 P10)', () => {
 });
 
 describe('parseEditBody (R1-22 P14)', () => {
-  const good = { version: 1, changes: { service_years: 5 }, verificationToken: 'token-1' };
+  // Owner answer Q5 (b): 1 token of the SMS code and 1 token of the e-mail code.
+  const good = {
+    version: 1,
+    changes: { service_years: 5 },
+    smsToken: 'token-1',
+    emailToken: 'token-2',
+  };
 
   it('R1-22 P14 a good body', () => {
     expect(parseEditBody(good)).toEqual(good);
@@ -210,19 +216,27 @@ describe('parseEditBody (R1-22 P14)', () => {
     ).not.toBeNull();
   });
 
-  it('R1-22 P14 parseEditBody refuses a wrong body', () => {
-    const noChanges = { version: good.version, verificationToken: good.verificationToken };
+  it('R1-22 P14 parseEditBody refuses a wrong body (also 1 token of 2 and the old key verificationToken)', () => {
+    const noChanges = { version: good.version, smsToken: good.smsToken, emailToken: 'token-2' };
     const noToken = { version: good.version, changes: good.changes };
+    const noEmailToken = { version: good.version, changes: good.changes, smsToken: 'token-1' };
+    const noSmsToken = { version: good.version, changes: good.changes, emailToken: 'token-2' };
     const bodies: unknown[] = [
       { ...good, applicationNo: 'TE24000002' },
       noChanges,
       noToken,
+      noEmailToken,
+      noSmsToken,
+      { version: 1, changes: good.changes, verificationToken: 'token-1' },
+      { ...good, verificationToken: 'token-1' },
       { ...good, version: 0 },
       { ...good, version: '1' },
       { ...good, version: 12 },
       { ...good, version: 1.5 },
-      { ...good, verificationToken: '' },
-      { ...good, verificationToken: 'x'.repeat(201) },
+      { ...good, smsToken: '' },
+      { ...good, smsToken: 'x'.repeat(201) },
+      { ...good, emailToken: '' },
+      { ...good, emailToken: 'x'.repeat(201) },
       { ...good, changes: { a: 'x'.repeat(2001) } },
       { ...good, changes: { a: Number.POSITIVE_INFINITY } },
       { ...good, changes: { a: { b: 1 } } },
