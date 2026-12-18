@@ -98,10 +98,10 @@ export class StaffSessionController {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // R1-52: the time to the end of the session. A request with no X-Prb-Background moved the idle
-  // end in StaffGuard; a background read did not. The record of the request has the lastSeenAt
-  // after that step.
+  // R1-52: the time to the end of the session. The read never moves the idle end (@NoSessionTouch),
+  // with or without X-Prb-Background (lead review): only "Stay signed in" (the extend) moves it.
   @StaffSession({ whenPasswordMustChange: true })
+  @NoSessionTouch()
   @Get()
   read(@Req() req: Request): SessionLife {
     return sessionLife(staffOf(req).session.record, this.runtime.config, this.runtime.now());
