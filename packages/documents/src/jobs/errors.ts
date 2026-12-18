@@ -32,6 +32,9 @@ export type DocumentJobErrorCode =
   | 'legacy_layout_overflow'
   // R1-76: a date or a page number of the legacy form that is not valid.
   | 'legacy_value_invalid'
+  // R1-22 Q13 (b): edit_count is more than 0 and the application_edit row of that edit number is not
+  // there, so the PDF cannot print the date of the edit. Each attempt reads the same rows.
+  | 'edit_record_missing'
   // Each other error (for example of the database): a fixed code, never its message.
   | 'internal_error';
 
@@ -62,6 +65,7 @@ export const PERMANENT_DOCUMENT_ERRORS = [
   'checksum_input_invalid',
   'legacy_layout_overflow',
   'legacy_value_invalid',
+  'edit_record_missing',
 ] as const satisfies readonly DocumentJobErrorCode[];
 
 /** True for a DocumentJobError whose code is in PERMANENT_DOCUMENT_ERRORS. */

@@ -28,6 +28,11 @@ export interface ApplicationDocumentModel {
   sections: { title: string; rows: { label: string; value: string }[] }[];
   declarations: { text: string }[];
   label: Record<string, string>;
+  /**
+   * R1-22, owner answer Q13 (b): 1 item (`pdf.form.editedOn` with the date of the edit) in a PDF
+   * made after an edit; absent in the PDF of the submit, so its model and digest do not change.
+   */
+  edited?: { text: string }[];
 }
 
 type FieldConfig = FormModel['fields'][number];
@@ -113,8 +118,16 @@ export function declarationText(
   return key === undefined ? '' : t(language, key);
 }
 
-/** The view must have the state 'submitted'. Throws Error('view_not_submitted'). */
-export function documentModelOf(view: DraftView, language: Lang): ApplicationDocumentModel {
+/**
+ * The view must have the state 'submitted'. Throws Error('view_not_submitted'). `editedAt`
+ * (R1-22 Q13 (b)): the time of the edit of the PDF; the date is the calendar date in Asia/Kolkata
+ * (formatDate of @prb/ui, as the other dates of the PDF).
+ */
+export function documentModelOf(
+  view: DraftView,
+  language: Lang,
+  options: { editedAt?: Date | undefined } = {},
+): ApplicationDocumentModel {
   if (
     view.state !== 'submitted' ||
     view.applicationNo === null ||
@@ -149,6 +162,17 @@ export function documentModelOf(view: DraftView, language: Lang): ApplicationDoc
     sections,
     declarations,
     label: { ...labelsOf(language) },
+    ...(options.editedAt === undefined
+      ? {}
+      : {
+          edited: [
+            {
+              text: t(language, 'pdf.form.editedOn', {
+                date: formatDate(options.editedAt, language),
+              }),
+            },
+          ],
+        }),
   };
 }
 

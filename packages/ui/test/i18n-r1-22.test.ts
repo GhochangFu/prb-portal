@@ -54,6 +54,8 @@ const NEW_EN: Readonly<Record<string, string>> = {
   'edit.error.fee': 'This change makes the fee different. You cannot make this change online now.',
   'edit.error.unavailable': 'You cannot edit this application.',
   'edit.error.generic': 'We could not save your changes. Try again.',
+  // TC-R1-22-92: owner answer Q13 (b) of 2026-12-18 (the application PDF after an edit).
+  'pdf.form.editedOn': 'Edited on {date}',
 };
 
 const en = readMessages('en');

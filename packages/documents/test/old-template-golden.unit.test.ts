@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import type { DraftView } from '@prb/application';
 import { describe, expect, it } from 'vitest';
 import { applicationHtmlOf } from '../src/html.js';
-import { findTemplate } from '../src/library/index.js';
+import { LIBRARY } from '../src/library/index.js';
 import { documentModelOf, sourceDigestOf } from '../src/model.js';
 import { seedImages, viewA1, viewA10 } from '../src/test-support/seed.js';
 import type { DocumentTemplate } from '../src/template/types.js';
@@ -18,8 +18,11 @@ const T_OLD = '37e6c0fbadbffab2cb38efb1ebafbc08f712db4b5bf638d2b7980a21f0a8e699'
 const M_A1 =
   '{"application_no":"WC24000001","drive_name":"WBP Constable / Lady Constable 2024","advertisement_no":"CONLADYCON24","name":"ANANYA MONDAL","father_name":"SUBHAS MONDAL","mother_name":"","submitted_on":"10 March 2024, 12:00 pm","place":"Kolkata","sections":[{"title":"Personal details","rows":[{"label":"Date of birth","value":"15 June 1995"},{"label":"Gender","value":"Female"},{"label":"Category","value":"General"},{"label":"State of domicile","value":"West Bengal"},{"label":"Economically weaker section","value":"No"}]},{"title":"Service","rows":[{"label":"Service group","value":"None"},{"label":"Non-commissioned officer","value":"No"},{"label":"Military service","value":"No"}]},{"title":"Education","rows":[{"label":"Class X: year of pass","value":"2011"},{"label":"Higher Secondary passed","value":"Yes"},{"label":"Higher Secondary: year of pass","value":"2013"},{"label":"Graduation: year of pass","value":"Not given"}]}],"declarations":[{"text":"I possess all the Essential Qualifications for the post."},{"text":"I solemnly declare that all statements made in this application form are true, complete and correct to the best of my knowledge and belief. In the event of any information being found suppressed / false or incorrect or if my ineligibility is detected before during or after the test and medical examination, my candidature / appointment will stand cancelled and my claim to recruitment will stand forfeited. I also declare that I have submitted no other application form for this examination."},{"text":"I have never been debarred from any examination conducted by any Service Commission / Recruitment Board of the Government of West Bengal."},{"text":"I have / have not been subjected to a criminal investigation involving moral turpitude."},{"text":"I shall submit the No Objection Certificate from the Head of the Office / Disciplinary Authority if shortlisted for interview (applicable only for the candidates in Government service)."}],"label":{"title":"Application form","application_no":"Application number","advertisement_no":"Advertisement number","submitted_on":"Submitted on","name":"Candidate\'s name","father_name":"Father\'s name","mother_name":"Mother\'s name","photo":"Photograph","signature":"Signature","declaration":"Declaration","place":"Place"}}';
 
+// R1-22 Q13 (b): findTemplate gives version 2 now; these pins are of version 1 of the library.
 function standard(): DocumentTemplate {
-  const template = findTemplate('application_pdf', 'application_pdf_standard');
+  const template = LIBRARY.find(
+    (item) => item.code === 'application_pdf_standard' && item.version === 1,
+  );
   if (template === undefined) throw new Error('no standard template');
   return template;
 }

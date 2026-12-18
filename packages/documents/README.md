@@ -75,12 +75,30 @@ renderTemplate(
 
 ## Library
 
-`LIBRARY` is a frozen list in code: `application_pdf_standard` version `1` and
-`application_pdf_legacy` version `1` (R1-76). A drive file names a code
+`LIBRARY` is a frozen list in code: `application_pdf_standard` versions `1` and `2` and
+`application_pdf_legacy` versions `1` (R1-76) and `2`. A drive file names a code
 (`templates.applicationPdf`); the default is `application_pdf_standard`. `findTemplate` gives the
 highest version of a code. A template changes only through a pull request (design conflict DC1);
 R1-30 adds the editor. The key `model` of a template selects the maker of the document model:
 `standard` (absent) or `legacy`. The job has no code of a drive or of a template in an `if`.
+
+### Version 2: the line "Edited on" (R1-22, owner answer Q13 (b) of 2026-12-18)
+
+Version 2 of each code is its version 1 plus 1 line on a PDF made after an edit of the
+application (`edit_no` more than 0). The date is the time of the edit (`application_edit.edited_at`
+of the edit number that the job read) in Asia/Kolkata:
+
+- `application_pdf_standard`: in the head, the text `pdf.form.editedOn` of `@prb/ui`
+  (`Edited on 10 April 2024`; Bengali `সংশোধনের তারিখ: ১০ এপ্রিল ২০২৪`).
+- `application_pdf_legacy`: in the foot of each page, fixed English `Edited on 10 Apr 2024 01:30:00`
+  (the format of the submit time of the layout).
+
+The PDF of the submit (`edit_no` 0) has no line, and its HTML is the HTML of version 1. Because
+`findTemplate` gives the highest version, each drive gets version 2 for each new PDF (the row has
+`template_version` 2). The rows and the objects of version 1 stay. Version 1 stays in `LIBRARY`
+with the same bytes (the pins of `test/old-template-golden.unit.test.ts` and
+`test/edited-on.unit.test.ts`). When the `application_edit` row of the edit is not there, the job
+stops with the permanent error `edit_record_missing`.
 
 ## The legacy layout (`application_pdf_legacy`)
 
@@ -94,7 +112,8 @@ A new published drive version with `"templates": { "applicationPdf": "applicatio
 The optional top-level key `formTitle` (`{ "en": "<1 to 200 code points>" }`) gives the title of
 the form. Without `formTitle` the title is `APPLICATION FORM FOR THE POST OF ` and the `en` drive
 name in upper case. A drive version that does not name the code gets `application_pdf_standard`
-version `1` with no change. A published version does not change: a drive gets the legacy layout
+(version `2` since R1-22 Q13 (b); its HTML for an application with no edit is the HTML of version
+`1`). A published version does not change: a drive gets the legacy layout
 only with a new version.
 
 The fields of the layout are in `DOCUMENT_FIELDS.application_pdf` (`src/template/fields.ts`). The
@@ -163,6 +182,7 @@ Each error is permanent: the job stops at the first attempt and makes no PDF. Th
 | `checksum_input_invalid` | A part of the checksum message is empty or has `\|`, or the mobile is not 10 digits.     | Tell the developers. Do the check of the application with the drive code and the application ID.                          |
 | `legacy_layout_overflow` | The page 2 load is more than 3000 (in most cases long declaration texts of the drive).   | Publish a drive version with shorter declaration texts, or with the template `application_pdf_standard`.                  |
 | `legacy_value_invalid`   | A date of birth, a submit time or a page number that is not valid.                       | Tell the developers.                                                                                                      |
+| `edit_record_missing`    | The application has an edit count and no `application_edit` row of that edit number.     | Tell the developers (the edit service writes the row in the transaction of the edit).                                     |
 
 ### Not in this item
 

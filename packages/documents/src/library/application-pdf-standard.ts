@@ -1,7 +1,11 @@
-// The standard template of the application PDF (design §12.2 rule 1), version 1. The HTML is the
-// same for en and bn; the CSS puts the font of the language first. The fonts come from the
-// @font-face rules of the HTML maker (no url() and no @import here).
+// The standard template of the application PDF (design §12.2 rule 1), versions 1 and 2. The HTML
+// is the same for en and bn; the CSS puts the font of the language first. The fonts come from the
+// @font-face rules of the HTML maker (no url() and no @import here). Version 1 does not change
+// (its pins are in old-template-golden.unit.test.ts). Version 2 (R1-22, owner answer Q13 (b) of
+// 2026-12-18) is version 1 plus the line "Edited on <date>" in the head: with no value `edited`
+// (the PDF of the submit) its HTML is the HTML of version 1.
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
+import { withEditedBlock } from './edited-block.js';
 
 const HTML = `<header class="head">
   <h1>{{label.title}}</h1>
@@ -87,8 +91,16 @@ tr { break-inside: avoid; }
 `;
 }
 
-function text(fontStack: string): TemplateText {
-  return Object.freeze({ html: HTML, css: cssOf(fontStack) });
+// Version 2: the line of an edit at the end of the head, after the advertisement number. The text
+// of the line is a text of @prb/ui (`pdf.form.editedOn`), so it is in the language of the PDF.
+const HTML_V2 = withEditedBlock(
+  HTML,
+  '\n</header>',
+  '{{#each edited}}\n  <p class="edited">{{text}}</p>{{/each}}',
+);
+
+function text(fontStack: string, html: string = HTML): TemplateText {
+  return Object.freeze({ html, css: cssOf(fontStack) });
 }
 
 export const STANDARD_APPLICATION_PDF: DocumentTemplate = Object.freeze({
@@ -98,5 +110,16 @@ export const STANDARD_APPLICATION_PDF: DocumentTemplate = Object.freeze({
   texts: Object.freeze({
     en: text("'Public Sans', 'Noto Sans Bengali', sans-serif"),
     bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif"),
+  }),
+});
+
+/** Version 2 (R1-22 Q13 (b)): version 1 with the line "Edited on <date>" after an edit. */
+export const STANDARD_APPLICATION_PDF_V2: DocumentTemplate = Object.freeze({
+  code: 'application_pdf_standard',
+  version: 2,
+  kind: 'application_pdf',
+  texts: Object.freeze({
+    en: text("'Public Sans', 'Noto Sans Bengali', sans-serif", HTML_V2),
+    bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif", HTML_V2),
   }),
 });

@@ -364,7 +364,13 @@ async function runOnDrive(
     throw new DocumentJobError('print_copy_not_ready');
   }
 
-  const model = modelOf(deps, template, view, language, version.facts);
+  // R1-22 Q13 (b): the PDF of an edit prints the time of that edit (never logged).
+  let editedAt: Date | undefined;
+  if (row.editCount > 0) {
+    if (row.editedAt === null) throw new DocumentJobError('edit_record_missing');
+    editedAt = row.editedAt;
+  }
+  const model = modelOf(deps, template, view, language, version.facts, editedAt);
   const digest = sourceDigestOf({
     model,
     images: { photo: photo.sha256, signature: signature.sha256 },
@@ -397,7 +403,8 @@ async function runOnDrive(
 
 /**
  * The document model of the template (R1-76 P1): the maker of `template.model`, no code of a drive
- * or of a template. The legacy model has the checksum of the key: it goes only into the model and
+ * or of a template. `editedAt` (R1-22 Q13 (b)): the time of the edit for a PDF of an edit, else
+ * undefined (the model of the PDF of the submit does not change). The legacy model has the checksum of the key: it goes only into the model and
  * the HTML, never into a log line, an error or an audit value.
  */
 function modelOf(
@@ -406,15 +413,17 @@ function modelOf(
   view: DraftView,
   language: 'en' | 'bn',
   facts: DriveFacts,
+  editedAt: Date | undefined,
 ): ApplicationDocumentModel | LegacyApplicationDocumentModel {
   if (template.model === 'legacy') {
     if (deps.checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
     return legacyDocumentModelOf(view, {
       formTitle: facts.formTitle?.en,
       checksumKey: deps.checksumKey,
+      editedAt,
     });
   }
-  return documentModelOf(view, language);
+  return documentModelOf(view, language, { editedAt });
 }
 
 interface PdfSource {

@@ -35,6 +35,9 @@ const world = useDocumentsWorld();
 // The golden values of A1 with application_pdf_standard version 1 (old-template-golden, TC-18).
 const D_A1 = 'a3aac52c1cdb5ef8aafbde32f8df145218b68fee43c7e0468f4de2b4d9af2dfc';
 const S_A1 = '19cfc9f6ad4f433142b140ca71d3683e9dbcfe325bfaa4317a345844ca7ea983';
+// R1-22 Q13 (b): the digest of the same source with application_pdf_standard version 2 (its HTML
+// for an application with no edit is the HTML of version 1: S_A1).
+const D2_A1 = '66f0a055379def0a9184e4f9ed454eb3a5de9c4cea08f53bdb07e7e182ac9ea5';
 
 const ALLOWED_LOG_FIELDS = new Set([
   'event',
@@ -209,7 +212,7 @@ describe('runApplicationPdf with the legacy template', () => {
     expect(row).toMatchObject({
       kind: 'application_pdf',
       template_code: 'application_pdf_legacy',
-      template_version: 1,
+      template_version: 2,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
@@ -241,7 +244,7 @@ describe('runApplicationPdf with the legacy template', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 1,
+      templateVersion: 2,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -255,7 +258,7 @@ describe('runApplicationPdf with the legacy template', () => {
     }
   });
 
-  it('TC-R1-76-33 a drive with no key templates keeps application_pdf_standard version 1', async () => {
+  it('TC-R1-76-33 a drive with no key templates keeps application_pdf_standard (version 2 since R1-22 Q13, with the HTML of version 1)', async () => {
     const w = world();
     const { applicationId } = await w.seed();
     const { deps, renderer } = setup(w, { checksumKey: K1 });
@@ -265,9 +268,11 @@ describe('runApplicationPdf with the legacy template', () => {
     const [row] = await w.documents(applicationId);
     expect(row).toMatchObject({
       template_code: 'application_pdf_standard',
-      template_version: 1,
-      source_digest: D_A1,
+      template_version: 2,
+      source_digest: D2_A1,
     });
+    // The digest of version 1 (a PDF made before R1-22 Q13 (b)) is not the digest of version 2.
+    expect(row?.source_digest).not.toBe(D_A1);
     const html = renderer.calls[0] ?? '';
     expect(createHash('sha256').update(html, 'utf8').digest('hex')).toBe(S_A1);
     expect(html).not.toContain('class="wm"');

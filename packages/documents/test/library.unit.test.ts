@@ -84,7 +84,8 @@ describe('the library', () => {
     const v2: DocumentTemplate = { ...standard, version: 2 };
     expect(findTemplate('application_pdf', 'application_pdf_standard', [standard, v2])).toBe(v2);
     expect(findTemplate('application_pdf', 'application_pdf_standard', [v2, standard])).toBe(v2);
-    expect(findTemplate('application_pdf', 'application_pdf_standard')).toBe(standard);
+    // R1-22 Q13 (b): the library has version 2; findTemplate gives the highest version.
+    expect(findTemplate('application_pdf', 'application_pdf_standard')?.version).toBe(2);
     expect(findTemplate('application_pdf', 'x_unknown')).toBeUndefined();
 
     const codes = LIBRARY.filter((item: { kind: string }) => item.kind === 'application_pdf').map(
