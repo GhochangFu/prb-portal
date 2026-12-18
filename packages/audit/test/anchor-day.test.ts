@@ -376,9 +376,32 @@ describe('the daily summary of the anchor job', () => {
     expect(summaries[0]?.text).not.toContain('null');
   }, 120_000);
 
-  it('TC-R1-43-07 2 runs at the same time', async () => {
-    const { bucket, store } = await fresh();
-    await stateK(world, store);
+  // Lead review of PR #108: exactly 1 writer for each day. The store holds the first look at the
+  // summary prefix until a second run also looks (at most 3 s), so without a claim both runs see
+  // no summary and both put one.
+  it('TC-R1-43-07 2 runs at the same time write exactly 1 summary', async () => {
+    const { bucket, store: real } = await fresh();
+    await stateK(world, real);
+    let looks = 0;
+    let release: () => void = () => undefined;
+    const second = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const store: AuditStore = {
+      ...real,
+      assertWriteOnce: () => real.assertWriteOnce(),
+      listOldest: async (prefix) => {
+        if (prefix.startsWith('audit-anchor-day/')) {
+          looks += 1;
+          if (looks === 1) {
+            await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 3000))]);
+          } else {
+            release();
+          }
+        }
+        return real.listOldest(prefix);
+      },
+    };
 
     const runs = await Promise.all([
       runAnchor(world, store, AT_0105),
@@ -390,30 +413,40 @@ describe('the daily summary of the anchor job', () => {
       expect(linesAt(run.lines, 'error')).toEqual([]);
     }
     const summaries = await summaryObjects(root, bucket);
-    expect(summaries.length).toBeGreaterThanOrEqual(1);
-    expect(summaries.length).toBeLessThanOrEqual(2);
+    expect(summaries).toHaveLength(1);
     const versions = await versionsOf(bucket, 'audit-anchor-day/');
-    expect(versions.size).toBe(summaries.length);
-    expect([...versions.values()].every((n) => n === 1)).toBe(true);
-    const views = summaries.map(viewOf);
-    for (const view of views) {
-      expectSummaryKey(view.key, '2026-12-07');
-      expect(view.day).toBe('2026-12-07');
-      expect(view.objectCount).toBe('2');
-      expect(pointsOf(view)).toEqual(stateKPoints());
-    }
-    if (views.length === 2) {
-      const [first, second] = views as [SummaryView, SummaryView];
-      expect(pointsOf(second)).toEqual(pointsOf(first));
-      expect(second.anchors.map((point) => point.hash)).toEqual(
-        first.anchors.map((point) => point.hash),
-      );
-    }
+    expect(versions.size).toBe(1);
+    expect([...versions.values()]).toEqual([1]);
+    const [view] = summaries.map(viewOf) as [SummaryView];
+    expectSummaryKey(view.key, '2026-12-07');
+    expect(view.day).toBe('2026-12-07');
+    expect(view.objectCount).toBe('2');
+    expect(pointsOf(view)).toEqual(stateKPoints());
     const own = (await anchorObjects(root, bucket)).filter((object) =>
       object.key.startsWith('audit-anchor/2026/12/08/'),
     );
     expect(new Set(own.map((object) => object.key)).size).toBe(2);
     expect(own).toHaveLength(2);
+  }, 120_000);
+
+  it('TC-R1-43-07 (claim) a run that cannot take the day claim writes no summary', async () => {
+    const { bucket, store } = await fresh();
+    await stateK(world, store);
+
+    const held = await withAdmin(world, CENTRAL, async (admin) => {
+      await admin.query('begin');
+      await admin.query('select pg_catalog.pg_advisory_xact_lock(7263, 21)');
+      const run = await runAnchor(world, store, AT_0105);
+      await admin.query('rollback');
+      return run;
+    });
+
+    expectAnchored(held);
+    expect(linesAt(held.lines, 'error')).toEqual([]);
+    expect(await summaryObjects(root, bucket)).toHaveLength(0);
+    const next = await runAnchor(world, store, AT_0205);
+    expectAnchored(next);
+    expect(await summaryObjects(root, bucket)).toHaveLength(1);
   }, 120_000);
 
   it('TC-R1-43-08 a failed summary put does not fail the run', async () => {
