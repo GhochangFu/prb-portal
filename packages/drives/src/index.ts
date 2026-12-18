@@ -8,14 +8,22 @@ export { canonicalText } from './canonical.js';
 export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
 export { loadDriveConfig, loadDriveConfigText } from './loader.js';
+export {
+  DOCUMENT_SLOT_PREFIX,
+  EDIT_PROFILE_FIELDS,
+  editWindowStateOf,
+  editsLeftOf,
+} from './edit-window.js';
 export type { Json } from './json.js';
 export type {
+  CategoryChange,
   DeclarationFacts,
   DeclarationItemFacts,
   DocumentUploadRule,
   DriveConfigResult,
   DriveFacts,
   EditWindowFacts,
+  EditWindowState,
   GenderSplit,
   HorizontalKindFacts,
   ImageUploadRule,

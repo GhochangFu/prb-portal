@@ -10,6 +10,8 @@ import {
 } from '@prb/application/form';
 import type { ProfileSection as MissingSection } from '@prb/eligibility';
 import { UPLOADS_STEP } from './drive-paths';
+import type { EditAnswer } from './edit-messages';
+import { parseEditView, type EditView } from './edit-view';
 import { missingSectionsOf } from './profile-sections';
 
 export type SaveResult =
@@ -619,4 +621,103 @@ export async function probePdf(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The result of a call of an edit route (R1-22). Not ok: the answer (status and code) for
+ * editOutcomeOf, and the field issues of a 422 draft_invalid (else []).
+ */
+export type EditCall<T> =
+  { ok: true; value: T } | { ok: false; answer: EditAnswer; issues: FieldIssue[] };
+
+export interface EditOtpSent {
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+}
+
+/** POST of an edit route with a JSON body; each answer that is not `success` is a refusal. */
+async function editCall<T>(
+  path: string,
+  body: unknown,
+  success: number,
+  read: (answer: unknown) => T | null,
+): Promise<EditCall<T>> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch {
+    return { ok: false, answer: { network: true }, issues: [] };
+  }
+  const answer = await errorOf(res);
+  if (res.status === success) {
+    const value = read(answer);
+    if (value !== null) return { ok: true, value };
+  }
+  const code = isObject(answer) && typeof answer.error === 'string' ? answer.error : null;
+  return {
+    ok: false,
+    answer: { status: res.status === success ? 500 : res.status, code },
+    issues: code === 'draft_invalid' ? (issuesOf(answer) ?? []) : [],
+  };
+}
+
+/** POST /candidate/v1/drives/<code>/application/edit/otp with the body {} (R1-22). */
+export function requestEditOtp(driveCode: string): Promise<EditCall<EditOtpSent>> {
+  return editCall(`${draftPath(driveCode)}/edit/otp`, {}, 202, (answer) =>
+    isObject(answer) &&
+    typeof answer.expiresInSeconds === 'number' &&
+    typeof answer.resendAfterSeconds === 'number'
+      ? {
+          expiresInSeconds: answer.expiresInSeconds,
+          resendAfterSeconds: answer.resendAfterSeconds,
+        }
+      : null,
+  );
+}
+
+/** The 2 OTP channels of the edit (R1-22, owner answer Q5 (b)). */
+export type EditOtpChannel = 'sms' | 'email';
+
+/** POST /candidate/v1/drives/<code>/application/edit/otp/verify with the channel and the code
+ *  (R1-22). */
+export function verifyEditOtp(
+  driveCode: string,
+  channel: EditOtpChannel,
+  code: string,
+): Promise<EditCall<{ verificationToken: string }>> {
+  return editCall(`${draftPath(driveCode)}/edit/otp/verify`, { channel, code }, 200, (answer) =>
+    isObject(answer) && typeof answer.verificationToken === 'string'
+      ? { verificationToken: answer.verificationToken }
+      : null,
+  );
+}
+
+/** POST /candidate/v1/drives/<code>/application/edit: the save of an edit with the token of the
+ *  SMS code and the token of the e-mail code (R1-22). */
+export function saveEdit(
+  driveCode: string,
+  body: {
+    version: number;
+    changes: Record<string, unknown>;
+    smsToken: string;
+    emailToken: string;
+  },
+): Promise<EditCall<EditView>> {
+  return editCall(
+    `${draftPath(driveCode)}/edit`,
+    {
+      version: body.version,
+      changes: body.changes,
+      smsToken: body.smsToken,
+      emailToken: body.emailToken,
+    },
+    200,
+    parseEditView,
+  );
 }

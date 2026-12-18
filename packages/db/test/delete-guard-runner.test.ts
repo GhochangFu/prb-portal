@@ -361,6 +361,7 @@ describe('R1-42 the migration runner', () => {
             '0014_draft_summary_outbox',
             '0015_application_document',
             '0016_application_hold',
+            '0018_application_edit',
           ],
         },
         {
@@ -377,6 +378,7 @@ describe('R1-42 the migration runner', () => {
             '0014_draft_summary_outbox',
             '0015_application_document',
             '0016_application_hold',
+            '0018_application_edit',
           ],
         },
       ],
@@ -395,10 +397,13 @@ describe('R1-42 the migration runner', () => {
     const rowsAfter = (await data()) as Record<string, unknown>[];
     for (const row of rowsAfter) {
       expect(SUBMIT_COLUMNS.map((name) => row[name])).toEqual(SUBMIT_COLUMNS.map(() => null));
+      // R1-22: the edit count of drive file 0018 is new and 0 in each old row.
+      expect(row.edit_count).toBe(0);
     }
+    const NEW_COLUMNS = [...SUBMIT_COLUMNS, 'edit_count'];
     expect(
       rowsAfter.map((row) =>
-        Object.fromEntries(Object.entries(row).filter(([name]) => !SUBMIT_COLUMNS.includes(name))),
+        Object.fromEntries(Object.entries(row).filter(([name]) => !NEW_COLUMNS.includes(name))),
       ),
     ).toEqual(rowsBefore);
     for (const database of [CENTRAL, DRIVE_A]) {

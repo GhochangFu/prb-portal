@@ -6,7 +6,8 @@
 // <applicationNo>.pdf (planner decision P10); the link needs no call to the store.
 //
 // The order of the checks: the session (401), the drive (404 drive_not_found), the submitted
-// application of the account (404 application_not_found), the document (404 pdf_not_ready), the
+// application of the account (404 application_not_found), the document (404 pdf_not_ready, also
+// while the newest PDF row has an edit number below the edit count of the application), the
 // link (503 storage_unavailable for a store or settings error). The route changes no row. Each
 // signed link (the 302) writes 1 audit event application.pdf_downloaded through withAudit with no
 // data change (owner decision of 2026-12-16, Q7 = DC4 (b)): the candidate, the object application
@@ -48,7 +49,10 @@ export class ApplicationPdfService {
       const db = await this.drafts.driveDb(driveCode);
       const application = await readApplication(db, accountId);
       if (application === undefined) throw new CodedHttpException(404, 'application_not_found');
-      const document = await readCurrentDocument(db, application.id);
+      // R1-22: no PDF while the PDF of the last edit is not made (the older PDF has old values).
+      const document = await readCurrentDocument(db, application.id, {
+        editCount: application.editCount,
+      });
       if (document === undefined) throw new CodedHttpException(404, 'pdf_not_ready');
       let url: string;
       try {

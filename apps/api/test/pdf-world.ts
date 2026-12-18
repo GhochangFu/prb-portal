@@ -61,12 +61,14 @@ export function pdfBytes(mark: string): Uint8Array {
   return new TextEncoder().encode(`%PDF-1.4\n% ${mark}\n1 0 obj << >> endobj\n%%EOF\n`);
 }
 
-/** Puts the bytes at a new key documents/<code>/<26> and inserts the application_document row. */
+/** Puts the bytes at a new key documents/<code>/<26> and inserts the application_document row
+ *  (R1-22: with the edit number, default 0). */
 export async function seedDocument(
   w: ProfileWorld,
   code: string,
   applicationId: string,
   bytes: Uint8Array,
+  options: { editNo?: number } = {},
 ): Promise<SeededDocument> {
   const key = `documents/${code}/${newUploadId()}`;
   await rootPut(key, bytes, 'application/pdf');
@@ -74,8 +76,8 @@ export async function seedDocument(
   const digest = createHash('sha256').update(key).digest('hex');
   const id = await w.pg.guardOff(driveDb(code), async (client) => {
     const result = await client.query<{ id: string }>(
-      "insert into public.application_document (application_id, kind, source_digest, template_code, template_version, language, object_key, size_bytes, sha256, made_at) values ($1, 'application_pdf', $2, 'application_pdf_standard', 1, 'en', $3, $4, $5, now()) returning id::text as id",
-      [applicationId, digest, key, bytes.length, sha256],
+      "insert into public.application_document (application_id, kind, source_digest, template_code, template_version, language, object_key, size_bytes, sha256, made_at, edit_no) values ($1, 'application_pdf', $2, 'application_pdf_standard', 1, 'en', $3, $4, $5, now(), $6) returning id::text as id",
+      [applicationId, digest, key, bytes.length, sha256, options.editNo ?? 0],
     );
     return result.rows[0]?.id;
   });

@@ -5,10 +5,12 @@ import * as mainEntry from '../src/index.js';
 import { effectiveValues } from '../src/merge.js';
 import {
   PAYMENT_STATES,
+  feeAfterEdit,
   isApplicationComplete,
   isPaymentState,
   paymentStateOf,
 } from '../src/payment.js';
+import type { PaymentState } from '../src/payment.js';
 import type { LoadedDrive } from './support/drives.js';
 import {
   DRIVE_CODES,
@@ -115,5 +117,50 @@ describe('the payment states', () => {
     expect(PAYMENT_STATES).toEqual(['pending', 'not_required', 'paid']);
     expect(formEntry.paymentStateOf).toBe(paymentStateOf);
     expect(mainEntry.paymentStateOf).toBe(paymentStateOf);
+  });
+});
+
+describe('feeAfterEdit (R1-22)', () => {
+  const at = (fee: string | null, paymentState: PaymentState) => ({ fee, paymentState });
+
+  it('TC-R1-22-40 (a) to (f) the fee after an edit', () => {
+    expect(feeAfterEdit(at('0.00', 'not_required'), '0.00')).toEqual({ kind: 'same' });
+    expect(feeAfterEdit(at('0.00', 'not_required'), '150.00')).toEqual({
+      kind: 'refused',
+      code: 'fee_change_not_supported',
+    });
+    expect(feeAfterEdit(at('150.00', 'pending'), '0.00')).toEqual({
+      kind: 'change',
+      fee: '0.00',
+      paymentState: 'not_required',
+    });
+    expect(feeAfterEdit(at('150.00', 'paid'), '0.00')).toEqual({ kind: 'same' });
+    expect(feeAfterEdit(at('150.00', 'paid'), '200.00')).toEqual({
+      kind: 'refused',
+      code: 'fee_change_not_supported',
+    });
+    expect(feeAfterEdit(at('150.00', 'pending'), '150.00')).toEqual({ kind: 'same' });
+  });
+
+  it('R1-22 P17 a lower fee, a paid fee, no fee row; never fee 0 with paid', () => {
+    expect(feeAfterEdit(at('150.00', 'pending'), '100.00')).toEqual({
+      kind: 'change',
+      fee: '100.00',
+      paymentState: 'pending',
+    });
+    expect(feeAfterEdit(at('150.00', 'paid'), '100.00')).toEqual({ kind: 'same' });
+    expect(feeAfterEdit(at(null, 'pending'), null)).toEqual({ kind: 'same' });
+    const fees = [null, '0.00', '0.01', '100.00', '150.00', '200.00'];
+    for (const state of PAYMENT_STATES) {
+      for (const current of fees) {
+        for (const next of fees) {
+          const result = feeAfterEdit(at(current, state), next);
+          if (result.kind === 'change') {
+            expect(result.fee === '0.00' && result.paymentState === 'paid').toBe(false);
+          }
+        }
+      }
+    }
+    expect(formEntry.feeAfterEdit).toBe(feeAfterEdit);
   });
 });

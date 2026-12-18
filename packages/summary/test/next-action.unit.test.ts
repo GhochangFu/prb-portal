@@ -1,7 +1,13 @@
 // R1-23: the next action of an application on "My applications" (design 6.4, 6.2 zero-fee
 // paragraph). The function reads only its input: no database, no clock.
 import { describe, expect, it } from 'vitest';
-import { applicationKindOf, nextActionOf, type NextActionInput } from '../src/next-action.js';
+import { parseApplicationsResponse } from '../src/applications-response.js';
+import {
+  applicationKindOf,
+  editHref,
+  nextActionOf,
+  type NextActionInput,
+} from '../src/next-action.js';
 
 const DRAFT_OPEN: NextActionInput = {
   driveCode: 'wbp_si_2024',
@@ -138,5 +144,74 @@ describe('the next action of a held, a cancelled and a released application (R1-
     }
     expect(applicationKindOf('cancelled', 'not_required')).toBe('cancelled');
     expect(applicationKindOf('held', 'not_required')).toBe('other');
+  });
+});
+
+// R1-22 (item plan P21): the link "Edit the application" of a complete application while the edit
+// window of its drive is open. The API gives `open` from the published facts and `editsLeft` =
+// maxEdits (the summary has no edit count).
+describe('the edit link of the next action (R1-22)', () => {
+  const EDIT_COMPLETE: NextActionInput = { ...COMPLETE, driveCode: 't_edit_2024' };
+  const EDIT_HREF = '/drives/t_edit_2024/apply?section=edit';
+  const DOWNLOAD_EDIT = { kind: 'download', href: '/drives/t_edit_2024/apply?section=submitted' };
+
+  it('TC-R1-22-80 a complete application in an open edit window with an edit left gets the edit link', () => {
+    // (a)
+    expect(nextActionOf({ ...EDIT_COMPLETE, edit: { open: true, editsLeft: 1 } })).toStrictEqual({
+      ...DOWNLOAD_EDIT,
+      edit: EDIT_HREF,
+    });
+    expect(editHref('t_edit_2024')).toBe(EDIT_HREF);
+    // (b), (c): download with no key edit.
+    for (const edit of [
+      { open: true, editsLeft: 0 },
+      { open: false, editsLeft: 1 },
+    ]) {
+      const out = nextActionOf({ ...EDIT_COMPLETE, edit });
+      expect(out).toStrictEqual(DOWNLOAD_EDIT);
+      expect('edit' in out).toBe(false);
+    }
+    // (d) a draft: continue with no key edit.
+    const draft = nextActionOf({
+      ...EDIT_COMPLETE,
+      state: 'draft',
+      paymentState: null,
+      edit: { open: true, editsLeft: 1 },
+    });
+    expect(draft).toStrictEqual({ kind: 'continue', href: '/drives/t_edit_2024/apply' });
+    // (e) a held application: none.
+    expect(
+      nextActionOf({ ...EDIT_COMPLETE, state: 'held', edit: { open: true, editsLeft: 1 } }),
+    ).toStrictEqual({ kind: 'none' });
+    // A fee that is due: no edit link.
+    expect(
+      nextActionOf({
+        ...EDIT_COMPLETE,
+        paymentState: 'pending',
+        edit: { open: true, editsLeft: 1 },
+      }),
+    ).toStrictEqual({ kind: 'pay', inactive: true });
+    // With no edit input each result of R1-23 stays.
+    expect(nextActionOf(COMPLETE)).toStrictEqual(DOWNLOAD_CONF);
+  });
+
+  it('TC-R1-22-80 the answer schema takes the edit link of a download and refuses another site', () => {
+    const item = {
+      driveCode: 't_edit_2024',
+      names: { en: 'T', bn: 'T' },
+      applicationNo: 'TE24000001',
+      state: 'submitted',
+      paymentState: 'not_required',
+      changedAt: '2024-04-10T06:30:00.000Z',
+      nextAction: { ...DOWNLOAD_EDIT, edit: EDIT_HREF },
+    };
+    expect(parseApplicationsResponse({ applications: [item] })).toStrictEqual({
+      applications: [item],
+    });
+    expect(
+      parseApplicationsResponse({
+        applications: [{ ...item, nextAction: { ...DOWNLOAD_EDIT, edit: '//evil.example/x' } }],
+      }),
+    ).toBeNull();
   });
 });

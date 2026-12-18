@@ -129,6 +129,21 @@ export type HttpErrorCode =
   // The codes of the download of the application PDF (R1-17).
   | 'application_not_found' // 404: no submitted application of the account in the drive
   | 'pdf_not_ready' // 404: the application has no PDF yet
+  // The codes of the edit after the submit (R1-22). no_change (above) is also the code of an edit
+  // with no changed value (422).
+  | 'application_not_submitted' // 409: the account has only a draft in the drive
+  | 'edit_not_available' // 409: the version of the application has no edit window or no field
+  | 'edit_window_not_open' // 409
+  | 'edit_window_closed' // 409
+  | 'application_held' // 409: the application has an open hold (R1-68)
+  | 'application_cancelled' // 409: the PRB admin cancelled the application (R1-68)
+  | 'edit_limit_reached' // 409: the body also has maxEdits
+  | 'application_changed' // 409: the version of the body is not the version of the application
+  | 'field_not_editable' // 422: the body also has fields (the field IDs)
+  | 'category_change_not_allowed' // 422
+  | 'fee_change_not_supported' // 409: the fee would change; the hook of R1-18
+  | 'document_needed' // 409: the body also has documents (the document IDs); no upload in an edit
+  | 'email_required' // 409: the account has no e-mail address for the e-mail OTP of an edit
   // The code of the helpdesk search (R1-25).
   | 'candidate_not_found' // 404
   // The codes of the audit log view (R1-28).
@@ -138,14 +153,21 @@ export type HttpErrorCode =
   | 'audit_database_unavailable'; // 503: the audit database does not answer; try again later
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
-// for version_in_progress and limit only for export_too_large (R1-28), and only a value that
-// passes its check.
-export type HttpErrorDetails = { state?: string; version?: number; limit?: number };
+// for version_in_progress, limit only for export_too_large (R1-28) and maxEdits only for
+// edit_limit_reached (R1-22), and only a value that passes its check.
+export type HttpErrorDetails = {
+  state?: string;
+  version?: number;
+  limit?: number;
+  /** R1-22: the edit count of the version of edit_limit_reached (1 to 10). */
+  maxEdits?: number;
+};
 
 // The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
 // checklist IDs and upload declaration IDs. The filter writes sections only for
 // section_incomplete, slots only for upload_incomplete, rules only for not_eligible, items only
-// for checklist_not_ticked and declarations only for upload_declarations_missing, and only the IDs
+// for checklist_not_ticked, declarations only for upload_declarations_missing, fields only for
+// field_not_editable and documents only for document_needed (R1-22), and only the IDs
 // of a safe form.
 export type HttpErrorLists = {
   sections?: readonly string[];
@@ -153,6 +175,10 @@ export type HttpErrorLists = {
   rules?: readonly string[];
   items?: readonly string[];
   declarations?: readonly string[];
+  /** R1-22: the field IDs of field_not_editable. */
+  fields?: readonly string[];
+  /** R1-22 (owner review Q12): the document IDs of document_needed. */
+  documents?: readonly string[];
 };
 
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
@@ -215,6 +241,7 @@ interface ErrorBody {
   state?: string;
   version?: number;
   limit?: number;
+  maxEdits?: number;
   code?: string;
   params?: Record<string, string | number | string[]>;
   sections?: string[];
@@ -222,6 +249,7 @@ interface ErrorBody {
   rules?: string[];
   items?: string[];
   declarations?: string[];
+  documents?: string[];
   requestId: string;
 }
 
@@ -232,6 +260,8 @@ const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> 
   not_eligible: 'rules',
   checklist_not_ticked: 'items',
   upload_declarations_missing: 'declarations',
+  field_not_editable: 'fields',
+  document_needed: 'documents',
 };
 
 // An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>). The rules
@@ -351,7 +381,16 @@ export class SafeErrorFilter implements ExceptionFilter {
     let missingSections: string[] | undefined;
     let detail: Pick<
       ErrorBody,
-      'state' | 'version' | 'limit' | 'code' | 'params' | 'sections' | 'slots' | 'rules' | 'items'
+      | 'state'
+      | 'version'
+      | 'limit'
+      | 'maxEdits'
+      | 'code'
+      | 'params'
+      | 'sections'
+      | 'slots'
+      | 'rules'
+      | 'items'
     > = {};
     if (keepsCode(status, exception) && exception instanceof CodedHttpException) {
       error = exception.code;
@@ -385,6 +424,16 @@ export class SafeErrorFilter implements ExceptionFilter {
         limit <= 1_000_000
       ) {
         detail = { limit };
+      }
+      const maxEdits = exception.details?.maxEdits;
+      if (
+        error === 'edit_limit_reached' &&
+        maxEdits !== undefined &&
+        Number.isInteger(maxEdits) &&
+        maxEdits >= 1 &&
+        maxEdits <= 10
+      ) {
+        detail = { maxEdits };
       }
     }
     if (error === 'file_invalid' && exception instanceof CodedHttpException && status === 422) {

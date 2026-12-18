@@ -87,3 +87,57 @@ describe('applicationItemOf', () => {
     expect(held.nextAction).toStrictEqual({ kind: 'none' });
   });
 });
+
+// R1-22 (item plan P21): the edit link of a complete application while the edit window of the
+// published version is open. `editsLeft` is maxEdits (the summary has no edit count).
+describe('applicationItemOf and the edit window (R1-22)', () => {
+  const E_BEFORE = '2024-04-07T23:59:59.999+05:30';
+  const E_MID = '2024-04-10T06:30:00.000Z';
+  const E_AFTER = '2024-04-15T00:00:00.000+05:30';
+  const EDIT = `/drives/${CODE}/apply?section=edit`;
+
+  async function editFacts(fields: readonly string[] | undefined): Promise<DriveFacts> {
+    const text = await readFile(join(DEFAULT_DRIVES_ROOT, CODE, 'v1.json'), 'utf8');
+    const config = JSON.parse(text) as Record<string, unknown>;
+    const window = config.editWindow as Record<string, unknown>;
+    // A listed category needs its pairs (deny by default).
+    const pairs = { categoryChanges: [{ from: 'G', to: ['O'] }] };
+    config.editWindow = fields === undefined ? window : { ...window, fields, ...pairs };
+    const loaded = loadDriveConfigText(JSON.stringify(config));
+    if (!loaded.ok) throw new Error('the edit facts do not load');
+    return loaded.facts;
+  }
+
+  it('R1-22 P21 a the edit link only in the open edit window of a version with edit fields', async () => {
+    const facts = await editFacts(['category', 'class_x_year']);
+    expect(applicationItemOf(SUBMITTED, facts, new Date(E_MID)).nextAction).toStrictEqual({
+      kind: 'download',
+      href: PDF,
+      edit: EDIT,
+    });
+    for (const at of [E_BEFORE, E_AFTER]) {
+      expect(applicationItemOf(SUBMITTED, facts, new Date(at)).nextAction).toStrictEqual({
+        kind: 'download',
+        href: PDF,
+      });
+    }
+    // No editWindow, or no fields (the 2024 drive files): no edit link.
+    const noFields = await editFacts(undefined);
+    expect(noFields.editWindow?.fields).toEqual([]);
+    const noWindow: DriveFacts = { ...facts, editWindow: null };
+    for (const other of [noFields, noWindow]) {
+      expect(applicationItemOf(SUBMITTED, other, new Date(E_MID)).nextAction).toStrictEqual({
+        kind: 'download',
+        href: PDF,
+      });
+    }
+    // A draft and a held application get no edit link.
+    expect(applicationItemOf(DRAFT, facts, new Date(E_MID)).nextAction).toStrictEqual({
+      kind: 'none',
+    });
+    expect(
+      applicationItemOf({ ...SUBMITTED, applicationState: 'held' }, facts, new Date(E_MID))
+        .nextAction,
+    ).toStrictEqual({ kind: 'none' });
+  });
+});

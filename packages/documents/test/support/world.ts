@@ -206,7 +206,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
     for (const database of [DATABASE, 'prb_drive_drive_b']) {
       await pgWorld.guardOff(database, (client) =>
         client.query(
-          'delete from document_todo; delete from application_message; delete from application_document; delete from application_draft; delete from application; delete from application_file',
+          'delete from document_todo; delete from application_message; delete from application_document; delete from application_edit; delete from application_draft; delete from application; delete from application_file',
         ),
       );
     }

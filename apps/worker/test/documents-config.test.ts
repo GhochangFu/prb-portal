@@ -76,7 +76,11 @@ describe('the checksum key of the worker', () => {
         store: {} as FileStore,
         renderer: {} as PdfRenderer,
         notifier: null,
-        add: { pdf: () => Promise.resolve(true), confirmation: () => Promise.resolve(true) },
+        add: {
+          pdf: () => Promise.resolve(true),
+          confirmation: () => Promise.resolve(true),
+          editNotice: () => Promise.resolve(true),
+        },
       },
       [DOCUMENT_JOBS.applicationPdf],
     );

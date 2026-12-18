@@ -498,6 +498,8 @@ export function useDraftWorld(
         await c.query('delete from public.application_document');
         await c.query('delete from public.application_hold');
         await c.query('delete from public.application_message');
+        // R1-22: the edit rows of an application go before it (foreign key).
+        await c.query('delete from public.application_edit');
         await c.query('delete from public.application');
         await c.query('alter sequence public.application_no_seq restart with 1');
         watermarks.set(database, await watermarkOf(c));

@@ -1,5 +1,5 @@
 import { parseRuleConfig } from '@prb/rules';
-import type { RuleConfig } from '@prb/rules';
+import type { Condition, FieldConfig, RuleConfig } from '@prb/rules';
 import { canonicalText } from './canonical.js';
 import { ErrorList, childPath, failure, keyPath, single } from './errors.js';
 import { checkFacts, isObject } from './facts.js';
@@ -10,7 +10,9 @@ import type { Json } from './json.js';
 import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
-import type { DriveConfigResult, DriveFacts, UploadFacts } from './types.js';
+import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
+import { PREVIEW_UPLOAD_IDS } from './preview.js';
+import type { DriveConfigResult, DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
 import { documentUploadRule } from './uploads.js';
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
@@ -101,9 +103,10 @@ function checkChannels(rules: JsonObject, checked: CheckedFacts, errors: ErrorLi
 
 /**
  * The section IDs that the portal uses for its own steps: the uploads (`?section=uploads`), the
- * preview (`?section=preview`) and the confirmation (`?section=submitted`).
+ * preview (`?section=preview`), the confirmation (`?section=submitted`) and the edit after the
+ * submit (`?section=edit`, R1-22).
  */
-const RESERVED_SECTION_IDS: readonly unknown[] = ['uploads', 'preview', 'submitted'];
+const RESERVED_SECTION_IDS: readonly unknown[] = ['uploads', 'preview', 'submitted', 'edit'];
 
 /** A form section cannot have a reserved section ID. */
 function checkSectionIds(rules: JsonObject, errors: ErrorList): void {
@@ -144,6 +147,118 @@ function checkDocumentRanges(
   });
 }
 
+/** The field IDs that a condition reads. */
+function conditionFields(condition: Condition, out: Set<string>): Set<string> {
+  if ('field' in condition) {
+    out.add(condition.field);
+  } else if (Array.isArray(condition.of)) {
+    for (const part of condition.of) {
+      conditionFields(part, out);
+    }
+  } else {
+    conditionFields(condition.of, out);
+  }
+  return out;
+}
+
+/** True when the ID is an upload slot (`photo`, `signature`, `document.<id>`), not a form field. */
+function isUploadSlot(id: string): boolean {
+  return (
+    (PREVIEW_UPLOAD_IDS as readonly string[]).includes(id) || id.startsWith(DOCUMENT_SLOT_PREFIX)
+  );
+}
+
+/** R1-22: the category pairs of the edit window against the options of the category field. */
+function checkCategoryPairs(
+  editWindow: EditWindowFacts,
+  category: FieldConfig | undefined,
+  errors: ErrorList,
+): void {
+  const path = 'editWindow.categoryChanges';
+  const listed = category !== undefined && editWindow.fields.includes(category.id);
+  if (editWindow.categoryChanges.length === 0) {
+    // Deny by default (legacy MST_CategoryAllowedEdit): a listed category needs its pairs.
+    if (listed) {
+      errors.add(path, 'needs_pairs');
+    }
+    return;
+  }
+  if (!listed) {
+    errors.add(path, 'needs_category');
+    return;
+  }
+  const options = category.type === 'pick_list' ? category.options.map((o) => o.code) : [];
+  const froms = new Set<string>();
+  editWindow.categoryChanges.forEach((change, index) => {
+    const at = `${path}[${String(index)}]`;
+    if (!options.includes(change.from)) {
+      errors.add(`${at}.from`, 'unknown_option');
+    } else if (froms.has(change.from)) {
+      errors.add(`${at}.from`, 'duplicate');
+    }
+    froms.add(change.from);
+    const seen = new Set<string>();
+    change.to.forEach((to, toIndex) => {
+      const toPath = `${at}.to[${String(toIndex)}]`;
+      if (!options.includes(to)) {
+        errors.add(toPath, 'unknown_option');
+      } else if (to === change.from) {
+        errors.add(toPath, 'same_category');
+      } else if (seen.has(to)) {
+        errors.add(toPath, 'duplicate');
+      }
+      seen.add(to);
+    });
+  });
+}
+
+/**
+ * R1-22 (planner decision P4): each entry of `editWindow.fields` is a form field, not an upload
+ * slot, not an identity field (the birth date field of the rule `age`, the gender field) and not a
+ * duplicate. A listed field that shows (`showIf`) another field needs that field in the list. The
+ * category pairs need the category field in the list, and a listed category field needs its pairs.
+ */
+function checkEditFields(
+  rules: RuleConfig | null,
+  editWindow: EditWindowFacts | null,
+  errors: ErrorList,
+): void {
+  if (rules === null || editWindow === null) {
+    return;
+  }
+  const byId = new Map(rules.form.fields.map((field) => [field.id, field]));
+  const identity = new Set<string>([EDIT_PROFILE_FIELDS.gender]);
+  if (rules.age !== undefined) {
+    identity.add(rules.age.birthDateField);
+  }
+  // The valid entries. A refused entry gives no second error (1 error for 1 fault).
+  const listed = new Set<string>();
+  editWindow.fields.forEach((id, index) => {
+    const at = `editWindow.fields[${String(index)}]`;
+    if (isUploadSlot(id)) {
+      errors.add(at, 'upload_slot');
+    } else if (!byId.has(id)) {
+      errors.add(at, 'unknown_field');
+    } else if (identity.has(id)) {
+      errors.add(at, 'identity_field');
+    } else if (listed.has(id)) {
+      errors.add(at, 'duplicate');
+    } else {
+      listed.add(id);
+    }
+  });
+  for (const field of rules.form.fields) {
+    if (listed.has(field.id) || field.showIf === undefined) {
+      continue;
+    }
+    const readers = conditionFields(field.showIf, new Set<string>());
+    if ([...readers].some((id) => listed.has(id))) {
+      errors.add('editWindow.fields', 'shows_unlisted_field', { field: field.id });
+    }
+  }
+  checkCategoryPairs(editWindow, byId.get(EDIT_PROFILE_FIELDS.category), errors);
+}
+
 /** Checks the rules with `@prb/rules` and with the rules of a drive. */
 function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList): RuleConfig | null {
   const rules = root.rules;
@@ -180,6 +295,7 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
   checkSectionIds(rules, errors);
   const config = parsed.ok ? parsed.config : null;
   checkDocumentRanges(config, checked.uploads, errors);
+  checkEditFields(config, checked.facts?.editWindow ?? null, errors);
   return config;
 }
 

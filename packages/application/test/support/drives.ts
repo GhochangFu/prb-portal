@@ -198,6 +198,82 @@ export function mixFeeDrive(): LoadedDrive {
   });
 }
 
+/** The edit window of `D_E` (R1-22 test-case file), with `CC`. */
+export const EDIT_WINDOW = {
+  opensAt: '2024-04-08T00:00:00+05:30',
+  closesAt: '2024-04-14T23:59:59+05:30',
+  maxEdits: 1,
+  fields: ['category', 'service_years', 'class_x_year', 'govt_organisation'],
+  categoryChanges: [
+    { from: 'G', to: ['O', 'C', 'T'] },
+    { from: 'O', to: ['G', 'C', 'T'] },
+  ],
+};
+
+/**
+ * `t_edit_2024` (R1-22): a copy of `wbp_cons_2024` v2 with each fee row at an online total of 0 and
+ * the edit window of `D_E` with `CC`.
+ */
+export function editDrive(): LoadedDrive {
+  return editedDrive(
+    'wbp_cons_2024',
+    (config) => {
+      renamed(config, 't_edit_2024');
+      config.version = 1;
+      feeRowsOf(config).forEach(zeroFee);
+      config.editWindow = JSON.parse(JSON.stringify(EDIT_WINDOW)) as unknown;
+    },
+    2,
+  );
+}
+
+/**
+ * `t_edit_doc_2024` (R1-22 owner review Q12): as editDrive, with 2 documents: `madhyamik_admit`
+ * (always) and `caste_cert` (required for the categories C, T and O, as `t_docs_2024`).
+ */
+export function documentEditDrive(): LoadedDrive {
+  return editedDrive(
+    'wbp_cons_2024',
+    (config) => {
+      renamed(config, 't_edit_doc_2024');
+      config.version = 1;
+      feeRowsOf(config).forEach(zeroFee);
+      config.editWindow = JSON.parse(JSON.stringify(EDIT_WINDOW)) as unknown;
+      rulesOf(config).documents = [
+        { id: 'madhyamik_admit', label: { en: 'Madhyamik admit card', bn: 'মাধ্যমিক প্রবেশপত্র' } },
+        {
+          id: 'caste_cert',
+          label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
+          requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+        },
+      ];
+    },
+    2,
+  );
+}
+
+/**
+ * `t_edit_cross_2024` (R1-22 gate finding): as editDrive, but `govt_organisation` (required,
+ * showIf `govt_employed`) is in the section `service`, and `govt_employed` (section `personal`) is
+ * editable too. An edit of `govt_employed` makes a required field of another section visible.
+ */
+export function crossSectionEditDrive(): LoadedDrive {
+  return editedDrive(
+    'wbp_cons_2024',
+    (config) => {
+      renamed(config, 't_edit_cross_2024');
+      config.version = 1;
+      feeRowsOf(config).forEach(zeroFee);
+      const field = formOf(config).fields.find((entry) => entry.id === 'govt_organisation') as {
+        section: string;
+      };
+      field.section = 'service';
+      config.editWindow = { ...EDIT_WINDOW, fields: [...EDIT_WINDOW.fields, 'govt_employed'] };
+    },
+    2,
+  );
+}
+
 interface BandJson {
   id: string;
   when?: unknown;

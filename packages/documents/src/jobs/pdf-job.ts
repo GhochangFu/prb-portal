@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import {
   buildDraftView,
+  editedProfileValues,
   formValuesOf,
   isPaymentState,
   profileFormValues,
@@ -154,7 +155,9 @@ interface LogFields {
 }
 
 // The view of the submitted application, from its row, the drive at its version and its snapshot.
-// It never reads the draft and never reads the current profile.
+// It never reads the draft and never reads the current profile. R1-22 P10: the profile values of
+// the fields of `editWindow.fields` of the version come from the row (an edited category shows);
+// the other profile values come from the snapshot.
 function viewOf(
   row: DocumentApplicationRow,
   version: { facts: DriveFacts; rules: Parameters<typeof buildDraftView>[0]['rules'] },
@@ -168,6 +171,7 @@ function viewOf(
   }
   const { facts, rules } = version;
   const submittedAt = row.submittedAt ?? new Date(0);
+  const fieldValues = formValuesOf(rules, row.columns);
   const applicant = {
     name: personal.name,
     fatherName: personal.fatherName,
@@ -187,19 +191,23 @@ function viewOf(
     window: 'closed',
     draft: {
       version: 1,
-      fieldValues: formValuesOf(rules, row.columns),
+      fieldValues,
       savedSections: rules.form.sections.map((section) => section.id),
       updatedAt: submittedAt,
       declarations: row.declarations,
     },
-    profile: profileFormValues(
-      {
-        dateOfBirth: personal.dateOfBirth,
-        gender: personal.gender,
-        category: personal.category,
-        permanentStateCode: stateCode,
-      },
-      rules,
+    profile: editedProfileValues(
+      profileFormValues(
+        {
+          dateOfBirth: personal.dateOfBirth,
+          gender: personal.gender,
+          category: personal.category,
+          permanentStateCode: stateCode,
+        },
+        rules,
+      ),
+      fieldValues,
+      facts.editWindow?.fields ?? [],
     ),
     birthDate: personal.dateOfBirth,
     files: [],
@@ -356,12 +364,20 @@ async function runOnDrive(
     throw new DocumentJobError('print_copy_not_ready');
   }
 
-  const model = modelOf(deps, template, view, language, version.facts);
+  // R1-22 Q13 (b): the PDF of an edit prints the time of that edit (never logged).
+  let editedAt: Date | undefined;
+  if (row.editCount > 0) {
+    if (row.editedAt === null) throw new DocumentJobError('edit_record_missing');
+    editedAt = row.editedAt;
+  }
+  const model = modelOf(deps, template, view, language, version.facts, editedAt);
   const digest = sourceDigestOf({
     model,
     images: { photo: photo.sha256, signature: signature.sha256 },
     template: { code: template.code, version: template.version },
     language,
+    // R1-22 P18: the edit_count that the job read, never the editNo of the job data.
+    editNo: row.editCount,
   });
   if ((await findDocument(db, target.applicationId, digest)) !== undefined) {
     deps.logger.info({ ...fields, event: 'application_pdf_exists' }, 'application pdf exists');
@@ -375,6 +391,7 @@ async function runOnDrive(
     digest,
     photo,
     signature,
+    editNo: row.editCount,
   });
   if (!made) {
     deps.logger.info({ ...fields, event: 'application_pdf_exists' }, 'application pdf exists');
@@ -386,7 +403,8 @@ async function runOnDrive(
 
 /**
  * The document model of the template (R1-76 P1): the maker of `template.model`, no code of a drive
- * or of a template. The legacy model has the checksum of the key: it goes only into the model and
+ * or of a template. `editedAt` (R1-22 Q13 (b)): the time of the edit for a PDF of an edit, else
+ * undefined (the model of the PDF of the submit does not change). The legacy model has the checksum of the key: it goes only into the model and
  * the HTML, never into a log line, an error or an audit value.
  */
 function modelOf(
@@ -395,15 +413,17 @@ function modelOf(
   view: DraftView,
   language: 'en' | 'bn',
   facts: DriveFacts,
+  editedAt: Date | undefined,
 ): ApplicationDocumentModel | LegacyApplicationDocumentModel {
   if (template.model === 'legacy') {
     if (deps.checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
     return legacyDocumentModelOf(view, {
       formTitle: facts.formTitle?.en,
       checksumKey: deps.checksumKey,
+      editedAt,
     });
   }
-  return documentModelOf(view, language);
+  return documentModelOf(view, language, { editedAt });
 }
 
 interface PdfSource {
@@ -413,6 +433,8 @@ interface PdfSource {
   digest: string;
   photo: { key: string; sizeBytes: number; sha256: string };
   signature: { key: string; sizeBytes: number; sha256: string };
+  /** The edit_count that the job read (R1-22 P18). */
+  editNo: number;
 }
 
 /**
@@ -467,6 +489,7 @@ async function makeLocked(
           sizeBytes: bytes.length,
           sha256: sha256Base64(bytes),
           madeAt: (deps.now ?? (() => new Date()))(),
+          editNo: source.editNo,
         });
         if (id === undefined) throw new RowExists();
         return { id, sizeBytes: bytes.length };

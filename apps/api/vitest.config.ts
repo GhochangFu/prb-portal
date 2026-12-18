@@ -23,6 +23,8 @@ export default defineConfig({
         lines: 80,
         'src/application/application-submit.service.ts': { lines: 95 },
         'src/application/application.store.ts': { lines: 95 },
+        // TC-R1-22-89: the edit service.
+        'src/application/application-edit.service.ts': { lines: 95 },
       },
     },
   },

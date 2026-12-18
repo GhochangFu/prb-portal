@@ -26,3 +26,48 @@ export function paymentStateOf(fee: CandidateFee): 'not_required' | 'pending' {
 export function isApplicationComplete(state: string | null, paymentState: string | null): boolean {
   return state === 'submitted' && (paymentState === 'not_required' || paymentState === 'paid');
 }
+
+/** The fee and the payment state after an edit (R1-22, planner decision P17). */
+export type FeeAfterEdit =
+  | { kind: 'same' }
+  | { kind: 'change'; fee: string; paymentState: PaymentState }
+  | { kind: 'refused'; code: 'fee_change_not_supported' };
+
+const RUPEES = /^(0|[1-9][0-9]{0,8})\.[0-9]{2}$/;
+const REFUSED: FeeAfterEdit = { kind: 'refused', code: 'fee_change_not_supported' };
+
+/** Paise of a rupees text of ApplicationColumns.fee ('170.00'), or null. Throws on a bad text. */
+function paiseOf(fee: string | null): number | null {
+  if (fee === null) return null;
+  if (!RUPEES.test(fee)) throw new RangeError('fee_invalid');
+  const [rupees = '0', paise = '0'] = fee.split('.');
+  return Number(rupees) * 100 + Number(paise);
+}
+
+/**
+ * The 1 place that decides a new fee after an edit (design §8.6; R1-18 hook). `fee`: rupees text
+ * as ApplicationColumns.fee ('0.00'), or null (no fee row).
+ * - The same fee: no change.
+ * - A higher fee, or a fee that the engine cannot give: refused until R1-18 can take the
+ *   difference (`fee_change_not_supported`). R1-18 replaces these refusals.
+ * - A lower fee of an application that is not paid: the new fee and paymentStateOf of it.
+ * - A lower fee of a paid application: no change (no refund; never fee 0 with paid).
+ * The caller writes `fee` and `payment_state` in 1 statement (`application_fee_payment_check`).
+ */
+export function feeAfterEdit(
+  current: { fee: string | null; paymentState: PaymentState },
+  newFee: string | null,
+): FeeAfterEdit {
+  const before = paiseOf(current.fee);
+  const after = paiseOf(newFee);
+  if (before === after) return { kind: 'same' };
+  if (after === null || (before ?? 0) < after) {
+    return REFUSED;
+  }
+  if (current.paymentState === 'paid') return { kind: 'same' };
+  return {
+    kind: 'change',
+    fee: newFee ?? '',
+    paymentState: paymentStateOf({ rowId: 'edit', online: after }),
+  };
+}

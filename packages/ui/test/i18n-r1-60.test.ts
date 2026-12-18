@@ -13,6 +13,7 @@ import {
   R1_65_KEYS,
   R1_68_KEYS,
   R1_69_KEYS,
+  R1_22_KEYS,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -104,6 +105,7 @@ describe('the texts of the upload step with the legacy content', () => {
           !R1_69_KEYS.includes(key) &&
           !R1_62_KEYS.includes(key) &&
           !R1_68_KEYS.includes(key) &&
+          !R1_22_KEYS.includes(key) &&
           !R1_65_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(

@@ -28,6 +28,11 @@ export interface ApplicationDocumentModel {
   sections: { title: string; rows: { label: string; value: string }[] }[];
   declarations: { text: string }[];
   label: Record<string, string>;
+  /**
+   * R1-22, owner answer Q13 (b): 1 item (`pdf.form.editedOn` with the date of the edit) in a PDF
+   * made after an edit; absent in the PDF of the submit, so its model and digest do not change.
+   */
+  edited?: { text: string }[];
 }
 
 type FieldConfig = FormModel['fields'][number];
@@ -113,8 +118,16 @@ export function declarationText(
   return key === undefined ? '' : t(language, key);
 }
 
-/** The view must have the state 'submitted'. Throws Error('view_not_submitted'). */
-export function documentModelOf(view: DraftView, language: Lang): ApplicationDocumentModel {
+/**
+ * The view must have the state 'submitted'. Throws Error('view_not_submitted'). `editedAt`
+ * (R1-22 Q13 (b)): the time of the edit of the PDF; the date is the calendar date in Asia/Kolkata
+ * (formatDate of @prb/ui, as the other dates of the PDF).
+ */
+export function documentModelOf(
+  view: DraftView,
+  language: Lang,
+  options: { editedAt?: Date | undefined } = {},
+): ApplicationDocumentModel {
   if (
     view.state !== 'submitted' ||
     view.applicationNo === null ||
@@ -149,23 +162,40 @@ export function documentModelOf(view: DraftView, language: Lang): ApplicationDoc
     sections,
     declarations,
     label: { ...labelsOf(language) },
+    ...(options.editedAt === undefined
+      ? {}
+      : {
+          edited: [
+            {
+              text: t(language, 'pdf.form.editedOn', {
+                date: formatDate(options.editedAt, language),
+              }),
+            },
+          ],
+        }),
   };
 }
 
-/** SHA-256 hex of canonicalJson (of @prb/audit) of the input (P9). */
+/**
+ * SHA-256 hex of canonicalJson (of @prb/audit) of the input (P9). R1-22 P18: an edit number above
+ * 0 is a part of the source, so each edit gets a new PDF (also an edit back to old values); with
+ * no edit number or 0 the digest is the digest of an application with no edit.
+ */
 export function sourceDigestOf(input: {
   model: ApplicationDocumentModel | LegacyApplicationDocumentModel;
   images: { photo: string; signature: string };
   template: { code: string; version: number };
   language: Lang;
+  editNo?: number;
 }): string {
   // A copy of the model as a JSON object (the interface has no index signature).
   const model: { [key: string]: JsonValue } = { ...input.model, label: { ...input.model.label } };
-  const source = {
+  const source: { [key: string]: JsonValue } = {
     model,
     images: { photo: input.images.photo, signature: input.images.signature },
     template: { code: input.template.code, version: input.template.version },
     language: input.language,
   };
+  if (input.editNo !== undefined && input.editNo > 0) source.editNo = input.editNo;
   return createHash('sha256').update(canonicalJson(source), 'utf8').digest('hex');
 }

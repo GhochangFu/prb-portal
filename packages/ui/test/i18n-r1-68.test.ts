@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import {
   R1_17_KEYS,
+  R1_22_KEYS,
   R1_61_KEYS,
   R1_62_KEYS,
   R1_65_KEYS,
@@ -50,6 +51,7 @@ describe('the text of a cancelled application', () => {
           !R1_17_KEYS.includes(key) &&
           !R1_61_KEYS.includes(key) &&
           !R1_62_KEYS.includes(key) &&
+          !R1_22_KEYS.includes(key) &&
           !R1_65_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);

@@ -111,6 +111,24 @@ const SMS_NOTICES: readonly SmsTemplate[] = [
     text: `আপনার আবেদন ${SMS_VAR} সম্পূর্ণ হয়েছে। WBPRB পোর্টাল থেকে আবেদনপত্র ডাউনলোড করুন। - WBPRB`,
     variables: ['applicationNo'],
   },
+  // R1-22 (item plan P19): the notice of a saved edit of an application. The only variable is the
+  // application number: the text holds no changed value. The Bengali text is a draft.
+  {
+    code: 'application_edited_sms_en',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000019',
+    header: 'WBPRBT',
+    text: `Your application ${SMS_VAR} was changed. Log in to the WBPRB portal to download the new application form. - WBPRB`,
+    variables: ['applicationNo'],
+  },
+  {
+    code: 'application_edited_sms_bn',
+    channel: 'sms',
+    dltTemplateId: '1007000000000000020',
+    header: 'WBPRBT',
+    text: `আপনার আবেদন ${SMS_VAR} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন। - WBPRB`,
+    variables: ['applicationNo'],
+  },
 ];
 
 // The e-mail templates that are not OTP templates.
@@ -144,6 +162,21 @@ const EMAIL_NOTICES: readonly EmailTemplate[] = [
     text: '{{driveName}}-এর জন্য আপনার আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে। আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
     variables: ['applicationNo', 'driveName'],
   },
+  // R1-22 (item plan P19): the notice of a saved edit. The Bengali text is a draft.
+  {
+    code: 'application_edited_email_en',
+    channel: 'email',
+    subject: 'WBPRB: application {{applicationNo}} was changed',
+    text: 'Your application {{applicationNo}} was changed. Log in to the WBPRB portal to download the new application form.',
+    variables: ['applicationNo'],
+  },
+  {
+    code: 'application_edited_email_bn',
+    channel: 'email',
+    subject: 'WBPRB: আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে',
+    text: 'আপনার আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
+    variables: ['applicationNo'],
+  },
 ];
 
 // The registry with the OTP texts for the life of a code OTP_TTL_SECONDS (owner review 2 M6). The
@@ -158,6 +191,13 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'contact_change',
         '1007000000000000013',
         'a change of your WBPRB contact details',
+        valid,
+      ),
+      // R1-22 (item plan P16, owner answer Q5 (b)): 1 SMS OTP and 1 e-mail OTP, both necessary.
+      smsOtp(
+        'application_edit',
+        '1007000000000000018',
+        'a change of your WBPRB application',
         valid,
       ),
       ...SMS_NOTICES,
@@ -181,6 +221,12 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'staff_password_reset',
         'WBPRB Console: your code for password reset',
         'your WBPRB Console password reset',
+        valid,
+      ),
+      emailOtp(
+        'application_edit',
+        'WBPRB: your OTP for a change of your application',
+        'a change of your WBPRB application',
         valid,
       ),
       ...EMAIL_NOTICES,

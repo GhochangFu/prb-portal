@@ -34,7 +34,7 @@ function unknownIssue(key: string): FieldIssue {
     : rootIssue('unknown_field');
 }
 
-function paramsOf(error: RuleError): FieldIssue['params'] {
+export function paramsOf(error: RuleError): FieldIssue['params'] {
   const params: FieldIssue['params'] = {};
   for (const key of PARAM_KEYS) {
     const value = ownValue(error.params, key);

@@ -7,7 +7,9 @@
 import type {
   ApplicationColumns,
   DraftDeclarations,
+  DraftValues,
   FormColumns,
+  PaymentState,
   paymentStateOf,
 } from '@prb/application';
 import { sql } from 'kysely';
@@ -40,6 +42,15 @@ export interface ApplicationRow {
   submittedAt: Date;
   /** As stored (R1-69). The draft service checks it. */
   paymentState: string | null;
+  /** R1-22: submitted, held or cancelled (R1-68), as stored. */
+  state: string | null;
+  /** R1-22: the count of the saved edits. The version of the application is editCount + 1. */
+  editCount: number;
+}
+
+/** R1-22: the row of an edit, with the fee as rupees text ('0.00'), or null (no fee row). */
+export interface EditRow extends ApplicationRow {
+  fee: string | null;
 }
 
 export interface NewApplication {
@@ -114,12 +125,9 @@ export async function insertApplication(trx: DriveTrx, row: NewApplication): Pro
   return made.id;
 }
 
-/** The submitted application of a candidate (dob as the text YYYY-MM-DD), or undefined. */
-export async function readApplication(
-  db: DriveDb | DriveTrx,
-  candidateId: string,
-): Promise<ApplicationRow | undefined> {
-  const row = await db
+// The select of a submitted application of a candidate (dob and fee as text).
+function selectApplication(db: DriveDb | DriveTrx, candidateId: string) {
+  return db
     .selectFrom('application')
     .select([
       'id',
@@ -139,10 +147,20 @@ export async function readApplication(
       'declarations',
       'submitted_at',
       'payment_state',
+      'state',
+      'edit_count',
+      sql<string | null>`fee::text`.as('fee'),
     ])
     .where('candidate_id', '=', candidateId)
-    .where('submitted_at', 'is not', null)
-    .executeTakeFirst();
+    .where('submitted_at', 'is not', null);
+}
+
+type SelectedRow = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof selectApplication>['executeTakeFirst']>>
+>;
+
+// The row of the select, or undefined when a submit column is null.
+function editRowOf(row: SelectedRow | undefined): EditRow | undefined {
   // The check application_submitted_check (migration 0011) sets these columns with submitted_at.
   if (
     row === undefined ||
@@ -174,5 +192,95 @@ export async function readApplication(
     declarations: row.declarations,
     submittedAt: row.submitted_at,
     paymentState: row.payment_state,
+    state: row.state,
+    editCount: row.edit_count,
+    fee: row.fee,
   };
+}
+
+/** The submitted application of a candidate (dob as the text YYYY-MM-DD), or undefined. */
+export async function readApplication(
+  db: DriveDb | DriveTrx,
+  candidateId: string,
+): Promise<ApplicationRow | undefined> {
+  return editRowOf(await selectApplication(db, candidateId).executeTakeFirst());
+}
+
+/** R1-22: the submitted application of a candidate with the lock of the row (select ... for
+ *  update), or undefined. */
+export async function readApplicationForEdit(
+  trx: DriveTrx,
+  candidateId: string,
+): Promise<EditRow | undefined> {
+  return editRowOf(await selectApplication(trx, candidateId).forUpdate().executeTakeFirst());
+}
+
+/**
+ * R1-22 (planner decision P8): 1 update of the row of an edit: the form columns, the fee and the
+ * payment state together (the check application_fee_payment_check of drive file 0012 sees both),
+ * and edit_count + 1, only while edit_count is the expected count. False when no row matched.
+ */
+export async function updateEditedApplication(
+  trx: DriveTrx,
+  input: {
+    id: string;
+    expectedEditCount: number;
+    columns: ApplicationColumns;
+    fee: string | null;
+    paymentState: PaymentState;
+  },
+): Promise<boolean> {
+  const { columns } = input;
+  const result = await trx
+    .updateTable('application')
+    .set((eb) => ({
+      dob: columns.dob,
+      [GENDER_COLUMN]: columns.gender,
+      caste: columns.caste,
+      is_ex_serviceman: columns.isExServiceman,
+      is_civic_volunteer: columns.isCivicVolunteer,
+      is_home_guard: columns.isHomeGuard,
+      is_msp: columns.isMsp,
+      is_sports: columns.isSports,
+      [DOMICILE_COLUMN]: columns.domicileState,
+      post: columns.post,
+      post_preferences: columns.postPreferences,
+      extra_fields: columns.extraFields,
+      fee: input.fee,
+      payment_state: input.paymentState,
+      edit_count: eb('edit_count', '+', 1),
+    }))
+    .where('id', '=', input.id)
+    .where('edit_count', '=', input.expectedEditCount)
+    .executeTakeFirst();
+  return result.numUpdatedRows === 1n;
+}
+
+/** R1-22 (planner decision P7): the record of a saved edit. Only the changed fields. */
+export async function insertApplicationEdit(
+  trx: DriveTrx,
+  row: {
+    applicationId: string;
+    editNo: number;
+    configVersion: number;
+    oldValues: DraftValues;
+    newValues: DraftValues;
+    editedBy: string;
+    editedAt: Date;
+  },
+): Promise<void> {
+  await trx
+    .insertInto('application_edit')
+    .values({
+      application_id: row.applicationId,
+      edit_no: row.editNo,
+      from_version: row.editNo,
+      to_version: row.editNo + 1,
+      config_version: row.configVersion,
+      old_values: JSON.stringify(row.oldValues),
+      new_values: JSON.stringify(row.newValues),
+      edited_by: row.editedBy,
+      edited_at: row.editedAt,
+    })
+    .execute();
 }

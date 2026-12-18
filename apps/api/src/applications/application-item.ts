@@ -1,8 +1,10 @@
 // R1-23: 1 entry of the answer of GET /candidate/v1/applications (planner decision P6). It is made
 // from 1 summary row and the facts of the published configuration of the drive. The time comes
 // from the input only. A drive with no readable configuration: the drive code is the name and the
-// window is closed.
-import type { DriveFacts } from '@prb/drives';
+// window is closed. R1-22 (item plan P21): the edit window of the published facts gives the edit
+// link; the summary has no edit count, so editsLeft is maxEdits (the edit page says when no edit is
+// left).
+import { editWindowStateOf, type DriveFacts } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
 import type { CandidateApplicationRow } from '@prb/summary';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
@@ -16,7 +18,10 @@ export function applicationPdfHref(driveCode: string): string {
   return `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/pdf`;
 }
 
-export type DriveInfo = Pick<DriveFacts, 'names' | 'opensAtInstant' | 'closesAtInstant'>;
+export type DriveInfo = Pick<
+  DriveFacts,
+  'names' | 'opensAtInstant' | 'closesAtInstant' | 'editWindow'
+>;
 
 /** 1 entry of the answer. `drive` undefined: the drive code is the name, the window is closed. */
 export function applicationItemOf(
@@ -42,6 +47,14 @@ export function applicationItemOf(
       paymentState: row.paymentState,
       windowOpen: drive !== undefined && windowOf(drive, now) === 'open',
       pdfHref: applicationPdfHref(row.driveCode),
+      ...(drive === undefined
+        ? {}
+        : {
+            edit: {
+              open: editWindowStateOf(drive, now) === 'open',
+              editsLeft: drive.editWindow?.maxEdits ?? 0,
+            },
+          }),
     }),
   };
 }

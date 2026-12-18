@@ -482,6 +482,7 @@ describe('R1-17 the migration 0015 on a database at 0012', () => {
             '0014_draft_summary_outbox',
             '0015_application_document',
             '0016_application_hold',
+            '0018_application_edit',
           ],
         },
       ],

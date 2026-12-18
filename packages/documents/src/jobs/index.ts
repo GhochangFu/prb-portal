@@ -23,3 +23,4 @@ export type {
 } from './confirmation-job.js';
 export { DOCUMENTS_SWEEP_LIMIT, runDocumentsSweep } from './sweep-job.js';
 export type { SweepCursors } from './sweep-job.js';
+export { EDIT_NOTICE_PURPOSE, editNoticeJobId, runEditNotice } from './edit-notice-job.js';

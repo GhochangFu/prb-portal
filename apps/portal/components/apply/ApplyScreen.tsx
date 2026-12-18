@@ -8,12 +8,18 @@ import { formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
-import { SESSION_COOKIE, loadDraft, loadDrives } from '../../lib/candidate-api.server';
-import { PREVIEW_STEP, UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
+import {
+  SESSION_COOKIE,
+  loadApplicationEdit,
+  loadDraft,
+  loadDrives,
+} from '../../lib/candidate-api.server';
+import { EDIT_STEP, PREVIEW_STEP, UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
 import { ApplyLive } from './ApplyLive';
 import { ClosedNotice } from './ClosedNotice';
 import { DocumentTitle } from './DocumentTitle';
+import { EditScreen } from './edit/EditScreen';
 import { rowsOf } from '../drives/rows';
 import { ruleRowText } from './messages';
 import { PreviewStep } from './preview/PreviewStep';
@@ -52,6 +58,15 @@ export async function applyPage(
         ? drives.value.drives.find((drive) => drive.driveCode === driveCode)
         : undefined;
     return <ProfileNeededPanel lang={lang} item={item} missingSections={loaded.missingSections} />;
+  }
+  if (loaded.value.state === 'submitted' && sectionParam === EDIT_STEP) {
+    // R1-22: the edit of a submitted application. An application that the API does not edit
+    // (none, or not submitted) shows the page of the submitted application.
+    const edit = await loadApplicationEdit(token, driveCode);
+    if (edit.status === 'unauthorized') redirect(applyLogInHref(driveCode, lang));
+    if (edit.status === 'drive_not_found') notFound();
+    if (edit.status === 'unavailable') return <UnavailablePanel lang={lang} />;
+    if (edit.status === 'ok') return <EditScreen lang={lang} edit={edit.value} />;
   }
   return <ApplyScreen lang={lang} view={loaded.value} sectionParam={sectionParam} />;
 }

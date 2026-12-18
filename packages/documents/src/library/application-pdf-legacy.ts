@@ -1,11 +1,15 @@
-// The template of the application PDF in the legacy layout (R1-76), version 1: a copy of the
+// The template of the application PDF in the legacy layout (R1-76), versions 1 and 2: a copy of the
 // legacy KP Constable 2024 form. A4, 2 page blocks, a tiled watermark behind the content, a
 // Code 39 barcode on each page, the checksum and `Page n of 2`. The labels are fixed English text
 // (lead decision L10), so the HTML is the same for en and bn; the CSS puts the font of the
 // language first. The bars, the watermark tiles and the look classes come from the model
 // (legacyDocumentModelOf); the template has no style value of a candidate. The fonts come from
-// the @font-face rules of the HTML maker (no url() and no @import here).
+// the @font-face rules of the HTML maker (no url() and no @import here). Version 1 does not
+// change. Version 2 (R1-22, owner answer Q13 (b) of 2026-12-18) is version 1 plus the line
+// "Edited on <date>" in the foot of each page, in the fixed English text of the layout (L10): with
+// no value `edited` (the PDF of the submit) its HTML is the HTML of version 1.
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
+import { withEditedBlock } from './edited-block.js';
 
 const HTML = `<section class="page p1 {{fit_page_1}}">
   <div class="wm" aria-hidden="true">{{#each watermark_tiles}}<span>{{text}}</span>{{/each}}</div>
@@ -223,8 +227,20 @@ h1 { font-size: 15pt; margin: 0; }
 `;
 }
 
-function text(fontStack: string): TemplateText {
-  return Object.freeze({ html: HTML, css: cssOf(fontStack) });
+// Version 2: the line of an edit in the foot of each page, between the checksum and the page
+// number (the foot is at a fixed place, so the line does not change the fit of a page).
+const HTML_V2 = [1, 2].reduce(
+  (html, page) =>
+    withEditedBlock(
+      html,
+      `\n    <p class="pn">Page ${String(page)} of 2</p>`,
+      '{{#each edited}}\n    <p class="pn">Edited on {{text}}</p>{{/each}}',
+    ),
+  HTML,
+);
+
+function text(fontStack: string, html: string = HTML): TemplateText {
+  return Object.freeze({ html, css: cssOf(fontStack) });
 }
 
 export const LEGACY_APPLICATION_PDF: DocumentTemplate = Object.freeze({
@@ -235,5 +251,17 @@ export const LEGACY_APPLICATION_PDF: DocumentTemplate = Object.freeze({
   texts: Object.freeze({
     en: text("'Public Sans', 'Noto Sans Bengali', sans-serif"),
     bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif"),
+  }),
+});
+
+/** Version 2 (R1-22 Q13 (b)): version 1 with the line "Edited on <date>" after an edit. */
+export const LEGACY_APPLICATION_PDF_V2: DocumentTemplate = Object.freeze({
+  code: 'application_pdf_legacy',
+  version: 2,
+  kind: 'application_pdf',
+  model: 'legacy',
+  texts: Object.freeze({
+    en: text("'Public Sans', 'Noto Sans Bengali', sans-serif", HTML_V2),
+    bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif", HTML_V2),
   }),
 });

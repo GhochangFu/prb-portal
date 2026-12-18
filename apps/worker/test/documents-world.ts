@@ -31,6 +31,7 @@ import {
 import { startTelemetry, type TelemetryMemory } from '@prb/telemetry';
 import { Queue, type JobsOptions } from 'bullmq';
 import { Redis } from 'ioredis';
+import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { loadWorkerConfig, type WorkerConfig } from '../src/config.js';
 import { DOCUMENT_JOBS, QUEUES } from '../src/queues.js';
@@ -118,6 +119,8 @@ export interface DocumentsWorld {
   seed(options?: SeedInput): Promise<{ applicationId: string; candidateId: string }>;
   /** Sets payment_state of an application (a test change as the superuser). */
   setPaymentState(applicationId: string, state: string): Promise<void>;
+  /** Runs `run` on the drive database as the superuser (session_replication_role replica). */
+  asOwner<T>(run: (client: pg.Client) => Promise<T>): Promise<T>;
   /** Adds 1 job of the sweep queue; the ID of the job. */
   addSweepJob(): Promise<string>;
   /** Adds 1 job of the queue `documents`; the ID of the job. */
@@ -240,7 +243,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
     memory.clear();
     await audit.guardOff(DATABASE, (client) =>
       client.query(
-        'delete from document_todo; delete from application_message; delete from application_document; delete from application_draft; delete from application; delete from application_file',
+        'delete from document_todo; delete from application_message; delete from application_document; delete from application_edit; delete from application_draft; delete from application; delete from application_file',
       ),
     );
     await audit.guardOff('prb_central', (client) =>
@@ -318,6 +321,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
           ),
         );
       },
+      asOwner: (run) => audit.guardOff(DATABASE, run),
       async addSweepJob() {
         const job = await sweepQueue.add(
           DOCUMENT_JOBS.sweep,

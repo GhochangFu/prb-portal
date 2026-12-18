@@ -17,11 +17,12 @@ export { formRulesOf } from './form-rules.js';
 export { parseDraftView } from './view-schema.js';
 export {
   PAYMENT_STATES,
+  feeAfterEdit,
   isApplicationComplete,
   isPaymentState,
   paymentStateOf,
 } from './payment.js';
-export type { PaymentState } from './payment.js';
+export type { FeeAfterEdit, PaymentState } from './payment.js';
 export type {
   ChecklistItem,
   DeclarationItemView,

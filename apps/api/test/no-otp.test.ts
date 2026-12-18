@@ -103,7 +103,7 @@ describe('no OTP route in apps/api', () => {
     const candidate = await start('candidate');
     const admin = await start('admin');
     // The candidate group (R1-06, owner answer Q1) has OTP routes only behind the login (contact
-    // change) and for the password reset. It has no route of the OTP service.
+    // change, R1-22 edit) and for the password reset. It has no route of the OTP service.
     const candidateRoutes = routesOf(candidate);
     expect(candidateRoutes).toContain('GET /candidate/v1/meta');
     expect(candidateRoutes).toContain('GET /health');
@@ -112,7 +112,11 @@ describe('no OTP route in apps/api', () => {
       candidateRoutes.filter(
         (route) =>
           /otp/i.test(route) &&
-          !/^[A-Z]+ \/candidate\/v1\/(account\/contact-change|password-reset)\//.test(route),
+          !/^[A-Z]+ \/candidate\/v1\/(account\/contact-change|password-reset)\//.test(route) &&
+          // R1-22: the OTP of the edit of a submitted application, behind the login.
+          !/^[A-Z]+ \/candidate\/v1\/drives\/:driveCode\/application\/edit\/otp(\/verify)?$/.test(
+            route,
+          ),
       ),
     ).toEqual([]);
     // The admin group has no route of the OTP service (its routes: TC-R1-07-56). Its only route

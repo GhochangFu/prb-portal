@@ -154,6 +154,9 @@ async function start(
     logger: fileLogger(join(dir, 'worker.log')),
     sms: recordedSms(createFakeSmsAdapter(), messages),
     email: recordedEmail(createMemoryEmailAdapter(), messages),
+    // The clock of C (R1-22): a job of C has the expiry time of the test clock, so W reads the same
+    // clock (no clock file: the real time, as before).
+    now: e2eClock(dir),
   });
   stops.unshift(
     () => worker.close(),

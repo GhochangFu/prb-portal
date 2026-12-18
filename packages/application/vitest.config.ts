@@ -9,7 +9,13 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
       // TC-R1-16-64: the application number has 95 % of its own.
-      thresholds: { lines: 95, 'src/number.ts': { lines: 95 } },
+      // TC-R1-22-89: the edit plan and the fee of an edit.
+      thresholds: {
+        lines: 95,
+        'src/number.ts': { lines: 95 },
+        'src/edit.ts': { lines: 95 },
+        'src/payment.ts': { lines: 95 },
+      },
     },
   },
 });

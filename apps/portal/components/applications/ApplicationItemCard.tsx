@@ -36,8 +36,21 @@ function ActionFoot({
   }
   if (action.kind === 'download') {
     // The href of the API is the PDF route of the drive (R1-17): no language part.
-    return (
+    const pdf = (
       <ApplicationPdfAction lang={lang} driveCode={item.driveCode} href={action.href} name={name} />
+    );
+    if (action.edit === undefined) return pdf;
+    // R1-22: while the edit window of the drive is open, a second link to the edit page.
+    return (
+      <>
+        {pdf}
+        <div className="rb-card-foot">
+          <Button variant="secondary" href={actionHref(action.edit, lang)}>
+            {t(lang, 'applications.action.edit')}
+            <span className="rb-sr"> {name}</span>
+          </Button>
+        </div>
+      </>
     );
   }
   if (action.kind === 'pay') {

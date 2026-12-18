@@ -2477,9 +2477,30 @@ account, the drive and the application.
 
 The PDF job writes 1 audit event `application.pdf_made` (actor `documents`) for each new row of
 `application_document`. The confirmation job writes 1 audit event `application.confirmation_queued`
-for the 2 rows of `application_message`. The worker lines start with `application_pdf_`,
-`confirmation_` and `documents_sweep_`. No line has a value of the application, a file key, a
-signed link or a message text.
+for the 2 rows of `application_message`. The edit-notice job (R1-22) writes 1 audit event
+`application.edit_notice_queued` (actor `documents`, the edit number and the channel states only)
+for the 2 rows of kind `edit` of an edit. The worker lines start with `application_pdf_`,
+`confirmation_`, `edit_notice_` and `documents_sweep_`. No line has a value of the application, a
+file key, a signed link or a message text.
+
+### The drive migration `0018_application_edit` (R1-22)
+
+`packages/db/migrations/drive/0018_application_edit.sql` runs after `0016_application_hold`. It
+adds:
+
+- the column `application.edit_count` (0 to 10); a change of it gives a new summary version;
+- the table `application_edit`: `id`, `application_id`, `edit_no` (1 to 10, unique for each
+  application), `from_version`, `to_version`, `config_version`, `old_values`, `new_values` (the
+  changed fields only), `edited_by` and `edited_at`. `prb_app` can only select and insert;
+- the column `edit_no` of `application_document` and of `application_message` (0: the submit);
+  the kind `edit` of `application_message` and the unique key
+  `(application_id, kind, edit_no, channel)` in place of `(application_id, kind, channel)`;
+- the kind `edit_notice` of `document_todo`.
+
+**Deploy note.** The documents worker of an older release writes the messages with
+`on conflict (application_id, kind, channel)`. After this migration that statement fails and the
+job tries again. Stop the documents worker, run `pnpm --filter @prb/db migrate`, then start the
+documents worker of this release.
 
 ### The legacy layout (R1-76)
 
@@ -3786,7 +3807,8 @@ generated (`pnpm --filter @prb/drives candidates:write`) from the tables in
 ### The configuration file
 
 Root keys: `formatVersion` (`1`), `driveCode`, `version`, `names` (`en`, `bn`), `advertisementNo`,
-`opensAt`, `closesAt`, `editWindow` (optional: `opensAt`, `closesAt`, `maxEdits`),
+`opensAt`, `closesAt`, `editWindow` (optional: `opensAt`, `closesAt`, `maxEdits`, `fields`,
+`categoryChanges`),
 `ageReferenceDate`, `esahaj` (`enabled`, `chargePaise`), `rules` (a `@prb/rules` configuration;
 the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (optional; needs
 `posts`).
@@ -3796,6 +3818,22 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
 - A date-time is `YYYY-MM-DDTHH:mm:ss+05:30`. `closesAt` is after `opensAt`. The edit window
   opens after `closesAt` of the drive. `maxEdits` is 1 to 10. `ageReferenceDate` is equal to
   `rules.age.referenceDate`, and `rules.age` is required.
+- `editWindow.fields` (R1-22): the IDs of the form fields that an edit can change (1 or more, in
+  the order of the file). No `fields` (or no `editWindow`): no edit; the application is read-only
+  after the submit. The loader refuses an entry that is an upload slot (`upload_slot`), that is
+  not a form field (`unknown_field`), an identity field (the birth date field of `rules.age` or
+  the gender field, `identity_field`) or a second time in the list (`duplicate`). A field that is
+  not in the list and is shown (`showIf`) by a listed field gives `shows_unlisted_field`.
+- `editWindow.categoryChanges` (R1-22, optional): a list of `{ from, to }`, `to` a list of 1 or
+  more category codes. It needs the category field in `fields` (`needs_category`), and the
+  category field in `fields` needs this list (`needs_pairs`: deny by default). Each code is
+  an option of the category field (`unknown_option`), `from` is unique, and a `to` is not the
+  `from` (`same_category`) and not 2 times in its list (`duplicate`). A category change that is
+  not in the list is refused at the save (`category_change_not_allowed`).
+- The edit window, the fields, the category changes and `maxEdits` of an application are those of
+  the drive version of the application (`config_version`), not of the current version. A new
+  version does not change the window of an application that was submitted with an older version.
+  "My applications" shows the edit link from the current published version.
 - `names.en`, `names.bn`: 200 code points or less, no space at the start or the end. Each text is
   Unicode NFC. `advertisementNo`: `^[A-Za-z0-9/._-]{1,64}$`.
 - Each fee row has the channel `online`. The channel `esahaj` is present when `esahaj.enabled` is
@@ -4433,6 +4471,18 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     `REDIS_QUEUE_URL` (point 16). An admin group without the 2 keys does not start. The `OTP_*`
     settings, when set, must have the values of the other services. The console reads
     `CONSOLE_SESSION_WARNING_SECONDS` (optional, default 300).
+26. **The deployment of R1-22.** The drive migration `0018_application_edit` changes the keys of
+    `application_message` (see "The drive migration `0018_application_edit` (R1-22)"). The old
+    documents worker cannot write a message row after the migration. Deploy checklist, in this
+    order:
+    1. Stop the documents worker (the old release).
+    2. Run `pnpm --filter @prb/db migrate` outside an application window (central, then each
+       drive database).
+    3. Start the documents worker of this release.
+    4. Deploy the API, then the portal.
+
+    A drive gets an edit window only when a PRB admin publishes a version with
+    `editWindow.fields`.
 
 ## Source control
 

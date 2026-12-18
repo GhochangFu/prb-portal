@@ -17,6 +17,11 @@ function list(fields: Record<string, FieldSpec>): FieldSpec {
   return Object.freeze({ type: 'list', required: true, fields: Object.freeze(fields) });
 }
 
+/** A list that a model can leave out: no value renders nothing. */
+function optionalList(fields: Record<string, FieldSpec>): FieldSpec {
+  return Object.freeze({ type: 'list', required: false, fields: Object.freeze(fields) });
+}
+
 function group(keys: readonly string[]): FieldSpec {
   const fields = Object.fromEntries(keys.map((key) => [key, TEXT]));
   return Object.freeze({ type: 'group', required: true, fields: Object.freeze(fields) });
@@ -107,6 +112,9 @@ const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freez
     marks: TEXT,
   }),
   legacy_declarations: list({ number: TEXT, text: TEXT, mark: TEXT }),
+  // R1-22, owner answer Q13 (b) of 2026-12-18: the line of a PDF made after an edit (version 2 of
+  // each template). 1 item after an edit; no value for the PDF of the submit (edit_no 0).
+  edited: optionalList({ text: TEXT }),
 });
 
 export const DOCUMENT_FIELDS: Readonly<Record<TemplateKind, Readonly<Record<string, FieldSpec>>>> =

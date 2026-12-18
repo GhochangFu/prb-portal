@@ -31,3 +31,6 @@ export function applyLogInHref(driveCode: string, lang: Lang): string {
 export function sectionHref(driveCode: string, sectionId: string, lang: Lang): string {
   return `${startHref(driveCode, lang)}?section=${encodeURIComponent(sectionId)}`;
 }
+
+/** The query value of the edit of a submitted application in its edit window (R1-22). */
+export const EDIT_STEP = 'edit';
