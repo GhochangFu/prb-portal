@@ -41,6 +41,8 @@ export const DE10 = 't_edit10_2024';
 export const DN = 't_noedit_2024';
 export const DF = 't_nofields_2024';
 export const DFEE = 't_fee_2024';
+/** TC-R1-22-91 (owner review Q12): D_E with the document caste_cert for the categories C, T, O. */
+export const DDOC = 't_edoc_2024';
 
 // The clock values of the test-case file (UTC).
 export const E_BEFORE = '2024-04-07T18:29:59.999Z';
@@ -136,6 +138,16 @@ export const EDIT_DRIVES = {
     const window = editWindow(1);
     window.categoryChanges = [...CC, { from: 'C', to: ['G'] }];
     config.editWindow = window;
+  }),
+  [DDOC]: fromV2('zero', (config) => {
+    config.editWindow = editWindow(1);
+    (config.rules as JsonObject).documents = [
+      {
+        id: 'caste_cert',
+        label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
+        requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+      },
+    ];
   }),
 } as const;
 

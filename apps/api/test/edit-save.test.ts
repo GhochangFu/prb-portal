@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiApp, Row } from './account-world.js';
 import {
   B1,
+  DDOC,
   DE,
   DE10,
   DE2,
@@ -560,6 +561,21 @@ async function changesOf(w: ProfileWorld, code: string, res: request.Response): 
   const id = res.headers['x-request-id'];
   return (await driveChanges(w, code)).filter((row) => row.request_id === id);
 }
+
+describe('an edit that needs a new document (owner review Q12)', () => {
+  it('TC-R1-22-91 G to O needs caste_cert: 409 document_needed before the token; no write; the token stays', async () => {
+    const { w, c } = await setup(DDOC);
+    const { a, token } = await ready(w, c, E1, { code: DDOC });
+    const check = await unchanged(w, DDOC, a);
+    const res = await save(c, a.cookie, DDOC, body(token, { category: 'O' }));
+    expectCode(res, 409, 'document_needed', { documents: ['caste_cert'] });
+    expectPlainError(res);
+    await check();
+    // The refusal comes before the check of the token: the token is not consumed.
+    const saved = await save(c, a.cookie, DDOC, B1(token));
+    expect(saved.status, saved.text).toBe(200);
+  });
+});
 
 describe('the record, the audit and the messages of an edit', () => {
   it('TC-R1-22-44 1 edit record with the old and the new values; the row keeps its ID, number and submit time', async () => {

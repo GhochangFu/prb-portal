@@ -31,6 +31,7 @@ const CODES: readonly [number, string][] = [
   [409, 'application_changed'],
   [409, 'not_eligible'],
   [409, 'fee_change_not_supported'],
+  [409, 'document_needed'],
   [422, 'field_not_editable'],
   [422, 'draft_invalid'],
   [422, 'category_change_not_allowed'],
@@ -93,6 +94,8 @@ describe('the texts of the answers of the edit routes', () => {
     });
     expect(text(422, 'no_change')).toEqual({ kind: 'text', key: 'edit.error.noChange' });
     expect(text(409, 'fee_change_not_supported')).toEqual({ kind: 'text', key: 'edit.error.fee' });
+    // TC-R1-22-91: no upload in the edit window (R1-85).
+    expect(text(409, 'document_needed')).toEqual({ kind: 'text', key: 'edit.error.document' });
     expect(text(409, 'edit_limit_reached')).toEqual({ kind: 'reload', key: 'edit.used' });
     for (const code of ['edit_window_closed', 'edit_window_not_open']) {
       expect(text(409, code)).toEqual({ kind: 'reload', key: 'edit.error.unavailable' });
