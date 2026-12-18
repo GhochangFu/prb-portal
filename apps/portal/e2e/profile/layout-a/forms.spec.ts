@@ -16,6 +16,7 @@ import {
   contentBoxOf,
   cutTexts,
   emptyA2,
+  FORMS,
   fullA1,
   langPath,
   loaded,
@@ -424,6 +425,41 @@ test.describe('the edit forms of the profile in layout A', () => {
     await expect(button).toHaveClass(/\brb-btn-primary\b/);
     await expect(removal.getByRole('link', { name: 'Cancel', exact: true })).toBeVisible();
     await expect(removal.locator('input')).toHaveCount(0);
+  });
+
+  test('TC-R1-78-90 the required note comes before the fields (WCAG 3.3.2)', async ({
+    page,
+    world,
+  }) => {
+    test.setTimeout(120_000);
+    await fullA1(page, world);
+    await page.setViewportSize(V1280);
+    for (const lang of LANGS) {
+      for (const form of FORMS) {
+        const at = `${lang} ${form.query}`;
+        await open(page, langPath(`/profile${form.query}#${form.anchor}`, lang));
+        const card = page.locator(`#${form.anchor} form`);
+        const note = card.locator('.rb-profile-note');
+        await expect(note, at).toHaveCount(1);
+        await expect(note, at).toHaveText(t(lang, 'field.requiredNote'));
+        await expect(note, at).toBeVisible();
+        await expect(card.locator('.rb-profile-sec-foot .rb-profile-note'), at).toHaveCount(0);
+        // In the DOM (the reading order of a screen reader) and on the screen, the note is before
+        // the first field of the form, and before the submit button.
+        const order = await card.evaluate((root) => {
+          const noteEl = root.querySelector('.rb-profile-note');
+          const first = root.querySelector('input, select, textarea, button[type="submit"]');
+          if (noteEl === null || first === null) return 'missing';
+          const before = Boolean(
+            noteEl.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
+          );
+          const above =
+            noteEl.getBoundingClientRect().bottom <= first.getBoundingClientRect().top + 0.5;
+          return before && above ? 'before' : 'after';
+        });
+        expect(order, at).toBe('before');
+      }
+    }
   });
 
   test('TC-R1-78-19 the grid columns at each width', async ({ page, world }) => {

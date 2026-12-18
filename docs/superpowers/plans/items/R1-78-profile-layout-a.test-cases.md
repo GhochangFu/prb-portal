@@ -336,3 +336,17 @@ The lead agent agreed to each change of the plan section "Changes to the test-ca
 - TC-R1-78-45: + a radio is measured by the box of its `label.rb-choice`; + the test also runs on `/profile` with `OLD` (the 2 notice links). Reason: the radio input is 24 px and its label is the target; P14.
 - TC-R1-78-56: TC-R1-12-65 and TC-R1-12-67 "stay green with no change" -> in the table "Changed existing tests" (X3, X4 of the plan). Reason: L2 (the contact links are inside `#contact`); P11.
 - Table "Changed existing tests (old -> new)": the rows of TC-R1-59-45, TC-R1-62-30 and TC-R1-12-67 now give the exact new values; + a row for TC-R1-12-65.
+
+## Edits after the lead review of #109 (2026-12-18)
+
+The lead review found that the note "Fields marked \* are required." sat in the form foot, after
+the fields (WCAG 3.3.2: a screen-reader or keyboard user meets the required fields before the
+instruction). Owner answer OQ3: accept the moves, but fix the required note.
+
+- TC-R1-78-20: old "the foot has Save, Cancel and the required note"; new "the foot has Save and
+  Cancel; the required note is the first text of the body (after the error summary and the notice),
+  before the fields".
+- New TC-R1-78-90 (e2e): Given FULL at 1280 px, en and bn. When each form of `FORMS` opens. Then the
+  form has 1 `.rb-profile-note` with the text of `field.requiredNote`, none in the foot, and the note
+  is before the first `input`, `select`, `textarea` or submit button in the DOM order and on the
+  screen.

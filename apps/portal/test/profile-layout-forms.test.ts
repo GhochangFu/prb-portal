@@ -323,7 +323,7 @@ function expectNoOldLayout(root: HTMLElement, at: string): void {
 }
 
 describe('the edit forms of the profile in layout A', () => {
-  it('TC-R1-78-20 the form card: head, foot, required note, busy', async () => {
+  it('TC-R1-78-20 the form card: head, foot, required note before the fields, busy', async () => {
     for (const lang of LANGS) {
       const root = cardOf({}, lang);
       const forms = root.querySelectorAll('form');
@@ -340,8 +340,18 @@ describe('the edit forms of the profile in layout A', () => {
       expect(section.getAttribute('aria-labelledby')).toBe(h2.id);
       const foot = el(section, '.rb-profile-sec-foot', HTMLElement);
       const parts = [...foot.querySelectorAll('button[type="submit"], a, .rb-profile-note')];
-      expect(parts).toHaveLength(3);
-      const [button, cancel, note] = parts;
+      // Lead review of #109 (WCAG 3.3.2): the required note is not in the foot; it is at the top
+      // of the body, before the fields.
+      expect(parts).toHaveLength(2);
+      const [button, cancel] = parts;
+      const notes = section.querySelectorAll('.rb-profile-note');
+      expect(notes).toHaveLength(1);
+      const note = el(section, '.rb-profile-sec-body > p.rb-profile-note', HTMLElement);
+      const child = el(section, '#child', HTMLElement);
+      expect(
+        note.compareDocumentPosition(child) & Node.DOCUMENT_POSITION_FOLLOWING,
+        `${lang} note before the fields`,
+      ).toBeTruthy();
       expect(button?.tagName).toBe('BUTTON');
       expect(button?.classList.contains('rb-btn')).toBe(true);
       expect(button?.classList.contains('rb-btn-primary')).toBe(true);
@@ -351,7 +361,7 @@ describe('the edit forms of the profile in layout A', () => {
       expect(cancel?.getAttribute('href')).toBe(
         lang === 'bn' ? '/bn/profile#address' : '/profile#address',
       );
-      expect(note?.textContent).toBe(t(lang, 'field.requiredNote'));
+      expect(note.textContent).toBe(t(lang, 'field.requiredNote'));
       cleanup();
     }
 
