@@ -443,9 +443,8 @@ export function answerOf(page: Page, label: string): Locator {
   return main(page)
     .locator('.rb-review-row')
     .filter({
-      has: page.locator('dt', {
-        hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
-      }),
+      // The dt of the row has exactly the label (no RegExp from a text: SAST rule).
+      has: page.locator('dt').getByText(label, { exact: true }),
     })
     .locator('dd');
 }
