@@ -839,6 +839,11 @@ The item gate found these. The history is not rewritten (no rebase); the PR body
   check (the version check turned off) makes TC-R1-22-59 fail, so the test does catch the fault.
 - TC-R1-22-22, -44, -50, -52 to -54, -57, -58, -66 (commit `6210fba`): the save, the audit
   triggers of `0018` and `versionDrive` came first. Only TC-R1-22-56 was red.
+- TC-R1-22-27 to -35 (commit `a5af023`): the OTP routes of the first save commit (`f2b39d5`) came
+  before these tests.
+- TC-R1-22-17, -36, -38, -39, -43, -51 (commit `955a158`): they passed before the code.
+- TC-R1-22-68 (named test) and TC-R1-22-89 (coverage limits): added after the item gate; the
+  checks of TC-R1-22-68 ran before in the helper `expectPlainError`.
 - `R1-22 P22 g` to `j` (commit `442e267`): the portal API calls and the edit branch (`0f7c3af`)
   came first.
 - The layout-effect fix of the OTP boxes (`2f90917`): its red test was the existing `P22 e`,
