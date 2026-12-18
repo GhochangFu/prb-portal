@@ -27,6 +27,15 @@ const EDITED_AT = new Date('2024-04-09T20:00:00.000Z');
 /** The SHA-256 of the texts of application_pdf_legacy version 1 (recorded from main, R1-76). */
 const T_LEGACY_V1 = '80c0fb2f2d8b7122294163a47d2dc7bcb3e90548a656b2f783a47ff145dd0385';
 
+// The golden values of version 2 (recorded from the code of the feat commit of TC-R1-22-92). A
+// change of 1 of them changes the PDF of each edit made after it.
+const T_STANDARD_V2 = '0992eb52f91b5b0600ddd7803ee03d36ae7e56af13611dce03d40fa0e53ed6a4';
+const T_LEGACY_V2 = 'cd40ce81a8273398bbdced219cd26c0194e9e59b3d7748ce628de4c24babef95';
+/** The SHA-256 of the HTML of version 2 with EDITED_AT: standard en (A1), bn (A10), legacy (F1). */
+const H_STANDARD_EN = '15f8b0dfb3ecd8709b1154283883d9cb0f4ffc6f571cd3b55907df3a551f7fe9';
+const H_STANDARD_BN = '1e73a2e51a5e565cd8caaee1492b78d11d685e55cff85633c8de54712a209a63';
+const H_LEGACY_EN = '7340e86a08c0a03834015d065a24c4933820740c3ba9d9881a7c7b88a3de9ed8';
+
 function sha256Hex(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
@@ -167,5 +176,30 @@ describe('R1-22 Q13 (b): the line "Edited on" in version 2 of the application PD
         );
       }
     }
+  });
+
+  it('TC-R1-22-92 (golden) the texts of version 2 and its HTML after an edit keep their SHA-256', () => {
+    expect(textsDigest(STANDARD_APPLICATION_PDF_V2)).toBe(T_STANDARD_V2);
+    expect(textsDigest(LEGACY_APPLICATION_PDF_V2)).toBe(T_LEGACY_V2);
+    const editedAt = EDITED_AT;
+    expect(
+      sha256Hex(
+        htmlOf(STANDARD_APPLICATION_PDF_V2, 'en', documentModelOf(viewA1(), 'en', { editedAt })),
+      ),
+    ).toBe(H_STANDARD_EN);
+    expect(
+      sha256Hex(
+        htmlOf(STANDARD_APPLICATION_PDF_V2, 'bn', documentModelOf(viewA10(), 'bn', { editedAt })),
+      ),
+    ).toBe(H_STANDARD_BN);
+    expect(
+      sha256Hex(
+        htmlOf(
+          LEGACY_APPLICATION_PDF_V2,
+          'en',
+          legacyDocumentModelOf(legacyView(F1), { formTitle: FT1, checksumKey: K1, editedAt }),
+        ),
+      ),
+    ).toBe(H_LEGACY_EN);
   });
 });
