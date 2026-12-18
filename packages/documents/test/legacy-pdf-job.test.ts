@@ -168,7 +168,7 @@ function allDocuments(w: DocumentsWorld) {
 }
 
 function sweepRecorder() {
-  const calls: { kind: 'pdf' | 'confirmation'; data: DocumentJobData }[] = [];
+  const calls: { kind: 'pdf' | 'confirmation' | 'editNotice'; data: DocumentJobData }[] = [];
   return {
     calls,
     add: {
@@ -178,6 +178,11 @@ function sweepRecorder() {
       },
       confirmation(data: DocumentJobData) {
         calls.push({ kind: 'confirmation', data });
+        return Promise.resolve(true);
+      },
+      // R1-22: the sweep also adds the edit notice jobs.
+      editNotice(data: DocumentJobData) {
+        calls.push({ kind: 'editNotice', data });
         return Promise.resolve(true);
       },
     },
