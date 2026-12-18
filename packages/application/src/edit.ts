@@ -14,7 +14,10 @@ export interface EditBody {
   /** The version of the application that the page showed: edit count + 1. */
   version: number;
   changes: Record<string, unknown>;
-  verificationToken: string;
+  /** The verification token of the SMS code (owner answer Q5 (b): both tokens are necessary). */
+  smsToken: string;
+  /** The verification token of the e-mail code. */
+  emailToken: string;
 }
 
 /** The highest version: 1 + the highest `maxEdits` of a drive file (10). */
@@ -37,7 +40,8 @@ const editBody = z.strictObject({
   changes: z
     .record(z.string(), changeValue)
     .refine((changes) => Object.keys(changes).length <= MAX_CHANGES),
-  verificationToken: z.string().min(1).max(MAX_TOKEN),
+  smsToken: z.string().min(1).max(MAX_TOKEN),
+  emailToken: z.string().min(1).max(MAX_TOKEN),
 });
 
 /** The body of an edit, or null for a body of a wrong shape (`400 bad_request`). */

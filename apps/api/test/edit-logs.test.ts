@@ -1,5 +1,5 @@
-// R1-22: the log lines and the spans of the edit: no value of the candidate, no code, no token, no
-// old or new value; 1 line application_edited with fixed keys, 1 line application_edit_refused
+// R1-22: the log lines and the spans of the edit: no value of the candidate, no code (of the SMS
+// or of the e-mail), no token, no mobile number, no e-mail address, no old or new value; 1 line application_edited with fixed keys, 1 line application_edit_refused
 // for each refusal.
 import { describe, expect, it } from 'vitest';
 import type { ApiApp } from './account-world.js';
@@ -11,15 +11,18 @@ import {
   E_MID,
   body,
   editDrive,
+  editEmailJobs,
   editSmsJobs,
   editToken,
   eov,
   moveTo,
   plus,
-  requestCode,
+  requestCodes,
   save,
   submittedOn,
+  tokenOf,
   withFailingEditAudit,
+  type EditProof,
 } from './edit-world.js';
 import { logTexts } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
@@ -41,12 +44,17 @@ async function run(w: ProfileWorld, c: ApiApp): Promise<string[]> {
   // TC-52 (first request), then TC-14 with the same token.
   const a = await submittedOn(w, c, DE, E1);
   await moveTo(w, c, a, E_MID);
-  // TC-29: a wrong code first.
-  const otp = await requestCode(w, c, a, DE);
-  expect((await eov(c, a.cookie, DE, otp === '123456' ? '654321' : '123456')).status).toBe(422);
-  const ok = await eov(c, a.cookie, DE, otp);
-  const token = String((ok.body as Line).verificationToken);
-  tokens.push(token);
+  // TC-29: a wrong code first (of each channel).
+  const otp = await requestCodes(w, c, a, DE);
+  for (const channel of ['sms', 'email'] as const) {
+    const wrong = otp[channel] === '123456' ? '654321' : '123456';
+    expect((await eov(c, a.cookie, DE, wrong, { channel })).status).toBe(422);
+  }
+  const token: EditProof = {
+    smsToken: tokenOf(await eov(c, a.cookie, DE, otp.sms)),
+    emailToken: tokenOf(await eov(c, a.cookie, DE, otp.email, { channel: 'email' })),
+  };
+  tokens.push(token.smsToken, token.emailToken);
   // TC-32 (b).
   expect((await save(c, a.cookie, DE, B1('x'))).status).toBe(422);
   const failed = await withFailingEditAudit(w, DE, () => save(c, a.cookie, DE, B1(token)));
@@ -60,7 +68,7 @@ async function run(w: ProfileWorld, c: ApiApp): Promise<string[]> {
   });
   await moveTo(w, c, b, plus(E_MID, 61));
   const second = await editToken(w, c, b, DE);
-  tokens.push(second);
+  tokens.push(second.smsToken, second.emailToken);
   const bengali = '  কলকাতা পুলিশ  ';
   expect((await save(c, b.cookie, DE, body(second, { govt_organisation: bengali }))).status).toBe(
     200,
@@ -69,7 +77,7 @@ async function run(w: ProfileWorld, c: ApiApp): Promise<string[]> {
   const e2 = await submittedOn(w, c, DE, E2, { service: 'N' });
   await moveTo(w, c, e2, plus(E_MID, 122));
   const third = await editToken(w, c, e2, DE);
-  tokens.push(third);
+  tokens.push(third.smsToken, third.emailToken);
   expect((await save(c, e2.cookie, DE, body(third, { category: 'G' }))).status).toBe(409);
   return tokens;
 }
@@ -80,7 +88,11 @@ function forbidden(codes: string[], tokens: string[]): string[] {
     'MOUMITA',
     '1996-02-20',
     '9876620001',
+    '9876620101',
+    '9876620002',
     'e1@example.test',
+    'b.e1@example.test',
+    'e2@example.test',
     'কলকাতা পুলিশ',
     'Kolkata Police',
     ...codes,
@@ -99,7 +111,7 @@ describe('the log lines and the spans of the edit', () => {
   it('TC-R1-22-56 no log line holds a value of the candidate, a code or a token; application_edited has fixed keys', async () => {
     const { w, c } = await setup();
     const tokens = await run(w, c);
-    const codes = (await editSmsJobs(w)).map((job) => job.code);
+    const codes = [...(await editSmsJobs(w)), ...(await editEmailJobs(w))].map((job) => job.code);
     const { lines } = logTexts();
     lines.forEach((text, index) => {
       forbidden(codes, tokens).forEach((value, at) => {
@@ -140,7 +152,7 @@ describe('the log lines and the spans of the edit', () => {
   it('TC-R1-22-57 no span holds a value of the candidate, a code or a token; the route of E is the template', async () => {
     const { w, c } = await setup();
     const tokens = await run(w, c);
-    const codes = (await editSmsJobs(w)).map((job) => job.code);
+    const codes = [...(await editSmsJobs(w)), ...(await editEmailJobs(w))].map((job) => job.code);
     const { spans } = logTexts();
     spans.forEach((text, index) => {
       // The statement of a database span names the columns old_values and new_values (the values

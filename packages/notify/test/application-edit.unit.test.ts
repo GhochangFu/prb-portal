@@ -1,5 +1,6 @@
-// R1-22 (item plan P16 and P19): the OTP purpose application_edit (SMS only, the mobile of the
-// account) and the 4 notice templates of a saved edit. The notice has the application number
+// R1-22 (item plan P16 and P19): the OTP purpose application_edit (owner answer Q5 (b) of
+// 2026-12-18: 1 SMS OTP to the mobile and 1 e-mail OTP to the e-mail of the account) and the 4
+// notice templates of a saved edit. The notice has the application number
 // only: no changed value, no name. The Bengali texts are drafts for the Bengali reader of the
 // Board. The DLT template IDs are fake until the DLT registration.
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import {
 } from '../src/index.js';
 
 const OTP_SMS = 'otp_application_edit_sms';
+const OTP_EMAIL = 'otp_application_edit_email';
 const SMS_NOTICES = ['application_edited_sms_en', 'application_edited_sms_bn'] as const;
 const EMAIL_NOTICES = ['application_edited_email_en', 'application_edited_email_bn'] as const;
 // A Latin letter outside a variable place. WBPRB, the sender name of each text, is permitted.
@@ -61,6 +63,24 @@ describe('R1-22 the OTP purpose application_edit', () => {
     expectNotifyError(
       () => renderer.renderSms(OTP_SMS, { code: '4'.repeat(31) }),
       'invalid_template_variable',
+    );
+  });
+
+  it('R1-22 P16 c the purpose application_edit has an e-mail OTP template with the code only', () => {
+    const template = EMAIL_TEMPLATES.find((t) => t.code === OTP_EMAIL);
+    expect(template).toBeDefined();
+    expect(template?.variables).toEqual(['code']);
+    expect(template?.subject).toBe('WBPRB: your OTP for a change of your application');
+    expect(template?.text).toBe(
+      '{{code}} is your OTP for a change of your WBPRB application. It is valid for 10 minutes. Do not share it with anyone.',
+    );
+    const renderer = createTemplateRenderer({ entityId: '1' });
+    const email = renderer.renderEmail(OTP_EMAIL, { code: '482913' });
+    expect(email.text).toContain('482913');
+    expect(email.subject).not.toContain('482913');
+    expectNotifyError(
+      () => renderer.renderEmail(OTP_EMAIL, { code: '482913', applicationNo: 'TE24000001' }),
+      'unknown_template_variable',
     );
   });
 });

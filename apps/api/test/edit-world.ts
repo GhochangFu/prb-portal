@@ -406,16 +406,33 @@ export function eo(
   });
 }
 
+/** The 2 OTP channels of the edit (owner answer Q5 (b)): the SMS to the mobile number and the
+ *  e-mail to the e-mail address of the account. */
+export type EditChannel = 'sms' | 'email';
+
+/** EOV with the code of 1 channel (default the SMS). */
 export function eov(
   c: ApiApp,
   cookie: string | undefined,
   code: string,
   otp: unknown,
+  options: { origin?: string | null; channel?: EditChannel } = {},
+): Promise<request.Response> {
+  const { channel = 'sms', ...rest } = options;
+  return eovBody(c, cookie, code, { channel, code: otp }, rest);
+}
+
+/** EOV with any body. */
+export function eovBody(
+  c: ApiApp,
+  cookie: string | undefined,
+  code: string,
+  body: unknown,
   options: { origin?: string | null } = {},
 ): Promise<request.Response> {
   return call(c, 'post', EDIT_VERIFY(code), {
     ...(cookie === undefined ? {} : { cookie }),
-    body: { code: otp },
+    body,
     ...options,
   });
 }
@@ -434,26 +451,42 @@ export function save(
   });
 }
 
-/** B1 of the test-case file: service_years 5 with the version and the token. */
-export function B1(token: string, version = 1): JsonObject {
-  return { version, changes: { service_years: 5 }, verificationToken: token };
+/** The 2 verification tokens of an edit: 1 of the SMS code and 1 of the e-mail code. */
+export interface EditProof {
+  smsToken: string;
+  emailToken: string;
+}
+
+/** The token keys of E: a text gives the same text for both keys. */
+function proofOf(token: string | EditProof): EditProof {
+  return typeof token === 'string' ? { smsToken: token, emailToken: token } : token;
+}
+
+/** B1 of the test-case file: service_years 5 with the version and the 2 tokens. */
+export function B1(token: string | EditProof, version = 1): JsonObject {
+  return { version, changes: { service_years: 5 }, ...proofOf(token) };
 }
 
 /** The body of E with the changes. */
-export function body(token: string, changes: JsonObject, version = 1): JsonObject {
-  return { version, changes, verificationToken: token };
+export function body(token: string | EditProof, changes: JsonObject, version = 1): JsonObject {
+  return { version, changes, ...proofOf(token) };
 }
 
-const OTP_TEMPLATE = 'otp_application_edit_sms';
+const OTP_TEMPLATE: Record<EditChannel, string> = {
+  sms: 'otp_application_edit_sms',
+  email: 'otp_application_edit_email',
+};
 
-/** The OTP SMS jobs of the edit of this test (the decrypted payloads), for a mobile number or all. */
-export async function editSmsJobs(
+/** The OTP jobs of the edit of this test for 1 channel (the decrypted payloads), for a recipient
+ *  (the end of the mobile number, or the e-mail address) or all. */
+export async function editOtpJobs(
   w: ProfileWorld,
-  mobile?: string,
+  channel: EditChannel,
+  recipient?: string,
 ): Promise<{ recipient: string; code: string; templateCode: string }[]> {
   return (await w.jobPayloads())
-    .filter((job) => job.templateCode === OTP_TEMPLATE)
-    .filter((job) => mobile === undefined || job.recipient.endsWith(mobile))
+    .filter((job) => job.templateCode === OTP_TEMPLATE[channel])
+    .filter((job) => recipient === undefined || job.recipient.endsWith(recipient))
     .map((job) => ({
       recipient: job.recipient,
       code: job.variables.code ?? '',
@@ -461,35 +494,84 @@ export async function editSmsJobs(
     }));
 }
 
-/** EO; the code of the new OTP SMS job. */
+/** The OTP SMS jobs of the edit of this test (the decrypted payloads), for a mobile number or all. */
+export function editSmsJobs(
+  w: ProfileWorld,
+  mobile?: string,
+): Promise<{ recipient: string; code: string; templateCode: string }[]> {
+  return editOtpJobs(w, 'sms', mobile);
+}
+
+/** The OTP e-mail jobs of the edit of this test, for an e-mail address or all. */
+export function editEmailJobs(
+  w: ProfileWorld,
+  email?: string,
+): Promise<{ recipient: string; code: string; templateCode: string }[]> {
+  return editOtpJobs(w, 'email', email);
+}
+
+/** The recipient of a channel. */
+function recipientOf(who: { mobile: string; email: string }, channel: EditChannel): string {
+  return channel === 'sms' ? who.mobile : who.email;
+}
+
+/** EO; the codes of the new OTP SMS job and the new OTP e-mail job (exactly 1 of each). */
+export async function requestCodes(
+  w: ProfileWorld,
+  c: ApiApp,
+  who: { mobile: string; email: string; cookie: string },
+  code: string,
+): Promise<Record<EditChannel, string>> {
+  const channels: EditChannel[] = ['sms', 'email'];
+  const before = new Map<EditChannel, Set<string>>();
+  for (const channel of channels) {
+    const jobs = await editOtpJobs(w, channel, recipientOf(who, channel));
+    before.set(channel, new Set(jobs.map((job) => job.code)));
+  }
+  const res = await eo(c, who.cookie, code);
+  expect(res.status, res.text).toBe(202);
+  const codes: Partial<Record<EditChannel, string>> = {};
+  for (const channel of channels) {
+    const old = before.get(channel) ?? new Set<string>();
+    const fresh = (await editOtpJobs(w, channel, recipientOf(who, channel))).filter(
+      (job) => !old.has(job.code),
+    );
+    const sent = fresh[0]?.code;
+    if (sent === undefined || fresh.length !== 1) throw new Error(`no new ${channel} OTP job`);
+    codes[channel] = sent;
+  }
+  return { sms: codes.sms ?? '', email: codes.email ?? '' };
+}
+
+/** EO; the code of the new OTP SMS job (the e-mail job is checked by requestCodes). */
 export async function requestCode(
   w: ProfileWorld,
   c: ApiApp,
-  who: { mobile: string; cookie: string },
+  who: { mobile: string; email: string; cookie: string },
   code: string,
 ): Promise<string> {
-  const before = new Set((await editSmsJobs(w, who.mobile)).map((job) => job.code));
-  const res = await eo(c, who.cookie, code);
-  expect(res.status, res.text).toBe(202);
-  const fresh = (await editSmsJobs(w, who.mobile)).filter((job) => !before.has(job.code));
-  const sent = fresh[0]?.code;
-  if (sent === undefined || fresh.length !== 1) throw new Error('no new OTP job');
-  return sent;
+  return (await requestCodes(w, c, who, code)).sms;
 }
 
-/** EO and EOV with the code of the SMS job: the verification token. */
-export async function editToken(
-  w: ProfileWorld,
-  c: ApiApp,
-  who: { mobile: string; cookie: string },
-  code: string,
-): Promise<string> {
-  const otp = await requestCode(w, c, who, code);
-  const res = await eov(c, who.cookie, code, otp);
+/** The verification token of an EOV answer. */
+export function tokenOf(res: request.Response): string {
   expect(res.status, res.text).toBe(200);
   const token = (res.body as { verificationToken?: unknown }).verificationToken;
   if (typeof token !== 'string') throw new Error('no token');
   return token;
+}
+
+/** EO and an EOV for each channel with the code of its job: the 2 verification tokens. */
+export async function editToken(
+  w: ProfileWorld,
+  c: ApiApp,
+  who: { mobile: string; email: string; cookie: string },
+  code: string,
+): Promise<EditProof> {
+  const codes = await requestCodes(w, c, who, code);
+  const smsToken = tokenOf(await eov(c, who.cookie, code, codes.sms, { channel: 'sms' }));
+  const emailToken = tokenOf(await eov(c, who.cookie, code, codes.email, { channel: 'email' }));
+  return { smsToken, emailToken };
 }
 
 /** The text of an answer without its request ID (a random UUID can hold any digits by chance). */

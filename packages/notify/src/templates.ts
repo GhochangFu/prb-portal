@@ -193,7 +193,7 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'a change of your WBPRB contact details',
         valid,
       ),
-      // R1-22 (item plan P16): SMS only, so the purpose has no e-mail OTP template.
+      // R1-22 (item plan P16, owner answer Q5 (b)): 1 SMS OTP and 1 e-mail OTP, both necessary.
       smsOtp(
         'application_edit',
         '1007000000000000018',
@@ -221,6 +221,12 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'staff_password_reset',
         'WBPRB Console: your code for password reset',
         'your WBPRB Console password reset',
+        valid,
+      ),
+      emailOtp(
+        'application_edit',
+        'WBPRB: your OTP for a change of your application',
+        'a change of your WBPRB application',
         valid,
       ),
       ...EMAIL_NOTICES,

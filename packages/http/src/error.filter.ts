@@ -143,6 +143,7 @@ export type HttpErrorCode =
   | 'category_change_not_allowed' // 422
   | 'fee_change_not_supported' // 409: the fee would change; the hook of R1-18
   | 'document_needed' // 409: the body also has documents (the document IDs); no upload in an edit
+  | 'email_required' // 409: the account has no e-mail address for the e-mail OTP of an edit
   // The code of the helpdesk search (R1-25).
   | 'candidate_not_found' // 404
   // The codes of the audit log view (R1-28).

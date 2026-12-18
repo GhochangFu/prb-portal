@@ -275,4 +275,10 @@ export const R1_22_KEYS: readonly string[] = [
   'edit.error.generic',
   // Owner answer Q13 (b) of 2026-12-18: the line of the application PDF after an edit.
   'pdf.form.editedOn',
+  // Owner answer Q5 (b) of 2026-12-18: an SMS OTP and an e-mail OTP.
+  'edit.otpSentBoth',
+  'edit.otpEmailSent',
+  'edit.otpEmailLabel',
+  'edit.error.otpEmail',
+  'edit.error.emailRequired',
 ];

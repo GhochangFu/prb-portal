@@ -24,6 +24,8 @@ export interface OtpInputProps {
   sentTo: string;
   /** Replaces the line "Sent to {number}". For a flow that must not show a recipient. */
   hint?: string | undefined;
+  /** Replaces the legend "Enter the 6-digit OTP": a page with 2 OTP fields gives each a name. */
+  legend?: string | undefined;
   lang?: Lang | undefined;
   /** The id of box 1: the error summary links to it (ux §10 3.3.1). Default: a generated id. */
   id?: string | undefined;
@@ -161,7 +163,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const total = formatNumber(LENGTH, lang);
   return (
     <fieldset className="rb-fieldset">
-      <legend className="rb-legend">{t(lang, 'otp.legend')}</legend>
+      <legend className="rb-legend">{props.legend ?? t(lang, 'otp.legend')}</legend>
       <p className="rb-hint" id={hintId}>
         {props.hint ?? t(lang, 'otp.sentTo', { number: sentTo })}
       </p>

@@ -681,29 +681,41 @@ export function requestEditOtp(driveCode: string): Promise<EditCall<EditOtpSent>
   );
 }
 
-/** POST /candidate/v1/drives/<code>/application/edit/otp/verify with the code (R1-22). */
+/** The 2 OTP channels of the edit (R1-22, owner answer Q5 (b)). */
+export type EditOtpChannel = 'sms' | 'email';
+
+/** POST /candidate/v1/drives/<code>/application/edit/otp/verify with the channel and the code
+ *  (R1-22). */
 export function verifyEditOtp(
   driveCode: string,
+  channel: EditOtpChannel,
   code: string,
 ): Promise<EditCall<{ verificationToken: string }>> {
-  return editCall(`${draftPath(driveCode)}/edit/otp/verify`, { code }, 200, (answer) =>
+  return editCall(`${draftPath(driveCode)}/edit/otp/verify`, { channel, code }, 200, (answer) =>
     isObject(answer) && typeof answer.verificationToken === 'string'
       ? { verificationToken: answer.verificationToken }
       : null,
   );
 }
 
-/** POST /candidate/v1/drives/<code>/application/edit: the save of an edit (R1-22). */
+/** POST /candidate/v1/drives/<code>/application/edit: the save of an edit with the token of the
+ *  SMS code and the token of the e-mail code (R1-22). */
 export function saveEdit(
   driveCode: string,
-  body: { version: number; changes: Record<string, unknown>; verificationToken: string },
+  body: {
+    version: number;
+    changes: Record<string, unknown>;
+    smsToken: string;
+    emailToken: string;
+  },
 ): Promise<EditCall<EditView>> {
   return editCall(
     `${draftPath(driveCode)}/edit`,
     {
       version: body.version,
       changes: body.changes,
-      verificationToken: body.verificationToken,
+      smsToken: body.smsToken,
+      emailToken: body.emailToken,
     },
     200,
     parseEditView,

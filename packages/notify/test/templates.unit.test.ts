@@ -132,6 +132,7 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   otp_registration_email: 'WBPRB: your OTP for registration',
   otp_password_reset_email: 'WBPRB: your OTP for password reset',
   otp_contact_change_email: 'WBPRB: your OTP for a change of contact details',
+  otp_application_edit_email: 'WBPRB: your OTP for a change of your application',
   account_registered_email: 'WBPRB: your registration number',
   account_security_notice_email: 'WBPRB: your account was changed',
   application_complete_email_en: 'WBPRB: application {{applicationNo}} is complete',
@@ -346,9 +347,9 @@ describe('the template registry', () => {
       ...SMS_TEMPLATES.filter((template) => template.code.startsWith('otp_')),
       ...EMAIL_TEMPLATES.filter((template) => template.code.startsWith('otp_')),
     ];
-    // R1-22 adds the SMS OTP of application_edit (no e-mail OTP: SMS only).
+    // R1-22 adds the SMS OTP and the e-mail OTP of application_edit (owner answer Q5 (b)).
     // R1-45 adds the e-mail template otp_staff_password_reset_email.
-    expect(otpTexts).toHaveLength(8);
+    expect(otpTexts).toHaveLength(9);
     for (const template of otpTexts) {
       expect(template.text, template.code).toContain(`It is valid for ${String(minutes)} minutes.`);
       expect(template.text, template.code).not.toContain('5 minutes');
@@ -357,10 +358,10 @@ describe('the template registry', () => {
       validateTemplates(TEMPLATES);
     }).not.toThrow();
     // R1-17 adds 2 SMS and 2 e-mail templates (the confirmation of a complete application).
-    // R1-22 adds 3 SMS (the OTP and the edit notice) and 2 e-mail templates (the edit notice);
-    // R1-45 adds 1 e-mail template (the staff password reset).
+    // R1-22 adds 3 SMS (the OTP and the edit notice) and 3 e-mail templates (the OTP and the edit
+    // notice); R1-45 adds 1 e-mail template (the staff password reset).
     expect(SMS_TEMPLATES).toHaveLength(10);
-    expect(EMAIL_TEMPLATES).toHaveLength(10);
+    expect(EMAIL_TEMPLATES).toHaveLength(11);
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe('1007000000000000014');
     expect(ids.account_security_notice_sms).toBe('1007000000000000015');
@@ -387,8 +388,9 @@ describe('the template registry', () => {
         validateTemplates(registry);
       }).not.toThrow();
       const otp = otpOf(registry);
-      // R1-22 adds the SMS OTP of application_edit; R1-45 adds the e-mail OTP of the staff reset.
-      expect(otp).toHaveLength(8);
+      // R1-22 adds the SMS OTP and the e-mail OTP of application_edit; R1-45 adds the e-mail OTP of
+      // the staff reset.
+      expect(otp).toHaveLength(9);
       for (const template of otp) {
         const text = defaults.get(template.code) ?? '';
         expect(template.text, `${template.code} ${String(ttl)}`).toBe(

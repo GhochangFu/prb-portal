@@ -1,6 +1,7 @@
 // The states of the edit page in the browser (R1-22, design §8.6): a wrong and an expired code,
 // a change that is not eligible, the window before, after and not set, the used edit, the page
-// with no session, and no candidate value in the browser log. The drive is the synthetic
+// with no session, and no candidate value in the browser log. Owner answer Q5 (b) of 2026-12-18:
+// the page has an OTP field for the code of the SMS and one for the code of the e-mail. The drive is the synthetic
 // t_edit_2024 with the dates of 2020 (planner decision P23). The test data is synthetic.
 import { t } from '@prb/ui';
 import type { Page, Request } from '@playwright/test';
@@ -30,6 +31,7 @@ import {
   saveButton,
   sendButton,
   test,
+  typeCodes,
   typeOtp,
   wrongCode,
 } from './edit-world';
@@ -79,10 +81,11 @@ test.describe('the states of the edit page', () => {
     await years.fill('5');
     await sendButton(page).click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    const code = await edit.code(E1);
+    const codes = await edit.codes(E1);
+    const code = codes.sms;
 
-    // (a) A wrong code.
-    await typeOtp(page, wrongCode(code));
+    // (a) A wrong SMS code (with the right e-mail code).
+    await typeCodes(page, { sms: wrongCode(code), email: codes.email });
     await saveButton(page).click();
     await expect(main(page).getByText(CODE_ERROR, { exact: true })).toBeVisible();
     await expect(otpBoxes(page).first()).toHaveAttribute('aria-invalid', 'true');
@@ -91,7 +94,7 @@ test.describe('the states of the edit page', () => {
     await expect(sendButton(page)).toBeEnabled();
     await noTechnicalText(page, '(a)');
 
-    // (b) The right code after 600 s.
+    // (b) The right code after 600 s (the e-mail field keeps its code).
     await edit.setClock(plus(E_MID, 600));
     await typeOtp(page, code);
     await saveButton(page).click();
@@ -112,7 +115,7 @@ test.describe('the states of the edit page', () => {
     await categoryGroup(page).getByRole('radio', { name: 'General', exact: true }).check();
     await sendButton(page).click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    await typeOtp(page, await edit.code(E2));
+    await typeCodes(page, await edit.codes(E2));
     await saveButton(page).click();
     await expect(editNotice(page)).toBeFocused();
     await expect(editNotice(page)).toHaveText(NOT_ELIGIBLE);
@@ -216,10 +219,11 @@ test.describe('the states of the edit page', () => {
     await years.fill('5');
     await sendButton(page).click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    const code1 = await edit.code(E1);
-    codes.push(code1);
+    const first = await edit.codes(E1);
+    const code1 = first.sms;
+    codes.push(code1, first.email);
     // A wrong code first (TC-R1-22-76 (a)), then the right code.
-    await typeOtp(page, wrongCode(code1));
+    await typeCodes(page, { sms: wrongCode(code1), email: first.email });
     await saveButton(page).click();
     await expect(main(page).getByText(CODE_ERROR, { exact: true })).toBeVisible();
     await typeOtp(page, code1);
@@ -235,13 +239,14 @@ test.describe('the states of the edit page', () => {
       .check();
     await sendButton(page).click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    const code2 = await edit.code(E2);
-    codes.push(code2);
-    await typeOtp(page, code2);
+    const second = await edit.codes(E2);
+    codes.push(second.sms, second.email);
+    await typeCodes(page, second);
     await saveButton(page).click();
     await expect(editNotice(page)).toHaveText(NOT_ELIGIBLE);
 
-    expect(tokens.length).toBeGreaterThan(0);
+    // 2 tokens for each verified pair of codes (the SMS and the e-mail).
+    expect(tokens.length).toBeGreaterThanOrEqual(2);
     const words = [
       'RITWIK',
       'MOUMITA',
@@ -249,6 +254,8 @@ test.describe('the states of the edit page', () => {
       '1996-02-20',
       E1.mobile,
       E2.mobile,
+      E1.email,
+      E2.email,
       'Kolkata Police',
       ...codes,
       ...tokens,

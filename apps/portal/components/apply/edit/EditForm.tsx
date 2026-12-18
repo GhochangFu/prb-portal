@@ -2,8 +2,8 @@
 // R1-22 (planner decision P22, layout A): the edit panel of a submitted application. The heading
 // takes the focus at the load. The state text says if the window is open, when it closes or
 // closed, and the edits that are left. While the page can edit: each visible field of
-// `editWindow.fields` is an input (FieldControl), "Send OTP", then the OTP field and "Save
-// changes". Each other value shows as text (ReadOnlyAnswers). The panel shows the application
+// `editWindow.fields` is an input (FieldControl), "Send OTP", then the 2 OTP fields (the code of
+// the SMS and the code of the e-mail, owner answer Q5 (b)) and "Save changes". Each other value shows as text (ReadOnlyAnswers). The panel shows the application
 // number (TC-R1-22-81). The form has the React key of the
 // version: after a save or a change in another window the inputs get the latest values.
 import { effectiveValues, formRulesOf, type DraftView } from '@prb/application/form';
@@ -34,7 +34,14 @@ import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
 import { spanOf } from '../span';
 import { profileOf } from '../useDraftSave';
 import { editStateTextOf, isEditable } from './state';
-import { EDIT_OTP_ID, EDIT_OTP_NAME, useEdit, type EditControl } from './useEdit';
+import {
+  EDIT_EMAIL_OTP_ID,
+  EDIT_EMAIL_OTP_NAME,
+  EDIT_OTP_ID,
+  EDIT_OTP_NAME,
+  useEdit,
+  type EditControl,
+} from './useEdit';
 
 const HEADING_ID = 'rb-edit-title';
 const NOTICE_ID = 'rb-edit-notice';
@@ -148,10 +155,20 @@ function EditFields({
     }
   };
 
+  // A resend sends both codes again. A send that is not accepted ends the busy state of the resend
+  // button.
+  const resend = async (): Promise<void> => {
+    if (!(await control.send())) throw new Error('not_sent');
+  };
+
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    // No OTP yet: the Enter key in a field does nothing; "Send OTP" comes first.
-    if (!control.sent) return;
+    // No OTP yet: the Enter key in a field asks for the OTP, as "Send OTP" (review fix 5). A
+    // request that runs already sends nothing more.
+    if (!control.sent) {
+      void control.send();
+      return;
+    }
     control.save(event.currentTarget, shown);
   };
 
@@ -189,19 +206,30 @@ function EditFields({
       </p>
       {control.sent ? (
         <>
+          <p>{t(lang, 'edit.otpSentBoth')}</p>
           <OtpInput
             id={EDIT_OTP_ID}
             name={EDIT_OTP_NAME}
             lang={lang}
             sentTo=""
+            legend={t(lang, 'edit.otpLabel')}
             hint={t(lang, 'edit.otpSent')}
-            error={control.otpError}
+            error={control.otpErrorOf('sms')}
             resendAfter={control.resendAfter}
             resendToken={control.sendId}
-            onResend={async () => {
-              // A send that is not accepted ends the busy state of the resend button.
-              if (!(await control.send())) throw new Error('not_sent');
-            }}
+            onResend={resend}
+          />
+          <OtpInput
+            id={EDIT_EMAIL_OTP_ID}
+            name={EDIT_EMAIL_OTP_NAME}
+            lang={lang}
+            sentTo=""
+            legend={t(lang, 'edit.otpEmailLabel')}
+            hint={t(lang, 'edit.otpEmailSent')}
+            error={control.otpErrorOf('email')}
+            resendAfter={control.resendAfter}
+            resendToken={control.sendId}
+            onResend={resend}
           />
           <p>
             <Button variant="primary" type="submit" busy={control.saving}>
