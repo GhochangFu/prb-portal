@@ -23,7 +23,7 @@ import {
   saveButton,
   sendButton,
   test,
-  typeOtp,
+  typeCodes,
   wrongCode,
   type Edit,
 } from './edit-world';
@@ -82,9 +82,10 @@ async function reach(
   const before = await edit.messageCount();
   await sendButton(page, lang).click();
   await expect(otpBoxes(page)).toHaveCount(6);
+  await expect(otpBoxes(page, 'email')).toHaveCount(6);
   if (name === 'OTP') return;
-  const value = await edit.code(E1, before);
-  await typeOtp(page, name === 'ERROR' ? wrongCode(value) : value);
+  const value = await edit.codes(E1, before);
+  await typeCodes(page, name === 'ERROR' ? { ...value, sms: wrongCode(value.sms) } : value);
   await saveButton(page, lang).click();
   if (name === 'ERROR') {
     await expect(main(page).getByText(t(lang, 'edit.error.otp'), { exact: true })).toBeVisible();
@@ -127,9 +128,11 @@ test.describe('accessibility of the edit page', () => {
             await expect.soft(page.locator('main#main'), label).toHaveCount(1);
             expect.soft(await headingSkips(page), label).toStrictEqual([]);
             if (name === 'OTP' || name === 'ERROR') {
-              const first = otpBoxes(page).first();
-              await expect.soft(first, label).toHaveAttribute('autocomplete', 'one-time-code');
-              await expect.soft(first, label).toHaveAttribute('inputmode', 'numeric');
+              for (const channel of ['sms', 'email'] as const) {
+                const first = otpBoxes(page, channel).first();
+                await expect.soft(first, label).toHaveAttribute('autocomplete', 'one-time-code');
+                await expect.soft(first, label).toHaveAttribute('inputmode', 'numeric');
+              }
             }
           }
         }

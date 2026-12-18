@@ -7,7 +7,8 @@
 // (T1, T2, the real time) does not show it. No file of drives/ changes. The accounts E1 and E2 have
 // the invented values of the test-case file. Each application is submitted at E_SUBMIT (in the
 // application window of 2020); then the clock moves to E_MID (in the edit window) and the account
-// logs in again. The OTP code is read from the message file of the fake SMS adapter. The test data
+// logs in again. The OTP codes are read from the message file of the fake SMS adapter and the
+// memory e-mail adapter (owner answer Q5 (b): 1 code by SMS and 1 code by e-mail). The test data
 // is synthetic.
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -29,6 +30,7 @@ import {
   addressBody,
   type AccountInput,
   type Row,
+  type SentMessage,
 } from '../world';
 import { SVC_H } from './apply-world';
 import { EDUCATION } from './layout-world';
@@ -124,11 +126,15 @@ export interface Edit {
   copy(): Promise<void>;
   /** The number of lines of the message file. */
   messageCount(): Promise<number>;
-  /** The code of the last OTP message to the person after `before` messages (default: after the
-   *  last code that this function gave). Waits for the message. */
-  code(who: Person, before?: number): Promise<string>;
-  /** The number of OTP messages to the person after `before` messages. */
-  otpMessages(who: Person, before: number): Promise<number>;
+  /** The code of the last OTP message of the channel (default the SMS) to the person after
+   *  `before` messages (default: after the last code of the channel that this function gave).
+   *  Waits for the message. */
+  code(who: Person, before?: number, channel?: OtpChannel): Promise<string>;
+  /** The codes of the SMS and of the e-mail after `before` messages. */
+  codes(who: Person, before?: number): Promise<Record<OtpChannel, string>>;
+  /** The number of OTP messages of the channel (default the SMS) to the person after `before`
+   *  messages. */
+  otpMessages(who: Person, before: number, channel?: OtpChannel): Promise<number>;
   /** The application_edit rows of the drive database. */
   editRows(code: string): Promise<Row[]>;
   /** 1 saved edit through the API (EO, EOV, EV, E), as another window does. */
@@ -233,8 +239,19 @@ const CODE_PATTERN = /\b([0-9]{6})\b/;
 const MESSAGE_LIMIT_MS = 15_000;
 const MESSAGE_STEP_MS = 100;
 
-function smsTo(who: Person): string {
-  return `+91${who.mobile}`;
+/** The 2 OTP channels of the edit. */
+export type OtpChannel = 'sms' | 'email';
+
+/** The address of a message of the channel to the person. */
+function addressOf(who: Person, channel: OtpChannel): string {
+  return channel === 'sms' ? `+91${who.mobile}` : who.email;
+}
+
+/** An OTP message of the channel to the person. */
+function isOtpTo(item: SentMessage, who: Person, channel: OtpChannel): boolean {
+  return (
+    item.channel === channel && item.to === addressOf(who, channel) && CODE_PATTERN.test(item.text)
+  );
 }
 
 export const test = base.extend<{ edit: Edit }>({
@@ -251,9 +268,9 @@ export const test = base.extend<{ edit: Edit }>({
         await c.query('delete from public.application_edit');
       });
     }
-    // The message count after the last code that `code` gave.
-    let mark = 0;
-    const messages = async (): Promise<{ to: string; text: string }[]> => world.messages();
+    // The message count after the last code of each channel that `code` gave.
+    const marks: Record<OtpChannel, number> = { sms: 0, email: 0 };
+    const messages = async (): Promise<SentMessage[]> => world.messages();
 
     const edit: Edit = {
       async drive(code) {
@@ -330,7 +347,9 @@ export const test = base.extend<{ edit: Edit }>({
         await bothFiles(page, upload, code);
         await submitByRequest(page, code);
         await edit.moveTo(page, input, E_MID);
-        mark = await edit.messageCount();
+        const count = await edit.messageCount();
+        marks.sms = count;
+        marks.email = count;
         return input;
       },
       setClock: (iso) => drives.setClock(iso),
@@ -342,27 +361,33 @@ export const test = base.extend<{ edit: Edit }>({
       async messageCount() {
         return (await messages()).length;
       },
-      async code(who, before = mark) {
+      async code(who, before, channel = 'sms') {
+        const from = before ?? marks[channel];
         const end = Date.now() + MESSAGE_LIMIT_MS;
         for (;;) {
           const all = await messages();
           let index = -1;
           all.forEach((item, at) => {
-            if (at >= before && item.to === smsTo(who) && CODE_PATTERN.test(item.text)) index = at;
+            if (at >= from && isOtpTo(item, who, channel)) index = at;
           });
           const found = index < 0 ? undefined : CODE_PATTERN.exec(all[index]?.text ?? '')?.[1];
           if (found !== undefined) {
-            mark = index + 1;
+            marks[channel] = index + 1;
             return found;
           }
-          if (Date.now() > end) throw new Error('no OTP message for the recipient');
+          if (Date.now() > end) throw new Error(`no ${channel} OTP message for the recipient`);
           await new Promise((resolve) => setTimeout(resolve, MESSAGE_STEP_MS));
         }
       },
-      async otpMessages(who, before) {
-        return (await messages())
-          .slice(before)
-          .filter((item) => item.to === smsTo(who) && CODE_PATTERN.test(item.text)).length;
+      async codes(who, before) {
+        return {
+          sms: await edit.code(who, before, 'sms'),
+          email: await edit.code(who, before, 'email'),
+        };
+      },
+      async otpMessages(who, before, channel = 'sms') {
+        return (await messages()).slice(before).filter((item) => isOtpTo(item, who, channel))
+          .length;
       },
       editRows: (code) =>
         asAdmin(`prb_drive_${code}`, async (c) => {
@@ -374,16 +399,27 @@ export const test = base.extend<{ edit: Edit }>({
         const headers = { origin: ORIGIN };
         const sent = await page.request.post(`${EDIT_API(code)}/otp`, { headers, data: {} });
         if (sent.status() !== 202) throw new Error(`EO: ${String(sent.status())}`);
-        const verified = await page.request.post(`${EDIT_API(code)}/otp/verify`, {
-          headers,
-          data: { code: await edit.code(who, before) },
-        });
-        if (verified.status() !== 200) throw new Error(`EOV: ${String(verified.status())}`);
-        const { verificationToken } = (await verified.json()) as { verificationToken: string };
+        const codes = await edit.codes(who, before);
+        const tokens: Partial<Record<OtpChannel, string>> = {};
+        for (const channel of ['sms', 'email'] as const) {
+          const verified = await page.request.post(`${EDIT_API(code)}/otp/verify`, {
+            headers,
+            data: { channel, code: codes[channel] },
+          });
+          if (verified.status() !== 200) throw new Error(`EOV: ${String(verified.status())}`);
+          tokens[channel] = (
+            (await verified.json()) as { verificationToken: string }
+          ).verificationToken;
+        }
         const view = (await (await page.request.get(EDIT_API(code))).json()) as { version: number };
         const saved = await page.request.post(EDIT_API(code), {
           headers,
-          data: { version: view.version, changes, verificationToken },
+          data: {
+            version: view.version,
+            changes,
+            smsToken: tokens.sms,
+            emailToken: tokens.email,
+          },
         });
         if (saved.status() !== 200) throw new Error(`E: ${String(saved.status())}`);
       },
@@ -411,15 +447,26 @@ export function saveButton(page: Page, lang: Lang = 'en'): Locator {
   return main(page).getByRole('button', { name: t(lang, 'edit.save'), exact: true });
 }
 
-/** The 6 boxes of the OTP field. */
-export function otpBoxes(page: Page): Locator {
-  return main(page).locator('.rb-otp input');
+/** The 6 boxes of the OTP field of the channel (default the SMS). */
+export function otpBoxes(page: Page, channel: OtpChannel = 'sms'): Locator {
+  return main(page).locator(`input[name="${channel === 'sms' ? 'edit-otp' : 'edit-otp-email'}"]`);
 }
 
-/** Types the 6 digits in box 1: each digit moves the focus to the next box. */
-export async function typeOtp(page: Page, code: string): Promise<void> {
-  await otpBoxes(page).first().click();
+/** Types the 6 digits in box 1 of the field of the channel: each digit moves the focus to the
+ *  next box. */
+export async function typeOtp(
+  page: Page,
+  code: string,
+  channel: OtpChannel = 'sms',
+): Promise<void> {
+  await otpBoxes(page, channel).first().click();
   await page.keyboard.type(code);
+}
+
+/** Types the code of the SMS and the code of the e-mail in their fields. */
+export async function typeCodes(page: Page, codes: Record<OtpChannel, string>): Promise<void> {
+  await typeOtp(page, codes.sms, 'sms');
+  await typeOtp(page, codes.email, 'email');
 }
 
 /** Another code of 6 digits: each digit + 1. */

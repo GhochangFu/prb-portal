@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // R1-22 (plan Task 8, planner decision P22): the edit of a submitted application in layout A. The
-// API client and next/navigation are mocks. The values are invented.
+// API client and next/navigation are mocks. The values are invented. Owner answer Q5 (b) of
+// 2026-12-18: the page has 2 OTP fields (the code of the SMS and the code of the e-mail); both are
+// necessary before the save.
 import type { DraftView } from '@prb/application/form';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
@@ -38,7 +40,26 @@ const saveEdit = vi.mocked(client.saveEdit);
 /** The 4 fields of the edit window of the fixture (invented, in the form of wbp_cons_2024). */
 const FIELDS = ['category', 'service_years', 'class_x_year', 'hs_year'];
 const TOKEN = 'tok-r1-22-test';
+const EMAIL_TOKEN = 'tok-r1-22-mail';
 const CODE = '246813';
+const EMAIL_CODE = '975310';
+/** The names of the boxes of the 2 OTP fields. */
+const SMS_BOXES = 'input[name="edit-otp"]';
+const EMAIL_BOXES = 'input[name="edit-otp-email"]';
+
+/** The verify mock: a token for each channel. */
+function verifiedByChannel(): void {
+  verifyEditOtp.mockImplementation((_drive, channel) =>
+    Promise.resolve({
+      ok: true,
+      value: { verificationToken: channel === 'sms' ? TOKEN : EMAIL_TOKEN },
+    }),
+  );
+}
+
+function boxesOf(container: HTMLElement, selector: string): HTMLInputElement[] {
+  return [...container.querySelectorAll<HTMLInputElement>(selector)];
+}
 
 /** A submitted application of an invented candidate. */
 function submitted(): DraftView {
@@ -123,18 +144,20 @@ function input(container: HTMLElement, name: string): HTMLInputElement {
   return found;
 }
 
-/** Changes service_years to 5, sends the OTP and types the code. */
+/** Changes service_years to 5, sends the OTP and types the 2 codes. */
 async function changeAndType(container: HTMLElement): Promise<void> {
   fireEvent.change(input(container, 'service_years'), { target: { value: '5' } });
   const send = button(container, 'Send OTP');
   if (send === undefined) throw new Error('no Send OTP');
   fireEvent.click(send);
   await waitFor(() => {
-    expect(container.querySelectorAll('.rb-otp input')).toHaveLength(6);
+    expect(container.querySelectorAll('.rb-otp input')).toHaveLength(12);
   });
-  const boxes = [...container.querySelectorAll<HTMLInputElement>('.rb-otp input')];
-  boxes.forEach((box, index) => {
+  boxesOf(container, SMS_BOXES).forEach((box, index) => {
     box.value = CODE[index] ?? '';
+  });
+  boxesOf(container, EMAIL_BOXES).forEach((box, index) => {
+    box.value = EMAIL_CODE[index] ?? '';
   });
 }
 
@@ -226,7 +249,8 @@ describe('the edit form of a submitted application', () => {
     await waitFor(() => {
       expect(saveEdit).toHaveBeenCalledTimes(1);
     });
-    expect(verifyEditOtp).toHaveBeenCalledTimes(1);
+    // 1 verify for each channel.
+    expect(verifyEditOtp).toHaveBeenCalledTimes(2);
     expect(router.refresh).toHaveBeenCalledTimes(1);
     // The saved notice takes the focus.
     await waitFor(() => {
@@ -253,16 +277,27 @@ describe('the edit form of a submitted application', () => {
     fireEvent.click(send);
     finish({ ok: true, value: { expiresInSeconds: 600, resendAfterSeconds: 60 } });
     await waitFor(() => {
-      expect(page.container.querySelectorAll('.rb-otp input')).toHaveLength(6);
+      expect(page.container.querySelectorAll('.rb-otp input')).toHaveLength(12);
     });
     expect(requestEditOtp).toHaveBeenCalledTimes(1);
     expect(requestEditOtp).toHaveBeenCalledWith('wbp_cons_2024');
-    // The first box of the OTP takes the focus; it has the autofill hints.
-    const first = page.container.querySelector<HTMLInputElement>('.rb-otp input');
+    // The first box of the SMS OTP takes the focus; each field has the autofill hints.
+    const first = boxesOf(page.container, SMS_BOXES)[0];
     expect(document.activeElement).toBe(first);
-    expect(first?.getAttribute('autocomplete')).toBe('one-time-code');
-    expect(first?.getAttribute('inputmode')).toBe('numeric');
+    for (const box of [first, boxesOf(page.container, EMAIL_BOXES)[0]]) {
+      expect(box?.getAttribute('autocomplete')).toBe('one-time-code');
+      expect(box?.getAttribute('inputmode')).toBe('numeric');
+    }
+    expect(page.container.textContent).toContain(
+      'We sent 2 OTPs: 1 by SMS and 1 by e-mail. You need both to save your changes.',
+    );
     expect(page.container.textContent).toContain('We sent an OTP to your mobile number by SMS.');
+    expect(page.container.textContent).toContain('We sent another OTP to your e-mail address.');
+    // The 2 fields have 2 names (their legends).
+    const legends = [...page.container.querySelectorAll('.rb-otp')].map(
+      (otp) => otp.closest('fieldset')?.querySelector('legend')?.textContent,
+    );
+    expect(legends).toEqual(['OTP from the SMS', 'OTP from the e-mail']);
   });
 
   it('R1-22 P22 d after otp_invalid the OTP field is invalid and has the focus; the changed value stays', async () => {
@@ -278,7 +313,7 @@ describe('the edit form of a submitted application', () => {
     const page = show(editView());
     await changeAndType(page.container);
     fireEvent.click(saveButton(page.container));
-    const first = page.container.querySelector<HTMLInputElement>('.rb-otp input');
+    const first = boxesOf(page.container, SMS_BOXES)[0];
     await waitFor(() => {
       expect(first?.getAttribute('aria-invalid')).toBe('true');
     });
@@ -286,6 +321,8 @@ describe('the edit form of a submitted application', () => {
     expect(page.container.textContent).toContain(
       'The code is not correct or has expired. Check the SMS or send a new OTP.',
     );
+    // Only the SMS field has the error.
+    expect(boxesOf(page.container, EMAIL_BOXES)[0]?.hasAttribute('aria-invalid')).toBe(false);
     expect(input(page.container, 'service_years').value).toBe('5');
     expect(saveEdit).not.toHaveBeenCalled();
     // Send OTP stays active.
@@ -294,12 +331,12 @@ describe('the edit form of a submitted application', () => {
     expect(send?.hasAttribute('disabled')).toBe(false);
   });
 
-  it('R1-22 P22 e the body of the save holds only the changed fields; a refusal keeps the token', async () => {
+  it('R1-22 P22 e the body of the save holds only the changed fields and the 2 tokens; a refusal keeps the tokens', async () => {
     requestEditOtp.mockResolvedValue({
       ok: true,
       value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
     });
-    verifyEditOtp.mockResolvedValue({ ok: true, value: { verificationToken: TOKEN } });
+    verifiedByChannel();
     saveEdit.mockResolvedValueOnce({
       ok: false,
       answer: { status: 409, code: 'not_eligible' },
@@ -315,10 +352,13 @@ describe('the edit form of a submitted application', () => {
     await waitFor(() => {
       expect(saveEdit).toHaveBeenCalledTimes(1);
     });
+    expect(verifyEditOtp).toHaveBeenCalledWith('wbp_cons_2024', 'sms', CODE);
+    expect(verifyEditOtp).toHaveBeenCalledWith('wbp_cons_2024', 'email', EMAIL_CODE);
     expect(saveEdit).toHaveBeenCalledWith('wbp_cons_2024', {
       version: 1,
       changes: { service_years: 5 },
-      verificationToken: TOKEN,
+      smsToken: TOKEN,
+      emailToken: EMAIL_TOKEN,
     });
     // The refusal: a notice with the focus; no code and no status number shows.
     await waitFor(() => {
@@ -333,23 +373,25 @@ describe('the edit form of a submitted application', () => {
     await waitFor(() => {
       expect(saveEdit).toHaveBeenCalledTimes(2);
     });
-    expect(verifyEditOtp).toHaveBeenCalledTimes(1);
+    expect(verifyEditOtp).toHaveBeenCalledTimes(2);
     expect(saveEdit).toHaveBeenLastCalledWith('wbp_cons_2024', {
       version: 1,
       changes: { service_years: 4 },
-      verificationToken: TOKEN,
+      smsToken: TOKEN,
+      emailToken: EMAIL_TOKEN,
     });
     // No token and no code in an attribute of the page.
-    expect(document.body.innerHTML).not.toContain(TOKEN);
-    expect(document.body.innerHTML).not.toContain(CODE);
+    for (const secret of [TOKEN, EMAIL_TOKEN, CODE, EMAIL_CODE]) {
+      expect(document.body.innerHTML).not.toContain(secret);
+    }
   });
 
-  it('R1-22 P22 e verification_invalid clears the token: the next save verifies again', async () => {
+  it('R1-22 P22 e verification_invalid clears the 2 tokens: the next save verifies both codes again', async () => {
     requestEditOtp.mockResolvedValue({
       ok: true,
       value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
     });
-    verifyEditOtp.mockResolvedValue({ ok: true, value: { verificationToken: TOKEN } });
+    verifiedByChannel();
     saveEdit.mockResolvedValue({
       ok: false,
       answer: { status: 422, code: 'verification_invalid' },
@@ -361,9 +403,11 @@ describe('the edit form of a submitted application', () => {
     await waitFor(() => {
       expect(page.container.textContent).toContain('The OTP check has expired. Send a new OTP.');
     });
+    expect(verifyEditOtp).toHaveBeenCalledTimes(2);
     fireEvent.click(saveButton(page.container));
+    // Both tokens are gone: both codes are verified again.
     await waitFor(() => {
-      expect(verifyEditOtp).toHaveBeenCalledTimes(2);
+      expect(verifyEditOtp).toHaveBeenCalledTimes(4);
     });
   });
 
@@ -405,7 +449,7 @@ describe('the edit form of a submitted application', () => {
         'The code is not correct or has expired. Check the SMS or send a new OTP.',
       );
     });
-    const boxes = [...page.container.querySelectorAll<HTMLInputElement>('.rb-otp input')];
+    const boxes = boxesOf(page.container, SMS_BOXES);
     expect(boxes).toHaveLength(6);
     expect(boxes.map((box) => box.value)).toEqual(['', '', '', '', '', '']);
     expect(document.activeElement).toBe(boxes[0]);
@@ -413,7 +457,7 @@ describe('the edit form of a submitted application', () => {
     expect(input(page.container, 'service_years').value).toBe('5');
   });
 
-  it('R1-22 P22 m a new code (Send OTP again) empties the 6 boxes', async () => {
+  it('R1-22 P22 m new codes (Send OTP again) empty the boxes of both OTP fields', async () => {
     requestEditOtp.mockResolvedValue({
       ok: true,
       value: { expiresInSeconds: 600, resendAfterSeconds: 0 },
@@ -428,10 +472,105 @@ describe('the edit form of a submitted application', () => {
     });
     await waitFor(() => {
       const boxes = [...page.container.querySelectorAll<HTMLInputElement>('.rb-otp input')];
-      expect(boxes.map((box) => box.value)).toEqual(['', '', '', '', '', '']);
+      expect(boxes.map((box) => box.value)).toEqual(Array.from({ length: 12 }, () => ''));
     });
-    const first = page.container.querySelector<HTMLInputElement>('.rb-otp input');
+    const first = boxesOf(page.container, SMS_BOXES)[0];
     expect(document.activeElement).toBe(first);
+  });
+
+  it('R1-22 P22 n Enter in a field before the OTP is sent asks for the OTP (1 request)', async () => {
+    let finish: (value: {
+      ok: true;
+      value: { expiresInSeconds: number; resendAfterSeconds: number };
+    }) => void = () => {};
+    requestEditOtp.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const page = show(editView());
+    const form = page.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.change(input(page.container, 'service_years'), { target: { value: '5' } });
+    // 2 Enter keys (2 submits of the form) while the request runs.
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    finish({ ok: true, value: { expiresInSeconds: 600, resendAfterSeconds: 60 } });
+    await waitFor(() => {
+      expect(page.container.querySelectorAll('.rb-otp input')).toHaveLength(12);
+    });
+    expect(requestEditOtp).toHaveBeenCalledTimes(1);
+    expect(verifyEditOtp).not.toHaveBeenCalled();
+    expect(saveEdit).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(boxesOf(page.container, SMS_BOXES)[0]);
+    expect(input(page.container, 'service_years').value).toBe('5');
+  });
+
+  it('R1-22 P22 p a wrong e-mail code: the e-mail field has the error and the focus; the SMS token stays', async () => {
+    requestEditOtp.mockResolvedValue({
+      ok: true,
+      value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
+    });
+    verifyEditOtp.mockImplementation((_drive, channel) =>
+      Promise.resolve(
+        channel === 'sms'
+          ? { ok: true as const, value: { verificationToken: TOKEN } }
+          : { ok: false as const, answer: { status: 422, code: 'otp_invalid' }, issues: [] },
+      ),
+    );
+    saveEdit.mockResolvedValue({
+      ok: true,
+      value: editView({ version: 2, editsUsed: 1, editsLeft: 0 }),
+    });
+    const page = show(editView());
+    await changeAndType(page.container);
+    fireEvent.click(saveButton(page.container));
+    const email = boxesOf(page.container, EMAIL_BOXES);
+    await waitFor(() => {
+      expect(email[0]?.getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(document.activeElement).toBe(email[0]);
+    expect(page.container.textContent).toContain(
+      'The code is not correct or has expired. Check the e-mail or send a new OTP.',
+    );
+    expect(boxesOf(page.container, SMS_BOXES)[0]?.hasAttribute('aria-invalid')).toBe(false);
+    expect(email.map((box) => box.value)).toEqual(['', '', '', '', '', '']);
+    expect(saveEdit).not.toHaveBeenCalled();
+    // The next save verifies only the e-mail code; the SMS token of the first verify stays.
+    verifiedByChannel();
+    email.forEach((box, index) => {
+      box.value = EMAIL_CODE[index] ?? '';
+    });
+    fireEvent.click(saveButton(page.container));
+    await waitFor(() => {
+      expect(saveEdit).toHaveBeenCalledTimes(1);
+    });
+    expect(verifyEditOtp).toHaveBeenCalledTimes(3);
+    expect(verifyEditOtp).toHaveBeenLastCalledWith('wbp_cons_2024', 'email', EMAIL_CODE);
+    expect(saveEdit).toHaveBeenCalledWith('wbp_cons_2024', {
+      version: 1,
+      changes: { service_years: 5 },
+      smsToken: TOKEN,
+      emailToken: EMAIL_TOKEN,
+    });
+  });
+
+  it('R1-22 P22 q both codes are necessary: an empty e-mail field stops the save before any verify', async () => {
+    requestEditOtp.mockResolvedValue({
+      ok: true,
+      value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
+    });
+    const page = show(editView());
+    await changeAndType(page.container);
+    for (const box of boxesOf(page.container, EMAIL_BOXES)) box.value = '';
+    fireEvent.click(saveButton(page.container));
+    const email = boxesOf(page.container, EMAIL_BOXES)[0];
+    await waitFor(() => {
+      expect(email?.getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(document.activeElement).toBe(email);
+    expect(verifyEditOtp).not.toHaveBeenCalled();
+    expect(saveEdit).not.toHaveBeenCalled();
   });
 
   it('R1-22 P22 f the card of a complete application shows Edit the application only with the edit key', () => {

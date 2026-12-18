@@ -173,23 +173,31 @@ describe('the browser calls of the edit', () => {
       credentials: 'same-origin',
       cache: 'no-store',
     });
+    // Owner answer Q5 (b): the code of each channel is verified with its channel.
     fetchMock.mockResolvedValueOnce(answer(200, { verificationToken: 'tok-1' }));
-    expect(await verifyEditOtp(CODE, '135790')).toStrictEqual({
+    expect(await verifyEditOtp(CODE, 'sms', '135790')).toStrictEqual({
       ok: true,
       value: { verificationToken: 'tok-1' },
     });
     expect(fetchMock.mock.lastCall?.[0]).toBe(`${PATH}/edit/otp/verify`);
-    expect(fetchMock.mock.lastCall?.[1]?.body).toBe('{"code":"135790"}');
+    expect(fetchMock.mock.lastCall?.[1]?.body).toBe('{"channel":"sms","code":"135790"}');
+    fetchMock.mockResolvedValueOnce(answer(200, { verificationToken: 'tok-2' }));
+    expect(await verifyEditOtp(CODE, 'email', '246802')).toStrictEqual({
+      ok: true,
+      value: { verificationToken: 'tok-2' },
+    });
+    expect(fetchMock.mock.lastCall?.[1]?.body).toBe('{"channel":"email","code":"246802"}');
     fetchMock.mockResolvedValueOnce(answer(200, editBody({ version: 2 })));
     const saved = await saveEdit(CODE, {
       version: 1,
       changes: { class_x_year: 2012 },
-      verificationToken: 'tok-1',
+      smsToken: 'tok-1',
+      emailToken: 'tok-2',
     });
     expect(saved.ok && saved.value.version).toBe(2);
     expect(fetchMock.mock.lastCall?.[0]).toBe(`${PATH}/edit`);
     expect(fetchMock.mock.lastCall?.[1]?.body).toBe(
-      '{"version":1,"changes":{"class_x_year":2012},"verificationToken":"tok-1"}',
+      '{"version":1,"changes":{"class_x_year":2012},"smsToken":"tok-1","emailToken":"tok-2"}',
     );
   });
 
@@ -210,11 +218,16 @@ describe('the browser calls of the edit', () => {
     };
     fetchMock.mockResolvedValueOnce(answer(422, { error: 'draft_invalid', fields: [issue] }));
     expect(
-      await saveEdit(CODE, { version: 1, changes: { class_x_year: 1969 }, verificationToken: 't' }),
+      await saveEdit(CODE, {
+        version: 1,
+        changes: { class_x_year: 1969 },
+        smsToken: 't',
+        emailToken: 'u',
+      }),
     ).toStrictEqual({ ok: false, answer: { status: 422, code: 'draft_invalid' }, issues: [issue] });
     // A success status with a body of another shape is a failure (500), not a cast.
     fetchMock.mockResolvedValueOnce(answer(200, { token: 'x' }));
-    expect(await verifyEditOtp(CODE, '135790')).toStrictEqual({
+    expect(await verifyEditOtp(CODE, 'sms', '135790')).toStrictEqual({
       ok: false,
       answer: { status: 500, code: null },
       issues: [],

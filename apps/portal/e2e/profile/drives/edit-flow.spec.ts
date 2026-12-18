@@ -1,6 +1,7 @@
 // The edit of a submitted application in the browser (R1-22, design §8.6): the links of "My
 // applications", the edit page in layout A at 1280 px and on a phone, the double press, 2 windows
-// of 1 browser, the Bengali page and the keyboard. The drive is the synthetic t_edit_2024 with the
+// of 1 browser, the Bengali page and the keyboard. Owner answer Q5 (b) of 2026-12-18: the page has
+// an OTP field for the code of the SMS and one for the code of the e-mail. The drive is the synthetic t_edit_2024 with the
 // dates of 2020 (planner decision P23). The test data is synthetic.
 import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
@@ -31,7 +32,7 @@ import {
   saveButton,
   sendButton,
   test,
-  typeOtp,
+  typeCodes,
   wrongCode,
 } from './edit-world';
 
@@ -87,7 +88,10 @@ test.describe('the edit of a submitted application', () => {
     await serviceYears(page).fill('5');
     await sendButton(page).click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    await typeOtp(page, await edit.code(E1));
+    await expect(otpBoxes(page, 'email')).toHaveCount(6);
+    await expect(main(page).getByRole('group', { name: 'OTP from the SMS' })).toBeVisible();
+    await expect(main(page).getByRole('group', { name: 'OTP from the e-mail' })).toBeVisible();
+    await typeCodes(page, await edit.codes(E1));
     await saveButton(page).click();
     await expect(editNotice(page)).toBeFocused();
     await expect(editNotice(page)).toHaveText(SAVED);
@@ -117,21 +121,24 @@ test.describe('the edit of a submitted application', () => {
     const send = sendButton(page);
     await send.click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    await sizes('with the OTP field');
+    await expect(otpBoxes(page, 'email')).toHaveCount(6);
+    await sizes('with the OTP fields');
     const targets: [string, Locator][] = [
       ['Send OTP', send],
       ['Save changes', saveButton(page)],
-      ...[0, 1, 2, 3, 4, 5].map((index): [string, Locator] => [
-        `OTP box ${String(index + 1)}`,
-        otpBoxes(page).nth(index),
-      ]),
+      ...(['sms', 'email'] as const).flatMap((channel) =>
+        [0, 1, 2, 3, 4, 5].map((index): [string, Locator] => [
+          `${channel} OTP box ${String(index + 1)}`,
+          otpBoxes(page, channel).nth(index),
+        ]),
+      ),
     ];
     for (const [label, target] of targets) {
       const box = await boxOf(target);
       expect(box.width, label).toBeGreaterThanOrEqual(44);
       expect(box.height, label).toBeGreaterThanOrEqual(44);
     }
-    await typeOtp(page, await edit.code(E1));
+    await typeCodes(page, await edit.codes(E1));
     await saveButton(page).click();
     await expect(editNotice(page)).toBeFocused();
     await expect(editNotice(page)).toHaveText(SAVED);
@@ -148,12 +155,13 @@ test.describe('the edit of a submitted application', () => {
     const before = await edit.messageCount();
     await sendButton(page).dblclick();
     await expect(otpBoxes(page)).toHaveCount(6);
-    await typeOtp(page, await edit.code(E1, before));
+    await typeCodes(page, await edit.codes(E1, before));
     await saveButton(page).dblclick();
     await expect(editNotice(page)).toHaveText(SAVED);
     expect(posts.filter((path) => path === `${EDIT_API(DE)}/otp`)).toHaveLength(1);
     expect(posts.filter((path) => path === EDIT_API(DE))).toHaveLength(1);
     expect(await edit.otpMessages(E1, before)).toBe(1);
+    expect(await edit.otpMessages(E1, before, 'email')).toBe(1);
     expect(await edit.editRows(DE)).toHaveLength(1);
     const view = await page.request.get(EDIT_API(DE));
     expect(view.status()).toBe(200);
@@ -177,7 +185,7 @@ test.describe('the edit of a submitted application', () => {
     await serviceYears(page).fill('5');
     await sendButton(page).click();
     await expect(otpBoxes(page)).toHaveCount(6);
-    await typeOtp(page, await edit.code(E1));
+    await typeCodes(page, await edit.codes(E1));
     await saveButton(page).click();
     await expect(editNotice(page)).toHaveText(SAVED);
 
@@ -187,7 +195,7 @@ test.describe('the edit of a submitted application', () => {
     const before = await edit.messageCount();
     await sendButton(other).click();
     await expect(otpBoxes(other)).toHaveCount(6);
-    await typeOtp(other, await edit.code(E1, before));
+    await typeCodes(other, await edit.codes(E1, before));
     await saveButton(other).click();
     await expect(editNotice(other)).toBeFocused();
     await expect(editNotice(other)).toHaveText(t('en', 'apply.changed'));
@@ -222,8 +230,12 @@ test.describe('the edit of a submitted application', () => {
         .fill('কলকাতা পুলিশ');
       await sendButton(page, 'bn').click();
       await expect(otpBoxes(page)).toHaveCount(6);
+      await expect(otpBoxes(page, 'email')).toHaveCount(6);
+      await expect(
+        main(page).getByRole('group', { name: t('bn', 'edit.otpEmailLabel') }),
+      ).toBeVisible();
       await expect(saveButton(page, 'bn')).toBeVisible();
-      await typeOtp(page, await edit.code(E1));
+      await typeCodes(page, await edit.codes(E1));
       await saveButton(page, 'bn').click();
       await expect(editNotice(page)).toBeFocused();
       await expect(editNotice(page)).toHaveText(t('bn', 'edit.saved'));
@@ -274,13 +286,15 @@ test.describe('the edit of a submitted application', () => {
     await tabTo(sendButton(page));
     await page.keyboard.press('Enter');
     await expect(otpBoxes(page).first()).toBeFocused();
-    const code = await edit.code(E1);
-    await page.keyboard.type(wrongCode(code));
+    const codes = await edit.codes(E1);
+    await page.keyboard.type(wrongCode(codes.sms));
+    await tabTo(otpBoxes(page, 'email').first());
+    await page.keyboard.type(codes.email);
     await tabTo(saveButton(page));
     await page.keyboard.press('Enter');
     await expect(otpBoxes(page).first()).toBeFocused();
     await expect(main(page).getByText(t('en', 'edit.error.otp'), { exact: true })).toBeVisible();
-    await page.keyboard.type(code);
+    await page.keyboard.type(codes.sms);
     await tabTo(saveButton(page));
     await page.keyboard.press('Enter');
     await expect(editNotice(page)).toBeFocused();
