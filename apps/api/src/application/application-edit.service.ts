@@ -61,7 +61,7 @@ import { sessionAccountOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { ApplicationDraftService, type Drive } from './application-draft.service.js';
-import { editVerifyCodeOf, isEditOtpBody } from './application-edit.dto.js';
+import { editVerifyBodyOf, isEditOtpBody } from './application-edit.dto.js';
 import {
   insertApplicationEdit,
   readApplication,
@@ -94,9 +94,30 @@ export interface EditView {
   view: DraftView;
 }
 
+// P16 (owner answer Q5 (b) of 2026-12-18): 2 OTPs, 1 by SMS to the mobile number and 1 by e-mail
+// to the e-mail address of the account of the session. EO sends both codes; EOV verifies the code
+// of 1 channel; a save needs the verification token of each channel ("the token" of the file
+// comment is these 2 tokens): both are checked, then both are consumed as the last step. 1 right
+// token of 2 is not enough (legacy §5.5).
 const PURPOSE = 'application_edit';
-const CHANNEL = 'sms';
+const CHANNELS = ['sms', 'email'] as const;
 const ACTION = 'application.edited';
+
+type EditChannel = (typeof CHANNELS)[number];
+
+/** The recipient of a channel: the value of the account, never a key of a body. */
+function recipientOf(account: CandidateAccount, channel: EditChannel): string {
+  return channel === 'sms' ? account.mobile : account.email;
+}
+
+function tooMany(retryAfterSeconds: number): CodedHttpException {
+  return new CodedHttpException(429, 'too_many_requests', { retryAfterSeconds });
+}
+
+// The reason of a rejected promise as an Error.
+function toError(reason: unknown): Error {
+  return reason instanceof Error ? reason : new Error('unexpected_rejection');
+}
 
 /** The account of a request, once the session is read. */
 interface Seen {
@@ -128,7 +149,9 @@ export class ApplicationEditService {
     });
   }
 
-  /** POST edit/otp: 1 OTP by SMS to the mobile number of the account. */
+  /** POST edit/otp: 1 OTP by SMS to the mobile number and 1 OTP by e-mail to the e-mail address
+   *  of the account (P16). The SMS goes first; when the e-mail is limited, the answer is 429 with
+   *  the wait after which both channels can send again. */
   requestOtp(
     req: Request,
     driveCode: string,
@@ -140,32 +163,35 @@ export class ApplicationEditService {
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       this.checkState(row, drive, this.runtime.now());
-      const result = await this.runtime.otp.requestOtp({
-        purpose: PURPOSE,
-        channel: CHANNEL,
-        recipient: account.mobile,
-        ip: clientIpOf(req),
-      });
-      if (result.status === 'limited') {
-        throw new CodedHttpException(429, 'too_many_requests', {
-          retryAfterSeconds: result.retryAfterSeconds,
+      const ip = clientIpOf(req);
+      const sent = { expiresInSeconds: Number.POSITIVE_INFINITY, resendAfterSeconds: 0 };
+      // In order: the SMS, then the e-mail. A limited channel stops the request; the wait is also
+      // at least the resend time of a code that went out (the next EO sends both codes again).
+      for (const channel of CHANNELS) {
+        const result = await this.runtime.otp.requestOtp({
+          purpose: PURPOSE,
+          channel,
+          recipient: recipientOf(account, channel),
+          ip,
         });
+        if (result.status === 'limited') {
+          throw tooMany(Math.max(result.retryAfterSeconds, sent.resendAfterSeconds));
+        }
+        sent.expiresInSeconds = Math.min(sent.expiresInSeconds, result.expiresInSeconds);
+        sent.resendAfterSeconds = Math.max(sent.resendAfterSeconds, result.resendAfterSeconds);
       }
-      return {
-        expiresInSeconds: result.expiresInSeconds,
-        resendAfterSeconds: result.resendAfterSeconds,
-      };
+      return sent;
     });
   }
 
-  /** POST edit/otp/verify: the verification token of the code. */
+  /** POST edit/otp/verify: the verification token of the code of 1 channel. */
   verifyOtp(
     req: Request,
     driveCode: string,
     body: unknown,
   ): Promise<{ verificationToken: string }> {
-    const code = editVerifyCodeOf(body);
-    if (code === null) throw new BadRequestException();
+    const input = editVerifyBodyOf(body);
+    if (input === null) throw new BadRequestException();
     return this.logged(req, driveCode, async (seen) => {
       const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
@@ -173,16 +199,12 @@ export class ApplicationEditService {
       this.checkState(row, drive, this.runtime.now());
       const result = await this.runtime.otp.verifyOtp({
         purpose: PURPOSE,
-        channel: CHANNEL,
-        recipient: account.mobile,
-        code,
+        channel: input.channel,
+        recipient: recipientOf(account, input.channel),
+        code: input.code,
         ip: clientIpOf(req),
       });
-      if ('status' in result) {
-        throw new CodedHttpException(429, 'too_many_requests', {
-          retryAfterSeconds: result.retryAfterSeconds,
-        });
-      }
+      if ('status' in result) throw tooMany(result.retryAfterSeconds);
       if (!result.verified) throw new CodedHttpException(422, 'otp_invalid');
       return { verificationToken: result.verificationToken };
     });
@@ -259,15 +281,20 @@ export class ApplicationEditService {
     const profile = editedProfileValues(profileFormValues(facts, rules), stored, editWindow.fields);
     const plan = planEdit({ rules, editWindow, stored, profile, changes: parsed.changes });
     if (!plan.ok && plan.code !== 'not_eligible') throw refusalOf(plan);
-    const token = {
-      purpose: PURPOSE,
-      channel: CHANNEL,
-      recipient: account.mobile,
-      token: parsed.verificationToken,
-    } as const;
-    if (!(await this.runtime.otp.checkVerification(token))) {
-      throw new CodedHttpException(422, 'verification_invalid');
-    }
+    // P16: the token of each channel; both are checked, none is consumed here.
+    const tokens = CHANNELS.map(
+      (channel) =>
+        ({
+          purpose: PURPOSE,
+          channel,
+          recipient: recipientOf(account, channel),
+          token: channel === 'sms' ? parsed.smsToken : parsed.emailToken,
+        }) as const,
+    );
+    const checked = await Promise.all(
+      tokens.map((token) => this.runtime.otp.checkVerification(token)),
+    );
+    if (checked.includes(false)) throw new CodedHttpException(422, 'verification_invalid');
     if (!plan.ok) throw refusalOf(plan);
     if (!isPaymentState(row.paymentState)) throw new Error('the payment state is not readable');
     const columns = applicationColumnsOf(rules, plan.effective, plan.result.fee);
@@ -318,8 +345,15 @@ export class ApplicationEditService {
         newValue: { ...plan.newValues, editNo, version: editNo + 1 },
       }),
     );
-    // Last: the token goes only with a write that commits.
-    if (!(await this.runtime.otp.consumeVerification(token))) {
+    // Last: the tokens go only with a write that commits. Both are always consumed, also when 1
+    // is no longer valid (as the contact change of R1-06); then the first error is thrown.
+    const used = await Promise.allSettled(
+      tokens.map((token) => this.runtime.otp.consumeVerification(token)),
+    );
+    for (const result of used) {
+      if (result.status === 'rejected') throw toError(result.reason);
+    }
+    if (used.some((result) => result.status === 'fulfilled' && !result.value)) {
       throw new CodedHttpException(422, 'verification_invalid');
     }
     return { editNo, hold };
