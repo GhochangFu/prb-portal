@@ -30,4 +30,44 @@ describe('the coverage limits of the final submit', () => {
       }
     }
   });
+
+  // R1-22 (TC-R1-22-89): the edit service, the edit plan, the fee of an edit and the edit window.
+  const EDIT_LIMITS = [
+    ['apps/api/vitest.config.ts', ['src/application/application-edit.service.ts']],
+    ['packages/application/vitest.config.ts', ['src/edit.ts', 'src/payment.ts']],
+    ['packages/drives/vitest.config.ts', ['src/edit-window.ts']],
+  ] as const;
+
+  describe('the coverage limits of the edit', () => {
+    it('TC-R1-22-89 the edit service, edit.ts, payment.ts and edit-window.ts have 95 % lines', () => {
+      for (const [config, files] of EDIT_LIMITS) {
+        const text = readFileSync(`${repoRoot}${config}`, 'utf8');
+        expect(text, config).toMatch(/thresholds:\s*\{[\s\S]*?\blines:\s*(?:80|95)\b/);
+        for (const file of files) {
+          const limit = new RegExp(`['"]${escaped(file)}['"]:\\s*\\{\\s*lines:\\s*95\\s*,?\\s*\\}`);
+          expect(text, `${config}: ${file}`).toMatch(limit);
+        }
+      }
+    });
+  });
+});
+
+// R1-22 (TC-R1-22-89): the edit service, the edit plan, the fee of an edit and the edit window.
+const EDIT_LIMITS = [
+  ['apps/api/vitest.config.ts', ['src/application/application-edit.service.ts']],
+  ['packages/application/vitest.config.ts', ['src/edit.ts', 'src/payment.ts']],
+  ['packages/drives/vitest.config.ts', ['src/edit-window.ts']],
+] as const;
+
+describe('the coverage limits of the edit', () => {
+  it('TC-R1-22-89 the edit service, edit.ts, payment.ts and edit-window.ts have 95 % lines', () => {
+    for (const [config, files] of EDIT_LIMITS) {
+      const text = readFileSync(`${repoRoot}${config}`, 'utf8');
+      expect(text, config).toMatch(/thresholds:\s*\{[\s\S]*?\blines:\s*(?:80|95)\b/);
+      for (const file of files) {
+        const limit = new RegExp(`['"]${escaped(file)}['"]:\\s*\\{\\s*lines:\\s*95\\s*,?\\s*\\}`);
+        expect(text, `${config}: ${file}`).toMatch(limit);
+      }
+    }
+  });
 });
