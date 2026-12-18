@@ -8,7 +8,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       reporter: ['text', 'json-summary', 'lcov'],
-      thresholds: { lines: 95 },
+      // TC-R1-22-89: the state of the edit window.
+      thresholds: { lines: 95, 'src/edit-window.ts': { lines: 95 } },
     },
   },
 });
