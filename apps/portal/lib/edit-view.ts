@@ -14,6 +14,8 @@ export interface EditView {
   version: number;
   window: EditWindowState;
   held: boolean;
+  /** The PRB admin cancelled the application: the page has no inputs. */
+  cancelled: boolean;
   editsUsed: number;
   /** 0 when window is 'none'. */
   editsLeft: number;
@@ -67,9 +69,10 @@ function isChanges(value: unknown): value is CategoryChange[] {
 /** The EditView of an answer, or null when the answer has another shape. */
 export function parseEditView(body: unknown): EditView | null {
   if (!isObject(body)) return null;
-  const { applicationNo, version, window, held, editsUsed, editsLeft } = body;
+  const { applicationNo, version, window, held, cancelled, editsUsed, editsLeft } = body;
   if (typeof applicationNo !== 'string' || !isCount(version) || version < 1) return null;
   if (!WINDOWS.includes(window as EditWindowState) || typeof held !== 'boolean') return null;
+  if (typeof cancelled !== 'boolean') return null;
   if (!isCount(editsUsed) || !isCount(editsLeft)) return null;
   const opensAt = optional(body, 'opensAt', isText);
   const closesAt = optional(body, 'closesAt', isText);
@@ -86,6 +89,7 @@ export function parseEditView(body: unknown): EditView | null {
     version,
     window: window as EditWindowState,
     held,
+    cancelled,
     editsUsed,
     editsLeft,
     opensAt: opensAt.value,

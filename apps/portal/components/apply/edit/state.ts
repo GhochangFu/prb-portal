@@ -3,10 +3,14 @@
 import { formatDateTime, formatNumber, t, type Lang } from '@prb/ui';
 import type { EditView } from '../../../lib/edit-view';
 
-/** true when the page has the inputs: the window is open, an edit is left, no hold. */
+/** true when the page has the inputs: the window is open, an edit is left, no hold, not cancelled. */
 export function isEditable(edit: EditView): boolean {
   return (
-    edit.window === 'open' && !edit.held && edit.editsLeft > 0 && (edit.fields?.length ?? 0) > 0
+    edit.window === 'open' &&
+    !edit.held &&
+    !edit.cancelled &&
+    edit.editsLeft > 0 &&
+    (edit.fields?.length ?? 0) > 0
   );
 }
 
@@ -23,6 +27,7 @@ function leftText(lang: Lang, edit: EditView): string {
 /** The state text of the page; null for a drive with no edit window. */
 export function editStateTextOf(lang: Lang, edit: EditView): string | null {
   if (edit.window === 'none') return null;
+  if (edit.cancelled) return t(lang, 'edit.error.unavailable');
   if (edit.held) return t(lang, 'edit.held');
   const date = (value: string | undefined): string =>
     value === undefined ? '' : formatDateTime(value, lang);

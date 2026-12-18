@@ -80,6 +80,8 @@ export interface EditView {
   version: number;
   window: EditWindowState;
   held: boolean;
+  /** The PRB admin cancelled the application (R1-68): no edit is possible. */
+  cancelled: boolean;
   editsUsed: number;
   /** 0 when the window is 'none'. */
   editsLeft: number;
@@ -423,6 +425,7 @@ export class ApplicationEditService {
       version: row.editCount + 1,
       window,
       held: row.state === 'held',
+      cancelled: row.state === 'cancelled',
       editsUsed: row.editCount,
       editsLeft:
         window === 'none' || editWindow === null
