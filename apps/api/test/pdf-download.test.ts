@@ -4,16 +4,33 @@
 // decision of 2026-12-16, Q7 (b)), and 1 log line with no link, no key and no candidate value.
 import { createHash, randomUUID } from 'node:crypto';
 import { Reflector } from '@nestjs/core';
+import { hashPassword } from '@prb/accounts';
 import { ConfigError } from '@prb/config';
+import { runApplicationPdf } from '@prb/documents/jobs';
+import {
+  F1,
+  K1,
+  createFakeRenderer,
+  legacySeedOptions,
+  seedSubmittedApplication,
+} from '@prb/documents/test-support';
+import { createFileStore } from '@prb/files';
 import { driveDb, withAdmin } from '@prb/test-world';
+import { testPassword } from '@prb/testing';
 import type request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { ApplicationPdfController } from '../src/application/application-pdf.controller.js';
 import { IS_PUBLIC } from '../src/common/public.decorator.js';
 import type { StaffRuntime } from '../src/staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../src/staff/tokens.js';
-import { eventsOf, expectError, type ApiApp } from './account-world.js';
-import { expectNoFileSecret, logTexts, objectStore, stopStore } from './files-world.js';
+import { ARGON2, eventsOf, expectError, type ApiApp } from './account-world.js';
+import {
+  expectNoFileSecret,
+  filesConfig,
+  logTexts,
+  objectStore,
+  stopStore,
+} from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import {
   P1,
@@ -69,6 +86,52 @@ async function pdfEvents(
     );
     return result.rows;
   });
+}
+
+/**
+ * P20 of R1-76: the legacy candidate F1 on version 2 of the drive file with the legacy template
+ * (seedSubmittedApplication of @prb/documents), and its PDF made by the job with the key K1 and the
+ * fake renderer. A known password replaces the unusable hash of the seed, for the login.
+ */
+async function legacyCandidate(
+  w: ProfileWorld,
+  c: ApiApp,
+): Promise<{ id: string; applicationId: string; cookie: string }> {
+  const config = filesConfig();
+  const root = createFileStore({ ...config, s3: { ...config.s3, ...objectStore().rootKeys } });
+  const store = createFileStore(config);
+  try {
+    const seeded = await seedSubmittedApplication(
+      { audit: w.pg, store: root },
+      { ...legacySeedOptions(F1), driveCode: DBW },
+    );
+    const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
+    const result = await runApplicationPdf(
+      {
+        centralDatabaseUrl: w.pg.appUrl,
+        store,
+        renderer: createFakeRenderer(),
+        logger: silent,
+        checksumKey: K1,
+      },
+      { driveCode: DBW, applicationId: seeded.applicationId },
+      { jobId: 'pdf-wbp_cons_2024-39', lastAttempt: true },
+    );
+    expect(result).toEqual({ status: 'made' });
+    const password = testPassword('candidate');
+    const passwordHash = await hashPassword(password, ARGON2);
+    await w.pg.guardOff('prb_central', (client) =>
+      client.query('update public.candidate_account set password_hash = $2 where id = $1', [
+        seeded.candidateId,
+        passwordHash,
+      ]),
+    );
+    const cookie = await w.login(c, F1.profile.contact.mobile, password);
+    return { id: seeded.candidateId, applicationId: seeded.applicationId, cookie };
+  } finally {
+    root.close();
+    store.close();
+  }
 }
 
 describe('the download of the application PDF', () => {
@@ -345,5 +408,41 @@ describe('the download of the application PDF', () => {
     usePdfStore(c);
     await stopStore();
     redirectOf(await pdf(c, p1.cookie, DBW));
+  });
+
+  it('TC-R1-76-39 the legacy PDF goes only to its owner', async () => {
+    const { w, c } = await setup();
+    // P21 first: its submit uses the published version 1 of the drive.
+    const p21 = await submittedCand(w, c);
+    const p20 = await legacyCandidate(w, c);
+    const [row] = await withAdmin(w.pg, driveDb(DBW), async (client) => {
+      const result = await client.query<{ sha256: string; template_code: string }>(
+        'select sha256, template_code from public.application_document where application_id = $1 order by id',
+        [p20.applicationId],
+      );
+      return result.rows;
+    });
+    expect(row?.template_code).toBe('application_pdf_legacy');
+
+    const none = await pdf(c, undefined, DBW);
+    expectError(none, 401, 'unauthorized');
+    const other = await pdf(c, p21.cookie, DBW, { query: '?applicationNo=TV26000001' });
+    expectError(other, 404, 'pdf_not_ready');
+    for (const res of [none, other]) {
+      for (const value of ['TV26000001', 'PRIYA']) {
+        expect(`${res.text} ${res.headers.location ?? ''}`.includes(value), value).toBe(false);
+      }
+    }
+
+    const link = redirectOf(await pdf(c, p20.cookie, DBW));
+    const got = await fetch(link);
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-disposition')).toBe('attachment; filename="TV26000001.pdf"');
+    expect(base64Sha(new Uint8Array(await got.arrayBuffer()))).toBe(row?.sha256);
+
+    const events = await pdfEvents(w, p20.applicationId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ actor_role: 'candidate', actor_id: p20.id });
+    expect(await pdfEvents(w, p21.applicationId)).toHaveLength(0);
   });
 });

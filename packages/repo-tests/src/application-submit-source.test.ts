@@ -16,7 +16,8 @@ describe('the format of the application number', () => {
     // @prb/documents (R1-17, no format), the read of the members of a hold (R1-68), the read of the
     // summary rows of a candidate (R1-23) and the helpdesk reads (R1-25). The 2 files of
     // apps/api/src/helpdesk have the search kind 'application_no' (a name of the request body, not
-    // the column).
+    // the column). R1-76: the model and the template of the legacy PDF have the field name (no
+    // format).
     expect(files.filter((file) => /\bapplication_no\b/.test(code(file)))).toEqual([
       STORE,
       'apps/api/src/helpdesk/helpdesk.service.ts',
@@ -24,6 +25,8 @@ describe('the format of the application number', () => {
       'packages/db/src/schema.ts',
       'packages/documents/src/jobs/rows.ts',
       'packages/documents/src/labels.ts',
+      'packages/documents/src/legacy/model.ts',
+      'packages/documents/src/library/application-pdf-legacy.ts',
       'packages/documents/src/library/application-pdf-standard.ts',
       'packages/documents/src/model.ts',
       'packages/documents/src/template/fields.ts',

@@ -134,3 +134,141 @@ describe('the entry of @prb/documents in the API', () => {
     );
   });
 });
+
+// R1-76: the test files of the item (the files of the plan, Task 11).
+const LEGACY_TESTS = [
+  /^packages\/documents\/test\/.+\.ts$/,
+  /^packages\/drives\/test\/form-title-loader\.unit\.test\.ts$/,
+  /^apps\/worker\/test\/documents-config\.test\.ts$/,
+  /^apps\/api\/test\/pdf-download\.test\.ts$/,
+  /^apps\/portal\/e2e\/pdf\/.+\.ts$/,
+  // This file (TC-R1-76-16, -37 and -55).
+  /^packages\/repo-tests\/src\/documents-source\.test\.ts$/,
+];
+
+// The start of a test name: it( or test( (with .each(...) or .concurrent), then a string.
+const TEST_NAME = /\b(?:it|test)(?:\.each\([^)]*\)|\.concurrent)?\(\s*['"`]TC-R1-76-(\d\d)\b/g;
+
+// The keys of a flat i18n file.
+function i18nKeys(file: string): string[] {
+  return Object.keys(JSON.parse(text(file)) as Record<string, string>).sort();
+}
+
+describe('the tests of R1-76', () => {
+  it('TC-R1-76-55 the item adds no PDF file, no skipped test and each test case has a test', () => {
+    const files = trackedFiles();
+    expect(files.filter((file) => file.endsWith('.pdf') && !file.startsWith('docs/'))).toEqual([]);
+    const tests = files.filter((file) => LEGACY_TESTS.some((pattern) => pattern.test(file)));
+    expect(tests).toContain('apps/portal/e2e/pdf/legacy-render.spec.ts');
+    expect(tests).toContain('packages/documents/test/legacy-pdf-job.test.ts');
+    const named = new Set<string>();
+    for (const file of tests) {
+      const source = text(file);
+      for (const call of SKIP_CALLS) expect(source.includes(call), `${file} ${call}`).toBe(false);
+      for (const match of source.matchAll(TEST_NAME)) named.add(match[1] ?? '');
+    }
+    // TC-R1-76-54 (the encryption) moved to the follow-up item (plan edit E9).
+    const ids = Array.from({ length: 55 }, (_, index) => String(index + 1).padStart(2, '0')).filter(
+      (id) => id !== '54',
+    );
+    expect(ids.filter((id) => !named.has(id))).toEqual([]);
+    expect(i18nKeys('packages/ui/i18n/bn.json')).toEqual(i18nKeys('packages/ui/i18n/en.json'));
+  });
+});
+
+// A value given to the setting. "=" (env, compose, shell, Dockerfile): each value. ":" with a
+// quoted text (TypeScript, JSON, YAML): the text. ":" with no quote: only in a YAML file (a ":"
+// line in another file is a description, for example a comment of .env.example).
+const KEY_NAME = 'APPLICATION_PDF_CHECKSUM_KEY';
+const KEY_VALUES = [
+  new RegExp(`${KEY_NAME}\\s*=\\s*['"]?([^\\s'"]*)`, 'g'),
+  new RegExp(`${KEY_NAME}['"]?\\s*:\\s*['"\`]([^'"\`]*)['"\`]`, 'g'),
+];
+const YAML_KEY_VALUE = new RegExp(`${KEY_NAME}\\s*:\\s*([^\\s'"#]+)`, 'g');
+
+// The 2 test keys of the plan (K1, K2). The text is made from parts, so that this file does not
+// match itself.
+const TEST_KEY = new RegExp(['fake', 'application-pdf-checksum-key-000[12]'].join('-'));
+
+// The plan and the test cases of the item quote the keys and the rule itself.
+const ITEM_DOCS = [
+  'docs/superpowers/plans/items/R1-76-legacy-pdf.md',
+  'docs/superpowers/plans/items/R1-76-legacy-pdf.test-cases.md',
+];
+
+describe('the checksum key of R1-76 in the repository', () => {
+  it('TC-R1-76-16 each value of APPLICATION_PDF_CHECKSUM_KEY in the repository starts with fake-', () => {
+    const files = trackedFiles().filter(
+      (file) => !ITEM_DOCS.includes(file) && !/\.(?:png|jpe?g|webp|woff2?|ttf|ico)$/.test(file),
+    );
+    const values: string[] = [];
+    const testKeyFiles: string[] = [];
+    for (const file of files) {
+      const source = text(file);
+      if (TEST_KEY.test(source)) testKeyFiles.push(file);
+      if (!source.includes(KEY_NAME)) continue;
+      const patterns = /\.ya?ml$/.test(file) ? [...KEY_VALUES, YAML_KEY_VALUE] : KEY_VALUES;
+      for (const pattern of patterns) {
+        for (const match of source.matchAll(pattern)) {
+          const value = match[1] ?? '';
+          // An empty value is "not set".
+          if (value !== '') values.push(`${file} ${value.startsWith('fake-') ? 'fake-' : 'other'}`);
+        }
+      }
+    }
+    // .env.example has the example value as a comment.
+    expect(values).toContain('.env.example fake-');
+    expect(values.filter((entry) => !entry.endsWith(' fake-'))).toEqual([]);
+    // K1 and K2 are only in the test support, a test folder or docs/.
+    expect(
+      testKeyFiles.filter(
+        (file) =>
+          !file.startsWith('packages/documents/src/test-support/') &&
+          !/(?:^|\/)(?:test|e2e)\//.test(file) &&
+          !file.startsWith('docs/'),
+      ),
+    ).toEqual([]);
+    // README.md names the setting and the secret manager in 1 section, with no value.
+    const sections = text('README.md').split(/\n(?=#{1,6} )/);
+    const keySections = sections.filter((section) => section.includes(KEY_NAME));
+    expect(keySections.length).toBeGreaterThan(0);
+    expect(keySections.some((section) => section.includes('secret manager'))).toBe(true);
+    for (const section of keySections) {
+      expect(section).not.toMatch(new RegExp(`${KEY_NAME}\\s*[=:]\\s*\\S`));
+    }
+  });
+});
+
+// The objects of the log lines of the PDF job: the names that a logger call can have.
+const LOG_PARTS = new Set(['...fields', '...line', 'event', 'reason', 'errorCode']);
+
+describe('the log lines of R1-76', () => {
+  it('TC-R1-76-37 the legacy code has no log line and no span', () => {
+    const files = [
+      ...sourcesOf('packages/documents/src/legacy').map((file) => file.replace(/^\//, '')),
+      'packages/documents/src/library/application-pdf-legacy.ts',
+    ];
+    expect(files).toContain('packages/documents/src/legacy/marks.ts');
+    for (const file of files) {
+      const source = code(file);
+      for (const word of ['logger', 'console.', '@prb/telemetry', '@opentelemetry']) {
+        expect(source.includes(word), `${file} ${word}`).toBe(false);
+      }
+    }
+    // Each logger call of the job has only the log fields of R1-17, never the checksum.
+    const job = code('packages/documents/src/jobs/pdf-job.ts');
+    const calls = [...job.matchAll(/deps\.logger\.\w+\(\s*\{([^}]*)\}/g)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call).not.toMatch(/checksum/i);
+      const parts = call
+        .split(',')
+        .map((part) => part.trim().split(':')[0]?.trim() ?? '')
+        .filter((part) => part !== '');
+      expect(parts.filter((part) => !LOG_PARTS.has(part))).toEqual([]);
+    }
+    expect(job).not.toMatch(/@prb\/telemetry|@opentelemetry/);
+  });
+});

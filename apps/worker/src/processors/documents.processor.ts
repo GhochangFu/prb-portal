@@ -54,7 +54,13 @@ export function createDocumentsProcessor(
         switch (job.name) {
           case DOCUMENT_JOBS.applicationPdf:
             return await runApplicationPdf(
-              { centralDatabaseUrl, store, renderer, logger },
+              {
+                centralDatabaseUrl,
+                store,
+                renderer,
+                logger,
+                checksumKey: config.documents.checksumKey,
+              },
               parseDocumentJobData(job.data),
               run,
             );

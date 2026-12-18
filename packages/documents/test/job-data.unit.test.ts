@@ -6,6 +6,7 @@ import {
   PERMANENT_DOCUMENT_ERRORS,
 } from '../src/jobs/errors.js';
 import { documentJobOptions, parseDocumentJobData } from '../src/jobs/queue.js';
+import { LegacyFormError } from '../src/legacy/errors.js';
 import { TemplateError } from '../src/template/render.js';
 
 function codeOf(run: () => unknown): string | undefined {
@@ -100,5 +101,24 @@ describe('parseDocumentJobData', () => {
     expect(other.code).toBe('internal_error');
     expect(isPermanentDocumentError(other)).toBe(false);
     expect(documentJobErrorOf('view_not_submitted').code).toBe('internal_error');
+  });
+
+  it('TC-R1-76-36 each LegacyFormError gives a permanent job code with no field name', () => {
+    const cases = [
+      ['legacy_code_missing', 'legacy_code_missing'],
+      ['barcode_text_invalid', 'barcode_text_invalid'],
+      ['checksum_input_invalid', 'checksum_input_invalid'],
+      ['legacy_layout_overflow', 'legacy_layout_overflow'],
+      ['date_invalid', 'legacy_value_invalid'],
+      ['page_invalid', 'legacy_value_invalid'],
+    ] as const;
+    for (const [legacy, code] of cases) {
+      const error = documentJobErrorOf(new LegacyFormError(legacy, 'serviceGroup'));
+      expect(error.code).toBe(code);
+      expect(error.message).toBe(code);
+      expect(String(error)).not.toContain('serviceGroup');
+      expect(isPermanentDocumentError(error)).toBe(true);
+    }
+    expect(isPermanentDocumentError(new DocumentJobError('checksum_key_missing'))).toBe(true);
   });
 });
