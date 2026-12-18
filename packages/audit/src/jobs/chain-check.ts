@@ -14,7 +14,12 @@
 // database of an anchor that is not a ready database (owner answer Q4) gets 1 broken entry
 // anchor_orphan (the table: the first audit table with an anchor of it, of any kind) with 1
 // audit_chain_broken line and 1 row. A ready database that does not answer is not an orphan.
+// R1-43: with a store and `windowDays`, the run reads only the anchors of the window and the
+// summaries of its start day (readWindowAnchors), 1 time, and each check of the run is windowed:
+// the orphan rule then uses the anchors of the window. Each row gets first_checked_seq (null for
+// a check without the window). A storage error of a summary makes the run fail.
 import { sql } from 'kysely';
+import { readWindowAnchors } from '../anchor-window.js';
 import { readAnchors, type AnchorSet } from '../anchors.js';
 import {
   checkAuditChain,
@@ -41,6 +46,7 @@ const TABLES = ['audit_event', 'audit_change'] as const satisfies readonly Audit
 export type AuditChainCheckDeps = AuditJobDeps & {
   unlinkedMaxAgeMinutes: number;
   store?: AuditStore; // the write-once copies to compare with
+  windowDays?: number; // R1-43: with a store, the windowed check; none: the check of R1-41
 };
 
 const CHECK_CONTEXT = {
@@ -169,9 +175,10 @@ async function writeResults(
     for (const entry of entries) {
       if (entry.status === 'failed') continue;
       await sql`insert into public.audit_chain_check (database_name, table_name, status,
-          checked_rows, last_seq, first_broken_seq, reason)
+          checked_rows, last_seq, first_broken_seq, reason, first_checked_seq)
         values (${entry.database}, ${entry.table}, ${entry.status}, ${entry.checkedRows},
-          ${entry.lastSeq}, ${entry.firstBrokenSeq}, ${entry.reason})`.execute(trx);
+          ${entry.lastSeq}, ${entry.firstBrokenSeq}, ${entry.reason},
+          ${entry.firstCheckedSeq ?? null})`.execute(trx);
     }
   });
 }
@@ -181,10 +188,15 @@ async function checkAll(
   deps: AuditChainCheckDeps,
 ): Promise<AuditChainCheckEntry[]> {
   const entries: AuditChainCheckEntry[] = [];
-  const anchors =
-    deps.store === undefined
-      ? undefined
-      : await readAnchors(deps.store, await checkTime(databases.central, deps.now));
+  const { store, windowDays } = deps;
+  let anchors: AnchorSet | undefined;
+  if (store !== undefined) {
+    const readAt = await checkTime(databases.central, deps.now);
+    anchors =
+      windowDays === undefined
+        ? await readAnchors(store, readAt)
+        : await readWindowAnchors(store, readAt, windowDays);
+  }
   const ready = new Set<string>();
   for (const ref of await databases.list()) {
     if (ref.state !== 'ready') continue;

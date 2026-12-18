@@ -10,6 +10,7 @@ import {
   R1_60_EN,
   R1_61_KEYS,
   R1_62_KEYS,
+  R1_65_KEYS,
   R1_68_KEYS,
   R1_69_KEYS,
 } from './support/i18n-later.js';
@@ -102,7 +103,8 @@ describe('the texts of the upload step with the legacy content', () => {
           !R1_61_KEYS.includes(key) &&
           !R1_69_KEYS.includes(key) &&
           !R1_62_KEYS.includes(key) &&
-          !R1_68_KEYS.includes(key),
+          !R1_68_KEYS.includes(key) &&
+          !R1_65_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],

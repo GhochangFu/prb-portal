@@ -656,5 +656,7 @@
   "pdf.note": "The portal makes the form in about a minute after you submit.",
   "pdf.notReady": "The form is not ready yet. Try again in a minute.",
   "pdf.unavailable": "We cannot get the form now. Try again later.",
-  "applications.action.download": "Download the application"
+  "applications.action.download": "Download the application",
+  "console.audit.anchorLate": "Late: no anchor for more than 2 hours",
+  "console.audit.rowsNotChecked": "Rows before seq {seq} were not checked"
 }

@@ -377,6 +377,7 @@ describe('R1-42 all audited tables (the guard)', () => {
     await world.drives('drive_a', 'drive_b', 'drive_n');
     const expected = {
       [CENTRAL]: [
+        'audit_anchor_run',
         'audit_chain_check',
         'audit_copy',
         'candidate_account',

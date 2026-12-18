@@ -727,7 +727,9 @@ describe('the queue audit-anchor of the worker', () => {
     for (const login of ['prb_migrator', 'prb_owner', 'prb_read']) {
       expect(all).not.toContain(login);
     }
+    // R1-43: AUDIT_CHECK_WINDOW_DAYS is a setting of the chain check (optional, default 7).
     expect(Object.keys(setup_.config.audit).sort()).toEqual([
+      'checkWindowDays',
       'linkIntervalSeconds',
       'retentionDays',
       's3',

@@ -793,14 +793,18 @@ export type AuditDetailFields = Partial<AuditItem> & {
 } & Record<string, unknown>;
 
 /** The answer of GET /admin/v1/audit/chains (lead decision Q2). */
+// R1-65: the last anchor time of each chain from the run rows of the anchor job; anchorState
+// 'stale' when it is more than 2 hours old. R1-43: firstCheckedSeq of the last check (the first
+// seq of a windowed check; null for a check without a window).
 export interface AuditChainAnswer {
-  anchorSource: 'none';
+  anchorSource: 'run_table';
   chains: {
     database: string;
     driveCode: string | null;
     table: string;
-    lastAnchorAt: null;
-    anchorTime: 'not_recorded';
+    lastAnchorAt: string | null;
+    anchorState: 'not_recorded' | 'recent' | 'stale';
+    lastRunStatus: 'anchored' | 'skipped' | 'unavailable' | 'failed' | 'not_put' | null;
     lastCheck: {
       checkedAt: string;
       status: 'ok' | 'broken' | 'unavailable';
@@ -808,6 +812,7 @@ export interface AuditChainAnswer {
       checkedRows: string | null;
       lastSeq: string | null;
       firstBrokenSeq: string | null;
+      firstCheckedSeq: string | null;
     } | null;
   }[];
 }

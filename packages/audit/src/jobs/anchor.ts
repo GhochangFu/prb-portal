@@ -31,8 +31,20 @@
 //   run.
 // - The key is different for each run (decision D2), and the job does not read the store before
 //   the put: a retry and 2 workers put 2 objects at 2 keys. No key gets a second version.
-// - The job writes no database row (decision D3): no withAudit. It takes an advisory lock only for
-//   the second read of a table with no linked row (above).
+// - R1-43 (decision D10): after the put and the run rows, a run at or after 01:00 IST puts the
+//   daily summary of the day before (jobs/anchor-day.ts) when that day has anchor objects and no
+//   summary. It lists 2 prefixes of that day (the summaries, then the anchors) and reads the
+//   anchor objects of that day. 2 workers can put 2 summaries with the same points. An error of
+//   this step gives 1 error line (audit_anchor_day_failed, name and code only) and the run
+//   returns.
+// - R1-65 (owner answer Q3 of 2026-12-14; it replaces decision D3 of R1-41): the job records each
+//   run in audit_anchor_run of prb_central (jobs/anchor-run.ts), 1 row for each database and table,
+//   in 1 withAudit transaction after the put. A failed run is recorded too: the store check or the
+//   central read fails -> 1 row run_failed; the put fails -> each table that was read gets not_put.
+//   Then the first error is thrown as before. An error of the record is logged
+//   (audit_anchor_run_record_failed) and never hides the first error; after a good put the run
+//   still returns. The job takes an advisory lock only for the second read of a table with no
+//   linked row (above).
 // - An error of the close after the reads is logged (audit_close_failed, name and code only) and the
 //   put goes on.
 // - A run returns after the put, also with a failed table (owner answer F1): the info line names
@@ -47,6 +59,13 @@ import { AuditJobError } from '../errors.js';
 import { openAuditDatabases, type AuditDatabaseRef, type AuditDatabases } from '../databases.js';
 import type { AuditTable } from '../hash.js';
 import { storage, type AuditStore } from '../store.js';
+import {
+  recordAnchorRun,
+  runFailedRow,
+  type AnchorRunErrorCode,
+  type AnchorRunRow,
+} from './anchor-run.js';
+import { writeDaySummary } from './anchor-day.js';
 import { errorFields, logTableFailed } from './failures.js';
 import type { AuditJobDeps, AuditLogger } from './link.js';
 import { checkStore } from './store-check.js';
@@ -127,14 +146,22 @@ function isLockTimeout(error: unknown): boolean {
   );
 }
 
-// An entry of a table: with its anchor when the table was read.
+// An entry of a table: with its anchor when the table was read, and the code of a failed table.
 interface Read {
   entry: AuditAnchorEntry;
   anchor?: AuditAnchor;
+  errorCode?: 'lock_timeout' | 'table_failed';
 }
 
 function noAnchor(database: string, table: AuditTable, status: AuditAnchorEntry['status']): Read {
   return { entry: { database, table, status, seq: null } };
+}
+
+function failedRead(database: string, table: AuditTable, error: unknown): Read {
+  return {
+    ...noAnchor(database, table, 'failed'),
+    errorCode: isLockTimeout(error) ? 'lock_timeout' : 'table_failed',
+  };
 }
 
 // Both tables of 1 ready database. An error of prb_central makes the run fail, except a lock
@@ -164,7 +191,7 @@ async function readDatabase(
         } catch (error) {
           if (!isLockTimeout(error)) throw error;
           logTableFailed(logger, database, table, error);
-          reads.push(noAnchor(database, table, 'failed'));
+          reads.push(failedRead(database, table, error));
           continue;
         }
       }
@@ -183,7 +210,7 @@ async function readDatabase(
         reads.push(noAnchor(database, table, 'unavailable'));
       } else {
         logTableFailed(logger, database, table, error);
-        reads.push(noAnchor(database, table, 'failed'));
+        reads.push(failedRead(database, table, error));
       }
     }
   }
@@ -219,6 +246,24 @@ async function putAnchors(
   await storage(() => store.put(key, body, anchorRetainUntil(now, retentionDays)));
 }
 
+// The run row of each read (R1-65). With a put error: each read with an anchor gets not_put
+// with that code and no seq (no object holds it).
+function runRowsOf(reads: readonly Read[], putError?: AnchorRunErrorCode): AnchorRunRow[] {
+  return reads.map((read) => {
+    const { database, table, status } = read.entry;
+    if (read.anchor !== undefined && putError !== undefined) {
+      return { database, table, status: 'not_put', lastSeq: null, errorCode: putError };
+    }
+    return {
+      database,
+      table,
+      status,
+      lastSeq: read.anchor?.seq ?? null,
+      errorCode: read.errorCode ?? null,
+    };
+  });
+}
+
 // Each pool of the run is closed, also on an error. An error of the close does not hide the error
 // of the run, and after the reads it does not stop the put.
 export async function runAuditAnchor(
@@ -233,13 +278,25 @@ export async function runAuditAnchor(
     throw new AuditJobError('anchor_lock_timeout_invalid');
   }
   const now = deps.now?.() ?? new Date();
-  await checkStore(deps.store, deps.logger);
+  const record = (rows: readonly AnchorRunRow[]): Promise<boolean> =>
+    recordAnchorRun(deps.centralDatabaseUrl, deps.logger, now, rows);
+  try {
+    await checkStore(deps.store, deps.logger);
+  } catch (error) {
+    const code =
+      error instanceof AuditJobError && error.code === 'bucket_not_write_once'
+        ? 'bucket_not_write_once'
+        : 'storage_error';
+    await record([runFailedRow(code)]);
+    throw error;
+  }
   const databases = openAuditDatabases(deps.centralDatabaseUrl);
   let reads: Read[];
   try {
     reads = await readAll(databases, deps.logger, lockTimeoutMs);
   } catch (error) {
     await databases.close().catch(() => undefined);
+    await record([runFailedRow('central_failed')]);
     throw error;
   }
   try {
@@ -248,7 +305,25 @@ export async function runAuditAnchor(
     deps.logger.error({ event: 'audit_close_failed', ...errorFields(error) }, 'audit close failed');
   }
   const anchors = reads.flatMap((read) => (read.anchor === undefined ? [] : [read.anchor]));
-  await putAnchors(deps.store, now, anchors, deps.retentionDays);
+  try {
+    await putAnchors(deps.store, now, anchors, deps.retentionDays);
+  } catch (error) {
+    await record(
+      runRowsOf(reads, error instanceof AuditJobError ? 'anchor_invalid' : 'storage_error'),
+    );
+    throw error;
+  }
+  await record(runRowsOf(reads));
+  // R1-43: the summary of the day before. An error here does not fail the run: the anchor object
+  // of the run is in the store.
+  try {
+    await writeDaySummary(deps.store, now, deps.retentionDays, deps.centralDatabaseUrl);
+  } catch (error) {
+    deps.logger.error(
+      { event: 'audit_anchor_day_failed', ...errorFields(error) },
+      'audit anchor day failed',
+    );
+  }
   const entries = reads.map((read) => read.entry);
   const count = (status: AuditAnchorEntry['status']): number =>
     entries.filter((entry) => entry.status === status).length;

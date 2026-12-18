@@ -119,6 +119,19 @@ export interface SeedCheck {
   checkedRows?: number | string | null;
   lastSeq?: number | string | null;
   firstBrokenSeq?: number | string | null;
+  firstCheckedSeq?: number | string | null; // R1-43
+}
+
+// R1-65: a row of audit_anchor_run (seedRuns). A value that is not named is null; runId is 1 new
+// value for the call when it is not named.
+export interface SeedRun {
+  runId?: string;
+  runAt: string;
+  databaseName: string | null;
+  tableName: string | null;
+  status: string;
+  lastSeq?: number | string | null;
+  errorCode?: string | null;
 }
 
 export interface BulkOptions {
@@ -143,6 +156,9 @@ export interface AuditViewWorld extends StaffWorld {
   seedChanges(db: string, rows: readonly SeedChange[]): Promise<void>;
   seedBulk(db: string, options: BulkOptions): Promise<void>;
   seedChecks(rows: readonly SeedCheck[]): Promise<void>;
+  // R1-65: inserts the rows of audit_anchor_run as the superuser, in 1 transaction (the triggers
+  // run).
+  seedRuns(rows: readonly SeedRun[]): Promise<void>;
   seedAE(): Promise<void>;
   seedAD(): Promise<void>;
   seedINJ(): Promise<void>;
@@ -280,7 +296,9 @@ export function useAuditViewWorld(): () => AuditViewWorld {
               ['public.audit_change_id_seq', SEQUENCE_FLOOR],
             );
             await c.query('truncate public.audit_event, public.audit_change');
-            if (database === CENTRAL_DB) await c.query('truncate public.audit_chain_check');
+            if (database === CENTRAL_DB) {
+              await c.query('truncate public.audit_chain_check, public.audit_anchor_run');
+            }
           });
         }
       },
@@ -329,7 +347,7 @@ export function useAuditViewWorld(): () => AuditViewWorld {
         await base.central(async (c) => {
           for (const row of rows) {
             await c.query(
-              'insert into public.audit_chain_check (database_name, table_name, checked_at, status, reason, checked_rows, last_seq, first_broken_seq) values ($1, $2, $3::timestamptz, $4, $5, $6, $7, $8)',
+              'insert into public.audit_chain_check (database_name, table_name, checked_at, status, reason, checked_rows, last_seq, first_broken_seq, first_checked_seq) values ($1, $2, $3::timestamptz, $4, $5, $6, $7, $8, $9)',
               [
                 row.databaseName,
                 row.tableName,
@@ -339,8 +357,36 @@ export function useAuditViewWorld(): () => AuditViewWorld {
                 row.checkedRows ?? null,
                 row.lastSeq ?? null,
                 row.firstBrokenSeq ?? null,
+                row.firstCheckedSeq ?? null,
               ],
             );
+          }
+        });
+      },
+      async seedRuns(rows) {
+        await base.central(async (c) => {
+          await c.query('begin');
+          try {
+            const id = await c.query<{ id: string }>('select gen_random_uuid()::text as id');
+            const runId = id.rows[0]?.id ?? '';
+            for (const row of rows) {
+              await c.query(
+                'insert into public.audit_anchor_run (run_id, run_at, database_name, table_name, status, last_seq, error_code) values ($1::uuid, $2::timestamptz, $3, $4, $5, $6::bigint, $7)',
+                [
+                  row.runId ?? runId,
+                  row.runAt,
+                  row.databaseName,
+                  row.tableName,
+                  row.status,
+                  row.lastSeq ?? null,
+                  row.errorCode ?? null,
+                ],
+              );
+            }
+            await c.query('commit');
+          } catch (error) {
+            await c.query('rollback').catch(() => undefined);
+            throw error;
           }
         });
       },

@@ -340,6 +340,7 @@ describe('R1-42 the migration runner', () => {
         '0024_profile_legacy_fields',
         '0025_hold_check_work',
         '0026_summary_application_no_index',
+        '0029_audit_anchor_run',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

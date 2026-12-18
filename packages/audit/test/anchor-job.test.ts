@@ -1,7 +1,8 @@
 // runAuditAnchor (design 14.4, hourly anchor, R1-41): each run reads the last linked seq and its
 // hash of both audit tables of prb_central and of each ready drive, and puts 1 object with these
-// anchors in the write-once store (Object Lock COMPLIANCE, SSE-S3). The job writes no database
-// row. Each test uses a new bucket with Object Lock: a locked object cannot be removed.
+// anchors in the write-once store (Object Lock COMPLIANCE, SSE-S3). R1-65: the job writes only the
+// rows of audit_anchor_run (and their audit rows) in prb_central. Each test uses a new bucket with
+// Object Lock: a locked object cannot be removed.
 import { createServer, type Socket } from 'node:net';
 import { readFileSync } from 'node:fs';
 import {
@@ -389,6 +390,38 @@ async function allTableCounts(): Promise<{ name: string; n: string }[][]> {
   return counts;
 }
 
+// R1-65: the tables of prb_central that a run changes (the run rows and their audit rows).
+const RUN_TABLES = ['audit_anchor_run', 'audit_change', 'audit_event'];
+
+// R1-65 (TC-R1-41-08, 09, 17): no row of a drive changes; in prb_central only RUN_TABLES change.
+function expectOnlyRunRows(
+  before: { name: string; n: string }[][],
+  after: { name: string; n: string }[][],
+): void {
+  const other = (counts: { name: string; n: string }[]): { name: string; n: string }[] =>
+    counts.filter((count) => !RUN_TABLES.includes(count.name));
+  expect(after.slice(1)).toEqual(before.slice(1));
+  expect(other(after[0] ?? [])).toEqual(other(before[0] ?? []));
+  expect(other(before[0] ?? []).length).toBeGreaterThan(3);
+}
+
+// R1-65: the rows of audit_anchor_run as (status, error_code), and the number of audit_event rows
+// of the run (action audit.anchor_run).
+async function runRowsOf(): Promise<{ rows: [string, string | null][]; events: number }> {
+  return withAdmin(world, CENTRAL, async (admin) => {
+    const rows = await admin.query<{ status: string; error_code: string | null }>(
+      'select status, error_code from audit_anchor_run order by id',
+    );
+    const events = await admin.query<{ n: number }>(
+      "select count(*)::int as n from audit_event where action = 'audit.anchor_run'",
+    );
+    return {
+      rows: rows.rows.map((row) => [row.status, row.error_code]),
+      events: events.rows[0]?.n ?? 0,
+    };
+  });
+}
+
 function insertApp(applicationNo: string, name = 'Rahim Sk') {
   return async (trx: Transaction<unknown>): Promise<void> => {
     await sql`insert into application (application_no, name) values (${applicationNo}, ${name})`.execute(
@@ -595,8 +628,13 @@ describe('runAuditAnchor', () => {
     const listed = await listVersions(root, bucket);
     expect(listed.versions).toEqual([]);
     expect(listed.markers).toBe(0);
-    expect(await allTableCounts()).toEqual(counts);
-    expect(await allAuditRows()).toEqual(rows);
+    // R1-65: prb_central gets 1 run_failed row and its audit rows; the drives do not change.
+    expectOnlyRunRows(counts, await allTableCounts());
+    expect(await allAuditRows([DRIVE_A, DRIVE_B])).toEqual(rows.slice(1));
+    expect(await runRowsOf()).toEqual({
+      rows: [['run_failed', 'bucket_not_write_once']],
+      events: 1,
+    });
     expect(run.lines.map((line) => ({ level: line.level, fields: line.fields }))).toEqual([
       {
         level: 'error',
@@ -624,8 +662,10 @@ describe('runAuditAnchor', () => {
     expect(first.error).not.toBeInstanceOf(AuditJobError);
     expect(first.entries).toBeUndefined();
     expect((await listVersions(root, bucket)).versions).toEqual([]);
-    expect(await allTableCounts()).toEqual(counts);
-    expect(await allAuditRows()).toEqual(rows);
+    // R1-65: prb_central gets 1 run_failed row and its audit rows; the drives do not change.
+    expectOnlyRunRows(counts, await allTableCounts());
+    expect(await allAuditRows([DRIVE_A, DRIVE_B])).toEqual(rows.slice(1));
+    expect(await runRowsOf()).toEqual({ rows: [['run_failed', 'storage_error']], events: 1 });
 
     const second = await runAnchor(world, store, T10);
 
@@ -1020,7 +1060,8 @@ describe('runAuditAnchor', () => {
     expect(check.entries?.every((e) => e.status === 'ok')).toBe(true);
   });
 
-  it('TC-R1-41-17 the anchor job changes no row of any table', async () => {
+  // R1-65: the job changes only audit_anchor_run, audit_event and audit_change of prb_central.
+  it('TC-R1-41-17 the anchor job changes only the run rows and their audit rows of prb_central', async () => {
     const { store } = await fresh();
     await stateK1(world);
     const counts = [];
@@ -1032,9 +1073,12 @@ describe('runAuditAnchor', () => {
     expect(run.error).toBeUndefined();
     const after = [];
     for (const database of DATABASES) after.push(await tableCounts(database));
-    expect(after).toEqual(counts);
-    expect(counts[0]?.length).toBeGreaterThan(3);
-    expect(await allAuditRows()).toEqual(rows);
+    expectOnlyRunRows(counts, after);
+    expect(await allAuditRows([DRIVE_A, DRIVE_B])).toEqual(rows.slice(1));
+    const central = await auditRows(CENTRAL);
+    expect(central).toEqual(expect.arrayContaining(rows[0] ?? []));
+    expect(central).toHaveLength((rows[0]?.length ?? 0) + 7);
+    expect((await runRowsOf()).rows).toEqual(Array(6).fill(['anchored', null]));
     const regclass = await withAdmin(world, CENTRAL, async (admin) => {
       const result = await admin.query<{ r: string | null }>(
         "select pg_catalog.to_regclass('public.audit_anchor')::text as r",

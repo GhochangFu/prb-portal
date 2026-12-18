@@ -10,6 +10,8 @@ export interface AuditJobsConfig {
   retentionDays: number;
   linkIntervalSeconds: number; // default 60
   unlinkedMaxAgeMinutes: number; // default 60
+  // R1-43: the window days of the windowed chain check (decision D9). Default 7.
+  checkWindowDays: number;
 }
 
 // A whole number from min to max (at most 5 digits).
@@ -48,6 +50,7 @@ const schema = z.object({
   AUDIT_RETENTION_DAYS: wholeNumber(1, 36500),
   AUDIT_LINK_INTERVAL_SECONDS: wholeNumber(10, 3600).optional(),
   AUDIT_UNLINKED_MAX_AGE_MINUTES: wholeNumber(5, 10080).optional(),
+  AUDIT_CHECK_WINDOW_DAYS: wholeNumber(1, 366).optional(),
 });
 
 // A plain http endpoint sends the copies and the signed requests without TLS: it is allowed only
@@ -93,5 +96,6 @@ export function loadAuditJobsConfig(env: NodeJS.ProcessEnv): AuditJobsConfig {
     retentionDays: Number(s.AUDIT_RETENTION_DAYS),
     linkIntervalSeconds,
     unlinkedMaxAgeMinutes,
+    checkWindowDays: Number(s.AUDIT_CHECK_WINDOW_DAYS ?? '7'),
   };
 }

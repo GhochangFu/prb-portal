@@ -31,6 +31,7 @@ import {
   checkAuditChain,
   createS3AuditStore,
   isAnchorKey,
+  isSummaryKey,
   runAuditChainCheck,
   runAuditDailyCopy,
   runAuditLink,
@@ -1110,9 +1111,17 @@ describe('the chain check with the anchors', () => {
     const keys = [
       ...new Set((await listVersions(root, bucket)).versions.map((version) => version.Key ?? '')),
     ];
+    // R1-43: the run at T10 also put the daily summary of 2026-12-06 (audit-anchor-day/).
     for (const key of keys) {
-      expect(key.startsWith('audit/') || key.startsWith(ANCHOR_PREFIX), key).toBe(true);
+      expect(
+        key.startsWith('audit/') || key.startsWith(ANCHOR_PREFIX) || isSummaryKey(key),
+        key,
+      ).toBe(true);
     }
+    const summaryKeys = keys.filter((key) => isSummaryKey(key));
+    expect(summaryKeys).toHaveLength(1);
+    expect(summaryKeys[0]?.startsWith('audit-anchor-day/2026/12/06/')).toBe(true);
+    for (const key of summaryKeys) expect(isAnchorKey(key), key).toBe(false);
     const anchorKeys = keys.filter((key) => key.startsWith(ANCHOR_PREFIX));
     expect(anchorKeys).toHaveLength(3);
     for (const key of anchorKeys) expect(isAnchorKey(key), key).toBe(true);

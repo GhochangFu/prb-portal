@@ -41,10 +41,24 @@
 // copies and of the anchors is the result (a problem without a known seq after the others; on the
 // same seq, step 3 and the copies before the anchors; anchor_missing after the other problems without
 // a seq), then step 4.
+// R1-43, the windowed check (decisions D9 to D15 of the item plan): with `windowDays` and a store
+// (or with an AnchorSet of readWindowAnchors), the anchors are only those of the IST days of the
+// window, read before the manifests. Each table starts at its start point of the set (the point of
+// the summaries of the start day, else the lowest anchor of the window, else seq 1): the walk
+// reads from the start row s. No row s is missing_row at s; then hash_mismatch at s when the
+// stored hash is not the computed hash; then anchor_mismatch at s when the hash is not the 1 hash
+// of the start point. prev_hash of row s is not compared (for s = 1 it must be 64 times 0, as in
+// the full walk). Rows below s are not read by the walk. The manifests are only those of the copy
+// days of the window (the start day and the anchor days), and the coverage rule only counts the
+// rows linked from 00:00 IST of the start day, above the start seq. The rules of the anchors (the
+// compare, the empty anchors, the 2-hour rule) use the anchors of the window. The result then has
+// the field firstCheckedSeq: s, or 1 for a walk from seq 1 of a table with a linked row, or null.
+// Without a window the check and its result are the check of R1-41 (no field firstCheckedSeq).
 // The table name is never put into SQL text: each query has one fixed statement for each table.
 import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
-import { readAnchors, type AnchorSet, type TableAnchors } from './anchors.js';
+import { readWindowAnchors } from './anchor-window.js';
+import { readAnchors, type AnchorSet, type AnchorStart, type TableAnchors } from './anchors.js';
 import { JsonNumber } from './canonical-json.js';
 import { openAuditDatabases } from './databases.js';
 import { addDays, copyPrefix, endOfIstDay, istDay } from './days.js';
@@ -55,6 +69,7 @@ import {
   MAX_COPY_OBJECT_BYTES,
   storage,
   type AuditStore,
+  type AuditStoreKey,
   type AuditStoredVersion,
 } from './store.js';
 
@@ -77,6 +92,10 @@ export interface ChainCheckResult {
   oldestUnlinkedId: string | null; // a bigint as text
   reason: ChainReason | null;
   triggerTable: string | null; // the table of a trigger_missing result (plan change P6)
+  // R1-43: only in a windowed check. The seq of the first row that the walk read (the start
+  // seq), 1 for a walk from seq 1, or null when the table has no linked row. Rows below it are not
+  // checked.
+  firstCheckedSeq?: number | null;
 }
 
 export interface ChainCheckOptions {
@@ -89,6 +108,9 @@ export interface ChainCheckOptions {
   // The check time of the coverage rule, and the read time of the anchors (when the check reads
   // them); default: the database time.
   now?: () => Date;
+  // R1-43: the window days of a windowed check (with `store`, when `anchors` is not given). No
+  // effect without a store.
+  windowDays?: number;
 }
 
 const PAGE_ROWS = 1000;
@@ -109,9 +131,12 @@ export const EMPTY_ANCHOR_SKEW_MS = 5 * 60 * 1000;
 interface Walk {
   checkedRows: number;
   lastSeq: bigint | null;
+  firstCheckedSeq: bigint | null; // R1-43
+  windowed: boolean; // R1-43: the result has firstCheckedSeq
 }
 
 function result(walk: Walk, fields: Partial<ChainCheckResult>): ChainCheckResult {
+  const first = walk.firstCheckedSeq === null ? null : Number(walk.firstCheckedSeq);
   return {
     status: 'broken',
     checkedRows: walk.checkedRows,
@@ -120,6 +145,7 @@ function result(walk: Walk, fields: Partial<ChainCheckResult>): ChainCheckResult
     oldestUnlinkedId: null,
     reason: null,
     triggerTable: null,
+    ...(walk.windowed ? { firstCheckedSeq: first } : {}),
     ...fields,
   };
 }
@@ -146,28 +172,43 @@ function readRow(line: string, table: AuditTable): { row: AuditRow; hash: string
   }
 }
 
-// Step 2. Reads pages of PAGE_ROWS rows, each in its own short transaction.
+// Step 2. Reads pages of PAGE_ROWS rows, each in its own short transaction. R1-43: with a start
+// point, the walk starts at the start row (see the header).
 async function walkChain(
   db: Kysely<unknown>,
   table: AuditTable,
   walk: Walk,
+  start?: AnchorStart,
 ): Promise<Partial<ChainCheckResult> | undefined> {
   let prevHash = ZERO_HASH;
-  // The first page has no lower bound: a row with seq 0 or less (down to the lowest bigint) is not
-  // in the chain, and is a problem of the first row.
-  let afterSeq: bigint | null = null;
+  const firstSeq = start?.seq ?? 1n;
+  // Without a start row above 1, the first page has no lower bound: a row with seq 0 or less (down
+  // to the lowest bigint) is not in the chain, and is a problem of the first row.
+  let afterSeq: bigint | null = firstSeq > 1n ? firstSeq - 1n : null;
+  if (start !== undefined) walk.firstCheckedSeq = start.seq;
   for (;;) {
     const rows = await readLinkedRows(db, table, afterSeq, PAGE_ROWS);
+    if (start !== undefined && walk.lastSeq === null && rows.length === 0) {
+      return { reason: 'missing_row', firstBrokenSeq: Number(firstSeq) };
+    }
+    if (rows.length > 0 && walk.firstCheckedSeq === null) walk.firstCheckedSeq = 1n;
     for (const linked of rows) {
       const seq = BigInt(linked.seq);
-      const expected = walk.lastSeq === null ? 1n : walk.lastSeq + 1n;
+      const isStart = walk.lastSeq === null;
+      const expected = isStart ? firstSeq : (walk.lastSeq ?? 0n) + 1n;
       if (seq !== expected) return { reason: 'missing_row', firstBrokenSeq: Number(expected) };
       const read = readRow(linked.line, table);
       if (read === null || read.row.hash !== read.hash) {
         return { reason: 'hash_mismatch', firstBrokenSeq: Number(seq) };
       }
-      if (read.row.prev_hash !== prevHash) {
+      // prev_hash of a start row above 1 is not compared: no row below it is read.
+      if (!(isStart && seq > 1n) && read.row.prev_hash !== prevHash) {
         return { reason: 'prev_hash_mismatch', firstBrokenSeq: Number(seq) };
+      }
+      if (isStart && start !== undefined) {
+        if (start.hashes.size !== 1 || !start.hashes.has(read.hash)) {
+          return { reason: 'anchor_mismatch', firstBrokenSeq: Number(seq) };
+        }
       }
       prevHash = read.hash;
       walk.lastSeq = seq;
@@ -256,14 +297,25 @@ function readManifest(
 // the versions: a delete marker does not hide a key. A data object without a manifest is not read:
 // the next daily copy puts its manifest. A manifest at a key that is not the key of a day, with no
 // version, or over MAX_MANIFEST_BYTES is not read: it is a problem without a seq.
+// R1-43: with `copyDays`, 1 listing for each day with the prefix of that day (its manifest and its
+// data object); no other day is listed.
 async function readManifests(
   store: AuditStore,
   database: string,
   table: AuditTable,
+  copyDays?: readonly string[],
 ): Promise<Manifests> {
   const manifests: Manifests = { withRows: [], lastSeq: null, problems: [] };
   const prefix = copyPrefix(database, table);
-  const keys = await storage(() => store.listOldest(prefix));
+  const keys: AuditStoreKey[] = [];
+  if (copyDays === undefined) {
+    keys.push(...(await storage(() => store.listOldest(prefix))));
+  } else {
+    for (const day of copyDays) {
+      const dayPrefix = `${prefix}${day.replaceAll('-', '/')}.`;
+      keys.push(...(await storage(() => store.listOldest(dayPrefix))));
+    }
+  }
   const versions = new Map(keys.map((entry) => [entry.key, entry.oldest]));
   for (const { key, oldest } of keys) {
     if (!key.endsWith(MANIFEST_SUFFIX)) continue;
@@ -469,6 +521,44 @@ async function uncopiedSeq(
   return seq === null ? undefined : BigInt(seq);
 }
 
+// R1-43: the coverage rule of a windowed check. The lowest seq of the linked rows with a seq above
+// `after`, and linked_at from `from` and before `before`.
+async function uncopiedSeqSince(
+  db: Kysely<unknown>,
+  table: AuditTable,
+  after: bigint,
+  from: Date,
+  before: Date,
+): Promise<bigint | undefined> {
+  const found =
+    table === 'audit_event'
+      ? await sql<{ seq: string | null }>`select min(t.seq)::text as seq from public.audit_event t
+          where t.seq > ${after.toString()}::bigint
+            and t.linked_at >= ${from.toISOString()}::timestamptz
+            and t.linked_at < ${before.toISOString()}::timestamptz`.execute(db)
+      : await sql<{ seq: string | null }>`select min(t.seq)::text as seq from public.audit_change t
+          where t.seq > ${after.toString()}::bigint
+            and t.linked_at >= ${from.toISOString()}::timestamptz
+            and t.linked_at < ${before.toISOString()}::timestamptz`.execute(db);
+  const seq = found.rows[0]?.seq ?? null;
+  return seq === null ? undefined : BigInt(seq);
+}
+
+// The anchors of the check: those of the job, else read with the store (windowed with
+// windowDays), else none. The time of the read of the anchors is taken just before the listing.
+async function anchorsOf(
+  central: Kysely<unknown>,
+  options: ChainCheckOptions,
+): Promise<AnchorSet | undefined> {
+  if (options.anchors !== undefined) return options.anchors;
+  const { store, windowDays } = options;
+  if (store === undefined) return undefined;
+  const readAt = await checkTime(central, options.now);
+  return windowDays === undefined
+    ? readAnchors(store, readAt)
+    : readWindowAnchors(store, readAt, windowDays);
+}
+
 // Step 4. The lowest id of the unlinked rows whose recorded_at is older than the database time
 // minus the limit. The order is by the bigint column t.id: `order by id` would take the output
 // column (text), and '10' comes before '9'.
@@ -495,25 +585,28 @@ async function runSteps(
   db: Kysely<unknown>,
   options: ChainCheckOptions,
 ): Promise<ChainCheckResult> {
-  const { database, table } = options;
-  const walk: Walk = { checkedRows: 0, lastSeq: null };
+  const { database, table, store } = options;
+  // A windowed check reads its anchors first: the window gives the copy days.
+  const windowed =
+    store !== undefined &&
+    (options.anchors?.window !== undefined ||
+      (options.anchors === undefined && options.windowDays !== undefined));
+  const walk: Walk = { checkedRows: 0, lastSeq: null, firstCheckedSeq: null, windowed };
 
   const triggerTable = await triggerProblem(db, table);
   if (triggerTable !== undefined) {
     return result(walk, { reason: 'trigger_missing', triggerTable });
   }
 
-  const { store } = options;
-  const manifests = store === undefined ? undefined : await readManifests(store, database, table);
-  // The time of the read of the anchors is taken just before the listing.
-  const anchorSet =
-    options.anchors ??
-    (store === undefined
-      ? undefined
-      : await readAnchors(store, await checkTime(central, options.now)));
+  let anchorSet = windowed ? await anchorsOf(central, options) : undefined;
+  const window = anchorSet?.window;
+  const manifests =
+    store === undefined ? undefined : await readManifests(store, database, table, window?.copyDays);
+  if (!windowed) anchorSet = await anchorsOf(central, options);
   const anchors = anchorSet?.forTable(database, table);
+  const start = anchorSet?.startFor?.(database, table) ?? undefined;
 
-  const chainProblem = await walkChain(db, table, walk);
+  const chainProblem = await walkChain(db, table, walk, start);
   if (chainProblem !== undefined) return result(walk, chainProblem);
 
   const problems: Problem[] = [];
@@ -531,7 +624,16 @@ async function runSteps(
     }
     // The coverage rule has its own check time; the anchor rules use the read time of the anchors.
     const before = coverageStart(await checkTime(db, options.now));
-    const uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
+    let uncopied: bigint | undefined;
+    if (window === undefined) {
+      uncopied = await uncopiedSeq(db, table, copied ?? 0n, before);
+    } else {
+      // A row linked before the copy days is outside the window: an older copy holds it.
+      const from = endOfIstDay(addDays(window.startDay, -1));
+      const startSeq = start?.seq ?? 0n;
+      const after = copied !== null && copied > startSeq ? copied : startSeq;
+      uncopied = await uncopiedSeqSince(db, table, after, from, before);
+    }
     if (uncopied !== undefined) problems.push({ reason: 'copy_mismatch', seq: uncopied });
   }
   if (anchorSet !== undefined && anchors !== undefined) {

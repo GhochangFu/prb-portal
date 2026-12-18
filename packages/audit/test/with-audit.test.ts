@@ -169,6 +169,8 @@ describe('withAudit', () => {
     const both = ['SELECT', 'INSERT'];
     expect(await rights('prb_central')).toEqual({
       prb_app: {
+        // R1-65: the run rows of the anchor job (central 0029).
+        audit_anchor_run: both,
         audit_chain_check: both,
         audit_change: both,
         audit_copy: both,
@@ -209,6 +211,7 @@ describe('withAudit', () => {
         subdivision: ['SELECT'],
       },
       prb_read: {
+        audit_anchor_run: [],
         audit_chain_check: [],
         audit_change: [],
         audit_copy: [],
