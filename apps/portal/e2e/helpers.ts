@@ -11,6 +11,7 @@ export const V1024 = { width: 1024, height: 800 };
 export const V768 = { width: 768, height: 1024 };
 export const V767 = { width: 767, height: 1024 };
 export const V390 = { width: 390, height: 844 };
+export const V375 = { width: 375, height: 812 };
 export const V320 = { width: 320, height: 640 };
 
 export const THEMES = ['light', 'dark', 'contrast'] as const;

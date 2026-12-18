@@ -1,8 +1,9 @@
 'use client';
 // The edit form of the languages: 1 group for each language of the rules, with "Read, write and
-// speak" and "No". A language with no choice is not in the list.
+// speak" and "No". A language with no choice is not in the list. Layout A (R1-78): 1 field grid
+// with 1 cell for each group.
 import { ABILITIES, LANGUAGES, checkLanguages, type LanguageItem } from '@prb/profile/rules';
-import { ChoiceGroup, t, type Lang } from '@prb/ui';
+import { ChoiceGroup, FieldGrid, FieldGridItem, t, type Lang } from '@prb/ui';
 import { useRef, type ReactElement } from 'react';
 import { textOf } from './formData';
 import { ABILITY_KEYS, LANGUAGE_KEYS } from './messages';
@@ -44,22 +45,25 @@ export function LanguagesForm({ lang, version, items }: LanguagesFormProps): Rea
   const stored = new Map(items.map((item) => [item.language, item.ability]));
   return (
     <SectionForm lang={lang} title={t(lang, 'shell.language')} save={save}>
-      {LANGUAGES.map((language) => {
-        const ability = stored.get(language);
-        return (
-          <ChoiceGroup
-            key={language}
-            type="radio"
-            inline
-            name={groupOf(language)}
-            lang={lang}
-            legend={t(lang, LANGUAGE_KEYS[language])}
-            options={ABILITIES.map((value) => ({ value, label: t(lang, ABILITY_KEYS[value]) }))}
-            defaultValues={ability === undefined ? [] : [ability]}
-            error={save.errorOf(groupOf(language))}
-          />
-        );
-      })}
+      <FieldGrid>
+        {LANGUAGES.map((language) => {
+          const ability = stored.get(language);
+          return (
+            <FieldGridItem key={language}>
+              <ChoiceGroup
+                type="radio"
+                inline
+                name={groupOf(language)}
+                lang={lang}
+                legend={t(lang, LANGUAGE_KEYS[language])}
+                options={ABILITIES.map((value) => ({ value, label: t(lang, ABILITY_KEYS[value]) }))}
+                defaultValues={ability === undefined ? [] : [ability]}
+                error={save.errorOf(groupOf(language))}
+              />
+            </FieldGridItem>
+          );
+        })}
+      </FieldGrid>
     </SectionForm>
   );
 }
