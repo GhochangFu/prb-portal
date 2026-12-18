@@ -446,6 +446,49 @@ describe('the daily summary of the anchor job', () => {
     expect(await summaryObjects(root, bucket)).toHaveLength(0);
     const next = await runAnchor(world, store, AT_0205);
     expectAnchored(next);
+    const summaries = await summaryObjects(root, bucket);
+    expect(summaries).toHaveLength(1);
+    const [view] = summaries.map(viewOf) as [SummaryView];
+    expectSummaryKey(view.key, '2026-12-07');
+    expect(view.day).toBe('2026-12-07');
+    expect(view.objectCount).toBe('2');
+    expect(pointsOf(view)).toEqual(stateKPoints());
+  }, 120_000);
+
+  it('TC-R1-43-07 (lost claim) a run whose claim session ends before the put writes no summary', async () => {
+    const { bucket, store: real } = await fresh();
+    await stateK(world, real);
+    let ended = 0;
+    const store: AuditStore = {
+      ...real,
+      assertWriteOnce: () => real.assertWriteOnce(),
+      listOldest: async (prefix) => {
+        if (ended === 0 && prefix.startsWith('audit-anchor/2026/12/07/')) {
+          // The session that holds the claim ends (as with idle_in_transaction_session_timeout).
+          ended = await withAdmin(world, CENTRAL, async (admin) => {
+            const holders = await admin.query(
+              "select pid from pg_catalog.pg_locks where locktype = 'advisory' and classid = 7263 and objid = 21 and granted",
+            );
+            for (const { pid } of holders.rows as { pid: number }[]) {
+              await admin.query('select pg_catalog.pg_terminate_backend($1)', [pid]);
+            }
+            return holders.rows.length;
+          });
+        }
+        return real.listOldest(prefix);
+      },
+    };
+
+    const lost = await runAnchor(world, store, AT_0105);
+
+    expect(ended).toBe(1);
+    expectAnchored(lost);
+    expect(await summaryObjects(root, bucket)).toHaveLength(0);
+    expect(linesAt(lost.lines, 'error').map((line) => (line as { event?: string }).event)).toEqual([
+      'audit_anchor_day_failed',
+    ]);
+    const next = await runAnchor(world, real, AT_0205);
+    expectAnchored(next);
     expect(await summaryObjects(root, bucket)).toHaveLength(1);
   }, 120_000);
 
