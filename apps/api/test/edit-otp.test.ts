@@ -45,10 +45,9 @@ const world = useSubmitWorld();
 const nextCodes = vi.hoisted((): number[] => []);
 vi.mock('node:crypto', async (original) => {
   const crypto = await original<typeof import('node:crypto')>();
-  const randomInt = (...args: Parameters<typeof crypto.randomInt>): unknown => {
-    const next = nextCodes.shift();
-    return next === undefined ? Reflect.apply(crypto.randomInt, crypto, args) : next;
-  };
+  // The forms with numbers only (the OTP service calls randomInt(min, max)).
+  const real = crypto.randomInt as unknown as (...args: number[]) => number;
+  const randomInt = (...args: number[]): number => nextCodes.shift() ?? real(...args);
   return { ...crypto, default: { ...crypto, randomInt }, randomInt };
 });
 
