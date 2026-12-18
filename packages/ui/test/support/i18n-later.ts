@@ -272,4 +272,9 @@ export const R1_22_KEYS: readonly string[] = [
   'edit.error.fee',
   'edit.error.unavailable',
   'edit.error.generic',
+  // Owner answer Q5 (b) of 2026-12-18: an SMS OTP and an e-mail OTP.
+  'edit.otpSentBoth',
+  'edit.otpEmailSent',
+  'edit.otpEmailLabel',
+  'edit.error.otpEmail',
 ];

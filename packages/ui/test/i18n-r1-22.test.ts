@@ -54,6 +54,13 @@ const NEW_EN: Readonly<Record<string, string>> = {
   'edit.error.fee': 'This change makes the fee different. You cannot make this change online now.',
   'edit.error.unavailable': 'You cannot edit this application.',
   'edit.error.generic': 'We could not save your changes. Try again.',
+  // Owner answer Q5 (b) of 2026-12-18: an SMS OTP and an e-mail OTP.
+  'edit.otpSentBoth':
+    'We sent 2 OTPs: 1 by SMS and 1 by e-mail. You need both to save your changes.',
+  'edit.otpEmailSent': 'We sent another OTP to your e-mail address.',
+  'edit.otpEmailLabel': 'OTP from the e-mail',
+  'edit.error.otpEmail':
+    'The code is not correct or has expired. Check the e-mail or send a new OTP.',
 };
 
 const en = readMessages('en');
