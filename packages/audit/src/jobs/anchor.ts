@@ -317,7 +317,7 @@ export async function runAuditAnchor(
   // R1-43: the summary of the day before. An error here does not fail the run: the anchor object
   // of the run is in the store.
   try {
-    await writeDaySummary(deps.store, now, deps.retentionDays);
+    await writeDaySummary(deps.store, now, deps.retentionDays, deps.centralDatabaseUrl);
   } catch (error) {
     deps.logger.error(
       { event: 'audit_anchor_day_failed', ...errorFields(error) },

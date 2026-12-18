@@ -5,8 +5,15 @@
 // the run of 23:05 of day D has finished its put, so the count is complete. Only the day before
 // the run is looked at: a missed summary is not written later (the windowed check then starts at
 // the lowest anchor of its window). The summary writes no database row and no run row.
+// Exactly 1 writer for each day (lead review of PR #108): the look for a summary, the reads and the
+// put run while the run holds the claim, the advisory lock (7263, 21) of prb_central, in 1 short
+// transaction. A run that cannot take the claim at once (another run writes the summary) writes
+// nothing ('claimed'). Without the claim, 2 runs could both see no summary and put 2 summaries;
+// with an anchor of day D put between their reads, the 2 summaries differ and each table gets an
+// anchor_mismatch for that day that cannot be cleared.
 // No value of this file goes to a log line.
 import { randomBytes } from 'node:crypto';
+import { sql, type Kysely } from 'kysely';
 import {
   MAX_ANCHOR_BYTES,
   anchorPrefixOfDay,
@@ -15,21 +22,45 @@ import {
   readAnchorObject,
 } from '../anchors.js';
 import { summaryBytes, summaryKey, summaryPrefix, type SummaryPoint } from '../anchor-summary.js';
+import { openDatabase, parseConnectionUrl } from '../connection.js';
 import { addDays, istClock, istDay } from '../days.js';
 import { storage, type AuditStore } from '../store.js';
 
-export type DaySummaryResult = 'too_early' | 'exists' | 'no_anchors' | 'written';
+export type DaySummaryResult = 'too_early' | 'claimed' | 'exists' | 'no_anchors' | 'written';
 
 // The number of anchor objects that are read at the same time.
 const READ_CONCURRENCY = 8;
 
-// The summary of the IST day before `now`. A storage error is thrown (marked with storage()).
+// The summary of the IST day before `now`, written only under the claim of prb_central. A storage
+// error and an error of the central database are thrown (a storage error marked with storage()).
 export async function writeDaySummary(
   store: AuditStore,
   now: Date,
   retentionDays: number,
+  centralDatabaseUrl: string,
 ): Promise<DaySummaryResult> {
   if (istClock(now).slice(11, 13) < '01') return 'too_early';
+  let db: Kysely<unknown> | undefined;
+  try {
+    db = openDatabase<unknown>(parseConnectionUrl(centralDatabaseUrl), 1);
+    return await db.transaction().execute(async (trx) => {
+      const claim = await sql<{
+        claimed: boolean;
+      }>`select pg_catalog.pg_try_advisory_xact_lock(7263, 21) as claimed`.execute(trx);
+      if (claim.rows[0]?.claimed !== true) return 'claimed';
+      return putDaySummary(store, now, retentionDays);
+    });
+  } finally {
+    await db?.destroy().catch(() => undefined);
+  }
+}
+
+// The steps of the summary; the caller holds the claim.
+async function putDaySummary(
+  store: AuditStore,
+  now: Date,
+  retentionDays: number,
+): Promise<DaySummaryResult> {
   const day = addDays(istDay(now), -1);
   const summaries = await storage(() => store.listOldest(summaryPrefix(day)));
   if (summaries.length > 0) return 'exists';
