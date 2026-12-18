@@ -92,6 +92,24 @@ describe('planEdit (R1-22 P9)', () => {
     });
   });
 
+  it('R1-22 P9 e2 an empty category list permits no category change (deny by default)', () => {
+    // Legacy MST_CategoryAllowedEdit: a pair that is not in the list is refused. A file that
+    // has no pairs permits no change, not each change.
+    const noPairs: EditWindowFacts = { ...WINDOW, categoryChanges: [] };
+    const input = a1();
+    expect(
+      planEdit({ rules: DRIVE.rules, editWindow: noPairs, ...input, changes: { category: 'O' } }),
+    ).toEqual({ ok: false, code: 'category_change_not_allowed' });
+    // The same category is no change of the category: the other changes go on.
+    const same = planEdit({
+      rules: DRIVE.rules,
+      editWindow: noPairs,
+      ...a1(),
+      changes: { category: 'G', service_years: 5 },
+    });
+    expect(same.ok).toBe(true);
+  });
+
   it('R1-22 P9 f the stored value gives no_change; an NFD text of the stored NFC text also', () => {
     expect(plan(a1(), { service_years: 3 })).toEqual({ ok: false, code: 'no_change' });
     expect(plan(a1(), {})).toEqual({ ok: false, code: 'no_change' });

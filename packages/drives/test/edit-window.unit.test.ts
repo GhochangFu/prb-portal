@@ -13,8 +13,8 @@ import { DRIVES_ROOT, drivePath, driveBytes } from './support/files.js';
 const FIXTURES = new URL('./fixtures/', import.meta.url);
 const SOURCE = 'wbp_cons_2024';
 
-/** The edit window of `D_E` (test-case file). */
-const D_E_WINDOW = {
+/** The dates, the count and the fields of the edit window of `D_E` (test-case file). */
+const D_E_FIELDS = {
   opensAt: '2024-04-08T00:00:00+05:30',
   closesAt: '2024-04-14T23:59:59+05:30',
   maxEdits: 1,
@@ -26,6 +26,14 @@ const CC = [
   { from: 'G', to: ['O', 'C', 'T'] },
   { from: 'O', to: ['G', 'C', 'T'] },
 ];
+
+/** The edit window of `D_E` (test-case file): the fields and `CC`. */
+const D_E_WINDOW = { ...D_E_FIELDS, categoryChanges: CC };
+
+/** A window with these fields and no `categoryChanges` key (the fields do not hold `category`). */
+function fieldsOnly(fields: unknown): Record<string, unknown> {
+  return { fields, categoryChanges: undefined };
+}
 
 function errorsOf(result: DriveConfigResult): unknown[] {
   return result.ok ? [] : result.errors;
@@ -103,8 +111,8 @@ describe('TC-R1-22-01 the edit keys are optional; an old file keeps its hash', (
   });
 
   it('TC-R1-22-01 (c) fields in the order of the file', () => {
-    const facts = factsOf(withWindow({ fields: ['category', 'service_years'] }));
-    expect(facts.editWindow?.fields).toEqual(['category', 'service_years']);
+    const facts = factsOf(withWindow(fieldsOnly(['service_years', 'class_x_year'])));
+    expect(facts.editWindow?.fields).toEqual(['service_years', 'class_x_year']);
     expect(facts.editWindow?.categoryChanges).toEqual([]);
   });
 
@@ -132,21 +140,21 @@ describe('TC-R1-22-01 the edit keys are optional; an old file keeps its hash', (
 
 describe('TC-R1-22-02 a wrong edit key gives exactly 1 error with its path', () => {
   it.each([
-    ['(a) an empty list', { fields: [] }, err('editWindow.fields', 'empty_list')],
-    ['(b) an unknown field', { fields: ['xyz'] }, err('editWindow.fields[0]', 'unknown_field')],
+    ['(a) an empty list', fieldsOnly([]), err('editWindow.fields', 'empty_list')],
+    ['(b) an unknown field', fieldsOnly(['xyz']), err('editWindow.fields[0]', 'unknown_field')],
     [
       '(c) a duplicate',
-      { fields: ['category', 'category'] },
+      { fields: ['category', 'category'], categoryChanges: CC },
       err('editWindow.fields[1]', 'duplicate'),
     ],
-    ['(d) photo', { fields: ['photo'] }, err('editWindow.fields[0]', 'upload_slot')],
-    ['(d) signature', { fields: ['signature'] }, err('editWindow.fields[0]', 'upload_slot')],
+    ['(d) photo', fieldsOnly(['photo']), err('editWindow.fields[0]', 'upload_slot')],
+    ['(d) signature', fieldsOnly(['signature']), err('editWindow.fields[0]', 'upload_slot')],
     [
       '(d) document.caste',
-      { fields: ['document.caste'] },
+      fieldsOnly(['document.caste']),
       err('editWindow.fields[0]', 'upload_slot'),
     ],
-    ['(e) a text', { fields: 'category' }, err('editWindow.fields', 'invalid_value')],
+    ['(e) a text', fieldsOnly('category'), err('editWindow.fields', 'invalid_value')],
     [
       '(f) an unknown option',
       { categoryChanges: [{ from: 'G', to: ['X'] }] },
@@ -162,6 +170,11 @@ describe('TC-R1-22-02 a wrong edit key gives exactly 1 error with its path', () 
       { fields: ['service_years'], categoryChanges: CC },
       err('editWindow.categoryChanges', 'needs_category'),
     ],
+    [
+      '(i) category in fields and no list of pairs',
+      { categoryChanges: undefined },
+      err('editWindow.categoryChanges', 'needs_pairs'),
+    ],
   ])('TC-R1-22-02 %s', (_case, window, error) => {
     expect(errorsOf(withWindow(window))).toStrictEqual([error]);
   });
@@ -174,7 +187,7 @@ describe('TC-R1-22-03 the identity fields cannot change in an edit', () => {
     ['(c) father_name', 'father_name', 'unknown_field'],
     ['(d) gender', 'gender', 'identity_field'],
   ])('TC-R1-22-03 %s', (_case, field, code) => {
-    expect(errorsOf(withWindow({ fields: [field] }))).toStrictEqual([
+    expect(errorsOf(withWindow(fieldsOnly([field])))).toStrictEqual([
       err('editWindow.fields[0]', code),
     ]);
   });
@@ -182,13 +195,13 @@ describe('TC-R1-22-03 the identity fields cannot change in an edit', () => {
 
 describe('TC-R1-22-04 a listed field that shows another field', () => {
   it('TC-R1-22-04 govt_employed alone names govt_organisation', () => {
-    expect(errorsOf(withWindow({ fields: ['govt_employed'] }))).toStrictEqual([
+    expect(errorsOf(withWindow(fieldsOnly(['govt_employed'])))).toStrictEqual([
       err('editWindow.fields', 'shows_unlisted_field', { field: 'govt_organisation' }),
     ]);
   });
 
   it('TC-R1-22-04 govt_employed with govt_organisation loads', () => {
-    expect(errorsOf(withWindow({ fields: ['govt_employed', 'govt_organisation'] }))).toEqual([]);
+    expect(errorsOf(withWindow(fieldsOnly(['govt_employed', 'govt_organisation'])))).toEqual([]);
   });
 });
 
