@@ -27,7 +27,12 @@ function editSeed(extra: SeedInput = {}): SeedInput {
     ...extra,
     edit: (config) => {
       const window = config.editWindow as Record<string, unknown>;
-      config.editWindow = { ...window, fields: ['category', 'class_x_year'] };
+      config.editWindow = {
+        ...window,
+        fields: ['category', 'class_x_year'],
+        // R1-22 review fix 1: category in fields needs its pairs.
+        categoryChanges: [{ from: 'G', to: ['O', 'A'] }],
+      };
     },
   };
 }
