@@ -1212,3 +1212,28 @@ questions 10 and 12.
     `NOTIFY_JOB_KEY`. A: the same names and values as the OTP service and the worker. B: an own
     HMAC key for the staff codes (`NOTIFY_JOB_KEY` must stay equal to the worker).
     **Recommended: A.**
+
+## Owner answers (2026-12-18, lead review of #110)
+
+| Question                                                      | Answer                                                                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Q1 warning time                                               | **300 s** (not 120): the default of `CONSOLE_SESSION_WARNING_SECONDS` is 300; the range stays 30 to 600.           |
+| Q2 OTP life and length                                        | The R1-05 values (6 digits, 600 s, 5 tries, token 600 s).                                                          |
+| Q3 reset ends sessions and trusted devices                    | Yes, both.                                                                                                         |
+| Q4 who can reset a super admin                                | Self-service (the 2FA still applies; the break-glass command stays).                                               |
+| Q5 reset with no active 2FA                                   | No reset (the decoy).                                                                                              |
+| Q6 the second-factor tries lock                               | **Clear** it on a successful reset (not keep), with 1 audit row `staff.login_unlock` `{ "by": "password_reset" }`. |
+| Q7 Escape in the warning                                      | The same as "Stay signed in".                                                                                      |
+| Q8 audit row for an unknown e-mail                            | Yes.                                                                                                               |
+| Q9 Bengali console texts                                      | English now.                                                                                                       |
+| Q10 e-mail in `audit_change`                                  | Keep.                                                                                                              |
+| Q11 IP-only limit of the reset request                        | Follow-up: R1-81.                                                                                                  |
+| Q12 the answer time when the queue Redis is down              | Keep now; follow-up for the staff and the candidate reset: R1-82.                                                  |
+| Q13 the notice template                                       | Reuse `account_security_notice_email`.                                                                             |
+| Q14 the queue Redis in the admin `/health`                    | Follow-up: R1-83.                                                                                                  |
+| Q15 the admin group holds `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` | Accept.                                                                                                            |
+
+Fixes of the lead review: the complete ends the sessions and the trusted devices before the write,
+uses the token in the transaction of the write (a failed write keeps it), and ends them again after
+the commit with up to 3 tries; `updateStaffPassword` needs the status `active`; `GET
+/admin/v1/session` never moves the idle end (`@NoSessionTouch`).
