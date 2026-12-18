@@ -3729,7 +3729,8 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   the gender field, `identity_field`) or a second time in the list (`duplicate`). A field that is
   not in the list and is shown (`showIf`) by a listed field gives `shows_unlisted_field`.
 - `editWindow.categoryChanges` (R1-22, optional): a list of `{ from, to }`, `to` a list of 1 or
-  more category codes. It needs the category field in `fields` (`needs_category`). Each code is
+  more category codes. It needs the category field in `fields` (`needs_category`), and the
+  category field in `fields` needs this list (`needs_pairs`: deny by default). Each code is
   an option of the category field (`unknown_option`), `from` is unique, and a `to` is not the
   `from` (`same_category`) and not 2 times in its list (`duplicate`). A category change that is
   not in the list is refused at the save (`category_change_not_allowed`).

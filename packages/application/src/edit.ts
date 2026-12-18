@@ -1,6 +1,6 @@
 // R1-22 (design §8.6): the edit of a submitted application in the edit window. Pure functions; the
 // service reads the row, checks the window, the count, the version and the token, and writes.
-import type { CandidateResult, EditWindowFacts } from '@prb/drives';
+import { DOCUMENT_SLOT_PREFIX, type CandidateResult, type EditWindowFacts } from '@prb/drives';
 import { PROFILE_FIELDS } from '@prb/eligibility';
 import type { RuleConfig } from '@prb/rules';
 import { z } from 'zod';
@@ -179,9 +179,6 @@ function categoryPermitted(window: EditWindowFacts, from: unknown, to: unknown):
   return pair !== undefined && typeof to === 'string' && pair.to.includes(to);
 }
 
-/** The prefix of the upload slot of a document (`document.<id>`). */
-const DOCUMENT_SLOT = 'document.';
-
 /**
  * The documents that the change makes necessary (owner review Q12): the document IDs that the
  * rules require after the change, not before it, and that have no uploaded slot, in the order of
@@ -198,7 +195,9 @@ function documentsNeeded(
   const uploaded = new Set(uploadedSlots);
   return rules.documents
     .map((document) => document.id)
-    .filter((id) => required.has(id) && !earlier.has(id) && !uploaded.has(DOCUMENT_SLOT + id));
+    .filter(
+      (id) => required.has(id) && !earlier.has(id) && !uploaded.has(DOCUMENT_SLOT_PREFIX + id),
+    );
 }
 
 /**

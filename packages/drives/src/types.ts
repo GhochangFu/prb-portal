@@ -17,7 +17,7 @@ export interface EditWindowFacts {
   maxEdits: number;
   /** R1-22: the form fields that an edit can change, in the order of the file. `[]`: no field. */
   fields: readonly string[];
-  /** R1-22: the permitted category changes. `[]`: each option of the category field. */
+  /** R1-22: the permitted category changes. Deny by default: a change not in the list is refused. */
   categoryChanges: readonly CategoryChange[];
 }
 
