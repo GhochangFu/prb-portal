@@ -135,6 +135,11 @@ the later retention item), Q4 A (`audit.read`), Q5 A (no signature). The build d
   anchor of day D put between their reads, the 2 locked summaries differ and each table gets an
   `anchor_mismatch` for that day that nobody can clear. TC-R1-43-07 now requires exactly 1 summary;
   new TC-R1-43-07 (claim).
+- Item gate of this fix: the claim session can end while the store calls run (the pool's
+  `idle_in_transaction_session_timeout` of 15 minutes, with a slow store), and that frees the lock.
+  So the run runs `select 1` on the claim session just before the put; when the session has ended,
+  this throws and no summary is put (`audit_anchor_day_failed`). New TC-R1-43-07 (lost claim). A
+  short time between this check and the put stays; it needs a session end in that time.
 - Follow-up R1-79: write a missed daily summary later (backfill), so that the windowed check never
   falls back to rule (b) of D11 after an outage.
 

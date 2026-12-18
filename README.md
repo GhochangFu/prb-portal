@@ -541,7 +541,9 @@ A run of `audit-anchor` at or after 01:00 IST of day D + 1 puts 1 summary object
   D has finished, so `objectCount` is complete. A backfill of a missed summary is item R1-79.
 - Exactly 1 writer for each day: the run looks for a summary, reads the anchors and puts the
   summary only while it holds the advisory lock `(7263, 21)` of `prb_central` (in 1 short
-  transaction). A run that cannot take that lock at once writes no summary.
+  transaction). A run that cannot take that lock at once writes no summary. Just before the put,
+  the run checks that its lock session is still alive (the pool ends a session that is idle in a
+  transaction for 15 minutes); if it is not, the run writes no summary.
 - A storage error of this step gives 1 line `audit_anchor_day_failed`, and the run does not fail.
 
 ### The windowed chain check (R1-43)
