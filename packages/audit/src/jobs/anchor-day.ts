@@ -10,7 +10,8 @@
 // transaction. A run that cannot take the claim at once (another run writes the summary) writes
 // nothing ('claimed'). Without the claim, 2 runs could both see no summary and put 2 summaries;
 // with an anchor of day D put between their reads, the 2 summaries differ and each table gets an
-// anchor_mismatch for that day that cannot be cleared.
+// anchor_mismatch for that day that cannot be cleared. The run checks that its claim session is
+// still alive just before the put: a session ended by the idle timeout frees the claim.
 // No value of this file goes to a log line.
 import { randomBytes } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
@@ -48,7 +49,12 @@ export async function writeDaySummary(
         claimed: boolean;
       }>`select pg_catalog.pg_try_advisory_xact_lock(7263, 21) as claimed`.execute(trx);
       if (claim.rows[0]?.claimed !== true) return 'claimed';
-      return putDaySummary(store, now, retentionDays);
+      // The claim session can end while the store calls run (idle_in_transaction_session_timeout
+      // of the pool, with a slow store); a query on it just before the put then throws.
+      const stillClaimed = async (): Promise<void> => {
+        await sql`select 1`.execute(trx);
+      };
+      return putDaySummary(store, now, retentionDays, stillClaimed);
     });
   } finally {
     await db?.destroy().catch(() => undefined);
@@ -60,6 +66,7 @@ async function putDaySummary(
   store: AuditStore,
   now: Date,
   retentionDays: number,
+  stillClaimed: () => Promise<void>,
 ): Promise<DaySummaryResult> {
   const day = addDays(istDay(now), -1);
   const summaries = await storage(() => store.listOldest(summaryPrefix(day)));
@@ -92,6 +99,7 @@ async function putDaySummary(
   }
   const body = summaryBytes(day, [...points.values()], keys.length);
   const key = summaryKey(day, randomBytes(16).toString('hex'));
+  await stillClaimed();
   await storage(() => store.put(key, body, anchorRetainUntil(now, retentionDays)));
   return 'written';
 }
