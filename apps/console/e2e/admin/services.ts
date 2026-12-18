@@ -79,6 +79,13 @@ const RECORD_REASON = 'R1-29 console e2e seed';
 const STEP_IP = '127.0.0.1';
 
 type App = Awaited<ReturnType<typeof createApp>>;
+// R1-45 (planner decision P10): the notifier of the staff runtime and 1 job that it gets.
+type StaffNotifier = ReturnType<
+  NonNullable<NonNullable<NonNullable<Parameters<typeof createApp>[1]>['staff']>['notifier']>
+>;
+type NotifyInput = Parameters<StaffNotifier['enqueue']>[0];
+// The template of the code of the staff password reset.
+const RESET_TEMPLATE = 'otp_staff_password_reset_email';
 
 // A fault of the forwarder: it answers the next request with the method and the path (the path
 // with or without the query) with the status and the body, and does not send it to M.
@@ -119,6 +126,9 @@ export type ControlOp =
   // (5 digits), in place of the applications of the reset (`GX`: count 2500). reset gives back
   // the applications of the reset.
   | { op: 'app-copies'; driveCode: string; count: number }
+  // R1-45: the answer also has `code`, the code of the last job of the reset template to the
+  // e-mail (the recorder notifier of M). Only the test process gets the code.
+  | { op: 'reset-code'; email: string }
   // The real clock, no fault, Redis running, M running with the default settings.
   | { op: 'reset' };
 
@@ -340,12 +350,22 @@ async function start(
   let fixedMs: number | null = null;
   const now = (): Date => new Date(fixedMs ?? Date.now());
 
+  // R1-45: the recorder of the jobs of M (no worker runs). Each job also goes to the queue.
+  const jobs: NotifyInput[] = [];
+  const recordJobs = (inner: StaffNotifier): StaffNotifier => ({
+    enqueue(input) {
+      jobs.push(input);
+      return inner.enqueue(input);
+    },
+  });
+  let answer: Record<string, string> = {};
+
   let m: App | undefined;
   let mOverrides: Record<string, string> = {};
   const startM = async (overrides: Record<string, string>): Promise<void> => {
     const app = await createApp(loadApiConfig({ ...baseEnv, ...overrides, NODE_ENV: 'test' }), {
       logStream: createWriteStream(apiLog, { flags: 'a' }),
-      staff: { now },
+      staff: { now, notifier: recordJobs },
       signals: false,
       modules: [applicationSourceModule(fake)],
     });
@@ -515,7 +535,16 @@ async function start(
           }),
         );
         return;
+      case 'reset-code': {
+        const code = jobs
+          .filter((job) => job.templateCode === RESET_TEMPLATE && job.recipient === op.email)
+          .at(-1)?.variables.code;
+        if (code === undefined) throw new Error('no reset job for the e-mail');
+        answer = { code };
+        return;
+      }
       case 'reset':
+        jobs.length = 0;
         fixedMs = null;
         fault = undefined;
         resetFake();
@@ -541,9 +570,10 @@ async function start(
           return;
         }
         const op = JSON.parse(await readBody(req)) as ControlOp;
+        answer = {};
         await handle(op);
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ nowMs: now().getTime() }));
+        res.end(JSON.stringify({ nowMs: now().getTime(), ...answer }));
       } catch (error) {
         res.writeHead(500, { 'content-type': 'text/plain' });
         res.end(error instanceof Error ? error.message : String(error));

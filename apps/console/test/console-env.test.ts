@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { ConfigError } from '@prb/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { consoleTrustProxyHops, loadConsoleEnv, loadFilesOrigin } from '../lib/console-env.js';
+import {
+  consoleTrustProxyHops,
+  loadConsoleEnv,
+  loadFilesOrigin,
+  loadSessionWarningSeconds,
+} from '../lib/console-env.js';
 
 /** The error of loadConsoleEnv for an environment, or undefined. */
 function errorOf(env: NodeJS.ProcessEnv): unknown {
@@ -142,4 +147,36 @@ describe('console FILES_S3_PUBLIC_ENDPOINT', () => {
     const text = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
     expect(text).toMatch(/^# The console server .*FILES_S3_PUBLIC_ENDPOINT/m);
   });
+});
+
+describe('console CONSOLE_SESSION_WARNING_SECONDS', () => {
+  /** The error of loadSessionWarningSeconds for a value, or undefined. */
+  function warningErrorOf(value: string): unknown {
+    try {
+      loadSessionWarningSeconds({ NODE_ENV: 'test', CONSOLE_SESSION_WARNING_SECONDS: value });
+      return undefined;
+    } catch (error) {
+      return error;
+    }
+  }
+
+  it('TC-R1-52-01 no value gives 300 (owner answer Q1); 30 and 600 load', () => {
+    expect(loadSessionWarningSeconds({ NODE_ENV: 'test' })).toBe(300);
+    expect(
+      loadSessionWarningSeconds({ NODE_ENV: 'test', CONSOLE_SESSION_WARNING_SECONDS: '30' }),
+    ).toBe(30);
+    expect(
+      loadSessionWarningSeconds({ NODE_ENV: 'test', CONSOLE_SESSION_WARNING_SECONDS: '600' }),
+    ).toBe(600);
+  });
+
+  it.each(['29', '601', '', '1e2', '120.5', 'two'])(
+    'TC-R1-52-01 the value "%s" gives a ConfigError with only the name',
+    (value) => {
+      const error = warningErrorOf(value);
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).variables).toEqual(['CONSOLE_SESSION_WARNING_SECONDS']);
+      if (value) expect((error as ConfigError).message).not.toContain(value);
+    },
+  );
 });

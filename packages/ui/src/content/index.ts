@@ -13,7 +13,7 @@ export type { EligibilityRow } from './EligibilityList.js';
 export { EmptyState } from './EmptyState.js';
 export type { EmptyStateProps } from './EmptyState.js';
 export { Modal } from './Modal.js';
-export type { ModalProps } from './Modal.js';
+export type { ModalAction, ModalOtherAction, ModalProps } from './Modal.js';
 export { Notice } from './Notice.js';
 export type { NoticeProps, NoticeTone } from './Notice.js';
 export { PageHeader } from './PageHeader.js';

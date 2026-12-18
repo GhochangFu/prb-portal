@@ -3,23 +3,38 @@
 // logins, the login limit of the password (R1-46: a delay per account and IP address and an account
 // lock, prefix staff:lim:) and its metric counters, the trusted devices (R1-70, prefix staff:trust:),
 // the tries of the second factor, the IP limit of the login and the last accepted TOTP steps. It has the shape of the runtime of the candidate accounts
-// (apps/api/src/account/account.runtime.ts), with no queue: the admin group sends no message.
+// (apps/api/src/account/account.runtime.ts). R1-45: 1 Redis client for the queue `notification`
+// (REDIS_QUEUE_URL), the notifier, the OTP service of the staff password reset (the staff recipient
+// directory) and the 2 limit sets of the reset (prefixes staff:reset:req: and staff:reset:ver:).
+// The group never sends a message: the worker sends.
 import type { OnModuleDestroy } from '@nestjs/common';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import {
+  createNotifier,
+  createOtpService,
+  openNotificationQueue,
+  type Notifier,
+  type OtpConfig,
+  type OtpService,
+} from '@prb/notify';
+import {
   STAFF_LOGIN_LIMIT_PREFIX,
   STAFF_LOGIN_TRUST_PREFIX,
+  STAFF_RESET_REQUEST_PREFIX,
+  STAFF_RESET_VERIFY_PREFIX,
   createStaffPasswordHasher,
   recoveryCodeKey,
   type StaffConfig,
   type StaffPasswordHasher,
 } from '@prb/staff';
 import { traceRedis, type Telemetry } from '@prb/telemetry';
+import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
 import { createLoginLimit, type LoginLimit } from '../common/login-limit/login-limit.store.js';
 import { createLoginMetrics, type LoginMetrics } from '../common/login-limit/login-metrics.js';
 import { createLoginTrust, type LoginTrust } from '../common/login-trust/login-trust.store.js';
+import { createStaffRecipientDirectory } from './password-reset/staff-directory.js';
 import { createStaffAttempts, type StaffAttempts } from './session/attempts.store.js';
 import { createStaffIpLimit, type StaffIpLimit } from './session/ip-limit.store.js';
 import { createPendingStore, type PendingStore } from './session/pending.store.js';
@@ -32,9 +47,10 @@ export interface StaffAppOptions {
   now?: () => Date; // the clock of the staff services
   // Wraps the hash functions (a test counts the calls).
   hasher?: (inner: StaffPasswordHasher) => StaffPasswordHasher;
-  // The telemetry handle of the group (R1-40). The runtime has no queue: the spans of Redis and
-  // PostgreSQL need only the context of the request.
+  // The telemetry handle of the group (R1-40): the spans of the queue `notification`.
   telemetry?: Telemetry;
+  // Wraps the notifier (R1-45: a test or the e2e services record the jobs).
+  notifier?: (inner: Notifier) => Notifier;
   // The statement limits of the audit log view (R1-28 gate); a test lowers them.
   auditTimeouts?: AuditTimeouts;
 }
@@ -50,6 +66,7 @@ export interface StaffRuntime {
   now: () => Date;
   db: Kysely<unknown>; // prb_central as prb_app
   redis: Redis;
+  queueRedis: Redis; // the Redis of the queue (REDIS_QUEUE_URL, R1-45)
   hasher: StaffPasswordHasher;
   recoveryKey: Buffer; // recoveryCodeKey(config.totpKey)
   sessions: StaffSessionStore;
@@ -60,6 +77,14 @@ export interface StaffRuntime {
   secondFactorTries: StaffAttempts;
   ipLimit: StaffIpLimit;
   totpSteps: TotpStepStore;
+  // R1-45: the OTP settings, the notifier of the queue `notification`, the OTP service of the staff
+  // password reset (directory: the staff accounts that can reset) and the 2 limit sets of the reset
+  // (the values of the login limit, STAFF_LOGIN_*).
+  otpConfig: OtpConfig;
+  notifier: Notifier;
+  otp: OtpService;
+  resetRequestLimit: LoginLimit; // prefix staff:reset:req:
+  resetVerifyLimit: LoginLimit; // prefix staff:reset:ver:
   // R1-28 (planner decision D2): a new pool with the login of the central URL. null: the central
   // database; else the server and the database of a drive_database row. The caller closes it. The
   // URL and the password stay in the runtime. statementTimeoutMs: the statement timeout of each
@@ -84,19 +109,36 @@ export interface PoolTarget {
 export interface StaffConnections {
   centralDatabaseUrl: string;
   redisUrl: string;
+  redisQueueUrl: string;
 }
 
 // A Redis command that does not get an answer fails after 2 seconds (as in apps/otp).
 const COMMAND_TIMEOUT_MS = 2000;
 
+// BullMQ waits without a time limit for a client that is not ready (for example with a wrong
+// password of the queue Redis). The add fails after the command time limit (as in the runtime of
+// the candidate accounts).
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('the queue Redis does not answer'));
+    }, ms);
+  });
+  return Promise.race([work, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
 function ignore(): void {
   // The health check reports a lost Redis. A command that fails gives its error to the route.
 }
 
-// Opens the runtime. The pool and the Redis client connect at their first use: the start does not
-// wait for PostgreSQL or Redis. onModuleDestroy closes Redis and the pool.
+// Opens the runtime. The pool and the Redis clients connect at their first use: the start does not
+// wait for PostgreSQL or Redis. onModuleDestroy closes the queue, the 2 Redis clients and the pool.
 export async function openStaffRuntime(
   config: StaffConfig,
+  otp: OtpConfig,
   connections: StaffConnections,
   options: StaffAppOptions = {},
 ): Promise<StaffRuntime & OnModuleDestroy> {
@@ -113,7 +155,58 @@ export async function openStaffRuntime(
     }),
   );
   redis.on('error', ignore);
+  // The Redis of the queue (design §15): its own client with the same time limits.
+  const queueRedis = new Redis(connections.redisQueueUrl, {
+    maxRetriesPerRequest: 1,
+    commandTimeout: COMMAND_TIMEOUT_MS,
+  });
+  queueRedis.on('error', ignore);
+  // The PRODUCER spans of the queue (R1-40); undefined with telemetry off.
+  const bullmq = options.telemetry?.bullmq();
+  // The queue opens at the first job: a start of the group writes no key to the queue Redis
+  // (TC-R1-39-21). Most requests of the group send no message.
+  let queue: Queue | undefined;
+  const queueOf = (): Queue => {
+    if (queue === undefined) {
+      queue = openNotificationQueue({
+        connection: queueRedis,
+        ...(bullmq === undefined ? {} : { telemetry: bullmq }),
+      });
+      queue.on('error', ignore);
+    }
+    return queue;
+  };
+  const innerNotifier = createNotifier({
+    queue: {
+      add: (name, data, jobOptions) =>
+        withTimeout(queueOf().add(name, data, jobOptions), COMMAND_TIMEOUT_MS),
+    },
+    jobKey: otp.notifyJobKey,
+    attempts: otp.attempts,
+    backoffMs: otp.backoffMs,
+    now,
+  });
+  const notifier = options.notifier?.(innerNotifier) ?? innerNotifier;
   const hmacKey = config.sessionHmacKey;
+  // The login limit and the 2 limit sets of the reset have the same values (STAFF_LOGIN_*).
+  const limit = (
+    prefix:
+      | typeof STAFF_LOGIN_LIMIT_PREFIX
+      | typeof STAFF_RESET_REQUEST_PREFIX
+      | typeof STAFF_RESET_VERIFY_PREFIX,
+  ): LoginLimit =>
+    createLoginLimit({
+      redis,
+      hmacKey,
+      prefix,
+      maxFailures: config.loginMaxFailures,
+      delayBaseSeconds: config.loginDelayBaseSeconds,
+      lockSeconds: config.loginLockSeconds,
+      accountMaxFailures: config.loginAccountMaxFailures,
+      accountLockSeconds: config.loginAccountLockSeconds,
+      windowSeconds: config.loginFailureWindowSeconds,
+      now,
+    });
   const tries = (prefix: 'staff:try:2f:'): StaffAttempts =>
     createStaffAttempts({
       redis,
@@ -129,6 +222,7 @@ export async function openStaffRuntime(
     now,
     db,
     redis,
+    queueRedis,
     hasher,
     recoveryKey: recoveryCodeKey(config.totpKey),
     sessions: createStaffSessionStore({
@@ -139,18 +233,7 @@ export async function openStaffRuntime(
       now,
     }),
     pending: createPendingStore({ redis, hmacKey, pendingSeconds: config.pendingSeconds, now }),
-    loginLimit: createLoginLimit({
-      redis,
-      hmacKey,
-      prefix: STAFF_LOGIN_LIMIT_PREFIX,
-      maxFailures: config.loginMaxFailures,
-      delayBaseSeconds: config.loginDelayBaseSeconds,
-      lockSeconds: config.loginLockSeconds,
-      accountMaxFailures: config.loginAccountMaxFailures,
-      accountLockSeconds: config.loginAccountLockSeconds,
-      windowSeconds: config.loginFailureWindowSeconds,
-      now,
-    }),
+    loginLimit: limit(STAFF_LOGIN_LIMIT_PREFIX),
     loginMetrics: createLoginMetrics(options.telemetry, 'staff'),
     loginTrust: createLoginTrust({
       redis,
@@ -171,6 +254,17 @@ export async function openStaffRuntime(
       now,
     }),
     totpSteps: createTotpStepStore({ redis, hmacKey }),
+    otpConfig: otp,
+    notifier,
+    otp: createOtpService({
+      redis,
+      config: otp,
+      notifier,
+      now,
+      directory: createStaffRecipientDirectory(db),
+    }),
+    resetRequestLimit: limit(STAFF_RESET_REQUEST_PREFIX),
+    resetVerifyLimit: limit(STAFF_RESET_VERIFY_PREFIX),
     openPool(target, poolMax, statementTimeoutMs) {
       const { host, port, database } = target ?? central;
       return openDatabase<unknown>(
@@ -182,9 +276,14 @@ export async function openStaffRuntime(
     ...(options.auditTimeouts === undefined ? {} : { auditTimeouts: options.auditTimeouts }),
     async onModuleDestroy() {
       try {
-        redis.disconnect();
+        await queue?.close();
       } finally {
-        await db.destroy();
+        try {
+          queueRedis.disconnect();
+          redis.disconnect();
+        } finally {
+          await db.destroy();
+        }
       }
     },
   };

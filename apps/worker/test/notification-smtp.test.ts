@@ -97,6 +97,31 @@ describe('the queue notification with the SMTP adapter', () => {
     for (const row of rows) expect(row).toMatchObject({ status: 'sent', provider: 'smtp' });
   });
 
+  it('TC-R1-45-01 (worker) the worker sends otp_staff_password_reset_email', async () => {
+    const w = world();
+    w.configure({ EMAIL_ADAPTER: 'smtp', SMTP_URL: mailpit.smtpUrl });
+    await w.notifier.enqueue({
+      templateCode: 'otp_staff_password_reset_email',
+      channel: 'email',
+      recipient: 'pa1@prb.example.test',
+      variables: { code: '123456' },
+      purpose: 'staff_password_reset',
+    });
+    await w.startW({ memoryEmail: false });
+    await w.idle();
+
+    const messages = await mailpitMessages(mailpit.apiUrl);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.To.map((to) => to.Address)).toEqual(['pa1@prb.example.test']);
+    expect(messages[0]?.Subject).toBe('WBPRB Console: your code for password reset');
+    expect(messages[0]?.Text).toContain('123456');
+    const rows = await w.logRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'sent', provider: 'smtp' });
+    expect(w.log.text).not.toContain('123456');
+    expect(w.log.text).not.toContain('pa1@prb.example.test');
+  });
+
   it('TC-R1-05-54 a mail server that comes back gets the message at a retry', async () => {
     const w = world();
     const password = testPassword('smtp');

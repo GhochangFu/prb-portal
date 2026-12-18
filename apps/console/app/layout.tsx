@@ -6,6 +6,8 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { BUILT_FUNCTIONS, consoleNavigation, langOf, roleLabel } from '../lib/navigation';
 import { RequestIdProvider } from '../components/RequestId';
+import { SessionWarning } from '../components/session/SessionWarning';
+import { sessionWarningSeconds } from '../lib/console-env';
 import { log } from '../lib/log';
 import { readShellContext } from '../lib/shell-context';
 import { requestIdOfRequest, staffOfRequest } from '../lib/staff-context';
@@ -57,6 +59,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           <RequestIdProvider value={requestId}>{children}</RequestIdProvider>
         </ConsoleShell>
+        {/* R1-52: the warning before the end of the session, only on a page with a session. */}
+        {me === undefined ? null : <SessionWarning warningSeconds={sessionWarningSeconds()} />}
       </body>
     </html>
   );

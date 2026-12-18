@@ -85,6 +85,9 @@ test('TC-R1-24-76 PA1 signs in, changes the drive, refreshes and signs out with 
   expect(displayNames.length).toBeGreaterThan(0);
   expect(between.slice(0, -1)).toEqual(displayNames);
   expect(between.at(-1)).toMatch(/Admin console$/);
+  // R1-45: the link "Forgot your password?" comes next, after the form; Shift+Tab goes back.
+  expect(await pressTo(page, 'Tab', 'Forgot your password?')).toEqual(['Forgot your password?']);
+  expect(await pressTo(page, 'Shift+Tab', 'Sign in')).toEqual(['Sign in']);
 
   // An empty form: the focus goes to the ErrorSummary.
   await page.keyboard.press('Enter');

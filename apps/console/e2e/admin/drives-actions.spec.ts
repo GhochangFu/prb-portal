@@ -9,7 +9,7 @@ import { expectNoAxeViolations } from '../helpers';
 import { expect, test } from './fixtures';
 import { tableOf, tableTexts } from './pages';
 import { E2E_ORIGIN, TAP_PORT, UA } from './ports';
-import { STAFF_COOKIE, type SeedName, type World } from './world';
+import { SESSION, STAFF_COOKIE, type SeedName, type World } from './world';
 
 // Each flow signs in 2 or 3 persons and runs axe after each step: on a slow runner that takes
 // more than the default 30 s.
@@ -439,7 +439,13 @@ test('TC-R1-29-84 an ended session', async ({ browser, world }) => {
   await world.drivesWorld();
   await world.drivePrepare(CODE, 2, 'SA1');
   const page = await signedIn(browser, world, 'SA2');
+  // R1-52: the session warning reads the end of the session at the load. The session ends after
+  // that read, so the click on "Approve" finds the ended session (not the warning).
+  const read = page.waitForResponse(
+    (res) => res.request().method() === 'GET' && new URL(res.url()).pathname === SESSION,
+  );
   await page.goto(PAGE);
+  expect((await read).status()).toBe(200);
   const approved = await world.auditCount('drive_config.approved');
   expect(await world.endSessions('sa2@prb.example.test')).toBeGreaterThan(0);
   await control(page, 'Approve').click();

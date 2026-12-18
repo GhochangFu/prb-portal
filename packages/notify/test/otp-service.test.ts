@@ -11,7 +11,13 @@ import {
   recipientHash,
   windowNumber,
 } from '../src/index.js';
-import type { OtpRequestResult, OtpTarget, OtpVerifyResult, Purpose } from '../src/index.js';
+import type {
+  OtpRequestResult,
+  OtpTarget,
+  OtpVerifyResult,
+  Purpose,
+  RecipientDirectory,
+} from '../src/index.js';
 import { IPA, IPB, T0, useOtpWorld } from './support/otp-world.js';
 
 vi.mock('node:crypto', async (importOriginal) => {
@@ -199,6 +205,49 @@ describe('the OTP service on Redis', () => {
     expect(registration).toEqual(ACCEPTED);
     expect(await state('9876500001', 'password_reset')).not.toEqual({});
     expect((await w.payloads()).map((payload) => payload.recipient)).toEqual(['9876500002']);
+  });
+
+  it('TC-R1-45-01 the directory decides for staff_password_reset', async () => {
+    const w = world();
+    const asked: string[] = [];
+    // A directory that records each question and gives the answer of the test.
+    const directory = (answer: boolean): RecipientDirectory => ({
+      hasAccount(input) {
+        asked.push(`${input.channel}:${input.recipient}`);
+        return Promise.resolve(answer);
+      },
+    });
+    const staff: Partial<Target> = {
+      purpose: 'staff_password_reset',
+      channel: 'email',
+      recipient: 'pa1@prb.example.test',
+    };
+
+    const unknown = await w.serviceWith(directory(false)).requestOtp(target(staff));
+    expect(unknown).toEqual(ACCEPTED);
+    expect(await state('pa1@prb.example.test', 'staff_password_reset', 'email')).not.toEqual({});
+    expect(await w.payloads()).toEqual([]);
+    expect(asked).toEqual(['email:pa1@prb.example.test']);
+
+    await w.redis.flushall();
+    asked.length = 0;
+    const known = await w.serviceWith(directory(true)).requestOtp(target(staff));
+    expect(known).toEqual(ACCEPTED);
+    const payloads = await w.payloads();
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]?.templateCode).toBe('otp_staff_password_reset_email');
+    expect(payloads[0]?.channel).toBe('email');
+    expect(payloads[0]?.recipient).toBe('pa1@prb.example.test');
+    expect(payloads[0]?.variables.code).toMatch(/^[0-9]{6}$/);
+    expect(asked).toEqual(['email:pa1@prb.example.test']);
+
+    await w.redis.flushall();
+    asked.length = 0;
+    const registration = await w
+      .serviceWith(directory(false))
+      .requestOtp(target({ recipient: '9876500002' }));
+    expect(registration).toEqual(ACCEPTED);
+    expect(asked).toEqual([]);
   });
 
   it('TC-R1-05-22 the 5th try can verify and the 6th cannot', async () => {
