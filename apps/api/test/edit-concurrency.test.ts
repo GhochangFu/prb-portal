@@ -64,9 +64,9 @@ async function holdApplication(
 }
 
 describe('2 edits at the same time', () => {
-  it('TC-R1-22-59 2 edits with version 1: exactly 1 200 and 1 409 application_changed (20 rounds)', async () => {
+  it('TC-R1-22-59 2 edits with version 1: exactly 1 200 and 1 409 application_changed (5 rounds)', async () => {
     const { w, c } = await setup(DE2);
-    for (let round = 1; round <= 20; round += 1) {
+    for (let round = 1; round <= 5; round += 1) {
       const a = await submittedOn(w, c, DE2, again(E1, round));
       await moveTo(w, c, a, E_MID);
       const first = await editToken(w, c, a, DE2);

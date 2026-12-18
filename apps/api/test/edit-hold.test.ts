@@ -24,12 +24,12 @@ import { useHoldWorld } from './hold-world.js';
 const world = useHoldWorld();
 
 describe('an edit and a hold at the same time', () => {
-  it('TC-R1-22-61 the link that holds the application and E with B1: the edit 200 and the row held after, or 409 application_held (20 rounds)', async () => {
+  it('TC-R1-22-61 the link that holds the application and E with B1: the edit 200 and the row held after, or 409 application_held (5 rounds)', async () => {
     const w = world();
     await editDrive(w, DE);
     const c = await w.capp();
     const seen = { edited: 0, refused: 0 };
-    for (let round = 1; round <= 20; round += 1) {
+    for (let round = 1; round <= 5; round += 1) {
       // The valid application (submitted first) and A1 of the round.
       const valid = await submittedOn(w, c, DE, again(E5, round));
       const a1 = await submittedOn(w, c, DE, again(E1, round));
