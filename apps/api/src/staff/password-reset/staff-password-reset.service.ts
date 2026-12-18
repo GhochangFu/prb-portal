@@ -3,11 +3,15 @@
 // the same work (1 take of the limit, 1 read of the account, 1 OTP state, 1 audit row) and gives the
 // same body ACC. The OTP service sends a code only to an account that the staff recipient directory
 // accepts (active, not vle_operator, an active 2FA); for each other e-mail it makes a decoy state.
-// The complete checks the token before the rules with the data of the account, changes the hash 1
-// time for 1 token in withAudit, then ends all sessions and all trusted devices (R1-70), clears the
-// login limit of the account (R1-46: 1 audit row staff.login_unlock when a delay or a lock was
-// active) and the 2 reset limit sets of the e-mail, and adds the security notice. The second-factor
-// lock stays. The reset never makes a session: the next sign-in still asks the second factor.
+// The complete checks the token before the rules with the data of the account. It ends all
+// sessions and all trusted devices (R1-70) before the write, so that a failure never leaves them
+// valid after a changed password (lead review). Then 1 transaction changes the hash and uses the
+// token (the token stays when the write fails). After the commit it ends the sessions and the
+// trusts again (with tries again: a login in the short time before the commit), clears the login
+// limit and the second-factor lock of the account (R1-46 and owner answer Q6: 1 audit row
+// staff.login_unlock when a delay, a lock or a count was there) and the 2 reset limit sets of the
+// e-mail, and adds the security notice. The reset never makes a session: the next sign-in still
+// asks the second factor.
 // The log lines and the audit rows have the account ID and the request ID only: never the e-mail,
 // a code, a token, a password or a hash.
 import {
@@ -17,7 +21,13 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import {
+  addAuditEvent,
+  errorFields,
+  withAudit,
+  withAuditContext,
+  type AuditContext,
+} from '@prb/audit';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import {
   STAFF_OBJECT_TYPE,
@@ -37,6 +47,9 @@ import type { StaffRuntime } from '../staff.runtime.js';
 import { STAFF_RUNTIME } from '../tokens.js';
 import { resetEmail, resetSubject } from './reset-subject.js';
 import { canResetStaffPassword } from './staff-directory.js';
+
+// The tries of each end step after the commit (lead review).
+const AFTER_COMMIT_TRIES = 3;
 
 // The answer of each allowed request (the body ACC).
 export interface ResetOtpAccepted {
@@ -195,9 +208,10 @@ export class StaffPasswordResetService {
   }
 
   // The complete. The order: the length rules of the password; the token, without its use; the
-  // account (it can still reset); the rules with the data of the account and password_same; the
-  // use of the token; the write. Thus a wrong token never shows the data of an account, and a
-  // password that a rule refuses keeps the token. Throws BadRequestException (400) and
+  // account (it can still reset); the rules with the data of the account and password_same; the end
+  // of the sessions and the trusts; 1 transaction with the write, the audit row and the use of the
+  // token. Thus a wrong token never shows the data of an account, and a password that a rule
+  // refuses, or a failed step before the commit, keeps the token. Throws BadRequestException (400) and
   // CodedHttpException (422 password_too_short | password_too_long | password_personal_data |
   // password_same | verification_invalid), and 500 after a committed change when a step after the
   // change fails.
@@ -234,11 +248,11 @@ export class StaffPasswordResetService {
         objectId: account.id,
         newValue: { by: 'password_reset' },
       });
-      if (!(await otp.consumeVerification(target))) throw verificationInvalid();
-
       const passwordHash = await hasher.hash(password);
+      // Before the write: a failure here gives 500 with no change, and the token stays.
+      await this.endAccess(account, requestId);
       try {
-        await withAudit(db, context, async (trx) => {
+        await withAuditContext(db, context, async (trx) => {
           const changed = await updateStaffPassword(trx, {
             id: account.id,
             passwordHash,
@@ -247,6 +261,9 @@ export class StaffPasswordResetService {
             now: now(),
           });
           if (!changed) throw new ResetRefused();
+          await addAuditEvent(trx, context);
+          // The last step before the commit: a failed write or audit row keeps the token.
+          if (!(await otp.consumeVerification(target))) throw new ResetRefused();
         });
       } catch (error) {
         if (error instanceof ResetRefused) throw verificationInvalid();
@@ -256,20 +273,45 @@ export class StaffPasswordResetService {
     });
   }
 
-  // The steps after the commit: the end of all sessions and of all trusts (R1-70), the clear of the
-  // login limit of the account (R1-46) and of the 2 reset limit sets of the e-mail, the notice and
-  // the log line. The tries of the second factor stay (its lock is not opened). Each step runs,
-  // also when an earlier step fails. A failure gives 1 log line staff_password_reset_failed with
-  // changeCommitted true (the error of the first failed step) and InternalServerErrorException
-  // (500).
+  // The end of all sessions, then of all trusts (R1-70) of the account. The reset sets no trust
+  // cookie. Throws the error of a failed step.
+  private async endAccess(account: StaffAccount, requestId: string | null): Promise<void> {
+    const { sessions, loginTrust } = this.runtime;
+    await sessions.endAll(account.id);
+    await loginTrust.revokeAll(account.id);
+    this.logger.info(
+      {
+        event: 'staff_login_trust_revoked',
+        accountId: account.id,
+        by: 'password_reset',
+        requestId,
+      },
+      'staff login trust revoked',
+    );
+  }
+
+  // The steps after the commit: the end of all sessions and of all trusts again (up to
+  // AFTER_COMMIT_TRIES tries each), the clear of the login limit and of the second-factor lock of
+  // the account (R1-46, owner answer Q6) and of the 2 reset limit sets of the e-mail, the notice
+  // and the log line. Each step runs, also when an earlier step fails. A failure gives 1 log line
+  // staff_password_reset_failed with changeCommitted true (the error of the first failed step) and
+  // InternalServerErrorException (500).
   private async afterReset(
     account: StaffAccount,
     email: string,
     requestId: string | null,
     unlockContext: AuditContext,
   ): Promise<void> {
-    const { config, db, sessions, loginLimit, loginTrust, resetRequestLimit, resetVerifyLimit } =
-      this.runtime;
+    const {
+      config,
+      db,
+      sessions,
+      loginLimit,
+      loginTrust,
+      secondFactorTries,
+      resetRequestLimit,
+      resetVerifyLimit,
+    } = this.runtime;
     const failures: unknown[] = [];
     const step = async (work: () => Promise<void>): Promise<void> => {
       try {
@@ -278,28 +320,34 @@ export class StaffPasswordResetService {
         failures.push(error);
       }
     };
-    await step(() => sessions.endAll(account.id));
-    // All trusted devices of the account end, after the sessions. The reset sets no trust cookie.
-    await step(async () => {
-      await loginTrust.revokeAll(account.id);
-      this.logger.info(
-        {
-          event: 'staff_login_trust_revoked',
-          accountId: account.id,
-          by: 'password_reset',
-          requestId,
-        },
-        'staff login trust revoked',
-      );
-    });
-    // The clear of the login limit: 1 audit row when a delay or a lock is active, then the clear of
-    // each counter of the account (the epoch).
+    const retried = async (work: () => Promise<void>): Promise<void> => {
+      for (let tries = 1; ; tries += 1) {
+        try {
+          await work();
+          return;
+        } catch (error) {
+          if (tries >= AFTER_COMMIT_TRIES) throw error;
+        }
+      }
+    };
+    // A login between the first end and the commit has a session or a trust of the old password.
+    await step(() => retried(() => sessions.endAll(account.id)));
+    await step(() => retried(() => loginTrust.revokeAll(account.id)));
+    // The clear of the login limit and of the second-factor lock: 1 audit row when a delay or a lock
+    // of the login is active, or the second factor has a lock or a count, then the clear of each
+    // counter of the account (the epoch) and of the second-factor tries.
     await step(async () => {
       const subject = staffAccountSubject(account.id);
-      if (await loginLimit.lockActive(subject)) {
+      const second = await secondFactorTries.state(subject);
+      if (
+        (await loginLimit.lockActive(subject)) ||
+        second.lockedSeconds > 0 ||
+        second.failures > 0
+      ) {
         await withAudit(db, unlockContext, () => Promise.resolve());
       }
       await loginLimit.unlockAll(subject);
+      await secondFactorTries.clear(subject);
     });
     await step(async () => {
       const subject = resetSubject(config.sessionHmacKey, email);
