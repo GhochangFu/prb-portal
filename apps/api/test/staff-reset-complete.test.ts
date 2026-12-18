@@ -427,7 +427,8 @@ describe('POST /admin/v1/password-reset/complete', () => {
     expectError(await m.send('get', ME, { cookie: d2 }), 401, 'unauthorized');
     expect((await m.send('get', ME, { cookie: d3 })).status).toBe(200);
     expect(await staffSessionKeys(w)).toHaveLength(1);
-    expect(Number(await m.runtime().sessions.generation(pa1.account.id))).toBe(generation + 1);
+    // (lead review) 2 ends: before the write and after the commit.
+    expect(Number(await m.runtime().sessions.generation(pa1.account.id))).toBe(generation + 2);
     const lines = eventsOf(m, 'staff_password_reset_completed');
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
