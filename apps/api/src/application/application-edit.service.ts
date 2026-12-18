@@ -98,7 +98,9 @@ export interface EditView {
 // to the e-mail address of the account of the session. EO sends both codes; EOV verifies the code
 // of 1 channel; a save needs the verification token of each channel ("the token" of the file
 // comment is these 2 tokens): both are checked, then both are consumed as the last step. 1 right
-// token of 2 is not enough (legacy §5.5).
+// token of 2 is not enough (legacy §5.5). An account with no e-mail address (an empty value, as a
+// legacy account; the edit notice of P19 skips its e-mail) cannot get the e-mail code: each of the
+// 3 routes gives 409 email_required before any OTP call.
 const PURPOSE = 'application_edit';
 const CHANNELS = ['sms', 'email'] as const;
 const ACTION = 'application.edited';
@@ -108,6 +110,11 @@ type EditChannel = (typeof CHANNELS)[number];
 /** The recipient of a channel: the value of the account, never a key of a body. */
 function recipientOf(account: CandidateAccount, channel: EditChannel): string {
   return channel === 'sms' ? account.mobile : account.email;
+}
+
+/** 409 email_required for an account with no e-mail address (P16). */
+function checkEmail(account: CandidateAccount): void {
+  if (account.email === '') throw new CodedHttpException(409, 'email_required');
 }
 
 function tooMany(retryAfterSeconds: number): CodedHttpException {
@@ -163,6 +170,7 @@ export class ApplicationEditService {
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       this.checkState(row, drive, this.runtime.now());
+      checkEmail(account);
       const ip = clientIpOf(req);
       const sent = { expiresInSeconds: Number.POSITIVE_INFINITY, resendAfterSeconds: 0 };
       // In order: the SMS, then the e-mail. A limited channel stops the request; the wait is also
@@ -197,6 +205,7 @@ export class ApplicationEditService {
       const row = await this.submittedRow(db, account.id);
       const drive = await this.drafts.versionDrive(req, current, row.configVersion);
       this.checkState(row, drive, this.runtime.now());
+      checkEmail(account);
       const result = await this.runtime.otp.verifyOtp({
         purpose: PURPOSE,
         channel: input.channel,
@@ -282,6 +291,7 @@ export class ApplicationEditService {
     const plan = planEdit({ rules, editWindow, stored, profile, changes: parsed.changes });
     if (!plan.ok && plan.code !== 'not_eligible') throw refusalOf(plan);
     // P16: the token of each channel; both are checked, none is consumed here.
+    checkEmail(account);
     const tokens = CHANNELS.map(
       (channel) =>
         ({
