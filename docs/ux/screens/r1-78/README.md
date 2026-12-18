@@ -1,6 +1,6 @@
 # Screenshots of R1-78 (profile in layout A)
 
-Taken on 2026-12-17 at device pixel ratio 1, for the body of the R1-78 pull request. They show the
+Taken on 2026-12-17 (the 10 form pictures again on 2026-12-18, after the required note moved before the fields) at device pixel ratio 1, for the body of the R1-78 pull request. They show the
 live portal on the e2e stack with synthetic accounts (the accounts of the e2e world; no real
 person). `FULL` is the complete profile of `A1` (the seed `seedFull`, then the languages `LANG1`
 and the Aadhaar number `AA1`). `OLD` is a profile of `A1` with no marital status and no marks or
