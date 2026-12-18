@@ -377,6 +377,11 @@ test.describe('the accessibility of the profile in layout A', () => {
       for (const form of FORMS) {
         const at = `${name} ${form.query}`;
         await open(page, `/profile${form.query}`);
+        // The master selects of the address are disabled until their lists load: wait for the
+        // last one, so that the expected order and the Tab walk see the same controls.
+        if (form.query === '?edit=address') {
+          await expect(page.locator('#permanent-policeStationCode'), at).toBeEnabled();
+        }
         // The expected order: the visible controls in DOM order (1 radio of each group: the
         // checked one, else the first), then the 2 buttons of the foot.
         await installNameOf(page);
