@@ -117,17 +117,41 @@ describe('the staff session end and extend', () => {
     }
     w.at(300);
     expect(await end(m, cookie)).toBe(600);
+    // (changed by the lead review) A read with no header does not move the idle end either.
     w.at(400);
     const read = await m.send('get', SESSION, { cookie });
     expect(read.status).toBe(200);
-    expect(read.body).toStrictEqual({ expiresInSeconds: 900, endsBy: 'idle' });
+    expect(read.body).toStrictEqual({ expiresInSeconds: 500, endsBy: 'idle' });
     w.at(400.5);
-    expect(await end(m, cookie)).toBe(899);
-    w.at(1299);
+    expect(await end(m, cookie)).toBe(499);
+    w.at(899);
     expect(await end(m, cookie)).toBe(1);
-    w.at(1300);
+    w.at(900);
     expectError(await m.send('get', ME, { cookie }), 401, 'unauthorized');
     expect(await staffSessionKeys(w)).toEqual([]);
+  });
+
+  it('TC-R1-52-19 GET /admin/v1/session never moves the idle end, with or without the background header', async () => {
+    const w = world();
+    const { m, cookie } = await signedIn(w);
+    for (const [seconds, headers] of [
+      [100, {}],
+      [200, BACKGROUND],
+      [300, { 'X-Prb-Background': '0' }],
+      [400, {}],
+    ] as const) {
+      w.at(seconds);
+      const res = await m.send('get', SESSION, { cookie, headers });
+      expect(res.status, String(seconds)).toBe(200);
+      expect(res.body, String(seconds)).toStrictEqual({
+        expiresInSeconds: 900 - seconds,
+        endsBy: 'idle',
+      });
+    }
+    w.at(899);
+    expect(await end(m, cookie)).toBe(1);
+    w.at(900);
+    expectError(await m.send('get', SESSION, { cookie }), 401, 'unauthorized');
   });
 
   it('TC-R1-52-11 "Stay signed in" extends the session and writes 1 audit row', async () => {
