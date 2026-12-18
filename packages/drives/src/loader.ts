@@ -175,10 +175,15 @@ function checkCategoryPairs(
   errors: ErrorList,
 ): void {
   const path = 'editWindow.categoryChanges';
+  const listed = category !== undefined && editWindow.fields.includes(category.id);
   if (editWindow.categoryChanges.length === 0) {
+    // Deny by default (legacy MST_CategoryAllowedEdit): a listed category needs its pairs.
+    if (listed) {
+      errors.add(path, 'needs_pairs');
+    }
     return;
   }
-  if (category === undefined || !editWindow.fields.includes(category.id)) {
+  if (!listed) {
     errors.add(path, 'needs_category');
     return;
   }
@@ -211,7 +216,7 @@ function checkCategoryPairs(
  * R1-22 (planner decision P4): each entry of `editWindow.fields` is a form field, not an upload
  * slot, not an identity field (the birth date field of the rule `age`, the gender field) and not a
  * duplicate. A listed field that shows (`showIf`) another field needs that field in the list. The
- * category pairs need the category field in the list.
+ * category pairs need the category field in the list, and a listed category field needs its pairs.
  */
 function checkEditFields(
   rules: RuleConfig | null,

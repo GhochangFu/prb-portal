@@ -163,9 +163,12 @@ function checkChanges(
   return { issues, stored: current };
 }
 
-/** True when the category pair of the change is permitted by `categoryChanges` (P5). */
+/**
+ * True when the category pair of the change is permitted by `categoryChanges` (P5). Deny by default
+ * (legacy MST_CategoryAllowedEdit): with no pair, no change of the category is permitted.
+ */
 function categoryPermitted(window: EditWindowFacts, from: unknown, to: unknown): boolean {
-  if (window.categoryChanges.length === 0 || from === to) return true;
+  if (from === to) return true;
   const pair = window.categoryChanges.find((change) => change.from === from);
   return pair !== undefined && typeof to === 'string' && pair.to.includes(to);
 }
