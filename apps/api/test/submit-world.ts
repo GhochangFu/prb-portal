@@ -304,6 +304,40 @@ export async function holdDraft(
   };
 }
 
+/**
+ * R1-22: a test transaction holds the lock of the application row of the account (select ... for
+ * update) until the function of the result runs (then it commits), as holdDraft for the draft. A
+ * request that locks or updates the row waits for it.
+ */
+export async function holdApplication(
+  w: ProfileWorld,
+  code: string,
+  accountId: string,
+): Promise<() => Promise<void>> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let ready = (): void => undefined;
+  const locked = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const done = withAdmin(w.pg, driveDb(code), async (c) => {
+    await c.query('begin');
+    await c.query('select 1 from public.application where candidate_id = $1 for update', [
+      accountId,
+    ]);
+    ready();
+    await held;
+    await c.query('commit');
+  });
+  await Promise.race([locked, done]);
+  return async () => {
+    release();
+    await done;
+  };
+}
+
 /** Waits until n sessions of the drive database wait for a lock, or until `settled` settles
  *  (a request that did not wait). Fails after 15 s. */
 export async function untilLockWaiters(
