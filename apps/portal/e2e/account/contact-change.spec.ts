@@ -130,7 +130,7 @@ test.describe('the change of the mobile number or the email ID', () => {
 
     await page.goto('/profile');
     const link = main(page).getByRole('link', { name: 'Change mobile number', exact: true });
-    // R1-78 (X5): the 2 change links are in the foot of the contact card; still no Edit link.
+    // R1-78 (TC-R1-44-65 in the PR body, "Changed existing tests"): the 2 change links are in the foot of the contact card; still no Edit link.
     await expect(page.locator('#contact').getByRole('link')).toHaveText([
       'Change mobile number',
       'Change email ID',
