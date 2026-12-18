@@ -82,7 +82,8 @@ test.describe('the profile read view', () => {
     await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001 For SMS alerts');
     await expect(rowValue(contact, 'Email ID')).toHaveText('ananya@example.test For e-mail alerts');
     await expect(contact.locator('input, select, textarea')).toHaveCount(0);
-    await expect(contact.getByRole('link')).toHaveCount(0);
+    await expect(contact.getByRole('link')).toHaveText(['Change mobile number', 'Change email ID']);
+    await expect(contact.getByRole('link', { name: /^Edit/ })).toHaveCount(0);
 
     const address = section(page, 'address');
     await expect(rowValue(address, 'Permanent address')).toHaveText(

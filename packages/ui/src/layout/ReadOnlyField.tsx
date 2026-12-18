@@ -26,10 +26,15 @@ export function ReadOnlyField({ lang, label, value, hint }: ReadOnlyFieldProps):
       <span className="rb-label" id={id}>
         {label}
       </span>
+      {/* A space before the hint: the text of the group does not run the label into the hint
+          (R1-61 final review; the profile form of R1-78 shows the name hint here). */}
       {hint === undefined ? null : (
-        <p className="rb-hint" id={hintId}>
-          {hint}
-        </p>
+        <>
+          {' '}
+          <p className="rb-hint" id={hintId}>
+            {hint}
+          </p>
+        </>
       )}
       {empty ? (
         <span className="rb-rofield-value rb-muted">{t(lang, 'profile.notGiven')}</span>

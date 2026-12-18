@@ -1,5 +1,6 @@
-// The summary card of p08: the initials, the name, the registration number, the 2 verified
-// contacts, and the count of complete sections with a progress bar. The count leaves out a section
+// The summary strip of p08 in layout A (R1-78, revamp §6.5): a compact row with the initials, the
+// name, the registration number, the 2 verified contacts, and the count of complete sections with
+// a progress bar. The count leaves out a section
 // that misses a value of the final submit (R1-61 P19); the text "You can apply" keeps the start
 // rule (each of the 5 sections in completeSections).
 import { Icon, Identifier, formatNumber, t, type Lang } from '@prb/ui';
@@ -28,13 +29,13 @@ export function ProfileSummary({
   // The registration number stays in Latin characters (an identifier, ux §8).
   const [beforeNo, afterNo = ''] = t(lang, 'profile.registrationNo').split('{no}');
   return (
-    <div className="rb-panel rb-profile-card">
+    <div className="rb-profile-card rb-compact">
       <span className="rb-avatar" aria-hidden="true">
         {initialsOf(name)}
       </span>
       <div className="rb-profile-id">
         <p className="rb-profile-name">{name}</p>
-        <p className="rb-small">
+        <p className="rb-profile-reg">
           {beforeNo}
           <Identifier>{registrationNumber}</Identifier>
           {afterNo}
@@ -53,7 +54,7 @@ export function ProfileSummary({
       <div className="rb-profile-meter">
         <p>
           <strong>{complete}</strong>
-          {canApply ? <span className="rb-small">{t(lang, 'profile.canApply')}</span> : null}
+          {canApply ? <span>{t(lang, 'profile.canApply')}</span> : null}
         </p>
         <progress max={SECTION_COUNT} value={completeCount} aria-label={complete}>
           {complete}
