@@ -1695,3 +1695,9 @@ None. The item keeps design §12.2 rule 2 (a fixed field list, escaped values, n
 outside link), rule 4 (version 1 of the standard template does not change), rule 5 (the row
 records the template code, the version and the digest of the source) and §12.3 (the worker reads
 the print copies before the render).
+
+## Owner decisions
+
+| No. | Date       | Decision                                                                                                                                                                                                                                          |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | 2026-12-18 | The owner accepts the 1 TDD gap of PR #107 (owner: "Yes, accept the TDD gap in #107"). The gap: in commits b910316 and 54e43da, the test and the code came in the same commit, with no `test(red)` commit first. The item gate finding is closed. |
