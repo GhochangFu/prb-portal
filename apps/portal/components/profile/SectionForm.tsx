@@ -1,8 +1,9 @@
 'use client';
 // The frame of 1 edit form of the profile in layout A (R1-78, revamp §6.5, lead decision L3): a
 // compact card in the place of the read card of the section. The head has the h2; the body has the
-// error summary and the notice of a failed save at the top, then the fields; the foot has Save
-// (primary), Cancel and the note on the required fields (planner decision P7). The browser does
+// error summary and the notice of a failed save at the top, then the note on the required fields
+// before the fields (WCAG 3.3.2, lead review of #109), then the fields; the foot has Save (primary)
+// and Cancel (planner decision P7). The browser does
 // not check the fields itself (noValidate): the rules of @prb/profile/rules run at Save. The method
 // is post: a Save before the script runs must not put the values of the fields (for example the
 // Aadhaar number) in the URL.
@@ -44,6 +45,7 @@ export function SectionForm({
               {t(lang, save.notice === 'conflict' ? 'profile.conflict' : 'profile.failed')}
             </Notice>
           )}
+          <p className="rb-profile-note">{t(lang, 'field.requiredNote')}</p>
           {children}
         </div>
         <div className="rb-profile-sec-foot">
@@ -58,7 +60,6 @@ export function SectionForm({
               {t(lang, 'profile.cancel')}
             </Button>
           </div>
-          <p className="rb-profile-note">{t(lang, 'field.requiredNote')}</p>
         </div>
       </section>
     </form>
