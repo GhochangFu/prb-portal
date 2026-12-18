@@ -55,7 +55,8 @@ describe('2 zero-fee submits at the same time', () => {
       expect(events).toHaveLength(1);
     }
     for (const line of logTexts().lines) {
-      expect(line).not.toContain('23514');
+      // 23514 only as a whole number: a time stamp in ms can hold the same digits.
+      expect(line).not.toMatch(/(?<![0-9])23514(?![0-9])/);
       expect(line).not.toContain('40P01');
     }
   });
