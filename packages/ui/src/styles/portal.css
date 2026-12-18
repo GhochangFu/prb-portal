@@ -2007,9 +2007,9 @@ html[lang='bn'] .rb-portal .rb-profile-sec-head h2 {
   gap: 0.5rem;
 }
 /* The note on the required fields: the first text of the form body, before the fields (WCAG
-   3.3.2, lead review of #109). */
+   3.3.2, lead review of #109). No margin: the grid gap of the body sets the space. */
 .rb-portal .rb-profile-note {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: var(--density-help);
   line-height: 1rem;
   color: var(--ink-muted);
