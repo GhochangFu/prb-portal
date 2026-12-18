@@ -7,7 +7,7 @@ import { NotifyError } from './errors.js';
 export const CHANNELS = ['sms', 'email'] as const;
 export type Channel = (typeof CHANNELS)[number];
 // R1-22: application_edit is the OTP before an edit of a submitted application (SMS to the mobile
-// of the account, behind a login).
+// and e-mail to the e-mail address of the account, behind a login; owner answer Q5 (b)).
 export const PURPOSES = [
   'registration',
   'password_reset',
