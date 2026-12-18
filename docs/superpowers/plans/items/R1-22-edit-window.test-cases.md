@@ -284,6 +284,12 @@ In e2e (plan P23) the fixture `t_edit_2024` has its dates moved to 2020: the num
 | TC-R1-22-88 | delivery.md §3 "No test is skipped"; brief "do not change existing migrations" | e2e   | The branch of the item                                                   | Run all unit, integration and e2e tests; compare the files of `packages/db/migrations` and `drives/` with `main` | All pass. No test is deleted; no `test.skip`, `test.only` or `it.skip` is added. No existing migration and no published drive file changes (SHA-256 of `main`). The new drive migration is `0018`. The PR names each changed existing test. |
 | TC-R1-22-89 | delivery.md §3 coverage                                                        | unit  | The changed packages of the item                                         | Run the coverage report                                                                                          | Line coverage of each changed package is 80 % or more; the edit service, `feeAfterEdit` and `editWindowStateOf` are 95 % or more (proposal: they decide state and money-linked values, as the payment code).                                |
 
+### N. Test cases of the owner review
+
+| ID          | Source                                                              | Level       | Given                                                           | When                                                                                                              | Then                                                                                                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------- | ----------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-R1-22-90 | owner review: the old PDF has the old values; R1-17 `pdf_not_ready` | integration | `E1`, `A1` with 1 PDF row (`edit_no` 0), `E_MID`, a valid token | `E1` downloads the PDF; `E` with `B1`; `E1` downloads the PDF; a PDF row with `edit_no` 1; `E1` downloads the PDF | Before the edit: `302` to the first row. After the edit (`edit_count` 1, the highest `edit_no` 0): `404` `pdf_not_ready`; the first row stays. After the row of edit 1: `302` to the second row. Staff reads keep the old rows. |
+
 ## Notes for the planner
 
 ### Proposals (not owner decisions)
@@ -329,5 +335,5 @@ TC-R1-22-02 (d), -03, -04, -09, -22, -26, -34 (c), -36 (token), -38, -40, -41 (f
 
 ### Build-plan IDs
 
-IDs `TC-R1-22-90` and up are kept for the test cases that the build plan names. This file does not
-use them.
+IDs `TC-R1-22-90` and up are kept for the test cases that the build plan and the owner review name.
+They are in section N of the test cases.

@@ -612,6 +612,26 @@ describe('the record, the audit and the messages of an edit', () => {
     ]);
   });
 
+  it('TC-R1-22-90 the download gives pdf_not_ready while the PDF of the edit is not made; the old row stays', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const first = await seedDocument(w, DE, a.applicationId, pdfBytes('first'));
+    const before = await pdf(c, a.cookie, DE);
+    expect(before.status, before.text).toBe(302);
+    expect(keyOfLink(String(before.headers.location))).toBe(first.key);
+    expect((await save(c, a.cookie, DE, B1(token))).status).toBe(200);
+    // edit_count 1, the highest PDF row has edit_no 0: the old PDF has the old values.
+    const res = await pdf(c, a.cookie, DE);
+    expectCode(res, 404, 'pdf_not_ready');
+    const rows = await rowsOf(w, DE, 'application_document');
+    expect(rows.map((row) => [row.object_key, row.edit_no])).toStrictEqual([[first.key, 0]]);
+    // The PDF of edit 1 is made: the download gives it.
+    const second = await seedDocument(w, DE, a.applicationId, pdfBytes('edit 1'), { editNo: 1 });
+    const after = await pdf(c, a.cookie, DE);
+    expect(after.status, after.text).toBe(302);
+    expect(keyOfLink(String(after.headers.location))).toBe(second.key);
+  });
+
   it('TC-R1-22-50 an edit adds 1 outbox row with the next version; the summary copy takes it', async () => {
     const { w, c } = await setup();
     const { a, token } = await ready(w, c, E1);
