@@ -160,8 +160,8 @@ describe('console CONSOLE_SESSION_WARNING_SECONDS', () => {
     }
   }
 
-  it('TC-R1-52-01 no value gives 120; 30 and 600 load', () => {
-    expect(loadSessionWarningSeconds({ NODE_ENV: 'test' })).toBe(120);
+  it('TC-R1-52-01 no value gives 300 (owner answer Q1); 30 and 600 load', () => {
+    expect(loadSessionWarningSeconds({ NODE_ENV: 'test' })).toBe(300);
     expect(
       loadSessionWarningSeconds({ NODE_ENV: 'test', CONSOLE_SESSION_WARNING_SECONDS: '30' }),
     ).toBe(30);

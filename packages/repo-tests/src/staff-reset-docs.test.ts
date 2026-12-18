@@ -53,7 +53,7 @@ describe('the README of the staff password reset and the session warning', () =>
     const setting = ROWS.filter((cells) => cells[0] === '`CONSOLE_SESSION_WARNING_SECONDS`');
     expect(setting).toHaveLength(1);
     const row = (setting[0] ?? []).join(' | ');
-    for (const value of ['30', '600', '120']) expect(row).toMatch(new RegExp(`\\b${value}\\b`));
+    for (const value of ['30', '600', '300']) expect(row).toMatch(new RegExp(`\\b${value}\\b`));
     // The rule after a reset: 1 sentence with the end of the sessions and the trusts, and the 2FA.
     const sentences = README.split(/(?<=\.)\s+/);
     expect(
@@ -67,6 +67,6 @@ describe('the README of the staff password reset and the session warning', () =>
   });
 
   it('TC-R1-45-07 .env.example has the warning setting as a comment line with its default', () => {
-    expect(ENV_EXAMPLE).toMatch(/^# CONSOLE_SESSION_WARNING_SECONDS=120$/m);
+    expect(ENV_EXAMPLE).toMatch(/^# CONSOLE_SESSION_WARNING_SECONDS=300$/m);
   });
 });
