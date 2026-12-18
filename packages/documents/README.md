@@ -75,7 +75,97 @@ renderTemplate(
 
 ## Library
 
-`LIBRARY` is a frozen list in code: `application_pdf_standard` version `1`. A drive file names a
-code (`templates.applicationPdf`); the default is `application_pdf_standard`. `findTemplate` gives
-the highest version of a code. A template changes only through a pull request (design conflict
-DC1); R1-30 adds the editor.
+`LIBRARY` is a frozen list in code: `application_pdf_standard` version `1` and
+`application_pdf_legacy` version `1` (R1-76). A drive file names a code
+(`templates.applicationPdf`); the default is `application_pdf_standard`. `findTemplate` gives the
+highest version of a code. A template changes only through a pull request (design conflict DC1);
+R1-30 adds the editor. The key `model` of a template selects the maker of the document model:
+`standard` (absent) or `legacy`. The job has no code of a drive or of a template in an `if`.
+
+## The legacy layout (`application_pdf_legacy`)
+
+R1-76. A copy of the legacy KP Constable 2024 form: A4, 2 pages, fixed English labels (Bengali
+values print in Noto Sans Bengali). Plan:
+[R1-76](../../docs/superpowers/plans/items/R1-76-legacy-pdf.md).
+
+### How a drive selects it
+
+A new published drive version with `"templates": { "applicationPdf": "application_pdf_legacy" }`.
+The optional top-level key `formTitle` (`{ "en": "<1 to 200 code points>" }`) gives the title of
+the form. Without `formTitle` the title is `APPLICATION FORM FOR THE POST OF ` and the `en` drive
+name in upper case. A drive version that does not name the code gets `application_pdf_standard`
+version `1` with no change. A published version does not change: a drive gets the legacy layout
+only with a new version.
+
+The fields of the layout are in `DOCUMENT_FIELDS.application_pdf` (`src/template/fields.ts`). The
+model (`legacyDocumentModelOf`, `src/legacy/model.ts`) reads the application row, the form values
+and the R1-61 profile snapshot. A field with no source in the new system prints an empty value (the
+list "Gaps" of the plan).
+
+### The 3 security marks
+
+All 3 are on each page. Their functions (`src/legacy/marks.ts`) are pure and write no log line.
+
+| Mark      | Text                                                                                                 | Where                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Watermark | First letter of the name + category code + date of birth `YYMMDD` + service group code + last letter | 48 tiles (4 x 12), colour `#e3e3e3`, behind the content    |
+| Barcode   | Application number + gender code + category code + date of birth `YYMMDD` + `A` (page 1) or `B` (2)  | Code 39, no check character, at the right under the header |
+| Checksum  | HMAC-SHA256 of `ApplicationNo\|Name\|DOB(ddMMyyyy)\|Mobile\|Category\|Gender`, upper-case hex        | Top right of page 1, header of page 2, bottom left of each |
+
+- The codes are the drive codes (`src/legacy/codes.ts`): gender `M`, `F`, `T`; category `G`, `C`,
+  `T`, `A`, `B`, `O`, `E`; service group `N`, `E`, `H`, `C`, `V` (`N` for a drive with no field
+  `service_group`). An EWS candidate has the drive category code (for example `G`).
+- The checksum message removes the 19 characters ``;\/:*?"<>|&'%`~^_()`` from the name (an empty
+  name is `NA`). An empty mobile is `0000000000`.
+- The barcode is HTML bars of whole CSS pixels (narrow 3 px, wide 8 px, quiet zone 30 px) in a box
+  `.bc` with `transform: scaleX(0.2375)`. The drawn sizes: narrow 0.19 mm, wide 0.50 mm (ratio
+  2.67), quiet zone 1.88 mm at each side, height 9 mm. The spaces are white bars, so the barcode row
+  covers the watermark.
+- The checksum is computed again at each render. It is not stored in a table, and it is not in a
+  log line, an error or an audit value.
+
+### The setting `APPLICATION_PDF_CHECKSUM_KEY`
+
+Optional, 32 to 256 characters. Only the worker reads it (`loadDocumentsConfig`). It is a secret:
+in production it comes from the secret manager. Each value in the repository starts with `fake-`,
+and with `NODE_ENV=production` a value that starts with `fake-` stops the worker
+(`ConfigError(['APPLICATION_PDF_CHECKSUM_KEY'])`). The property `checksumKey` of the config is not
+enumerable: `JSON.stringify`, `util.inspect` and a spread do not show it.
+
+A change of the key gives a new PDF row at the next run of the job for an application (the source
+digest changes). A stored PDF does not change.
+
+### The overflow rule
+
+Long values wrap. The model sets 1 font class for each page from the load of the page (the count of
+code points of its variable values): `f0` (9.5 pt), `f1` (8.5 pt) or `f2` (7 pt).
+
+| Page | `f0` up to | `f1` up to | `f2` up to | More                                     |
+| ---- | ---------- | ---------- | ---------- | ---------------------------------------- |
+| 1    | 400        | 800        | no limit   | -                                        |
+| 2    | 1300       | 1800       | 3000       | permanent error `legacy_layout_overflow` |
+
+On page 2 each declaration item counts as whole lines of 100 code points. For the choice of the
+class, the boards of the education table, the organisation and the NCO number count 2 times (their
+columns are narrow). The limits of the profile fields keep the page 1 load at 2000 or less. No text
+is cut silently.
+
+### Errors of the job
+
+Each error is permanent: the job stops at the first attempt and makes no PDF. The log line
+`application_pdf_failed` has the code, the drive code and the application ID, never a value.
+
+| Code                     | Cause                                                                                    | What the operator does                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `checksum_key_missing`   | The drive uses the legacy template and the worker has no `APPLICATION_PDF_CHECKSUM_KEY`. | Put the key from the secret manager into the worker environment and start the worker again. The sweep adds the job again. |
+| `legacy_code_missing`    | A gender, category or service group value has no legacy code.                            | Tell the developers (a change of `src/legacy/codes.ts`) or publish a drive version with the legacy codes.                 |
+| `barcode_text_invalid`   | The application number or a code has a character outside `0-9` and `A-Z`.                | Tell the developers. The text is never cleaned.                                                                           |
+| `checksum_input_invalid` | A part of the checksum message is empty or has `\|`, or the mobile is not 10 digits.     | Tell the developers. Do the check of the application with the drive code and the application ID.                          |
+| `legacy_layout_overflow` | The page 2 load is more than 3000 (in most cases long declaration texts of the drive).   | Publish a drive version with shorter declaration texts, or with the template `application_pdf_standard`.                  |
+| `legacy_value_invalid`   | A date of birth, a submit time or a page number that is not valid.                       | Tell the developers.                                                                                                      |
+
+### Not in this item
+
+- The PDF has no encryption and no print-only protection (follow-up item, open question OQ-4).
+- No transaction box: a fee 0 prints `Rs. 0.00` on each fee line (R1-18 adds the box).
+- The nearest railway station prints the free text of the profile (R1-77 adds a master list).

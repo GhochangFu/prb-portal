@@ -4,9 +4,10 @@
 // full number. checkAadhaar of @prb/profile/rules runs at Save; the API checks the number again.
 // ?edit=aadhaar&remove=1: the question and the button that removes the number. The input is not a
 // controlled field, so no React state has the number. After a save the form clears the field. The
-// form writes nothing to localStorage or sessionStorage.
+// form writes nothing to localStorage or sessionStorage. Layout A (R1-78): the field is in 1 cell
+// of a field grid and fills it (no width).
 import { checkAadhaar } from '@prb/profile/rules';
-import { TextField, t, type Lang } from '@prb/ui';
+import { FieldGrid, FieldGridItem, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { textOf } from './formData';
 import { SectionForm } from './SectionForm';
@@ -40,7 +41,7 @@ export function AadhaarForm({ lang, version, remove }: AadhaarFormProps): ReactE
     // The status text of a removal is not the status text of a save.
     savedAs: remove ? 'aadhaarRemoved' : 'aadhaar',
   });
-  // The Aadhaar number is a row of the personal details: the panel has the title of the section.
+  // The Aadhaar number is a row of the personal details: the card has the title of the section.
   // The field adds the text "(optional)" to its label itself.
   const title = t(lang, 'profile.section.personal');
   const label = t(lang, 'profile.aadhaar.label');
@@ -58,18 +59,21 @@ export function AadhaarForm({ lang, version, remove }: AadhaarFormProps): ReactE
   }
   return (
     <SectionForm lang={lang} title={title} save={save}>
-      <TextField
-        id={FIELD}
-        name={FIELD}
-        lang={lang}
-        label={label}
-        hint={t(lang, 'profile.aadhaar.hint')}
-        inputMode="numeric"
-        autoComplete="off"
-        width="md"
-        defaultValue=""
-        error={save.errorOf(FIELD)}
-      />
+      <FieldGrid>
+        <FieldGridItem>
+          <TextField
+            id={FIELD}
+            name={FIELD}
+            lang={lang}
+            label={label}
+            hint={t(lang, 'profile.aadhaar.hint')}
+            inputMode="numeric"
+            autoComplete="off"
+            defaultValue=""
+            error={save.errorOf(FIELD)}
+          />
+        </FieldGridItem>
+      </FieldGrid>
     </SectionForm>
   );
 }

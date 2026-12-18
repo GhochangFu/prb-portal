@@ -39,7 +39,7 @@ export function PendingNotices(props: {
         <Notice key={section} tone="warning">
           <p>{t(lang, TEXT_KEYS[section])}</p>
           <p>
-            <a href={`?edit=${section}#${section}`}>
+            <a className="rb-profile-notice-link" href={`?edit=${section}#${section}`}>
               {t(lang, 'profile.pending.link', { section: sectionName(lang, section) })}
             </a>
           </p>

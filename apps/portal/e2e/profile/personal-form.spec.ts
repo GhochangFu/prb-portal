@@ -21,8 +21,10 @@ test.describe('the edit form of the personal details', () => {
     const form = page.locator('form');
     await expect(form.getByText('SK. RAHAMAN')).toBeVisible();
     await expect(form.getByText('31 January 1999', { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Candidate's name")).toHaveCount(0);
-    await expect(page.getByLabel('Date of birth')).toHaveCount(0);
+    // R1-78 P11: the 2 values are a group with a name (ReadOnlyField), still with no input.
+    await expect(form.getByRole('textbox', { name: "Candidate's name" })).toHaveCount(0);
+    await expect(form.getByRole('textbox', { name: 'Date of birth' })).toHaveCount(0);
+    await expect(form.locator('input[name="name"], input[name="dateOfBirth"]')).toHaveCount(0);
 
     const answers = recordAnswers(page);
     await page.getByLabel("Father's name").fill('Abdul  Karim');

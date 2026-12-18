@@ -1,12 +1,13 @@
-// The profile page p08 (ux §5.2): the summary, the list of the 5 sections with a tick for each
-// complete section, the notices of the sections that miss a value of the final submit (R1-61 D5),
-// and the read view of each section. React writes each value as text.
+// The profile page p08 (ux §5.2) in layout A (R1-78, revamp §6.5): the summary strip, the list of
+// the 5 sections with a tick for each complete section, and next to it the notices of the sections
+// that miss a value of the final submit (R1-61 D5) and the card of each section. After a save, the
+// saved text is 1 small status in the head of the card of the section (planner decision P6).
+// React writes each value as text.
 import type { AddressView, ProfileView, SectionName } from '@prb/profile';
 import {
   Button,
   Icon,
   Identifier,
-  Notice,
   PageHeader,
   formatDate,
   languageHref,
@@ -42,6 +43,7 @@ import { PendingNotices } from './PendingNotices';
 import { PersonalForm } from './PersonalForm';
 import { religionRead } from './religionRead';
 import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
+import { savedAnchorOf } from './savedAnchor';
 import { SectionRead, type EditableSection } from './SectionRead';
 
 const SECTIONS: readonly SectionName[] = [
@@ -90,7 +92,7 @@ function one(value: string | string[] | undefined): string | undefined {
 /**
  * The page /profile or /bn/profile: it reads the session cookie and loads the profile and the
  * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
- * in place of its read view; ?saved=<value> shows the status message of the save.
+ * in place of its read view; ?saved=<value> shows the saved text in the card of the section.
  */
 export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
   const params = await query;
@@ -120,7 +122,7 @@ export interface ProfileScreenProps {
   edit?: EditForm | undefined;
   /** With edit 'aadhaar': the confirmation of the removal of the number. */
   removeAadhaar?: boolean | undefined;
-  /** The text of the status message after a save. */
+  /** The key of the saved text after a save. */
   savedKey?: MessageKey | undefined;
 }
 
@@ -249,6 +251,20 @@ export function ProfileScreen({
           ),
         }));
 
+  // The saved text shows in the head of the card of its section, or above the form of the section
+  // when the section shows its form (planner decision P6).
+  const savedAt = savedAnchorOf(savedKey);
+  const statusOf = (section: EditableSection): string | undefined =>
+    savedAt === section && savedKey !== undefined ? t(lang, savedKey) : undefined;
+  const formStatus = (section: EditableSection): ReactNode => {
+    const status = statusOf(section);
+    return status === undefined ? null : (
+      <p className="rb-profile-saved" role="status">
+        {status}
+      </p>
+    );
+  };
+
   const languages =
     profile.languages.length === 0
       ? [{ label: t(lang, 'shell.language'), value: notGiven }]
@@ -267,8 +283,8 @@ export function ProfileScreen({
         completeCount={complete.size}
         canApply={profile.completeSections.length === SECTION_COUNT}
       />
-      <div className="rb-app rb-app-2">
-        <nav className="rb-secnav" aria-label={t(lang, 'profile.sectionsNav')}>
+      <div className="rb-profile-layout">
+        <nav className="rb-secnav rb-compact" aria-label={t(lang, 'profile.sectionsNav')}>
           <ul>
             {SECTIONS.map((section) => (
               <li key={section}>
@@ -283,19 +299,16 @@ export function ProfileScreen({
             ))}
           </ul>
         </nav>
-        <div className="rb-app-main">
-          {savedKey === undefined ? null : (
-            <Notice tone="success" announce>
-              {t(lang, savedKey)}
-            </Notice>
-          )}
+        <div className="rb-profile-main">
           <PendingNotices lang={lang} pendingSections={profile.pendingSections} />
           {edit === 'personal' ? (
             <div id="personal">
+              {formStatus('personal')}
               <PersonalForm lang={lang} version={profile.version} personal={personal} />
             </div>
           ) : edit === 'aadhaar' ? (
             <div id="personal">
+              {formStatus('personal')}
               <AadhaarForm lang={lang} version={profile.version} remove={removeAadhaar} />
             </div>
           ) : (
@@ -304,6 +317,7 @@ export function ProfileScreen({
               id="personal"
               edit="personal"
               title={t(lang, SECTION_KEYS.personal)}
+              status={statusOf('personal')}
               rows={[
                 {
                   label: t(lang, 'profile.field.name'),
@@ -363,17 +377,20 @@ export function ProfileScreen({
                 ),
               },
             ]}
+            foot={
+              <>
+                <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeMobile, lang)}>
+                  {at(lang, 'account.contact.changeMobile')}
+                </Button>
+                <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeEmail, lang)}>
+                  {at(lang, 'account.contact.changeEmail')}
+                </Button>
+              </>
+            }
           />
-          <p>
-            <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeMobile, lang)}>
-              {at(lang, 'account.contact.changeMobile')}
-            </Button>{' '}
-            <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeEmail, lang)}>
-              {at(lang, 'account.contact.changeEmail')}
-            </Button>
-          </p>
           {edit === 'address' ? (
             <div id="address">
+              {formStatus('address')}
               <AddressForm lang={lang} version={profile.version} address={profile.address} />
             </div>
           ) : (
@@ -382,6 +399,7 @@ export function ProfileScreen({
               id="address"
               edit="address"
               title={t(lang, SECTION_KEYS.address)}
+              status={statusOf('address')}
               rows={[
                 {
                   label: t(lang, 'profile.field.permanentAddress'),
@@ -393,6 +411,7 @@ export function ProfileScreen({
           )}
           {edit === 'education' ? (
             <div id="education">
+              {formStatus('education')}
               <EducationForm lang={lang} version={profile.version} items={profile.education} />
             </div>
           ) : (
@@ -401,11 +420,13 @@ export function ProfileScreen({
               id="education"
               edit="education"
               title={t(lang, SECTION_KEYS.education)}
+              status={statusOf('education')}
               rows={education}
             />
           )}
           {edit === 'languages' ? (
             <div id="languages">
+              {formStatus('languages')}
               <LanguagesForm lang={lang} version={profile.version} items={profile.languages} />
             </div>
           ) : (
@@ -414,6 +435,7 @@ export function ProfileScreen({
               id="languages"
               edit="languages"
               title={t(lang, SECTION_KEYS.languages)}
+              status={statusOf('languages')}
               rows={languages}
             />
           )}

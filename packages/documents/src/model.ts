@@ -14,6 +14,7 @@ import {
   type MessageKey,
 } from '@prb/ui/text';
 import { labelsOf } from './labels.js';
+import type { LegacyApplicationDocumentModel } from './legacy/model.js';
 
 export interface ApplicationDocumentModel {
   application_no: string;
@@ -95,7 +96,7 @@ const SET_KEYS: Readonly<Record<string, Readonly<Record<string, MessageKey>>>> =
  * with a choiceField (R1-61 P13) has the text .yes for the answer true, .no for false and .none for
  * no answer.
  */
-function declarationText(
+export function declarationText(
   language: Lang,
   declaration: DeclarationView,
   item: DeclarationItemView,
@@ -153,7 +154,7 @@ export function documentModelOf(view: DraftView, language: Lang): ApplicationDoc
 
 /** SHA-256 hex of canonicalJson (of @prb/audit) of the input (P9). */
 export function sourceDigestOf(input: {
-  model: ApplicationDocumentModel;
+  model: ApplicationDocumentModel | LegacyApplicationDocumentModel;
   images: { photo: string; signature: string };
   template: { code: string; version: number };
   language: Lang;

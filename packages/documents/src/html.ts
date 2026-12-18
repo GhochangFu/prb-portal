@@ -2,6 +2,7 @@
 // the template with the model and the 2 images.
 import type { Lang } from '@prb/ui/text';
 import { fontFaceCss } from './fonts.js';
+import type { LegacyApplicationDocumentModel } from './legacy/model.js';
 import type { ApplicationDocumentModel } from './model.js';
 import { escapeHtml, renderTemplate } from './template/render.js';
 import type { DocumentTemplate } from './template/types.js';
@@ -10,7 +11,7 @@ import type { DocumentTemplate } from './template/types.js';
 export function applicationHtmlOf(input: {
   template: DocumentTemplate;
   language: Lang;
-  model: ApplicationDocumentModel;
+  model: ApplicationDocumentModel | LegacyApplicationDocumentModel;
   images: { photo: Uint8Array; signature: Uint8Array };
 }): string {
   const text = input.template.texts[input.language];

@@ -1,5 +1,6 @@
 // The errors of the document jobs (R1-17). The message of an error is its code: it never holds a
 // value, a key or a part of the HTML.
+import { LegacyFormError } from '../legacy/errors.js';
 import { TemplateError } from '../template/render.js';
 
 export type DocumentJobErrorCode =
@@ -22,6 +23,15 @@ export type DocumentJobErrorCode =
   | 'template_invalid'
   // The view of the application is not a submitted view (documentModelOf): it repeats too.
   | 'view_not_submitted'
+  // R1-76: a template with the model 'legacy' and no APPLICATION_PDF_CHECKSUM_KEY.
+  | 'checksum_key_missing'
+  // R1-76: the errors of the legacy form (LegacyFormError). Each attempt fails the same way.
+  | 'legacy_code_missing'
+  | 'barcode_text_invalid'
+  | 'checksum_input_invalid'
+  | 'legacy_layout_overflow'
+  // R1-76: a date or a page number of the legacy form that is not valid.
+  | 'legacy_value_invalid'
   // Each other error (for example of the database): a fixed code, never its message.
   | 'internal_error';
 
@@ -46,6 +56,12 @@ export const PERMANENT_DOCUMENT_ERRORS = [
   'account_not_found',
   'template_invalid',
   'view_not_submitted',
+  'checksum_key_missing',
+  'legacy_code_missing',
+  'barcode_text_invalid',
+  'checksum_input_invalid',
+  'legacy_layout_overflow',
+  'legacy_value_invalid',
 ] as const satisfies readonly DocumentJobErrorCode[];
 
 /** True for a DocumentJobError whose code is in PERMANENT_DOCUMENT_ERRORS. */
@@ -56,13 +72,25 @@ export function isPermanentDocumentError(error: unknown): error is DocumentJobEr
   );
 }
 
+/** The DocumentJobError code of each LegacyFormError code. The field name is not copied. */
+const LEGACY_CODES: Readonly<Record<LegacyFormError['code'], DocumentJobErrorCode>> = {
+  legacy_code_missing: 'legacy_code_missing',
+  barcode_text_invalid: 'barcode_text_invalid',
+  checksum_input_invalid: 'checksum_input_invalid',
+  legacy_layout_overflow: 'legacy_layout_overflow',
+  date_invalid: 'legacy_value_invalid',
+  page_invalid: 'legacy_value_invalid',
+};
+
 /**
- * The DocumentJobError of an error of a job: itself, `template_invalid` for a TemplateError,
- * `view_not_submitted` for Error('view_not_submitted') of documentModelOf, else `internal_error`.
+ * The DocumentJobError of an error of a job: itself, `template_invalid` for a TemplateError, the
+ * code of LEGACY_CODES for a LegacyFormError, `view_not_submitted` for Error('view_not_submitted')
+ * of documentModelOf, else `internal_error`.
  */
 export function documentJobErrorOf(error: unknown): DocumentJobError {
   if (error instanceof DocumentJobError) return error;
   if (error instanceof TemplateError) return new DocumentJobError('template_invalid');
+  if (error instanceof LegacyFormError) return new DocumentJobError(LEGACY_CODES[error.code]);
   if (error instanceof Error && error.message === 'view_not_submitted') {
     return new DocumentJobError('view_not_submitted');
   }

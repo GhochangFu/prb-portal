@@ -30,6 +30,7 @@ import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import type { DocumentsLogger } from '../../src/jobs/pdf-job.js';
+import { H2 } from '../../src/test-support/legacy-seed.js';
 import { A1, seedSubmittedApplication, type SeedOptions } from '../../src/test-support/seed.js';
 
 export const DRIVE = 'drive_a';
@@ -122,7 +123,8 @@ export interface DocumentsWorld {
   expectNoCandidateValue(): Promise<void>;
 }
 
-const CANDIDATE_VALUES = [
+/** The values that no log line and no audit value may hold (R1-17 and R1-76). */
+export const CANDIDATE_VALUES = [
   'ANANYA',
   'SUBHAS',
   'রাহুল',
@@ -138,6 +140,22 @@ const CANDIDATE_VALUES = [
   '%PDF',
   '<html',
   'data:image',
+  // R1-76: the values of the legacy candidates F1 to F4, their security marks and the key.
+  'PRIYA',
+  'GOUTAM',
+  'MITA',
+  '9876500002',
+  'priya.sen@example.test',
+  'TV26000001',
+  'PC990731HN',
+  'TV26000001FC990731',
+  H2,
+  'Testpur',
+  'Test Para Road',
+  'Sample Lane',
+  'NCO-TEST-0042',
+  'Test Municipality',
+  'fake-application-pdf-checksum-key',
 ];
 
 function sha256(bytes: Uint8Array): string {
