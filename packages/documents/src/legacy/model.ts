@@ -43,6 +43,11 @@ export interface LegacyModelOptions {
   formTitle: string | undefined;
   /** APPLICATION_PDF_CHECKSUM_KEY. */
   checksumKey: string;
+  /**
+   * R1-22 Q13 (b): the time of the edit of the PDF (application_edit.edited_at of the edit number
+   * that the job read). Absent for the PDF of the submit (edit_no 0): the model has no `edited`.
+   */
+  editedAt?: Date | undefined;
 }
 
 /** The count of the watermark tiles of each page (planner decision P6: 4 columns, 12 rows). */
@@ -112,6 +117,8 @@ export interface LegacyApplicationDocumentModel {
   /** 4 items: Madhyamik, Higher Secondary, Graduation, Post Graduation. */
   education_rows: { examination: string; year: string; board: string; marks: string }[];
   legacy_declarations: { number: string; text: string; mark: 'plain' | 'struck' }[];
+  /** R1-22 Q13 (b): 1 item (`dd Mon yyyy HH:mm:ss` of the edit) after an edit; else absent. */
+  edited?: { text: string }[];
 }
 
 type LegacyAddressItem = LegacyApplicationDocumentModel['addresses'][number];
@@ -233,11 +240,12 @@ function two(value: number): string {
 
 /**
  * `dd Mon yyyy HH:mm:ss` in Asia/Kolkata (UTC + 5 h 30 min), Latin digits, English month.
- * Throws LegacyFormError('date_invalid', 'submittedAt') for a time that is not valid.
+ * Throws LegacyFormError('date_invalid', field) for a time that is not valid (default field
+ * 'submittedAt').
  */
-export function legacyDateTimeOf(instant: string | Date): string {
+export function legacyDateTimeOf(instant: string | Date, field = 'submittedAt'): string {
   const time = new Date(instant).getTime();
-  if (Number.isNaN(time)) throw new LegacyFormError('date_invalid', 'submittedAt');
+  if (Number.isNaN(time)) throw new LegacyFormError('date_invalid', field);
   const ist = new Date(time + IST_OFFSET_MS);
   return (
     `${two(ist.getUTCDate())} ${MONTHS[ist.getUTCMonth()] ?? ''} ${String(ist.getUTCFullYear())} ` +
@@ -557,5 +565,8 @@ export function legacyDocumentModelOf(
     addresses,
     education_rows: educationRows,
     legacy_declarations: declarations,
+    ...(options.editedAt === undefined
+      ? {}
+      : { edited: [{ text: legacyDateTimeOf(options.editedAt, 'editedAt') }] }),
   };
 }

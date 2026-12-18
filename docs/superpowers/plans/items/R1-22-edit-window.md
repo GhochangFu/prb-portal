@@ -868,8 +868,44 @@ Each default is in force until the owner answers. The lead agent puts the list i
 | Q10 | Edit count on "My applications".                                                                                             | (a) the link shows while the window is open (the page says when no edit is left); (b) the summary gets the count (central `0030`, a new outbox key, worker-first deploy) and the link goes after the last edit. | (a) now; (b) as a follow-up item.                                                                                                               |
 | Q11 | Category in the profile snapshot.                                                                                            | (a) the snapshot does not change; the application row holds the edited category and the view and the PDF show it; (b) the edit also writes a note in the snapshot.                                              | (a). Design §6.2: the snapshot is the copy of the profile at the submit.                                                                        |
 | Q12 | A category that needs a certificate upload.                                                                                  | (a) the edit permits the change with no new upload (the certificate is checked at the document verification); (b) such a change is refused until the edit can take an upload.                                   | (a), as the legacy edit form (upload disabled). The owner must confirm.                                                                         |
-| Q13 | "Edited on" line in the PDF.                                                                                                 | (a) no line now; (b) a new template version with the line (after R1-76).                                                                                                                                        | (a).                                                                                                                                            |
+| Q13 | "Edited on" line in the PDF.                                                                                                 | (a) no line now; (b) a new template version with the line (after R1-76).                                                                                                                                        | (a). **Answered (b), 2026-12-18**: see "Q13 answer (b), 2026-12-18" below.                                                                      |
 | Q14 | Spaces at the start and the end of a text value.                                                                             | (a) as the R1-14 save (NFC, no trim); (b) trim in R1-14 and in the edit.                                                                                                                                        | (a). (b) is a change of R1-14.                                                                                                                  |
+
+### Q13 answer (b), 2026-12-18
+
+The owner chose (b). Decisions (TC-R1-22-92):
+
+1. **New versions, same codes.** `application_pdf_standard` version 2 and `application_pdf_legacy`
+   version 2 join `LIBRARY`. Version 1 of each code stays in `LIBRARY` with the same bytes (the
+   pins of TC-R1-76-18 and the SHA-256 of the legacy texts in TC-R1-22-92 (e)). No drive file and
+   no code of `@prb/drives` changes: a drive names a code, not a version.
+2. **Which version applies.** The rule of R1-17 (`findTemplate`: the highest version of the code;
+   TC-R1-17-15) does not change. So each drive gets version 2 for each new PDF, also the PDF of the
+   submit. The rows and the objects made with version 1 stay; the sweep does not make them again.
+   A row of version 2 has `template_version` 2 (design §12.2 rule 5).
+3. **The PDF of the submit does not change.** Version 2 is version 1 plus 1 block of the list
+   `edited`. The model of a PDF with `edit_no` 0 has no key `edited` (the model and its JSON are
+   those of version 1), so the HTML of version 2 is the HTML of version 1 byte for byte. Only the
+   template version in the source digest changes.
+4. **The line.** The model gets `edited: [{ text }]` only when `edit_count` is more than 0 (an
+   optional list field `edited` of `DOCUMENT_FIELDS.application_pdf`). The date is
+   `application_edit.edited_at` of the edit number `edit_count`, read in the statement that reads
+   the row (no new column, no change of `0018`). Standard: in the head, the new i18n key
+   `pdf.form.editedOn` with `formatDate` of `@prb/ui` (calendar date in Asia/Kolkata, as the other
+   dates of the PDF): `Edited on 10 April 2024`, `bn` draft `সংশোধনের তারিখ: ১০ এপ্রিল ২০২৪`. Legacy:
+   fixed English (R1-76 L10, OQ-6) in the foot of each page, with the format of the submit time of
+   the layout: `Edited on 10 Apr 2024 01:30:00`. The foot has a fixed place, so the fit of a page
+   does not change.
+5. **A missing edit record.** `edit_count` more than 0 and no `application_edit` row: the permanent
+   error `edit_record_missing` (no PDF without its date). The edit service writes both in 1
+   transaction, so this is a fault of the data.
+6. **No value in a log.** The date goes only into the model and the HTML; the log lines and the
+   audit values of the job do not change.
+
+Existing assertions that change (the highest version is now 2): TC-R1-17-10, TC-R1-17-12,
+TC-R1-17-15 (its test version becomes 3), TC-R1-17-28 (audit `templateVersion`), TC-R1-76-17,
+TC-R1-76-32, TC-R1-76-33 (digest of version 2, the HTML pin `S_A1` stays), and TC-R1-76-18 (it
+reads version 1 by its number, its pins stay). TC-R1-22-87 gets the new key.
 
 ## Design conflicts
 

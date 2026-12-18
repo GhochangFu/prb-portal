@@ -2,8 +2,11 @@
 // code. A template changes only through a pull request; R1-30 adds the editor.
 import { checkTemplate } from '../template/check.js';
 import type { DocumentTemplate, TemplateKind } from '../template/types.js';
-import { LEGACY_APPLICATION_PDF } from './application-pdf-legacy.js';
-import { STANDARD_APPLICATION_PDF } from './application-pdf-standard.js';
+import { LEGACY_APPLICATION_PDF, LEGACY_APPLICATION_PDF_V2 } from './application-pdf-legacy.js';
+import {
+  STANDARD_APPLICATION_PDF,
+  STANDARD_APPLICATION_PDF_V2,
+} from './application-pdf-standard.js';
 
 const CODE = /^[a-z][a-z0-9_]{0,63}$/;
 const KINDS: readonly TemplateKind[] = ['application_pdf'];
@@ -33,9 +36,14 @@ export function validateLibrary(library: readonly DocumentTemplate[]): void {
   }
 }
 
+// R1-22, owner answer Q13 (b) of 2026-12-18: version 2 of each code adds the line "Edited on
+// <date>" to a PDF made after an edit. findTemplate gives the highest version, so each drive gets
+// version 2 for each new PDF; version 1 stays here with its bytes (the pins of its tests).
 export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   STANDARD_APPLICATION_PDF,
   LEGACY_APPLICATION_PDF,
+  STANDARD_APPLICATION_PDF_V2,
+  LEGACY_APPLICATION_PDF_V2,
 ]);
 
 validateLibrary(LIBRARY);

@@ -28,6 +28,11 @@ export interface DocumentApplicationRow {
   declarations: unknown;
   /** R1-22: the count of the saved edits (0 to 10). The version is editCount + 1. */
   editCount: number;
+  /**
+   * R1-22 Q13 (b): `edited_at` of the application_edit row of the edit number editCount, read in
+   * the same statement as editCount. null when editCount is 0 or when the row is not there.
+   */
+  editedAt: Date | null;
 }
 
 interface ApplicationResult {
@@ -50,6 +55,7 @@ interface ApplicationResult {
   declaration: unknown;
   declarations: unknown;
   edit_count: number;
+  edited_at: Date | null;
 }
 
 const DECLARATION = z.object({ language: z.enum(['en', 'bn']) });
@@ -68,7 +74,9 @@ export async function readDocumentApplication(
   const result = await sql<ApplicationResult>`select id::text as id, application_no,
       candidate_id, state, payment_state, submitted_at, config_version, dob::text as dob, gender,
       caste, domicile_state, post, post_preferences, extra_fields, profile_snapshot, place,
-      declaration, declarations, edit_count
+      declaration, declarations, edit_count,
+      (select e.edited_at from application_edit e
+        where e.application_id = application.id and e.edit_no = application.edit_count) as edited_at
     from application where id = ${applicationId}::bigint`.execute(db);
   const row = result.rows[0];
   if (row === undefined) return undefined;
@@ -94,6 +102,7 @@ export async function readDocumentApplication(
     declaration: row.declaration,
     declarations: row.declarations,
     editCount: row.edit_count,
+    editedAt: row.edited_at,
   };
 }
 
