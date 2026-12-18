@@ -341,6 +341,37 @@ async function todoOf(w: ProfileWorld, code: string, a: Submitted, kind: string)
   );
 }
 
+describe('the bodies of the refusals', () => {
+  it('TC-R1-22-68 each refused body has only error, requestId and the extra key; no detail', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const check = await unchanged(w, DE, a);
+    const cases: [request.Response, number, string, string | undefined][] = [
+      [await save(c, a.cookie, DE, {}), 400, 'bad_request', undefined],
+      [
+        await save(c, a.cookie, DE, body(token, { gender: 'F' })),
+        422,
+        'field_not_editable',
+        'fields',
+      ],
+      [
+        await save(c, a.cookie, DE, body(token, { service_years: 41 })),
+        422,
+        'draft_invalid',
+        'fields',
+      ],
+      [await save(c, a.cookie, DE, B1(token, 9)), 409, 'application_changed', undefined],
+      [await save(c, a.cookie, DE, B1('x'.repeat(43))), 422, 'verification_invalid', undefined],
+    ];
+    for (const [res, status, code, extra] of cases) {
+      expect(res.status, code).toBe(status);
+      expect((res.body as { error: string }).error, code).toBe(code);
+      expectPlainError(res, extra);
+    }
+    await check();
+  });
+});
+
 describe('the rules and the fee of an edit', () => {
   it('TC-R1-22-17 the field checks of R1-14: the limits, the type and the rules', async () => {
     const { w, c } = await setup();
