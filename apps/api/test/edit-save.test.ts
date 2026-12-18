@@ -547,6 +547,27 @@ describe('the rules and the fee of an edit', () => {
     expect((await applicationOf(w, DE, a.id))?.profile_snapshot).toStrictEqual(snapshot);
   });
 
+  it('TC-R1-22-43 (b) Q17: a later profile date of birth that fails the age rule does not count; the edit uses the snapshot', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    // 53 years on 2024-01-01: above each age band of the drive (Home Guard: 40). The snapshot has
+    // 1996-02-20 (27 years).
+    await w.pg.guardOff('prb_central', async (client) => {
+      await client.query(
+        "update public.candidate_account set date_of_birth = '1970-02-20' where id = $1",
+        [a.id],
+      );
+    });
+    const snapshot = (await applicationOf(w, DE, a.id))?.profile_snapshot;
+    const res = await save(c, a.cookie, DE, B1(token));
+    expect(res.status, res.text).toBe(200);
+    const view = (res.body as { view: { values: JsonObject; eligibility: JsonObject } }).view;
+    expect(view.values.birth_date).toBe('1996-02-20');
+    expect(view.eligibility.overall).toBe('eligible');
+    expect((await applicationOf(w, DE, a.id))?.profile_snapshot).toStrictEqual(snapshot);
+    expect(await rowsOf(w, DE, 'application_edit')).toHaveLength(1);
+  });
+
   it('TC-R1-22-51 an edit of the category adds no confirmation todo row', async () => {
     const { w, c } = await setup();
     const { a, token } = await ready(w, c, E1);
