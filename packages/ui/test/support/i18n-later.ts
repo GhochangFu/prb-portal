@@ -270,6 +270,7 @@ export const R1_22_KEYS: readonly string[] = [
   'edit.error.category',
   'edit.error.noChange',
   'edit.error.fee',
+  'edit.error.document',
   'edit.error.unavailable',
   'edit.error.generic',
 ];

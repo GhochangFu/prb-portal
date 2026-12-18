@@ -364,7 +364,9 @@ describe('@prb/http', () => {
     const filter = new SafeErrorFilter(
       createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
     );
-    const sentOf = (exception: CodedHttpException): { status: number; body: unknown } => {
+    const sentOf = (
+      exception: CodedHttpException,
+    ): { status: number | undefined; body: unknown } => {
       const { host, sent } = hostOf('req-91');
       filter.catch(exception, host);
       return { status: sent.status, body: sent.body };
@@ -377,7 +379,11 @@ describe('@prb/http', () => {
       ),
     ).toStrictEqual({
       status: 409,
-      body: { error: 'document_needed', documents: ['caste_cert', 'msp_cert'], requestId: 'req-91' },
+      body: {
+        error: 'document_needed',
+        documents: ['caste_cert', 'msp_cert'],
+        requestId: 'req-91',
+      },
     });
     // The document list of another code is not written.
     expect(

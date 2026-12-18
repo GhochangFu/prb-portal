@@ -569,7 +569,7 @@ describe('an edit that needs a new document (owner review Q12)', () => {
     const check = await unchanged(w, DDOC, a);
     const res = await save(c, a.cookie, DDOC, body(token, { category: 'O' }));
     expectCode(res, 409, 'document_needed', { documents: ['caste_cert'] });
-    expectPlainError(res);
+    expectPlainError(res, 'documents');
     await check();
     // The refusal comes before the check of the token: the token is not consumed.
     const saved = await save(c, a.cookie, DDOC, B1(token));

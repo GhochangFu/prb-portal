@@ -83,6 +83,8 @@ export type EditPlan =
   | { ok: false; code: 'draft_invalid'; issues: FieldIssue[] }
   | { ok: false; code: 'category_change_not_allowed' }
   | { ok: false; code: 'no_change' }
+  /** The document IDs that the change makes necessary and that the application does not have. */
+  | { ok: false; code: 'document_needed'; documents: string[] }
   | { ok: false; code: 'not_eligible'; rules: string[] }
   | {
       ok: true;
@@ -173,13 +175,36 @@ function categoryPermitted(window: EditWindowFacts, from: unknown, to: unknown):
   return pair !== undefined && typeof to === 'string' && pair.to.includes(to);
 }
 
+/** The prefix of the upload slot of a document (`document.<id>`). */
+const DOCUMENT_SLOT = 'document.';
+
+/**
+ * The documents that the change makes necessary (owner review Q12): the document IDs that the
+ * rules require after the change, not before it, and that have no uploaded slot, in the order of
+ * `rules.documents`. An edit has no upload (R1-85).
+ */
+function documentsNeeded(
+  rules: RuleConfig,
+  before: CandidateResult,
+  after: CandidateResult,
+  uploadedSlots: readonly string[],
+): string[] {
+  const required = new Set(after.requiredDocuments);
+  const earlier = new Set(before.requiredDocuments);
+  const uploaded = new Set(uploadedSlots);
+  return rules.documents
+    .map((document) => document.id)
+    .filter((id) => required.has(id) && !earlier.has(id) && !uploaded.has(DOCUMENT_SLOT + id));
+}
+
 /**
  * The plan of an edit (planner decisions P9 and P14), in this order: a key that is not a form
  * field (`bad_request`); keys that are not in `editWindow.fields` (`field_not_editable`, in the
  * order of the body); the field check of R1-14 and a changed field that is hidden after the change
  * (`draft_invalid`); the category pair (`category_change_not_allowed`); no changed value
- * (`no_change`); all rules of the version again on the full value set (`not_eligible` with the
- * failed and the unknown rule IDs). The values are normalized as the R1-14 save does (NFC);
+ * (`no_change`); a document that the change makes necessary and that has no uploaded slot
+ * (`document_needed`, owner review Q12); all rules of the version again on the full value set
+ * (`not_eligible` with the failed and the unknown rule IDs). The values are normalized as the R1-14 save does (NFC);
  * `null` removes a value. Never throws. The inputs do not change.
  */
 export function planEdit(input: {
@@ -189,6 +214,9 @@ export function planEdit(input: {
   /** editedProfileValues of the profile snapshot. */
   profile: ProfileFormValues;
   changes: Record<string, unknown>;
+  /** The upload slots of the application with a checked file (`photo`, `document.<id>`). None:
+   *  the application has no document. */
+  uploadedSlots?: readonly string[];
 }): EditPlan {
   const { rules, editWindow, changes } = input;
   const keys = Object.keys(changes);
@@ -199,7 +227,8 @@ export function planEdit(input: {
     return { ok: false, code: 'field_not_editable', fields: notEditable };
   }
   const profile = mergeProfile(input.profile, editWindow.fields);
-  const before = effectiveValues(rules, input.stored, profile).effective;
+  const earlier = effectiveValues(rules, input.stored, profile);
+  const before = earlier.effective;
   const checked = checkChanges(rules, input.stored, profile, changes);
   const after = effectiveValues(rules, checked.stored, profile);
   const visible = new Set(after.result.visibleFields);
@@ -232,6 +261,8 @@ export function planEdit(input: {
   if (Object.keys(oldValues).length === 0 && Object.keys(newValues).length === 0) {
     return { ok: false, code: 'no_change' };
   }
+  const documents = documentsNeeded(rules, earlier.result, after.result, input.uploadedSlots ?? []);
+  if (documents.length > 0) return { ok: false, code: 'document_needed', documents };
   if (after.result.overall !== 'eligible') {
     return {
       ok: false,

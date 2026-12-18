@@ -13,20 +13,19 @@
 // application_not_found) or only a draft (409 application_not_submitted), a key of changes that is
 // not a form field (400), held or cancelled (409), the window (409), the count (409
 // edit_limit_reached with maxEdits), the version (409 application_changed), then the plan of
-// @prb/application (422 field_not_editable, draft_invalid, category_change_not_allowed,
-// no_change), the token (422 verification_invalid: checked, not consumed), the rules (409
-// not_eligible), then the write. The save runs in 1 read committed transaction: the keys of the
-// hold rule of R1-68 (lockHoldRuleOfAccount), then the lock of the row, then each check on the
-// locked row. The update of the row, the edit record and 1 audit event application.edited with
-// the old and the new values of the changed fields are in the transaction. The token (Redis) is
-// consumed as the last step in the transaction, before its COMMIT: a refused edit or a failed
-// write keeps the token; a token that is already used rolls the write back (422
-// verification_invalid); a failure of the COMMIT after the consume loses the token (a new OTP is
-// necessary) and saves no edit, so no edit is saved without a consumed token. After the commit: 1
-// log line
-// application_edited (account, drive, edit number, request); a coded refusal: 1 line
-// application_edit_refused with the code. No line holds a value, a field ID of the body, a code or
-// a token.
+// @prb/application (422 field_not_editable, draft_invalid, category_change_not_allowed, no_change;
+// 409 document_needed with the checked files of the account), the token (422 verification_invalid:
+// checked, not consumed), the rules (409 not_eligible), then the write. The save runs in 1 read
+// committed transaction: the keys of the hold rule of R1-68 (lockHoldRuleOfAccount), then the lock
+// of the row, then each check on the locked row. The update of the row, the edit record and 1 audit
+// event application.edited with the old and the new values of the changed fields are in the
+// transaction. The token (Redis) is consumed as the last step in the transaction, before its
+// COMMIT: a refused edit or a failed write keeps the token; a token that is already used rolls the
+// write back (422 verification_invalid); a failure of the COMMIT after the consume loses the token
+// (a new OTP is necessary) and saves no edit, so no edit is saved without a consumed token. After
+// the commit: 1 log line application_edited (account, drive, edit number, request); a coded
+// refusal: 1 line application_edit_refused with the code. No line holds a value, a field ID of the
+// body, a code or a token.
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { CandidateAccount } from '@prb/accounts';
 import {
@@ -73,6 +72,7 @@ import {
   updateEditedApplication,
   type ApplicationRow,
 } from './application.store.js';
+import { readCheckedFiles } from './file.store.js';
 import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
 import { readDraft } from './draft.store.js';
 import { parseSnapshot, snapshotFactsOf } from './snapshot.js';
@@ -261,7 +261,16 @@ export class ApplicationEditService {
     const facts = snapshot === null ? null : snapshotFactsOf(snapshot);
     if (facts === null) throw new Error('the snapshot is not readable');
     const profile = editedProfileValues(profileFormValues(facts, rules), stored, editWindow.fields);
-    const plan = planEdit({ rules, editWindow, stored, profile, changes: parsed.changes });
+    // Owner review Q12: the checked files of the account; no upload in an edit (R1-85).
+    const uploadedSlots = (await readCheckedFiles(trx, account.id)).map((file) => file.slot);
+    const plan = planEdit({
+      rules,
+      editWindow,
+      stored,
+      profile,
+      changes: parsed.changes,
+      uploadedSlots,
+    });
     if (!plan.ok && plan.code !== 'not_eligible') throw refusalOf(plan);
     const token = {
       purpose: PURPOSE,
@@ -455,6 +464,10 @@ function refusalOf(plan: Extract<EditPlan, { ok: false }>): Error {
       return new CodedHttpException(422, 'category_change_not_allowed');
     case 'no_change':
       return new CodedHttpException(422, 'no_change');
+    case 'document_needed':
+      return new CodedHttpException(409, 'document_needed', {
+        lists: { documents: plan.documents },
+      });
     case 'not_eligible':
       return new CodedHttpException(409, 'not_eligible', { lists: { rules: plan.rules } });
   }
