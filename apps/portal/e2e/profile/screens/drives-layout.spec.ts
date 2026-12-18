@@ -1,6 +1,6 @@
 // The Advertisements list in layout A (R1-62, revamp §6.5): the cards in 2 columns from 768 px,
-// the compact sizes, the overall eligibility badge, and the guard that the profile screen keeps its
-// sizes (TC-R1-62-30). Project `profile` (needs the services).
+// the compact sizes, the overall eligibility badge, and the sizes of the profile screen in layout A
+// (TC-R1-62-30, changed by R1-78). Project `profile` (needs the services).
 import { readFile } from 'node:fs/promises';
 import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
@@ -96,10 +96,7 @@ test.describe('the Advertisements list in layout A', () => {
     await drives.setClock(T1);
   });
 
-  test('TC-R1-62-30 guard: the profile screen keeps its present sizes', async ({
-    page,
-    drives,
-  }) => {
+  test('TC-R1-62-30 the profile screen has the layout-A sizes', async ({ page, drives }) => {
     await page.setViewportSize(V1280);
     await drives.cand(page, P1);
     await page.goto('/profile');
@@ -111,8 +108,9 @@ test.describe('the Advertisements list in layout A', () => {
     const sizes: PageSizes = await page.evaluate(readPageSizes);
     const baseline = JSON.parse(await readFile(SIZES, 'utf8')) as { profile: PageSizes };
     expect(sizes).toEqual(baseline.profile);
-    await expect(page.locator('.rb-compact')).toHaveCount(0);
-    expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(48);
+    // TC-R1-78-54 (R1-78): the profile is in layout A (old: count 0, 48 px).
+    await expect(page.locator('.rb-compact')).toHaveCount(9);
+    expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(32);
   });
 
   test('TC-R1-62-01 2 columns of cards at 1280 px', async ({ page, drives }) => {

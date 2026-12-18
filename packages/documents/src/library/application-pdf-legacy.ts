@@ -1,0 +1,239 @@
+// The template of the application PDF in the legacy layout (R1-76), version 1: a copy of the
+// legacy KP Constable 2024 form. A4, 2 page blocks, a tiled watermark behind the content, a
+// Code 39 barcode on each page, the checksum and `Page n of 2`. The labels are fixed English text
+// (lead decision L10), so the HTML is the same for en and bn; the CSS puts the font of the
+// language first. The bars, the watermark tiles and the look classes come from the model
+// (legacyDocumentModelOf); the template has no style value of a candidate. The fonts come from
+// the @font-face rules of the HTML maker (no url() and no @import here).
+import type { DocumentTemplate, TemplateText } from '../template/types.js';
+
+const HTML = `<section class="page p1 {{fit_page_1}}">
+  <div class="wm" aria-hidden="true">{{#each watermark_tiles}}<span>{{text}}</span>{{/each}}</div>
+  <header class="head">
+    <h1>WEST BENGAL POLICE RECRUITMENT BOARD</h1>
+    <p class="title">{{form_title}}</p>
+  </header>
+  <div class="marks">
+    <p class="sum">{{checksum}}</p>
+    <div class="bc">{{#each barcode_page_1}}<i class="{{cls}}"></i>{{/each}}</div>
+    <p class="slno">Application Sl. No. <b>{{application_no}}</b></p>
+  </div>
+  <div class="letter">
+    <div class="to">
+      <p>To</p>
+      <p>The Chairman</p>
+      <p>West Bengal Police Recruitment Board</p>
+      <p>POLICE RECORDS BHAVAN, ARAKSHA BHAVAN, BLOCK -DJ , SECTOR -II,</p>
+      <p>SALTLAKE, KOLKATA-700091</p>
+      <p class="sir">Sir,</p>
+      <p>I hereby apply for the post of {{post}}. Necessary particulars are furnished below:-</p>
+    </div>
+    <div class="photo">{{image photo}}</div>
+  </div>
+  <p class="row">Post applied for : <b>{{post}}</b></p>
+  <p class="row">Name in Full : <b>{{name}}</b></p>
+  <div class="cols c3">
+    <p>Gender : <b>{{gender_text}}</b></p>
+    <p>Category : <b>{{category_text}}</b> <span class="gap">EWS : <b>{{ews_text}}</b></span></p>
+    <p>Date of Birth : <b>{{date_of_birth}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Father's Name : <b>{{father_name}}</b></p>
+    <p>Mother's Name : <b>{{mother_name}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Marital Status : <b>{{marital_status}}</b></p>
+    <p>Husband Name : <b>{{husband_name}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Ex-ServiceMen/ HG in KP/ CV in KP : <b>{{service_text}}</b></p>
+    <div class="svc">
+      <p>Service Experience Details</p>
+      <table>
+        <tr><th>Year</th><th>Month</th><th>Days</th></tr>
+        <tr><td><b>{{service_years}}</b></td><td><b>{{service_months}}</b></td><td><b>{{service_days}}</b></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="cols c3">
+    <p>MSP : <b>{{msp_text}}</b></p>
+    <p>Area : <b>{{msp_area}}</b></p>
+    <p>Discipline : <b>{{msp_discipline}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Date From : <b>{{msp_from}}</b></p>
+    <p>Date To : <b>{{msp_to}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Mobile : <b class="box">{{mobile}}</b></p>
+    <p>Email : <b class="box">{{email}}</b></p>
+  </div>
+  {{#each addresses}}
+  <div class="addr">
+    <p class="at">{{title}}</p>
+    <div class="abox">
+      <p><b>{{line}}</b></p>
+      <p>PO : <b>{{post_office}}</b></p>
+      <p>POLICE STATION : <b>{{police_station}}</b></p>
+      <p>DISTRICT : <b>{{district}}</b> <span class="gap">PIN : <b>{{pin}}</b></span></p>
+      <p>STATE : <b>{{state}}</b></p>
+      <p>NEAREST RAILWAY STATION : <b>{{railway_station}}</b></p>
+    </div>
+  </div>
+  {{/each}}
+  <footer class="foot">
+    <p class="sum">{{checksum}}</p>
+    <p class="pn">Page 1 of 2</p>
+  </footer>
+</section>
+<section class="page p2 {{fit_page_2}}">
+  <div class="wm" aria-hidden="true">{{#each watermark_tiles}}<span>{{text}}</span>{{/each}}</div>
+  <header class="head2">
+    <p class="slno">Application Sl. No. <b>{{application_no}}</b></p>
+    <div class="bc">{{#each barcode_page_2}}<i class="{{cls}}"></i>{{/each}}</div>
+    <p class="nm">Name : <b>{{name}}</b></p>
+    <p class="sum">{{checksum}}</p>
+  </header>
+  <p class="row">Educational Qualification : Class X Pass : <b>{{class_x_pass}}</b></p>
+  <table class="edu">
+    <tr>
+      <th>Name of Examination</th>
+      <th>Year of Passing (YYYY)</th>
+      <th>Name of the Board / Council / University</th>
+      <th>Marks % / Grade</th>
+    </tr>
+    {{#each education_rows}}
+    <tr>
+      <td>{{examination}}</td>
+      <td><b>{{year}}</b></td>
+      <td><b>{{board}}</b></td>
+      <td><b>{{marks}}</b></td>
+    </tr>
+    {{/each}}
+  </table>
+  <div class="cols c2">
+    <p>Do you belong to exempted category? : <b>{{exempted_text}}</b></p>
+    <p>Registration &amp; NCO No. issued by the labour department, Govt. of W.B. : <b>{{nco_registration_no}}</b></p>
+  </div>
+  <p class="row">Able to Speak, Read &amp; Write : <b>{{languages_text}}</b></p>
+  <div class="cols c2">
+    <p>Your Community : <b>{{community}}</b></p>
+    <p>Religion : <b>{{religion}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Employed in any Government Organisation : <b>{{employed_text}}</b></p>
+    <p>Organization Name : <b>{{organisation}}</b></p>
+  </div>
+  <p class="row">Have you ever been subjected to a criminal investigation as an accused involving moral turpitude? : <b>{{criminal_text}}</b></p>
+  <div class="cols c2">
+    <p>Application Fees : <b>{{fee_application}}</b></p>
+    <p>Bank Charge : <b>{{fee_bank}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Processing Charge : <b>{{fee_processing}}</b></p>
+    <p>Total Fees paid : <b>{{fee_total}}</b></p>
+  </div>
+  <p class="dh">Declaration :</p>
+  {{#each legacy_declarations}}
+  <p class="decl {{mark}}">{{number}} {{text}}</p>
+  {{/each}}
+  <div class="cols c2 end">
+    <p>Place : <b>{{place}}</b></p>
+    <p class="yf">Yours faithfully,</p>
+  </div>
+  <div class="cols c2">
+    <p>Date : <b>{{submitted_at}}</b></p>
+    <div class="sig">
+      <div class="sigbox">{{image signature}}</div>
+      <p><b>{{name}}</b></p>
+      <p>Full signature of the candidate (only in Long Hand)</p>
+    </div>
+  </div>
+  <footer class="foot">
+    <p class="sum">{{checksum}}</p>
+    <p class="pn">Page 2 of 2</p>
+  </footer>
+</section>
+`;
+
+// 1 rule on each line. The tests read the rules of the page size, the watermark and the bars.
+// The bars (planner decision P5): Chromium puts the edges of a box on whole CSS pixels, so a bar
+// of 0.19 mm (0.72 px) became 0 px or 1 px wide and 2 bars could touch (R1-76, Task 10). Thus
+// each element has a width of whole pixels (narrow 3 px, wide 8 px, ratio 2.67; quiet zone
+// 30 px = 10 narrow elements), and the box is scaled to 0.2375 in x: narrow 0.19 mm, wide
+// 0.50 mm, quiet zone 1.88 mm, 80 mm for a text of 25 characters. The education table: each
+// head and each row of a candidate with short values stays on 1 line at 9.5 pt.
+function cssOf(fontStack: string): string {
+  return `@page { size: A4; margin: 0; }
+html, body { margin: 0; padding: 0; }
+body { font-family: ${fontStack}; color: #000; line-height: 1.3; }
+.page { box-sizing: border-box; width: 210mm; height: 296mm; padding: 12mm 15mm 16mm; position: relative; z-index: 0; overflow: hidden; overflow-wrap: anywhere; }
+.p1 { break-after: page; }
+.f0 { font-size: 9.5pt; }
+.f1 { font-size: 8.5pt; }
+.f2 { font-size: 7pt; }
+.wm { position: absolute; inset: 0; z-index: -1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(12, 1fr); align-items: center; justify-items: center; color: #e3e3e3; font-size: 14pt; font-weight: 700; overflow: hidden; }
+p { margin: 0; }
+b { font-weight: 700; }
+table { border-collapse: collapse; }
+.head { text-align: center; }
+h1 { font-size: 15pt; margin: 0; }
+.title { font-size: 10.5pt; font-weight: 700; margin-top: 1mm; }
+.marks { display: flex; flex-direction: column; align-items: flex-end; margin: 1.5mm 0 0 auto; text-align: right; }
+.sum { font-size: 6pt; white-space: nowrap; }
+.bc { display: flex; justify-content: flex-end; width: 82mm; height: 9mm; margin: 1mm 0; transform: scaleX(0.2375); transform-origin: right center; }
+.bc i { display: block; flex: none; height: 100%; }
+.bc .b { background: #000; }
+.bc .s { background: #fff; }
+.bc .n { width: 3px; }
+.bc .w { width: 8px; }
+.bc .q { width: 30px; }
+.letter { display: flex; justify-content: space-between; gap: 6mm; margin: 1mm 0 2mm; }
+.to { flex: 1; }
+.sir { margin-top: 2mm; }
+.photo { flex: none; width: 35mm; height: 45mm; border: 0.2mm solid #000; }
+.photo img { display: block; width: 35mm; height: 45mm; }
+.row { margin: 0.45em 0; }
+.cols { display: grid; gap: 0 4mm; margin: 0.45em 0; }
+.c2 { grid-template-columns: 1fr 1fr; }
+.c3 { grid-template-columns: 1fr 1.5fr 1fr; }
+.gap { margin-left: 4mm; }
+.box { display: inline-block; min-width: 40mm; min-height: 1.3em; border: 0.2mm solid #000; padding: 0 1mm; vertical-align: middle; }
+.svc table { margin-top: 0.5mm; }
+.addr { margin: 0.6em 0 0; }
+.at { font-weight: 700; margin-bottom: 0.5mm; }
+.abox { border: 0.2mm solid #000; padding: 1mm 2mm; }
+.head2 { display: grid; grid-template-columns: 1fr auto; column-gap: 4mm; align-items: center; margin-bottom: 2mm; }
+.head2 .bc, .head2 .sum { justify-self: end; }
+.edu { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0.3em 0 0.6em; }
+.edu th, .edu td, .svc th, .svc td { border: 0.2mm solid #000; padding: 0.5mm 1mm; text-align: left; font-weight: 400; }
+.edu th:nth-child(1) { width: 22.5%; }
+.edu th:nth-child(2) { width: 21%; }
+.edu th:nth-child(3) { width: 36%; }
+.dh { font-weight: 700; margin-top: 0.6em; }
+.decl { margin: 0.3em 0; text-align: justify; }
+.struck { text-decoration: line-through; }
+.end { margin-top: 0.9em; }
+.yf { text-align: right; }
+.sig { justify-self: end; text-align: center; }
+.sigbox { width: 70mm; height: 18mm; border: 0.2mm solid #000; margin: 1mm auto; }
+.sigbox img { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; }
+.foot { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; display: flex; justify-content: space-between; align-items: baseline; }
+.pn { font-size: 8pt; }
+`;
+}
+
+function text(fontStack: string): TemplateText {
+  return Object.freeze({ html: HTML, css: cssOf(fontStack) });
+}
+
+export const LEGACY_APPLICATION_PDF: DocumentTemplate = Object.freeze({
+  code: 'application_pdf_legacy',
+  version: 1,
+  kind: 'application_pdf',
+  model: 'legacy',
+  texts: Object.freeze({
+    en: text("'Public Sans', 'Noto Sans Bengali', sans-serif"),
+    bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif"),
+  }),
+});

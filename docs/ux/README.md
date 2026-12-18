@@ -175,7 +175,7 @@ flowchart TD
 > a field grid of 3, 2 or 1 columns and a side column. See
 > [the revamp design §6](../superpowers/specs/2026-12-12-candidate-ui-revamp-design.md#6-layout-a-in-detail).
 > The application form (start page and steps 1 to 3) uses layout A from R1-59. The text below
-> describes the layout before the revamp. It stays in use for the profile until the follow-up item after R1-61 moves it. The Advertisements list, the account screens and the dashboard frame use layout A from R1-62.
+> describes the layout before the revamp. The profile uses layout A from R1-78. The Advertisements list, the account screens and the dashboard frame use layout A from R1-62.
 
 The owner said that the first screens were "not exactly professional looking at all", "specially
 the profile and Application form". All form steps (p11 to p15, p20, p21, p23) and the profile (p08)

@@ -2,11 +2,14 @@
 // code. A template changes only through a pull request; R1-30 adds the editor.
 import { checkTemplate } from '../template/check.js';
 import type { DocumentTemplate, TemplateKind } from '../template/types.js';
+import { LEGACY_APPLICATION_PDF } from './application-pdf-legacy.js';
 import { STANDARD_APPLICATION_PDF } from './application-pdf-standard.js';
 
 const CODE = /^[a-z][a-z0-9_]{0,63}$/;
 const KINDS: readonly TemplateKind[] = ['application_pdf'];
 const LANGUAGES = ['en', 'bn'] as const;
+/** The model makers of the job (R1-76, planner decision P1). Absent: 'standard'. */
+const MODELS: readonly unknown[] = [undefined, 'standard', 'legacy'];
 
 /** Throws Error('duplicate_template' | 'invalid_template') with the code and version, never a text. */
 export function validateLibrary(library: readonly DocumentTemplate[]): void {
@@ -18,6 +21,7 @@ export function validateLibrary(library: readonly DocumentTemplate[]): void {
       Number.isSafeInteger(template.version) &&
       template.version >= 1 &&
       KINDS.includes(template.kind) &&
+      MODELS.includes(template.model) &&
       LANGUAGES.every(
         (language) =>
           checkTemplate({ kind: template.kind, ...template.texts[language] }).length === 0,
@@ -29,7 +33,10 @@ export function validateLibrary(library: readonly DocumentTemplate[]): void {
   }
 }
 
-export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([STANDARD_APPLICATION_PDF]);
+export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
+  STANDARD_APPLICATION_PDF,
+  LEGACY_APPLICATION_PDF,
+]);
 
 validateLibrary(LIBRARY);
 
