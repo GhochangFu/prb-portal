@@ -35,6 +35,9 @@ async function main(): Promise<void> {
   // The proxy of 1 origin is the 1 trusted proxy in front of the console (R1-46: next start runs
   // with NODE_ENV=production, where TRUST_PROXY_HOPS has no default).
   env.TRUST_PROXY_HOPS = '1';
+  // The session-warning tests are written for a warning 120 s before the end (2 minutes); the
+  // default of the setting is 300 s (owner answer Q1), which TC-R1-52-01 checks.
+  env.CONSOLE_SESSION_WARNING_SECONDS ??= '120';
   if (dev) {
     const copy = spawnSync(
       process.execPath,

@@ -2567,8 +2567,8 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   [The first password and the password change](#the-first-password-and-the-password-change).
 - `GET /admin/v1/session` (a session, also with a first password; R1-52): the time to the end of
   the session. `200` `{ "expiresInSeconds", "endsBy": "idle" | "absolute" }`: the whole seconds to
-  the earlier of the idle end and the absolute end. With `X-Prb-Background: 1` the read does not
-  move the idle end; without it, the read is a request as each other and moves it.
+  the earlier of the idle end and the absolute end. The read never moves the idle end, with or
+  without `X-Prb-Background: 1`: only the extend below moves it.
 - `POST /admin/v1/session/extend` (a session, also with a first password; R1-52), body `{}`:
   "Stay signed in" of the console, a real action of the person. It writes 1 audit event
   `staff.session_extended` with `new_value` `{ "expiresInSeconds" }` (never a token), then moves
@@ -2656,10 +2656,13 @@ strict, else `400` `bad_request`):
    (`422` `password_too_short` or `password_too_long`); (b) the token, not used yet (else `422`
    `verification_invalid`); (c) the account can still reset (a disable, a role change or a 2FA
    reset after the verify gives `422` `verification_invalid`); (d) the rules with the data of the
-   account (`422` `password_personal_data`) and `422` `password_same`; (e) the use of the token
-   (1 time only: a second complete gives `422` `verification_invalid`); (f) the write of the new
-   Argon2id hash in 1 transaction with 1 audit event `staff.password_reset`. A password that a rule
-   refuses keeps the token: the person can try again with the same token. The password rules are
+   account (`422` `password_personal_data`) and `422` `password_same`; (e) the end of all sessions
+   and all trusted devices of the account; (f) 1 transaction with the write of the new Argon2id
+   hash, 1 audit event `staff.password_reset` and the use of the token (1 time only: a second
+   complete gives `422` `verification_invalid`). A password that a rule refuses, or a failure
+   before the commit (`500`, the password does not change), keeps the token: the person can try
+   again with the same token. The sessions end before the write, so a failure never leaves an old
+   session valid after a changed password. The password rules are
    the rules of the password change. The change also sets `password_must_change` to `false`.
 
 **The limits.** The request and the verify each have their own limit set with the rules and the
@@ -2675,16 +2678,16 @@ reset request.
 session: the next sign-in still asks the password and then the authenticator code. The steps after
 the commit:
 
-- all sessions of the account end, then all its trusted devices (R1-70; 1 log line
-  `staff_login_trust_revoked` with `by` `password_reset`);
-- the login limit of the account is cleared (the account counter and each delay of 1 IP address);
-  when a delay or a lock was active, 1 audit event `staff.login_unlock` with `new_value`
-  `{ "by": "password_reset" }`;
+- all sessions of the account end again, then all its trusted devices (R1-70; a login in the short
+  time before the commit); each of the 2 steps has up to 3 tries;
+- the login limit of the account (the account counter and each delay of 1 IP address) and the lock
+  and the count of the second factor are cleared (owner answer Q6); when a delay or a lock of the
+  login, or a lock or a count of the second factor, was there, 1 audit event `staff.login_unlock`
+  with `new_value` `{ "by": "password_reset" }`;
 - the 2 reset limit sets of the e-mail are cleared;
 - the security notice `account_security_notice_email` goes to the staff e-mail.
 
-The lock of the second factor (5 wrong codes) stays: a reset never opens it. Each step runs, also
-when an earlier step fails. When a step fails, the answer is `500` and 1 log line
+Each step runs, also when an earlier step fails. When a step fails, the answer is `500` and 1 log line
 `staff_password_reset_failed` with `changeCommitted` `true`: the new password is in force. Sign in
 with it. A super admin can clear a login lock that stays (`POST /admin/v1/staff/:id/login-unlock`).
 
@@ -3001,7 +3004,7 @@ root `.env`.
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ADMIN_API_URL`                   | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it.                                                                                                                                         |
 | `FILES_S3_PUBLIC_ENDPOINT`        | Required for the file route of the helpdesk (R1-25). The origin of the file store in the signed links of the API: `https:`, or `http:` only on a loopback host (or when `NODE_ENV` is not production); no path, no query, no user. The same value as for the API. The route sends a link only to this origin. A bad value gives the `503` page and 1 log line `helpdesk_file_failed`. |
-| `CONSOLE_SESSION_WARNING_SECONDS` | 30 to 600 (whole seconds). Default 120. The time before the end of the staff session when the console shows the warning (R1-52).                                                                                                                                                                                                                                                      |
+| `CONSOLE_SESSION_WARNING_SECONDS` | 30 to 600 (whole seconds). Default 300. The time before the end of the staff session when the console shows the warning (R1-52).                                                                                                                                                                                                                                                      |
 | `TRUST_PROXY_HOPS`                | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).                                                                                                                                                 |
 
 The console checks `ADMIN_API_URL`, `TRUST_PROXY_HOPS` and `CONSOLE_SESSION_WARNING_SECONDS` at
@@ -3078,7 +3081,7 @@ their first use, not at the start: the health route `/api/health` needs no setti
   announced in the live region; the automatic refresh is not announced.
 - The session warning (R1-52). Each page with a session reads the end of the session with
   `GET /admin/v1/session` and `X-Prb-Background: 1` (this read and the automatic refresh of the
-  dashboard never move the idle end). `CONSOLE_SESSION_WARNING_SECONDS` (default 120 s) before the
+  dashboard never move the idle end). `CONSOLE_SESSION_WARNING_SECONDS` (default 300 s) before the
   end, the console opens an alert dialog "Your session will end soon" with the time to the end and
   2 buttons: "Stay signed in" and "Sign out". "Stay signed in" (or Escape) sends
   `POST /admin/v1/session/extend`, a real action: the idle end moves and the dialog closes. "Sign
@@ -4296,8 +4299,8 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     password?" of `/sign-in`: a code goes to the staff e-mail, and the person sets a new password
     (see [Password reset of a staff member](#password-reset-of-a-staff-member)). A super admin does
     the same. The reset ends all sessions and all trusted devices of the account and clears its
-    login lock; the lock of the second factor stays, and the next sign-in still asks the
-    authenticator code. An account with no 2FA (a new account before its enrolment) cannot reset:
+    login lock and the lock of the second factor (owner answer Q6); the next sign-in still asks
+    the authenticator code. An account with no 2FA (a new account before its enrolment) cannot reset:
     a super admin disables it and makes a new account with a new first password. A super admin who
     lost the authenticator and the recovery codes still needs the break-glass command
     `reset-super-admin-2fa` (point 12): the reset does not change the 2FA. When no code arrives,
@@ -4307,7 +4310,7 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     same values as the OTP service, the candidate group and the worker, and the same
     `REDIS_QUEUE_URL` (point 16). An admin group without the 2 keys does not start. The `OTP_*`
     settings, when set, must have the values of the other services. The console reads
-    `CONSOLE_SESSION_WARNING_SECONDS` (optional, default 120).
+    `CONSOLE_SESSION_WARNING_SECONDS` (optional, default 300).
 
 ## Source control
 
