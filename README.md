@@ -4223,10 +4223,17 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     `prb.login.locks` and `prb.login.refused`: many locks of `scope` `account` can be an attack on
     many accounts.
 24. **The deployment of R1-22.** The drive migration `0018_application_edit` changes the keys of
-    `application_message` (see "The drive migration `0018_application_edit` (R1-22)"). Order:
-    stop the documents worker, run `pnpm --filter @prb/db migrate` outside an application window,
-    start the documents worker of this release, then deploy the API and the portal. A drive gets
-    an edit window only when a PRB admin publishes a version with `editWindow.fields`.
+    `application_message` (see "The drive migration `0018_application_edit` (R1-22)"). The old
+    documents worker cannot write a message row after the migration. Deploy checklist, in this
+    order:
+    1. Stop the documents worker (the old release).
+    2. Run `pnpm --filter @prb/db migrate` outside an application window (central, then each
+       drive database).
+    3. Start the documents worker of this release.
+    4. Deploy the API, then the portal.
+
+    A drive gets an edit window only when a PRB admin publishes a version with
+    `editWindow.fields`.
 
 ## Source control
 
