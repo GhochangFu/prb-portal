@@ -486,7 +486,7 @@ describe('POST /admin/v1/password-reset/complete', () => {
     }
   });
 
-  it('TC-R1-45-38 the reset clears the login delay (1 unlock row) and keeps the second-factor lock', async () => {
+  it('TC-R1-45-38 the reset clears the login delay and the second-factor lock (1 unlock row)', async () => {
     const w = world();
     const pa1 = await w.seed('PA1');
     const { m, jobs } = await resetApp(w);
@@ -517,15 +517,38 @@ describe('POST /admin/v1/password-reset/complete', () => {
     });
     expect(done?.request_id).toBe(reset.headers['x-request-id']);
 
+    // Owner answer Q6: the second-factor lock is cleared too, at once.
     w.at(11);
-    const refused = await step1Of(m, PA1, N1, IPA);
-    expectError(refused, 429, 'too_many_requests');
-    expect(refused.headers['retry-after']).toBe('889');
-    w.at(900);
     const open = await step1Of(m, PA1, N1, IPA);
     expect(open.status).toBe(200);
     expect(open.body).toStrictEqual({ next: 'totp' });
     expect((await w.login(m, { ...pa1, password: N1 }, { ip: IPA })).length).toBeGreaterThan(0);
+  });
+
+  it('TC-R1-45-38 (2FA only) a second-factor lock alone gives 1 unlock row and is cleared', async () => {
+    const w = world();
+    const pa1 = await w.seed('PA1');
+    const { m, jobs } = await resetApp(w);
+    const { res: first, pending } = await w.step1(m, pa1, { ip: IPB });
+    expect(first.status).toBe(200);
+    if (pending === undefined) throw new Error('no pending cookie');
+    for (const wrong of wrongCodes(pa1.totpSecret ?? '', w.step(), 5)) {
+      const res = await m.send('post', SECOND_FACTOR, {
+        body: { code: wrong },
+        cookie: pending,
+        ip: IPB,
+      });
+      expect([401, 429]).toContain(res.status);
+    }
+    w.at(10);
+    expectDone(await resetTo(m, jobs, PA1, N1, { ip: IPC }));
+    const unlocks = await w.auditEvents(UNLOCK);
+    expect(unlocks).toHaveLength(1);
+    expect(unlocks[0]).toMatchObject({ new_value: { by: 'password_reset' } });
+    w.at(11);
+    const open = await step1Of(m, PA1, N1, IPB);
+    expect(open.status).toBe(200);
+    expect(open.body).toStrictEqual({ next: 'totp' });
   });
 
   it('TC-R1-45-38 (no lock) a reset with no count writes no unlock row', async () => {
@@ -611,7 +634,7 @@ describe('POST /admin/v1/password-reset/complete', () => {
     }
   });
 
-  it('TC-R1-45-43 a failed audit write changes nothing, and the token is used', async () => {
+  it('TC-R1-45-43 a failed audit write changes no password, keeps the token, and the sessions are already ended', async () => {
     const w = world();
     const pa1 = await w.seed('PA1');
     const { m, jobs } = await resetApp(w);
@@ -624,9 +647,9 @@ describe('POST /admin/v1/password-reset/complete', () => {
     expect(await hashOf(w, pa1)).toBe(hash);
     expect(await w.auditEvents(RESET)).toEqual([]);
     expect((await w.auditChanges('staff_account')).length).toBe(changes);
-    expect((await m.send('get', ME, { cookie: d1 })).status).toBe(200);
+    // (lead review) The sessions end before the write: a failure never leaves them valid.
+    expect((await m.send('get', ME, { cookie: d1 })).status).toBe(401);
     expect((await step1Of(m, PA1, Q3)).status).toBe(200);
-    expectInvalid(await RC(m, PA1, token, N1));
     const lines = eventsOf(m, 'staff_password_reset_failed');
     expect(lines).toHaveLength(1);
     expect(ownKeys(lines[0] ?? {})).toEqual(
@@ -635,22 +658,100 @@ describe('POST /admin/v1/password-reset/complete', () => {
     for (const key of ownKeys(lines[0] ?? {})) {
       expect(['errorCode', 'errorName', 'event', 'requestId']).toContain(key);
     }
+    // (lead review) The token is used only in the transaction of the change: it stays valid.
+    expectDone(await RC(m, PA1, token, N1));
+    expect(await verifies(m, await hashOf(w, pa1), N1)).toBe(true);
   });
 
-  it('TC-R1-45-44 a failed end of the sessions gives 500 after the change, and the other steps run', async () => {
+  it('TC-R1-45-44 (a) a failed end of the sessions before the write changes nothing and keeps the token', async () => {
+    const w = world();
+    const pa1 = await w.seed('PA1');
+    const { m, jobs } = await resetApp(w);
+    const token = await tokenFor(m, jobs, PA1);
+    const hash = await hashOf(w, pa1);
+    const spy = vi
+      .spyOn(m.runtime().sessions, 'endAll')
+      .mockRejectedValueOnce(Object.assign(new Error('redis down'), { code: 'ECONNRESET' }));
+    const res = await RC(m, PA1, token, N1);
+    spy.mockRestore();
+    expectError(res, 500, 'internal_error');
+    expect(await hashOf(w, pa1)).toBe(hash);
+    expect(await w.auditEvents(RESET)).toEqual([]);
+    const failed = eventsOf(m, 'staff_password_reset_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ errorName: 'Error', errorCode: 'ECONNRESET' });
+    expect(failed[0]).not.toHaveProperty('changeCommitted');
+    expectDone(await RC(m, PA1, token, N1));
+  });
+
+  it('TC-R1-45-44 (b) a failed revoke of the trusts before the write changes nothing and keeps the token', async () => {
+    const w = world();
+    const pa1 = await w.seed('PA1');
+    const { m, jobs } = await resetApp(w);
+    const token = await tokenFor(m, jobs, PA1);
+    const hash = await hashOf(w, pa1);
+    const spy = vi
+      .spyOn(m.runtime().loginTrust, 'revokeAll')
+      .mockRejectedValueOnce(Object.assign(new Error('redis down'), { code: 'ECONNRESET' }));
+    const res = await RC(m, PA1, token, N1);
+    spy.mockRestore();
+    expectError(res, 500, 'internal_error');
+    expect(await hashOf(w, pa1)).toBe(hash);
+    expect(await w.auditEvents(RESET)).toEqual([]);
+    expectDone(await RC(m, PA1, token, N1));
+  });
+
+  it('TC-R1-45-44 (c) the end of the sessions and trusts after the write is tried again', async () => {
+    const w = world();
+    const pa1 = await w.seed('PA1');
+    const { m, jobs } = await resetApp(w);
+    const d1 = await w.login(m, pa1);
+    const { sessions, loginTrust } = m.runtime();
+    const realEnd = sessions.endAll.bind(sessions);
+    const realRevoke = loginTrust.revokeAll.bind(loginTrust);
+    let ends = 0;
+    let revokes = 0;
+    const endSpy = vi.spyOn(sessions, 'endAll').mockImplementation(async (id) => {
+      ends += 1;
+      // The first call (before the write) works; the next one (after the write) fails 1 time.
+      if (ends === 2) throw Object.assign(new Error('redis down'), { code: 'ECONNRESET' });
+      await realEnd(id);
+    });
+    const revokeSpy = vi.spyOn(loginTrust, 'revokeAll').mockImplementation(async (id) => {
+      revokes += 1;
+      if (revokes === 2) throw Object.assign(new Error('redis down'), { code: 'ECONNRESET' });
+      await realRevoke(id);
+    });
+    const res = await resetTo(m, jobs, PA1, N1);
+    endSpy.mockRestore();
+    revokeSpy.mockRestore();
+    expectDone(res);
+    expect(ends).toBe(3);
+    expect(revokes).toBe(3);
+    expect(eventsOf(m, 'staff_password_reset_failed')).toEqual([]);
+    expectError(await m.send('get', ME, { cookie: d1 }), 401, 'unauthorized');
+  });
+
+  it('TC-R1-45-44 (d) a lasting failure after the write gives 500, but the old sessions ended before the write', async () => {
     const w = world();
     const pa1 = await w.seed('PA1');
     const { m, jobs } = await resetApp(w);
     const d2 = jar();
     await staffSignIn(m, w, d2, pa1, IPB, -600);
     w.at(0);
-    await w.login(m, pa1);
-    const spy = vi
-      .spyOn(m.runtime().sessions, 'endAll')
-      .mockRejectedValueOnce(Object.assign(new Error('redis down'), { code: 'ECONNRESET' }));
+    const d1 = await w.login(m, pa1);
+    const { sessions } = m.runtime();
+    const realEnd = sessions.endAll.bind(sessions);
+    let ends = 0;
+    const spy = vi.spyOn(sessions, 'endAll').mockImplementation(async (id) => {
+      ends += 1;
+      if (ends > 1) throw Object.assign(new Error('redis down'), { code: 'ECONNRESET' });
+      await realEnd(id);
+    });
     const res = await resetTo(m, jobs, PA1, N1);
     spy.mockRestore();
     expectError(res, 500, 'internal_error');
+    expect(ends).toBe(4);
     expect(await verifies(m, await hashOf(w, pa1), N1)).toBe(true);
     expect(await w.auditEvents(RESET)).toHaveLength(1);
     const failed = eventsOf(m, 'staff_password_reset_failed');
@@ -660,7 +761,9 @@ describe('POST /admin/v1/password-reset/complete', () => {
       errorCode: 'ECONNRESET',
       changeCommitted: true,
     });
-    expect(eventsOf(m, 'staff_login_trust_revoked')).toHaveLength(1);
+    // The sessions and the trusts of before the reset are gone all the same.
+    expectError(await m.send('get', ME, { cookie: d1 }), 401, 'unauthorized');
+    expect(eventsOf(m, 'staff_login_trust_revoked').length).toBeGreaterThan(0);
     const first = await step1Of(m, PA1, N1);
     expect(first.status).toBe(200);
     expect(first.body).toStrictEqual({ next: 'totp' });
