@@ -538,7 +538,10 @@ A run of `audit-anchor` at or after 01:00 IST of day D + 1 puts 1 summary object
 - Mode `COMPLIANCE`, kept `AUDIT_RETENTION_DAYS` days, as an anchor object. No signature.
 - The run puts it only when day D has 1 or more anchor objects and no summary yet. Only the day
   before the run is looked at: a missed summary is not written later. At 01:00 the 23:05 run of day
-  D has finished, so `objectCount` is complete.
+  D has finished, so `objectCount` is complete. A backfill of a missed summary is item R1-79.
+- Exactly 1 writer for each day: the run looks for a summary, reads the anchors and puts the
+  summary only while it holds the advisory lock `(7263, 21)` of `prb_central` (in 1 short
+  transaction). A run that cannot take that lock at once writes no summary.
 - A storage error of this step gives 1 line `audit_anchor_day_failed`, and the run does not fail.
 
 ### The windowed chain check (R1-43)

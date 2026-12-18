@@ -121,6 +121,23 @@ inside the window: TC-R1-43-15 (b) shows it for the start row.
 | Q4. Who reads the run table.        | `audit.read`.                                                                 | `audit.read`; a new permission `audit.anchor_read`.  | `audit.read`: the value is on a page that needs it now.                                                                       |
 | Q5. Sign the daily summary.         | Object Lock, oldest version, random key and the `LastModified` rule; no HMAC. | No signature; HMAC with a key of the secret manager. | No signature in release 1: a person with the store keys cannot change a locked object, and a key adds a secret to the worker. |
 
+### Owner answers (2026-12-18, review of PR #108)
+
+Q1 A (7 days, 1 summary each day), Q2 A (2 hours, a constant), Q3 B (the audit retention value, in
+the later retention item), Q4 A (`audit.read`), Q5 A (no signature). The build defaults above stay.
+
+### Lead review of PR #108 (2026-12-18)
+
+- D10 gets 1 more rule: exactly 1 writer for each day. `writeDaySummary` looks for a summary, reads
+  the anchors and puts the summary only while it holds the advisory lock `(7263, 21)` of
+  `prb_central` (`pg_try_advisory_xact_lock`, 1 short transaction). A run that cannot take the lock
+  at once writes nothing (result `claimed`). Reason: 2 runs could both see no summary; with an
+  anchor of day D put between their reads, the 2 locked summaries differ and each table gets an
+  `anchor_mismatch` for that day that nobody can clear. TC-R1-43-07 now requires exactly 1 summary;
+  new TC-R1-43-07 (claim).
+- Follow-up R1-79: write a missed daily summary later (backfill), so that the windowed check never
+  falls back to rule (b) of D11 after an outage.
+
 ## Retention rule for a later item (not built here)
 
 This item deletes nothing and adds no setting that deletes (TC-R1-43-30, TC-R1-65-16). The later
