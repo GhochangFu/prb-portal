@@ -47,6 +47,7 @@ function config(): WorkerConfig {
       retentionDays: 3650,
       linkIntervalSeconds: 60,
       unlinkedMaxAgeMinutes: 60,
+      checkWindowDays: 7,
     },
     summary: { copyIntervalSeconds: 5, batchSize: 1000 },
     notify: loadNotifyConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),

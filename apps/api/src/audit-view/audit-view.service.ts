@@ -13,6 +13,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  auditChainKeys,
   buildChainStatus,
   errorFields,
   findAuditChange,
@@ -21,6 +22,7 @@ import {
   isStatementTimeout,
   isUnavailable,
   listAuditEvents,
+  readLastAnchorRuns,
   readLastChainChecks,
   withAudit,
   type AuditChainStatus,
@@ -253,17 +255,20 @@ export class AuditViewService {
     );
   }
 
-  // The chain status: the last check of each audit chain (lead decision Q2: no store, no anchor
-  // time). Reads only the central database: no drive pool, no setting, no job, no check row. A
-  // query parameter gives 400. 1 audit event audit.chain_status_read.
+  // The chain status: the last check of each audit chain (lead decision Q2: no store) and, R1-65,
+  // the last anchor time of each chain from the run rows of the anchor job. Reads only the central
+  // database: no drive pool, no setting, no job, no check row, no run row is written. A query
+  // parameter gives 400. 1 audit event audit.chain_status_read.
   chains(call: AuditCall, query: unknown): Promise<AuditChainStatus> {
     return this.guarded(call, async () => {
       if (typeof query !== 'object' || query === null || Object.keys(query).length > 0) {
         throw new BadRequestException();
       }
       const ready = await this.databases.ready();
-      const checks = await readLastChainChecks(this.databases.centralDb());
-      const status = buildChainStatus(ready, checks);
+      const central = this.databases.centralDb();
+      const checks = await readLastChainChecks(central);
+      const runs = await readLastAnchorRuns(central, auditChainKeys(ready, checks));
+      const status = buildChainStatus(ready, checks, runs, this.runtime.now());
       await withAudit(
         this.runtime.db,
         call.auditOf({

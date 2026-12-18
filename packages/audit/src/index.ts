@@ -34,6 +34,9 @@ export { errorFields } from './jobs/failures.js';
 export type { AuditCopyEntry, AuditDailyCopyDeps } from './jobs/daily-copy.js';
 export { AUDIT_ANCHOR_JOB, AUDIT_ANCHOR_QUEUE, runAuditAnchor } from './jobs/anchor.js';
 export type { AuditAnchorDeps, AuditAnchorEntry } from './jobs/anchor.js';
+// R1-65: the run rows of the anchor job.
+export { recordAnchorRun } from './jobs/anchor-run.js';
+export type { AnchorRunErrorCode, AnchorRunRow, AnchorRunStatus } from './jobs/anchor-run.js';
 export { MAX_COPY_OBJECT_BYTES, createS3AuditStore } from './store.js';
 export type {
   AuditS3Config,
@@ -54,6 +57,17 @@ export {
   readAnchors,
 } from './anchors.js';
 export type { AnchorSet, AuditAnchor, ReadAnchor, TableAnchors } from './anchors.js';
+// R1-43: the window of the windowed chain check and the daily summary of the anchors.
+export { MAX_WINDOW_DAYS, anchorWindow } from './anchor-window.js';
+export type { AnchorWindow } from './anchor-window.js';
+export {
+  isSummaryKey,
+  readSummaryObject,
+  summaryBytes,
+  summaryKey,
+  summaryPrefix,
+} from './anchor-summary.js';
+export type { AnchorSummary, SummaryPoint } from './anchor-summary.js';
 export { loadAuditJobsConfig } from './config.js';
 export type { AuditJobsConfig } from './config.js';
 // R1-28: the read functions of the audit log view.
@@ -85,5 +99,13 @@ export {
 } from './read/changes.js';
 export { readReadyAuditDatabases } from './read/databases.js';
 export type { AuditReadDatabase } from './read/databases.js';
-export { buildChainStatus, readLastChainChecks } from './read/chain-status.js';
+export {
+  ANCHOR_STALE_MS,
+  auditChainKeys,
+  buildChainStatus,
+  readLastChainChecks,
+} from './read/chain-status.js';
 export type { AuditChainCheck, AuditChainEntry, AuditChainStatus } from './read/chain-status.js';
+// R1-65: the last anchor time of each chain from the run rows of the anchor job.
+export { lastAnchorRunsQuery, readLastAnchorRuns } from './read/anchor-runs.js';
+export type { AuditAnchorRunLast, AuditChainKey, AuditChainRunStatus } from './read/anchor-runs.js';

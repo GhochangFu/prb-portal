@@ -103,6 +103,7 @@ describe('the support of the test world', () => {
       '0024_profile_legacy_fields',
       '0025_hold_check_work',
       '0026_summary_application_no_index',
+      '0029_audit_anchor_run',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

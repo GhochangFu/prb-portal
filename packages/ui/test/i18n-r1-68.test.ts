@@ -10,6 +10,7 @@ import {
   R1_22_KEYS,
   R1_61_KEYS,
   R1_62_KEYS,
+  R1_65_KEYS,
   R1_68_KEYS,
 } from './support/i18n-later.js';
 
@@ -50,7 +51,8 @@ describe('the text of a cancelled application', () => {
           !R1_17_KEYS.includes(key) &&
           !R1_61_KEYS.includes(key) &&
           !R1_62_KEYS.includes(key) &&
-          !R1_22_KEYS.includes(key),
+          !R1_22_KEYS.includes(key) &&
+          !R1_65_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }

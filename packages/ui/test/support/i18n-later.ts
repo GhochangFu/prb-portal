@@ -282,3 +282,9 @@ export const R1_22_KEYS: readonly string[] = [
   'edit.error.otpEmail',
   'edit.error.emailRequired',
 ];
+
+/** The new keys of R1-65 and R1-43 (plan D18): the texts of the audit chain status page. */
+export const R1_65_KEYS: readonly string[] = [
+  'console.audit.anchorLate',
+  'console.audit.rowsNotChecked',
+];

@@ -49,7 +49,7 @@ describe('calls of the console server to the audit routes', () => {
         );
       }
       if (path === '/admin/v1/audit/chains') {
-        return Promise.resolve(Response.json({ anchorSource: 'none', chains: [] }));
+        return Promise.resolve(Response.json({ anchorSource: 'run_table', chains: [] }));
       }
       if (path === '/admin/v1/audit/export') {
         return Promise.resolve(

@@ -38,7 +38,7 @@ describe('R1-25 the index of candidate_summary.application_no', () => {
       .filter((file) => file.endsWith('.sql'))
       .map((file) => file.slice(0, -'.sql'.length))
       .sort();
-    expect(files.at(-1)).toBe('0026_summary_application_no_index');
+    expect(files).toContain('0026_summary_application_no_index');
 
     // prb_app has no new right: the rights on the table are the ones of 0003 and no more.
     await withLogin(world, APP, 'prb_central', async (app) => {

@@ -5,7 +5,13 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
-import { R1_17_KEYS, R1_22_KEYS, R1_61_KEYS, R1_68_KEYS } from './support/i18n-later.js';
+import {
+  R1_17_KEYS,
+  R1_22_KEYS,
+  R1_61_KEYS,
+  R1_65_KEYS,
+  R1_68_KEYS,
+} from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -87,7 +93,8 @@ describe('the texts of the other candidate screens in layout A', () => {
           !R1_17_KEYS.includes(key) &&
           !R1_61_KEYS.includes(key) &&
           !R1_68_KEYS.includes(key) &&
-          !R1_22_KEYS.includes(key),
+          !R1_22_KEYS.includes(key) &&
+          !R1_65_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],

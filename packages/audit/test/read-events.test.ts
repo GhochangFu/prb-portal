@@ -351,6 +351,7 @@ describe('the read functions of the audit events', () => {
         checkedRows: '510',
         lastSeq: '510',
         firstBrokenSeq: null,
+        firstCheckedSeq: null,
       },
       {
         databaseName: 'prb_drive_kpsi26',
@@ -361,6 +362,7 @@ describe('the read functions of the audit events', () => {
         checkedRows: null,
         lastSeq: null,
         firstBrokenSeq: '42',
+        firstCheckedSeq: null,
       },
       // 2 rows at the same time: the higher id.
       {
@@ -372,6 +374,7 @@ describe('the read functions of the audit events', () => {
         checkedRows: '3',
         lastSeq: '3',
         firstBrokenSeq: null,
+        firstCheckedSeq: null,
       },
     ]);
   });

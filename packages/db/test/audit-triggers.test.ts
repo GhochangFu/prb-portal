@@ -183,6 +183,7 @@ const KEYS: Record<string, string[]> = {
   schema_migration: ['name'],
   audit_copy: ['table_name', 'day'],
   audit_chain_check: ['id'],
+  audit_anchor_run: ['id'],
   drive_database: ['drive_code'],
   drive_config_version: ['drive_code', 'version'],
   candidate_summary: ['drive_code', 'application_id'],
@@ -750,6 +751,7 @@ describe('the data triggers', () => {
           'schema_migration',
           'audit_copy',
           'audit_chain_check',
+          'audit_anchor_run',
           'candidate_summary',
           'drive_statistic',
           'drive_statistic_run',
@@ -775,6 +777,7 @@ describe('the data triggers', () => {
           'drive_config_recheck_item',
         ],
         all: [
+          'audit_anchor_run',
           'audit_chain_check',
           'audit_change',
           'audit_copy',

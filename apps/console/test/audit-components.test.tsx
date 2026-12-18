@@ -233,7 +233,8 @@ describe('the components of the audit log list', () => {
       driveCode,
       table,
       lastAnchorAt: null,
-      anchorTime: 'not_recorded',
+      anchorState: 'not_recorded',
+      lastRunStatus: null,
       lastCheck,
     });
     const check = {
@@ -242,6 +243,7 @@ describe('the components of the audit log list', () => {
       checkedRows: null,
       lastSeq: null,
       firstBrokenSeq: null,
+      firstCheckedSeq: null,
     };
     const html = renderToStaticMarkup(
       <AuditChainTable
@@ -279,6 +281,88 @@ describe('the components of the audit log list', () => {
     expect(html).toContain('anchor_orphan');
     expect(html.match(/No data/g)).toHaveLength(3);
     expect(html).not.toMatch(/>ok<|>broken<|>unavailable</);
+  });
+
+  it('TC-R1-65-25 the last anchor cell shows the IST time, the late warning and "Not recorded"', () => {
+    type Chain = AuditChainAnswer['chains'][number];
+    const chain = (
+      table: string,
+      lastAnchorAt: string | null,
+      anchorState: Chain['anchorState'],
+      lastRunStatus: Chain['lastRunStatus'],
+    ): Chain => ({
+      database: 'prb_drive_kpsi26',
+      driveCode: 'kpsi26',
+      table,
+      lastAnchorAt,
+      anchorState,
+      lastRunStatus,
+      lastCheck: null,
+    });
+    const rowOf = (html: string, table: string): string => {
+      const row = html.split('<tr').find((part) => part.includes(`>${table}<`));
+      if (row === undefined) throw new Error(`no row ${table}`);
+      return row;
+    };
+    const html = renderToStaticMarkup(
+      <AuditChainTable
+        chains={[
+          chain('a', '2026-12-17T04:35:00.000Z', 'recent', 'anchored'),
+          chain('b', '2026-12-17T04:35:00.000Z', 'stale', 'anchored'),
+          chain('c', null, 'not_recorded', 'failed'),
+          chain('d', '2026-12-16T18:29:59.999Z', 'recent', 'anchored'),
+        ]}
+      />,
+    );
+    const late = 'Late: no anchor for more than 2 hours';
+    expect(rowOf(html, 'a')).toContain('17 Dec 2026, 10:05:00 IST');
+    expect(rowOf(html, 'a')).not.toContain(late);
+    expect(rowOf(html, 'b')).toContain('17 Dec 2026, 10:05:00 IST');
+    expect(rowOf(html, 'b')).toContain(late);
+    expect(rowOf(html, 'c')).toContain('Not recorded');
+    expect(rowOf(html, 'd')).toContain('16 Dec 2026, 23:59:59 IST');
+    expect(html.match(/Not recorded/g)).toHaveLength(1);
+    expect(html.match(/Late: no anchor/g)).toHaveLength(1);
+  });
+
+  it('TC-R1-43-32 (table) a check that started above seq 1 shows the not-checked text', () => {
+    const chain = (
+      table: string,
+      firstCheckedSeq: string | null,
+    ): AuditChainAnswer['chains'][number] => ({
+      database: 'prb_drive_kpsi26',
+      driveCode: 'kpsi26',
+      table,
+      lastAnchorAt: null,
+      anchorState: 'not_recorded',
+      lastRunStatus: null,
+      lastCheck: {
+        checkedAt: '2026-12-17T04:00:00.000Z',
+        status: 'ok',
+        reason: null,
+        checkedRows: '81',
+        lastSeq: '170',
+        firstBrokenSeq: null,
+        firstCheckedSeq,
+      },
+    });
+    const html = renderToStaticMarkup(
+      <AuditChainTable
+        chains={[
+          chain('a', '90'),
+          chain('b', '1'),
+          chain('c', null),
+          chain('d', '9007199254740993'),
+        ]}
+      />,
+    );
+    const row = (table: string): string =>
+      html.split('<tr').find((part) => part.includes(`>${table}<`)) ?? '';
+    expect(row('a')).toContain('Rows before seq 90 were not checked');
+    expect(row('b')).not.toContain('were not checked');
+    expect(row('c')).not.toContain('were not checked');
+    expect(row('d')).toContain('Rows before seq 9007199254740993 were not checked');
+    expect(html.match(/were not checked/g)).toHaveLength(2);
   });
 
   it('R1-28 CI: a long value is laid out with no kerning (a 256 KiB value took 69 s at 320 px)', () => {

@@ -175,10 +175,15 @@ function parsedOf(text: string): JsonValue | undefined {
   }
 }
 
-// Each version under audit-anchor/, in key order (the versions of 1 key as S3 lists them, the
-// newest first), with its bytes, its Object Lock retention and its server-side encryption.
-export async function anchorObjects(root: S3Client, bucket: string): Promise<AnchorObject[]> {
-  const { versions } = await listVersions(root, bucket, 'audit-anchor/');
+// Each version under audit-anchor/ (or the prefix), in key order (the versions of 1 key as S3
+// lists them, the newest first), with its bytes, its Object Lock retention and its server-side
+// encryption.
+export async function anchorObjects(
+  root: S3Client,
+  bucket: string,
+  prefix = 'audit-anchor/',
+): Promise<AnchorObject[]> {
+  const { versions } = await listVersions(root, bucket, prefix);
   const sorted = versions
     .map((version, i) => ({ version, i }))
     .sort((a, b) => {
@@ -223,6 +228,11 @@ export async function anchorObjects(root: S3Client, bucket: string): Promise<Anc
     });
   }
   return objects;
+}
+
+// R1-43: each version under audit-anchor-day/ (the daily summaries), as anchorObjects.
+export async function summaryObjects(root: S3Client, bucket: string): Promise<AnchorObject[]> {
+  return anchorObjects(root, bucket, 'audit-anchor-day/');
 }
 
 export interface AnchorView {

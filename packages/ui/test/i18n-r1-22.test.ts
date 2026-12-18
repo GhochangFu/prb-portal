@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
-import { R1_22_KEYS } from './support/i18n-later.js';
+import { R1_22_KEYS, R1_65_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -85,7 +85,11 @@ describe('R1-22 texts of the edit window', () => {
       ['en', en],
       ['bn', bn],
     ] as const) {
-      const old = Object.entries(messages).filter(([key]) => !R1_22_KEYS.includes(key));
+      // The keys of R1-65 came to main in parallel (merge of main); they are not keys of main
+      // before this item.
+      const old = Object.entries(messages).filter(
+        ([key]) => !R1_22_KEYS.includes(key) && !R1_65_KEYS.includes(key),
+      );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }
     for (const [key, text] of Object.entries(NEW_EN)) {

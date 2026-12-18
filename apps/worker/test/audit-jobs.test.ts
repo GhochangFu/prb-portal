@@ -202,9 +202,15 @@ function queueOf(setup: Setup, name: string): { queue: Queue; events: QueueEvent
 }
 
 // Adds the job and waits until it completes. The result is the return value of the job function.
-async function runJob(setup: Setup, name: string, opts: JobsOptions = {}): Promise<unknown> {
+// `data`: the job data (R1-43: { full: true } runs the chain check without the window).
+async function runJob(
+  setup: Setup,
+  name: string,
+  opts: JobsOptions = {},
+  data: Record<string, unknown> = {},
+): Promise<unknown> {
   const { queue, events } = queueOf(setup, name);
-  const job = await queue.add(name, {}, opts);
+  const job = await queue.add(name, data, opts);
   return job.waitUntilFinished(events, JOB_TIMEOUT);
 }
 
@@ -587,7 +593,9 @@ describe('the audit queues of the worker', () => {
     );
     const setup_ = await setup({ bucket });
 
-    const { entries } = (await runJob(setup_, AUDIT_JOBS.chainCheck)) as {
+    // R1-43: the windowed check lists only the day prefixes of the window, so the key that is not
+    // the key of a day is found by the full check (decision D16: the job data { full: true }).
+    const { entries } = (await runJob(setup_, AUDIT_JOBS.chainCheck, {}, { full: true })) as {
       entries: AuditChainCheckEntry[];
     };
 

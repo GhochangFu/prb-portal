@@ -282,7 +282,8 @@ describe('R1-08 the central duplicate check tables', () => {
     // reason file (0019), the withdraw file of R1-56 (0023), the profile legacy fields file (0024),
     // and the application number index file of R1-25 (0026) sort after the duplicate file.
     // R1-68: the hold work file (0025) sorts after them too.
-    expect(first.lines).toContain('central: applied 10');
+    // R1-65: the anchor run file (0029) too.
+    expect(first.lines).toContain('central: applied 11');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
@@ -649,7 +650,8 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     // R1-56 (0023), the profile legacy fields file (0024) and the application number index file of
     // R1-25 (0026) sort after the unlink file.
     // R1-68: the hold work file (0025) sorts after them too.
-    expect(first.lines).toContain('central: applied 9');
+    // R1-65: the anchor run file (0029) too.
+    expect(first.lines).toContain('central: applied 10');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -895,7 +897,8 @@ describe('R1-26 the reason of the confirm on candidate_link', () => {
     // R1-56, R1-61, R1-68 and R1-25: the withdraw file (0023), the profile legacy fields file (0024) and
     // the application number index file (0026) sort after the link reason file.
     // R1-68: the hold work file (0025) sorts after them too.
-    expect(first.lines).toContain('central: applied 5');
+    // R1-65: the anchor run file (0029) too.
+    expect(first.lines).toContain('central: applied 6');
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
     expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 

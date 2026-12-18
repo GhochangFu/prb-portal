@@ -5,6 +5,8 @@
 // plan). The error of a job function is thrown again as a clean
 // error (cheap fix 1): BullMQ keeps failedReason and stacktrace in Redis, and the message of the
 // error can hold a URL or a key.
+// R1-43 (decision D16 of its item plan): the chain check job reads only the window of the setting
+// AUDIT_CHECK_WINDOW_DAYS. A job with the data { full: true } runs the full check without a window.
 import {
   AUDIT_ANCHOR_JOB,
   runAuditAnchor,
@@ -38,7 +40,7 @@ export function createAuditProcessor(
     logger,
     ...(now === undefined ? {} : { now }),
   };
-  const run = (name: string): Promise<unknown> | undefined => {
+  const run = (name: string, data: unknown): Promise<unknown> | undefined => {
     switch (name) {
       case AUDIT_JOBS.link:
         return runAuditLink(base);
@@ -47,6 +49,7 @@ export function createAuditProcessor(
           ...base,
           unlinkedMaxAgeMinutes: config.audit.unlinkedMaxAgeMinutes,
           store,
+          ...(isFullCheck(data) ? {} : { windowDays: config.audit.checkWindowDays }),
         });
       case AUDIT_JOBS.dailyCopy:
         return runAuditDailyCopy({ ...base, store, retentionDays: config.audit.retentionDays });
@@ -57,7 +60,7 @@ export function createAuditProcessor(
     }
   };
   return async (job) => {
-    const running = jobs.includes(job.name) ? run(job.name) : undefined;
+    const running = jobs.includes(job.name) ? run(job.name, job.data) : undefined;
     if (running === undefined) throw new Error('unknown_job');
     try {
       return await running;
@@ -65,4 +68,9 @@ export function createAuditProcessor(
       throw cleanError(error);
     }
   };
+}
+
+// True only for the job data { full: true }. Each other data value runs the windowed check.
+function isFullCheck(data: unknown): boolean {
+  return typeof data === 'object' && data !== null && (data as { full?: unknown }).full === true;
 }

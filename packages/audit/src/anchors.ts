@@ -10,7 +10,8 @@ import { istClock, istDay, retainUntil } from './days.js';
 import { AuditJobError } from './errors.js';
 import type { AuditTable } from './hash.js';
 import { SHA256_HEX, decode, jsonObject, seqOf } from './json-read.js';
-import { storage, type AuditStore } from './store.js';
+import type { AnchorWindow } from './anchor-window.js';
+import { storage, type AuditStore, type AuditStoreKey } from './store.js';
 
 // The prefix of the anchor keys. It is outside audit/: the chain check and the daily copy never
 // read an anchor as a copy or a manifest.
@@ -38,7 +39,8 @@ const ANCHOR_NAME =
   /^[0-9]{4}\/(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/([01][0-9]|2[0-3])\/[0-5][0-9][0-5][0-9][0-9]{3}-[0-9a-f]{32}\.json$/;
 const NONCE = /^[0-9a-f]{32}$/;
 const ANCHORED_AT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
-const DATABASE_NAME = /^[a-z0-9_]{1,63}$/;
+// The name of a database in an anchor or a summary (the reader refuses any other).
+export const DATABASE_NAME = /^[a-z0-9_]{1,63}$/;
 const OBJECT_FIELDS = new Set(['anchoredAt', 'anchors']);
 const ANCHOR_FIELDS = new Set(['database', 'table', 'seq', 'hash']);
 
@@ -50,6 +52,11 @@ export function anchorKey(at: Date, nonce: string): string {
   const day = clock.slice(0, 10).replaceAll('-', '/');
   const time = `${clock.slice(14, 16)}${clock.slice(17, 19)}${clock.slice(20, 23)}`;
   return `${ANCHOR_PREFIX}${day}/${clock.slice(11, 13)}/${time}-${nonce}.json`;
+}
+
+// The prefix of the anchor keys of 1 IST day ('YYYY-MM-DD'): audit-anchor/YYYY/MM/DD/.
+export function anchorPrefixOfDay(day: string): string {
+  return `${ANCHOR_PREFIX}${day.replaceAll('-', '/')}/`;
 }
 
 // True when the key is an anchor key.
@@ -168,6 +175,13 @@ export interface TableAnchors {
   newestEmptyAt: Date | null;
 }
 
+// R1-43: the start point of the walk of a table in a windowed check: the seq of the start row and
+// the hashes that the start row must have (exactly 1).
+export interface AnchorStart {
+  seq: bigint;
+  hashes: ReadonlySet<string>;
+}
+
 export interface AnchorSet {
   forTable(database: string, table: AuditTable): TableAnchors;
   // Each database name of a readable anchor (any kind), in byte order.
@@ -175,6 +189,20 @@ export interface AnchorSet {
   // The time when the anchors were read: the caller takes it just before the listing. The 2-hour
   // rule of anchor_missing measures against it (a later anchor is not in the set).
   readAt: Date;
+  // R1-43: only in a set of readWindowAnchors (a windowed check). A set of readAnchors has
+  // neither.
+  window?: AnchorWindow;
+  // The start point of the table (decision D11): the point of the summaries of the start day, else
+  // the point anchor with the lowest seq, else null (a walk from seq 1).
+  startFor?(database: string, table: AuditTable): AnchorStart | null;
+}
+
+// R1-43: what a windowed read adds to the set: the summaries of the start day.
+export interface WindowAdditions {
+  window: AnchorWindow;
+  unreadable: number; // the summaries that cannot be read
+  bad: ReadonlyMap<string, readonly bigint[]>; // anchor_mismatch seqs of the summaries, by table
+  starts: ReadonlyMap<string, AnchorStart>; // the start points of the summaries, by table
 }
 
 // The number of anchor objects that readAnchors reads at the same time.
@@ -203,14 +231,27 @@ function objectTime(anchoredAt: string, lastModified: Date | undefined): number 
 }
 
 // All anchor objects of the store, each in its oldest version, from 1 listing of the versions: a
-// delete marker does not hide a key, and a newer version does not replace the oldest. Each anchor
-// gives its table the time of its object (newestEmptyAt for an empty anchor, else newestAt) and
-// names its database. `readAt` is the time just before the listing (kept in the set). An object
-// at a key that is not an anchor key, with only delete markers, over MAX_ANCHOR_BYTES (not read)
-// or that readAnchorObject cannot read cannot say its tables: each table then gets 1 problem
-// without a seq. A storage error is thrown.
+// delete marker does not hide a key, and a newer version does not replace the oldest. `readAt` is
+// the time just before the listing (kept in the set). See buildAnchorSet. A storage error is
+// thrown.
 export async function readAnchors(store: AuditStore, readAt: Date): Promise<AnchorSet> {
   const keys = await storage(() => store.listOldest(ANCHOR_PREFIX));
+  return buildAnchorSet(store, keys, readAt);
+}
+
+// The set of the anchor objects at the keys (each read in its oldest version). Each anchor gives
+// its table the time of its object (newestEmptyAt for an empty anchor, else newestAt) and names
+// its database. An object at a key that is not an anchor key, with only delete markers, over
+// MAX_ANCHOR_BYTES (not read) or that readAnchorObject cannot read cannot say its tables: each
+// table then gets 1 problem without a seq. R1-43: `more` adds the window, the problems of the
+// summaries (1 problem without a seq for each table when a summary cannot be read) and the start
+// points. A storage error is thrown.
+export async function buildAnchorSet(
+  store: AuditStore,
+  keys: readonly AuditStoreKey[],
+  readAt: Date,
+  more?: WindowAdditions,
+): Promise<AnchorSet> {
   const tables = new Map<string, MutableAnchors>();
   let unreadable = 0;
   const readable: { key: string; versionId: string; lastModified: Date | undefined }[] = [];
@@ -262,14 +303,20 @@ export async function readAnchors(store: AuditStore, readAt: Date): Promise<Anch
       }
     }
   }
-  return {
+  const set: AnchorSet = {
     forTable(database, table) {
-      const found = tables.get(`${database}/${table}`);
+      const name = `${database}/${table}`;
+      const found = tables.get(name);
       const date = (ms: number | null | undefined): Date | null =>
         ms === null || ms === undefined ? null : new Date(ms);
+      const unread = unreadable + (more?.unreadable ?? 0);
       return {
         points: found?.points ?? new Map(),
-        badSeqs: [...(found?.badSeqs ?? []), ...(unreadable > 0 ? [null] : [])],
+        badSeqs: [
+          ...(found?.badSeqs ?? []),
+          ...(more?.bad.get(name) ?? []),
+          ...(unread > 0 ? [null] : []),
+        ],
         newestAt: date(found?.newestMs),
         newestEmptyAt: date(found?.newestEmptyMs),
       };
@@ -278,5 +325,23 @@ export async function readAnchors(store: AuditStore, readAt: Date): Promise<Anch
       return [...databases].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
     },
     readAt,
+  };
+  if (more === undefined) return set;
+  return {
+    ...set,
+    window: more.window,
+    startFor(database, table) {
+      const name = `${database}/${table}`;
+      const start = more.starts.get(name);
+      if (start !== undefined) return start;
+      // Rule (b): the point anchor with the lowest seq of the window.
+      let lowest: bigint | undefined;
+      for (const seq of tables.get(name)?.points.keys() ?? []) {
+        const value = BigInt(seq);
+        if (lowest === undefined || value < lowest) lowest = value;
+      }
+      if (lowest === undefined) return null;
+      return { seq: lowest, hashes: tables.get(name)?.points.get(lowest.toString()) ?? new Set() };
+    },
   };
 }
