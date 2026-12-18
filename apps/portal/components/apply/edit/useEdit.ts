@@ -222,6 +222,11 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
         show('edit.error.otpWait', 'danger');
         return false;
       }
+      // P16: an account with no e-mail address cannot get the e-mail code.
+      if (codeOf(result.answer) === 'email_required') {
+        show('edit.error.emailRequired', 'danger');
+        return false;
+      }
       refused(result.answer, result.issues);
       return false;
     } finally {
