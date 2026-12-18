@@ -23,6 +23,7 @@ const TEXTS: Readonly<Record<string, MessageKey>> = {
   category_change_not_allowed: 'edit.error.category',
   no_change: 'edit.error.noChange',
   fee_change_not_supported: 'edit.error.fee',
+  document_needed: 'edit.error.document',
 };
 
 /** The codes that say the view of the page is old; the page loads the latest view. */

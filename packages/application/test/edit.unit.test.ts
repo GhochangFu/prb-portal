@@ -10,6 +10,7 @@ import {
   EDU_W,
   SVC_N,
   crossSectionEditDrive,
+  documentEditDrive,
   editDrive,
   profileOf,
   svcH,
@@ -90,6 +91,24 @@ describe('planEdit (R1-22 P9)', () => {
       ok: false,
       code: 'category_change_not_allowed',
     });
+  });
+
+  it('R1-22 P9 e2 an empty category list permits no category change (deny by default)', () => {
+    // Legacy MST_CategoryAllowedEdit: a pair that is not in the list is refused. A file that
+    // has no pairs permits no change, not each change.
+    const noPairs: EditWindowFacts = { ...WINDOW, categoryChanges: [] };
+    const input = a1();
+    expect(
+      planEdit({ rules: DRIVE.rules, editWindow: noPairs, ...input, changes: { category: 'O' } }),
+    ).toEqual({ ok: false, code: 'category_change_not_allowed' });
+    // The same category is no change of the category: the other changes go on.
+    const same = planEdit({
+      rules: DRIVE.rules,
+      editWindow: noPairs,
+      ...a1(),
+      changes: { category: 'G', service_years: 5 },
+    });
+    expect(same.ok).toBe(true);
   });
 
   it('R1-22 P9 f the stored value gives no_change; an NFD text of the stored NFC text also', () => {
@@ -248,5 +267,42 @@ describe('the entries (R1-22)', () => {
     expect(mainEntry.planEdit).toBe(planEdit);
     expect(mainEntry.parseEditBody).toBe(parseEditBody);
     expect(mainEntry.editedProfileValues).toBe(editedProfileValues);
+  });
+});
+
+describe('TC-R1-22-91 an edit that needs a new document (owner review Q12)', () => {
+  const DOC = documentEditDrive();
+  const DOC_WINDOW = DOC.facts.editWindow as EditWindowFacts;
+  const planOf = (uploadedSlots: readonly string[] | undefined, changes: Record<string, unknown>) =>
+    planEdit({
+      rules: DOC.rules,
+      editWindow: DOC_WINDOW,
+      ...a1(),
+      changes,
+      ...(uploadedSlots === undefined ? {} : { uploadedSlots }),
+    });
+
+  it('TC-R1-22-91 (a) G to O needs caste_cert, which the application does not have: document_needed', () => {
+    expect(planOf(['photo', 'signature', 'document.madhyamik_admit'], { category: 'O' })).toEqual({
+      ok: false,
+      code: 'document_needed',
+      documents: ['caste_cert'],
+    });
+    // No uploaded slot given: no document.
+    expect(planOf(undefined, { category: 'O' })).toEqual({
+      ok: false,
+      code: 'document_needed',
+      documents: ['caste_cert'],
+    });
+  });
+
+  it('TC-R1-22-91 (b) the application has the document: the edit goes on', () => {
+    const result = planOf(['document.madhyamik_admit', 'document.caste_cert'], { category: 'O' });
+    expect(result.ok).toBe(true);
+  });
+
+  it('TC-R1-22-91 (c) a change that needs no new document goes on; a document that the values needed before the edit is not asked for', () => {
+    expect(planOf(['document.madhyamik_admit'], { service_years: 5 }).ok).toBe(true);
+    expect(planOf([], { service_years: 5 }).ok).toBe(true);
   });
 });

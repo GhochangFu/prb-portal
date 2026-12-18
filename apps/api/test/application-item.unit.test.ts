@@ -100,7 +100,9 @@ describe('applicationItemOf and the edit window (R1-22)', () => {
     const text = await readFile(join(DEFAULT_DRIVES_ROOT, CODE, 'v1.json'), 'utf8');
     const config = JSON.parse(text) as Record<string, unknown>;
     const window = config.editWindow as Record<string, unknown>;
-    config.editWindow = fields === undefined ? window : { ...window, fields };
+    // A listed category needs its pairs (deny by default).
+    const pairs = { categoryChanges: [{ from: 'G', to: ['O'] }] };
+    config.editWindow = fields === undefined ? window : { ...window, fields, ...pairs };
     const loaded = loadDriveConfigText(JSON.stringify(config));
     if (!loaded.ok) throw new Error('the edit facts do not load');
     return loaded.facts;

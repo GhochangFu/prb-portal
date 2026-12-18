@@ -360,6 +360,37 @@ describe('@prb/http', () => {
     }
   });
 
+  it('TC-R1-22-91 (filter) document_needed: 409 with the document IDs of a safe form only', () => {
+    const filter = new SafeErrorFilter(
+      createLogger({ logLevel: 'info', base: {} }, new LogCapture()),
+    );
+    const sentOf = (
+      exception: CodedHttpException,
+    ): { status: number | undefined; body: unknown } => {
+      const { host, sent } = hostOf('req-91');
+      filter.catch(exception, host);
+      return { status: sent.status, body: sent.body };
+    };
+    expect(
+      sentOf(
+        new CodedHttpException(409, 'document_needed', {
+          lists: { documents: ['caste_cert', 'Bad Text', 'msp_cert'] },
+        }),
+      ),
+    ).toStrictEqual({
+      status: 409,
+      body: {
+        error: 'document_needed',
+        documents: ['caste_cert', 'msp_cert'],
+        requestId: 'req-91',
+      },
+    });
+    // The document list of another code is not written.
+    expect(
+      sentOf(new CodedHttpException(409, 'application_changed', { lists: { documents: ['x'] } })),
+    ).toStrictEqual({ status: 409, body: { error: 'application_changed', requestId: 'req-91' } });
+  });
+
   it('TC-R1-14-30 (filter) the other new codes give only error and requestId with their status', () => {
     const filter = new SafeErrorFilter(
       createLogger({ logLevel: 'info', base: {} }, new LogCapture()),

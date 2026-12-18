@@ -683,6 +683,7 @@
   "edit.error.category": "You cannot change to this category.",
   "edit.error.noChange": "You changed nothing. Change an answer, then save.",
   "edit.error.fee": "This change makes the fee different. You cannot make this change online now.",
+  "edit.error.document": "This change needs a new document. You cannot make it in the edit now.",
   "edit.error.unavailable": "You cannot edit this application.",
   "edit.error.generic": "We could not save your changes. Try again."
 }

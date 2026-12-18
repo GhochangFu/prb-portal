@@ -142,6 +142,7 @@ export type HttpErrorCode =
   | 'field_not_editable' // 422: the body also has fields (the field IDs)
   | 'category_change_not_allowed' // 422
   | 'fee_change_not_supported' // 409: the fee would change; the hook of R1-18
+  | 'document_needed' // 409: the body also has documents (the document IDs); no upload in an edit
   // The code of the helpdesk search (R1-25).
   | 'candidate_not_found' // 404
   // The codes of the audit log view (R1-28).
@@ -164,7 +165,8 @@ export type HttpErrorDetails = {
 // The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
 // checklist IDs and upload declaration IDs. The filter writes sections only for
 // section_incomplete, slots only for upload_incomplete, rules only for not_eligible, items only
-// for checklist_not_ticked and declarations only for upload_declarations_missing, and only the IDs
+// for checklist_not_ticked, declarations only for upload_declarations_missing, fields only for
+// field_not_editable and documents only for document_needed (R1-22), and only the IDs
 // of a safe form.
 export type HttpErrorLists = {
   sections?: readonly string[];
@@ -174,6 +176,8 @@ export type HttpErrorLists = {
   declarations?: readonly string[];
   /** R1-22: the field IDs of field_not_editable. */
   fields?: readonly string[];
+  /** R1-22 (owner review Q12): the document IDs of document_needed. */
+  documents?: readonly string[];
 };
 
 // The check result of file_invalid (R1-15): a fixed code and the numbers or names of the limits.
@@ -244,6 +248,7 @@ interface ErrorBody {
   rules?: string[];
   items?: string[];
   declarations?: string[];
+  documents?: string[];
   requestId: string;
 }
 
@@ -255,6 +260,7 @@ const LIST_KEYS: Readonly<Partial<Record<HttpErrorCode, keyof HttpErrorLists>>> 
   checklist_not_ticked: 'items',
   upload_declarations_missing: 'declarations',
   field_not_editable: 'fields',
+  document_needed: 'documents',
 };
 
 // An ID of a list: a section, rule or checklist ID, or a slot name (document.<id>). The rules

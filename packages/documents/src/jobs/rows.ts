@@ -268,16 +268,24 @@ export async function readConfirmationTodo(
 
 /**
  * The current application_pdf row of an application: the highest edit number, then the highest id
- * (R1-22 P18; the older rows stay), or undefined.
+ * (R1-22 P18; the older rows stay), or undefined. With `editCount` (R1-22 owner review), also
+ * undefined while that row has an edit number below the edit count: the PDF of the last edit is
+ * not made yet, and the older PDF has the old values.
  */
 export async function readCurrentDocument<DB>(
   db: Kysely<DB>,
   applicationId: string,
+  options: { editCount?: number } = {},
 ): Promise<{ id: string; objectKey: string } | undefined> {
-  const result = await sql<{ id: string; object_key: string }>`select id::text as id, object_key
+  const result = await sql<{
+    id: string;
+    object_key: string;
+    edit_no: number;
+  }>`select id::text as id, object_key, edit_no
     from application_document
     where application_id = ${applicationId}::bigint and kind = 'application_pdf'
     order by edit_no desc, id desc limit 1`.execute(db);
   const row = result.rows[0];
-  return row === undefined ? undefined : { id: row.id, objectKey: row.object_key };
+  if (row === undefined || row.edit_no < (options.editCount ?? 0)) return undefined;
+  return { id: row.id, objectKey: row.object_key };
 }

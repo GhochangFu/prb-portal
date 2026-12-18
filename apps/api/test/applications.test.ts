@@ -339,7 +339,11 @@ describe('GET /candidate/v1/applications', () => {
       version: 1,
       edit: (config) => {
         const window = config.editWindow as Record<string, unknown>;
-        config.editWindow = { ...window, fields: ['category', 'class_x_year'] };
+        config.editWindow = {
+          ...window,
+          fields: ['category', 'class_x_year'],
+          categoryChanges: [{ from: 'G', to: ['O'] }],
+        };
       },
     });
     await seedSummary(w, [

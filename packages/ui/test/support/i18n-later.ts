@@ -270,6 +270,7 @@ export const R1_22_KEYS: readonly string[] = [
   'edit.error.category',
   'edit.error.noChange',
   'edit.error.fee',
+  'edit.error.document',
   'edit.error.unavailable',
   'edit.error.generic',
   // Owner answer Q13 (b) of 2026-12-18: the line of the application PDF after an edit.

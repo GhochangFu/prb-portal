@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiApp, Row } from './account-world.js';
 import {
   B1,
+  DDOC,
   DE,
   DE10,
   DE2,
@@ -546,6 +547,27 @@ describe('the rules and the fee of an edit', () => {
     expect((await applicationOf(w, DE, a.id))?.profile_snapshot).toStrictEqual(snapshot);
   });
 
+  it('TC-R1-22-43 (b) Q17: a later profile date of birth that fails the age rule does not count; the edit uses the snapshot', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    // 53 years on 2024-01-01: above each age band of the drive (Home Guard: 40). The snapshot has
+    // 1996-02-20 (27 years).
+    await w.pg.guardOff('prb_central', async (client) => {
+      await client.query(
+        "update public.candidate_account set date_of_birth = '1970-02-20' where id = $1",
+        [a.id],
+      );
+    });
+    const snapshot = (await applicationOf(w, DE, a.id))?.profile_snapshot;
+    const res = await save(c, a.cookie, DE, B1(token));
+    expect(res.status, res.text).toBe(200);
+    const view = (res.body as { view: { values: JsonObject; eligibility: JsonObject } }).view;
+    expect(view.values.birth_date).toBe('1996-02-20');
+    expect(view.eligibility.overall).toBe('eligible');
+    expect((await applicationOf(w, DE, a.id))?.profile_snapshot).toStrictEqual(snapshot);
+    expect(await rowsOf(w, DE, 'application_edit')).toHaveLength(1);
+  });
+
   it('TC-R1-22-51 an edit of the category adds no confirmation todo row', async () => {
     const { w, c } = await setup();
     const { a, token } = await ready(w, c, E1);
@@ -560,6 +582,21 @@ async function changesOf(w: ProfileWorld, code: string, res: request.Response): 
   const id = res.headers['x-request-id'];
   return (await driveChanges(w, code)).filter((row) => row.request_id === id);
 }
+
+describe('an edit that needs a new document (owner review Q12)', () => {
+  it('TC-R1-22-91 G to O needs caste_cert: 409 document_needed before the token; no write; the token stays', async () => {
+    const { w, c } = await setup(DDOC);
+    const { a, token } = await ready(w, c, E1, { code: DDOC });
+    const check = await unchanged(w, DDOC, a);
+    const res = await save(c, a.cookie, DDOC, body(token, { category: 'O' }));
+    expectCode(res, 409, 'document_needed', { documents: ['caste_cert'] });
+    expectPlainError(res, 'documents');
+    await check();
+    // The refusal comes before the check of the token: the token is not consumed.
+    const saved = await save(c, a.cookie, DDOC, B1(token));
+    expect(saved.status, saved.text).toBe(200);
+  });
+});
 
 describe('the record, the audit and the messages of an edit', () => {
   it('TC-R1-22-44 1 edit record with the old and the new values; the row keeps its ID, number and submit time', async () => {
@@ -610,6 +647,26 @@ describe('the record, the audit and the messages of an edit', () => {
       [first.key, 0],
       [second.key, 1],
     ]);
+  });
+
+  it('TC-R1-22-90 the download gives pdf_not_ready while the PDF of the edit is not made; the old row stays', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    const first = await seedDocument(w, DE, a.applicationId, pdfBytes('first'));
+    const before = await pdf(c, a.cookie, DE);
+    expect(before.status, before.text).toBe(302);
+    expect(keyOfLink(String(before.headers.location))).toBe(first.key);
+    expect((await save(c, a.cookie, DE, B1(token))).status).toBe(200);
+    // edit_count 1, the highest PDF row has edit_no 0: the old PDF has the old values.
+    const res = await pdf(c, a.cookie, DE);
+    expectCode(res, 404, 'pdf_not_ready');
+    const rows = await rowsOf(w, DE, 'application_document');
+    expect(rows.map((row) => [row.object_key, row.edit_no])).toStrictEqual([[first.key, 0]]);
+    // The PDF of edit 1 is made: the download gives it.
+    const second = await seedDocument(w, DE, a.applicationId, pdfBytes('edit 1'), { editNo: 1 });
+    const after = await pdf(c, a.cookie, DE);
+    expect(after.status, after.text).toBe(302);
+    expect(keyOfLink(String(after.headers.location))).toBe(second.key);
   });
 
   it('TC-R1-22-50 an edit adds 1 outbox row with the next version; the summary copy takes it', async () => {
