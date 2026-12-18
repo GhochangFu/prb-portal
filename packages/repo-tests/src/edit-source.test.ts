@@ -156,7 +156,8 @@ describe('the source guards of the edit (R1-22)', () => {
       expect(runtime.length, call).toBe(1);
     }
     expect(service).toContain("const PURPOSE = 'application_edit';");
-    expect(service).toContain("const CHANNEL = 'sms';");
+    // Owner answer Q5 (b) of 2026-12-18: an SMS OTP and an e-mail OTP.
+    expect(service).toContain("const CHANNELS = ['sms', 'email'] as const;");
   });
 
   it('TC-R1-22-42 no new payment state; the fee of an edit comes only from feeAfterEdit', () => {
