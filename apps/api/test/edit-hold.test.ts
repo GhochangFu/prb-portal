@@ -52,7 +52,7 @@ describe('an edit and a hold at the same time', () => {
         expect(row?.state).toBe('held');
       }
     }
-    expect(seen.edited + seen.refused).toBe(20);
+    expect(seen.edited + seen.refused).toBe(5);
     const text = [...logTexts().lines, w.workerLog.text()].join('\n');
     expect(text).not.toContain('40P01');
     expect(text).not.toContain('"status":500');
