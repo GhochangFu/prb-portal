@@ -3008,8 +3008,11 @@ root `.env`.
 | `TRUST_PROXY_HOPS`                | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).                                                                                                                                                 |
 
 The console checks `ADMIN_API_URL`, `TRUST_PROXY_HOPS` and `CONSOLE_SESSION_WARNING_SECONDS` at
-their first use, not at the start: the health route `/api/health` needs no setting. A bad value gives the `503` page and 1 log line
-`admin_api_unavailable`. The log line never shows the value.
+their first use, not at the start: the health route `/api/health` needs no setting. A bad
+`ADMIN_API_URL` or `TRUST_PROXY_HOPS` gives the `503` page and 1 log line `admin_api_unavailable`
+(the log line never shows the value). A bad `CONSOLE_SESSION_WARNING_SECONDS` gives the error page
+"The console is not available now" on each signed-in page, with no log line: check the value
+against the table above.
 
 ### The way to the admin group
 
