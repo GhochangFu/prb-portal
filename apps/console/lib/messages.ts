@@ -82,6 +82,33 @@ export const TEXT = {
     'The applications are checked again and a new list replaces the list that waits. The new version is published when a PRB admin approves the new list.',
   publishNotNow:
     'This version cannot be published now. Only an approved version, or a version that waits for the re-check approval, can be published.',
+  // The staff password reset (R1-45).
+  forgotLink: 'Forgot your password?',
+  resetTitle: 'Reset your password',
+  resetLead: 'We send a 6-digit code to your staff e-mail address.',
+  resetSendCode: 'Send code',
+  resetCodeSent:
+    'If this e-mail address belongs to a staff account that can reset its password, we sent a code to it. The code is valid for 10 minutes.',
+  resetCodeTitle: 'Enter the code and a new password',
+  resetChange: 'Change password',
+  resetCodeInvalid: 'The code is not correct or has ended. Check the e-mail or ask for a new code.',
+  resetVerificationEnded: 'The time to change the password has ended. Ask for a new code.',
+  resetConfirmMismatch: 'The 2 passwords are not the same.',
+  resetEmailForm: 'Enter an e-mail address in the correct form, like name@example.com',
+  resetCodeRequired: 'Enter the 6-digit code from the e-mail',
+  resetPasswordRequired: 'Enter a new password',
+  resetUnavailable: 'The service is not available now. Try again later.',
+  noticePasswordReset:
+    'Your password is changed. Sign in with your new password and your authenticator app.',
+  // The warning before the end of the staff session (R1-52). <time> is the text of
+  // warningTimeText (lib/session-warning.ts).
+  warningTitle: 'Your session will end soon',
+  warningText:
+    'You did nothing in the console for some time. For your security, your session ends in <time>.',
+  warningAbsolute:
+    'Your session reaches its time limit in <time>. Save your work. Then sign in again.',
+  warningStay: 'Stay signed in',
+  warningSignOut: 'Sign out',
 } as const;
 
 // A version that waits for the re-check approval, and its re-check: the 2 pages show 1 text.
@@ -349,12 +376,46 @@ export function passwordMessage(code: string): string {
     : 'The password cannot be changed now. Try again.';
 }
 
-export type NoticeKey = 'session-ended' | 'signed-out' | 'pending-ended';
+// The password codes of the reset complete (R1-45): the texts of the password change page.
+const RESET_PASSWORD_CODES = new Set([
+  'password_too_short',
+  'password_too_long',
+  'password_personal_data',
+  'password_same',
+]);
+
+/** A failed call of lib/admin-api.client.ts (the failure of Call). */
+export type CallFailure =
+  | {
+      status: 'error';
+      http: number;
+      code: string | undefined;
+      retryAfterSeconds: number | undefined;
+    }
+  | { status: 'failed' };
+
+/**
+ * The message of a failed call of the reset pages (R1-45). No message says if an account or an
+ * e-mail address exists; each other answer gives 1 general text.
+ */
+export function resetMessage(result: CallFailure): string {
+  if (result.status === 'failed') return TEXT.resetUnavailable;
+  if (result.http === 429) return tooManyTriesMessage(result.retryAfterSeconds);
+  if (result.http === 422 && result.code !== undefined) {
+    if (result.code === 'otp_invalid') return TEXT.resetCodeInvalid;
+    if (result.code === 'verification_invalid') return TEXT.resetVerificationEnded;
+    if (RESET_PASSWORD_CODES.has(result.code)) return passwordMessage(result.code);
+  }
+  return TEXT.resetUnavailable;
+}
+
+export type NoticeKey = 'session-ended' | 'signed-out' | 'pending-ended' | 'password-reset';
 
 const NOTICES: Readonly<Record<NoticeKey, string>> = {
   'session-ended': TEXT.sessionEnded,
   'signed-out': TEXT.signedOut,
   'pending-ended': TEXT.pendingEnded,
+  'password-reset': TEXT.noticePasswordReset,
 };
 
 /** The text of the query `notice` of /sign-in (planner decision D3). Another value: no notice. */

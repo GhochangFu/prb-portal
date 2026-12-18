@@ -41,6 +41,8 @@ function buildCsp(nonce: string): string {
 // matcher does not exclude.
 const OPEN_PATHS = new Set(['/api/health', '/display', '/fonts', '/logo']);
 const OPEN_PREFIXES = ['/fonts/', '/logo/', '/_next/', '/__nextjs'];
+// The pages of the staff password reset (R1-45): open as /sign-in.
+const RESET_PAGES = new Set(['/sign-in/forgot', '/sign-in/forgot/code']);
 // The cleared session cookie (the attributes of R1-07).
 const CLEARED_STAFF_COOKIE = `${STAFF_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 // A rewrite target with no page: the 404 page (a browser cannot open a status page).
@@ -229,6 +231,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
   if (pathname.startsWith('/view/')) return rewrite(context, NO_PAGE);
   if (pathname === '/sign-in') return next(context);
+  // R1-45: the 2 pages of the staff password reset need no cookie (as /sign-in).
+  if (RESET_PAGES.has(pathname)) return next(context);
   if (pathname === '/sign-in/code' || pathname === '/sign-in/set-up') {
     if (cookieToken(request, PENDING_COOKIE) === undefined) return seeOther(context, '/sign-in');
     return next(context);

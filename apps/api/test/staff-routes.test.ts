@@ -66,6 +66,7 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/probe/drives/:d/dashboard',
   'GET /admin/v1/probe/drives/:d/helpdesk',
   'GET /admin/v1/probe/drives/:d/verification',
+  'GET /admin/v1/session',
   'GET /admin/v1/staff',
   'GET /admin/v1/staff/:id',
   'GET /health',
@@ -80,10 +81,14 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
   'POST /admin/v1/helpdesk/search',
+  'POST /admin/v1/password-reset/complete',
+  'POST /admin/v1/password-reset/otp',
+  'POST /admin/v1/password-reset/verify',
   'POST /admin/v1/probe/write',
   'POST /admin/v1/session',
   'POST /admin/v1/session/enrol',
   'POST /admin/v1/session/enrol/verify',
+  'POST /admin/v1/session/extend',
   'POST /admin/v1/session/second-factor',
   'POST /admin/v1/staff',
   'POST /admin/v1/staff/:id/disable',
@@ -99,6 +104,9 @@ const PUBLIC_ROUTES = [
   'DELETE /admin/v1/session',
   'GET /admin/v1/meta',
   'GET /health',
+  'POST /admin/v1/password-reset/complete',
+  'POST /admin/v1/password-reset/otp',
+  'POST /admin/v1/password-reset/verify',
   'POST /admin/v1/session',
 ];
 
@@ -189,6 +197,7 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
     ['GET /admin/v1/probe/drives/:d/helpdesk', 'get', PH(D1), undefined],
     ['GET /admin/v1/probe/drives/:d/verification', 'get', PVD(D1), undefined],
+    ['GET /admin/v1/session', 'get', SESSION, undefined],
     ['GET /admin/v1/staff', 'get', STAFF, undefined],
     ['GET /admin/v1/staff/:id', 'get', `${STAFF}/${id}`, undefined],
     [
@@ -260,6 +269,7 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['POST /admin/v1/probe/write', 'post', PW, undefined],
     ['POST /admin/v1/session/enrol', 'post', ENROL, undefined],
     ['POST /admin/v1/session/enrol/verify', 'post', ENROL_VERIFY, { code: totp }],
+    ['POST /admin/v1/session/extend', 'post', `${SESSION}/extend`, {}],
     ['POST /admin/v1/session/second-factor', 'post', SECOND_FACTOR, { code: totp }],
     [
       'POST /admin/v1/staff',

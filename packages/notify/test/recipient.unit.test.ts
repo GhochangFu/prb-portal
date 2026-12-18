@@ -65,7 +65,13 @@ describe('the recipient rules', () => {
 
   it('TC-R1-05-15 (lists) the channels and the purposes', () => {
     expect(CHANNELS).toEqual(['sms', 'email']);
-    expect(PURPOSES).toEqual(['registration', 'password_reset', 'contact_change']);
+    // R1-45 adds staff_password_reset; it is not a public (candidate) purpose.
+    expect(PURPOSES).toEqual([
+      'registration',
+      'password_reset',
+      'contact_change',
+      'staff_password_reset',
+    ]);
     expect(PUBLIC_PURPOSES).toEqual(['registration', 'password_reset']);
   });
 

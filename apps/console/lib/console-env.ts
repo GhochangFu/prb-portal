@@ -75,3 +75,31 @@ export function loadFilesOrigin(env: NodeJS.ProcessEnv): string {
 export function consoleFilesOrigin(): string {
   return loadFilesOrigin(process.env);
 }
+
+// The limits of the warning time before the end of the staff session (R1-52, planner decision P1).
+const WARNING_DEFAULT_SECONDS = 300;
+const WARNING_MIN_SECONDS = 30;
+const WARNING_MAX_SECONDS = 600;
+
+/**
+ * CONSOLE_SESSION_WARNING_SECONDS of an environment: the time before the end of the staff session
+ * when the console shows the warning (R1-52). Whole seconds, 30 to 600, default 300 (owner answer Q1). A bad value
+ * gives a ConfigError that names only the variable (the message has no value).
+ */
+export function loadSessionWarningSeconds(env: NodeJS.ProcessEnv): number {
+  const value = env.CONSOLE_SESSION_WARNING_SECONDS;
+  if (value === undefined) return WARNING_DEFAULT_SECONDS;
+  const seconds = /^[0-9]+$/.test(value) ? Number(value) : Number.NaN;
+  if (!(seconds >= WARNING_MIN_SECONDS && seconds <= WARNING_MAX_SECONDS)) {
+    throw new ConfigError(['CONSOLE_SESSION_WARNING_SECONDS']);
+  }
+  return seconds;
+}
+
+let warningSeconds: number | undefined;
+
+/** CONSOLE_SESSION_WARNING_SECONDS of process.env, checked at the first use and then kept. */
+export function sessionWarningSeconds(): number {
+  warningSeconds ??= loadSessionWarningSeconds(process.env);
+  return warningSeconds;
+}

@@ -66,9 +66,10 @@ test.describe('console shell, signed out', () => {
       await expect(page.getByRole('link', { name: fn.label, exact: true })).toHaveCount(0);
       await expect(page.locator(`a[href="${fn.href}"]`)).toHaveCount(0);
     }
+    // R1-45: the link to the staff password reset, after the form of /sign-in.
     expect(
       await page.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
-    ).toEqual(['#main', '/']);
+    ).toEqual(['#main', '/', '/sign-in/forgot']);
     await expectNoAxeViolations(page);
   });
 

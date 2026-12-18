@@ -139,11 +139,12 @@ export function createOtpService(deps: {
     async requestOtp(input) {
       const target = checkTarget(input);
       const ipKey = ipLimitKey(input.ip);
-      // Only a password reset needs an account. For an unknown recipient, the service writes a
-      // state of the same form (a decoy) and gives the same answer, but sends no message. The hash
-      // of a decoy is a random value, not the hash of a code: no code can verify it.
+      // Only the 2 password resets (candidate and staff) need an account. For an unknown
+      // recipient, the service writes a state of the same form (a decoy) and gives the same
+      // answer, but sends no message. The hash of a decoy is a random value, not the hash of a
+      // code: no code can verify it.
       const send =
-        target.purpose === 'password_reset'
+        target.purpose === 'password_reset' || target.purpose === 'staff_password_reset'
           ? await directory.hasAccount({ channel: target.channel, recipient: target.recipient })
           : true;
       // Also for a decoy: the work of the 2 cases stays the same.

@@ -13,6 +13,10 @@ import {
 
 export const STAFF_LOGIN_LIMIT_PREFIX = 'staff:lim:';
 export const STAFF_SECOND_FACTOR_PREFIX = 'staff:try:2f:';
+// The 2 limit sets of the staff password reset (R1-45): the request of a code and the check of a
+// code. They have the key names of the login limit and are separate from the login set.
+export const STAFF_RESET_REQUEST_PREFIX = 'staff:reset:req:';
+export const STAFF_RESET_VERIFY_PREFIX = 'staff:reset:ver:';
 export type StaffAttemptPrefix = 'staff:try:pw:' | 'staff:try:2f:';
 
 // The subject of an account.

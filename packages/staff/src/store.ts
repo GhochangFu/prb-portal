@@ -339,7 +339,8 @@ export type PasswordKind =
   | { mustChange: false }
   | { mustChange: 'keep' };
 
-// Call it inside withAudit. Changes the hash only when the stored hash is expectedHash. mustChange
+// Call it inside withAudit. Changes the hash only when the stored hash is expectedHash and the
+// status is active (a disable after the check changes nothing). mustChange
 // 'keep' (a rehash) does not change password_must_change and first_password_expires_at. Returns
 // true when 1 row changed.
 export async function updateStaffPassword(
@@ -365,6 +366,7 @@ export async function updateStaffPassword(
     sql<{ id: string }>`update public.staff_account
       set password_hash = ${input.passwordHash}, updated_at = ${input.now}${mustChange}
       where id = ${input.id}::uuid and password_hash = ${input.expectedHash}
+        and status = 'active'
       returning id::text as id`,
   );
 }

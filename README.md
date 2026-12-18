@@ -253,12 +253,17 @@ PostgreSQL and Redis; with all packages in parallel, the database tests came nea
 | `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).                              |
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
-settings of the staff accounts are in [Staff accounts](#staff-accounts). The setting of the console
-is in [The admin console](#the-admin-console). The telemetry settings are in
+settings of the staff accounts are in [Staff accounts](#staff-accounts). The settings of the console
+are in [The admin console](#the-admin-console). The telemetry settings are in
 [Telemetry](#telemetry).
 
 `CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
 drive database.
+
+Since R1-45 (the staff password reset) the admin group (`API_GROUP=admin`) also needs
+`OTP_HMAC_KEY` and `NOTIFY_JOB_KEY`, with the same values as the OTP service, the candidate group
+and the worker. It reads the `OTP_*` settings and `REDIS_QUEUE_URL` too (see
+[OTP and notifications](#otp-and-notifications)). An admin group without the 2 keys does not start.
 
 The candidate group reads `DRIVE_POOL_MAX` (1 to 50, default 5) for the application drafts. It
 reads the setting at the first draft request, not at the start of the service. At the first draft
@@ -1061,7 +1066,8 @@ A person asks for a one-time password (OTP) by SMS or email and then verifies it
 O1) has the 2 routes. It changes only Redis and adds a job to the queue `notification`: it never
 sends (owner decision O2). The API (`apps/api`) has no route of the OTP service; its candidate
 group uses the same OTP code for the password reset and the contact change (see
-[Candidate accounts](#candidate-accounts)). The worker sends the message and writes 1 row of
+[Candidate accounts](#candidate-accounts)), and its admin group uses it for the staff password
+reset (purpose `staff_password_reset`, R1-45, see [Staff accounts](#staff-accounts)). The worker sends the message and writes 1 row of
 `notification_log` for each message. This section tells how it works and what an operator must
 do.
 
@@ -1085,7 +1091,8 @@ and no limit, and adds no job. `GET /health` needs no `Origin`.
 | `POST /candidate/v1/otp/verify`  | `{ "purpose", "channel", "recipient", "code" }`; `code` is 6 ASCII digits | `200` `{"verified":true,"verificationToken":"<43 characters>"}`. `422` `{"error":"otp_invalid","requestId"}` for each failed verify (wrong, expired, used or no code). `429` as above.                       |
 
 - `purpose`: `registration` or `password_reset`. The service also has `contact_change`, but only
-  for a call behind the login (R1-06), not on these routes.
+  for a call behind the login (R1-06), and `staff_password_reset` (channel `email`), only for the
+  admin group (R1-45). They are not on these routes.
 - `channel`: `sms` or `email`.
 - `recipient`: a mobile number (`9876500001`, `+91 98765 00001`, `09876500001`, 20 characters or
   less; the 10 digits start with 6 to 9) or an email address (254 characters or less).
@@ -1105,10 +1112,12 @@ and no limit, and adds no job. `GET /health` needs no `Origin`.
 environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
 `NODE_ENV`, `REDIS_URL`, `REDIS_QUEUE_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
 `OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The OTP service, the
-candidate group and the worker must have the same `REDIS_QUEUE_URL` (or all 3 have none). If not,
-a job waits on a Redis that no worker reads. The candidate group
+candidate group, the admin group and the worker must have the same `REDIS_QUEUE_URL` (or all 4
+have none). If not, a job waits on a Redis that no worker reads. The candidate group
 of the API reads the OTP settings too (owner answer Q1). It uses the 2 keys, the 10
-`OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). The worker
+`OTP_*` numbers, `NOTIFY_ATTEMPTS` and `NOTIFY_BACKOFF_MS` (the options of a job). Since R1-45 the
+admin group reads the same settings for the staff password reset: it needs `OTP_HMAC_KEY` and
+`NOTIFY_JOB_KEY` with the values of the worker, else it does not start. The worker
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
 [Adapters](#adapters)).
 
@@ -1279,7 +1288,8 @@ deploy. A change of `OTP_TTL_SECONDS` that changes the minutes needs new registe
 ### Dev emails (Mailpit)
 
 With `.env.example`, the worker sends the emails to Mailpit of the dev stack (SMTP 1025). Open
-`http://127.0.0.1:8025` to read them. The fake SMS adapter keeps the SMS messages in the memory of
+`http://127.0.0.1:8025` to read them. The code of the staff password reset (R1-45, the template
+`otp_staff_password_reset_email`) is there too. The fake SMS adapter keeps the SMS messages in the memory of
 the worker only.
 
 ## Candidate accounts
@@ -2630,7 +2640,8 @@ cannot be read.
 
 All routes are in the admin group under `/admin/v1`. Each route has exactly 1 access marker
 (deny by default); the app does not start when a route has none. `GET /health`,
-`GET /admin/v1/meta`, `POST /admin/v1/session` and `DELETE /admin/v1/session` are public. A
+`GET /admin/v1/meta`, `POST /admin/v1/session`, `DELETE /admin/v1/session` and the 3 routes of the
+password reset (`POST /admin/v1/password-reset/otp`, `/verify` and `/complete`, R1-45) are public. A
 request that changes data needs the header `Origin` of `CONSOLE_ORIGIN` (else `403`) and, with a
 body, `Content-Type: application/json` (else `415`). Each body is strict: an unknown key, a
 missing key or a value of a wrong type gives `400` `bad_request`.
@@ -2673,6 +2684,19 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 - `PUT /admin/v1/me/password` (a session), body `{ "currentPassword", "newPassword" }` (each 1 to
   1024 characters, else `400`): the password change. See
   [The first password and the password change](#the-first-password-and-the-password-change).
+- `GET /admin/v1/session` (a session, also with a first password; R1-52): the time to the end of
+  the session. `200` `{ "expiresInSeconds", "endsBy": "idle" | "absolute" }`: the whole seconds to
+  the earlier of the idle end and the absolute end. The read never moves the idle end, with or
+  without `X-Prb-Background: 1`: only the extend below moves it.
+- `POST /admin/v1/session/extend` (a session, also with a first password; R1-52), body `{}`:
+  "Stay signed in" of the console, a real action of the person. It writes 1 audit event
+  `staff.session_extended` with `new_value` `{ "expiresInSeconds" }` (never a token), then moves
+  the idle end. `200` with the body of `GET /admin/v1/session`. The extend never moves the absolute
+  end. A request with `X-Prb-Background: 1` gives `400` and does not move the end. A failed audit
+  write gives `500`, 1 log line `staff_session_extend_failed`, and does not move the end. A
+  session that ended in the meantime gives `401`.
+- `POST /admin/v1/password-reset/otp`, `/verify` and `/complete` (public): the staff password
+  reset. See [Password reset of a staff member](#password-reset-of-a-staff-member).
 
 ### The first password and the password change
 
@@ -2705,10 +2729,86 @@ missing key or a value of a wrong type gives `400` `bad_request`.
   account ends, and the answer `204` gives the session a new token in the cookie
   `__Host-prb_staff`. When the new session cannot be made, all sessions of the account end and the
   answer clears the cookie: log in again with the new password.
-- R1-07 has no staff password reset (design §16 asks for an OTP for a password reset). For a
-  person who forgot the password, a super admin disables the account and makes a new one. The new
-  account can have the same e-mail: only an active account holds its e-mail. An enable of the old
-  account then gives `409` `staff_email_taken`.
+- R1-07 had no staff password reset (design §16 asks for an OTP for a password reset). R1-45 adds
+  it: see [Password reset of a staff member](#password-reset-of-a-staff-member). For an account
+  that cannot reset (no active 2FA), a super admin disables the account and makes a new one. The
+  new account can have the same e-mail: only an active account holds its e-mail. An enable of the
+  old account then gives `409` `staff_email_taken`.
+
+### Password reset of a staff member
+
+A staff member who forgot the password sets a new password with a one-time code that goes to the
+staff e-mail (R1-45, design §16). The reset is self-service: no route names an account ID, and
+a super admin resets the own password in the same way. The OTP service of `@prb/notify` makes the
+code with the purpose `staff_password_reset` (channel `email`, the template
+`otp_staff_password_reset_email`, the settings `OTP_*`); the worker sends it. In development the
+e-mail is in Mailpit (`http://127.0.0.1:8025`).
+
+**Who can reset.** An active account with an active 2FA and a role that is not `vle_operator`. A
+disabled account, a `vle_operator` account and an account with no 2FA (a new account before its
+enrolment) get no code: the e-mail alone must not give a full account. Such a person asks a super
+admin. A super admin who lost the authenticator still uses the break-glass command
+`reset-super-admin-2fa` (see [Database operations (runbook)](#database-operations-runbook)).
+
+**The answers do not show an account.** A known e-mail, an unknown e-mail, a disabled account, a
+`vle_operator` account and an account with no 2FA give the same status, the same body and the same
+header names, and do the same work in Redis (each request makes 1 OTP state: a decoy state when no
+code goes out). The `429` of the limits is the same for each e-mail. No answer has a code, an
+e-mail address or a cookie.
+
+The 3 routes (the `Origin` and the `Content-Type` rules of the admin group apply; a body is
+strict, else `400` `bad_request`):
+
+1. `POST /admin/v1/password-reset/otp`, body `{ "email" }` (1 to 320 characters, an e-mail in
+   the form of the login): `202`
+   `{"status":"accepted","expiresInSeconds":600,"resendAfterSeconds":60}` (the values of the OTP
+   settings) for each e-mail that the limit allows. The e-mail is compared in its normal form. The
+   OTP limits of R1-05 (the resend cooldown, the recipient limit and the IP limit) still apply,
+   but give the same `202` (no code goes out). Each allowed request writes 1 audit event
+   `staff.password_reset_requested`.
+2. `POST /admin/v1/password-reset/verify`, body `{ "email", "code" }` (6 ASCII digits): `200`
+   `{"verified":true,"verificationToken":"<43 characters>"}`. A wrong, ended or used code, and a
+   code that an OTP limit refuses, give `422` `otp_invalid`. The verify writes no audit row and
+   reads no account.
+3. `POST /admin/v1/password-reset/complete`, body `{ "email", "verificationToken", "newPassword" }`:
+   `204` with no cookie. The order of the checks: (a) the length rules of the password
+   (`422` `password_too_short` or `password_too_long`); (b) the token, not used yet (else `422`
+   `verification_invalid`); (c) the account can still reset (a disable, a role change or a 2FA
+   reset after the verify gives `422` `verification_invalid`); (d) the rules with the data of the
+   account (`422` `password_personal_data`) and `422` `password_same`; (e) the end of all sessions
+   and all trusted devices of the account; (f) 1 transaction with the write of the new Argon2id
+   hash, 1 audit event `staff.password_reset` and the use of the token (1 time only: a second
+   complete gives `422` `verification_invalid`). A password that a rule refuses, or a failure
+   before the commit (`500`, the password does not change), keeps the token: the person can try
+   again with the same token. The sessions end before the write, so a failure never leaves an old
+   session valid after a changed password. The password rules are
+   the rules of the password change. The change also sets `password_must_change` to `false`.
+
+**The limits.** The request and the verify each have their own limit set with the rules and the
+values of the login limit (R1-46, the `STAFF_LOGIN_*` settings), separate from the login set: each
+request (or verify) counts. The 5th from 1 IP address for 1 e-mail in a window sets a delay of 60 s
+for that address, and each next one doubles it up to 900 s. The 20th from all IP addresses locks
+the e-mail for 60 s. A refused request gives `429` `too_many_requests` with `Retry-After`, writes no
+audit row and makes no OTP state. A right code clears the count of its e-mail and IP address in the
+verify set. The reset requests do not count for the login limit, and a login lock does not stop a
+reset request.
+
+**After the reset.** A reset ends all sessions and all trusted devices of the account, and gives no
+session: the next sign-in still asks the password and then the authenticator code. The steps after
+the commit:
+
+- all sessions of the account end again, then all its trusted devices (R1-70; a login in the short
+  time before the commit); each of the 2 steps has up to 3 tries;
+- the login limit of the account (the account counter and each delay of 1 IP address) and the lock
+  and the count of the second factor are cleared (owner answer Q6); when a delay or a lock of the
+  login, or a lock or a count of the second factor, was there, 1 audit event `staff.login_unlock`
+  with `new_value` `{ "by": "password_reset" }`;
+- the 2 reset limit sets of the e-mail are cleared;
+- the security notice `account_security_notice_email` goes to the staff e-mail.
+
+Each step runs, also when an earlier step fails. When a step fails, the answer is `500` and 1 log line
+`staff_password_reset_failed` with `changeCommitted` `true`: the new password is in force. Sign in
+with it. A super admin can clear a login lock that stays (`POST /admin/v1/staff/:id/login-unlock`).
 
 ### Sessions
 
@@ -2722,6 +2822,11 @@ missing key or a value of a wrong type gives `400` `bad_request`.
 - A session ends `STAFF_SESSION_IDLE_SECONDS` after its last request and
   `STAFF_SESSION_ABSOLUTE_SECONDS` after the login. A new login ends the session of the session
   cookie of its request. A disabled account loses all its sessions at its next request.
+- R1-52: the console shows a warning `CONSOLE_SESSION_WARNING_SECONDS` before the end (see
+  [The pages of the console](#the-pages-of-the-console)). It reads the end with
+  `GET /admin/v1/session` and `X-Prb-Background: 1`, so the read never moves the idle end (R1-24
+  Q4). Only "Stay signed in" moves it, with `POST /admin/v1/session/extend` and 1 audit event
+  `staff.session_extended`. A staff password reset ends all sessions of the account.
 - The login limit of step 1 (R1-46, ASVS 2.2.1) has the rules of the candidate login with the
   `STAFF_LOGIN_*` settings. Each account (or e-mail with no account) has 2 counters in Redis: the
   pair counter of the account and the IP address of the request, and the account counter from all
@@ -2782,68 +2887,78 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 `password_hash`, `totp_secret_enc` and `code_hash` only as
 `{"redacted":true,"changed":<true or false>}`.
 
-| Action                         | When                                                                                                                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `staff.login`                  | A session was made with a TOTP code in step 2                                                                                                                                                                |
-| `staff.logout`                 | A log out ended a session                                                                                                                                                                                    |
-| `staff.password_rehash`        | A login made a new hash of an old password hash                                                                                                                                                              |
-| `staff.password_change`        | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                                                   |
-| `staff.totp_enrol_started`     | The enrolment start stored a new encrypted secret                                                                                                                                                            |
-| `staff.totp_enrolled`          | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`                                        |
-| `staff.login_failed`           | Step 1 refused (wrong e-mail or password, not active, `vle_operator`); `new_value` `{ "emailMasked" }`, with `"reason": "first_password_expired"` for an expired first password                              |
-| `staff.login_locked`           | A wrong password of step 1 or of the password change that sets a delay or a lock of the login limit (at most 1 for each subject and scope in a window; `new_value` `{ "scope": "account_ip"                  | "account", "seconds" }`), or the wrong code that locks the second factor (`new_value` `{ "factor": "second_factor" }`) |
-| `staff.login_unlock`           | A super admin cleared the login lock (`new_value` `{ "by": "unlock" }`), or a 2FA reset cleared a count or a lock (`{ "by": "totp_reset" }`); `old_value` `{ "lockedSeconds", "failures" }`; with the reason |
-| `staff.password_change_failed` | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                                                             |
-| `staff.second_factor_failed`   | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                                                             |
-| `staff.recovery_code_used`     | A recovery code made a session in the second-factor route, in 1 transaction; `new_value` `{ "login": true, "secondFactor": "recovery_code" }`                                                                |
+| Action                           | When                                                                                                                                                                                                                                                                                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff.login`                    | A session was made with a TOTP code in step 2                                                                                                                                                                                                                                                                                 |
+| `staff.logout`                   | A log out ended a session                                                                                                                                                                                                                                                                                                     |
+| `staff.password_rehash`          | A login made a new hash of an old password hash                                                                                                                                                                                                                                                                               |
+| `staff.password_change`          | The own password was changed (`PUT /admin/v1/me/password`)                                                                                                                                                                                                                                                                    |
+| `staff.totp_enrol_started`       | The enrolment start stored a new encrypted secret                                                                                                                                                                                                                                                                             |
+| `staff.totp_enrolled`            | The enrolment verify made a session, the 2FA active and 10 recovery codes in 1 transaction; `new_value` `{ "login": true, "secondFactor": "totp", "enrolled": true }`                                                                                                                                                         |
+| `staff.login_failed`             | Step 1 refused (wrong e-mail or password, not active, `vle_operator`); `new_value` `{ "emailMasked" }`, with `"reason": "first_password_expired"` for an expired first password                                                                                                                                               |
+| `staff.login_locked`             | A wrong password of step 1 or of the password change that sets a delay or a lock of the login limit (at most 1 for each subject and scope in a window; `new_value` `{ "scope": "account_ip"                                                                                                                                   | "account", "seconds" }`), or the wrong code that locks the second factor (`new_value` `{ "factor": "second_factor" }`) |
+| `staff.login_unlock`             | A super admin cleared the login lock (`new_value` `{ "by": "unlock" }`), or a 2FA reset cleared a count or a lock (`{ "by": "totp_reset" }`); `old_value` `{ "lockedSeconds", "failures" }`; with the reason. A staff password reset cleared an active delay or lock (`{ "by": "password_reset" }`, actor `anonymous`, R1-45) |
+| `staff.password_change_failed`   | The password change refused a wrong current password (the actor and the object are the account; it counts in the lock of step 1)                                                                                                                                                                                              |
+| `staff.second_factor_failed`     | Step 2 or the enrolment verify refused (wrong, used or old code)                                                                                                                                                                                                                                                              |
+| `staff.recovery_code_used`       | A recovery code made a session in the second-factor route, in 1 transaction; `new_value` `{ "login": true, "secondFactor": "recovery_code" }`                                                                                                                                                                                 |
+| `staff.password_reset_requested` | A request of a reset code that the limit allowed (R1-45). Actor `anonymous`; `object_id` the account or null; `new_value` `{ "result": "sent" \| "limited" \| "not_allowed" \| "no_account" }` (`limited`: an OTP limit of R1-05 sent no code). Never the e-mail                                                              |
+| `staff.password_reset`           | The complete of a reset wrote the new password (R1-45). Actor `anonymous`; `object_id` the account; the hash only as the redacted marker                                                                                                                                                                                      |
+| `staff.session_extended`         | "Stay signed in": the idle end moved (R1-52). The actor is the account; `new_value` `{ "expiresInSeconds" }`                                                                                                                                                                                                                  |
 
 ### Redis keys of the staff login
 
 Each key has a keyed hash (HMAC-SHA-256 with `STAFF_SESSION_HMAC_KEY`), never a clear token, ID,
 e-mail or IP address. The clock of the service decides each end; the TTL only removes old keys.
 
-| Key                   | Holds                                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------- |
-| `staff:sess:<h>`      | 1 session: the account ID, the login time and the time of the last request                         |
-| `staff:sess:acct:<h>` | The session keys of 1 account                                                                      |
-| `staff:sess:gen:<h>`  | The generation of the sessions of 1 account (no TTL)                                               |
-| `staff:pend:<h>`      | 1 pending login between step 1 and step 2                                                          |
-| `staff:lim:a:<h>`     | The account counter of the login limit of 1 account or e-mail (R1-46)                              |
-| `staff:lim:p:<h>`     | The pair counter (the account or e-mail and the IP limit key) of the login limit                   |
-| `staff:lim:m:<h>`     | The audit mark of 1 account or e-mail and 1 scope: 1 `staff.login_locked` in each window           |
-| `staff:lim:u:<h>`     | The claim of 1 login unlock (at most 10 s): 2 unlocks at the same time give 1 `204`                |
-| `staff:trust:<h>`     | A trust of 1 device (R1-70), as `login:trust:<h>` of the candidates                                |
-| `staff:trust:a:<h>`   | The sorted set of the trust keys of 1 account                                                      |
-| `staff:trust:g:<h>`   | The trust generation of 1 account; a revocation adds 1                                             |
-| `staff:try:2f:<h>`    | The wrong codes of the second factor and the lock of 1 account                                     |
-| `staff:ip:<h>`        | The login requests of 1 IP limit key in the window                                                 |
-| `staff:totp:step:<h>` | The last accepted TOTP step of 1 account (TTL 600 s); a 2FA reset and an enrolment start remove it |
+| Key                                                                                                                                          | Holds                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff:sess:<h>`                                                                                                                             | 1 session: the account ID, the login time and the time of the last request                                                                                                                                  |
+| `staff:sess:acct:<h>`                                                                                                                        | The session keys of 1 account                                                                                                                                                                               |
+| `staff:sess:gen:<h>`                                                                                                                         | The generation of the sessions of 1 account (no TTL)                                                                                                                                                        |
+| `staff:pend:<h>`                                                                                                                             | 1 pending login between step 1 and step 2                                                                                                                                                                   |
+| `staff:lim:a:<h>`                                                                                                                            | The account counter of the login limit of 1 account or e-mail (R1-46)                                                                                                                                       |
+| `staff:lim:p:<h>`                                                                                                                            | The pair counter (the account or e-mail and the IP limit key) of the login limit                                                                                                                            |
+| `staff:lim:m:<h>`                                                                                                                            | The audit mark of 1 account or e-mail and 1 scope: 1 `staff.login_locked` in each window                                                                                                                    |
+| `staff:lim:u:<h>`                                                                                                                            | The claim of 1 login unlock (at most 10 s): 2 unlocks at the same time give 1 `204`                                                                                                                         |
+| `staff:trust:<h>`                                                                                                                            | A trust of 1 device (R1-70), as `login:trust:<h>` of the candidates                                                                                                                                         |
+| `staff:trust:a:<h>`                                                                                                                          | The sorted set of the trust keys of 1 account                                                                                                                                                               |
+| `staff:trust:g:<h>`                                                                                                                          | The trust generation of 1 account; a revocation adds 1                                                                                                                                                      |
+| `staff:try:2f:<h>`                                                                                                                           | The wrong codes of the second factor and the lock of 1 account                                                                                                                                              |
+| `staff:ip:<h>`                                                                                                                               | The login requests of 1 IP limit key in the window                                                                                                                                                          |
+| `staff:totp:step:<h>`                                                                                                                        | The last accepted TOTP step of 1 account (TTL 600 s); a 2FA reset and an enrolment start remove it                                                                                                          |
+| `staff:reset:req:a:<h>`, `staff:reset:req:p:<h>`, `staff:reset:req:m:<h>`, `staff:reset:req:u:<h>`                                           | The limit set of the reset request (R1-45): the kinds `a:`, `p:`, `m:` and `u:` of `staff:lim:`, for 1 e-mail (a keyed hash of the normal e-mail, never the e-mail)                                         |
+| `staff:reset:ver:a:<h>`, `staff:reset:ver:p:<h>`, `staff:reset:ver:m:<h>`, `staff:reset:ver:u:<h>`                                           | The limit set of the reset verify (R1-45), with the same kinds                                                                                                                                              |
+| `otp:state:staff_password_reset:<h>`, `otp:cooldown:<h>`, `otp:rcpt:<h>:<n>`, `otp:ip:req:<k>:<n>`, `otp:ip:verify:<k>:<n>`, `otp:token:<h>` | The OTP keys of the reset (R1-45): the keys of [Limits and Redis keys](#limits-and-redis-keys) with the purpose `staff_password_reset`, on the Redis of `REDIS_URL` of the admin group, with `OTP_HMAC_KEY` |
 
 ### Log events of the staff login
 
 The fields are `accountId` (when an account is known), `emailMasked` (`sa***@prb.example.test`),
 `ip` and `requestId`. No line has a password, a code, a hash, a secret or a token.
 
-| Event                          | Level | When                                                                                                                                                                            |
-| ------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff_login_failed`           | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)                                             |
-| `staff_login_locked`           | warn  | A wrong password (of step 1 or of the password change) that sets a delay or a lock: `scope`, `seconds`, no `ip`                                                                 |
-| `staff_login_refused`          | info  | Step 1 or the password change during a delay or a lock (`429`), no `ip`                                                                                                         |
-| `staff_login_unlock`           | info  | A login unlock or a 2FA reset cleared the lock: `accountId` (the super admin), `targetId`; no reason text                                                                       |
-| `staff_password_change_failed` | info  | The password change refused a wrong current password                                                                                                                            |
-| `staff_second_factor_failed`   | info  | Step 2 refused (wrong, used or old code)                                                                                                                                        |
-| `staff_second_factor_locked`   | warn  | The wrong code that sets the lock                                                                                                                                               |
-| `staff_login_succeeded`        | info  | A session was made                                                                                                                                                              |
-| `staff_logout`                 | info  | A log out ended a session                                                                                                                                                       |
-| `staff_login_lock_trusted`     | info  | Step 1 (or the password change) with a valid trust cookie passed the account lock (R1-70)                                                                                       |
-| `staff_login_trust_revoked`    | info  | All trusts of the account ended (`by` `password_change` or `totp_reset`; with `targetId` for a 2FA reset), or the trust of 1 device ended (`by` `trusted_failures` or `logout`) |
-| `staff_login_trust_error`      | error | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends                |
-| `staff_login_error`            | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                                                                     |
-| `staff_password_rehash_failed` | error | The new hash of an old password hash failed (login goes on)                                                                                                                     |
-| `staff_session_check_failed`   | error | An error of Redis in the guard (then 500)                                                                                                                                       |
-| `staff_access_check_failed`    | error | An error of PostgreSQL in the guard (then 500)                                                                                                                                  |
-| `staff_admin_error`            | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                                                                |
-| `staff_password_change_error`  | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed)                                        |
+| Event                            | Level | When                                                                                                                                                                                                      |
+| -------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff_login_failed`             | info  | Step 1 refused (wrong e-mail or password, not active, `vle_operator`, an expired first password: `reason` `first_password_expired`)                                                                       |
+| `staff_login_locked`             | warn  | A wrong password (of step 1 or of the password change) that sets a delay or a lock: `scope`, `seconds`, no `ip`                                                                                           |
+| `staff_login_refused`            | info  | Step 1 or the password change during a delay or a lock (`429`), no `ip`                                                                                                                                   |
+| `staff_login_unlock`             | info  | A login unlock or a 2FA reset cleared the lock: `accountId` (the super admin), `targetId`; no reason text                                                                                                 |
+| `staff_password_change_failed`   | info  | The password change refused a wrong current password                                                                                                                                                      |
+| `staff_second_factor_failed`     | info  | Step 2 refused (wrong, used or old code)                                                                                                                                                                  |
+| `staff_second_factor_locked`     | warn  | The wrong code that sets the lock                                                                                                                                                                         |
+| `staff_login_succeeded`          | info  | A session was made                                                                                                                                                                                        |
+| `staff_logout`                   | info  | A log out ended a session                                                                                                                                                                                 |
+| `staff_login_lock_trusted`       | info  | Step 1 (or the password change) with a valid trust cookie passed the account lock (R1-70)                                                                                                                 |
+| `staff_login_trust_revoked`      | info  | All trusts of the account ended (`by` `password_change`, `password_reset` (R1-45) or `totp_reset`; with `targetId` for a 2FA reset), or the trust of 1 device ended (`by` `trusted_failures` or `logout`) |
+| `staff_login_trust_error`        | error | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends                                          |
+| `staff_login_error`              | error | An error of PostgreSQL or Redis in a login route (then 500)                                                                                                                                               |
+| `staff_password_rehash_failed`   | error | The new hash of an old password hash failed (login goes on)                                                                                                                                               |
+| `staff_session_check_failed`     | error | An error of Redis in the guard (then 500)                                                                                                                                                                 |
+| `staff_access_check_failed`      | error | An error of PostgreSQL in the guard (then 500)                                                                                                                                                            |
+| `staff_admin_error`              | error | An error of PostgreSQL or Redis in a management route (then 500)                                                                                                                                          |
+| `staff_password_change_error`    | error | An error of PostgreSQL, Redis or the hash in the password change (then 500, or the end of all sessions when only the new session failed)                                                                  |
+| `staff_password_reset_requested` | info  | A request of a reset code that the limit allowed (R1-45): `result` (`sent`, `limited`, `not_allowed` or `no_account`), `accountId` or null, no e-mail                                                     |
+| `staff_password_reset_completed` | info  | The complete of a reset changed the password (R1-45)                                                                                                                                                      |
+| `staff_password_reset_failed`    | error | An error of PostgreSQL, Redis or the queue in a reset route (then 500); after the commit of a complete, with `changeCommitted` `true`                                                                     |
+| `staff_session_extend_failed`    | error | An error in the extend of the session (R1-52, then 500; the end does not move)                                                                                                                            |
 
 ### Roles and permissions
 
@@ -2964,30 +3079,33 @@ session, no pending state or a wrong password), `forbidden` (403: another `Origi
 permission or scope), `unsupported_media_type` (415), `too_many_requests` (429, with
 `Retry-After`) and `internal_error` (500). The R1-06 codes `password_too_short`,
 `password_too_long`, `password_personal_data`, `password_same` and `current_password_wrong` (422)
-are used again for the password change. The codes of R1-07:
+are used again for the password change and the complete of the password reset (R1-45). The codes
+of R1-07, R1-45 and R1-52:
 
-| Code                       | Status | When                                                                     |
-| -------------------------- | ------ | ------------------------------------------------------------------------ |
-| `second_factor_invalid`    | 401    | A wrong, used or old code in step 2 or in the enrolment verify           |
-| `password_change_required` | 403    | The account must change its first password before this route             |
-| `staff_not_found`          | 404    | No account with the ID of the path                                       |
-| `grant_not_found`          | 404    | No active grant of the account with the ID of the path                   |
-| `enrolment_required`       | 409    | Step 2 or the verify of an account with no 2FA, or no enrolment start    |
-| `enrolment_started`        | 409    | A second enrolment start with the same pending state                     |
-| `already_enrolled`         | 409    | The enrolment start of an account with an active 2FA                     |
-| `staff_email_taken`        | 409    | The e-mail of the new account is in use                                  |
-| `no_change`                | 409    | The status or the role is already the value, or no 2FA to reset          |
-| `self_change_refused`      | 409    | A super admin disables, changes or resets the 2FA of the own account     |
-| `last_super_admin`         | 409    | The change would leave no active super admin                             |
-| `grants_exist`             | 409    | A role change of an account with an active grant                         |
-| `grant_exists`             | 409    | The same active grant exists                                             |
-| `invalid_role`             | 422    | The role is not `super_admin`, `prb_admin`, `prb_user` or `vle_operator` |
-| `reason_required`          | 422    | A change of a super admin with no reason or only white space             |
-| `unknown_permission`       | 422    | The code is not in the catalogue                                         |
-| `scope_not_allowed`        | 422    | The code does not take this scope (no drive, or a board or venue)        |
-| `permission_not_allowed`   | 422    | The role of the account does not take this code                          |
-| `role_takes_no_grants`     | 422    | A grant to a `super_admin` or a `prb_admin`                              |
-| `unknown_drive`            | 422    | The drive is not in `drive_database`                                     |
+| Code                       | Status | When                                                                                                               |
+| -------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `second_factor_invalid`    | 401    | A wrong, used or old code in step 2 or in the enrolment verify                                                     |
+| `otp_invalid`              | 422    | The verify of a staff password reset: a wrong, ended or used code, or a code that an OTP limit refuses (R1-45)     |
+| `verification_invalid`     | 422    | The complete of a staff password reset: the token is wrong, ended or used, or the account cannot reset now (R1-45) |
+| `password_change_required` | 403    | The account must change its first password before this route                                                       |
+| `staff_not_found`          | 404    | No account with the ID of the path                                                                                 |
+| `grant_not_found`          | 404    | No active grant of the account with the ID of the path                                                             |
+| `enrolment_required`       | 409    | Step 2 or the verify of an account with no 2FA, or no enrolment start                                              |
+| `enrolment_started`        | 409    | A second enrolment start with the same pending state                                                               |
+| `already_enrolled`         | 409    | The enrolment start of an account with an active 2FA                                                               |
+| `staff_email_taken`        | 409    | The e-mail of the new account is in use                                                                            |
+| `no_change`                | 409    | The status or the role is already the value, or no 2FA to reset                                                    |
+| `self_change_refused`      | 409    | A super admin disables, changes or resets the 2FA of the own account                                               |
+| `last_super_admin`         | 409    | The change would leave no active super admin                                                                       |
+| `grants_exist`             | 409    | A role change of an account with an active grant                                                                   |
+| `grant_exists`             | 409    | The same active grant exists                                                                                       |
+| `invalid_role`             | 422    | The role is not `super_admin`, `prb_admin`, `prb_user` or `vle_operator`                                           |
+| `reason_required`          | 422    | A change of a super admin with no reason or only white space                                                       |
+| `unknown_permission`       | 422    | The code is not in the catalogue                                                                                   |
+| `scope_not_allowed`        | 422    | The code does not take this scope (no drive, or a board or venue)                                                  |
+| `permission_not_allowed`   | 422    | The role of the account does not take this code                                                                    |
+| `role_takes_no_grants`     | 422    | A grant to a `super_admin` or a `prb_admin`                                                                        |
+| `unknown_drive`            | 422    | The drive is not in `drive_database`                                                                               |
 
 ## The admin console
 
@@ -3001,15 +3119,19 @@ functions of the role.
 The console server reads its settings from `apps/console` or from the environment, not from the
 root `.env`.
 
-| Variable                   | Values                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_API_URL`            | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it.                                                                                                                                         |
-| `FILES_S3_PUBLIC_ENDPOINT` | Required for the file route of the helpdesk (R1-25). The origin of the file store in the signed links of the API: `https:`, or `http:` only on a loopback host (or when `NODE_ENV` is not production); no path, no query, no user. The same value as for the API. The route sends a link only to this origin. A bad value gives the `503` page and 1 log line `helpdesk_file_failed`. |
-| `TRUST_PROXY_HOPS`         | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).                                                                                                                                                 |
+| Variable                          | Values                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_API_URL`                   | Required (console server). The origin of the admin group, for example `http://api-admin:3000`: an `http:` or `https:` origin with no path, no query and no user. The server pages call it with the session cookie; the browser never gets it.                                                                                                                                         |
+| `FILES_S3_PUBLIC_ENDPOINT`        | Required for the file route of the helpdesk (R1-25). The origin of the file store in the signed links of the API: `https:`, or `http:` only on a loopback host (or when `NODE_ENV` is not production); no path, no query, no user. The same value as for the API. The route sends a link only to this origin. A bad value gives the `503` page and 1 log line `helpdesk_file_failed`. |
+| `CONSOLE_SESSION_WARNING_SECONDS` | 30 to 600 (whole seconds). Default 300. The time before the end of the staff session when the console shows the warning (R1-52).                                                                                                                                                                                                                                                      |
+| `TRUST_PROXY_HOPS`                | 0 to 10. Default 0, but no default in production (`next start` runs with `NODE_ENV=production`). The number of trusted proxies in front of the console: the same value as for the API (2 with a CDN or WAF and then a load balancer).                                                                                                                                                 |
 
-The console checks `ADMIN_API_URL` and `TRUST_PROXY_HOPS` at their first use, not at the start:
-the health route `/api/health` needs no setting. A bad value gives the `503` page and 1 log line
-`admin_api_unavailable`. The log line never shows the value.
+The console checks `ADMIN_API_URL`, `TRUST_PROXY_HOPS` and `CONSOLE_SESSION_WARNING_SECONDS` at
+their first use, not at the start: the health route `/api/health` needs no setting. A bad
+`ADMIN_API_URL` or `TRUST_PROXY_HOPS` gives the `503` page and 1 log line `admin_api_unavailable`
+(the log line never shows the value). A bad `CONSOLE_SESSION_WARNING_SECONDS` gives the error page
+"The console is not available now" on each signed-in page, with no log line: check the value
+against the table above.
 
 ### The way to the admin group
 
@@ -3030,7 +3152,9 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
 
 | Page                                             | Content                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                                       | Step 1 of the login: the e-mail and the password. `?notice=` shows `session-ended`, `signed-out` or `pending-ended`; another value shows no notice.                                                                                                                                                                                                               |
+| `/sign-in`                                       | Step 1 of the login: the e-mail and the password, and the link "Forgot your password?" after the form. `?notice=` shows `session-ended`, `signed-out`, `pending-ended` or `password-reset` (R1-45: the password is changed, announced as a status); another value shows no notice.                                                                                |
+| `/sign-in/forgot`                                | The staff password reset, step 1 (R1-45): the e-mail address and "Send code". The text after the send is the same for each address. Needs no cookie.                                                                                                                                                                                                              |
+| `/sign-in/forgot/code`                           | The staff password reset, step 2: the code of the e-mail, the new password and its confirmation. The page verifies the code, then completes the reset, then goes to `/sign-in?notice=password-reset`. With no e-mail from step 1 (for example after a reload), it goes back to `/sign-in/forgot`. Needs no cookie.                                                |
 | `/sign-in/code`                                  | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                                                                      |
 | `/sign-in/set-up`                                | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                                                                           |
 | `/sign-in/recovery-codes`                        | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                                                                         |
@@ -3059,7 +3183,8 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
 | `/`                                              | The home page with the navigation of the role.                                                                                                                                                                                                                                                                                                                    |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
-  `/sign-in?returnTo=<path>`. A session that ended adds `&notice=session-ended` and clears the
+  `/sign-in?returnTo=<path>`. The 2 pages of the password reset (`/sign-in/forgot` and
+  `/sign-in/forgot/code`) need no cookie. A session that ended adds `&notice=session-ended` and clears the
   cookie. `returnTo` is only a path of the console.
 - A page of a function that the role does not have gives `403`: the page `/view/no-access` calls
   `forbidden()` of Next.js (`app/forbidden.tsx`). The dashboard also gives `403` when the admin
@@ -3076,6 +3201,17 @@ the health route `/api/health` needs no setting. A bad value gives the `503` pag
   figures each 60 s while the page is visible. This automatic refresh sends the header
   `X-Prb-Background: 1` (see [Routes of the dashboard](#routes-of-the-dashboard)). Only a refresh that the user starts is
   announced in the live region; the automatic refresh is not announced.
+- The session warning (R1-52). Each page with a session reads the end of the session with
+  `GET /admin/v1/session` and `X-Prb-Background: 1` (this read and the automatic refresh of the
+  dashboard never move the idle end). `CONSOLE_SESSION_WARNING_SECONDS` (default 300 s) before the
+  end, the console opens an alert dialog "Your session will end soon" with the time to the end and
+  2 buttons: "Stay signed in" and "Sign out". "Stay signed in" (or Escape) sends
+  `POST /admin/v1/session/extend`, a real action: the idle end moves and the dialog closes. "Sign
+  out" ends the session. No mouse or key event of the page extends the session. Before the absolute
+  end (the time limit of the session) the dialog has only "Sign out": no action can extend it, and
+  Escape does nothing. When
+  the session ends, the console goes to `/sign-in` with the notice `session-ended`. The focus stays
+  in the dialog while it is open.
 - The duplicate pages (R1-26) work with no JavaScript. A key of the query of `/duplicates` given 2
   times or a bad value shows "The filter is not valid" and makes no call; a key that is not known
   is ignored. The forms of `/duplicates/<id>` post to the route `/duplicates/<id>/act` with a form
@@ -4281,6 +4417,22 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     clears the lock with a password reset, or waits (at most `LOGIN_LOCK_SECONDS`). Watch
     `prb.login.locks` and `prb.login.refused`: many locks of `scope` `account` can be an attack on
     many accounts.
+24. **A staff member forgot the password** (R1-45). The person uses the link "Forgot your
+    password?" of `/sign-in`: a code goes to the staff e-mail, and the person sets a new password
+    (see [Password reset of a staff member](#password-reset-of-a-staff-member)). A super admin does
+    the same. The reset ends all sessions and all trusted devices of the account and clears its
+    login lock and the lock of the second factor (owner answer Q6); the next sign-in still asks
+    the authenticator code. An account with no 2FA (a new account before its enrolment) cannot reset:
+    a super admin disables it and makes a new account with a new first password. A super admin who
+    lost the authenticator and the recovery codes still needs the break-glass command
+    `reset-super-admin-2fa` (point 12): the reset does not change the 2FA. When no code arrives,
+    check the worker and the queue (`notification_log`); never send a code by another path.
+25. **The deployment of R1-45 and R1-52.** No migration. Before the deployment, give the admin
+    group (`API_GROUP=admin`) `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` from the secret manager, with the
+    same values as the OTP service, the candidate group and the worker, and the same
+    `REDIS_QUEUE_URL` (point 16). An admin group without the 2 keys does not start. The `OTP_*`
+    settings, when set, must have the values of the other services. The console reads
+    `CONSOLE_SESSION_WARNING_SECONDS` (optional, default 300).
 
 ## Source control
 
