@@ -352,6 +352,8 @@ describe('@prb/http', () => {
       [422, 'category_change_not_allowed'],
       [422, 'no_change'],
       [409, 'fee_change_not_supported'],
+      // R1-22 P16 (owner answer Q5 (b)): the account has no e-mail address for the e-mail OTP.
+      [409, 'email_required'],
     ] as const) {
       expect(sentOf(new CodedHttpException(status, code)), code).toStrictEqual({
         error: code,
