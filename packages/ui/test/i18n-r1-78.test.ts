@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { repoDir } from './support/css.js';
+import { R1_22_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -52,7 +53,8 @@ const messages = {
 describe('the texts of the profile in layout A', () => {
   it('TC-R1-78-51 the keys and values of main do not change', () => {
     for (const name of Object.keys(FILES) as (keyof typeof FILES)[]) {
-      const entries = Object.entries(messages[name]);
+      // R1-22 keys came later to main (merge of main); they are not keys of main before R1-78.
+      const entries = Object.entries(messages[name]).filter(([key]) => !R1_22_KEYS.includes(key));
       expect(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), name).toBe(
         MAIN_SHA256[name],
       );
