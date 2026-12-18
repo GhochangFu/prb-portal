@@ -415,4 +415,27 @@ describe('the OTP of the edit', () => {
     const codes = await requestCodes(w, c, a, DE);
     expect(codes.email).toMatch(/^[0-9]{6}$/);
   });
+
+  it('R1-22 P16 e an account with no e-mail address: EO, EOV and E 409 email_required; no OTP job; no write', async () => {
+    const { w, c } = await setup();
+    const a = await inWindow(w, c);
+    const proof = await editToken(w, c, a, DE);
+    // E7 of the test-case file: the e-mail address of the account is empty (a legacy account),
+    // set as the database owner, so the session stays.
+    await w.pg.guardOff('prb_central', async (client) => {
+      await client.query("update public.candidate_account set email = '' where id = $1", [a.id]);
+    });
+    const sms = (await editSmsJobs(w)).length;
+    const check = await unchanged(w, DE, a);
+    await moveTo(w, c, a, plus(E_MID, 61));
+    const otp = await eo(c, a.cookie, DE);
+    expectCode(otp, 409, 'email_required');
+    expectPlainError(otp);
+    expect(await editSmsJobs(w)).toHaveLength(sms);
+    for (const channel of ['sms', 'email'] as const) {
+      expectCode(await eov(c, a.cookie, DE, '123456', { channel }), 409, 'email_required');
+    }
+    expectCode(await save(c, a.cookie, DE, B1(proof)), 409, 'email_required');
+    await check();
+  });
 });
