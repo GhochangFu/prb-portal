@@ -15,6 +15,8 @@ export interface DocumentTemplate {
   /** An integer of 1 or more. */
   version: number;
   kind: TemplateKind;
+  /** The maker of the document model (R1-76, planner decision P1). Absent: 'standard'. */
+  model?: 'standard' | 'legacy';
   texts: Readonly<Record<TemplateLanguage, TemplateText>>;
 }
 

@@ -62,10 +62,12 @@ describe('the payment state of a zero-fee application', () => {
   it('TC-R1-69-06 only the submit writes not_required', () => {
     const products = productSources();
     // R1-17: the confirmation job and the sweep only read the state (a complete application).
+    // R1-76: the model of the legacy PDF only reads the state (the fee lines `Rs. 0.00`).
     expect(products.filter((file) => code(file).includes('not_required'))).toEqual([
       'packages/application/src/payment.ts',
       'packages/documents/src/jobs/confirmation-job.ts',
       'packages/documents/src/jobs/rows.ts',
+      'packages/documents/src/legacy/model.ts',
     ]);
     const migrations = filesOf('packages/db/migrations', /\.sql$/).filter((file) =>
       text(file).includes('not_required'),

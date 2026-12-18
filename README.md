@@ -2316,10 +2316,11 @@ complete, the candidate gets 1 confirmation SMS and 1 confirmation e-mail. The c
 
 Only the worker reads these settings. `.env.example` has them as comments.
 
-| Variable                | Default                         | Values                                                                                                |
-| ----------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `PDF_CHROMIUM_PATH`     | not set: the Playwright browser | An absolute path, 1 to 255 characters. The worker image sets `/usr/bin/chromium` (Debian `chromium`). |
-| `PDF_RENDER_TIMEOUT_MS` | `30000`                         | 1000 to 120000. Milliseconds for 1 render. A longer render fails with `renderer_unavailable`.         |
+| Variable                       | Default                         | Values                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PDF_CHROMIUM_PATH`            | not set: the Playwright browser | An absolute path, 1 to 255 characters. The worker image sets `/usr/bin/chromium` (Debian `chromium`).                                                                                                                                                                                                                                                                                                           |
+| `PDF_RENDER_TIMEOUT_MS`        | `30000`                         | 1000 to 120000. Milliseconds for 1 render. A longer render fails with `renderer_unavailable`.                                                                                                                                                                                                                                                                                                                   |
+| `APPLICATION_PDF_CHECKSUM_KEY` | not set                         | The key of the checksum on a legacy-layout application PDF (R1-76). 32 to 256 characters. A secret: in production it comes from the secret manager. A value that starts with `fake-` stops a production worker. Not set: a drive with the template `application_pdf_legacy` gets no PDF (error `checksum_key_missing`). A change of the key gives each new PDF a new checksum and does not change a stored PDF. |
 
 The worker also needs the file settings of R1-15 (`FILES_S3_*`). Without `FILES_S3_BUCKET` it logs
 `documents_worker_disabled` and makes no PDF and no confirmation. Without the notify settings it
@@ -2394,6 +2395,28 @@ adds:
 `on conflict (application_id, kind, channel)`. After this migration that statement fails and the
 job tries again. Stop the documents worker, run `pnpm --filter @prb/db migrate`, then start the
 documents worker of this release.
+
+### The legacy layout (R1-76)
+
+A drive version with `"templates": { "applicationPdf": "application_pdf_legacy" }` gets the PDF in
+the layout of the legacy KP Constable 2024 form: A4, 2 pages, English labels, the title of the
+optional drive-file key `formTitle.en`, and the legacy fields of the R1-61 profile snapshot. Each
+page has 3 security marks: a tiled watermark, a Code 39 barcode and a checksum (HMAC-SHA256 with
+the key `APPLICATION_PDF_CHECKSUM_KEY`). Another drive version gets `application_pdf_standard`
+version `1` with no change.
+
+- Without the key, the job of a legacy drive stops with the permanent error
+  `checksum_key_missing`. The key is a secret from the secret manager; never put a value in a file.
+- The checksum is computed at each render and is not stored. A change of the key gives a new PDF
+  row at the next run of the job for an application; a stored PDF does not change.
+- A page 2 text that is too long (more than 3000 code points, in most cases the declaration texts)
+  stops the job with `legacy_layout_overflow`. No text is cut silently.
+- The other permanent errors: `legacy_code_missing`, `barcode_text_invalid`,
+  `checksum_input_invalid`, `legacy_value_invalid`.
+- The PDF has no encryption and no print-only protection (a follow-up item).
+
+The rules, the codes and the operator steps are in
+[packages/documents/README.md](packages/documents/README.md).
 
 ## Legacy fields (R1-61)
 

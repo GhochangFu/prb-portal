@@ -9,6 +9,7 @@ import {
   declarationOf,
   profileFormValues,
   type DraftProfile,
+  type DraftValues,
   type DraftView,
 } from '@prb/application';
 import { loadDriveConfigText } from '@prb/drives';
@@ -128,7 +129,8 @@ export interface SeedPerson {
   name: string;
   fatherName: string | null;
   motherName: string | null;
-  gender: 'male' | 'female';
+  /** The gender of the account and of the default snapshot. */
+  gender: string;
   mobile: string;
   email: string;
   applicationNo: string;
@@ -186,7 +188,23 @@ export interface SeedOptions {
   configVersion?: number;
   /** Changes the drive file of the version (for example `templates`). */
   edit?: (config: Record<string, unknown>) => void;
+  /** The drive file. Default SEED_DRIVE_FILE. */
+  driveFile?: URL;
+  /** The profile snapshot (without profileVersion). Default: the fixed snapshot of R1-17. */
+  profile?: DraftProfile;
+  /** The form values over the profile values. Default: the 6 fixed values of R1-17. */
+  values?: DraftValues;
 }
+
+/** The 6 fixed form values of a seed with no option `values`. */
+const SEED_VALUES: Readonly<DraftValues> = {
+  service_group: 'N',
+  nco: false,
+  msp: false,
+  class_x_year: 2011,
+  hs_passed: true,
+  hs_year: 2013,
+};
 
 /** The 4 objects of the 2 image rows of a seed. */
 export interface SeedImages {
@@ -209,7 +227,8 @@ function sha256(bytes: Uint8Array): string {
 /** Records the version of the drive file once (the SQL of seedVersion of the API tests). */
 async function seedDriveVersion(world: SeedWorld, options: SeedOptions, driveCode: string) {
   const version = options.configVersion ?? 1;
-  const config = JSON.parse(readFileSync(SEED_DRIVE_FILE, 'utf8')) as Record<string, unknown>;
+  const file = options.driveFile ?? SEED_DRIVE_FILE;
+  const config = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   config.driveCode = driveCode;
   config.version = version;
   const rules = config.rules as Record<string, unknown>;
@@ -238,11 +257,12 @@ export async function seedSubmittedApplication(
   const database = `prb_drive_${driveCode}`;
   const { candidate } = options;
   const { facts, rules, version, rulesVersion } = await seedDriveVersion(world, options, driveCode);
+  const dateOfBirth = options.profile?.personal.dateOfBirth ?? '1995-06-15';
   const account = await seedCandidateAccount(world.audit, {
     mobile: candidate.mobile,
     email: candidate.email,
     name: candidate.name,
-    dateOfBirth: '1995-06-15',
+    dateOfBirth,
   });
   const candidateId = account.id;
 
@@ -276,21 +296,13 @@ export async function seedSubmittedApplication(
   }
 
   const profileFacts = {
-    dateOfBirth: '1995-06-15',
-    gender: candidate.gender,
-    category: 'UR',
-    permanentStateCode: 'IN-WB',
+    dateOfBirth,
+    gender: options.profile?.personal.gender ?? candidate.gender,
+    category: options.profile?.personal.category ?? 'UR',
+    permanentStateCode: options.profile?.address?.permanent.state.code ?? 'IN-WB',
   };
   const profile = profileFormValues(profileFacts, rules);
-  const effective = {
-    ...profile.values,
-    service_group: 'N',
-    nco: false,
-    msp: false,
-    class_x_year: 2011,
-    hs_passed: true,
-    hs_year: 2013,
-  };
+  const effective = { ...profile.values, ...(options.values ?? SEED_VALUES) };
   const columns = applicationColumnsOf(rules, effective, {
     code: 'no_fee_rule',
     params: {},
@@ -316,7 +328,8 @@ export async function seedSubmittedApplication(
     pinCode: '700001',
     railwayStation: 'Synthetic',
   };
-  const snapshot = {
+  // The fixed snapshot of R1-17 has no key of R1-61 (a snapshot stored before R1-61).
+  const fixedSnapshot = {
     profileVersion: 1,
     personal: {
       name: candidate.name,
@@ -331,6 +344,8 @@ export async function seedSubmittedApplication(
     education: [],
     languages: [],
   };
+  const snapshot =
+    options.profile === undefined ? fixedSnapshot : { profileVersion: 1, ...options.profile };
   const declaration = {
     source: declarationView.source,
     set: declarationView.set,
