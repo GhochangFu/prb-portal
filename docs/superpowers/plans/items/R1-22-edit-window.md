@@ -907,6 +907,27 @@ TC-R1-17-15 (its test version becomes 3), TC-R1-17-28 (audit `templateVersion`),
 TC-R1-76-32, TC-R1-76-33 (digest of version 2, the HTML pin `S_A1` stays), and TC-R1-76-18 (it
 reads version 1 by its number, its pins stay). TC-R1-22-87 gets the new key.
 
+### Owner answers of 2026-12-18 (lead review of #111)
+
+- Q1 (a), Q2 (a), Q3 (a), Q4 (a), Q6 (a) with C1, Q7 (a), Q8 (a), Q10 (a) now, Q11 (a), Q14 (a),
+  Q15 (a): the defaults of this plan stay.
+- Q5 (b), a change: the edit needs 2 OTPs, 1 by SMS to the mobile of the account and 1 by e-mail
+  to the e-mail of the account. Both codes are necessary before the save (decision P16 changes).
+- Q9: the fake DLT template IDs stay until the Board registers the templates.
+- Q12, a change: an edit that makes a document necessary by the document rules is refused with
+  `409 document_needed`. The upload in the edit window is R1-85.
+- Q13 (b), a change: version 2 of the application PDF templates prints "Edited on" on a PDF made
+  after an edit (see "Q13 answer (b), 2026-12-18").
+- Q16: follow-up R1-86. Q10 (b): follow-up R1-84.
+- Q17: TC-R1-22-43 gets the case where the profile date of birth changes after the submit.
+- C2 is accepted: TC-R1-22-62 moves to R1-54.
+- The recorded TDD gaps are accepted. Each fix of the review has a `test(red)` commit first.
+- Review fixes: the category pairs are deny by default (the loader refuses `category` in `fields`
+  with no `categoryChanges`); the comment on the token order in the save; the candidate PDF
+  download gives `pdf_not_ready` until the PDF of the last edit exists; the deploy checklist in
+  the runbook; Enter before the OTP is sent is not silent; TC-R1-22-31, -35, -59, -60 and -61 are
+  made exact.
+
 ## Design conflicts
 
 | No. | Design section                               | Decision of the design                                                   | Problem                                                                                                                                                                                                                                                           | Proposal                                                                                                                                                                                                |
