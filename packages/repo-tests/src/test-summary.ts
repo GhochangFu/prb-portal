@@ -37,7 +37,11 @@ export function summaryTable(root: string): string {
     for (const name of readdirSync(join(root, group)).sort()) {
       const dir = join(group, name);
       const total: JunitCounts = { tests: 0, failures: 0, errors: 0, skipped: 0 };
-      for (const file of ['reports/junit.xml', 'reports/e2e-junit.xml']) {
+      for (const file of [
+        'reports/junit.xml',
+        'reports/e2e-junit.xml',
+        'reports/e2e-services-junit.xml',
+      ]) {
         const path = join(root, dir, file);
         if (!existsSync(path)) continue;
         const counts = countJunit(readFileSync(path, 'utf8'));

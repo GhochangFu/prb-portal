@@ -5,13 +5,14 @@
 // temporary directory of the services process (planner decision P13): services.ts gives the
 // candidate group the time of the file, else the real time. The fixture removes the file after each
 // test, so the other profile tests use the real time.
-import { rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/drive-config';
 import { publishForTest } from '@prb/drive-config/test-support';
 import { testPassword } from '@prb/testing';
 import type { Page } from '@playwright/test';
+import { writeClockFile } from '../clock-file';
 import { test as base } from '../fixtures';
 import { readState } from '../state';
 import {
@@ -105,7 +106,7 @@ export const test = base.extend<{ drives: Drives }>({
     const published = new Set<string>();
     const drives: Drives = {
       async setClock(iso) {
-        await writeFile(clock, iso);
+        await writeClockFile(clock, iso);
       },
       async seedD4() {
         const url = setting('PRB_E2E_MIGRATOR_URL');
