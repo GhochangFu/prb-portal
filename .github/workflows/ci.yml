@@ -165,6 +165,10 @@ jobs:
       # The time limits of the rule engine (TC-R1-09-16, -17, -36, -64, -65) run alone too.
       - if: matrix.group == 'apps'
         run: pnpm --filter @prb/rules test:timing:ci
+      # The browser tests run in 3 parts, one after the other (TC-R1-01-97). A container that starts
+      # or stops changes the network of the runner, and Chromium then stops its open requests
+      # (net::ERR_NETWORK_CHANGED). So the tests that need no Docker run first, and then the tests of
+      # 1 app at a time start their containers. Each part runs also when an earlier part failed.
       - name: e2e (Playwright)
         if: matrix.group == 'e2e'
         run: |
@@ -172,7 +176,11 @@ jobs:
           pnpm --filter @prb/rules test:browser
           pnpm --filter @prb/drives test:browser
           pnpm turbo run build --filter=portal --filter=console --filter=ui-gallery
-          pnpm --filter portal --filter console --filter ui-gallery test:e2e
+          failed=0
+          pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium || failed=1
+          E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account || failed=1
+          E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin || failed=1
+          exit $failed
       - name: summary
         if: always()
         run: node packages/repo-tests/src/test-summary.ts >> "$GITHUB_STEP_SUMMARY"
