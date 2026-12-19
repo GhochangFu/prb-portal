@@ -1,6 +1,6 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
-import { testPassword } from '@prb/testing';
+import { removeContainer, testPassword } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer } from '@testcontainers/redis';
 import request from 'supertest';
@@ -36,7 +36,7 @@ describe('health when a dependency is down', () => {
     const redis = await new RedisContainer('redis:7-alpine').start();
     const server = await healthOf({ ...shared, redisUrl: redis.getConnectionUrl() });
     expect((await request(server).get('/health')).status).toBe(200);
-    await redis.stop();
+    await removeContainer(redis);
     const res = await request(server).get('/health');
     expect(res.status).toBe(503);
     expect(res.body).toEqual({
@@ -54,7 +54,7 @@ describe('health when a dependency is down', () => {
       .start();
     const server = await healthOf({ ...shared, postgresUrl: pg.getConnectionUri() });
     expect((await request(server).get('/health')).status).toBe(200);
-    await pg.stop();
+    await removeContainer(pg);
     const res = await request(server).get('/health');
     expect(res.status).toBe(503);
     expect(res.body).toEqual({

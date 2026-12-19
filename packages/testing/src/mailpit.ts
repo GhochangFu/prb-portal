@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { GenericContainer, Wait } from 'testcontainers';
 import { freePort } from './free-port.js';
+import { removeContainer } from './remove-container.js';
 
 const run = promisify(execFile);
 
@@ -59,7 +60,7 @@ export async function startMailpit(): Promise<StartedMailpit> {
       await waitUntilReady(apiUrl);
     },
     async stop() {
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }

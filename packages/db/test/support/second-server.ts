@@ -3,6 +3,7 @@
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:net';
 import { promisify } from 'node:util';
+import { removeContainer } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 
@@ -67,7 +68,7 @@ export async function startSecondServer(): Promise<SecondServer> {
       await waitUntilReady(adminUrl);
     },
     async remove() {
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }

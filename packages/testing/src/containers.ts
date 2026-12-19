@@ -3,6 +3,7 @@
 // that URL and stop() does nothing. If not, it starts a container with Testcontainers.
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer } from '@testcontainers/redis';
+import { removeContainer } from './remove-container.js';
 
 export interface StartedService {
   url: string;
@@ -25,7 +26,7 @@ export async function startPostgres(): Promise<StartedService> {
   return {
     url: container.getConnectionUri(),
     stop: async () => {
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }
@@ -37,7 +38,7 @@ export async function startRedis(): Promise<StartedService> {
   return {
     url: container.getConnectionUrl(),
     stop: async () => {
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }

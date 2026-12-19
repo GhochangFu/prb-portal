@@ -3,6 +3,7 @@
 // are server-wide, so each test file starts its own container.
 import { randomBytes } from 'node:crypto';
 import { bootstrapRoles, createDriveDatabase, migrateCentral } from '@prb/db';
+import { removeContainer } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
@@ -306,7 +307,7 @@ export async function startAuditWorld(): Promise<AuditWorld> {
     async stop() {
       serverLogReader.close();
       await closeAppDbs();
-      await container.stop();
+      await removeContainer(container);
     },
   };
   return world;
