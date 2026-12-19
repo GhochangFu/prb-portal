@@ -297,8 +297,8 @@ describe('the order of the browser tests in CI', () => {
     const lines = (e2e?.run ?? '').split('\n').map((line) => line.trim());
     expect(lines.filter((line) => line.includes('test:e2e'))).toEqual([
       'pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium || failed=1',
-      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account || failed=1',
-      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin || failed=1',
+      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --output=test-results/services || failed=1',
+      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services || failed=1',
     ]);
     // Each run starts also when an earlier run failed, and the step fails at its end.
     expect(lines).toContain('failed=0');
@@ -315,5 +315,19 @@ describe('the order of the browser tests in CI', () => {
         expect(config, app).toContain("process.env.E2E_JUNIT ?? 'reports/e2e-junit.xml'");
       }
     }
+  });
+
+  it('TC-R1-01-100 a failed browser test keeps its page snapshot and its events, and no other file', () => {
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const upload = (wf.jobs.test?.steps ?? []).find((step) =>
+      step.uses?.startsWith('actions/upload-artifact@'),
+    );
+    const paths = (upload?.with?.path ?? '').split('\n').map((line) => line.trim());
+    expect(upload?.if).toBe('always()');
+    // The tests also write files with candidate values (a PDF) to test-results: name each file.
+    expect(paths.filter((path) => path.includes('test-results'))).toEqual([
+      'apps/*/test-results/**/error-context.md',
+      'apps/*/test-results/**/page-events.txt',
+    ]);
   });
 });
