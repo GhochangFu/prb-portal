@@ -1,5 +1,5 @@
 import { bootstrapRoles } from '@prb/db';
-import { testPassword } from '@prb/testing';
+import { removeContainer, testPassword } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import request from 'supertest';
@@ -46,7 +46,7 @@ describe('the API does not migrate', () => {
         await client.end();
       }
     } finally {
-      await pgContainer.stop();
+      await removeContainer(pgContainer);
     }
   }, 120_000);
 });

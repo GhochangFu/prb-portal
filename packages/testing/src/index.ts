@@ -11,6 +11,8 @@ export type { StartedObjectStore } from './object-store.js';
 export { startOwnRedis } from './own-redis.js';
 export type { OwnRedis } from './own-redis.js';
 export { dumpRedis } from './redis-dump.js';
+export { removeContainer } from './remove-container.js';
+export type { RemovableContainer } from './remove-container.js';
 export { testPassword } from './secrets.js';
 export { adminTestEnv } from './admin-env.js';
 export { staffTestEnv } from './staff-env.js';

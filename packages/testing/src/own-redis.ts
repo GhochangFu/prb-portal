@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { Redis } from 'ioredis';
 import { GenericContainer, Wait } from 'testcontainers';
 import { freePort } from './free-port.js';
+import { removeContainer } from './remove-container.js';
 
 const run = promisify(execFile);
 
@@ -81,7 +82,7 @@ export async function startOwnRedis(options: { password?: string } = {}): Promis
       await waitForPong(url, password);
     },
     async stop() {
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }

@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { CreateBucketCommand, PutBucketCorsCommand, S3Client } from '@aws-sdk/client-s3';
 import { GenericContainer, Wait } from 'testcontainers';
 import { freePort } from './free-port.js';
+import { removeContainer } from './remove-container.js';
 import { testPassword } from './secrets.js';
 
 const run = promisify(execFile);
@@ -124,7 +125,7 @@ export async function startObjectStore(
   } catch (error) {
     // A failed set-up must not leave a container.
     root.destroy();
-    await container.stop().catch(() => undefined);
+    await removeContainer(container).catch(() => undefined);
     throw error;
   }
   return {
@@ -160,7 +161,7 @@ export async function startObjectStore(
     },
     async stop() {
       root.destroy();
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }

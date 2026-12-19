@@ -2,6 +2,7 @@
 // server log. The postgres image writes the log to the container output.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { removeContainer } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 const run = promisify(execFile);
@@ -28,7 +29,7 @@ export async function startConfiguredServer(
       return `${stdout}\n${stderr}`;
     },
     async stop() {
-      await container.stop();
+      await removeContainer(container);
     },
   };
 }
