@@ -2,12 +2,14 @@
 // the clock of M to T0+n s and the browser clock to the same time (page.clock is the clock of the
 // browser context: each page of the context follows it). The browser clock stands still between 2
 // ticks, so only TICK fires the timers of the page.
+import { writeFile } from 'node:fs/promises';
 import type { Page, Request, Response } from '@playwright/test';
 import { expectNoAxeViolations } from '../helpers';
 import { TEXT } from '../../lib/messages';
 import type { Control } from './control';
 import { expect, test } from './fixtures';
 import { transitionsDone, valueField } from './helpdesk-pages';
+import { recordPageEvents } from './page-events';
 import { navLinks, signInInBrowser } from './pages';
 import { E2E_ORIGIN, T0 } from './ports';
 import { SESSION, STAFF_COOKIE, type SeedName, type World } from './world';
@@ -93,6 +95,20 @@ async function loadAndRead(page: Page, path: string): Promise<void> {
 function nextRead(page: Page): Promise<Response> {
   return page.waitForResponse((res) => isSessionRead(res.request()));
 }
+
+// TC-R1-52-31 failed 1 time in CI: the dialog was gone 1 s before the end, with no known cause. A
+// failed test writes the calls and the page loads next to its page snapshot, and CI keeps both
+// files (TC-R1-01-100).
+let events: string[] = [];
+
+test.beforeEach(({ page }) => {
+  events = recordPageEvents(page);
+});
+
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus) return;
+  await writeFile(info.outputPath('page-events.txt'), `${events.join('\n')}\n`);
+});
 
 test('TC-R1-52-30 the warning shows 2 minutes before the idle end, with the focus on "Stay signed in"', async ({
   page,

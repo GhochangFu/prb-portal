@@ -92,6 +92,10 @@ Docker (the Playwright project `chromium` of each app), then the portal tests an
 tests that start containers. A container that starts or stops changes the network of the runner, and
 Chromium then stops its open requests (`net::ERR_NETWORK_CHANGED`).
 
+The artifact `test-reports-e2e` of a run keeps the page snapshot (`error-context.md`) of each failed
+browser test and, for the session warning tests of the console, the calls and page loads
+(`page-events.txt`).
+
 ## Run locally
 
 1. Start the development stack: PostgreSQL 16 (port 5432), Redis 7 (6379), S3 storage (SeaweedFS, 9000, buckets `prb-dev` and `prb-audit-dev`) and Mailpit
