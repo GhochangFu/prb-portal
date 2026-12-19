@@ -46,7 +46,7 @@
     "@swc/core": "^1.16.22",
     "@types/express": "^5.0.6",
     "@types/supertest": "^7.2.1",
-    "bullmq": "^6.7.10",
+    "bullmq": "^6.7.12",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0"
   }
