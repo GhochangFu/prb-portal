@@ -13,7 +13,8 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: true,
   retries: 0,
-  reporter: [['list'], ['junit', { outputFile: 'reports/e2e-junit.xml' }]],
+  // The CI runs the projects in parts, each with its own report (TC-R1-01-97).
+  reporter: [['list'], ['junit', { outputFile: process.env.E2E_JUNIT ?? 'reports/e2e-junit.xml' }]],
   use: {
     baseURL: `http://127.0.0.1:${String(port)}`,
     trace: 'off',

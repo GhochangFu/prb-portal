@@ -87,6 +87,11 @@ owner decision of 2026-12-08). In CI the `test` job runs in 4 parallel jobs (`te
 `test (apps)` takes each package that the other jobs do not name. The packages of 1 job share its
 PostgreSQL and Redis; with all packages in parallel, the database tests came near their 60 s limit.
 
+`test (e2e)` runs the browser tests in 3 parts, one after the other: first the tests that need no
+Docker (the Playwright project `chromium` of each app), then the portal tests and then the console
+tests that start containers. A container that starts or stops changes the network of the runner, and
+Chromium then stops its open requests (`net::ERR_NETWORK_CHANGED`).
+
 ## Run locally
 
 1. Start the development stack: PostgreSQL 16 (port 5432), Redis 7 (6379), S3 storage (SeaweedFS, 9000, buckets `prb-dev` and `prb-audit-dev`) and Mailpit

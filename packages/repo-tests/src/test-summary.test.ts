@@ -35,12 +35,17 @@ describe('test summary', () => {
       join(root, 'apps/a/reports/e2e-junit.xml'),
       '<testsuites tests="1"><testsuite name="z" tests="1" failures="0" skipped="0"></testsuite></testsuites>',
     );
+    // The report of the browser tests that start containers (TC-R1-01-97).
+    writeFileSync(
+      join(root, 'apps/a/reports/e2e-services-junit.xml'),
+      '<testsuites tests="4"><testsuite name="s" tests="4" failures="1" skipped="0"></testsuite></testsuites>',
+    );
     writeFileSync(
       join(root, 'apps/a/coverage/coverage-summary.json'),
       JSON.stringify({ total: { lines: { pct: 91.5 } } }),
     );
     const table = summaryTable(root).split('\n');
-    expect(table).toContain('| apps/a | 6 | 2 | 1 | 91.5 % |');
+    expect(table).toContain('| apps/a | 10 | 3 | 1 | 91.5 % |');
     expect(table).toContain('| packages/b | 0 | 0 | 0 | - |');
   });
 });
