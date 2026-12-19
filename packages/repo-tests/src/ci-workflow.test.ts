@@ -279,3 +279,41 @@ describe('the parallel test jobs in CI', () => {
     expect(JSON.stringify(upload)).toContain('test-reports-${{ matrix.group }}');
   });
 });
+
+// The apps with browser tests, and the Playwright projects of each. The chromium projects need no
+// Docker; the other projects start containers (a setup project) and remove them (a teardown).
+const E2E_PROJECTS: Record<string, string[]> = {
+  portal: ['chromium', 'profile-setup', 'profile-teardown', 'profile', 'account'],
+  console: ['chromium', 'admin-setup', 'admin-teardown', 'admin'],
+  'ui-gallery': ['chromium'],
+};
+
+describe('the order of the browser tests in CI', () => {
+  it('TC-R1-01-97 no browser test runs while the tests of another app start or remove containers', () => {
+    // A container that starts or stops changes the network of the runner. Chromium then stops its
+    // open requests (net::ERR_NETWORK_CHANGED): a page loses a script or a font.
+    const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+    const e2e = (wf.jobs.test?.steps ?? []).find((step) => step.name === 'e2e (Playwright)');
+    const lines = (e2e?.run ?? '').split('\n').map((line) => line.trim());
+    expect(lines.filter((line) => line.includes('test:e2e'))).toEqual([
+      'pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium || failed=1',
+      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account || failed=1',
+      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin || failed=1',
+    ]);
+    // Each run starts also when an earlier run failed, and the step fails at its end.
+    expect(lines).toContain('failed=0');
+    expect(lines.filter((line) => line !== '').at(-1)).toBe('exit $failed');
+  });
+
+  it('TC-R1-01-97 the runs take each Playwright project, and each run keeps its own report', () => {
+    for (const [app, projects] of Object.entries(E2E_PROJECTS)) {
+      const config = readFileSync(`${repoRoot}apps/${app}/playwright.config.ts`, 'utf8');
+      const names = [...config.matchAll(/^\s+name: '([a-z-]+)',$/gm)].map((match) => match[1]);
+      // A new project needs a place in the runs of the test above.
+      expect(names, app).toEqual(projects);
+      if (projects.length > 1) {
+        expect(config, app).toContain("process.env.E2E_JUNIT ?? 'reports/e2e-junit.xml'");
+      }
+    }
+  });
+});
