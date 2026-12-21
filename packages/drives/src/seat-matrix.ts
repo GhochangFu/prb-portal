@@ -28,6 +28,12 @@ export const SINGLE_OBC_VERTICAL_CATEGORIES = ['UR', 'SC', 'ST', 'OBC', 'EWS'] a
  * `@prb/eligibility` compares the 2).
  */
 export const OBC_FORM_OPTIONS = { single: ['O'], split: ['A', 'B'] } as const;
+/**
+ * The option codes of the category field that each form refuses (owner answer Q4 of #118,
+ * 2026-12-21): a single-form drive has no option `A` or `B`. The split form refuses no code (the
+ * past drives have `A`, `B` and `O`).
+ */
+export const OBC_FORM_REFUSED_OPTIONS = { single: ['A', 'B'], split: [] } as const;
 /** The keys of a split by gender, in the order of each output. */
 export const GENDER_KEYS = ['M', 'F', 'T'] as const;
 /** The pattern of the code of a post and of a horizontal kind. A code is data only. */
