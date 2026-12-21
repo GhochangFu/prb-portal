@@ -48,6 +48,27 @@ export async function listDistricts(db: Kysely<unknown>): Promise<MasterItem[]> 
   return result.rows.map((row) => ({ code: row.code, nameEn: row.name_en, nameBn: row.name_bn }));
 }
 
+// R1-87 planner decision P4: each district and each subdivision of the masters, active or not
+// (lead decision L3: a code that is not active is a known code), ordered by code.
+export interface AreaMasters {
+  districts: MasterItem[];
+  subdivisions: MasterItem[];
+}
+
+// 2 fixed statements with no parameter. `db`: prb_central as prb_app or as the migration login.
+export async function listAreaMasters(db: Kysely<unknown>): Promise<AreaMasters> {
+  const districts = await sql<{ code: string; name_en: string; name_bn: string }>`
+    select code, name_en, name_bn from district order by code collate "C"`.execute(db);
+  const subdivisions = await sql<{ code: string; name_en: string; name_bn: string }>`
+    select code, name_en, name_bn from subdivision order by code collate "C"`.execute(db);
+  const item = (row: { code: string; name_en: string; name_bn: string }): MasterItem => ({
+    code: row.code,
+    nameEn: row.name_en,
+    nameBn: row.name_bn,
+  });
+  return { districts: districts.rows.map(item), subdivisions: subdivisions.rows.map(item) };
+}
+
 // The active police stations of the active subdivisions of the district, order by name_en, code.
 // undefined: the district is not there, or it is not active.
 export async function listPoliceStationsOfDistrict(
