@@ -237,17 +237,29 @@ export function maxDriveEdit(lines: number, examinations: readonly string[]): Dr
   };
 }
 
-/** The 2 long text fields of DRV_LONG. */
-const REMARKS_FIELDS: readonly Record<string, unknown>[] = [1, 2].map((number) => ({
-  id: `remarks_${String(number)}`,
-  section: 'service',
-  type: 'text',
-  label: label(`Remarks ${String(number)}`, `মন্তব্য ${bengaliNumber(number).slice(1)}`),
-  required: false,
-  maxLength: 2000,
-}));
+/** The count of long text lines of DRV_LONG: 11 + 14 = 25 lines, the largest count for 1 row. */
+const REMARKS_COUNT = 14;
 
-/** DRV_LONG, as an edit after efrDriveEdit: 2 text fields of 2000 code points and 2 lines. */
+/**
+ * The 14 long text fields of DRV_LONG: `maxLength` 200, the largest for a PDF line
+ * (`DRIVE_LIMITS.pdfTextLineLength`, lead decision of 2026-12-21).
+ */
+const REMARKS_FIELDS: readonly Record<string, unknown>[] = Array.from(
+  { length: REMARKS_COUNT },
+  (_, index) => ({
+    id: `remarks_${String(index + 1)}`,
+    section: 'service',
+    type: 'text',
+    label: label(
+      `Remarks ${String(index + 1)}`,
+      `মন্তব্য ${bengaliNumber(index + 1).replace(/^০/, '')}`,
+    ),
+    required: false,
+    maxLength: 200,
+  }),
+);
+
+/** DRV_LONG, as an edit after efrDriveEdit: 14 text fields of 200 code points and 14 lines. */
 export function longDriveEdit(config: Record<string, unknown>): void {
   fieldsOf(config).push(...copy(REMARKS_FIELDS));
   const pdf = config.pdf as { lines: Record<string, unknown>[] };
@@ -418,11 +430,11 @@ export const EMAX: LegacyCandidate = {
 /** EMAXB: EMAX with the profile of F4B (a Bengali name of 100 code points). */
 export const EMAXB: LegacyCandidate = { ...EMAX, profile: F4B.profile };
 
-/** The value of remarks_1 and remarks_2 of ELONG: 2000 code points. */
-const LONG_REMARK = 'WB-SECRET-VALUE-' + 'X'.repeat(1984);
+/** The value of each remarks field of ELONG: 200 code points, the widest letter. */
+const LONG_REMARK = 'WB-SECRET-VALUE-' + 'W'.repeat(184);
 
-/** ELONG: E1 with remarks_1 and remarks_2 of 2000 code points each (on DRV_LONG). */
+/** ELONG: E1 with the 14 remarks fields of 200 code points each (on DRV_LONG). */
 export const ELONG: LegacyCandidate = withValues(
   { ...E1, applicationNo: 'EF27000005' },
-  { remarks_1: LONG_REMARK, remarks_2: LONG_REMARK },
+  Object.fromEntries(REMARKS_FIELDS.map((field) => [String(field.id), LONG_REMARK])),
 );

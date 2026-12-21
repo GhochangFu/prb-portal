@@ -174,11 +174,18 @@ const reverseLines: DriveEdit = (config) => {
   (config.pdf as { lines: unknown[] }).lines.reverse();
 };
 
-// A copy of the formula P11 (the literals of the plan, not the constants of the code).
-const ROW: Record<Fit, number> = { f0: 80, f1: 90, f2: 110 };
+// A copy of the formula P11 (the literals of the plan, not the constants of the code). Lead
+// decision of 2026-12-21: the code points of a row are the count of the widest letters (bold `ঞ`
+// and `W`) in 1 row, and a line that does not fit 1 row gets 1 more row.
+const ROW: Record<Fit, number> = { f0: 52, f1: 58, f2: 71 };
 
 function points(text: string): number {
   return Array.from(text).length;
+}
+
+/** The rows of a line of n code points at c. */
+function lineRows(n: number, c: Fit): number {
+  return n <= ROW[c] ? 1 : Math.ceil(n / ROW[c]) + 1;
 }
 
 /** The height of page 2 of the model at the class, in 0.1 em (P11). */
@@ -187,7 +194,7 @@ function heightOf(model: LegacyLinesApplicationDocumentModel, c: Fit): number {
   let height = 0;
   for (const row of model.education_rows) height += 13 * rows(3 * points(row.board)) + 5;
   for (const line of model.pdf_lines) {
-    height += 13 * rows(points(line.label) + 3 + points(line.value)) + 2;
+    height += 13 * lineRows(points(line.label) + 3 + points(line.value), c) + 2;
   }
   for (const item of model.legacy_declarations) {
     height += 13 * rows(points(item.number) + 1 + points(item.text)) + 3;
@@ -202,27 +209,51 @@ function fitOf(model: LegacyLinesApplicationDocumentModel): Fit {
   return 'f2';
 }
 
-/** A hand-made block: `short` lines of computer_knowledge (label A) and 1 line of remarks_1. */
-function pdfFor(short: number, longRows: number): PdfFacts {
+/** The largest value of a remarks field of DRV_LONG (maxLength 200). */
+const REMARK_MAX = 200;
+
+/**
+ * A value of a remarks line so that the line `R : value` has exactly `rows` rows at c (1, or 3 and
+ * more; 2 is not possible), or undefined when the value would be longer than REMARK_MAX.
+ */
+function remarkOf(rows: number, c: Fit): string | undefined {
+  const n = rows === 1 ? ROW[c] : Math.min((rows - 1) * ROW[c], points('R : ') + REMARK_MAX);
+  const value = 'WB-SECRET-VALUE-' + 'X'.repeat(n - points('R : ') - 16);
+  return lineRows(points('R : ') + points(value), c) === rows ? value : undefined;
+}
+
+/**
+ * A hand-made block: `short` lines of computer_knowledge (label A), then 1 line of remarks_i for
+ * each entry of `longRows`.
+ */
+function pdfFor(short: number, longRows: readonly number[]): PdfFacts {
   const lines: PdfFacts['lines'] = Array.from({ length: short }, () => ({
     field: 'computer_knowledge',
     label: { en: 'A', bn: 'ক' },
     hidden: 'not_applicable' as const,
   }));
-  if (longRows > 0) {
-    lines.push({ field: 'remarks_1', label: { en: 'R', bn: 'খ' }, hidden: 'not_applicable' });
-  }
+  longRows.forEach((_, index) => {
+    lines.push({
+      field: `remarks_${String(index + 1)}`,
+      label: { en: 'R', bn: 'খ' },
+      hidden: 'not_applicable',
+    });
+  });
   return { examinations: ['madhyamik'], lines };
 }
 
-/** E1 with a value of remarks_1 so that the line `R : value` has exactly `longRows` rows at c. */
-function longCandidate(longRows: number, c: Fit): LegacyCandidate {
-  if (longRows === 0) return E1;
-  const length = longRows * ROW[c] - points('R : ');
-  return withValues(E1, { remarks_1: 'WB-SECRET-VALUE-' + 'X'.repeat(length - 16) });
+/** E1 with the values of the remarks lines. */
+function longCandidate(longRows: readonly number[], c: Fit): LegacyCandidate {
+  const values: Record<string, string> = {};
+  longRows.forEach((rows, index) => {
+    const value = remarkOf(rows, c);
+    if (value === undefined) throw new Error(`no value of ${String(rows)} rows`);
+    values[`remarks_${String(index + 1)}`] = value;
+  });
+  return withValues(E1, values);
 }
 
-function fitModel(short: number, longRows: number, c: Fit) {
+function fitModel(short: number, longRows: readonly number[], c: Fit) {
   return legacyLinesDocumentModelOf(efrView(longCandidate(longRows, c), longDriveEdit), {
     formTitle: FT_EFR,
     checksumKey: K1,
@@ -231,13 +262,24 @@ function fitModel(short: number, longRows: number, c: Fit) {
 }
 
 /**
- * A count of short lines and the rows of the long line (`minLongRows` or more) that give the
- * height `target` at c.
+ * A count of short lines and the rows of the remarks lines (`minLong` lines or more, 14 at most)
+ * that give the height `target` at c. The first such list, with the fewest remarks lines.
  */
-function linesAt(target: number, c: Fit, minLongRows = 0): { short: number; longRows: number } {
-  for (let longRows = minLongRows; longRows <= 15; longRows += 1) {
-    const rest = target - heightOf(fitModel(0, longRows, c), c);
-    if (rest >= 0 && rest % 15 === 0) return { short: rest / 15, longRows };
+function linesAt(target: number, c: Fit, minLong = 0): { short: number; longRows: number[] } {
+  const base = heightOf(fitModel(0, [], c), c);
+  const choices = [6, 5, 4, 3].filter((rows) => remarkOf(rows, c) !== undefined);
+  let lists: number[][] = [[]];
+  for (let count = 0; count <= 14; count += 1) {
+    if (count >= minLong) {
+      for (const longRows of lists) {
+        const rest = longRows.reduce((sum, rows) => sum - (13 * rows + 2), target - base);
+        if (rest >= 0 && rest % 15 === 0) return { short: rest / 15, longRows };
+      }
+    }
+    // The lists of 1 more line, the rows in falling order (no list 2 times).
+    lists = lists.flatMap((list) =>
+      choices.filter((rows) => rows <= (list.at(-1) ?? Infinity)).map((rows) => [...list, rows]),
+    );
   }
   throw new Error('no lines for the height');
 }
@@ -517,7 +559,7 @@ describe('the legacy model with the lines of the drive file', () => {
   it('TC-R1-88-30 a page 2 that cannot hold the lines is refused with no value in the error', () => {
     const target = PAGE_2_LINES_LIMITS.max + 1;
     const { short, longRows } = linesAt(target, 'f2', 1);
-    expect(longRows).toBeGreaterThan(0);
+    expect(longRows.length).toBeGreaterThan(0);
     const absent = ['WB-SECRET-VALUE', 'BIKASH', 'Remarks'];
     expectLegacyError(() => fitModel(short, longRows, 'f2'), 'legacy_layout_overflow', 'page2', [
       'WB-SECRET-VALUE',
