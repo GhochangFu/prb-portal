@@ -1990,3 +1990,15 @@ No test case goes to this section: each of the 32 test cases has an owner task.
 - The view has no key `categories` (decision P4). If the lead wants the key, `SM1_VIEW`, the
   literal `VIEW` of the console test and TC-R1-11-31, TC-R1-11-36, TC-R1-11-38, TC-R1-11-41 and
   TC-R1-89-21, TC-R1-89-27 change.
+
+## Owner answers (2026-12-21, review of #118)
+
+- Q1: (a) the column head is the code text `OBC`; no new i18n key.
+- Q2: (a) a corrigendum may change the OBC form; no check across versions.
+- Q3: (a) a seat matrix with no field `category` is refused (`seat_obc_form_mismatch`).
+- Q4: **(b)** a single-form drive must not have the options `A` or `B`: new error
+  `seat_obc_option_refused` at `seatMatrix` (`params.options`: the refused codes of the list). It
+  comes only when each needed code is there. The split form is unchanged (an extra `O` is valid).
+  The single-form fixtures have the pick-list `G`, `O`, `C`, `T`; their runs use the committed
+  candidates with `A` and `B` changed to `O`. New test cases TC-R1-89-33 to TC-R1-89-36.
+- Q5: (a) design §8.5 is changed in revision 4; the spec finding is closed.
