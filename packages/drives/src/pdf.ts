@@ -190,7 +190,8 @@ export function checkPdf(root: JsonObject, errors: ErrorList): PdfFacts | null |
  * The meaning of each line against the form fields of the rules (R1-88). For each line, the first
  * rule that applies: not a form field (`unknown_field`); a field of the fixed part of the layout,
  * which also goes into the security marks (`fixed_field`); the field of an earlier valid line
- * (`duplicate`).
+ * (`duplicate`); a `text` field with a `maxLength` of more than `pdfTextLineLength` code points
+ * (`text_too_long` with `{ max }`).
  */
 export function checkPdfFields(
   rules: RuleConfig | null,
@@ -200,7 +201,7 @@ export function checkPdfFields(
   if (rules === null || pdf === null) {
     return;
   }
-  const fields = new Set(rules.form.fields.map((field) => field.id));
+  const fields = new Map(rules.form.fields.map((field) => [field.id, field]));
   const fixed = new Set<string>([EDIT_PROFILE_FIELDS.gender, EDIT_PROFILE_FIELDS.category]);
   if (rules.age !== undefined) {
     fixed.add(rules.age.birthDateField);
@@ -217,6 +218,11 @@ export function checkPdfFields(
       errors.add(at, 'duplicate');
     } else {
       listed.add(line.field);
+      const field = fields.get(line.field);
+      const max = DRIVE_LIMITS.pdfTextLineLength;
+      if (field?.type === 'text' && field.maxLength > max) {
+        errors.add(at, 'text_too_long', { max });
+      }
     }
   });
 }

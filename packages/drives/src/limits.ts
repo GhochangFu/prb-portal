@@ -32,6 +32,11 @@ export const DRIVE_LIMITS = {
   pdfLinesPerExamination: 5,
   /** R1-88: the largest label of a PDF line, in code points. */
   pdfLabelLength: 100,
+  /**
+   * R1-88: the largest `maxLength` of a `text` field that a PDF line names, in code points (lead
+   * decision of 2026-12-21, OQ-10): a longer value could fill page 2 of the legacy form.
+   */
+  pdfTextLineLength: 200,
 } as const;
 
 /**
