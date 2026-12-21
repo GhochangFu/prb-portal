@@ -9,7 +9,6 @@ import { runDriveConfigCli } from '../src/index.js';
 import { SEAT_DRIVE, SO1_REPORT, seatSingleObcEdit } from '../src/test-support/index.js';
 import { recordIo } from './support/cli.js';
 import type { RecordedIo } from './support/cli.js';
-import { cli } from './support/record.js';
 import { REPO_DRIVES_ROOT, configPath } from './support/trees.js';
 import type { JsonObject } from './support/trees.js';
 
