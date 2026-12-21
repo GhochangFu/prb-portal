@@ -12,7 +12,14 @@ import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
 import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
 import { PREVIEW_UPLOAD_IDS } from './preview.js';
-import type { DriveConfigResult, DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
+import { OBC_FORM_OPTIONS } from './seat-matrix.js';
+import type {
+  DriveConfigResult,
+  DriveFacts,
+  EditWindowFacts,
+  ObcForm,
+  UploadFacts,
+} from './types.js';
 import { documentUploadRule } from './uploads.js';
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
@@ -259,6 +266,24 @@ function checkEditFields(
   checkCategoryPairs(editWindow, byId.get(EDIT_PROFILE_FIELDS.category), errors);
 }
 
+/**
+ * R1-89: the OBC form of the seat matrix agrees with the option codes of the category field. The
+ * single form needs the option `O`; the split form needs `A` and `B` (a list with `A`, `B` and `O`
+ * is valid for the 2 forms). No category field, or a field that is not a pick-list: no option
+ * (deny by default). Only the code counts, not the label.
+ */
+function checkSeatObcForm(rules: RuleConfig | null, form: ObcForm | null, errors: ErrorList): void {
+  if (rules === null || form === null) {
+    return;
+  }
+  const field = rules.form.fields.find((entry) => entry.id === EDIT_PROFILE_FIELDS.category);
+  const options = field?.type === 'pick_list' ? field.options.map((option) => option.code) : [];
+  const needed = OBC_FORM_OPTIONS[form];
+  if (!needed.every((code) => options.includes(code))) {
+    errors.add('seatMatrix', 'seat_obc_form_mismatch', { options: [...needed] });
+  }
+}
+
 /** Checks the rules with `@prb/rules` and with the rules of a drive. */
 function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList): RuleConfig | null {
   const rules = root.rules;
@@ -296,6 +321,7 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
   const config = parsed.ok ? parsed.config : null;
   checkDocumentRanges(config, checked.uploads, errors);
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
+  checkSeatObcForm(config, checked.seatObcForm, errors);
   return config;
 }
 
