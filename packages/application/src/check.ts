@@ -1,5 +1,5 @@
 import type { CandidateResult } from '@prb/drives';
-import { areaFieldsOf } from '@prb/eligibility';
+import { areaFieldsOf } from '@prb/drives';
 import { LIMITS } from '@prb/rules';
 import type { RuleConfig, RuleError } from '@prb/rules';
 import { mergeWithResult, storedWithResult } from './merge.js';

@@ -1,6 +1,5 @@
-import { evaluateCandidate } from '@prb/drives';
+import { areaFieldsOf, evaluateCandidate } from '@prb/drives';
 import type { CandidateResult } from '@prb/drives';
-import { areaFieldsOf } from '@prb/eligibility';
 import type { RuleConfig } from '@prb/rules';
 import { isDraftValue, ownValue } from './own.js';
 import type { DraftValue, DraftValues, ProfileFormValues } from './types.js';

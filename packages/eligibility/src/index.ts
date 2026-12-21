@@ -8,8 +8,6 @@ export {
   driveValuesOf,
 } from './mapping.js';
 export type { DriveValues, ProfileFacts } from './mapping.js';
-// R1-87: the area fields of a drive, from 1 place for @prb/application.
-export { areaFieldsOf } from '@prb/drives';
 export { SERVICE_GROUP_CODES, STANDARD_FIELDS, postPreferenceFieldOf } from './standard-fields.js';
 export { MAX_RUNS, precheckDrive } from './precheck.js';
 export type { PrecheckResult, PrecheckRule } from './precheck.js';
