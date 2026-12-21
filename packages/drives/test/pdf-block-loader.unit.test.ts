@@ -391,4 +391,68 @@ describe('R1-88 the drive-file key pdf', () => {
     expect(relabelled.contentHash).not.toBe(written.contentHash);
     expect(swapped.contentHash).not.toBe(written.contentHash);
   });
+
+  it('TC-R1-88-51 a line for a text field needs a maxLength of 200 code points or less', () => {
+    const field = (config: JsonObject, id: string): JsonObject => {
+      const found = (getAt(config, 'rules.form.fields') as JsonObject[]).find(
+        (entry) => entry.id === id,
+      );
+      if (found === undefined) throw new Error(`no field ${id}`);
+      return found;
+    };
+    const remarks = (maxLength: number) => (config: JsonObject) => {
+      (getAt(config, 'rules.form.fields') as JsonObject[]).push({
+        id: 'remarks',
+        section: 'service',
+        type: 'text',
+        label: { en: 'Remarks', bn: 'মন্তব্য' },
+        required: false,
+        maxLength,
+      });
+    };
+    // 200 code points: the last allowed value. govt_organisation of the committed file has 200.
+    for (const change of [
+      (config: JsonObject) => {
+        remarks(200)(config);
+        withLine('remarks')(config);
+      },
+      withLine('govt_organisation'),
+    ]) {
+      expect(errorsOf(loadEfr(change))).toEqual([]);
+    }
+    // 201 and 2000 code points: 1 error at the field of the line, with the limit only.
+    for (const maxLength of [201, 2000]) {
+      expect(
+        errorsOf(
+          loadEfr((config) => {
+            remarks(maxLength)(config);
+            withLine('remarks')(config);
+          }),
+        ),
+        String(maxLength),
+      ).toEqual([{ path: 'pdf.lines[11].field', code: 'text_too_long', params: { max: 200 } }]);
+    }
+    // A text field of DRV_EFR made longer: the error is at its own line.
+    expect(
+      errorsOf(
+        loadEfr((config) => {
+          field(config, 'village_bn').maxLength = 2000;
+        }),
+      ),
+    ).toEqual([{ path: 'pdf.lines[10].field', code: 'text_too_long', params: { max: 200 } }]);
+    // A long text field that no line names: no error.
+    expect(errorsOf(loadEfr(remarks(2000)))).toEqual([]);
+    // The first rule that applies wins: a duplicate long text line is only a duplicate.
+    expect(
+      errorsOf(
+        loadEfr((config) => {
+          field(config, 'village_bn').maxLength = 2000;
+          withLine('village_bn')(config);
+        }),
+      ),
+    ).toEqual([
+      { path: 'pdf.lines[10].field', code: 'text_too_long', params: { max: 200 } },
+      { path: 'pdf.lines[11].field', code: 'duplicate', params: {} },
+    ]);
+  });
 });
