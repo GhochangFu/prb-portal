@@ -19,7 +19,7 @@ import {
   type StepperStep,
 } from '@prb/ui';
 import { PREVIEW_STEP, UPLOADS_STEP, sectionHref } from '../../lib/drive-paths';
-import { displayValue } from './display';
+import { profileValueText } from './display';
 import { uploadStepState } from './upload/declarations';
 
 /** true when each section and the upload step are complete: the preview step opens (R1-16). */
@@ -134,11 +134,11 @@ export interface StripValues {
   lastDate: string;
 }
 
-/** The category is displayValue of the field PROFILE_FIELDS.category; '' gives no category. */
+/** The category is profileValueText of the field PROFILE_FIELDS.category (R1-93: EWS for a
+ *  profile category EWS); '' gives no category. */
 export function stripOfView(view: DraftView, lang: Lang): StripValues {
   const field = view.form.fields.find((item) => item.id === PROFILE_FIELDS.category);
-  const category =
-    field === undefined ? '' : displayValue(field, view.values[PROFILE_FIELDS.category], lang);
+  const category = field === undefined ? '' : profileValueText(field, view, lang);
   return {
     advtNo: view.advertisementNo,
     category: category === '' ? undefined : category,
