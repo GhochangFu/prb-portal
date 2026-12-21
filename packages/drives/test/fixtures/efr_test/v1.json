@@ -132,6 +132,73 @@
           ]
         },
         {
+          "id": "efr_community",
+          "section": "personal",
+          "type": "pick_list",
+          "required": false,
+          "label": {
+            "en": "Community",
+            "bn": "সম্প্রদায়"
+          },
+          "limitBy": "category",
+          "options": [
+            {
+              "code": "gorkha",
+              "label": {
+                "en": "Gorkha",
+                "bn": "গোর্খা"
+              }
+            },
+            {
+              "code": "rabha",
+              "label": {
+                "en": "Rabha",
+                "bn": "রাভা"
+              },
+              "allowedFor": ["T"]
+            },
+            {
+              "code": "meche",
+              "label": {
+                "en": "Meche",
+                "bn": "মেচ"
+              },
+              "allowedFor": ["T"]
+            },
+            {
+              "code": "kachari",
+              "label": {
+                "en": "Kachari",
+                "bn": "কাছারি"
+              },
+              "allowedFor": ["T"]
+            },
+            {
+              "code": "koch_rajbansi",
+              "label": {
+                "en": "Koch/Rajbansi",
+                "bn": "কোচ/রাজবংশী"
+              },
+              "allowedFor": ["C"]
+            },
+            {
+              "code": "jalda",
+              "label": {
+                "en": "Jalda",
+                "bn": "জলদা"
+              }
+            },
+            {
+              "code": "garo",
+              "label": {
+                "en": "Garo",
+                "bn": "গারো"
+              },
+              "allowedFor": ["T"]
+            }
+          ]
+        },
+        {
           "id": "bengali",
           "section": "personal",
           "type": "yes_no",
@@ -169,6 +236,52 @@
           "check": {
             "op": "is_true",
             "field": "bengali"
+          }
+        },
+        {
+          "id": "community_st",
+          "kind": "condition",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "is_set",
+                "field": "efr_community"
+              },
+              {
+                "op": "in",
+                "field": "efr_community",
+                "values": ["rabha", "meche", "kachari", "garo"]
+              }
+            ]
+          },
+          "check": {
+            "op": "in",
+            "field": "category",
+            "values": ["T"]
+          }
+        },
+        {
+          "id": "community_sc",
+          "kind": "condition",
+          "when": {
+            "op": "all",
+            "of": [
+              {
+                "op": "is_set",
+                "field": "efr_community"
+              },
+              {
+                "op": "in",
+                "field": "efr_community",
+                "values": ["koch_rajbansi"]
+              }
+            ]
+          },
+          "check": {
+            "op": "in",
+            "field": "category",
+            "values": ["C"]
           }
         }
       ]

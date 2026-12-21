@@ -14,7 +14,7 @@ type Field = FormModel['fields'][number];
 const CODES: Readonly<Record<Field['type'], readonly string[]>> = {
   text: ['required', 'wrong_type', 'too_long', 'format', 'unknown_field'],
   number: ['required', 'wrong_type', 'below_min', 'above_max', 'too_many_decimals'],
-  pick_list: ['required', 'wrong_type', 'not_in_list', 'from_profile'],
+  pick_list: ['required', 'wrong_type', 'not_in_list', 'option_not_allowed', 'from_profile'],
   date: ['required', 'wrong_type', 'invalid_date'],
   yes_no: ['required', 'wrong_type'],
 };

@@ -48,7 +48,9 @@ test.describe('R1-93 the EWS category in the application', () => {
     const row = main(page).locator('dl div', {
       has: page.locator('dt', { hasText: /^Category$/ }),
     });
-    await expect(row.first().locator('dd')).toHaveText('EWS');
+    // The value cell can have a separator mark after the value (as other preview rows).
+    await expect(row.first().locator('dd')).toHaveText(/^EWS\b/);
+    await expect(row.first().locator('dd')).not.toContainText('General');
     await expect(
       checkboxes(page).locator('xpath=..').filter({ hasText: 'My category is EWS' }),
     ).toHaveCount(1);

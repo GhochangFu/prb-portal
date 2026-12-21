@@ -288,3 +288,15 @@ export const R1_65_KEYS: readonly string[] = [
   'console.audit.anchorLate',
   'console.audit.rowsNotChecked',
 ];
+
+/**
+ * The new keys of R1-93: the category EWS in the application form, the UR rule for an address in
+ * another state, and an option that the drive category does not allow.
+ */
+export const R1_93_KEYS: readonly string[] = [
+  'profile.saved.addressCategoryUr',
+  'profile.hint.categoryOtherState',
+  'profile.error.category.other_state_ur_only',
+  'apply.category.ews',
+  'apply.error.option_not_allowed',
+];

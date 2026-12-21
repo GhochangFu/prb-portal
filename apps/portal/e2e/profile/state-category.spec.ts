@@ -55,6 +55,11 @@ test.describe('R1-93 the category of an address in another state', () => {
     expect((await api.put('address', { version: 1, ...addressBody(ADDR3) })).status()).toBe(200);
     // The category is UR now; a save of the same address gives the plain status text.
     await page.goto('/profile?edit=address');
+    // The form asks for the confirmation of the state again (R1-61 P20).
+    await page
+      .getByRole('group', { name: 'Permanent address' })
+      .getByLabel('Confirm state of permanent residence')
+      .selectOption(ADDR3.stateCode);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Address saved.');
   });
