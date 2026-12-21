@@ -25,7 +25,7 @@ database; `integration` = the API with a real PostgreSQL; `e2e` = Playwright on 
 | TC-R1-93-21 | integration | An address save in another state sets UR and clears Rajbansi in the same write; 1 audit event with the 2 values.                        |
 | TC-R1-93-22 | integration | Another community stays; the same address again writes nothing.                                                                         |
 | TC-R1-93-23 | integration | An address in West Bengal keeps the category; the audit event has no category.                                                          |
-| TC-R1-93-30 | unit        | The texts `apply.category.ews` exist in English and Bengali.                                                                            |
+| TC-R1-93-30 | unit        | The texts `apply.categoryEws` exist in English and Bengali.                                                                            |
 | TC-R1-93-31 | unit        | Profile EWS: the category value shows EWS; the stored value stays G.                                                                    |
 | TC-R1-93-32 | unit        | Profile EWS: `ews` is not a shown profile field.                                                                                        |
 | TC-R1-93-33 | unit        | Profile UR: the category shows General and `ews` shows.                                                                                 |

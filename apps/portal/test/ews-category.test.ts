@@ -30,9 +30,9 @@ function fieldOf(view: DraftView, id: string) {
 }
 
 describe('R1-93 the EWS category in the application form', () => {
-  it('TC-R1-93-30 the texts apply.category.ews exist in English and Bengali', () => {
-    expect(readMessages('en')['apply.category.ews']).toBe('EWS');
-    expect(readMessages('bn')['apply.category.ews']).toBe('ইডব্লিউএস');
+  it('TC-R1-93-30 the texts apply.categoryEws exist in English and Bengali', () => {
+    expect(readMessages('en')['apply.categoryEws']).toBe('EWS');
+    expect(readMessages('bn')['apply.categoryEws']).toBe('ইডব্লিউএস');
   });
 
   it('TC-R1-93-31 profile EWS: the category value is EWS, the stored value stays G', () => {

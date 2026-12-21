@@ -60,7 +60,7 @@ category)` (1 error `{ path: 'category', code: 'other_state_ur_only' }`), and
 - `profileDisplayOf(view)`: `{ categoryEws, hidden }` from `view.profile.personal.category` and
   `view.fromProfile`.
 - Portal: `profileValueText` and `profileFieldsShown` in `components/apply/display.ts`; used by
-  `ProfileValue`, `SectionForm`, `PreviewGroups` and the checklist text. New text `apply.category.ews`
+  `ProfileValue`, `SectionForm`, `PreviewGroups` and the checklist text. New text `apply.categoryEws`
   (en `EWS`, bn `ইডব্লিউএস`).
 - Tests: TC-R1-93-01 to TC-R1-93-05, TC-R1-93-30 to TC-R1-93-34, e2e TC-R1-93-40.
 

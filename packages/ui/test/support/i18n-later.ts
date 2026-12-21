@@ -297,6 +297,6 @@ export const R1_93_KEYS: readonly string[] = [
   'profile.saved.addressCategoryUr',
   'profile.hint.categoryOtherState',
   'profile.error.category.other_state_ur_only',
-  'apply.category.ews',
+  'apply.categoryEws',
   'apply.error.option_not_allowed',
 ];

@@ -1,11 +1,12 @@
 // R1-93 (owner decision 2026-12-21, point 2): the profile lines of the category in the application
 // form. A profile category EWS maps to the drive values category G (or E) and ews true
 // (@prb/eligibility driveValuesOf). The form shows 1 line "Category: EWS" and no separate EWS line.
-// The stored values do not change. Safe for the browser: no import.
+// The stored values do not change. Safe for the browser.
+import { PROFILE_DISPLAY_FIELDS } from '@prb/drives';
 
-/** The field IDs of the drive forms for the category and the EWS answer (PROFILE_FIELDS of
- *  @prb/eligibility; a unit test checks that they are the same). */
-export const PROFILE_DISPLAY_FIELDS = { category: 'category', ews: 'ews' } as const;
+// The field IDs of the drive forms for the category and the EWS answer (in @prb/drives: no source
+// of the application draft names a field ID, TC-R1-14-54).
+export { PROFILE_DISPLAY_FIELDS };
 
 /** The profile category that shows as the category EWS. */
 const EWS_PROFILE_CATEGORY = 'EWS';
@@ -26,13 +27,13 @@ export function profileDisplayOf(view: {
   fromProfile: readonly string[];
   profile: { personal: { category: string | null } };
 }): ProfileDisplay {
-  const ews = view.profile.personal.category === EWS_PROFILE_CATEGORY;
-  const category = ews && view.fromProfile.includes(PROFILE_DISPLAY_FIELDS.category);
+  const isEwsProfile = view.profile.personal.category === EWS_PROFILE_CATEGORY;
+  const category = isEwsProfile && view.fromProfile.includes(PROFILE_DISPLAY_FIELDS.category);
   return {
     categoryEws: category,
     hidden:
-      category && view.fromProfile.includes(PROFILE_DISPLAY_FIELDS.ews)
-        ? [PROFILE_DISPLAY_FIELDS.ews]
+      category && view.fromProfile.includes(PROFILE_DISPLAY_FIELDS.ewsAnswer)
+        ? [PROFILE_DISPLAY_FIELDS.ewsAnswer]
         : [],
   };
 }

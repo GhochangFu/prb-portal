@@ -11,6 +11,13 @@ const LAST_SECOND_MS = 1000;
  */
 export const EDIT_PROFILE_FIELDS = { gender: 'gender', category: 'category' } as const;
 
+/**
+ * R1-93: the form field IDs of the category and of the EWS answer that the profile fills (values of
+ * `PROFILE_FIELDS` of `@prb/eligibility`; a test of `@prb/application` compares them). A profile
+ * category EWS shows as 1 line "Category: EWS" in the application form.
+ */
+export const PROFILE_DISPLAY_FIELDS = { category: 'category', ewsAnswer: 'ews' } as const;
+
 /** The prefix of the upload slot of a document (`document.<id>`), as in `@prb/application`. */
 export const DOCUMENT_SLOT_PREFIX = 'document.';
 

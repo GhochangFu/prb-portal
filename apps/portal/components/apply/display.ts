@@ -1,6 +1,11 @@
 // The texts of the stored values of the application form (R1-14): the label of an option, yes or
 // no, a date and a number in the language of the page.
-import { profileDisplayOf, type DraftView, type FormModel } from '@prb/application/form';
+import {
+  PROFILE_DISPLAY_FIELDS,
+  profileDisplayOf,
+  type DraftView,
+  type FormModel,
+} from '@prb/application/form';
 import { formatDate, formatDateTime, t, toBengaliDigits, type Lang } from '@prb/ui';
 
 /** A field of the form of the configuration. */
@@ -38,11 +43,11 @@ export function displayValue(field: FieldConfig, value: unknown, lang: Lang): st
 
 /**
  * R1-93: the text of a value of the form for the field: for a profile category EWS the category
- * shows apply.category.ews (the stored value stays G or E); else displayValue.
+ * shows apply.categoryEws (the stored value stays G or E); else displayValue.
  */
 export function profileValueText(field: FieldConfig, view: DraftView, lang: Lang): string {
-  if (field.id === 'category' && view.fromProfile.includes(field.id)) {
-    if (profileDisplayOf(view).categoryEws) return t(lang, 'apply.category.ews');
+  if (field.id === PROFILE_DISPLAY_FIELDS.category && view.fromProfile.includes(field.id)) {
+    if (profileDisplayOf(view).categoryEws) return t(lang, 'apply.categoryEws');
   }
   return displayValue(field, view.values[field.id], lang);
 }

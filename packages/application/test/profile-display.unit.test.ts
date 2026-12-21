@@ -41,7 +41,7 @@ describe('R1-93 the profile lines of the category', () => {
   it('TC-R1-93-04 the field IDs are the profile field IDs of @prb/eligibility', () => {
     expect(PROFILE_DISPLAY_FIELDS).toStrictEqual({
       category: PROFILE_FIELDS.category,
-      ews: PROFILE_FIELDS.ews,
+      ewsAnswer: PROFILE_FIELDS.ews,
     });
   });
 
