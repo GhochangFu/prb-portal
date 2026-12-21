@@ -507,7 +507,7 @@ describe('the legacy model with the lines of the drive file', () => {
     expect(count(body, '{{name}} : <b>')).toBe(1);
     expect(count(body, '{{#each watermark_tiles}}x{{/each}} : <b>')).toBe(1);
     expect(body).toContain('&lt;script&gt;x&lt;/script&gt;');
-    expect(count(body, '<script')).toBe(0);
+    expect(body.match(/<script/g)).toBeNull();
     expect(count(body, '<b>EFR')).toBe(0);
     expect(count(body, 'BIKASH RABHA : <b>')).toBe(0);
     const template = linesTemplate();
