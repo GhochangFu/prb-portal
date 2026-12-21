@@ -1,6 +1,6 @@
 import type { CandidateResult, DriveFacts, UploadFacts } from '@prb/drives';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
-import type { DriveRuleItem } from '@prb/eligibility';
+import type { AreaNames, DriveRuleItem } from '@prb/eligibility';
 import type { LocalText, RuleConfig } from '@prb/rules';
 import { checklistOf } from './checklist.js';
 import { declarationOf } from './declaration.js';
@@ -108,6 +108,7 @@ function ruleItem(
   result: CandidateResult,
   birthDate: string,
   onTextError: ((ruleId: string) => void) | undefined,
+  areaNames: AreaNames | undefined,
 ): DraftRuleItem {
   if (rule.ruleId === AGE_RULE) {
     return { ...ageItem(rules, result, birthDate, onTextError), params: null };
@@ -120,7 +121,7 @@ function ruleItem(
   }
   const item: DriveRuleItem = {
     ...base,
-    text: textOf(() => ruleText(rules, rule.ruleId), rule.ruleId, onTextError),
+    text: textOf(() => ruleText(rules, rule.ruleId, areaNames), rule.ruleId, onTextError),
   };
   return { ...item, params: null };
 }
@@ -185,6 +186,8 @@ export function buildDraftView(input: {
   /** The name of the account (planner decision P5). */
   applicantName: string;
   onTextError?: (ruleId: string) => void;
+  /** R1-87 P9: the master names for the text of a rule on an area field. */
+  areaNames?: AreaNames;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
     input;
@@ -213,7 +216,9 @@ export function buildDraftView(input: {
     sections: sectionStates(rules, draft.savedSections, draft.fieldValues, profile, result),
     eligibility: {
       overall: result.overall,
-      rules: result.rules.map((rule) => ruleItem(rules, rule, result, birthDate, onTextError)),
+      rules: result.rules.map((rule) =>
+        ruleItem(rules, rule, result, birthDate, onTextError, input.areaNames),
+      ),
     },
     fee: 'rowId' in result.fee ? { onlinePaise: result.fee.online } : null,
     uploads: JSON.parse(JSON.stringify(facts.uploads)) as UploadFacts,
