@@ -2,10 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { compareDriveConfigs, describeConfigChanges, loadDriveConfigText } from '../src/index.js';
 import type { ChangeSection, DriveConfigResult } from '../src/index.js';
 import { loadDriveConfig } from '../src/loader.js';
-import { getAt, setAt } from './support/edit.js';
+import { edited, getAt, setAt } from './support/edit.js';
 import type { FileCopy, JsonObject } from './support/edit.js';
-import { driveText } from './support/files.js';
-import { LSI, SI, k1, sm1, sm1Matrix, sm1Posts, so1 } from './support/seat-matrix.js';
+import { drivePath, driveText } from './support/files.js';
+import {
+  LSI,
+  PL,
+  SEAT_DRIVE,
+  SI,
+  k1,
+  pickList,
+  sm1,
+  sm1Matrix,
+  sm1Posts,
+  so1,
+} from './support/seat-matrix.js';
 
 const CODE = 'kp_cons_2024';
 const CODES = ['kp_cons_2024', 'kp_si_2023', 'wbp_cons_2024', 'wbp_si_2024'] as const;
@@ -517,6 +528,19 @@ describe('TC-R1-89-20 a later version with the other OBC form', () => {
     return view;
   }
 
+  /** K1 with the pick-list PL.O, as version `version`. */
+  function pickListCopy(version: number): FileCopy {
+    return edited(
+      SEAT_DRIVE,
+      (config) => {
+        setAt(config, 'version', version);
+        setAt(config, 'rules.version', `${SEAT_DRIVE}.v${String(version)}`);
+        pickList(PL.O)(config);
+      },
+      drivePath(SEAT_DRIVE, `v${String(version)}.json`),
+    );
+  }
+
   const single = {
     si: { seats: 17, horizontal: { msp: 1 } },
     lsi: { seats: 4, byGender: { F: 4 } },
@@ -550,8 +574,12 @@ describe('TC-R1-89-20 a later version with the other OBC form', () => {
     const view = sectionsOf(load(sm1(undefined, 2)), load(so1(undefined, 3)));
     expect(view.sections.other).toHaveLength(6);
     expect(view.sections.other).toEqual(expect.arrayContaining(changes('single')));
+    // Owner answer Q4 of #118: the 2 forms have other pick-lists; the other sections show only
+    // the change of the pick-list (the same as K1 with and without PL.O).
+    const lists = sectionsOf(load(k1(2)), load(pickListCopy(3)));
+    expect(lists.sections.other).toStrictEqual([]);
     for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
-      expect(view.sections[section]).toStrictEqual([]);
+      expect(view.sections[section]).toStrictEqual(lists.sections[section]);
     }
   });
 
@@ -559,8 +587,12 @@ describe('TC-R1-89-20 a later version with the other OBC form', () => {
     const view = sectionsOf(load(so1(undefined, 2)), load(sm1(undefined, 3)));
     expect(view.sections.other).toHaveLength(6);
     expect(view.sections.other).toEqual(expect.arrayContaining(changes('split')));
+    // Owner answer Q4 of #118: the 2 forms have other pick-lists; the other sections show only
+    // the change of the pick-list (the same as K1 with and without PL.O).
+    const lists = sectionsOf(load(pickListCopy(2)), load(k1(3)));
+    expect(lists.sections.other).toStrictEqual([]);
     for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
-      expect(view.sections[section]).toStrictEqual([]);
+      expect(view.sections[section]).toStrictEqual(lists.sections[section]);
     }
   });
 });

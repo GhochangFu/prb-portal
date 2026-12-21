@@ -8,7 +8,6 @@ import {
   PL,
   SEAT_DRIVE,
   SI,
-  k1,
   pickList,
   renameCategoryField,
   sm1,
@@ -21,6 +20,7 @@ type Change = (config: JsonObject) => void;
 
 const MIXED = 'seat_obc_form_mixed';
 const MISMATCH = 'seat_obc_form_mismatch';
+const REFUSED = 'seat_obc_option_refused';
 const SINGLE = ['UR', 'SC', 'ST', 'OBC', 'EWS'];
 const SPLIT = ['UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'];
 
@@ -93,7 +93,8 @@ function sorted(errors: ReturnType<typeof err>[]): ReturnType<typeof err>[] {
 describe('TC-R1-89-01 the single form loads', () => {
   it('TC-R1-89-01 SO1 loads with the 5 single-form cells, frozen facts and its own hash', () => {
     const result = load(so1());
-    const plain = load(k1());
+    // Owner answer Q4 of #118: SO1 has the pick-list PL.O; its rules are those of K1 with PL.O.
+    const plain = load(edited(SEAT_DRIVE, pickList(PL.O)));
     const split = load(sm1());
     expect(errorsOf(result)).toStrictEqual([]);
     if (!result.ok || !plain.ok || !split.ok) {
@@ -386,7 +387,8 @@ function expectOnlyPathCodeParams(result: DriveConfigResult): void {
 
 describe('TC-R1-89-11 the single form and the category pick-list', () => {
   it.each<[string, readonly string[], ReturnType<typeof err>[]]>([
-    ['a', PL.ALL, []],
+    // Owner answer Q4 of #118: the options A and B are refused with the single form.
+    ['a', PL.ALL, [err('seatMatrix', REFUSED, { options: ['A', 'B'] })]],
     ['b', PL.O, []],
     ['c', PL.AB, [err('seatMatrix', MISMATCH, { options: ['O'] })]],
     ['d', PL.A, [err('seatMatrix', MISMATCH, { options: ['O'] })]],
@@ -395,6 +397,32 @@ describe('TC-R1-89-11 the single form and the category pick-list', () => {
     const result = load(so1(pickList(codes)));
     expect(errorsOf(result)).toStrictEqual(expected);
     expectOnlyPathCodeParams(result);
+  });
+});
+
+describe('TC-R1-89-33 to TC-R1-89-36 the single form refuses the options A and B (owner answer Q4 of #118)', () => {
+  it('TC-R1-89-33 the single form with the options A and O is refused', () => {
+    const result = load(so1(pickList(PL.AO)));
+    expect(errorsOf(result)).toStrictEqual([err('seatMatrix', REFUSED, { options: ['A'] })]);
+    expectOnlyPathCodeParams(result);
+  });
+
+  it('TC-R1-89-34 the single form with the options B and O is refused', () => {
+    const result = load(so1(pickList(PL.BO)));
+    expect(errorsOf(result)).toStrictEqual([err('seatMatrix', REFUSED, { options: ['B'] })]);
+    expectOnlyPathCodeParams(result);
+  });
+
+  it('TC-R1-89-35 the single form with the option O and no A or B loads', () => {
+    const result = load(so1(pickList(PL.O)));
+    expect(errorsOf(result)).toStrictEqual([]);
+    expect(result.ok && result.facts.seatMatrix?.categories).toStrictEqual(SINGLE);
+  });
+
+  it('TC-R1-89-36 the split form with the options A, B and O loads', () => {
+    const result = load(sm1(pickList(PL.ALL)));
+    expect(errorsOf(result)).toStrictEqual([]);
+    expect(result.ok && result.facts.seatMatrix?.categories).toStrictEqual(SPLIT);
   });
 });
 

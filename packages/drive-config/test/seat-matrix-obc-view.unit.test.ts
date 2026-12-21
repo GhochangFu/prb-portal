@@ -11,6 +11,7 @@ import {
   SO1_VIEW,
   seatMatrixEdit,
   seatSingleObcEdit,
+  singleObcCandidatesEdit,
 } from '../src/test-support/index.js';
 import { REPO_DRIVES_ROOT } from './support/trees.js';
 import type { JsonObject } from './support/trees.js';
@@ -23,6 +24,15 @@ function bytesOf(edit: (config: JsonObject) => void): Uint8Array {
   const config = JSON.parse(readFileSync(PATH, 'utf8')) as JsonObject;
   edit(config);
   return encodeUtf8(`${JSON.stringify(config, null, 2)}\n`);
+}
+
+/** The committed candidates of `kp_si_2023` for a single-form copy (A and B become O). */
+function singleObcCandidates(): Uint8Array {
+  const file = JSON.parse(
+    readFileSync(join(REPO_DRIVES_ROOT, SEAT_DRIVE, 'v1.candidates.json'), 'utf8'),
+  ) as JsonObject;
+  singleObcCandidatesEdit(file);
+  return encodeUtf8(`${JSON.stringify(file, null, 2)}\n`);
 }
 
 function loaded(edit: (config: JsonObject) => void) {
@@ -56,9 +66,7 @@ describe('TC-R1-89-21 the seat matrix view of the 2 OBC forms', () => {
     const report = runDrive({
       configPath: PATH,
       config: bytesOf(seatSingleObcEdit),
-      candidates: new Uint8Array(
-        readFileSync(join(REPO_DRIVES_ROOT, SEAT_DRIVE, 'v1.candidates.json')),
-      ),
+      candidates: singleObcCandidates(),
       openPoints: new Uint8Array(readFileSync(join(REPO_DRIVES_ROOT, 'open-points.json'))),
     });
     expect(report.status).toBe('passed');

@@ -3,17 +3,34 @@ import { loadDriveConfig } from '../src/loader.js';
 import { reportText } from '../src/report.js';
 import { runDrive } from '../src/runner.js';
 import type { RunnerReport } from '../src/types.js';
-import { setAt } from './support/edit.js';
+import { edited, setAt } from './support/edit.js';
 import type { FileCopy, JsonObject } from './support/edit.js';
 import { driveBytes, drivePath, driveText, rootBytes } from './support/files.js';
-import { LSI, SEAT_DRIVE, SI, k1, sm1, so1, sox } from './support/seat-matrix.js';
+import {
+  LSI,
+  PL,
+  SEAT_DRIVE,
+  SI,
+  k1,
+  pickList,
+  singleObcCandidates,
+  sm1,
+  so1,
+  sox,
+} from './support/seat-matrix.js';
 
-/** A run of a copy of `kp_si_2023` with its committed candidates and open points. */
-function run(copy: FileCopy): RunnerReport {
+/**
+ * A run of a copy of `kp_si_2023` with its committed candidates (or `candidates`) and open points.
+ * A single-form copy has the pick-list `PL.O`: it runs with `singleObcCandidates()`.
+ */
+function run(
+  copy: FileCopy,
+  candidates: Uint8Array = driveBytes(SEAT_DRIVE, 'v1.candidates.json'),
+): RunnerReport {
   return runDrive({
     configPath: copy.path,
     config: copy.bytes,
-    candidates: driveBytes(SEAT_DRIVE, 'v1.candidates.json'),
+    candidates,
     openPoints: rootBytes('open-points.json'),
   });
 }
@@ -74,7 +91,7 @@ function sm1Report() {
 
 describe('TC-R1-89-02 the report of the single form', () => {
   it('TC-R1-89-02 SO1 passes and its report has the single-form totals in a fixed key order', () => {
-    const report = run(so1());
+    const report = run(so1(), singleObcCandidates());
     expect(report.errors).toStrictEqual([]);
     expect(report.status).toBe('passed');
     expect(report.seatMatrix).toStrictEqual(so1Report());
@@ -88,7 +105,11 @@ describe('TC-R1-89-02 the report of the single form', () => {
 
 describe('TC-R1-89-10 (report) the split by gender of a post over the 5 cells', () => {
   it('TC-R1-89-10 (a) (report) the lsi post of SO1 has the sum of the 5 splits', () => {
-    expect(run(so1()).seatMatrix?.posts[1]?.byGender).toStrictEqual({ M: 0, F: 20, T: 0 });
+    expect(run(so1(), singleObcCandidates()).seatMatrix?.posts[1]?.byGender).toStrictEqual({
+      M: 0,
+      F: 20,
+      T: 0,
+    });
   });
 
   it('TC-R1-89-10 (e) (report) the si post with a split in each of the 5 cells', () => {
@@ -100,6 +121,7 @@ describe('TC-R1-89-10 (report) the split by gender of a post over the 5 cells', 
         setAt(config, `${SI}.OBC.byGender`, { M: 17 });
         setAt(config, `${SI}.EWS.byGender`, { M: 15 });
       }),
+      singleObcCandidates(),
     );
     expect(report.errors).toStrictEqual([]);
     expect(report.seatMatrix?.posts[0]?.byGender).toStrictEqual({ M: 100, F: 0, T: 0 });
@@ -110,6 +132,7 @@ describe('TC-R1-89-10 (report) the split by gender of a post over the 5 cells', 
       so1((config: JsonObject) => {
         setAt(config, `${LSI}.OBC.byGender`, { F: 2, T: 2 });
       }),
+      singleObcCandidates(),
     );
     expect(report.errors).toStrictEqual([]);
     expect(report.seatMatrix?.posts[1]?.byGender).toStrictEqual({ M: 0, F: 18, T: 2 });
@@ -120,7 +143,9 @@ describe('TC-R1-89-17 the seat matrix changes only its own report key', () => {
   it('TC-R1-89-17 the reports of K1, SM1 and SO1 differ only in contentHash and seatMatrix', () => {
     const plain = run(k1());
     const split = run(sm1());
-    const single = run(so1());
+    // Owner answer Q4 of #118: SO1 has the pick-list PL.O, so it is compared with K1 with PL.O.
+    const plainSingle = run(edited(SEAT_DRIVE, pickList(PL.O)), singleObcCandidates());
+    const single = run(so1(), singleObcCandidates());
     const keys = [
       'status',
       'driveCode',
@@ -137,7 +162,7 @@ describe('TC-R1-89-17 the seat matrix changes only its own report key', () => {
     ] as const;
     for (const key of keys) {
       expect(split[key]).toStrictEqual(plain[key]);
-      expect(single[key]).toStrictEqual(plain[key]);
+      expect(single[key]).toStrictEqual(plainSingle[key]);
     }
     expect(new Set([plain.contentHash, split.contentHash, single.contentHash]).size).toBe(3);
     expect(split.seatMatrix).toStrictEqual(sm1Report());
@@ -153,7 +178,7 @@ describe('TC-R1-89-18 the largest single-form seat matrix', () => {
     expect(copy.bytes.length).toBeLessThan(1_048_576);
     const loaded = loadDriveConfig(copy.bytes, copy.path);
     expect(loaded.ok ? [] : loaded.errors).toStrictEqual([]);
-    const matrix = run(copy).seatMatrix;
+    const matrix = run(copy, singleObcCandidates()).seatMatrix;
     expect(matrix?.posts).toHaveLength(50);
     for (const entry of matrix?.posts ?? []) {
       expect(entry.vertical).toStrictEqual({ UR: 0, SC: 0, ST: 0, OBC: 1_000_000, EWS: 0 });

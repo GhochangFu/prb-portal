@@ -223,9 +223,13 @@ describe('the single OBC form in the answers of the admin group', () => {
         expect.objectContaining({ path: `${lsi}.OBC`, item: 'seat post lsi', change: 'added' }),
       ]),
     );
-    for (const name of ['dates', 'eligibility', 'form', 'fees']) {
-      expect(sections[name], name).toStrictEqual([]);
-    }
+    // Owner answer Q4 of #118: the single form has the pick-list G, O, C, T. So the other sections
+    // show only the change of the category options and of the rules that read them.
+    expect(sections.dates).toStrictEqual([]);
+    const items = (name: string) => (sections[name] ?? []).map((row) => row.item);
+    expect(items('eligibility')).toStrictEqual(Array<string>(3).fill('age band abo'));
+    expect(items('form')).toStrictEqual(Array<string>(11).fill('field category'));
+    expect(items('fees')).toStrictEqual(Array<string>(3).fill('fee row fee_full'));
     expect(await w.auditEvents('drive_config.compared')).toHaveLength(compareBefore.length + 1);
   });
 });

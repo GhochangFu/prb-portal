@@ -28,4 +28,5 @@ export {
   seatMatrixThirdEdit,
   seatMixedObcEdit,
   seatSingleObcEdit,
+  singleObcCandidatesEdit,
 } from './seat-matrix.js';

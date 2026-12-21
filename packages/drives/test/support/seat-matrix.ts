@@ -1,6 +1,6 @@
 import { edited, setAt } from './edit.js';
 import type { FileCopy, JsonObject } from './edit.js';
-import { drivePath } from './files.js';
+import { driveBytes, drivePath, driveText } from './files.js';
 
 /** The drive of the seat matrix fixtures (R1-11). The seat numbers are made up. */
 export const SEAT_DRIVE = 'kp_si_2023';
@@ -126,11 +126,16 @@ export function sm1(change: (config: JsonObject) => void = () => undefined, vers
   });
 }
 
-/** SO1 with a change, as version `version` (SO2 for 2, SO3 for 3). */
+/**
+ * SO1 with a change, as version `version` (SO2 for 2, SO3 for 3). The category pick-list is `PL.O`
+ * (owner answer Q4 of #118): the change can set another list with `pickList`.
+ */
 export function so1(change: (config: JsonObject) => void = () => undefined, version = 1): FileCopy {
   return versionCopy(version, (config) => {
     config.posts = sm1Posts();
     config.seatMatrix = so1Matrix();
+    // Owner answer Q4 of #118: a single-form drive has the option O and no option A or B.
+    pickList(PL.O)(config);
     change(config);
   });
 }
@@ -229,6 +234,7 @@ export function sox(): FileCopy {
         },
       })),
     };
+    pickList(PL.O)(config);
   });
 }
 
@@ -252,11 +258,36 @@ function categoryField(config: JsonObject): JsonObject {
   return field;
 }
 
+/** The options of the field `category` of the committed `kp_si_2023` file (new objects). */
+function committedOptions(): JsonObject[] {
+  return categoryField(JSON.parse(driveText(SEAT_DRIVE)) as JsonObject).options as JsonObject[];
+}
+
+/**
+ * The committed candidates of `kp_si_2023` for a single-form copy (`PL.O`): each candidate with the
+ * category `A` or `B` gets `O`. The 3 codes have the same age band and fee row in the committed
+ * rules, so each expected value stays true.
+ */
+export function singleObcCandidates(): Uint8Array {
+  const file = JSON.parse(
+    new TextDecoder().decode(driveBytes(SEAT_DRIVE, 'v1.candidates.json')),
+  ) as {
+    candidates: { values: Record<string, unknown> }[];
+  };
+  for (const candidate of file.candidates) {
+    if (candidate.values.category === 'A' || candidate.values.category === 'B') {
+      candidate.values.category = 'O';
+    }
+  }
+  return new TextEncoder().encode(`${JSON.stringify(file, null, 2)}\n`);
+}
+
 /**
  * A change that gives the field `category` the committed options with these codes (in this
- * order), then the extra options. A code that is removed is also removed from the `values` of
- * each age band and each fee row that reads `category`; a band or a row with no value left is
- * removed. So the only error of the file comes from the seat matrix.
+ * order; also a code that an earlier change removed), then the extra options. A code that is
+ * removed is also removed from the `values` of each age band and each fee row that reads
+ * `category`; a band or a row with no value left is removed. So the only error of the file comes
+ * from the seat matrix.
  */
 export function pickList(
   codes: readonly string[],
@@ -264,7 +295,7 @@ export function pickList(
 ): (config: JsonObject) => void {
   return (config) => {
     const field = categoryField(config);
-    const options = field.options as JsonObject[];
+    const options = [...(field.options as JsonObject[]), ...committedOptions()];
     field.options = [
       ...codes.map((code) => {
         const option = options.find((entry) => entry.code === code);

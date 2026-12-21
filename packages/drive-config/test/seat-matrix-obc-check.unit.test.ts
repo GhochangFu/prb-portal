@@ -12,6 +12,7 @@ import {
   categoryPickListEdit,
   seatMixedObcEdit,
   seatSingleObcEdit,
+  singleObcCandidatesEdit,
 } from '../src/test-support/index.js';
 import { recordIo } from './support/cli.js';
 import type { RecordedIo } from './support/cli.js';
@@ -28,10 +29,13 @@ afterAll(async () => {
 });
 
 /**
- * A new drives root with the folder `kp_si_2023`: the committed `v1.json` with a change, a copy of
- * the committed `v1.candidates.json` and a copy of the committed `open-points.json`.
+ * A new drives root with the folder `kp_si_2023`: the committed `v1.json` with a change, the
+ * committed `v1.candidates.json` with `candidatesEdit` and a copy of the committed `open-points.json`.
  */
-async function seatTree(edit: (config: JsonObject) => void): Promise<string> {
+async function seatTree(
+  edit: (config: JsonObject) => void,
+  candidatesEdit: (file: JsonObject) => void = () => undefined,
+): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'prb-seats-obc-'));
   roots.push(root);
   const folder = join(root, SEAT_DRIVE);
@@ -41,10 +45,11 @@ async function seatTree(edit: (config: JsonObject) => void): Promise<string> {
   ) as JsonObject;
   edit(config);
   await writeFile(join(folder, 'v1.json'), `${JSON.stringify(config, null, 2)}\n`);
-  await copyFile(
-    join(REPO_DRIVES_ROOT, SEAT_DRIVE, 'v1.candidates.json'),
-    join(folder, 'v1.candidates.json'),
-  );
+  const candidates = JSON.parse(
+    await readFile(join(REPO_DRIVES_ROOT, SEAT_DRIVE, 'v1.candidates.json'), 'utf8'),
+  ) as JsonObject;
+  candidatesEdit(candidates);
+  await writeFile(join(folder, 'v1.candidates.json'), `${JSON.stringify(candidates, null, 2)}\n`);
   await copyFile(join(REPO_DRIVES_ROOT, 'open-points.json'), join(root, 'open-points.json'));
   return root;
 }
@@ -95,7 +100,7 @@ function reportOf(run: CheckRun): RunnerReport {
 
 describe('TC-R1-89-02 (command) check gives the totals of the single form', () => {
   it('TC-R1-89-02 (command) check of SO1 passes and its report has the single-form seat matrix', async () => {
-    const run = await check(await seatTree(seatSingleObcEdit));
+    const run = await check(await seatTree(seatSingleObcEdit, singleObcCandidatesEdit));
     expect(run.err).toStrictEqual([]);
     expect(run.code).toBe(0);
     expect(reportOf(run).seatMatrix).toStrictEqual(SO1_REPORT);
@@ -112,6 +117,27 @@ describe('TC-R1-89-15 the form errors in check and record', () => {
       expect(line).not.toContain('"seats"');
     }
   }
+
+  it('TC-R1-89-15 (refused) check and record of SO1 with the pick-list PL-ALL show no technical detail', async () => {
+    // Owner answer Q4 of #118: a single-form drive has no option A or B.
+    const root = await seatTree((config) => {
+      seatSingleObcEdit(config);
+      categoryPickListEdit(['G', 'A', 'B', 'O', 'C', 'T'])(config);
+    });
+    const run = await check(root);
+    expect(run.code).toBe(2);
+    expect(run.err).toStrictEqual([]);
+    const report = reportOf(run);
+    expect(report.status).toBe('invalid_config');
+    expect(report.errors).toStrictEqual([
+      { path: 'seatMatrix', code: 'seat_obc_option_refused', params: { options: ['A', 'B'] } },
+    ]);
+    expect(Object.hasOwn(report, 'seatMatrix')).toBe(false);
+    const recorded = await recordWithoutSettings(root);
+    expect(recorded.code).toBe(1);
+    expect(recorded.err).toStrictEqual(['seatMatrix: seat_obc_option_refused']);
+    expectClean([...run.out, ...run.err, ...recorded.out, ...recorded.err]);
+  });
 
   it('TC-R1-89-15 (mismatch) check and record of SO1 with the pick-list PL-AB show no technical detail', async () => {
     const root = await seatTree((config) => {

@@ -87,11 +87,35 @@ function so1Matrix(): JsonObject {
   };
 }
 
-/** Adds the `posts` and the `seatMatrix` of SO1 (the single OBC form, R1-89) to a configuration. */
+/**
+ * Adds the `posts` and the `seatMatrix` of SO1 (the single OBC form, R1-89) to a configuration,
+ * and gives the field `category` the options G, O, C, T: a single-form drive has the option O and
+ * no option A or B (owner answer Q4 of #118).
+ */
 export function seatSingleObcEdit(config: JsonObject): void {
   config.posts = sm1Posts();
   config.seatMatrix = so1Matrix();
+  categoryPickListEdit(['G', 'O', 'C', 'T'])(config);
 }
+
+/**
+ * The candidate file of `kp_si_2023` for a single-form copy: each candidate with the category `A`
+ * or `B` gets `O`. The 3 codes have the same age band and fee row in the committed rules, so each
+ * expected value stays true.
+ */
+export function singleObcCandidatesEdit(file: JsonObject): void {
+  for (const candidate of file.candidates as { values: Record<string, unknown> }[]) {
+    if (candidate.values.category === 'A' || candidate.values.category === 'B') {
+      candidate.values.category = 'O';
+    }
+  }
+}
+
+/** The options A and B of the committed `kp_si_2023` file, after an edit removes them. */
+const PAST_OBC_OPTIONS: readonly JsonObject[] = [
+  { code: 'A', label: { en: 'OBC-A', bn: 'ওবিসি-এ' } },
+  { code: 'B', label: { en: 'OBC-B', bn: 'ওবিসি-বি' } },
+];
 
 /** SO1 with the key `OBC-A` `{ seats: 10 }` in the `si` entry (TC-R1-89-03 (a)): the 2 forms. */
 export function seatMixedObcEdit(config: JsonObject): void {
@@ -106,9 +130,9 @@ export function seatMixedObcEdit(config: JsonObject): void {
 
 /**
  * A change that gives the field `category` the committed options with these codes, in this order
- * (R1-89). A code that is removed is also removed from the `values` of each age band and each fee
- * row that reads `category`; a band or a row with no value left is removed. So the only error of
- * the file comes from the seat matrix.
+ * (R1-89; also `A` or `B` after an edit removed them). A code that is removed is also removed
+ * from the `values` of each age band and each fee row that reads `category`; a band or a row with
+ * no value left is removed. So the only error of the file comes from the seat matrix.
  */
 export function categoryPickListEdit(codes: readonly string[]): (config: JsonObject) => void {
   return (config) => {
@@ -118,7 +142,7 @@ export function categoryPickListEdit(codes: readonly string[]): (config: JsonObj
     if (field === undefined) {
       throw new Error('no field category');
     }
-    const options = field.options as JsonObject[];
+    const options = [...(field.options as JsonObject[]), ...PAST_OBC_OPTIONS];
     field.options = codes.map((code) => {
       const option = options.find((entry) => entry.code === code);
       if (option === undefined) {
