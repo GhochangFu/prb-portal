@@ -1,0 +1,394 @@
+// R1-88 (plan Task 2): the optional key `pdf` of a drive file gives the lines and the examination
+// rows of the legacy application PDF. The checks of the form (`checkPdf`) and of the meaning of
+// each line against the form fields (`checkPdfFields`).
+import { describe, expect, it } from 'vitest';
+import { maxPdfLines } from '../src/index.js';
+import { loadDriveConfigText } from '../src/loader.js';
+import type { DriveConfigResult, DriveFacts } from '../src/types.js';
+import { getAt, removeAt, setAt } from './support/edit.js';
+import type { JsonObject } from './support/edit.js';
+import { PDF_EFR, efrConfig, errorsOf, loadEfr, maxConfig } from './support/pdf-block.js';
+
+const ALL_EXAMINATIONS = ['madhyamik', 'higher_secondary', 'graduation', 'post_graduation'];
+
+function factsOf(result: DriveConfigResult): DriveFacts {
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.facts;
+}
+
+function pdfOf(result: DriveConfigResult) {
+  const pdf = factsOf(result).pdf;
+  if (pdf === undefined) throw new Error('no pdf facts');
+  return pdf;
+}
+
+function loadMax(lines: number, examinations: readonly string[]): DriveConfigResult {
+  return loadDriveConfigText(JSON.stringify(maxConfig(lines, examinations)));
+}
+
+/** DRV_EFR with 1 more line for `field` (12 lines). */
+function withLine(field: string, en = 'Extra') {
+  return (config: JsonObject) => {
+    (getAt(config, 'pdf.lines') as JsonObject[]).push({ field, label: { en, bn: 'অতিরিক্ত' } });
+  };
+}
+
+/** DRV_EFR without its last line (`village_bn`): 10 lines, room for 4 examination rows. */
+function tenLines(config: JsonObject): void {
+  removeAt(config, 'pdf.lines[10]');
+}
+
+describe('R1-88 the drive-file key pdf', () => {
+  it('TC-R1-88-01 a drive file with a pdf block loads and gives the facts in the order of the file', () => {
+    const pdf = pdfOf(loadEfr());
+    expect(pdf.lines).toHaveLength(11);
+    pdf.lines.forEach((entry, index) => {
+      const expected = PDF_EFR.lines[index] as { field: string; label: { en: string; bn: string } };
+      expect(entry.field, String(index)).toBe(expected.field);
+      expect(entry.label.en, String(index)).toBe(expected.label.en);
+      expect(entry.label.bn, String(index)).toBe(expected.label.bn);
+      expect(entry.hidden, String(index)).toBe(index === 6 ? 'omit' : 'not_applicable');
+    });
+    expect(pdf.examinations).toEqual(['madhyamik']);
+    const first = pdf.lines[0];
+    if (first === undefined) throw new Error('no line');
+    for (const node of [pdf, pdf.lines, first, first.label]) {
+      expect(Object.isFrozen(node)).toBe(true);
+    }
+    expect(() => {
+      (pdf.lines as unknown[]).push(first);
+    }).toThrow(TypeError);
+  });
+
+  it('TC-R1-88-03 a line for an unknown field fails the check with the field ID only', () => {
+    for (const field of [
+      'efr_comunity',
+      'photo',
+      'document.caste_certificate',
+      'address.permanent.line',
+    ]) {
+      expect(
+        errorsOf(
+          loadEfr((config) => {
+            setAt(config, 'pdf.lines[0].field', field);
+          }),
+        ),
+        field,
+      ).toEqual([{ path: 'pdf.lines[0].field', code: 'unknown_field', params: { field } }]);
+    }
+    expect(
+      errorsOf(
+        loadEfr((config) => {
+          setAt(config, 'pdf.lines[0].field', '');
+        }),
+      ),
+    ).toEqual([{ path: 'pdf.lines[0].field', code: 'invalid_value', params: {} }]);
+    expect(
+      errorsOf(
+        loadEfr((config) => {
+          setAt(config, 'pdf.lines[0].field', 'a'.repeat(65));
+        }),
+      ),
+    ).toEqual([{ path: 'pdf.lines[0].field', code: 'unknown_field', params: {} }]);
+  });
+
+  it('TC-R1-88-04 a field that is 2 times in the lines is a duplicate', () => {
+    expect(errorsOf(loadEfr(withLine('ex_agniveer', 'Agniveer')))).toEqual([
+      { path: 'pdf.lines[11].field', code: 'duplicate', params: {} },
+    ]);
+    expect(
+      errorsOf(
+        loadEfr((config) => {
+          setAt(config, 'pdf.lines[2].field', 'ex_agniveer');
+          setAt(config, 'pdf.lines[5].field', 'ex_agniveer');
+        }),
+      ),
+    ).toEqual([
+      { path: 'pdf.lines[2].field', code: 'duplicate', params: {} },
+      { path: 'pdf.lines[5].field', code: 'duplicate', params: {} },
+    ]);
+  });
+
+  it('TC-R1-88-05 gender, category and the birth date are fixed; each other form field can be a line', () => {
+    for (const field of ['gender', 'category', 'birth_date']) {
+      expect(errorsOf(loadEfr(withLine(field))), field).toEqual([
+        { path: 'pdf.lines[11].field', code: 'fixed_field', params: {} },
+      ]);
+    }
+    const more = [
+      'ews',
+      'service_group',
+      'service_years',
+      'msp',
+      'nco',
+      'govt_employed',
+      'govt_organisation',
+      'class_x_year',
+      'hs_year',
+    ];
+    const result = loadEfr((config) => {
+      for (const field of more) withLine(field)(config);
+    });
+    expect(errorsOf(result)).toEqual([]);
+    expect(pdfOf(result).lines).toHaveLength(20);
+  });
+
+  it('TC-R1-88-06 the label of a line: both languages, 1 to 100 code points, NFC', () => {
+    const D100 = 'D'.repeat(100);
+    const B100 = 'ক'.repeat(100);
+    const B99E = 'ক'.repeat(99) + '😀';
+    const at = 'pdf.lines[0].label';
+    const withLabel = (value: unknown) =>
+      loadEfr((config) => {
+        setAt(config, at, value);
+      });
+    const withPart = (key: 'en' | 'bn' | 'hi', value: string) =>
+      loadEfr((config) => {
+        setAt(config, `${at}.${key}`, value);
+      });
+    const one = (result: DriveConfigResult, path: string, code: string, params = {}) => {
+      expect(errorsOf(result), `${path} ${code}`).toEqual([{ path, code, params }]);
+    };
+    one(
+      loadEfr((config) => {
+        removeAt(config, at);
+      }),
+      at,
+      'missing',
+    );
+    one(withLabel('EFR'), at, 'invalid_value');
+    one(withLabel({ en: 'EFR' }), `${at}.bn`, 'missing');
+    one(withPart('en', ''), `${at}.en`, 'missing_label');
+    one(withPart('en', '   '), `${at}.en`, 'missing_label');
+    one(withPart('en', ' EFR Community'), `${at}.en`, 'invalid_value');
+    expect(errorsOf(withPart('en', D100))).toEqual([]);
+    expect(errorsOf(withPart('bn', B100))).toEqual([]);
+    expect(errorsOf(withPart('bn', B99E))).toEqual([]);
+    one(withPart('en', D100 + 'X'), `${at}.en`, 'too_long', { max: 100 });
+    one(withPart('bn', B100 + 'ক'), `${at}.bn`, 'too_long', { max: 100 });
+    one(withPart('bn', 'ক\u09c7\u09be'), `${at}.bn`, 'not_nfc');
+    one(withPart('en', 'EFR\u0000'), `${at}.en`, 'invalid_value');
+    one(withPart('hi', 'ईएफआर'), `${at}.hi`, 'unknown_key');
+  });
+
+  it('TC-R1-88-07 the count of lines: 1 to 25, and less with more examination rows', () => {
+    expect([1, 2, 3, 4].map((count) => maxPdfLines(count))).toEqual([25, 20, 15, 10]);
+    const one = (result: DriveConfigResult, code: string, params = {}) => {
+      expect(errorsOf(result), code).toEqual([{ path: 'pdf.lines', code, params }]);
+    };
+    one(loadMax(0, ['madhyamik']), 'invalid_value');
+    expect(errorsOf(loadMax(1, ['madhyamik']))).toEqual([]);
+    expect(errorsOf(loadMax(25, ['madhyamik']))).toEqual([]);
+    one(loadMax(26, ['madhyamik']), 'invalid_value');
+    one(
+      loadDriveConfigText(
+        JSON.stringify(
+          efrConfig((config) => {
+            removeAt(config, 'pdf.lines');
+          }),
+        ),
+      ),
+      'missing',
+    );
+    expect(errorsOf(loadMax(10, ALL_EXAMINATIONS))).toEqual([]);
+    one(loadMax(11, ALL_EXAMINATIONS), 'too_many_lines', { max: 10 });
+    expect(errorsOf(loadMax(20, ALL_EXAMINATIONS.slice(0, 2)))).toEqual([]);
+    one(loadMax(21, ALL_EXAMINATIONS.slice(0, 2)), 'too_many_lines', { max: 20 });
+    expect(errorsOf(loadMax(15, ALL_EXAMINATIONS.slice(0, 3)))).toEqual([]);
+    one(loadMax(16, ALL_EXAMINATIONS.slice(0, 3)), 'too_many_lines', { max: 15 });
+  });
+
+  it('TC-R1-88-08 the rule of a hidden field is not_applicable or omit', () => {
+    const absent = loadEfr();
+    const named = loadEfr((config) => {
+      setAt(config, 'pdf.lines[2].hidden', 'not_applicable');
+    });
+    expect(pdfOf(absent).lines[2]?.hidden).toBe('not_applicable');
+    expect(pdfOf(named)).toEqual(pdfOf(absent));
+    if (!absent.ok || !named.ok) throw new Error('not loaded');
+    expect(named.canonicalText).not.toBe(absent.canonicalText);
+    const omit = loadEfr((config) => {
+      setAt(config, 'pdf.lines[2].hidden', 'omit');
+    });
+    expect(pdfOf(omit).lines[2]?.hidden).toBe('omit');
+    for (const value of ['blank', '', true, 'OMIT']) {
+      expect(
+        errorsOf(
+          loadEfr((config) => {
+            setAt(config, 'pdf.lines[2].hidden', value);
+          }),
+        ),
+        String(value),
+      ).toEqual([{ path: 'pdf.lines[2].hidden', code: 'invalid_value', params: {} }]);
+    }
+  });
+
+  it('TC-R1-88-09 the examination rows: 1 to 4 known names in the order of the file', () => {
+    const withExaminations = (value: unknown, ten = false) =>
+      loadEfr((config) => {
+        if (ten) tenLines(config);
+        setAt(config, 'pdf.examinations', value);
+      });
+    const absent = loadEfr((config) => {
+      tenLines(config);
+      removeAt(config, 'pdf.examinations');
+    });
+    expect(pdfOf(absent).examinations).toEqual(ALL_EXAMINATIONS);
+    expect(pdfOf(withExaminations(['madhyamik'])).examinations).toEqual(['madhyamik']);
+    const reordered = ['post_graduation', 'madhyamik', 'graduation', 'higher_secondary'];
+    expect(pdfOf(withExaminations(reordered, true)).examinations).toEqual(reordered);
+    const one = (result: DriveConfigResult, path: string, code: string) => {
+      expect(errorsOf(result), `${path} ${code}`).toEqual([{ path, code, params: {} }]);
+    };
+    one(withExaminations([]), 'pdf.examinations', 'invalid_value');
+    one(withExaminations([...ALL_EXAMINATIONS, 'madhyamik']), 'pdf.examinations', 'invalid_value');
+    one(withExaminations(['class_xii']), 'pdf.examinations[0]', 'invalid_value');
+    one(withExaminations(['Madhyamik']), 'pdf.examinations[0]', 'invalid_value');
+    one(withExaminations([1]), 'pdf.examinations[0]', 'invalid_value');
+    one(withExaminations(['madhyamik', 'madhyamik']), 'pdf.examinations[1]', 'duplicate');
+    one(withExaminations('madhyamik'), 'pdf.examinations', 'invalid_value');
+  });
+
+  it('TC-R1-88-10 a wrong type, an unknown key or a repeated key of the block is refused and never throws', () => {
+    const one = (change: (config: JsonObject) => void, path: string, code: string) => {
+      let result: DriveConfigResult | undefined;
+      expect(() => {
+        result = loadEfr(change);
+      }).not.toThrow();
+      if (result === undefined) throw new Error('no result');
+      expect(errorsOf(result), `${path} ${code}`).toEqual([{ path, code, params: {} }]);
+    };
+    for (const value of [[], 'x', null]) {
+      one(
+        (config) => {
+          config.pdf = value;
+        },
+        'pdf',
+        'invalid_value',
+      );
+    }
+    one(
+      (config) => {
+        setAt(config, 'pdf.lines', {});
+      },
+      'pdf.lines',
+      'invalid_value',
+    );
+    one(
+      (config) => {
+        setAt(config, 'pdf.lines[0]', 'efr_community');
+      },
+      'pdf.lines[0]',
+      'invalid_value',
+    );
+    one(
+      (config) => {
+        setAt(config, 'pdf.lines[0].field', 5);
+      },
+      'pdf.lines[0].field',
+      'invalid_value',
+    );
+    one(
+      (config) => {
+        setAt(config, 'pdf.order', 1);
+      },
+      'pdf.order',
+      'unknown_key',
+    );
+    one(
+      (config) => {
+        setAt(config, 'pdf.lines[0].page', 2);
+      },
+      'pdf.lines[0].page',
+      'unknown_key',
+    );
+    one(
+      (config) => {
+        setAt(config, `pdf.${'k'.repeat(65)}`, 1);
+      },
+      'pdf',
+      'unknown_key',
+    );
+
+    // A JSON text with the key `lines` 2 times in `pdf` (made by hand).
+    const text = JSON.stringify(efrConfig()).replace(
+      '"pdf":{',
+      `"pdf":{"lines":${JSON.stringify(PDF_EFR.lines)},`,
+    );
+    expect(text).toMatch(/"pdf":\{"lines":.*"lines":/);
+    let repeated: DriveConfigResult | undefined;
+    expect(() => {
+      repeated = loadDriveConfigText(text);
+    }).not.toThrow();
+    if (repeated === undefined) throw new Error('no result');
+    expect(errorsOf(repeated)).toEqual([{ path: 'pdf.lines', code: 'duplicate_key', params: {} }]);
+  });
+
+  it('TC-R1-88-11 the block needs the legacy template', () => {
+    const one = (change: (config: JsonObject) => void, path: string, code: string) => {
+      expect(errorsOf(loadEfr(change)), `${path} ${code}`).toEqual([{ path, code, params: {} }]);
+    };
+    one(
+      (config) => {
+        removeAt(config, 'templates');
+      },
+      'pdf',
+      'needs_legacy_template',
+    );
+    one(
+      (config) => {
+        setAt(config, 'templates.applicationPdf', 'application_pdf_standard');
+      },
+      'pdf',
+      'needs_legacy_template',
+    );
+    expect(
+      errorsOf(
+        loadEfr((config) => {
+          setAt(config, 'templates.applicationPdf', 'application_pdf_legacy');
+        }),
+      ),
+    ).toEqual([]);
+    one(
+      (config) => {
+        setAt(config, 'templates.applicationPdf', 'application_pdf_unknown');
+      },
+      'templates.applicationPdf',
+      'unknown_template',
+    );
+  });
+
+  it('TC-R1-88-12 the block is a part of the content hash of the version', () => {
+    const written = loadEfr();
+    const reordered = loadEfr((config) => {
+      setAt(
+        config,
+        'pdf.lines',
+        (getAt(config, 'pdf.lines') as JsonObject[]).map((entry) => {
+          const out: JsonObject = {};
+          if (entry.hidden !== undefined) out.hidden = entry.hidden;
+          out.label = entry.label;
+          out.field = entry.field;
+          return out;
+        }),
+      );
+    });
+    const relabelled = loadEfr((config) => {
+      setAt(config, 'pdf.lines[1].label.en', 'Ex Agniveer');
+    });
+    const swapped = loadEfr((config) => {
+      const lines = getAt(config, 'pdf.lines') as JsonObject[];
+      const [five, six] = [lines[4], lines[5]];
+      if (five === undefined || six === undefined) throw new Error('no line');
+      lines[4] = six;
+      lines[5] = five;
+    });
+    if (!written.ok || !reordered.ok || !relabelled.ok || !swapped.ok) {
+      throw new Error('not loaded');
+    }
+    expect(reordered.canonicalText).toBe(written.canonicalText);
+    expect(reordered.contentHash).toBe(written.contentHash);
+    expect(relabelled.contentHash).not.toBe(written.contentHash);
+    expect(swapped.contentHash).not.toBe(written.contentHash);
+  });
+});
