@@ -13,6 +13,9 @@
 // the drive is left out), drive_rule_text_missing (a rule got the generic text), drive_list_failed
 // (an error of the database or of Redis, then 500). No line has a profile value or a part of a
 // configuration.
+//
+// R1-87: a drive with an area field gets the master names for the text of its area rule; the
+// reader reads the masters 1 time for the request, and only for such a drive (planner decision P4).
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
 import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
@@ -29,6 +32,7 @@ import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import { areaNameReader } from './area-names.js';
 import { profileInputOf } from './profile-input.js';
 
 @Injectable()
@@ -48,6 +52,7 @@ export class DriveListService {
       const now = this.runtime.now();
       const profile = await profileInputOf(this.runtime.db, account);
       const items: DriveListItem[] = [];
+      const names = areaNameReader(this.runtime.db);
       for (const ready of await listReadyDrives(this.runtime.db)) {
         const read = await readConfigVersion(this.runtime.db, ready.driveCode, ready.version);
         if (!read.ok) {
@@ -67,13 +72,25 @@ export class DriveListService {
         if (window === 'closed') continue;
         // A failure of 1 drive leaves out that drive only, with 1 warning line; the list goes on.
         try {
+          const areaNames = await names.namesFor(read.rules);
           items.push(
-            buildDriveItem({ facts: read.facts, rules: read.rules }, profile, window, (ruleId) => {
-              this.logger.warn(
-                { event: 'drive_rule_text_missing', driveCode: ready.driveCode, ruleId, requestId },
-                'drive rule text missing',
-              );
-            }),
+            buildDriveItem(
+              { facts: read.facts, rules: read.rules },
+              profile,
+              window,
+              (ruleId) => {
+                this.logger.warn(
+                  {
+                    event: 'drive_rule_text_missing',
+                    driveCode: ready.driveCode,
+                    ruleId,
+                    requestId,
+                  },
+                  'drive rule text missing',
+                );
+              },
+              areaNames,
+            ),
           );
         } catch (error) {
           this.logger.warn(

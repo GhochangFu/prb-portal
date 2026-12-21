@@ -84,6 +84,7 @@ import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { profileOf, type ProfileSnapshot } from '../drives/profile-input.js';
+import { areaNameReader } from '../drives/area-names.js';
 import {
   DriveConnectionsHolder,
   DriveNotFoundError,
@@ -881,6 +882,7 @@ export class ApplicationDraftService {
             },
           ],
     );
+    const areaNames = await areaNameReader(this.runtime.db).namesFor(drive.rules);
     return buildDraftView({
       facts: drive.facts,
       rules: drive.rules,
@@ -897,6 +899,7 @@ export class ApplicationDraftService {
       draftProfile: applicant.profile,
       applicantName: account.name,
       ...(submitted === undefined ? {} : { submitted }),
+      ...(areaNames === undefined ? {} : { areaNames }),
       onTextError: (ruleId) => {
         this.logger.warn(
           {
