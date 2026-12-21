@@ -1,4 +1,4 @@
-import { parseRuleConfig } from '@prb/rules';
+import { MAX_LIST, parseRuleConfig } from '@prb/rules';
 import type { Condition, FieldConfig, RuleConfig } from '@prb/rules';
 import { canonicalText } from './canonical.js';
 import { ErrorList, childPath, failure, keyPath, single } from './errors.js';
@@ -25,8 +25,6 @@ export interface LoadOptions {
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
 const CHANNEL_KEYS = ['online', 'esahaj'];
-/** The most entries of `rules.profileAreas` (MAX_LIST of @prb/rules). */
-const MAX_AREAS = 200;
 
 /** The folder and the version of the last 2 segments of a path, or `null`. */
 function fileNameOf(filePath: string): FileName | null {
@@ -280,7 +278,7 @@ function checkEditFields(
  */
 function checkAreaReserved(rules: JsonObject, errors: ErrorList): void {
   const areas = rules.profileAreas;
-  if (!Array.isArray(areas) || areas.length > MAX_AREAS) {
+  if (!Array.isArray(areas) || areas.length > MAX_LIST) {
     return;
   }
   const age = rules.age;
