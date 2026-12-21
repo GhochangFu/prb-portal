@@ -53,7 +53,8 @@ export type PdfExamination = 'madhyamik' | 'higher_secondary' | 'graduation' | '
 /** R1-88: 1 line of the legacy application PDF. */
 export interface PdfLineFacts {
   field: string;
-  label: { en: string; bn: string };
+  /** `bn` is optional (owner answer OQ-4 (b) of #119); the legacy layout prints `en` only. */
+  label: { en: string; bn?: string };
   /** The rule for a field that `showIf` hides. */
   hidden: 'not_applicable' | 'omit';
 }

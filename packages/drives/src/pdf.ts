@@ -41,7 +41,8 @@ function checkLabelText(
   path: string,
   errors: ErrorList,
 ): string | undefined {
-  const value = required(label, key, path, errors);
+  // Owner answer OQ-4 (b) of #119: `bn` is optional; when it is given, the same checks apply.
+  const value = key === 'bn' ? label.bn : required(label, key, path, errors);
   if (value === undefined) {
     return undefined;
   }
@@ -66,12 +67,12 @@ function checkLabelText(
   return value;
 }
 
-/** The label of a line: `en` and `bn`. */
+/** The label of a line: `en` (required) and `bn` (optional). */
 function checkLabel(
   entry: JsonObject,
   path: string,
   errors: ErrorList,
-): { en: string; bn: string } | undefined {
+): { en: string; bn?: string } | undefined {
   const value = required(entry, 'label', path, errors);
   if (value === undefined) {
     return undefined;
@@ -82,9 +83,13 @@ function checkLabel(
     return undefined;
   }
   checkKeys(value, LABEL_KEYS, at, errors);
+  const before = errors.size;
   const en = checkLabelText(value, 'en', at, errors);
   const bn = checkLabelText(value, 'bn', at, errors);
-  return en === undefined || bn === undefined ? undefined : { en, bn };
+  if (en === undefined || errors.size !== before) {
+    return undefined;
+  }
+  return bn === undefined ? { en } : { en, bn };
 }
 
 /** 1 entry of `lines`. `undefined` when it has an error. */
