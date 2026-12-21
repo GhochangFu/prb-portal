@@ -8,6 +8,9 @@ export { canonicalText } from './canonical.js';
 export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
 export { loadDriveConfig, loadDriveConfigText } from './loader.js';
+export type { LoadOptions } from './loader.js';
+export { AREA_RESERVED_FIELDS, areaFieldsOf, checkAreaCodes } from './profile-areas.js';
+export type { AreaCodes } from './profile-areas.js';
 export {
   DOCUMENT_SLOT_PREFIX,
   EDIT_PROFILE_FIELDS,
