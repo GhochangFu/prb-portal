@@ -3851,17 +3851,26 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   nesting 64 levels, no key 2 times in 1 object.
 - `posts`: 1 to 50 entries `{ code, names, total }`. `seatMatrix` (design §8.5):
   `horizontalKinds` (0 to 20 entries `{ code, names }`) and `posts` (1 to 50 entries, 1 for each
-  root post: `{ post, vertical }`). `vertical` has the 6 categories `UR`, `SC`, `ST`, `OBC-A`,
-  `OBC-B`, `EWS`, each a cell `{ seats, horizontal, byGender }`; `horizontal` (the number of each
+  root post: `{ post, vertical }`). `vertical` has the categories of 1 of 2 forms, each a cell: the
+  single form `UR`, `SC`, `ST`, `OBC`, `EWS` (R1-89; the current drives), or the split form `UR`,
+  `SC`, `ST`, `OBC-A`, `OBC-B`, `EWS` (the past drives). A cell is `{ seats, horizontal, byGender }`; `horizontal` (the number of each
   kind, by kind code) and `byGender` (`M`, `F`, `T`, each optional and 0 when missing) are
   optional. A kind that a cell does not write is 0. A code of a post or a kind is
   `^[A-Za-z0-9_]{1,32}$`, unique in its list, and matches only exactly (`si` and `SI` are 2 codes).
   The `names` have the rules of the root `names`. Each number is an integer from 0 to 1,000,000.
-  The sums: the 6 `seats` of a post add up to its `total`; no kind is above the `seats` of its cell,
+  The sums: the `seats` of the cells of a post add up to its `total`; no kind is above the `seats` of its cell,
   and the sum of the kinds of a cell is not above its `seats` (a kind above the `seats` gives the 2
   errors); `M` + `F` + `T` is equal to the `seats` of the cell. A post has `byGender` in each of
-  its 6 cells or in none: when 1 or more cells have `byGender`, each other cell gets
-  `gender_split_partial`. The sum checks run only on values that have no error.
+  its cells or in none: when 1 or more cells have `byGender`, each other cell gets
+  `gender_split_partial`. The sum checks run only on values that have no error. A matrix has 1
+  form: an entry with `OBC` and with `OBC-A` or `OBC-B`, and an entry whose form is not the form of
+  the first entry that has one, gets `seat_obc_form_mixed` at its `vertical`. The form agrees with
+  the option codes of the form field `category`: the single form needs the option `O`, the split
+  form needs `A` and `B` (`seat_obc_form_mismatch` at `seatMatrix`; `params.options` has the needed
+  codes). The single form refuses the options `A` and `B` (`seat_obc_option_refused` at
+  `seatMatrix`; `params.options` has the refused codes of the list; owner answer Q4 of #118); the
+  split form allows an extra `O`. A file with a seat matrix and no field `category` is refused. The check is for 1 file: a
+  later version can have the other form (owner answer Q2 of #118).
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
@@ -3872,7 +3881,7 @@ by path, then by code. The codes of the file: `file_too_large`, `invalid_encodin
 `esahaj_channel_mismatch`, `duplicate_code`, `seat_post_unknown`, `seat_post_missing`,
 `seat_post_duplicate`, `seat_total_mismatch`, `horizontal_above_vertical`,
 `horizontal_sum_above_vertical`, `unknown_horizontal_kind`, `gender_split_mismatch`,
-`gender_split_partial`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
+`gender_split_partial`, `seat_obc_form_mixed`, `seat_obc_form_mismatch`, `seat_obc_option_refused`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
 canonical text (RFC 8785) of the file.
 
 ### The candidate file and the report
@@ -3896,7 +3905,8 @@ no age band or no fee row), `notConfigured` and `errors`. A difference from the 
 not fail the check: it is in `openPointResults`, never hidden. A report of a configuration with a
 seat matrix has the key `seatMatrix` (`posts`: the sums of each post; `totals`: the sums of all
 posts), so a person can compare the totals with the advertisement. The `byGender` of a post is
-the sum of the splits of its 6 cells, or `null` when the post has no split.
+the sum of the splits of its cells, or `null` when the post has no split. The `vertical` of a
+post and of the totals has the keys of the form of the matrix (`OBC`, or `OBC-A` and `OBC-B`).
 
 | Exit code | `check`                                                                                   |
 | --------- | ----------------------------------------------------------------------------------------- |

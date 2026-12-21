@@ -239,8 +239,12 @@ export interface VersionView extends VersionEntry {
   seatMatrix: SeatMatrixView | null;
 }
 
-/** A vertical category of a seat matrix, in this order in each answer (R1-11). */
-export type SeatCategory = 'UR' | 'SC' | 'ST' | 'OBC-A' | 'OBC-B' | 'EWS';
+/** A vertical category of a seat matrix (R1-11). `OBC`: the single form (R1-89). */
+export type SeatCategory = 'UR' | 'SC' | 'ST' | 'OBC' | 'OBC-A' | 'OBC-B' | 'EWS';
+
+/** 1 value for each category of the form of the matrix: `OBC`, or `OBC-A` and `OBC-B`. */
+export type SeatRecord<T> = Record<'UR' | 'SC' | 'ST' | 'EWS', T> &
+  Partial<Record<'OBC' | 'OBC-A' | 'OBC-B', T>>;
 
 export interface SeatGenderSplit {
   M: number;
@@ -258,16 +262,16 @@ export interface SeatCellView {
   byGender: SeatGenderSplit | null;
 }
 
-/** 1 post of a seat matrix with its sums and its 6 cells (lead answer Q4). */
+/** 1 post of a seat matrix with its sums and its cells (lead answer Q4). */
 export interface SeatPostView {
   post: string;
   total: number;
-  vertical: Record<SeatCategory, number>;
+  vertical: SeatRecord<number>;
   horizontal: Record<string, number>;
-  /** null unless each of the 6 cells has a gender split. */
+  /** null unless each of the cells has a gender split. */
   byGender: SeatGenderSplit | null;
   names: DriveNames;
-  cells: Record<SeatCategory, SeatCellView>;
+  cells: SeatRecord<SeatCellView>;
 }
 
 /** The seat matrix of a version (design §8.5): the kinds, the posts and the totals. */
@@ -276,7 +280,7 @@ export interface SeatMatrixView {
   posts: SeatPostView[];
   totals: {
     total: number;
-    vertical: Record<SeatCategory, number>;
+    vertical: SeatRecord<number>;
     horizontal: Record<string, number>;
   };
 }
