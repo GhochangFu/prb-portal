@@ -10,7 +10,7 @@
 // no value `edited` (the PDF of the submit) its HTML is the HTML of version 1.
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
 import { withEditedBlock } from './edited-block.js';
-import { withoutBlock } from './lines-block.js';
+import { withLinesBlock, withoutBlock } from './lines-block.js';
 
 const HTML = `<section class="page p1 {{fit_page_1}}">
   <div class="wm" aria-hidden="true">{{#each watermark_tiles}}<span>{{text}}</span>{{/each}}</div>
@@ -281,7 +281,7 @@ const DRIVE_BLOCKS: readonly string[] = [
 `,
 ];
 
-const HTML_V3 = withEditedBlock(
+const HTML_V3 = withLinesBlock(
   DRIVE_BLOCKS.reduce(withoutBlock, HTML_V2),
   '  <p class="row">Able to Speak, Read &amp; Write : <b>{{languages_text}}</b></p>',
   '  {{#each pdf_lines}}\n  <p class="ln">{{label}} : <b>{{value}}</b></p>\n  {{/each}}\n',
