@@ -3862,6 +3862,31 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   errors); `M` + `F` + `T` is equal to the `seats` of the cell. A post has `byGender` in each of
   its 6 cells or in none: when 1 or more cells have `byGender`, each other cell gets
   `gender_split_partial`. The sum checks run only on values that have no error.
+- `rules.profileAreas` (R1-87, optional): 0 to 200 entries
+  `{ "field": "hill_area", "districts": [], "subdivisions": ["55", "56", "58", "68"] }`. All 3
+  keys are necessary; write an empty list as `[]`. `field` is a `yes_no` field of the form that the
+  profile fills from the permanent address: the candidate does not answer it and cannot change it
+  (a value of the field in a section body gives `from_profile`). `districts` and `subdivisions`
+  are 0 to 200 master codes each (the `code` of a district or a subdivision of the masters, as
+  exact text: no trim, no leading zero removed, no name), and 1 of the 2 lists has 1 or more codes.
+  A rule, a `showIf` or a `requiredIf` reads the field as each other field. The value:
+  1. The permanent state is not West Bengal: `false`.
+  2. The permanent district code is in `districts`, or the permanent subdivision code is in
+     `subdivisions`: `true`. A master row that is not active still counts.
+  3. A list with codes, and the profile has no code for it (no district or no subdivision): no
+     value. A rule that reads the field gives `unknown`.
+  4. Else `false`.
+
+  The errors: `unknown_field` (not a field of the form), `not_yes_no` (the field is not `yes_no`),
+  `reserved_id` (a profile or claim field: `gender`, `category`, `domicile_state`, `ews`,
+  `service_group`, `nco`, `msp`, `departmental`, or the birth date field of `rules.age`),
+  `duplicate` (a second entry of the field, or a code 2 times in a list), `empty_area` (both lists
+  are empty), `too_large` (more than 200 entries or codes), `unknown_key`, `invalid_value`,
+  `unknown_code` (a code that is not in the masters; params `value` when the text has 64 UTF-16
+  units or less), and `from_profile` at `editWindow.fields[n]` (an area field cannot be in
+  `editWindow.fields`). The text of a rule on the field names the districts and the subdivisions
+  with their master names (English and Bengali), never with the codes. A submitted application
+  keeps the value of its profile snapshot.
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
@@ -3907,6 +3932,10 @@ the sum of the splits of its 6 cells, or `null` when the post has no split.
 A path that is not absolute is resolved against the folder where you started `pnpm` (`INIT_CWD`).
 The file must be `<root>/<driveCode>/v<n>.json`. `--root <dir>` sets another drives root (the
 default is `drives/`).
+
+`check` reads the district and subdivision codes of `rules.profileAreas` from the masters file
+`masters/v1.json` of the repository (the same rows as the master tables of `prb_central`). It
+makes no database call. A code that is not in the file gives `unknown_code` in `errors`.
 
 ### Make a new version
 
@@ -4310,6 +4339,10 @@ search all outputs for these values, and `packages/repo-tests` checks the source
    - `<path>: <code>`: the configuration file has an error. `test_candidates_missing`, or
      `test_candidates_failed (failed: <n>, gaps: <n>)` with 1 line for each mismatch and gap: run
      `check` and repair the files. Nothing is written.
+   - `rules.profileAreas[<i>].<list>[<j>]: unknown_code` (R1-87): a code of `districts` or
+     `subdivisions` is not a row of the master tables of `prb_central`. `record` reads the master
+     tables after the login check and before the drive database. Load the masters before the
+     record (see [The masters loader](#the-masters-loader)). Nothing is written.
    - `drive <code>: drive_not_found`: a version above 1 of a drive that has no database. Record
      version 1 first.
    - `drive <code>: drive_not_ready`: the `drive_database` row is in the state `creating` (see
