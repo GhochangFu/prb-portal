@@ -21,6 +21,12 @@ General` and a separate read-only line `Economically weaker section: Yes`. Now t
 3. **Another state = UR only.** A permanent address whose state is not `IN-WB` gives the category
    UR. The server refuses another category, the address save sets UR in the same write, and the
    personal form shows the category as a read-only value.
+4. **A community for 1 category only is not open to UR** (owner correction, relayed by the lead
+   session 2026-12-21). A drive community that is true only for ST (for example) is not available
+   to UR, from West Bengal or from another state. The form hides the options that the category
+   does not allow. The EFR meaning: Rabha, Meche, Kachari and Garo are ST only; Koch/Rajbansi is SC
+   only; Gorkha and Jalda are open to each category (Jalda: the Board still decides). The rules
+   `community_st` and `community_sc` apply to each state.
 
 ## Tasks
 
@@ -67,6 +73,27 @@ UR`. The browser check passes the state to `checkPersonal`.
   and the stored category is not UR (`addressSavedAs`). New texts `profile.saved.addressCategoryUr`
   and `profile.error.category.other_state_ur_only` (en and bn).
 - Tests: TC-R1-93-35, TC-R1-93-36, e2e TC-R1-93-41 to TC-R1-93-43.
+
+### Task 5: options limited by the drive category (`packages/rules`, portal)
+
+- The rules engine: a `pick_list` field can have `limitBy` (the id of another `pick_list`; in a
+  drive: `category`). An option can have `allowedFor` (codes of the `limitBy` field). The engine
+  source names no field ID (TC-R1-09-26), so the keys are generic. `parseRuleConfig` checks the
+  form of the keys and the references. `evaluateForm` refuses a value that is not allowed
+  (`option_not_allowed`, the value is not used). `isOptionAllowed(option, value)` is exported (also
+  from `@prb/application/form`).
+- The portal: `shownOptions` hides an option that the stored category value does not allow. New
+  text `apply.error.option_not_allowed` (en and bn).
+- A stored value that a new category does not allow (after a profile change): the value stays,
+  the engine refuses it, the section is incomplete, the form shows the field with no answer and
+  the error, and the candidate must select again before the submit. Owner question in the pull
+  request.
+- The `efr_test` fixture gets the field `efr_community` with the EFR meaning and the rules
+  `community_st` and `community_sc` for each state (with an `is_set` guard). The local file
+  `drives/efr_rifleman_2027/` is not in this item: the lead session changes it (v4) after the
+  merge.
+- README: the keys, the errors and the `is_set` guard.
+- Tests: TC-R1-93-17 to TC-R1-93-19 (changed), TC-R1-93-50 to TC-R1-93-69.
 
 ## Not in this item
 
