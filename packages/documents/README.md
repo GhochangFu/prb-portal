@@ -76,11 +76,14 @@ renderTemplate(
 ## Library
 
 `LIBRARY` is a frozen list in code: `application_pdf_standard` versions `1` and `2` and
-`application_pdf_legacy` versions `1` (R1-76) and `2`. A drive file names a code
-(`templates.applicationPdf`); the default is `application_pdf_standard`. `findTemplate` gives the
-highest version of a code. A template changes only through a pull request (design conflict DC1);
-R1-30 adds the editor. The key `model` of a template selects the maker of the document model:
-`standard` (absent) or `legacy`. The job has no code of a drive or of a template in an `if`.
+`application_pdf_legacy` versions `1` (R1-76), `2` and `3` (R1-88, model `legacy_lines`). A drive
+file names a code (`templates.applicationPdf`); the default is `application_pdf_standard`.
+`findTemplate(kind, code)` gives the highest version of a code among the templates without the
+model `legacy_lines`; `findTemplate(kind, code, LIBRARY, { lines: true })` gives the highest version
+among those with it. A template changes only through a pull request (design conflict DC1); R1-30
+adds the editor. The key `model` of a template selects the maker of the document model: `standard`
+(absent), `legacy` or `legacy_lines`. The job selects `{ lines: true }` when the drive version has
+the key `pdf`; it has no code of a drive or of a template in an `if`.
 
 ### Version 2: the line "Edited on" (R1-22, owner answer Q13 (b) of 2026-12-18)
 
@@ -174,15 +177,83 @@ is cut silently.
 Each error is permanent: the job stops at the first attempt and makes no PDF. The log line
 `application_pdf_failed` has the code, the drive code and the application ID, never a value.
 
-| Code                     | Cause                                                                                    | What the operator does                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `checksum_key_missing`   | The drive uses the legacy template and the worker has no `APPLICATION_PDF_CHECKSUM_KEY`. | Put the key from the secret manager into the worker environment and start the worker again. The sweep adds the job again. |
-| `legacy_code_missing`    | A gender, category or service group value has no legacy code.                            | Tell the developers (a change of `src/legacy/codes.ts`) or publish a drive version with the legacy codes.                 |
-| `barcode_text_invalid`   | The application number or a code has a character outside `0-9` and `A-Z`.                | Tell the developers. The text is never cleaned.                                                                           |
-| `checksum_input_invalid` | A part of the checksum message is empty or has `\|`, or the mobile is not 10 digits.     | Tell the developers. Do the check of the application with the drive code and the application ID.                          |
-| `legacy_layout_overflow` | The page 2 load is more than 3000 (in most cases long declaration texts of the drive).   | Publish a drive version with shorter declaration texts, or with the template `application_pdf_standard`.                  |
-| `legacy_value_invalid`   | A date of birth, a submit time or a page number that is not valid.                       | Tell the developers.                                                                                                      |
-| `edit_record_missing`    | The application has an edit count and no `application_edit` row of that edit number.     | Tell the developers (the edit service writes the row in the transaction of the edit).                                     |
+| Code                     | Cause                                                                                                                                             | What the operator does                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checksum_key_missing`   | The drive uses the legacy template and the worker has no `APPLICATION_PDF_CHECKSUM_KEY`.                                                          | Put the key from the secret manager into the worker environment and start the worker again. The sweep adds the job again.                                     |
+| `legacy_code_missing`    | A gender, category or service group value has no legacy code.                                                                                     | Tell the developers (a change of `src/legacy/codes.ts`) or publish a drive version with the legacy codes.                                                     |
+| `barcode_text_invalid`   | The application number or a code has a character outside `0-9` and `A-Z`.                                                                         | Tell the developers. The text is never cleaned.                                                                                                               |
+| `checksum_input_invalid` | A part of the checksum message is empty or has `\|`, or the mobile is not 10 digits.                                                              | Tell the developers. Do the check of the application with the drive code and the application ID.                                                              |
+| `legacy_layout_overflow` | The page 2 load is more than 3000 (in most cases long declaration texts of the drive), or with a `pdf` block, the page 2 height is more than 850. | Publish a drive version with shorter declaration texts, fewer lines or a smaller `maxLength` of a text line, or with the template `application_pdf_standard`. |
+| `legacy_value_invalid`   | A date of birth, a submit time or a page number that is not valid.                                                                                | Tell the developers.                                                                                                                                          |
+| `edit_record_missing`    | The application has an edit count and no `application_edit` row of that edit number.                                                              | Tell the developers (the edit service writes the row in the transaction of the edit).                                                                         |
+
+### The lines of the drive file (`pdf`, version 3)
+
+R1-88 (owner answer EFR-Q15 of 2026-12-21). Plan:
+[R1-88](../../docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md). The optional top-level key
+`pdf` of a drive file gives the lines and the examination rows that the legacy layout prints, their
+order and a label for each line:
+
+```json
+"pdf": {
+  "examinations": ["madhyamik"],
+  "lines": [
+    { "field": "efr_community", "label": { "en": "EFR Community", "bn": "ইএফআর সম্প্রদায়" } },
+    { "field": "driving_licence_no", "label": { "en": "Driving Licence No.", "bn": "ড্রাইভিং লাইসেন্স নং" }, "hidden": "omit" }
+  ]
+}
+```
+
+- **No key `pdf`:** the drive keeps version `2` and the model of `legacyDocumentModelOf`. Its PDFs
+  are not made again (the source digest holds the template version).
+- **With the key:** version `3` and the model of `legacyLinesDocumentModelOf`. The lines change only
+  with a new published drive version; the PDF of an application uses the drive version of its row.
+- **Fixed part** (the same with and without the key): header, form title, checksum, barcodes,
+  application number, letter, photo, post, name, gender, category, date of birth, parents, marital
+  status, husband, mobile, email, the 2 addresses, the header of page 2, `Class X Pass`, the head of
+  the education table, language, community, religion, the 4 fee lines, declaration, place, date,
+  signature, `Edited on`, footers, page numbers, watermark.
+- **Drive part:** the education rows of `examinations` (1 to 4 of `madhyamik`, `higher_secondary`,
+  `graduation`, `post_graduation`, no repeat; default: all 4 in this order) and the lines, in the
+  order of the file, on page 2 after the education table. With the key, the 7 R1-76 blocks of the
+  fields `ews`, `service_group` (with the service table), `msp`, `nco`, `govt_employed` and
+  `criminal_case` do not print; a drive that wants them lists them as lines.
+- **A line** is `{label.en} : {value}`; the label is the text of the block, not the field label.
+  `label.bn` is checked and stored, and not printed (the layout is English).
+- **Value texts:** yes/no `Yes` / `No`; pick list: the `en` label of the option (a code that is not
+  an option prints as stored); number: with the `decimals` of the field (`170` with 1 decimal prints
+  `170.0`); date: `dd/mm/yyyy`; text: as stored. An empty value prints nothing after the colon. A
+  field hidden by `showIf` prints `Not Applicable` (`hidden` `not_applicable`, the default) or no
+  line (`hidden` `omit`); its stored value never prints.
+
+The drive check (`@prb/drives`) refuses the block with these codes (1 error for 1 fault):
+
+| Code                    | Path                    | Meaning                                                                           |
+| ----------------------- | ----------------------- | --------------------------------------------------------------------------------- |
+| `invalid_value`         | `pdf`, `pdf.lines`, ... | Wrong type, 0 or more than 25 lines, a bad examination name, a bad `hidden` rule. |
+| `missing`               | `pdf.lines`, `label`    | A required key is absent.                                                         |
+| `missing_label`         | `...label.en` / `.bn`   | An empty label.                                                                   |
+| `too_long`              | `...label.en` / `.bn`   | A label of more than 50 code points (`{ max: 50 }`).                              |
+| `not_nfc`               | `...label.bn`           | A label that is not NFC.                                                          |
+| `duplicate`             | `pdf.lines[i].field`    | A field of an earlier line, or an examination 2 times.                            |
+| `too_many_lines`        | `pdf.lines`             | More lines than `25 - 7 * (examinations - 1)`: 25, 18, 11 or 4 (`{ max }`).       |
+| `unknown_field`         | `pdf.lines[i].field`    | Not a form field of the drive (`{ field }`).                                      |
+| `fixed_field`           | `pdf.lines[i].field`    | `gender`, `category` or the birth date field: they print in the fixed part.       |
+| `text_too_long`         | `pdf.lines[i].field`    | A `text` field with a `maxLength` of more than 200 code points (`{ max: 200 }`).  |
+| `needs_legacy_template` | `pdf`                   | `templates.applicationPdf` is not `application_pdf_legacy`.                       |
+| `unknown_key`           | `pdf...`                | A key that the block does not know.                                               |
+
+**The page fit with the lines.** Page 1 keeps the rule of R1-76. Page 2 has its own measure, in
+units of 0.1 em: each education row, line and declaration item is `13 * rows + gap` (gap 5, 2, 3).
+`rows` counts the code points of the text against `LINES_ROW` = 52, 58, 71 code points for `f0`,
+`f1`, `f2` (the count of the widest letters, bold `ঞ` and `W`, in 1 row, measured with Chromium);
+a line that does not fit 1 row gets 1 more row. The class is the first of `f0`, `f1`, `f2` whose
+height is not more than `PAGE_2_LINES_LIMITS` = 640, 720, 850 (measured: at each limit 3 mm or more
+stay free above the footer). More: the permanent error `legacy_layout_overflow`, never a cut text
+and never a third page. With labels of 50 code points and the count rule, a list of 1-row lines fits
+for each candidate. Long `text` values (up to 200 code points each) can still give
+`legacy_layout_overflow` (open question OQ-10). Then publish a drive version with fewer lines or a
+smaller `maxLength`.
 
 ### Not in this item
 

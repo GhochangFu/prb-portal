@@ -1318,3 +1318,23 @@ None. The item keeps design §12.2 rule 1 (a drive selects a library template), 
 field list, escaped values, no script, no outside link), rule 4 (versions 1 and 2 of the template
 do not change; the lines change only with a new drive version), rule 5 (the row records the
 template code and version and the digest of the model) and §12.3. No migration is necessary.
+
+## Build changes
+
+The build (Tasks 7 to 9) changed the plan in these points. The test-case file has each edit
+(E16 to E25, old -> new).
+
+- **Rows of a line (P11).** `LINES_ROW` is 52, 58, 71 code points for `f0`, `f1`, `f2` (the widest
+  bold letters, `ঞ` and `W`, measured with the Chromium of Playwright), not 80, 90, 110. A line
+  that does not fit 1 row has 1 more row (a value without a space moves to a new row after its
+  label).
+- **Limits.** `PAGE_2_LINES_LIMITS` is 640, 720, 850 (not 460, 530, 700). Measured: at each limit
+  3 mm or more stay free above the footer (f0 3.75 mm, f1 4.37 mm, max 3.44 mm, worst case).
+- **Labels.** `DRIVE_LIMITS.pdfLabelLength` is 50 code points (not 100).
+- **Count.** `pdfLinesPerExamination` is 7: 25, 18, 11, 4 lines for 1 to 4 examination rows (not
+  25, 20, 15, 10). The longest lists of TC-R1-88-45 have 35.72 mm or more free above the footer.
+- **Text lines.** New check `text_too_long` (TC-R1-88-51): a `text` field that is a line has
+  `maxLength` 200 or less.
+- **Open question OQ-10 stays.** Many long `text` values (up to 200 code points each) can still
+  give `legacy_layout_overflow`: no PDF, never a cut text.
+- **Exports.** `PAGE_2_LINES_LIMITS` is exported from `@prb/documents` (for the e2e test).
