@@ -228,8 +228,9 @@ describe('drive-config record of a single-form seat matrix', () => {
     expect(conflict.err).toStrictEqual(['drive kp_si_2023 version 2: version_conflict']);
     expect(conflict.code).toBe(1);
     expect(await versionRows(2)).toStrictEqual([stored]);
-    expect(stored.content).toContain('"OBC"');
-    expect(stored.content).not.toContain('"OBC-A"');
+    // A key of the matrix (`"OBC":`), not the label "OBC-A" of the pick-list option.
+    expect(stored.content).toContain('"OBC":');
+    expect(stored.content).not.toContain('"OBC-A":');
     expect(await world.counts()).toStrictEqual(before);
   });
 });

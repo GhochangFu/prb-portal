@@ -80,7 +80,7 @@ describe('the single OBC form in the answers of the admin group', () => {
     // Review Focus line 4: UTF-8 in the answer, not an escaped form.
     expect(res.text).toContain('সাব-ইন্সপেক্টর');
     expect(res.text).not.toContain('\\u09');
-    expect(res.text).not.toContain('OBC-A');
+    expect(JSON.stringify(body.seatMatrix)).not.toContain('OBC-A');
 
     const after = await w.auditCounts();
     expect(after.event - before.event).toBe(1);
