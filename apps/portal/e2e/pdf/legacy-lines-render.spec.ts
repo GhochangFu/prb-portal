@@ -672,12 +672,16 @@ test('TC-R1-88-45 the longest allowed lists keep 2 pages and cut no text', async
   }
 });
 
-// The height of page 2 of P11 in 0.1 em (a copy of the formula with the literals of the plan, as
-// heightOf of lines-model.unit.test.ts).
-const ROW: Record<Fit, number> = { f0: 80, f1: 90, f2: 110 };
+// The height of page 2 of P11 in 0.1 em (a copy of the formula with the literals of the plan and of
+// the lead decision of 2026-12-21, as heightOf of lines-model.unit.test.ts).
+const ROW: Record<Fit, number> = { f0: 52, f1: 58, f2: 71 };
 
 function points(text: string): number {
   return Array.from(text).length;
+}
+
+function lineRows(n: number, c: Fit): number {
+  return n <= ROW[c] ? 1 : Math.ceil(n / ROW[c]) + 1;
 }
 
 function heightOf(model: LegacyLinesApplicationDocumentModel, c: Fit): number {
@@ -685,7 +689,7 @@ function heightOf(model: LegacyLinesApplicationDocumentModel, c: Fit): number {
   let height = 0;
   for (const row of model.education_rows) height += 13 * rows(3 * points(row.board)) + 5;
   for (const line of model.pdf_lines) {
-    height += 13 * rows(points(line.label) + 3 + points(line.value)) + 2;
+    height += 13 * lineRows(points(line.label) + 3 + points(line.value), c) + 2;
   }
   for (const item of model.legacy_declarations) {
     height += 13 * rows(points(item.number) + 1 + points(item.text)) + 3;
@@ -693,102 +697,116 @@ function heightOf(model: LegacyLinesApplicationDocumentModel, c: Fit): number {
   return height + 13 * 2 * (rows(2 * points(model.name)) - 1);
 }
 
-/** The longest value of remarks_1 and remarks_2 (maxLength of DRV_LONG). */
-const REMARKS_MAX = 2000;
+/** The largest value of a remarks field of DRV_LONG (maxLength 200), and the count of fields. */
+const REMARK_MAX = 200;
+const REMARKS = 14;
 
-/** A value of a remarks line so that the line `R : value` has exactly `rows` rows at c. */
-function remarkOf(rows: number, c: Fit): string {
-  const length = rows * ROW[c] - points('R : ');
-  return 'WB-SECRET-VALUE-' + 'X'.repeat(length - 16);
+/**
+ * A value of `letter` so that the line `R : value` has exactly `rows` rows at c (1, or 3 and more),
+ * or undefined when it would be longer than REMARK_MAX.
+ */
+function remarkOf(rows: number, c: Fit, letter: string): string | undefined {
+  const n = rows === 1 ? ROW[c] : Math.min((rows - 1) * ROW[c], points('R : ') + REMARK_MAX);
+  const value = letter.repeat(n - points('R : '));
+  return lineRows(n, c) === rows ? value : undefined;
 }
 
 /**
  * The hand-made block of TC-R1-88-46 (the helpers of TC-R1-88-29): `short` lines of
- * computer_knowledge (label A), then 1 line for each entry of `longRows` (remarks_1, remarks_2).
+ * computer_knowledge (label A), then 1 line of remarks_i for each value of `remarks`.
  */
-function fitCase(short: number, longRows: readonly number[], c: Fit) {
+function fitCase(short: number, remarks: readonly string[]) {
   const lines: PdfFacts['lines'] = Array.from({ length: short }, () => ({
     field: 'computer_knowledge',
     label: { en: 'A', bn: 'ক' },
     hidden: 'not_applicable' as const,
   }));
   const values: Record<string, string> = {};
-  for (const [index, rows] of longRows.entries()) {
+  remarks.forEach((value, index) => {
     const field = `remarks_${String(index + 1)}`;
     lines.push({ field, label: { en: 'R', bn: 'খ' }, hidden: 'not_applicable' });
-    values[field] = remarkOf(rows, c);
-  }
-  const candidate = withValues(E1, values);
-  const model = linesModelOf(
-    efrView(candidate, longDriveEdit),
+    values[field] = value;
+  });
+  return linesModelOf(
+    efrView(withValues(E1, values), longDriveEdit),
     { examinations: ['madhyamik'], lines },
     FT_EFR,
   );
-  return { model, values };
 }
 
-/** The count of short lines (15 each) that gives the height `target` with the long lines. */
-function shortFor(target: number, longRows: readonly number[], c: Fit): number | undefined {
-  const rest = target - heightOf(fitCase(0, longRows, c).model, c);
-  return rest >= 0 && rest % 15 === 0 ? rest / 15 : undefined;
+/**
+ * The remarks values and the count of short lines that give the height `target` at c. `widest`:
+ * as many remarks lines of 200 letters `letter` as possible; else as few remarks lines as possible.
+ */
+function caseAt(
+  target: number,
+  c: Fit,
+  letter: string,
+  widest: boolean,
+): { short: number; remarks: string[] } {
+  const base = heightOf(fitCase(0, []), c);
+  const full = letter.repeat(REMARK_MAX);
+  const counts = Array.from({ length: REMARKS }, (_, index) => index);
+  if (widest) counts.reverse();
+  const others: string[][] = [[]];
+  for (const first of [1, 3, 4, 5, 6]) {
+    for (const second of [0, 1, 3, 4, 5, 6]) {
+      const values = [first, second]
+        .filter((rows) => rows > 0)
+        .map((rows) => remarkOf(rows, c, letter));
+      if (values.every((value) => value !== undefined)) others.push(values);
+    }
+  }
+  const heightOfLine = (value: string) => 13 * lineRows(points('R : ') + points(value), c) + 2;
+  for (const count of counts) {
+    for (const extra of others) {
+      if (count + extra.length > REMARKS) continue;
+      const remarks = [...Array<string>(count).fill(full), ...extra];
+      const rest = remarks.reduce((sum, value) => sum - heightOfLine(value), target - base);
+      if (rest >= 0 && rest % 15 === 0) return { short: rest / 15, remarks };
+    }
+  }
+  throw new Error('no case for the height');
 }
 
 test('TC-R1-88-46 a page 2 at each limit of the fit rule keeps its text above the footer', async () => {
-  const maxRows = Math.floor((REMARKS_MAX + points('R : ')) / ROW.f2);
-  const cases: { name: string; c: Fit; short: number; longRows: number[] }[] = [];
-  for (const [name, target, c] of [
-    ['f0', PAGE_2_LINES_LIMITS.f0, 'f0'],
-    ['f1', PAGE_2_LINES_LIMITS.f1, 'f1'],
-    ['max, short lines', PAGE_2_LINES_LIMITS.max, 'f2'],
-  ] as const) {
-    let found = false;
-    for (let rows = 0; rows <= 15 && !found; rows += 1) {
-      const longRows = rows === 0 ? [] : [rows];
-      const short = shortFor(target, longRows, c);
-      if (short !== undefined) {
-        cases.push({ name, c, short, longRows });
-        found = true;
+  const limits: [Fit, number][] = [
+    ['f0', PAGE_2_LINES_LIMITS.f0],
+    ['f1', PAGE_2_LINES_LIMITS.f1],
+    ['f2', PAGE_2_LINES_LIMITS.max],
+  ];
+  for (const [c, target] of limits) {
+    for (const [kind, letter, widest] of [
+      ['short lines', 'X', false],
+      ['all W', 'W', true],
+      ['all ঞ', 'ঞ', true],
+    ] as const) {
+      const { short, remarks } = caseAt(target, c, letter, widest);
+      const name = `${c} ${kind}`;
+      const model = fitCase(short, remarks);
+      expect(heightOf(model, c), name).toBe(target);
+      expect(model.fit_page_2, name).toBe(c);
+      const pdf = await renderer.render(linesHtmlOfModel(model));
+      const pages = pagesOf(pdf);
+      expect(pages, name).toHaveLength(2);
+      const [, two] = pages;
+      if (two === undefined) throw new Error('2 pages');
+      const free = freeBelow(two);
+      test.info().annotations.push({
+        type: 'freeBelow',
+        description: `${name}: ${String(short)} short lines, ${String(remarks.length)} remarks lines, freeBelow ${free.toFixed(2)} mm`,
+      });
+      expect(free, name).toBeGreaterThanOrEqual(3);
+      expect(
+        findAll(two, 'Full signature of the candidate (only in Long Hand)'),
+        name,
+      ).toHaveLength(1);
+      // No text is cut: each full value is in the text of page 2.
+      const text2 = pageNoSpace(two);
+      for (const value of new Set(remarks)) {
+        const expected = remarks.filter((item) => item === value).length;
+        expect(count(text2, noSpace(`R : ${value}`)), name).toBeGreaterThanOrEqual(expected);
       }
-    }
-    expect(found, name).toBe(true);
-  }
-  // As few short lines as the 2 long lines permit.
-  let best: { short: number; longRows: number[] } | undefined;
-  for (let a = maxRows; a >= 1; a -= 1) {
-    for (let b = a; b >= 1; b -= 1) {
-      const short = shortFor(PAGE_2_LINES_LIMITS.max, [a, b], 'f2');
-      if (short !== undefined && (best === undefined || short < best.short)) {
-        best = { short, longRows: [a, b] };
-      }
-    }
-  }
-  if (best === undefined) throw new Error('no case with 2 long lines');
-  cases.push({ name: 'max, 2 long lines', c: 'f2', ...best });
-
-  for (const { name, c, short, longRows } of cases) {
-    const { model, values } = fitCase(short, longRows, c);
-    const target =
-      c === 'f0'
-        ? PAGE_2_LINES_LIMITS.f0
-        : c === 'f1'
-          ? PAGE_2_LINES_LIMITS.f1
-          : PAGE_2_LINES_LIMITS.max;
-    expect(heightOf(model, c), name).toBe(target);
-    expect(model.fit_page_2, name).toBe(c);
-    const pdf = await renderer.render(linesHtmlOfModel(model));
-    const pages = pagesOf(pdf);
-    expect(pages, name).toHaveLength(2);
-    const [, two] = pages;
-    if (two === undefined) throw new Error('2 pages');
-    const free = freeBelow(two);
-    test.info().annotations.push({
-      type: 'freeBelow',
-      description: `${name}: ${String(short)} short lines, long rows [${longRows.join(', ')}], freeBelow ${free.toFixed(2)} mm`,
-    });
-    expect(free, name).toBeGreaterThanOrEqual(3);
-    const text2 = pageNoSpace(two);
-    for (const value of Object.values(values)) {
-      expect(text2.includes(noSpace(`R : ${value}`)), name).toBe(true);
     }
   }
 });
