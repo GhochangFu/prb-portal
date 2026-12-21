@@ -57,5 +57,7 @@ describe('R1-87 an address move and the submit at the same time', () => {
       expect(extra.hill_area).toBe(HILL_CODES.includes(code));
     }
     expect(seen).toHaveLength(RUNS);
+    // The snapshot check above ran: at least 1 submit was accepted.
+    expect(seen.filter((entry) => entry === 'accepted').length, seen.join(',')).toBeGreaterThan(0);
   }, 600_000);
 });
