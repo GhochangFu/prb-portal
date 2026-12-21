@@ -8,11 +8,15 @@ import { hashPassword } from '@prb/accounts';
 import { ConfigError } from '@prb/config';
 import { runApplicationPdf } from '@prb/documents/jobs';
 import {
+  E1,
   F1,
   K1,
   createFakeRenderer,
+  efrSeedOptions,
   legacySeedOptions,
   seedSubmittedApplication,
+  type LegacyCandidate,
+  type SeedOptions,
 } from '@prb/documents/test-support';
 import { createFileStore } from '@prb/files';
 import { driveDb, withAdmin } from '@prb/test-world';
@@ -97,13 +101,33 @@ async function legacyCandidate(
   w: ProfileWorld,
   c: ApiApp,
 ): Promise<{ id: string; applicationId: string; cookie: string }> {
+  return seededCandidate(w, c, F1, legacySeedOptions(F1));
+}
+
+/**
+ * P30 of R1-88: the EFR-like candidate E1 on the drive file with a pdf block (efrSeedOptions), and
+ * its PDF made by the job with the key K1 and the fake renderer.
+ */
+async function efrCandidate(
+  w: ProfileWorld,
+  c: ApiApp,
+): Promise<{ id: string; applicationId: string; cookie: string }> {
+  return seededCandidate(w, c, E1, efrSeedOptions(E1));
+}
+
+async function seededCandidate(
+  w: ProfileWorld,
+  c: ApiApp,
+  candidate: LegacyCandidate,
+  options: SeedOptions,
+): Promise<{ id: string; applicationId: string; cookie: string }> {
   const config = filesConfig();
   const root = createFileStore({ ...config, s3: { ...config.s3, ...objectStore().rootKeys } });
   const store = createFileStore(config);
   try {
     const seeded = await seedSubmittedApplication(
       { audit: w.pg, store: root },
-      { ...legacySeedOptions(F1), driveCode: DBW },
+      { ...options, driveCode: DBW },
     );
     const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
     const result = await runApplicationPdf(
@@ -126,7 +150,7 @@ async function legacyCandidate(
         passwordHash,
       ]),
     );
-    const cookie = await w.login(c, F1.profile.contact.mobile, password);
+    const cookie = await w.login(c, candidate.profile.contact.mobile, password);
     return { id: seeded.candidateId, applicationId: seeded.applicationId, cookie };
   } finally {
     root.close();
@@ -444,5 +468,46 @@ describe('the download of the application PDF', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ actor_role: 'candidate', actor_id: p20.id });
     expect(await pdfEvents(w, p21.applicationId)).toHaveLength(0);
+  });
+
+  it('TC-R1-88-39 the PDF of a drive with a pdf block goes only to its owner', async () => {
+    const { w, c } = await setup();
+    // P31 first: its submit uses the published version 1 of the drive; it has no PDF.
+    const p31 = await submittedCand(w, c);
+    const p30 = await efrCandidate(w, c);
+    const [row] = await withAdmin(w.pg, driveDb(DBW), async (client) => {
+      const result = await client.query<{
+        sha256: string;
+        template_code: string;
+        template_version: number;
+      }>(
+        'select sha256, template_code, template_version from public.application_document where application_id = $1 order by id',
+        [p30.applicationId],
+      );
+      return result.rows;
+    });
+    expect(row?.template_code).toBe('application_pdf_legacy');
+    expect(row?.template_version).toBe(3);
+
+    const none = await pdf(c, undefined, DBW);
+    expectError(none, 401, 'unauthorized');
+    const other = await pdf(c, p31.cookie, DBW, { query: '?applicationNo=EF27000001' });
+    expectError(other, 404, 'pdf_not_ready');
+    for (const res of [none, other]) {
+      for (const value of ['EF27000001', 'BIKASH', 'WB-TEST-0099']) {
+        expect(`${res.text} ${res.headers.location ?? ''}`.includes(value), value).toBe(false);
+      }
+    }
+
+    const link = redirectOf(await pdf(c, p30.cookie, DBW));
+    const got = await fetch(link);
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-disposition')).toBe('attachment; filename="EF27000001.pdf"');
+    expect(base64Sha(new Uint8Array(await got.arrayBuffer()))).toBe(row?.sha256);
+
+    const events = await pdfEvents(w, p30.applicationId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ actor_role: 'candidate', actor_id: p30.id });
+    expect(await pdfEvents(w, p31.applicationId)).toHaveLength(0);
   });
 });

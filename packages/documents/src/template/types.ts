@@ -15,8 +15,11 @@ export interface DocumentTemplate {
   /** An integer of 1 or more. */
   version: number;
   kind: TemplateKind;
-  /** The maker of the document model (R1-76, planner decision P1). Absent: 'standard'. */
-  model?: 'standard' | 'legacy';
+  /**
+   * The maker of the document model (R1-76, planner decision P1). Absent: 'standard'. R1-88:
+   * 'legacy_lines' is the legacy layout with the lines of the drive file (`pdf_lines`).
+   */
+  model?: 'standard' | 'legacy' | 'legacy_lines';
   texts: Readonly<Record<TemplateLanguage, TemplateText>>;
 }
 

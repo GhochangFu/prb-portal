@@ -26,7 +26,12 @@ import { z } from 'zod';
 import { applicationHtmlOf } from '../html.js';
 import { documentKeyOf } from '../keys.js';
 import { findTemplate, LIBRARY } from '../library/index.js';
-import { legacyDocumentModelOf, type LegacyApplicationDocumentModel } from '../legacy/model.js';
+import {
+  legacyDocumentModelOf,
+  legacyLinesDocumentModelOf,
+  type LegacyApplicationDocumentModel,
+  type LegacyLinesApplicationDocumentModel,
+} from '../legacy/model.js';
 import { documentModelOf, sourceDigestOf, type ApplicationDocumentModel } from '../model.js';
 import { PdfRenderError, type PdfRenderer } from '../renderer.js';
 import type { DocumentTemplate } from '../template/types.js';
@@ -51,7 +56,8 @@ export interface PdfJobDeps {
   renderer: PdfRenderer;
   logger: DocumentsLogger;
   /**
-   * APPLICATION_PDF_CHECKSUM_KEY (R1-76). Only a template with the model 'legacy' needs it.
+   * APPLICATION_PDF_CHECKSUM_KEY (R1-76). Only a template with the model 'legacy' or
+   * 'legacy_lines' (R1-88) needs it.
    * undefined: not set. The job never logs it.
    */
   checksumKey?: string | undefined;
@@ -344,6 +350,8 @@ async function runOnDrive(
     'application_pdf',
     version.facts.templates?.applicationPdf ?? DEFAULT_APPLICATION_PDF_TEMPLATE,
     deps.library ?? LIBRARY,
+    // R1-88: a drive version with a `pdf` block gets the template of the lines.
+    { lines: version.facts.pdf !== undefined },
   );
   if (template === undefined) throw new DocumentJobError('template_not_found');
   fields.templateCode = template.code;
@@ -418,14 +426,14 @@ function modelOf(
   language: 'en' | 'bn',
   facts: DriveFacts,
   editedAt: Date | undefined,
-): ApplicationDocumentModel | LegacyApplicationDocumentModel {
-  if (template.model === 'legacy') {
+): ApplicationDocumentModel | LegacyApplicationDocumentModel | LegacyLinesApplicationDocumentModel {
+  if (template.model === 'legacy' || template.model === 'legacy_lines') {
     if (deps.checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
-    return legacyDocumentModelOf(view, {
-      formTitle: facts.formTitle?.en,
-      checksumKey: deps.checksumKey,
-      editedAt,
-    });
+    const options = { formTitle: facts.formTitle?.en, checksumKey: deps.checksumKey, editedAt };
+    if (template.model === 'legacy') return legacyDocumentModelOf(view, options);
+    // R1-88: the lines of the drive version. A template of the lines needs a `pdf` block.
+    if (facts.pdf === undefined) throw new DocumentJobError('template_invalid');
+    return legacyLinesDocumentModelOf(view, { ...options, pdf: facts.pdf });
   }
   return documentModelOf(view, language, { editedAt });
 }
@@ -433,7 +441,8 @@ function modelOf(
 interface PdfSource {
   template: DocumentTemplate;
   language: 'en' | 'bn';
-  model: ApplicationDocumentModel | LegacyApplicationDocumentModel;
+  model:
+    ApplicationDocumentModel | LegacyApplicationDocumentModel | LegacyLinesApplicationDocumentModel;
   digest: string;
   photo: { key: string; sizeBytes: number; sha256: string };
   signature: { key: string; sizeBytes: number; sha256: string };

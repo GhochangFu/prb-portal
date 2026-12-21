@@ -115,6 +115,9 @@ const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freez
   // R1-22, owner answer Q13 (b) of 2026-12-18: the line of a PDF made after an edit (version 2 of
   // each template). 1 item after an edit; no value for the PDF of the submit (edit_no 0).
   edited: optionalList({ text: TEXT }),
+  // R1-88: the lines that the drive file chooses (the model of legacyLinesDocumentModelOf). Only
+  // version 3 of application_pdf_legacy uses the list.
+  pdf_lines: list({ label: TEXT, value: OPTIONAL_TEXT }),
 });
 
 export const DOCUMENT_FIELDS: Readonly<Record<TemplateKind, Readonly<Record<string, FieldSpec>>>> =

@@ -11,6 +11,7 @@ import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
 import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
+import { checkPdfFields } from './pdf.js';
 import { PREVIEW_UPLOAD_IDS } from './preview.js';
 import { OBC_FORM_OPTIONS, OBC_FORM_REFUSED_OPTIONS } from './seat-matrix.js';
 import type {
@@ -375,6 +376,7 @@ function checkRules(
   }
   checkDocumentRanges(config, checked.uploads, errors);
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
+  checkPdfFields(config, checked.facts?.pdf ?? null, errors);
   checkSeatObcForm(config, checked.seatObcForm, errors);
   return config;
 }
