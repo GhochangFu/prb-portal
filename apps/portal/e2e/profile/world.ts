@@ -213,6 +213,9 @@ export interface World {
   // FULL (OLD plus the legacy values), both written with SQL as a test seed (no audit row). The
   // account must exist. The row has no Aadhaar number.
   seedOld(accountId: string): Promise<void>;
+  // R1-93: writes the category into the row of the account, as a profile from before R1-93 (an
+  // address in another state with a reserved category). A test seed: no audit row.
+  seedCategory(accountId: string, category: string): Promise<void>;
   seedFull(accountId: string, changes?: Partial<FullValues>): Promise<void>;
   checkChain(): Promise<ChainCheckResult[]>; // audit_link, then checkAuditChain of the 2 tables
   messages(): Promise<SentMessage[]>;
@@ -402,6 +405,14 @@ export function createWorld(connections: Connections): World {
       };
     },
     seedOld: (accountId) => writeRow(accountId, OLD_VALUES, false),
+    seedCategory: (accountId, category) =>
+      asAdmin(async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query('update public.candidate_profile set category = $1 where account_id = $2', [
+          category,
+          accountId,
+        ]);
+      }),
     seedFull: (accountId, changes = {}) =>
       writeRow(
         accountId,

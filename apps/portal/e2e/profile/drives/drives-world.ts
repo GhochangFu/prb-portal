@@ -158,15 +158,18 @@ export const test = base.extend<{ drives: Drives }>({
           email: `drive${n}@example.test`,
           password: testPassword('candidate'),
         };
-        await world.seedAccount(input);
+        const account = await world.seedAccount(input);
         await world.logIn(page, input);
+        // R1-93: a profile with another state is UR. A reserved category with another state (a
+        // profile from before R1-93) is saved as UR, then written into the row.
+        const old = values.state !== 'IN-WB' && values.category !== 'UR';
         const bodies: Record<Exclude<ProfileSection, 'aadhaar'>, Record<string, unknown>> = {
           personal: {
             ...PERS1,
             fatherName: 'SUBRATA MONDAL',
             motherName: 'MITA MONDAL',
             gender: values.gender,
-            category: values.category,
+            category: old ? 'UR' : values.category,
           },
           address: addressBody(values.state === 'IN-WB' ? ADDR1 : ADDR3),
           education: { items: EDU1 },
@@ -180,6 +183,8 @@ export const test = base.extend<{ drives: Drives }>({
             throw new Error(`cand: ${section} gives ${String(res.status())}`);
           }
         }
+        if (old && sections.includes('personal'))
+          await world.seedCategory(account.id, values.category);
         return input;
       },
     };
