@@ -2537,7 +2537,7 @@ The rules, the codes and the operator steps are in
 
 A drive file can have the optional top-level key `pdf` (only with the template
 `application_pdf_legacy`). It gives the education rows (`examinations`) and the lines (`lines`:
-field, label `en` and `bn`, `hidden` rule) that page 2 of the legacy PDF prints, in the order of the
+field, label `en` and the optional `bn`, `hidden` rule) that page 2 of the legacy PDF prints, in the order of the
 file. Plan: [R1-88](docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md).
 
 - A drive file with no key `pdf` keeps its hash, template version `2` and the PDF of R1-76. No file

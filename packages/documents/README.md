@@ -219,7 +219,8 @@ order and a label for each line:
   fields `ews`, `service_group` (with the service table), `msp`, `nco`, `govt_employed` and
   `criminal_case` do not print; a drive that wants them lists them as lines.
 - **A line** is `{label.en} : {value}`; the label is the text of the block, not the field label.
-  `label.bn` is checked and stored, and not printed (the layout is English).
+  `label.en` is required. `label.bn` is optional (owner answer OQ-4 (b) of #119): when it is
+  given, it has the same checks as `en` and is stored, but not printed (the layout is English).
 - **Value texts:** yes/no `Yes` / `No`; pick list: the `en` label of the option (a code that is not
   an option prints as stored); number: with the `decimals` of the field (`170` with 1 decimal prints
   `170.0`); date: `dd/mm/yyyy`; text: as stored. An empty value prints nothing after the colon. A

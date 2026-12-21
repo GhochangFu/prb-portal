@@ -254,3 +254,7 @@ column "New".
 | OQ-5 | Is the `pdf` block legal with the standard template?                                   | No: `needs_legacy_template` (AS-4).                                                                                       | -11                |
 | OQ-6 | The place of the lines on the form.                                                    | 1 block on page 2 after the education table (AS-6).                                                                       | -17, -41           |
 | OQ-7 | The format of a number.                                                                | The `decimals` of the field (`170` with decimals 1 prints `170.0`).                                                       | -20                |
+
+### Edit after the owner answers of #119 (2026-12-21)
+
+- **E26 (OQ-4 (b), TC-R1-88-06):** old: `{ "en": "EFR" }` (no `bn`) gives `pdf.lines[0].label.bn` `missing`. New: `label.bn` is optional. `{ "en": "EFR" }` loads with no error, and the facts label is `{ "en": "EFR" }` (no `bn` key). `{ "bn": "ইএফআর" }` (no `en`) gives `pdf.lines[0].label.en` `missing`. A given `bn` has the same checks as before: `''` and `'   '` give `missing_label`, a space at the start gives `invalid_value`, more than 50 code points gives `too_long` `{ max: 50 }`, and a text that is not NFC gives `not_nfc`.
