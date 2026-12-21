@@ -5,7 +5,7 @@ import { loadDriveConfig } from '../src/loader.js';
 import { getAt, setAt } from './support/edit.js';
 import type { FileCopy, JsonObject } from './support/edit.js';
 import { driveText } from './support/files.js';
-import { LSI, SI, k1, sm1, sm1Matrix, sm1Posts } from './support/seat-matrix.js';
+import { LSI, SI, k1, sm1, sm1Matrix, sm1Posts, so1 } from './support/seat-matrix.js';
 
 const CODE = 'kp_cons_2024';
 const CODES = ['kp_cons_2024', 'kp_si_2023', 'wbp_cons_2024', 'wbp_si_2024'] as const;
@@ -446,5 +446,121 @@ describe('TC-R1-11-30 a change of the posts or of the seat matrix shows in the s
       },
     ]);
     expectNoVersion(view);
+  });
+});
+
+describe('TC-R1-89-19 a change of the cell OBC shows in the section other', () => {
+  function load(copy: FileCopy): DriveConfigResult & { ok: true } {
+    const result = loadDriveConfig(copy.bytes, copy.path);
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.errors));
+    }
+    return result;
+  }
+
+  function sectionsOf(a: DriveConfigResult, b: DriveConfigResult) {
+    const view = describeConfigChanges(a, b);
+    if (!view.ok) {
+      throw new Error(view.code);
+    }
+    return view;
+  }
+
+  it('TC-R1-89-19 a change of the seats of the cell OBC has the item seat post si', () => {
+    const so2 = load(so1(undefined, 2));
+    const so3b = load(
+      so1((config) => {
+        setAt(config, `${SI}.OBC.seats`, 16);
+        setAt(config, `${SI}.UR.seats`, 41);
+      }, 3),
+    );
+    const view = sectionsOf(so2, so3b);
+    expect(view.sections.other).toStrictEqual([
+      {
+        path: 'seatMatrix.posts[0].vertical.OBC.seats',
+        item: 'seat post si',
+        change: 'changed',
+        old: 17,
+        new: 16,
+      },
+      {
+        path: 'seatMatrix.posts[0].vertical.UR.seats',
+        item: 'seat post si',
+        change: 'changed',
+        old: 40,
+        new: 41,
+      },
+    ]);
+    for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
+      expect(view.sections[section]).toStrictEqual([]);
+    }
+    const paths = SECTIONS.flatMap((section) => view.sections[section].map((c) => c.path));
+    expect(paths).not.toContain('version');
+    expect(paths).not.toContain('rules.version');
+  });
+});
+
+describe('TC-R1-89-20 a later version with the other OBC form', () => {
+  function load(copy: FileCopy): DriveConfigResult & { ok: true } {
+    const result = loadDriveConfig(copy.bytes, copy.path);
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.errors));
+    }
+    return result;
+  }
+
+  function sectionsOf(a: DriveConfigResult, b: DriveConfigResult) {
+    const view = describeConfigChanges(a, b);
+    if (!view.ok) {
+      throw new Error(view.code);
+    }
+    return view;
+  }
+
+  const single = {
+    si: { seats: 17, horizontal: { msp: 1 } },
+    lsi: { seats: 4, byGender: { F: 4 } },
+  };
+  const splitA = {
+    si: { seats: 10, horizontal: { msp: 1 } },
+    lsi: { seats: 2, byGender: { F: 2 } },
+  };
+  const splitB = { si: { seats: 7 }, lsi: { seats: 2, byGender: { F: 2 } } };
+
+  function changes(added: 'single' | 'split') {
+    const removed = added === 'single' ? 'split' : 'single';
+    const of = (form: 'single' | 'split', key: 'old' | 'new') => {
+      const change = key === 'new' ? 'added' : 'removed';
+      return form === 'single'
+        ? [
+            { path: `${SI}.OBC`, item: 'seat post si', change, [key]: single.si },
+            { path: `${LSI}.OBC`, item: 'seat post lsi', change, [key]: single.lsi },
+          ]
+        : [
+            { path: `${SI}.OBC-A`, item: 'seat post si', change, [key]: splitA.si },
+            { path: `${SI}.OBC-B`, item: 'seat post si', change, [key]: splitB.si },
+            { path: `${LSI}.OBC-A`, item: 'seat post lsi', change, [key]: splitA.lsi },
+            { path: `${LSI}.OBC-B`, item: 'seat post lsi', change, [key]: splitB.lsi },
+          ];
+    };
+    return [...of(added, 'new'), ...of(removed, 'old')];
+  }
+
+  it('TC-R1-89-20 (a) a later version changes the split form to the single form', () => {
+    const view = sectionsOf(load(sm1(undefined, 2)), load(so1(undefined, 3)));
+    expect(view.sections.other).toHaveLength(6);
+    expect(view.sections.other).toEqual(expect.arrayContaining(changes('single')));
+    for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
+      expect(view.sections[section]).toStrictEqual([]);
+    }
+  });
+
+  it('TC-R1-89-20 (b) a later version changes the single form to the split form', () => {
+    const view = sectionsOf(load(so1(undefined, 2)), load(sm1(undefined, 3)));
+    expect(view.sections.other).toHaveLength(6);
+    expect(view.sections.other).toEqual(expect.arrayContaining(changes('split')));
+    for (const section of ['dates', 'eligibility', 'form', 'fees'] as const) {
+      expect(view.sections[section]).toStrictEqual([]);
+    }
   });
 });

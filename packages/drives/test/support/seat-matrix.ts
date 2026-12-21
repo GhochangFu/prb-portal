@@ -73,6 +73,35 @@ export function sm1Matrix(): JsonObject {
   };
 }
 
+/** The seat matrix of SO1 (R1-89): SM1 with 1 cell `OBC` in place of `OBC-A` and `OBC-B`. */
+export function so1Matrix(): JsonObject {
+  return {
+    horizontalKinds: sm1Kinds(),
+    posts: [
+      {
+        post: 'si',
+        vertical: {
+          UR: { seats: 40, horizontal: { exsm: 2, cv: 4, hg_nvf: 2, sports: 1 } },
+          SC: { seats: 22, horizontal: { exsm: 1, cv: 2 } },
+          ST: { seats: 6 },
+          OBC: { seats: 17, horizontal: { msp: 1 } },
+          EWS: { seats: 15, horizontal: { others: 1 } },
+        },
+      },
+      {
+        post: 'lsi',
+        vertical: {
+          UR: { seats: 8, horizontal: { cv: 1 }, byGender: { F: 8 } },
+          SC: { seats: 4, byGender: { F: 4 } },
+          ST: { seats: 1, byGender: { F: 1 } },
+          OBC: { seats: 4, byGender: { F: 4 } },
+          EWS: { seats: 3, byGender: { F: 3 } },
+        },
+      },
+    ],
+  };
+}
+
 /** A copy of the committed file as version `version`, with a change. */
 function versionCopy(version: number, change: (config: JsonObject) => void): FileCopy {
   return edited(
@@ -93,6 +122,15 @@ export function sm1(change: (config: JsonObject) => void = () => undefined, vers
   return versionCopy(version, (config) => {
     config.posts = sm1Posts();
     config.seatMatrix = sm1Matrix();
+    change(config);
+  });
+}
+
+/** SO1 with a change, as version `version` (SO2 for 2, SO3 for 3). */
+export function so1(change: (config: JsonObject) => void = () => undefined, version = 1): FileCopy {
+  return versionCopy(version, (config) => {
+    config.posts = sm1Posts();
+    config.seatMatrix = so1Matrix();
     change(config);
   });
 }
@@ -148,6 +186,45 @@ export function smx(): FileCopy {
           ST: empty,
           'OBC-A': empty,
           'OBC-B': empty,
+          EWS: empty,
+        },
+      })),
+    };
+  });
+}
+
+/**
+ * SOX of TC-R1-89-18: SMX with the single form. The cell `OBC` has the largest values (the 20
+ * kinds and the split); the cells UR, SC, ST and EWS are 0.
+ */
+export function sox(): FileCopy {
+  const max = 1_000_000;
+  const kindSeats = max / 20;
+  const kinds = Array.from({ length: 20 }, (_, index) => numbered('k', index + 1));
+  const posts = Array.from({ length: 50 }, (_, index) => numbered('p', index + 1));
+  const empty = { seats: 0, byGender: {} };
+  return versionCopy(1, (config) => {
+    config.posts = posts.map((code) => ({
+      code,
+      names: { en: `Post ${code}`, bn: BENGALI.post },
+      total: max,
+    }));
+    config.seatMatrix = {
+      horizontalKinds: kinds.map((code) => ({
+        code,
+        names: { en: `Kind ${code}`, bn: BENGALI.kind },
+      })),
+      posts: posts.map((post) => ({
+        post,
+        vertical: {
+          UR: empty,
+          SC: empty,
+          ST: empty,
+          OBC: {
+            seats: max,
+            horizontal: Object.fromEntries(kinds.map((kind) => [kind, kindSeats])),
+            byGender: { M: max },
+          },
           EWS: empty,
         },
       })),
