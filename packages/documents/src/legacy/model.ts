@@ -254,15 +254,21 @@ const ROMAN = [
 const PAGE_1_LIMITS = { f0: 400, f1: 800 } as const;
 const PAGE_2_LIMITS = { f0: 1300, f1: 1800, max: 3000 } as const;
 
-/** R1-88 P11: the code points of a full row of page 2 at each class. */
-export const LINES_ROW = { f0: 80, f1: 90, f2: 110 } as const;
+/**
+ * R1-88 P11 (lead decision of 2026-12-21): the code points of a full row of page 2 at each class,
+ * for the widest letters. Measured with the Chromium of CI (Playwright chromium-headless-shell
+ * v1255): 1 row of a line holds 54 / 60 / 73 bold `W` and 52 / 58 / 71 bold `ঞ` at f0 / f1 / f2
+ * (the smaller count is used). Thus `rows` is an upper bound for each text.
+ */
+export const LINES_ROW = { f0: 52, f1: 58, f2: 71 } as const;
 
 /**
  * R1-88 P11: the largest height of the education rows, the lines and the declaration of page 2,
- * in 0.1 em. Start values from the CSS of the template; Task 8 of the plan sets them with a real
- * Chromium.
+ * in 0.1 em. Measured with the Chromium of CI (plan Task 8): pages of E1 with short lines only, or
+ * with lines of 200 bold `W` or `ঞ`, at each height. The free room above the footer falls to 3 mm
+ * at about 642 (f0), 724 (f1) and 852 (f2); each limit is a little below that value.
  */
-export const PAGE_2_LINES_LIMITS = { f0: 460, f1: 530, max: 700 } as const;
+export const PAGE_2_LINES_LIMITS = { f0: 640, f1: 720, max: 850 } as const;
 
 // Each declaration item starts a new line: its load is its count of code points, rounded up to
 // whole lines of DECLARATION_LINE code points (a full line of the page at 9.5 pt).
@@ -698,6 +704,14 @@ function pointsOf(text: string): number {
 }
 
 /**
+ * R1-88 P11: the rows of a line of `count` code points at the class. A line that does not fit 1 row
+ * gets 1 more row: a value with no space goes to a new row after its label (measured).
+ */
+function lineRowsOf(count: number, fit: LegacyFit): number {
+  return count <= LINES_ROW[fit] ? 1 : Math.ceil(count / LINES_ROW[fit]) + 1;
+}
+
+/**
  * R1-88 P11: the height of page 2 with the lines at the class, in 0.1 em: the education rows, the
  * lines, the declaration items and the extra rows of a long name (it prints 2 times in a half
  * column).
@@ -715,7 +729,7 @@ function linesHeightOf(
     0,
   );
   const lines = model.pdf_lines.reduce(
-    (sum, line) => sum + 13 * rows(pointsOf(line.label) + 3 + pointsOf(line.value)) + 2,
+    (sum, line) => sum + 13 * lineRowsOf(pointsOf(line.label) + 3 + pointsOf(line.value), fit) + 2,
     0,
   );
   const declarations = model.legacy_declarations.reduce(
