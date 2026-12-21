@@ -226,7 +226,8 @@ describe('TC-R1-89-06 spelling variants of the key OBC', () => {
 describe('TC-R1-89-07 the values of the cell OBC', () => {
   const at = `${SI}.OBC`;
   it.each<[string, Change, ReturnType<typeof err>[]]>([
-    ['a', set({ [`${at}.seats`]: 0, 'posts[0].total': 83 }), []],
+    // The cell of SO1 has `msp: 1`; with 0 seats it has no horizontal seat.
+    ['a', set({ [at]: { seats: 0 }, 'posts[0].total': 83 }), []],
     [
       'b',
       set({
