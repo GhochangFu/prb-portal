@@ -47,7 +47,6 @@ export interface UploadFacts {
   documents: DocumentUploadRule;
 }
 
-/** The facts of a drive configuration (all keys of the file except `rules`). */
 /** R1-88: an examination row of the legacy application PDF. */
 export type PdfExamination = 'madhyamik' | 'higher_secondary' | 'graduation' | 'post_graduation';
 
@@ -65,6 +64,7 @@ export interface PdfFacts {
   examinations: PdfExamination[];
 }
 
+/** The facts of a drive configuration (all keys of the file except `rules`). */
 export interface DriveFacts {
   formatVersion: 1;
   driveCode: string;
