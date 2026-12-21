@@ -792,6 +792,9 @@ importers:
       '@prb/drives':
         specifier: workspace:*
         version: link:../drives
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../profile
       '@prb/rules':
         specifier: workspace:*
         version: link:../rules
