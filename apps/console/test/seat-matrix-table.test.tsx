@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SeatMatrixTable } from '../components/drives/SeatMatrixTable.js';
-import type { SeatMatrixView } from '../lib/admin-api.server.js';
+import type { SeatMatrixView, SeatPostView } from '../lib/admin-api.server.js';
 
 const ENTITY: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"' };
 
@@ -112,6 +112,49 @@ const VIEW: SeatMatrixView = {
   totals: {
     total: 120,
     vertical: { UR: 48, SC: 26, ST: 7, 'OBC-A': 12, 'OBC-B': 9, EWS: 18 },
+    horizontal: { exsm: 3, cv: 7, hg_nvf: 2, msp: 1, sports: 1, others: 1 },
+  },
+};
+
+// A literal copy of SO1_VIEW of @prb/drive-config/test-support (TC-R1-89-21): VIEW with 1 cell
+// OBC in place of OBC-A and OBC-B (R1-89).
+const SINGLE_VIEW: SeatMatrixView = {
+  horizontalKinds: VIEW.horizontalKinds,
+  posts: [
+    {
+      post: 'si',
+      total: 100,
+      vertical: { UR: 40, SC: 22, ST: 6, OBC: 17, EWS: 15 },
+      horizontal: { exsm: 3, cv: 6, hg_nvf: 2, msp: 1, sports: 1, others: 1 },
+      byGender: null,
+      names: { en: 'Sub-Inspector', bn: 'সাব-ইন্সপেক্টর' },
+      cells: {
+        UR: cell(40, { exsm: 2, cv: 4, hg_nvf: 2, sports: 1 }, null),
+        SC: cell(22, { exsm: 1, cv: 2 }, null),
+        ST: cell(6, {}, null),
+        OBC: cell(17, { msp: 1 }, null),
+        EWS: cell(15, { others: 1 }, null),
+      },
+    },
+    {
+      post: 'lsi',
+      total: 20,
+      vertical: { UR: 8, SC: 4, ST: 1, OBC: 4, EWS: 3 },
+      horizontal: { exsm: 0, cv: 1, hg_nvf: 0, msp: 0, sports: 0, others: 0 },
+      byGender: { M: 0, F: 20, T: 0 },
+      names: { en: 'Lady Sub-Inspector', bn: 'লেডি সাব-ইন্সপেক্টর' },
+      cells: {
+        UR: cell(8, { cv: 1 }, female(8)),
+        SC: cell(4, {}, female(4)),
+        ST: cell(1, {}, female(1)),
+        OBC: cell(4, {}, female(4)),
+        EWS: cell(3, {}, female(3)),
+      },
+    },
+  ],
+  totals: {
+    total: 120,
+    vertical: { UR: 48, SC: 26, ST: 7, OBC: 21, EWS: 18 },
     horizontal: { exsm: 3, cv: 7, hg_nvf: 2, msp: 1, sports: 1, others: 1 },
   },
 };
@@ -272,14 +315,9 @@ describe('the seat matrix of a version', () => {
       posts: VIEW.posts.map((post) => ({
         ...post,
         horizontal: {},
-        cells: {
-          UR: { ...post.cells.UR, horizontal: {} },
-          SC: { ...post.cells.SC, horizontal: {} },
-          ST: { ...post.cells.ST, horizontal: {} },
-          'OBC-A': { ...post.cells['OBC-A'], horizontal: {} },
-          'OBC-B': { ...post.cells['OBC-B'], horizontal: {} },
-          EWS: { ...post.cells.EWS, horizontal: {} },
-        },
+        cells: Object.fromEntries(
+          Object.entries(post.cells).map(([key, value]) => [key, { ...value, horizontal: {} }]),
+        ) as SeatPostView['cells'],
       })),
       totals: { ...VIEW.totals, horizontal: {} },
     };
@@ -314,5 +352,156 @@ describe('the seat matrix of a version', () => {
     });
     expect(html).not.toContain('Seats by gender');
     expect(html).toContain('<p>No gender split: Sub-Inspector</p>');
+  });
+});
+
+describe('the seat matrix of a version with the single OBC form (R1-89)', () => {
+  it('TC-R1-89-22 the tables of a single-form matrix have the column OBC (Review Focus line 4)', () => {
+    const html = render(SINGLE_VIEW);
+    expect(headOf(html, 'Vertical seats')).toEqual([
+      'Post',
+      'Total',
+      'UR',
+      'SC',
+      'ST',
+      'OBC',
+      'EWS',
+    ]);
+    expect(rowsOf(html, 'Vertical seats')).toEqual([
+      [SI, '100', '40', '22', '6', '17', '15'],
+      [LSI, '20', '8', '4', '1', '4', '3'],
+      ['Total', '120', '48', '26', '7', '21', '18'],
+    ]);
+    expect(rowsOf(html, 'Horizontal seats')).toEqual([
+      [SI, '3', '6', '2', '1', '1', '1'],
+      [LSI, '0', '1', '0', '0', '0', '0'],
+      ['Total', '3', '7', '2', '1', '1', '1'],
+    ]);
+    expect(headOf(html, 'Seats by gender')).toEqual(GENDER_HEAD);
+    expect(rowsOf(html, 'Seats by gender')).toEqual(GENDER_ROWS);
+    const si = 'Seats of Sub-Inspector by category';
+    expect(headOf(html, si)).toEqual([
+      'Category',
+      'Seats',
+      'Ex-servicemen',
+      'Civic volunteer',
+      'Home guard / NVF',
+      'MSP',
+      'Sports',
+      'Others',
+      'Male',
+      'Female',
+      'Third gender',
+    ]);
+    expect(rowsOf(html, si)).toEqual([
+      ['UR', '40', '2', '4', '2', '0', '1', '0', ...NOT_GIVEN],
+      ['SC', '22', '1', '2', '0', '0', '0', '0', ...NOT_GIVEN],
+      ['ST', '6', '0', '0', '0', '0', '0', '0', ...NOT_GIVEN],
+      ['OBC', '17', '0', '0', '0', '1', '0', '0', ...NOT_GIVEN],
+      ['EWS', '15', '0', '0', '0', '0', '0', '1', ...NOT_GIVEN],
+      ['Total', '100', '3', '6', '2', '1', '1', '1', ...NOT_GIVEN],
+    ]);
+    const lsiRows = rowsOf(html, 'Seats of Lady Sub-Inspector by category');
+    expect(lsiRows).toHaveLength(6);
+    expect(lsiRows[3]).toEqual(['OBC', '4', '0', '0', '0', '0', '0', '0', '0', '4', '0']);
+    expect(html).not.toContain('OBC-A');
+    expect(html).not.toContain('OBC-B');
+    expect(html).toContain('<span lang="bn">সাব-ইন্সপেক্টর</span>');
+
+    const tables = Array.from(html.matchAll(/<table[^>]*>(.*?)<\/table>/g), (m) => m[1] ?? '');
+    expect(tables).toHaveLength(5);
+    for (const table of tables) {
+      expect(table.match(/<caption>/g)).toHaveLength(1);
+      const head = /<thead>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
+      const ths = Array.from(head.matchAll(/<th\b[^>]*>/g), (m) => m[0]);
+      expect(ths.length).toBeGreaterThan(0);
+      for (const th of ths) expect(th).toContain('scope="col"');
+    }
+    expect(html).not.toMatch(/<(input|select|textarea|button|form)\b/);
+  });
+
+  it('TC-R1-89-23 (a) the split form stays', () => {
+    const html = render(VIEW);
+    expect(headOf(html, 'Vertical seats')).toEqual(VERTICAL_HEAD);
+    expect(rowsOf(html, 'Vertical seats')).toEqual(VERTICAL_ROWS);
+    expect(rowsOf(html, 'Seats of Sub-Inspector by category').map((row) => row[0])).toEqual([
+      'UR',
+      'SC',
+      'ST',
+      'OBC-A',
+      'OBC-B',
+      'EWS',
+      'Total',
+    ]);
+    expect(headOf(html, 'Vertical seats')).not.toContain('OBC');
+  });
+
+  it('TC-R1-89-23 (b) the largest numbers of a single-form matrix', () => {
+    const zero = { seats: 0, horizontal: { k01: 0 }, byGender: { M: 0, F: 0, T: 0 } };
+    const html = render({
+      horizontalKinds: [{ code: 'k01', names: { en: 'k01', bn: 'এক' } }],
+      posts: [
+        {
+          post: 'p01',
+          total: 1_000_000,
+          vertical: { UR: 0, SC: 0, ST: 0, OBC: 1_000_000, EWS: 0 },
+          horizontal: { k01: 1_000_000 },
+          byGender: { M: 1_000_000, F: 0, T: 0 },
+          names: { en: 'p01', bn: 'পদ এক' },
+          cells: {
+            UR: zero,
+            SC: zero,
+            ST: zero,
+            OBC: {
+              seats: 1_000_000,
+              horizontal: { k01: 1_000_000 },
+              byGender: { M: 1_000_000, F: 0, T: 0 },
+            },
+            EWS: zero,
+          },
+        },
+      ],
+      totals: {
+        total: 1_000_000,
+        vertical: { UR: 0, SC: 0, ST: 0, OBC: 1_000_000, EWS: 0 },
+        horizontal: { k01: 1_000_000 },
+      },
+    });
+    expect(headOf(html, 'Vertical seats')).toEqual([
+      'Post',
+      'Total',
+      'UR',
+      'SC',
+      'ST',
+      'OBC',
+      'EWS',
+    ]);
+    expect(rowsOf(html, 'Vertical seats')).toEqual([
+      ['p01 (পদ এক)', '10,00,000', '0', '0', '0', '10,00,000', '0'],
+      ['Total', '10,00,000', '0', '0', '0', '10,00,000', '0'],
+    ]);
+    const byCategory = 'Seats of p01 by category';
+    expect(headOf(html, byCategory)).toEqual([
+      'Category',
+      'Seats',
+      'k01',
+      'Male',
+      'Female',
+      'Third gender',
+    ]);
+    expect(rowsOf(html, byCategory)[3]).toEqual([
+      'OBC',
+      '10,00,000',
+      '10,00,000',
+      '10,00,000',
+      '0',
+      '0',
+    ]);
+  });
+
+  it('TC-R1-89-23 (c) no matrix', () => {
+    const html = render(null);
+    expect(html).toContain('This version has no seat matrix.');
+    expect(html).not.toContain('<table');
   });
 });

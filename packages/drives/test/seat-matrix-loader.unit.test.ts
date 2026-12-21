@@ -456,11 +456,7 @@ describe('TC-R1-11-12 to TC-R1-11-14 the posts of the seat matrix match the root
 describe('TC-R1-11-15 the 6 vertical categories (Review Focus line 4)', () => {
   it.each<[string, Change, ReturnType<typeof err>[]]>([
     ['a', remove(`${SI}.EWS`), [err(`${SI}.EWS`, 'missing')]],
-    [
-      'b',
-      rename(SI, 'OBC-A', 'OBC'),
-      [err(`${SI}.OBC`, 'unknown_key'), err(`${SI}.OBC-A`, 'missing')],
-    ],
+    ['b', rename(SI, 'OBC-A', 'OBC'), [err(SI, 'seat_obc_form_mixed')]],
     [
       'c',
       rename(SI, 'OBC-A', 'obc-a'),

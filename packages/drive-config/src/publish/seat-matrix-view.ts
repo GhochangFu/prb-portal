@@ -1,14 +1,15 @@
 // The seat matrix of a configuration version for the admin API and the console (R1-11, design
 // §8.5, lead answer Q4): the totals of the runner (1 source: seatMatrixTotals of @prb/drives), the
-// names of each post and its 6 cells. Each object is new, so the frozen facts do not change.
-import { VERTICAL_CATEGORIES, seatMatrixTotals } from '@prb/drives';
+// names of each post and its cells (R1-89: 5 or 6, the cells of the OBC form of the matrix). Each
+// object is new, so the frozen facts do not change.
+import { seatMatrixTotals } from '@prb/drives';
 import type {
   DriveFacts,
   GenderSplit,
   SeatCellFacts,
   SeatMatrixPostReport,
   SeatMatrixReport,
-  VerticalCategory,
+  VerticalRecord,
 } from '@prb/drives';
 import type { LabelText } from './labels.js';
 
@@ -18,10 +19,10 @@ export interface SeatMatrixCellView {
   byGender: GenderSplit | null;
 }
 
-/** The report entry of a post, with its names and its 6 cells (lead answer Q4). */
+/** The report entry of a post, with its names and its cells (R1-89: 5 or 6; lead answer Q4). */
 export interface SeatMatrixPostView extends SeatMatrixPostReport {
   names: LabelText;
-  cells: Record<VerticalCategory, SeatMatrixCellView>;
+  cells: VerticalRecord<SeatMatrixCellView>;
 }
 
 export interface SeatMatrixView {
@@ -71,8 +72,14 @@ export function seatMatrixView(config: { facts: DriveFacts }): SeatMatrixView | 
         ...entry,
         names: copyNames(post),
         cells: Object.fromEntries(
-          VERTICAL_CATEGORIES.map((category) => [category, copyCell(matrix.vertical[category])]),
-        ) as Record<VerticalCategory, SeatMatrixCellView>,
+          seatMatrix.categories.flatMap((category) => {
+            // The loader gives each cell of `categories`.
+            const cell = Object.hasOwn(matrix.vertical, category)
+              ? matrix.vertical[category]
+              : undefined;
+            return cell === undefined ? [] : [[category, copyCell(cell)] as const];
+          }),
+        ) as VerticalRecord<SeatMatrixCellView>,
       };
     }),
     totals: report.totals,

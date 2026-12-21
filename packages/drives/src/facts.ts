@@ -12,7 +12,7 @@ import { checkPdf } from './pdf.js';
 import { checkPreview } from './preview.js';
 import { checkSeats } from './seat-matrix.js';
 import { checkUploads } from './uploads.js';
-import type { CategoryChange, DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
+import type { CategoryChange, DriveFacts, EditWindowFacts, ObcForm, UploadFacts } from './types.js';
 
 export type JsonObject = { [key: string]: Json };
 
@@ -29,6 +29,8 @@ export interface CheckedFacts {
   esahaj: { enabled: boolean | null; chargePaise: number | null } | null;
   /** The upload limits, or `null` when the key `uploads` has an error. */
   uploads: UploadFacts | null;
+  /** R1-89: the OBC form of the seat matrix for the link check, or `null` (see `checkSeats`). */
+  seatObcForm: ObcForm | null;
   facts: DriveFacts | null;
 }
 
@@ -576,7 +578,7 @@ export function checkFacts(
     chargePaise === null ||
     uploads === null
   ) {
-    return { driveCode, version, esahaj, uploads, facts: null };
+    return { driveCode, version, esahaj, uploads, seatObcForm: seats.obcForm, facts: null };
   }
   const facts: DriveFacts = {
     formatVersion: 1,
@@ -603,8 +605,12 @@ export function checkFacts(
   if (formTitle !== null && formTitle !== undefined) {
     facts.formTitle = formTitle;
   }
+<<<<<<< HEAD
   if (pdf !== null && pdf !== undefined) {
     facts.pdf = pdf;
   }
   return { driveCode, version, esahaj, uploads, facts };
+=======
+  return { driveCode, version, esahaj, uploads, seatObcForm: seats.obcForm, facts };
+>>>>>>> origin/main
 }

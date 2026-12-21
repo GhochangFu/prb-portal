@@ -19,6 +19,11 @@ recovery rules (§17.1), a separate Redis for the queues (§15), the payment res
 refund record (§13), the hourly anchor of the audit hash chain (§14), and the open items 12 to 15
 (§19). §22 lists the suggestions that the design does not use.
 
+**Revision 4 (2026-12-21).** Owner answer Q5 of PR #118 (R1-89): the owner decision Q3 of
+2026-12-10 (1 OBC category from the current drive on; OBC-A and OBC-B only for the past drives)
+also applies to the seat matrix (§8.5). A drive uses 1 OBC form; the form agrees with the
+category options of the drive.
+
 In this document, "decided" means that the project owner decided it in the design discussion.
 "My call" means that the designer decided it, and the project owner can change it.
 
@@ -403,7 +408,8 @@ change to the published rules, for example an age limit, a fee or a closing date
 
 The super admin types the seat matrix from the advertisement:
 
-- the vertical seats for each post: UR, SC, ST, OBC-A, OBC-B, EWS;
+- the vertical seats for each post: UR, SC, ST, OBC, EWS (the past drives: OBC-A and OBC-B in
+  place of OBC) (revision 4);
 - the horizontal seats inside each category: ex-servicemen, civic volunteer, home guard / NVF, MSP,
   sports and others.
 

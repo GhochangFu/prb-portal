@@ -7,6 +7,7 @@ import { DRIVE_LIMITS } from './limits.js';
 import type {
   GenderSplit,
   HorizontalKindFacts,
+  ObcForm,
   PostFacts,
   SeatCellFacts,
   SeatMatrixFacts,
@@ -14,10 +15,25 @@ import type {
   SeatMatrixReport,
   SeatPostFacts,
   VerticalCategory,
+  VerticalRecord,
 } from './types.js';
 
-/** The vertical categories of the seat matrix, in the order of each output. */
+/** The vertical categories of the split form (R1-11; the past drives), in the order of each output. */
 export const VERTICAL_CATEGORIES = ['UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'] as const;
+/** The vertical categories of the single form (R1-89), in the order of each output. */
+export const SINGLE_OBC_VERTICAL_CATEGORIES = ['UR', 'SC', 'ST', 'OBC', 'EWS'] as const;
+/**
+ * The option codes of the category field that each form needs (R1-89). They are the 2 code sets of
+ * `CATEGORY_CODES.OBC` of `@prb/eligibility` (that package depends on this one; a test of
+ * `@prb/eligibility` compares the 2).
+ */
+export const OBC_FORM_OPTIONS = { single: ['O'], split: ['A', 'B'] } as const;
+/**
+ * The option codes of the category field that each form refuses (owner answer Q4 of #118,
+ * 2026-12-21): a single-form drive has no option `A` or `B`. The split form refuses no code (the
+ * past drives have `A`, `B` and `O`).
+ */
+export const OBC_FORM_REFUSED_OPTIONS = { single: ['A', 'B'], split: [] } as const;
 /** The keys of a split by gender, in the order of each output. */
 export const GENDER_KEYS = ['M', 'F', 'T'] as const;
 /** The pattern of the code of a post and of a horizontal kind. A code is data only. */
@@ -28,6 +44,33 @@ const KIND_KEYS = ['code', 'names'];
 const MATRIX_KEYS = ['horizontalKinds', 'posts'];
 const ENTRY_KEYS = ['post', 'vertical'];
 const CELL_KEYS = ['seats', 'horizontal', 'byGender'];
+const COMMON_CATEGORIES = ['UR', 'SC', 'ST', 'EWS'] as const;
+/** Each key that `vertical` can have in 1 of the 2 forms. */
+const VERTICAL_KEYS = ['UR', 'SC', 'ST', 'OBC', 'OBC-A', 'OBC-B', 'EWS'];
+
+/** The vertical categories of a form, in the order of each output. */
+export function verticalCategoriesOf(form: ObcForm): readonly VerticalCategory[] {
+  return form === 'single' ? SINGLE_OBC_VERTICAL_CATEGORIES : VERTICAL_CATEGORIES;
+}
+
+type EntryForm = ObcForm | 'mixed' | 'none';
+
+/** R1-89: the OBC form of 1 entry of `seatMatrix.posts`. Only the own keys count, not the values. */
+function entryFormOf(entry: Json): EntryForm {
+  const vertical = isObject(entry) ? entry.vertical : undefined;
+  if (!isObject(vertical)) {
+    return 'none';
+  }
+  const single = Object.hasOwn(vertical, 'OBC');
+  const split = Object.hasOwn(vertical, 'OBC-A') || Object.hasOwn(vertical, 'OBC-B');
+  if (single && split) {
+    return 'mixed';
+  }
+  if (single) {
+    return 'single';
+  }
+  return split ? 'split' : 'none';
+}
 
 /** The root posts: the facts, and the total (or `null` with an error) of each known code. */
 interface CheckedPosts {
@@ -275,12 +318,17 @@ function checkCell(
 }
 
 /**
- * A post has a split by gender in each of its 6 cells or in none (owner answer Q2). A cell has a
- * split when it has the key `byGender` (also with a value that is not valid). When 1 or more cells
- * have a split, each other cell that is an object gets `gender_split_partial`.
+ * A post has a split by gender in each of the cells of `categories` or in none (owner answer Q2).
+ * A cell has a split when it has the key `byGender` (also with a value that is not valid). When 1
+ * or more cells have a split, each other cell that is an object gets `gender_split_partial`.
  */
-function checkSplitInAllCells(vertical: JsonObject, path: string, errors: ErrorList): void {
-  const cells = VERTICAL_CATEGORIES.flatMap((category) => {
+function checkSplitInAllCells(
+  vertical: JsonObject,
+  categories: readonly VerticalCategory[],
+  path: string,
+  errors: ErrorList,
+): void {
+  const cells = categories.flatMap((category) => {
     const cell = Object.hasOwn(vertical, category) ? vertical[category] : undefined;
     return isObject(cell) ? [{ category, split: Object.hasOwn(cell, 'byGender') }] : [];
   });
@@ -294,13 +342,18 @@ function checkSplitInAllCells(vertical: JsonObject, path: string, errors: ErrorL
   }
 }
 
-/** The 6 cells of an entry, or `null` when 1 of them is missing or not valid. */
+/**
+ * The cells of an entry and the sum of their seats, or `null` when 1 of them is missing or not
+ * valid. `categories` is `null` for an entry with a form error (R1-89): the entry gets
+ * `seat_obc_form_mixed`, only its 4 common cells are checked, and the result is `null`.
+ */
 function checkVertical(
   entry: JsonObject,
   kinds: readonly string[] | null,
+  categories: readonly VerticalCategory[] | null,
   path: string,
   errors: ErrorList,
-): Record<VerticalCategory, SeatCellFacts> | null {
+): { vertical: VerticalRecord<SeatCellFacts>; sum: number } | null {
   const value = required(entry, 'vertical', path, errors);
   if (value === undefined) {
     return null;
@@ -310,15 +363,30 @@ function checkVertical(
     errors.add(at, 'invalid_value');
     return null;
   }
-  checkKeys(value, VERTICAL_CATEGORIES, at, errors);
-  const cells = VERTICAL_CATEGORIES.map(
-    (category) => [category, checkCell(value, category, kinds, at, errors)] as const,
-  );
-  checkSplitInAllCells(value, at, errors);
-  if (cells.some(([, cell]) => cell === null)) {
+  if (categories === null) {
+    errors.add(at, 'seat_obc_form_mixed');
+    checkKeys(value, VERTICAL_KEYS, at, errors);
+    for (const category of COMMON_CATEGORIES) {
+      checkCell(value, category, kinds, at, errors);
+    }
+    checkSplitInAllCells(value, COMMON_CATEGORIES, at, errors);
     return null;
   }
-  return Object.fromEntries(cells) as Record<VerticalCategory, SeatCellFacts>;
+  checkKeys(value, categories, at, errors);
+  const cells = categories.map(
+    (category) => [category, checkCell(value, category, kinds, at, errors)] as const,
+  );
+  checkSplitInAllCells(value, categories, at, errors);
+  const valid = cells.flatMap(([category, cell]) =>
+    cell === null ? [] : [[category, cell] as const],
+  );
+  if (valid.length !== cells.length) {
+    return null;
+  }
+  return {
+    vertical: Object.fromEntries(valid) as VerticalRecord<SeatCellFacts>,
+    sum: valid.reduce((count, [, cell]) => count + cell.seats, 0),
+  };
 }
 
 /** The post of an entry, and whether it is the first entry of a known post. */
@@ -353,13 +421,24 @@ function checkEntryPost(
   return { post: value, first: true };
 }
 
-/** The entries of `seatMatrix.posts`, with the reference checks and the sum check of each post. */
+/** The checked entries of `seatMatrix.posts` and the OBC form of the matrix (R1-89). */
+interface CheckedEntries {
+  entries: SeatPostFacts[];
+  categories: readonly VerticalCategory[];
+  /** `null`: no entry has a form, or 1 or more entries have a form error. */
+  obcForm: ObcForm | null;
+}
+
+/**
+ * The entries of `seatMatrix.posts`, with the reference checks and the sum check of each post. The
+ * form of the matrix is the form of the first entry with the single or the split form (R1-89).
+ */
 function checkEntries(
   matrix: JsonObject,
   known: ReadonlyMap<string, number | null> | null,
   kinds: readonly string[] | null,
   errors: ErrorList,
-): SeatPostFacts[] | null {
+): CheckedEntries | null {
   const value = required(matrix, 'posts', 'seatMatrix', errors);
   if (value === undefined) {
     return null;
@@ -368,6 +447,14 @@ function checkEntries(
   if (list === null) {
     return null;
   }
+  const forms = list.map(entryFormOf);
+  const detected =
+    forms.find((form): form is ObcForm => form === 'single' || form === 'split') ?? null;
+  // No entry with a form: the split form applies, so the R1-11 errors do not change.
+  const categories = verticalCategoriesOf(detected ?? 'split');
+  /** An entry with the mixed form, or with the form that is not the form of the matrix. */
+  const isWrongForm = (form: EntryForm): boolean =>
+    form === 'mixed' || (form !== 'none' && form !== detected);
   const matched = new Set<string>();
   const entries: SeatPostFacts[] = [];
   list.forEach((entry, index) => {
@@ -377,23 +464,20 @@ function checkEntries(
       return;
     }
     checkKeys(entry, ENTRY_KEYS, at, errors);
+    const wrongForm = isWrongForm(forms[index] ?? 'none');
     const { post, first } = checkEntryPost(entry, at, known, matched, errors);
-    const vertical = checkVertical(entry, kinds, at, errors);
-    if (post === null || vertical === null) {
+    const checked = checkVertical(entry, kinds, wrongForm ? null : categories, at, errors);
+    if (post === null || checked === null) {
       return;
     }
     const total = known?.get(post) ?? null;
-    const sum = VERTICAL_CATEGORIES.reduce(
-      (count, category) => count + vertical[category].seats,
-      0,
-    );
-    if (first && total !== null && sum !== total) {
+    if (first && total !== null && checked.sum !== total) {
       errors.add(childPath(at, 'vertical'), 'seat_total_mismatch', {
         expected: total,
-        actual: sum,
+        actual: checked.sum,
       });
     }
-    entries.push({ post, vertical });
+    entries.push({ post, vertical: checked.vertical });
   });
   if (known !== null) {
     for (const code of known.keys()) {
@@ -402,55 +486,79 @@ function checkEntries(
       }
     }
   }
-  return entries;
+  return { entries, categories, obcForm: forms.some(isWrongForm) ? null : detected };
 }
 
 function checkMatrix(
   root: JsonObject,
   known: ReadonlyMap<string, number | null> | null,
   errors: ErrorList,
-): SeatMatrixFacts | null {
+): { facts: SeatMatrixFacts | null; obcForm: ObcForm | null } {
   const value = root.seatMatrix;
   if (value === undefined) {
-    return null;
+    return { facts: null, obcForm: null };
   }
   if (!isObject(value)) {
     errors.add('seatMatrix', 'invalid_value');
-    return null;
+    return { facts: null, obcForm: null };
   }
   const before = errors.size;
   checkKeys(value, MATRIX_KEYS, 'seatMatrix', errors);
   const horizontalKinds = checkKinds(value, errors);
-  const posts = checkEntries(value, known, horizontalKinds?.codes ?? null, errors);
-  if (errors.size !== before || horizontalKinds === null || posts === null) {
-    return null;
+  const checked = checkEntries(value, known, horizontalKinds?.codes ?? null, errors);
+  const obcForm = checked?.obcForm ?? null;
+  if (errors.size !== before || horizontalKinds === null || checked === null) {
+    return { facts: null, obcForm };
   }
-  return { horizontalKinds: horizontalKinds.facts, posts };
+  return {
+    facts: {
+      horizontalKinds: horizontalKinds.facts,
+      // A new list: the loader freezes the facts, and must not freeze the exported constant.
+      categories: [...checked.categories],
+      posts: checked.entries,
+    },
+    obcForm,
+  };
 }
 
 /**
  * Checks the root keys `posts` and `seatMatrix` (R1-11). Each value is `null` when the file has no
- * key or the key has an error.
+ * key or the key has an error. `obcForm` is the form of the matrix for the link check (R1-89):
+ * `null` when the file has no matrix, no entry has a form, or an entry has a form error.
  */
 export function checkSeats(
   root: JsonObject,
   errors: ErrorList,
-): { posts: PostFacts[] | null; seatMatrix: SeatMatrixFacts | null } {
+): {
+  posts: PostFacts[] | null;
+  seatMatrix: SeatMatrixFacts | null;
+  obcForm: ObcForm | null;
+} {
   const posts = checkPosts(root, errors);
-  const seatMatrix = checkMatrix(root, posts.known, errors);
-  return { posts: posts.facts, seatMatrix };
+  const matrix = checkMatrix(root, posts.known, errors);
+  return { posts: posts.facts, seatMatrix: matrix.facts, obcForm: matrix.obcForm };
 }
 
-/** The sum of each category over a list of rows, in the order of `VERTICAL_CATEGORIES`. */
+/** The cell of a category of the form of the matrix. The loader gives each cell of `categories`. */
+function cellOf(entry: SeatPostFacts, category: VerticalCategory): SeatCellFacts {
+  const cell = Object.hasOwn(entry.vertical, category) ? entry.vertical[category] : undefined;
+  if (cell === undefined) {
+    throw new Error('seat matrix: no cell');
+  }
+  return cell;
+}
+
+/** The sum of each category over a list of rows, in the order of `categories`. */
 function sumVertical(
-  rows: readonly Record<VerticalCategory, number>[],
-): Record<VerticalCategory, number> {
+  categories: readonly VerticalCategory[],
+  rows: readonly VerticalRecord<number>[],
+): VerticalRecord<number> {
   return Object.fromEntries(
-    VERTICAL_CATEGORIES.map((category) => [
+    categories.map((category) => [
       category,
-      rows.reduce((sum, row) => sum + row[category], 0),
+      rows.reduce((sum, row) => sum + (row[category] ?? 0), 0),
     ]),
-  ) as Record<VerticalCategory, number>;
+  ) as VerticalRecord<number>;
 }
 
 /** The sum of each kind over a list of rows, in the order of `codes`. */
@@ -467,14 +575,20 @@ function sumHorizontal(
 }
 
 /**
- * The totals of 1 post. `byGender` is the sum of the splits of the 6 cells, or `null` when the post
- * has no split (the loader allows a split in each cell or in none).
+ * The totals of 1 post. `byGender` is the sum of the splits of the cells of the form, or `null`
+ * when the post has no split (the loader allows a split in each cell or in none).
  */
-function postReport(post: PostFacts, entry: SeatPostFacts, codes: readonly string[]) {
-  const cells = VERTICAL_CATEGORIES.map((category) => entry.vertical[category]);
+function postReport(
+  post: PostFacts,
+  entry: SeatPostFacts,
+  categories: readonly VerticalCategory[],
+  codes: readonly string[],
+) {
+  const pairs = categories.map((category) => [category, cellOf(entry, category)] as const);
+  const cells = pairs.map(([, cell]) => cell);
   const vertical = Object.fromEntries(
-    VERTICAL_CATEGORIES.map((category) => [category, entry.vertical[category].seats]),
-  ) as Record<VerticalCategory, number>;
+    pairs.map(([category, cell]) => [category, cell.seats]),
+  ) as VerticalRecord<number>;
   const splits = cells.map((cell) => cell.byGender);
   const byGender = splits.every((split) => split !== null)
     ? Object.fromEntries(
@@ -503,13 +617,16 @@ export function seatMatrixTotals(
   const entries = new Map(matrix.posts.map((entry) => [entry.post, entry]));
   const reports = posts.flatMap((post) => {
     const entry = entries.get(post.code);
-    return entry === undefined ? [] : [postReport(post, entry, codes)];
+    return entry === undefined ? [] : [postReport(post, entry, matrix.categories, codes)];
   });
   return {
     posts: reports,
     totals: {
       total: reports.reduce((sum, report) => sum + report.total, 0),
-      vertical: sumVertical(reports.map((report) => report.vertical)),
+      vertical: sumVertical(
+        matrix.categories,
+        reports.map((report) => report.vertical),
+      ),
       horizontal: sumHorizontal(
         codes,
         reports.map((report) => report.horizontal),
