@@ -1,3 +1,4 @@
+import { OBC_FORM_OPTIONS } from '@prb/drives';
 import { CATEGORIES, GENDERS } from '@prb/profile/rules';
 import type { Category } from '@prb/profile/rules';
 import type { RuleConfig } from '@prb/rules';
@@ -169,5 +170,11 @@ describe('TC-R1-13-09 the other profile values', () => {
       expect(sets[0] !== undefined && 'category' in sets[0], code).toBe(false);
       expect(sets[0]?.ews, code).toBe(false);
     }
+  });
+});
+
+describe('TC-R1-89-11 (codes) the OBC codes of the seat matrix', () => {
+  it('TC-R1-89-11 (codes) the option codes of the 2 seat matrix forms are the code sets of OBC', () => {
+    expect([OBC_FORM_OPTIONS.single, OBC_FORM_OPTIONS.split]).toStrictEqual(CATEGORY_CODES.OBC);
   });
 });

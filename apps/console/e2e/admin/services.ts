@@ -41,6 +41,7 @@ import {
   fakeApplicationSource,
   recheckTestApplications,
   seatMatrixEdit,
+  seatSingleObcEdit,
   thirdVersion,
   type JsonObject,
   type TreeDrive,
@@ -137,8 +138,9 @@ export type DriveStep = 'prepare' | 'approve' | 'publish';
 // the label of the field category, the edit window, and the e-Sahaj charge changed), and SM2 of
 // R1-11 (version 1 with the posts and the seat matrix of SM1). R1-55: K2A, version 1 with the age
 // band g_mf at maxYears 29 (the edit k2a of apps/api/test/drive-publish-recheck.test.ts): the
-// re-check gives 2 not-eligible entries (A-0003, A-0005) and 0 fee entries.
-export type EditName = 'K2F' | 'SM2' | 'K2A';
+// re-check gives 2 not-eligible entries (A-0003, A-0005) and 0 fee entries. R1-89: SO2, version 1
+// with the posts and the single-form seat matrix of SO1.
+export type EditName = 'K2F' | 'SM2' | 'K2A' | 'SO2';
 
 const EDITS: Record<EditName, (config: JsonObject) => void> = {
   K2F: (config) => {
@@ -162,6 +164,7 @@ const EDITS: Record<EditName, (config: JsonObject) => void> = {
     if (band === undefined) throw new Error('no age band g_mf');
     band.maxYears = 29;
   },
+  SO2: seatSingleObcEdit,
 };
 
 function editOf(drive: TreeDrive): (config: JsonObject) => void {

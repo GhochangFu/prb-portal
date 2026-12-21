@@ -30,6 +30,7 @@ export type {
   GenderSplit,
   HorizontalKindFacts,
   ImageUploadRule,
+  ObcForm,
   PostFacts,
   SeatCellFacts,
   SeatMatrixFacts,
@@ -38,8 +39,17 @@ export type {
   SeatPostFacts,
   UploadFacts,
   VerticalCategory,
+  VerticalRecord,
 } from './types.js';
-export { GENDER_KEYS, VERTICAL_CATEGORIES, seatMatrixTotals } from './seat-matrix.js';
+export {
+  GENDER_KEYS,
+  OBC_FORM_OPTIONS,
+  OBC_FORM_REFUSED_OPTIONS,
+  SINGLE_OBC_VERTICAL_CATEGORIES,
+  VERTICAL_CATEGORIES,
+  seatMatrixTotals,
+  verticalCategoriesOf,
+} from './seat-matrix.js';
 export { LEGACY_UPLOADS, documentUploadRule } from './uploads.js';
 export {
   DECLARATION_ITEM_ID,

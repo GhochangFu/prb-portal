@@ -12,7 +12,14 @@ import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
 import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
 import { PREVIEW_UPLOAD_IDS } from './preview.js';
-import type { DriveConfigResult, DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
+import { OBC_FORM_OPTIONS, OBC_FORM_REFUSED_OPTIONS } from './seat-matrix.js';
+import type {
+  DriveConfigResult,
+  DriveFacts,
+  EditWindowFacts,
+  ObcForm,
+  UploadFacts,
+} from './types.js';
 import { documentUploadRule } from './uploads.js';
 import { AREA_RESERVED_FIELDS, areaFieldsOf, checkAreaCodes } from './profile-areas.js';
 import type { AreaCodes } from './profile-areas.js';
@@ -294,6 +301,32 @@ function checkAreaReserved(rules: JsonObject, errors: ErrorList): void {
   });
 }
 
+/**
+ * R1-89: the OBC form of the seat matrix agrees with the option codes of the category field. The
+ * single form needs the option `O` and refuses `A` and `B` (owner answer Q4 of #118); the split
+ * form needs `A` and `B` (an extra `O` is valid). No category field, or a field that is not a
+ * pick-list: no option (deny by default). Only the code counts, not the label. A list without a
+ * needed code gets only `seat_obc_form_mismatch`; the refused codes are checked when each needed
+ * code is there (1 error for 1 fault).
+ */
+function checkSeatObcForm(rules: RuleConfig | null, form: ObcForm | null, errors: ErrorList): void {
+  if (rules === null || form === null) {
+    return;
+  }
+  const field = rules.form.fields.find((entry) => entry.id === EDIT_PROFILE_FIELDS.category);
+  const options = field?.type === 'pick_list' ? field.options.map((option) => option.code) : [];
+  const needed = OBC_FORM_OPTIONS[form];
+  if (!needed.every((code) => options.includes(code))) {
+    errors.add('seatMatrix', 'seat_obc_form_mismatch', { options: [...needed] });
+    return;
+  }
+  const refused: readonly string[] = OBC_FORM_REFUSED_OPTIONS[form];
+  const found = refused.filter((code) => options.includes(code));
+  if (found.length > 0) {
+    errors.add('seatMatrix', 'seat_obc_option_refused', { options: found });
+  }
+}
+
 /** Checks the rules with `@prb/rules` and with the rules of a drive. */
 function checkRules(
   root: JsonObject,
@@ -342,6 +375,7 @@ function checkRules(
   }
   checkDocumentRanges(config, checked.uploads, errors);
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
+  checkSeatObcForm(config, checked.seatObcForm, errors);
   return config;
 }
 

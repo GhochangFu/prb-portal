@@ -88,8 +88,19 @@ export interface DeclarationFacts {
   items: DeclarationItemFacts[];
 }
 
-/** A vertical category of the seat matrix (design §8.5). */
-export type VerticalCategory = 'UR' | 'SC' | 'ST' | 'OBC-A' | 'OBC-B' | 'EWS';
+/** A vertical category of the seat matrix (design §8.5). `OBC`: the single form (R1-89). */
+export type VerticalCategory = 'UR' | 'SC' | 'ST' | 'OBC' | 'OBC-A' | 'OBC-B' | 'EWS';
+
+/** R1-89: the OBC form of a seat matrix. `single`: `OBC`. `split`: `OBC-A` and `OBC-B`. */
+export type ObcForm = 'single' | 'split';
+
+/**
+ * 1 value for each vertical category of the form of a matrix. The 4 common keys are always
+ * there. The single form has `OBC`; the split form has `OBC-A` and `OBC-B`. The own keys are in
+ * the order of `SeatMatrixFacts.categories`.
+ */
+export type VerticalRecord<T> = Record<'UR' | 'SC' | 'ST' | 'EWS', T> &
+  Partial<Record<'OBC' | 'OBC-A' | 'OBC-B', T>>;
 
 /** 1 post of a drive. */
 export interface PostFacts {
@@ -121,15 +132,17 @@ export interface SeatCellFacts {
   byGender: GenderSplit | null;
 }
 
-/** The 6 cells of 1 post. */
+/** The cells of 1 post (the cells of the form of the matrix). */
 export interface SeatPostFacts {
   post: string;
-  vertical: Record<VerticalCategory, SeatCellFacts>;
+  vertical: VerticalRecord<SeatCellFacts>;
 }
 
 /** The seat matrix of a drive. `posts` is in the order of the file. */
 export interface SeatMatrixFacts {
   horizontalKinds: HorizontalKindFacts[];
+  /** R1-89: the vertical categories of the form of the matrix, in the order of each output. */
+  categories: VerticalCategory[];
   posts: SeatPostFacts[];
 }
 
@@ -137,7 +150,7 @@ export interface SeatMatrixFacts {
 export interface SeatMatrixPostReport {
   post: string;
   total: number;
-  vertical: Record<VerticalCategory, number>;
+  vertical: VerticalRecord<number>;
   horizontal: Record<string, number>;
   byGender: GenderSplit | null;
 }
@@ -147,7 +160,7 @@ export interface SeatMatrixReport {
   posts: SeatMatrixPostReport[];
   totals: {
     total: number;
-    vertical: Record<VerticalCategory, number>;
+    vertical: VerticalRecord<number>;
     horizontal: Record<string, number>;
   };
 }

@@ -20,7 +20,13 @@ export {
   SEAT_DRIVE,
   SM1_REPORT,
   SM1_VIEW,
+  SO1_REPORT,
+  SO1_VIEW,
+  categoryPickListEdit,
   postsOnlyEdit,
   seatMatrixEdit,
   seatMatrixThirdEdit,
+  seatMixedObcEdit,
+  seatSingleObcEdit,
+  singleObcCandidatesEdit,
 } from './seat-matrix.js';
