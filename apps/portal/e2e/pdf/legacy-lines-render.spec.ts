@@ -592,9 +592,13 @@ test('TC-R1-88-44 the barcode, the watermark, the checksum, the images and the p
 });
 
 test('TC-R1-88-45 the longest allowed lists keep 2 pages and cut no text', async () => {
+  // The longest lists of the rule 25 - 7 * (examinations - 1), labels of 50 code points.
+  const all = ['madhyamik', 'higher_secondary', 'graduation', 'post_graduation'];
   const lists: [number, readonly string[]][] = [
-    [10, ['madhyamik', 'higher_secondary', 'graduation', 'post_graduation']],
-    [25, ['madhyamik']],
+    [25, all.slice(0, 1)],
+    [18, all.slice(0, 2)],
+    [11, all.slice(0, 3)],
+    [4, all],
   ];
   const names: Record<string, string> = {
     madhyamik: 'Madhyamik (Class X)',

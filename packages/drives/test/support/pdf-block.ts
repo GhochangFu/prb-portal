@@ -193,10 +193,10 @@ export const MAX_FIELDS: readonly JsonObject[] = Array.from({ length: 20 }, (_, 
   };
 });
 
-/** The label of each line of DRV_MAX: 100 code points in each language. */
+/** The label of each line of DRV_MAX: 50 code points in each language (pdfLabelLength). */
 export const MAX_LABEL = {
-  en: longText('LINE LABEL', 100),
-  bn: longText('বাংলা', 100).normalize('NFC'),
+  en: longText('LINE LABEL', 50),
+  bn: longText('বাংলা', 50).normalize('NFC'),
 };
 
 /**

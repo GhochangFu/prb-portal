@@ -33,9 +33,9 @@ function withLine(field: string, en = 'Extra') {
   };
 }
 
-/** DRV_EFR without its last line (`village_bn`): 10 lines, room for 4 examination rows. */
-function tenLines(config: JsonObject): void {
-  removeAt(config, 'pdf.lines[10]');
+/** DRV_EFR with its first 4 lines only: room for 4 examination rows (25 - 7 * 3 = 4). */
+function fourLines(config: JsonObject): void {
+  setAt(config, 'pdf.lines', (getAt(config, 'pdf.lines') as JsonObject[]).slice(0, 4));
 }
 
 describe('R1-88 the drive-file key pdf', () => {
@@ -133,10 +133,10 @@ describe('R1-88 the drive-file key pdf', () => {
     expect(pdfOf(result).lines).toHaveLength(20);
   });
 
-  it('TC-R1-88-06 the label of a line: both languages, 1 to 100 code points, NFC', () => {
-    const D100 = 'D'.repeat(100);
-    const B100 = 'ক'.repeat(100);
-    const B99E = 'ক'.repeat(99) + '😀';
+  it('TC-R1-88-06 the label of a line: both languages, 1 to 50 code points, NFC', () => {
+    const D50 = 'D'.repeat(50);
+    const B50 = 'ক'.repeat(50);
+    const B49E = 'ক'.repeat(49) + '😀';
     const at = 'pdf.lines[0].label';
     const withLabel = (value: unknown) =>
       loadEfr((config) => {
@@ -161,18 +161,18 @@ describe('R1-88 the drive-file key pdf', () => {
     one(withPart('en', ''), `${at}.en`, 'missing_label');
     one(withPart('en', '   '), `${at}.en`, 'missing_label');
     one(withPart('en', ' EFR Community'), `${at}.en`, 'invalid_value');
-    expect(errorsOf(withPart('en', D100))).toEqual([]);
-    expect(errorsOf(withPart('bn', B100))).toEqual([]);
-    expect(errorsOf(withPart('bn', B99E))).toEqual([]);
-    one(withPart('en', D100 + 'X'), `${at}.en`, 'too_long', { max: 100 });
-    one(withPart('bn', B100 + 'ক'), `${at}.bn`, 'too_long', { max: 100 });
+    expect(errorsOf(withPart('en', D50))).toEqual([]);
+    expect(errorsOf(withPart('bn', B50))).toEqual([]);
+    expect(errorsOf(withPart('bn', B49E))).toEqual([]);
+    one(withPart('en', D50 + 'X'), `${at}.en`, 'too_long', { max: 50 });
+    one(withPart('bn', B50 + 'ক'), `${at}.bn`, 'too_long', { max: 50 });
     one(withPart('bn', 'ক\u09c7\u09be'), `${at}.bn`, 'not_nfc');
     one(withPart('en', 'EFR\u0000'), `${at}.en`, 'invalid_value');
     one(withPart('hi', 'ईएफआर'), `${at}.hi`, 'unknown_key');
   });
 
   it('TC-R1-88-07 the count of lines: 1 to 25, and less with more examination rows', () => {
-    expect([1, 2, 3, 4].map((count) => maxPdfLines(count))).toEqual([25, 20, 15, 10]);
+    expect([1, 2, 3, 4].map((count) => maxPdfLines(count))).toEqual([25, 18, 11, 4]);
     const one = (result: DriveConfigResult, code: string, params = {}) => {
       expect(errorsOf(result), code).toEqual([{ path: 'pdf.lines', code, params }]);
     };
@@ -190,12 +190,12 @@ describe('R1-88 the drive-file key pdf', () => {
       ),
       'missing',
     );
-    expect(errorsOf(loadMax(10, ALL_EXAMINATIONS))).toEqual([]);
-    one(loadMax(11, ALL_EXAMINATIONS), 'too_many_lines', { max: 10 });
-    expect(errorsOf(loadMax(20, ALL_EXAMINATIONS.slice(0, 2)))).toEqual([]);
-    one(loadMax(21, ALL_EXAMINATIONS.slice(0, 2)), 'too_many_lines', { max: 20 });
-    expect(errorsOf(loadMax(15, ALL_EXAMINATIONS.slice(0, 3)))).toEqual([]);
-    one(loadMax(16, ALL_EXAMINATIONS.slice(0, 3)), 'too_many_lines', { max: 15 });
+    expect(errorsOf(loadMax(4, ALL_EXAMINATIONS))).toEqual([]);
+    one(loadMax(5, ALL_EXAMINATIONS), 'too_many_lines', { max: 4 });
+    expect(errorsOf(loadMax(18, ALL_EXAMINATIONS.slice(0, 2)))).toEqual([]);
+    one(loadMax(19, ALL_EXAMINATIONS.slice(0, 2)), 'too_many_lines', { max: 18 });
+    expect(errorsOf(loadMax(11, ALL_EXAMINATIONS.slice(0, 3)))).toEqual([]);
+    one(loadMax(12, ALL_EXAMINATIONS.slice(0, 3)), 'too_many_lines', { max: 11 });
   });
 
   it('TC-R1-88-08 the rule of a hidden field is not_applicable or omit', () => {
@@ -224,13 +224,13 @@ describe('R1-88 the drive-file key pdf', () => {
   });
 
   it('TC-R1-88-09 the examination rows: 1 to 4 known names in the order of the file', () => {
-    const withExaminations = (value: unknown, ten = false) =>
+    const withExaminations = (value: unknown, four = false) =>
       loadEfr((config) => {
-        if (ten) tenLines(config);
+        if (four) fourLines(config);
         setAt(config, 'pdf.examinations', value);
       });
     const absent = loadEfr((config) => {
-      tenLines(config);
+      fourLines(config);
       removeAt(config, 'pdf.examinations');
     });
     expect(pdfOf(absent).examinations).toEqual(ALL_EXAMINATIONS);
