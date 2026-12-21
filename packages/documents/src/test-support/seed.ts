@@ -67,6 +67,8 @@ function viewOf(candidate: SeedCandidate): DraftView {
       gender: candidate.gender,
       category: 'UR',
       permanentStateCode: 'IN-WB',
+      permanentDistrictCode: null,
+      permanentSubdivisionCode: null,
     },
     rules,
   );
@@ -300,6 +302,8 @@ export async function seedSubmittedApplication(
     gender: options.profile?.personal.gender ?? candidate.gender,
     category: options.profile?.personal.category ?? 'UR',
     permanentStateCode: options.profile?.address?.permanent.state.code ?? 'IN-WB',
+    permanentDistrictCode: options.profile?.address?.permanent.district?.code ?? null,
+    permanentSubdivisionCode: options.profile?.address?.permanent.subdivision?.code ?? null,
   };
   const profile = profileFormValues(profileFacts, rules);
   const effective = { ...profile.values, ...(options.values ?? SEED_VALUES) };

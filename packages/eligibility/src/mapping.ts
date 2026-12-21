@@ -1,8 +1,8 @@
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import type { Category, Gender } from '@prb/profile/rules';
-import type { FieldConfig, LocalText, RuleConfig } from '@prb/rules';
+import type { FieldConfig, LocalText, ProfileArea, RuleConfig } from '@prb/rules';
 
-/** The 4 profile values that the rules of a drive can read. No other profile value comes in. */
+/** The 6 profile values that the rules of a drive can read. No other profile value comes in. */
 export interface ProfileFacts {
   /** YYYY-MM-DD, from the account. */
   dateOfBirth: string;
@@ -12,6 +12,12 @@ export interface ProfileFacts {
   category: string;
   /** For example IN-WB. */
   permanentStateCode: string;
+  /** R1-87: the master code of the district of the permanent address. null: an address in another
+   *  state, or no code. */
+  permanentDistrictCode: string | null;
+  /** R1-87: the master code of the subdivision of the police station of the permanent address.
+   *  null as above. Never the code of the police station. */
+  permanentSubdivisionCode: string | null;
 }
 
 /** The values of 1 engine run, by field ID. */
@@ -59,6 +65,33 @@ export const NO_CLAIM_VALUES: Readonly<Record<string, string | false>> = {
   msp: false,
   departmental: false,
 };
+
+/**
+ * R1-87 (planner decision P2): the value of an area field of the drive for the profile. false for
+ * an address in another state (the masters have only West Bengal codes); true when the district
+ * or the subdivision of the profile is in its list; undefined (no value: the engine gives
+ * unknown) when a list that is not empty meets a null code of the profile; else false.
+ */
+function areaValueOf(profile: ProfileFacts, area: ProfileArea): boolean | undefined {
+  if (profile.permanentStateCode !== WEST_BENGAL_STATE_CODE) {
+    return false;
+  }
+  const district = profile.permanentDistrictCode;
+  const subdivision = profile.permanentSubdivisionCode;
+  if (
+    (district !== null && area.districts.includes(district)) ||
+    (subdivision !== null && area.subdivisions.includes(subdivision))
+  ) {
+    return true;
+  }
+  if (
+    (area.districts.length > 0 && district === null) ||
+    (area.subdivisions.length > 0 && subdivision === null)
+  ) {
+    return undefined;
+  }
+  return false;
+}
 
 /** The profile category that sets the yes/no field `ews`. */
 const EWS_CATEGORY: Category = 'EWS';
@@ -115,8 +148,9 @@ export function categoryLabelOf(rules: RuleConfig, category: string): LocalText 
  * The value sets of a profile for the rules of a drive: 1 set, or 1 set for each category code
  * (OBC). A key is in a set only when the drive has the field with the right type and, for a
  * pick-list, the option code. A profile value that is not in GENDERS or CATEGORIES gives no key.
- * Key order: the birth date field, gender, category, domicile_state, ews, then the keys of
- * NO_CLAIM_VALUES. Never throws.
+ * Key order: the birth date field, gender, category, domicile_state, ews, the keys of
+ * NO_CLAIM_VALUES, then the area fields of `rules.profileAreas` in their order (R1-87; only a
+ * yes_no field of the form). Never throws.
  */
 export function driveValuesOf(profile: ProfileFacts, rules: RuleConfig): DriveValues[] {
   const head: DriveValues = {};
@@ -143,6 +177,12 @@ export function driveValuesOf(profile: ProfileFacts, rules: RuleConfig): DriveVa
     const field = fieldOf(rules, id);
     if (value === false ? isYesNo(field) : hasOption(field, value)) {
       tail[id] = value;
+    }
+  }
+  for (const area of rules.profileAreas ?? []) {
+    const value = areaValueOf(profile, area);
+    if (value !== undefined && isYesNo(fieldOf(rules, area.field))) {
+      tail[area.field] = value;
     }
   }
   const codes = categoryCodes(rules, profile.category);

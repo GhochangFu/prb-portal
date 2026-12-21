@@ -12,6 +12,10 @@ export interface ProfileInput {
   gender: string | null;
   category: string | null;
   permanentStateCode: string | null;
+  /** R1-87: the master code of the district of the permanent address, else null. */
+  permanentDistrictCode: string | null;
+  /** R1-87: the master code of the subdivision of the permanent address, else null. */
+  permanentSubdivisionCode: string | null;
   /** ProfileView.completeSections */
   completeSections: readonly string[];
   /** ProfileView.pendingSections (R1-61 rule D5). The start rule does not use it; the final submit
@@ -104,6 +108,8 @@ export function buildDriveItem(
     gender,
     category,
     permanentStateCode,
+    permanentDistrictCode: profile.permanentDistrictCode,
+    permanentSubdivisionCode: profile.permanentSubdivisionCode,
   });
   return {
     ...head,

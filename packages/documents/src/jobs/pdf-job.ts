@@ -165,7 +165,8 @@ function viewOf(
   const snapshot = SNAPSHOT.safeParse(row.profileSnapshot);
   if (!snapshot.success) throw new DocumentJobError('snapshot_unreadable');
   const { personal } = snapshot.data;
-  const stateCode = snapshot.data.address?.permanent.state.code ?? null;
+  const permanent = snapshot.data.address?.permanent ?? null;
+  const stateCode = permanent?.state.code ?? null;
   if (personal.gender === null || personal.category === null || stateCode === null) {
     throw new DocumentJobError('snapshot_unreadable');
   }
@@ -203,6 +204,9 @@ function viewOf(
           gender: personal.gender,
           category: personal.category,
           permanentStateCode: stateCode,
+          // R1-87: the codes of the snapshot, as snapshotFactsOf of the API.
+          permanentDistrictCode: permanent?.district?.code ?? null,
+          permanentSubdivisionCode: permanent?.subdivision?.code ?? null,
         },
         rules,
       ),

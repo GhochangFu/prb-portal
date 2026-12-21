@@ -285,7 +285,14 @@ function profileFactsOf(input: ProfileInput): ProfileFacts {
       missingSections: missingSectionsOf(input.completeSections),
     });
   }
-  return { dateOfBirth: input.dateOfBirth, gender, category, permanentStateCode };
+  return {
+    dateOfBirth: input.dateOfBirth,
+    gender,
+    category,
+    permanentStateCode,
+    permanentDistrictCode: input.permanentDistrictCode,
+    permanentSubdivisionCode: input.permanentSubdivisionCode,
+  };
 }
 
 // The profile values of a start that makes a new draft and of the final submit: the required

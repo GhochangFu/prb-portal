@@ -41,7 +41,9 @@ describe('R1-87 an address move and the submit at the same time', () => {
       expect([200, 409], sub.text).toContain(sub.status);
       if (sub.status === 409) {
         const error = (sub.body as { error: string }).error;
-        expect(['profile_changed', 'not_eligible']).toContain(error);
+        // section_incomplete: the move came before the digest of the submit (the section personal
+        // has the old area value, R1-14).
+        expect(['profile_changed', 'not_eligible', 'section_incomplete']).toContain(error);
         seen.push(error);
         continue;
       }

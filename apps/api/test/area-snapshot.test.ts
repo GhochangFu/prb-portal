@@ -161,8 +161,12 @@ describe('R1-87 a submitted application keeps its area value', () => {
     const res = await save(c, hill.cookie, EFR, body(token, { nickname: 'Tenzing' }));
     expect(res.status, res.text).toBe(200);
     const [edited] = await driveEvents(w, EFR, 'application.edited');
-    expect(Object.keys(edited?.old_value as object)).toStrictEqual(['nickname']);
-    const { editNo: _n, version: _v, ...changed } = edited?.new_value as Record<string, unknown>;
+    // The old value of nickname is empty, so old_value has no key; it has no other key either.
+    const oldKeys = Object.keys(edited?.old_value as object);
+    expect(oldKeys.filter((key) => key !== 'nickname')).toStrictEqual([]);
+    const changed = { ...(edited?.new_value as Record<string, unknown>) };
+    delete changed.editNo;
+    delete changed.version;
     expect(changed).toStrictEqual({ nickname: 'Tenzing' });
     expect(extraOf(await applicationOf(w, EFR, hill.id)).hill_area).toBe(true);
   });

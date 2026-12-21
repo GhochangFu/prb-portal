@@ -69,10 +69,20 @@ export function parseSnapshot(value: unknown): ProfileSnapshot | null {
   return parsed.success ? (parsed.data as ProfileSnapshot) : null;
 }
 
-/** The 4 eligibility values of a snapshot, or null when one is missing. */
+/** The eligibility values of a snapshot, or null when one of the first 4 is missing. R1-87: the
+ *  codes of the permanent district and subdivision of the snapshot (the active flag of the stored
+ *  row is not read), else null. */
 export function snapshotFactsOf(snapshot: ProfileSnapshot): ProfileFacts | null {
   const { dateOfBirth, gender, category } = snapshot.personal;
-  const permanentStateCode = snapshot.address?.permanent.state.code ?? null;
+  const permanent = snapshot.address?.permanent ?? null;
+  const permanentStateCode = permanent?.state.code ?? null;
   if (gender === null || category === null || permanentStateCode === null) return null;
-  return { dateOfBirth, gender, category, permanentStateCode };
+  return {
+    dateOfBirth,
+    gender,
+    category,
+    permanentStateCode,
+    permanentDistrictCode: permanent?.district?.code ?? null,
+    permanentSubdivisionCode: permanent?.subdivision?.code ?? null,
+  };
 }

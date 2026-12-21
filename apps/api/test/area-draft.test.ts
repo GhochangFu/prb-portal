@@ -73,9 +73,11 @@ describe('R1-87 the drive list and the draft read the permanent subdivision', ()
     expect(item.eligibility.missingSections).toContain('address');
     expect(item.eligibility.rules).toStrictEqual([]);
     expect(item.canStart).toBe(false);
-    const { driveCode: _a, version: _b, names: _c, ...rest } = item;
-    const { driveCode: _d, version: _e, names: _f, ...other } = itemOf(res, plain);
-    expect(rest).toStrictEqual(other);
+    const withoutNames = (entry: object): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.entries(entry).filter(([key]) => !['driveCode', 'version', 'names'].includes(key)),
+      );
+    expect(withoutNames(item)).toStrictEqual(withoutNames(itemOf(res, plain)));
   });
 
   it('TC-R1-87-54 another state: the Bengali rule depends on the form', async () => {

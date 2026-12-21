@@ -20,6 +20,7 @@ import {
   digestOf,
   driveEvents,
   readDraft,
+  saveSection,
   setClock,
   submit,
   useSubmitWorld,
@@ -82,12 +83,24 @@ describe('R1-87 the final submit reads the area value of the profile', () => {
     const old = await submit(c, hill.cookie, EFR, { ...body, checklistDigest: d1 });
     expect(old.status, old.text).toBe(409);
     expect((old.body as { error: string }).error).toBe('profile_changed');
+    // The stored area value differs from the profile value: the section personal is incomplete
+    // until the candidate saves it again (the rule of R1-14 for each profile field).
     const fresh = await submit(c, hill.cookie, EFR, body);
     expect(fresh.status, fresh.text).toBe(409);
     expect(fresh.body).toStrictEqual({
+      error: 'section_incomplete',
+      sections: ['personal'],
+      requestId: fresh.headers['x-request-id'],
+    });
+    const saved = await saveSection(c, hill.cookie, EFR, 'personal', version, { bengali: false });
+    expect(saved.status, saved.text).toBe(200);
+    const newVersion = (saved.body as { version: number }).version;
+    const last = await submit(c, hill.cookie, EFR, { ...body, version: newVersion });
+    expect(last.status, last.text).toBe(409);
+    expect(last.body).toStrictEqual({
       error: 'not_eligible',
       rules: ['bengali_required'],
-      requestId: fresh.headers['x-request-id'],
+      requestId: last.headers['x-request-id'],
     });
   });
 });
