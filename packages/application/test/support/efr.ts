@@ -40,3 +40,5 @@ function facts(
 /** The facts of the fixture table of the plan (a hill subdivision and a plain subdivision). */
 export const P_HILL = facts('IN-WB', '8', '55');
 export const P_PLAIN = facts('IN-WB', '8', '57');
+/** A West Bengal profile with no district code and no subdivision code (no area value). */
+export const P_NOADDR = facts('IN-WB', null, null);
