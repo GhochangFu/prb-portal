@@ -1,4 +1,4 @@
-import { evaluateCandidate } from '@prb/drives';
+import { areaFieldsOf, evaluateCandidate } from '@prb/drives';
 import type { CandidateResult } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
 import { isDraftValue, ownValue } from './own.js';
@@ -76,6 +76,13 @@ function settle<T>(
   result: CandidateResult;
 } {
   const kept = withoutStaleChoices(stored, profile);
+  // R1-87 (P6): the value of an area field comes only from the profile; a stored value with no
+  // profile value does not stay.
+  for (const id of areaFieldsOf(rules)) {
+    if (!Object.hasOwn(profile.values, id)) {
+      kept.delete(id);
+    }
+  }
   const effective = new Map<string, T | DraftValue>(kept);
   for (const field of rules.form.fields) {
     const value = ownValue(profile.values, field.id);
@@ -105,6 +112,7 @@ export function mergeWithResult(
 ): Merged {
   const base = new Map<string, unknown>(knownStored(rules, storedValues));
   const fromProfile = new Set(profile.fromProfile);
+  const areas = new Set(areaFieldsOf(rules));
   const answers: object =
     typeof sectionValues === 'object' && (sectionValues as unknown) !== null ? sectionValues : {};
   for (const field of rules.form.fields) {
@@ -112,9 +120,11 @@ export function mergeWithResult(
       continue;
     }
     base.delete(field.id);
-    const value = fromProfile.has(field.id)
-      ? ownValue(profile.values, field.id)
-      : ownValue(answers, field.id);
+    // R1-87 (P6): an area field takes the profile value, never the answer of the body.
+    const value =
+      fromProfile.has(field.id) || areas.has(field.id)
+        ? ownValue(profile.values, field.id)
+        : ownValue(answers, field.id);
     if (value !== undefined && value !== null) {
       base.set(field.id, typeof value === 'string' ? value.normalize('NFC') : value);
     }

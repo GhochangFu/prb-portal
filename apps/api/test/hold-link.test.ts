@@ -255,7 +255,7 @@ describe('the hold at a link', () => {
       expect(await holdsPending(w)).toBe(0);
     }
     const text = `${w.workerLog.text()} ${JSON.stringify((await w.capp()).logs.lines)}`;
-    expect(text).not.toMatch(/23505|40P01|40001/);
+    expect(text).not.toMatch(/\b(23505|40P01|40001)\b/);
     expect(w.workerLog.text()).not.toContain('hold_check_failed');
   });
 

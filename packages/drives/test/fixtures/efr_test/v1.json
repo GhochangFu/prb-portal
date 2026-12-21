@@ -1,0 +1,208 @@
+{
+  "formatVersion": 1,
+  "driveCode": "efr_test",
+  "version": 1,
+  "names": {
+    "en": "WBP Constable / Lady Constable 2024",
+    "bn": "পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪"
+  },
+  "advertisementNo": "CONLADYCON24",
+  "opensAt": "2024-03-07T00:00:01+05:30",
+  "closesAt": "2024-04-05T23:59:59+05:30",
+  "ageReferenceDate": "2027-01-01",
+  "esahaj": {
+    "enabled": false,
+    "chargePaise": 0
+  },
+  "previewChecklist": [
+    "name",
+    "birth_date",
+    "gender",
+    "category",
+    "perm_district",
+    "perm_police_station"
+  ],
+  "rules": {
+    "schemaVersion": 1,
+    "version": "efr_test.v1",
+    "form": {
+      "sections": [
+        {
+          "id": "personal",
+          "title": {
+            "en": "Personal details",
+            "bn": "ব্যক্তিগত তথ্য"
+          }
+        }
+      ],
+      "fields": [
+        {
+          "id": "birth_date",
+          "section": "personal",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "Date of birth",
+            "bn": "জন্ম তারিখ"
+          }
+        },
+        {
+          "id": "gender",
+          "section": "personal",
+          "type": "pick_list",
+          "required": true,
+          "label": {
+            "en": "Gender",
+            "bn": "লিঙ্গ"
+          },
+          "options": [
+            {
+              "code": "M",
+              "label": {
+                "en": "Male",
+                "bn": "পুরুষ"
+              }
+            }
+          ]
+        },
+        {
+          "id": "category",
+          "section": "personal",
+          "type": "pick_list",
+          "required": true,
+          "label": {
+            "en": "Category",
+            "bn": "শ্রেণি"
+          },
+          "options": [
+            {
+              "code": "G",
+              "label": {
+                "en": "Unreserved",
+                "bn": "অসংরক্ষিত"
+              }
+            },
+            {
+              "code": "O",
+              "label": {
+                "en": "OBC",
+                "bn": "ওবিসি"
+              }
+            },
+            {
+              "code": "C",
+              "label": {
+                "en": "SC",
+                "bn": "তফসিলি জাতি"
+              }
+            },
+            {
+              "code": "T",
+              "label": {
+                "en": "ST",
+                "bn": "তফসিলি উপজাতি"
+              }
+            }
+          ]
+        },
+        {
+          "id": "domicile_state",
+          "section": "personal",
+          "type": "pick_list",
+          "required": true,
+          "label": {
+            "en": "State of domicile",
+            "bn": "বাসস্থানের রাজ্য"
+          },
+          "options": [
+            {
+              "code": "36",
+              "label": {
+                "en": "West Bengal",
+                "bn": "পশ্চিমবঙ্গ"
+              }
+            },
+            {
+              "code": "10",
+              "label": {
+                "en": "Another state",
+                "bn": "অন্য রাজ্য"
+              }
+            }
+          ]
+        },
+        {
+          "id": "bengali",
+          "section": "personal",
+          "type": "yes_no",
+          "required": true,
+          "label": {
+            "en": "Can read and write Bengali",
+            "bn": "বাংলা পড়তে ও লিখতে পারেন"
+          }
+        },
+        {
+          "id": "hill_area",
+          "section": "personal",
+          "type": "yes_no",
+          "required": true,
+          "label": {
+            "en": "Permanent address in a hill area",
+            "bn": "স্থায়ী ঠিকানা পার্বত্য এলাকায়"
+          }
+        }
+      ],
+      "crossFieldRules": []
+    },
+    "eligibility": {
+      "rules": [
+        {
+          "id": "bengali_required",
+          "kind": "condition",
+          "when": {
+            "op": "not",
+            "of": {
+              "op": "is_true",
+              "field": "hill_area"
+            }
+          },
+          "check": {
+            "op": "is_true",
+            "field": "bengali"
+          }
+        }
+      ]
+    },
+    "age": {
+      "birthDateField": "birth_date",
+      "referenceDate": "2027-01-01",
+      "bands": [
+        {
+          "id": "all",
+          "minYears": 18,
+          "maxYears": 35
+        }
+      ]
+    },
+    "fee": {
+      "rows": [
+        {
+          "id": "no_fee",
+          "applicationFee": 0,
+          "processingCharge": 0,
+          "channels": {
+            "online": 0
+          }
+        }
+      ]
+    },
+    "documents": [],
+    "profileAreas": [
+      {
+        "field": "hill_area",
+        "districts": [],
+        "subdivisions": ["55", "56", "58", "68"]
+      }
+    ]
+  }
+}

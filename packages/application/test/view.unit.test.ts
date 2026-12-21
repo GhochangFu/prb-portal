@@ -38,6 +38,8 @@ const P1_FACTS: ProfileFacts = {
   gender: 'male',
   category: 'UR',
   permanentStateCode: 'IN-WB',
+  permanentDistrictCode: null,
+  permanentSubdivisionCode: null,
 };
 const UPDATED = new Date('2024-03-10T06:30:00.000Z');
 const FORBIDDEN_KEYS = [

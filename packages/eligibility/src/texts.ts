@@ -1,5 +1,5 @@
 import { ageOn } from '@prb/rules';
-import type { Condition, FieldConfig, LocalText, RuleConfig } from '@prb/rules';
+import type { Condition, FieldConfig, LocalText, ProfileArea, RuleConfig } from '@prb/rules';
 import { MONTHS, TEMPLATES } from './templates.js';
 import type { TemplateKey } from './templates.js';
 
@@ -10,7 +10,15 @@ export type RuleTextCause =
   | 'unknown_field'
   | 'unknown_option'
   | 'unsupported_operator'
-  | 'unsupported_value';
+  | 'unsupported_value'
+  /** R1-87 P9: a rule on an area field with no master name for a code (or no names at all). */
+  | 'unknown_area';
+
+/** The master names of the districts and the subdivisions, by code (R1-87 P9). */
+export interface AreaNames {
+  districts: ReadonlyMap<string, LocalText>;
+  subdivisions: ReadonlyMap<string, LocalText>;
+}
 
 /** A rule whose text the package cannot make (planner decision P7). */
 export class RuleTextError extends Error {
@@ -104,6 +112,7 @@ class RuleWriter {
     private readonly rules: RuleConfig,
     private readonly ruleId: string,
     private readonly lang: Lang,
+    private readonly areaNames: AreaNames | undefined,
   ) {}
 
   private fail(cause: RuleTextCause): never {
@@ -164,8 +173,57 @@ class RuleWriter {
     return this.fail('unsupported_operator');
   }
 
+  /** The master names of 1 list, joined with `or` (P8). A missing name throws `unknown_area`. */
+  private areaNamesOf(codes: readonly string[], names: ReadonlyMap<string, LocalText>): string {
+    const joiner = ` ${TEMPLATES[this.lang].or} `;
+    return codes
+      .map((code) => names.get(code)?.[this.lang] ?? this.fail('unknown_area'))
+      .join(joiner);
+  }
+
+  /** "Permanent address is (not) in the district ... or the subdivision ..." (P8). */
+  private areaText(area: ProfileArea, inside: boolean): string {
+    const names = this.areaNames ?? this.fail('unknown_area');
+    const parts: string[] = [];
+    if (area.districts.length > 0) {
+      const list = this.areaNamesOf(area.districts, names.districts);
+      parts.push(fill(this.lang, 'area_districts', { names: list }));
+    }
+    if (area.subdivisions.length > 0) {
+      const list = this.areaNamesOf(area.subdivisions, names.subdivisions);
+      parts.push(fill(this.lang, 'area_subdivisions', { names: list }));
+    }
+    const places = parts.join(` ${TEMPLATES[this.lang].or} `);
+    return fill(this.lang, inside ? 'area_in' : 'area_not_in', { places });
+  }
+
+  /** The area of a condition on an area field and its side (P8), else null. */
+  private areaSide(condition: Condition): { area: ProfileArea; inside: boolean } | null {
+    if (condition.op === 'not') {
+      const side = this.areaSide(condition.of);
+      return side === null ? null : { area: side.area, inside: !side.inside };
+    }
+    let inside: boolean;
+    if (condition.op === 'is_true') {
+      inside = true;
+    } else if (
+      (condition.op === 'eq' || condition.op === 'ne') &&
+      typeof condition.value === 'boolean'
+    ) {
+      inside = (condition.op === 'eq') === condition.value;
+    } else {
+      return null;
+    }
+    const area = this.rules.profileAreas?.find((entry) => entry.field === condition.field);
+    return area === undefined ? null : { area, inside };
+  }
+
   /** The text of a condition. A group inside a group is in round brackets. */
   text(condition: Condition, nested = false): string {
+    const side = this.areaSide(condition);
+    if (side !== null) {
+      return this.areaText(side.area, side.inside);
+    }
     switch (condition.op) {
       case 'all':
       case 'any': {
@@ -209,14 +267,17 @@ class RuleWriter {
   }
 }
 
-/** The text of an eligibility rule, from the labels of the configuration. Throws RuleTextError. */
-export function ruleText(rules: RuleConfig, ruleId: string): LocalText {
+/**
+ * The text of an eligibility rule, from the labels of the configuration. Throws RuleTextError.
+ * A rule with an area condition (R1-87) needs `areaNames` with each code of its area.
+ */
+export function ruleText(rules: RuleConfig, ruleId: string, areaNames?: AreaNames): LocalText {
   const rule = rules.eligibility.rules.find((entry) => entry.id === ruleId);
   if (rule === undefined) {
     throw new RuleTextError(ruleId, 'unknown_rule');
   }
   return local((lang) => {
-    const writer = new RuleWriter(rules, ruleId, lang);
+    const writer = new RuleWriter(rules, ruleId, lang, areaNames);
     const check = writer.text(rule.check);
     return rule.when === undefined
       ? check

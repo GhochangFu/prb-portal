@@ -155,7 +155,14 @@ describe('parseSlot', () => {
 
 describe('the files of the view', () => {
   const profile = profileFormValues(
-    { dateOfBirth: '1995-06-15', gender: 'male', category: 'UR', permanentStateCode: 'IN-WB' },
+    {
+      dateOfBirth: '1995-06-15',
+      gender: 'male',
+      category: 'UR',
+      permanentStateCode: 'IN-WB',
+      permanentDistrictCode: null,
+      permanentSubdivisionCode: null,
+    },
     CONS.rules,
   );
   const CHECKED = new Date('2024-03-10T07:00:00.000Z');

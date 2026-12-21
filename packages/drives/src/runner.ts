@@ -6,6 +6,7 @@ import type { JsonObject } from './facts.js';
 import { findGaps } from './gaps.js';
 import type { Json } from './json.js';
 import { loadDriveConfig } from './loader.js';
+import type { AreaCodes } from './profile-areas.js';
 import { parseOpenPoints } from './open-points.js';
 import { seatMatrixTotals } from './seat-matrix.js';
 import type { CandidateFee, CandidateResult, RunnerReport } from './types.js';
@@ -20,6 +21,8 @@ export interface DriveFiles {
   candidates: Uint8Array;
   /** `null`: no open point list (an empty list). */
   openPoints: Uint8Array | null;
+  /** Passed to loadDriveConfig (R1-87 planner decision P3). */
+  areaCodes?: AreaCodes;
 }
 
 type Mismatch = RunnerReport['mismatches'][number];
@@ -196,7 +199,11 @@ function openPointError(error: RuleError): RuleError {
  * §8.4 step 2). The report holds no clock time. Never throws.
  */
 export function runDrive(files: DriveFiles): RunnerReport {
-  const config = loadDriveConfig(files.config, files.configPath);
+  const config = loadDriveConfig(
+    files.config,
+    files.configPath,
+    files.areaCodes === undefined ? {} : { areaCodes: files.areaCodes },
+  );
   if (!config.ok) {
     return emptyReport(
       'invalid_config',

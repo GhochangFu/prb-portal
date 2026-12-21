@@ -323,6 +323,8 @@ export function legacyView(
       gender: personal.gender ?? '',
       category: personal.category ?? '',
       permanentStateCode: candidate.profile.address?.permanent.state.code ?? 'IN-WB',
+      permanentDistrictCode: candidate.profile.address?.permanent.district?.code ?? null,
+      permanentSubdivisionCode: candidate.profile.address?.permanent.subdivision?.code ?? null,
     },
     rules,
   );

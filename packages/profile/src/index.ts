@@ -21,12 +21,13 @@ export type { AadhaarCipherText, AadhaarCryptoErrorCode } from './aadhaar/crypto
 export {
   MASTERS_LOCK,
   checkAddressMasters,
+  listAreaMasters,
   listDistricts,
   listPoliceStationsOfDistrict,
   listStates,
   lockMastersShared,
 } from './masters/store.js';
-export type { MasterItem } from './masters/store.js';
+export type { AreaMasters, MasterItem } from './masters/store.js';
 export { MasterLoadError, loadMasters, parseMastersFile } from './masters/loader.js';
 export type {
   MasterFileRow,

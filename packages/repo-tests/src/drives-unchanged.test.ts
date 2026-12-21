@@ -124,3 +124,17 @@ describe('TC-R1-61-65 the v1 files are byte-for-byte unchanged', () => {
     ).toStrictEqual([]);
   });
 });
+
+// R1-87 (lead decision L6): the key `rules.profileAreas` and its master-code check change no file
+// of drives/ (the same check as TC-R1-16-03). The report files of the candidate runs are part of
+// the list.
+describe('TC-R1-87-43 the files of drives/ do not change', () => {
+  it('TC-R1-87-43 no file of drives/ is added or edited', () => {
+    const files = driveFiles();
+    expect(files).toStrictEqual(PATHS);
+    expect(files).toHaveLength(22);
+    for (const file of files) {
+      expect({ file, hash: hashOf(file) }).toStrictEqual({ file, hash: ALL_HASHES[file] });
+    }
+  });
+});

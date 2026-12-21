@@ -4,6 +4,7 @@ import { categoryLabelOf } from './mapping.js';
 import { precheckDrive } from './precheck.js';
 import type { PrecheckRule } from './precheck.js';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from './texts.js';
+import type { AreaNames } from './texts.js';
 import type { DriveListItem, DriveRuleItem, DriveWindow, ProfileSection } from './types.js';
 import { canStartOf } from './window.js';
 
@@ -12,6 +13,10 @@ export interface ProfileInput {
   gender: string | null;
   category: string | null;
   permanentStateCode: string | null;
+  /** R1-87: the master code of the district of the permanent address, else null. */
+  permanentDistrictCode: string | null;
+  /** R1-87: the master code of the subdivision of the permanent address, else null. */
+  permanentSubdivisionCode: string | null;
   /** ProfileView.completeSections */
   completeSections: readonly string[];
   /** ProfileView.pendingSections (R1-61 rule D5). The start rule does not use it; the final submit
@@ -47,6 +52,7 @@ function ruleItem(
   rule: PrecheckRule,
   dateOfBirth: string,
   onTextError?: (ruleId: string) => void,
+  areaNames?: AreaNames,
 ): DriveRuleItem {
   const base = { ruleId: rule.ruleId, outcome: rule.outcome, reason: rule.reason };
   if (rule.ruleId === AGE_RULE) {
@@ -59,19 +65,23 @@ function ruleItem(
   if (rules.eligibility.rules.some((entry) => entry.id === rule.ruleId)) {
     return {
       ...base,
-      text: textOf(() => ruleText(rules, rule.ruleId), rule.ruleId, onTextError),
+      text: textOf(() => ruleText(rules, rule.ruleId, areaNames), rule.ruleId, onTextError),
       value: null,
     };
   }
   return { ...base, text: GENERIC_RULE_TEXT, value: null };
 }
 
-/** 1 item of the answer. Never throws. onTextError: a rule got the generic text (P7). */
+/**
+ * 1 item of the answer. Never throws. onTextError: a rule got the generic text (P7).
+ * areaNames: the master names for the text of a rule on an area field (R1-87 P9).
+ */
 export function buildDriveItem(
   drive: { facts: DriveFacts; rules: RuleConfig },
   profile: ProfileInput,
   window: DriveWindow,
   onTextError?: (ruleId: string) => void,
+  areaNames?: AreaNames,
 ): DriveListItem {
   const { facts, rules } = drive;
   const missingSections = missingSectionsOf(profile.completeSections);
@@ -104,13 +114,17 @@ export function buildDriveItem(
     gender,
     category,
     permanentStateCode,
+    permanentDistrictCode: profile.permanentDistrictCode,
+    permanentSubdivisionCode: profile.permanentSubdivisionCode,
   });
   return {
     ...head,
     eligibility: {
       overall: result.overall,
       missingSections,
-      rules: result.rules.map((rule) => ruleItem(rules, rule, profile.dateOfBirth, onTextError)),
+      rules: result.rules.map((rule) =>
+        ruleItem(rules, rule, profile.dateOfBirth, onTextError, areaNames),
+      ),
     },
     fee: result.onlinePaise === null ? null : { onlinePaise: result.onlinePaise },
     canStart: canStartOf(window, result.overall),

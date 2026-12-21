@@ -21,7 +21,16 @@ import type { ParseResult, RuleConfig } from './types.js';
 import { parseIsoDate } from './dates.js';
 import { checkReferences } from './references.js';
 
-const ROOT_KEYS = ['schemaVersion', 'version', 'form', 'eligibility', 'fee', 'documents', 'age'];
+const ROOT_KEYS = [
+  'schemaVersion',
+  'version',
+  'form',
+  'eligibility',
+  'fee',
+  'documents',
+  'age',
+  'profileAreas',
+];
 const FORM_KEYS = ['sections', 'fields', 'crossFieldRules'];
 const SECTION_KEYS = ['id', 'title'];
 const FIELD_KEYS = ['id', 'section', 'type', 'label', 'help', 'required', 'showIf'];
@@ -42,6 +51,9 @@ const BAND_KEYS = [
 const FEE_KEYS = ['rows'];
 const ROW_KEYS = ['id', 'when', 'applicationFee', 'processingCharge', 'channels'];
 const DOCUMENT_KEYS = ['id', 'label', 'requiredIf', 'contentTypes', 'minKb', 'maxKb'];
+/** The keys of 1 entry of `profileAreas` (R1-87). All 3 are necessary. */
+const AREA_KEYS = ['field', 'districts', 'subdivisions'];
+const AREA_LISTS = ['districts', 'subdivisions'] as const;
 /** The ids that the engine uses for its own rules. */
 const ENGINE_RULE_IDS = ['age', 'min_service', 'min_age_after_service'];
 
@@ -625,6 +637,62 @@ function checkDocuments(root: SnapObject, state: SchemaState): void {
   });
 }
 
+/**
+ * Checks 1 code list of an area: a list of 0 to 200 texts with no repeat. A code is any JSON text;
+ * the drive loader checks it against the masters. Gives the number of codes, or `null` when the
+ * list has a fault.
+ */
+function checkAreaList(
+  area: SnapObject,
+  key: string,
+  path: string,
+  errors: ErrorList,
+): number | null {
+  const at = childPath(path, key);
+  const list = asList(area[key], at, errors, 0, MAX_LIST);
+  if (list === null) {
+    return null;
+  }
+  let fault = false;
+  const seen = new Set<string>();
+  for (const [index, entry] of list.entries()) {
+    const entryAt = indexPath(at, index);
+    if (typeof entry !== 'string') {
+      if (!isInvalid(entry)) {
+        errors.add(entryAt, 'invalid_value');
+      }
+      fault = true;
+    } else if (seen.has(entry)) {
+      errors.add(entryAt, 'duplicate');
+      fault = true;
+    } else {
+      seen.add(entry);
+    }
+  }
+  return fault ? null : list.length;
+}
+
+/** R1-87 planner decision P1: the structure of the optional list `profileAreas`. */
+function checkProfileAreas(root: SnapObject, state: SchemaState): void {
+  if (root.profileAreas === undefined) {
+    return;
+  }
+  const list = asList(root.profileAreas, 'profileAreas', state.errors, 0, MAX_LIST);
+  list?.forEach((entry, index) => {
+    const at = indexPath('profileAreas', index);
+    const area = asObject(entry, at, state.errors);
+    if (area === null) {
+      return;
+    }
+    leaf.checkKeys(area, AREA_KEYS, at, state.errors);
+    checkLeaf(area, 'field', leaf.fieldId, at, state.errors);
+    const sizes = AREA_LISTS.map((key) => checkAreaList(area, key, at, state.errors));
+    if (sizes.every((size) => size === 0)) {
+      state.errors.add(at, 'empty_area');
+    }
+  });
+}
+
 function checkRoot(root: SnapObject, state: SchemaState): void {
   leaf.checkKeys(root, ROOT_KEYS, '', state.errors);
   if (root.schemaVersion !== 1 && root.schemaVersion !== INVALID) {
@@ -636,6 +704,7 @@ function checkRoot(root: SnapObject, state: SchemaState): void {
   checkAge(root, state);
   checkFee(root, state);
   checkDocuments(root, state);
+  checkProfileAreas(root, state);
 }
 
 /** Freezes the copy in one loop with a stack. */

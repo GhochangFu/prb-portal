@@ -39,6 +39,7 @@
     "@prb/config": "workspace:*",
     "@prb/db": "workspace:*",
     "@prb/drives": "workspace:*",
+    "@prb/profile": "workspace:*",
     "@prb/rules": "workspace:*",
     "@prb/staff": "workspace:*",
     "kysely": "^0.29.9"

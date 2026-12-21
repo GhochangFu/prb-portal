@@ -31,7 +31,14 @@ function loaded(text: string): Loaded {
 
 /** The profile facts of a complete profile with the category. */
 function facts(category: string) {
-  return { dateOfBirth: '1995-06-15', gender: 'male', category, permanentStateCode: 'IN-WB' };
+  return {
+    dateOfBirth: '1995-06-15',
+    gender: 'male',
+    category,
+    permanentStateCode: 'IN-WB',
+    permanentDistrictCode: null,
+    permanentSubdivisionCode: null,
+  };
 }
 
 /** Takes the code out of the values of each condition on the field (a leaf `in` or `not_in`). */

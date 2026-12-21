@@ -1,4 +1,4 @@
-import { parseRuleConfig } from '@prb/rules';
+import { MAX_LIST, parseRuleConfig } from '@prb/rules';
 import type { Condition, FieldConfig, RuleConfig } from '@prb/rules';
 import { canonicalText } from './canonical.js';
 import { ErrorList, childPath, failure, keyPath, single } from './errors.js';
@@ -22,6 +22,14 @@ import type {
   UploadFacts,
 } from './types.js';
 import { documentUploadRule } from './uploads.js';
+import { AREA_RESERVED_FIELDS, areaFieldsOf, checkAreaCodes } from './profile-areas.js';
+import type { AreaCodes } from './profile-areas.js';
+
+/** The options of a load (R1-87 planner decision P3). */
+export interface LoadOptions {
+  /** With the set, each code of `profileAreas` must be in it. With no set, no code is checked. */
+  areaCodes?: AreaCodes;
+}
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
 const CHANNEL_KEYS = ['online', 'esahaj'];
@@ -239,6 +247,7 @@ function checkEditFields(
   if (rules.age !== undefined) {
     identity.add(rules.age.birthDateField);
   }
+  const areaFields = new Set(areaFieldsOf(rules));
   // The valid entries. A refused entry gives no second error (1 error for 1 fault).
   const listed = new Set<string>();
   editWindow.fields.forEach((id, index) => {
@@ -249,6 +258,9 @@ function checkEditFields(
       errors.add(at, 'unknown_field');
     } else if (identity.has(id)) {
       errors.add(at, 'identity_field');
+    } else if (areaFields.has(id)) {
+      // R1-87 P7: the profile fills an area field; an edit cannot change it.
+      errors.add(at, 'from_profile');
     } else if (listed.has(id)) {
       errors.add(at, 'duplicate');
     } else {
@@ -265,6 +277,29 @@ function checkEditFields(
     }
   }
   checkCategoryPairs(editWindow, byId.get(EDIT_PROFILE_FIELDS.category), errors);
+}
+
+/**
+ * R1-87 planner decision P5: an area field cannot be a field with another source (a profile field,
+ * a claim field, or the birth date field of the rule `age`). Runs on the raw rules, so it also
+ * runs when the rules package gives errors for the same field.
+ */
+function checkAreaReserved(rules: JsonObject, errors: ErrorList): void {
+  const areas = rules.profileAreas;
+  if (!Array.isArray(areas) || areas.length > MAX_LIST) {
+    return;
+  }
+  const age = rules.age;
+  const birthDateField = isObject(age) ? age.birthDateField : undefined;
+  areas.forEach((area, index) => {
+    const field = isObject(area) ? area.field : undefined;
+    if (typeof field !== 'string') {
+      return;
+    }
+    if (AREA_RESERVED_FIELDS.includes(field) || field === birthDateField) {
+      errors.add(`rules.profileAreas[${String(index)}].field`, 'reserved_id', { id: field });
+    }
+  });
 }
 
 /**
@@ -294,7 +329,12 @@ function checkSeatObcForm(rules: RuleConfig | null, form: ObcForm | null, errors
 }
 
 /** Checks the rules with `@prb/rules` and with the rules of a drive. */
-function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList): RuleConfig | null {
+function checkRules(
+  root: JsonObject,
+  checked: CheckedFacts,
+  errors: ErrorList,
+  options: LoadOptions,
+): RuleConfig | null {
   const rules = root.rules;
   if (rules === undefined) {
     return null;
@@ -327,7 +367,13 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
   }
   checkChannels(rules, checked, errors);
   checkSectionIds(rules, errors);
+  checkAreaReserved(rules, errors);
   const config = parsed.ok ? parsed.config : null;
+  if (config !== null && options.areaCodes !== undefined) {
+    for (const error of checkAreaCodes(config, options.areaCodes)) {
+      errors.add(error.path, error.code, error.params);
+    }
+  }
   checkDocumentRanges(config, checked.uploads, errors);
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
   checkPdfFields(config, checked.facts?.pdf ?? null, errors);
@@ -336,7 +382,11 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
 }
 
 /** Loads a JSON text after the checks of size, encoding and file name. */
-function loadText(text: string, fileName: FileName | null): DriveConfigResult {
+function loadText(
+  text: string,
+  fileName: FileName | null,
+  options: LoadOptions,
+): DriveConfigResult {
   const parsed = parseJsonObject(text);
   if (!parsed.ok) {
     return parsed;
@@ -354,7 +404,7 @@ function loadText(text: string, fileName: FileName | null): DriveConfigResult {
   }
   const root = again.value;
   const checked = checkFacts(root, fileName, errors);
-  const rules = checkRules(root, checked, errors);
+  const rules = checkRules(root, checked, errors, options);
   checkNfc(root, '', errors);
   const facts: DriveFacts | null = checked.facts;
   if (errors.size > 0 || facts === null || rules === null) {
@@ -373,7 +423,11 @@ function loadText(text: string, fileName: FileName | null): DriveConfigResult {
  * Loads a configuration file. `filePath` gives the folder and the file name
  * (`<driveCode>/v<version>.json`). The bytes do not change. Never throws.
  */
-export function loadDriveConfig(bytes: Uint8Array, filePath: string): DriveConfigResult {
+export function loadDriveConfig(
+  bytes: Uint8Array,
+  filePath: string,
+  options: LoadOptions = {},
+): DriveConfigResult {
   try {
     const decoded = decodeJsonFile(bytes, DRIVE_LIMITS.configBytes);
     if (!decoded.ok) {
@@ -384,19 +438,19 @@ export function loadDriveConfig(bytes: Uint8Array, filePath: string): DriveConfi
     if (fileName === null) {
       return single('', 'invalid_file_name');
     }
-    return loadText(decoded.text, fileName);
+    return loadText(decoded.text, fileName, options);
   } catch {
     return single('', 'invalid_value');
   }
 }
 
 /** Loads the canonical text of a recorded version. No file name check. Never throws. */
-export function loadDriveConfigText(text: string): DriveConfigResult {
+export function loadDriveConfigText(text: string, options: LoadOptions = {}): DriveConfigResult {
   try {
     if (encodeUtf8(text).length > DRIVE_LIMITS.configBytes) {
       return single('', 'file_too_large', { max: DRIVE_LIMITS.configBytes });
     }
-    return loadText(text, null);
+    return loadText(text, null, options);
   } catch {
     return single('', 'invalid_value');
   }

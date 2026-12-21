@@ -84,6 +84,7 @@ import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { profileOf, type ProfileSnapshot } from '../drives/profile-input.js';
+import { areaNameReader } from '../drives/area-names.js';
 import {
   DriveConnectionsHolder,
   DriveNotFoundError,
@@ -285,7 +286,14 @@ function profileFactsOf(input: ProfileInput): ProfileFacts {
       missingSections: missingSectionsOf(input.completeSections),
     });
   }
-  return { dateOfBirth: input.dateOfBirth, gender, category, permanentStateCode };
+  return {
+    dateOfBirth: input.dateOfBirth,
+    gender,
+    category,
+    permanentStateCode,
+    permanentDistrictCode: input.permanentDistrictCode,
+    permanentSubdivisionCode: input.permanentSubdivisionCode,
+  };
 }
 
 // The profile values of a start that makes a new draft and of the final submit: the required
@@ -874,6 +882,7 @@ export class ApplicationDraftService {
             },
           ],
     );
+    const areaNames = await areaNameReader(this.runtime.db).namesFor(drive.rules);
     return buildDraftView({
       facts: drive.facts,
       rules: drive.rules,
@@ -890,6 +899,7 @@ export class ApplicationDraftService {
       draftProfile: applicant.profile,
       applicantName: account.name,
       ...(submitted === undefined ? {} : { submitted }),
+      ...(areaNames === undefined ? {} : { areaNames }),
       onTextError: (ruleId) => {
         this.logger.warn(
           {

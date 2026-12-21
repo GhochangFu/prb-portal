@@ -33,7 +33,7 @@ export {
   ruleText,
   toBengaliDigits,
 } from './texts.js';
-export type { RuleTextCause } from './texts.js';
+export type { AreaNames, RuleTextCause } from './texts.js';
 export { REQUIRED_SECTIONS, buildDriveItem, missingSectionsOf } from './item.js';
 export type { ProfileInput } from './item.js';
 export { parseDriveListResponse } from './response.js';

@@ -1,4 +1,5 @@
 // The profile input of the eligibility of a drive (R1-13; R1-14 planner decision P14): the 4 values
+// (R1-87: and the codes of the permanent district and subdivision)
 // and the complete sections of the profile view of an account. The drive list and the application
 // draft use it. The Aadhaar number is not decrypted.
 //
@@ -60,6 +61,9 @@ export async function profileOf(
       gender: view.personal.gender,
       category: view.personal.category,
       permanentStateCode: view.address?.permanent.state.code ?? null,
+      // R1-87: the codes of the same view as the snapshot (never the police station code).
+      permanentDistrictCode: view.address?.permanent.district?.code ?? null,
+      permanentSubdivisionCode: view.address?.permanent.subdivision?.code ?? null,
       completeSections: view.completeSections,
       // R1-61 D5 (P9): the sections that the final submit still needs.
       pendingSections: view.pendingSections,

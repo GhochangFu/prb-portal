@@ -10,7 +10,8 @@ import {
   MigrationError,
   createDriveDatabase,
 } from '@prb/db';
-import { loadDriveConfig, runDrive } from '@prb/drives';
+import { loadDriveConfig, loadDriveConfigText, runDrive } from '@prb/drives';
+import { listAreaMasters } from '@prb/profile';
 import type { RunnerReport } from '@prb/drives';
 import type { RuleError } from '@prb/rules';
 import { sql } from 'kysely';
@@ -323,6 +324,19 @@ async function recordOn(
   }>`select pg_has_role(session_user, 'prb_owner', 'MEMBER') as ok`.execute(db);
   if (login.rows[0]?.ok !== true) {
     return refuse('not_migration_login');
+  }
+
+  // Step 3b (R1-87 P3): each code of rules.profileAreas is a row of the master tables. Before the
+  // lock and the drive database, so a refused file makes no database and no row.
+  const masters = await listAreaMasters(db as unknown as Kysely<unknown>);
+  const checked = loadDriveConfigText(record.content, {
+    areaCodes: {
+      districts: new Set(masters.districts.map((row) => row.code)),
+      subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
+    },
+  });
+  if (!checked.ok) {
+    return refuse('invalid_config', { errors: checked.errors });
   }
 
   // Step 4: the lock serialises all record runs of 1 drive. It ends at the latest with the

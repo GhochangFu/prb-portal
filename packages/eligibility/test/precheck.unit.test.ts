@@ -19,6 +19,8 @@ const OBC_M: ProfileFacts = {
   gender: 'male',
   category: 'OBC',
   permanentStateCode: 'IN-WB',
+  permanentDistrictCode: null,
+  permanentSubdivisionCode: null,
 };
 
 interface BandJson {
@@ -87,7 +89,14 @@ function ruleOf(rules: PrecheckRule[], ruleId: string): PrecheckRule {
 }
 
 function person(dateOfBirth: string, gender = 'male', category = 'UR'): ProfileFacts {
-  return { dateOfBirth, gender, category, permanentStateCode: 'IN-WB' };
+  return {
+    dateOfBirth,
+    gender,
+    category,
+    permanentStateCode: 'IN-WB',
+    permanentDistrictCode: null,
+    permanentSubdivisionCode: null,
+  };
 }
 
 function ageOf(rules: RuleConfig, profile: ProfileFacts): PrecheckRule {

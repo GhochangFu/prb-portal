@@ -26,7 +26,12 @@ export type TemplateKey =
   | 'gt_number'
   | 'gte_number'
   | 'lt_number'
-  | 'lte_number';
+  | 'lte_number'
+  // R1-87 (planner decision P8): the text of a condition on an area field.
+  | 'area_in'
+  | 'area_not_in'
+  | 'area_districts'
+  | 'area_subdivisions';
 
 export const TEMPLATES: Readonly<Record<'en' | 'bn', Readonly<Record<TemplateKey, string>>>> = {
   en: {
@@ -54,6 +59,10 @@ export const TEMPLATES: Readonly<Record<'en' | 'bn', Readonly<Record<TemplateKey
     gte_number: '{field} is {value} or more',
     lt_number: '{field} is less than {value}',
     lte_number: '{field} is {value} or less',
+    area_in: 'Permanent address is in {places}',
+    area_not_in: 'Permanent address is not in {places}',
+    area_districts: 'the district {names}',
+    area_subdivisions: 'the subdivision {names}',
   },
   bn: {
     ageBand: '{date} তারিখে বয়স: {min} থেকে {max} বছর',
@@ -80,6 +89,11 @@ export const TEMPLATES: Readonly<Record<'en' | 'bn', Readonly<Record<TemplateKey
     gte_number: '{field} {value} বা তার বেশি',
     lt_number: '{field} {value}-এর কম',
     lte_number: '{field} {value} বা তার কম',
+    // The 4 R1-87 texts are drafts (the PR body lists them).
+    area_in: 'স্থায়ী ঠিকানা {places}-এর মধ্যে',
+    area_not_in: 'স্থায়ী ঠিকানা {places}-এর মধ্যে নয়',
+    area_districts: '{names} জেলা',
+    area_subdivisions: '{names} মহকুমা',
   },
 };
 
