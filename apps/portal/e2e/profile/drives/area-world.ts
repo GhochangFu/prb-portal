@@ -133,10 +133,10 @@ async function efrFiles(): Promise<DriveFileSet> {
     const folder = join(root, EFR);
     await mkdir(folder);
     const config = JSON.parse(await readFile(EFR_FIXTURE, 'utf8')) as Record<string, unknown>;
-    Object.assign(config, EFR_DATES, {
-      driveCode: EFR,
-      names: { en: EFR_NAME, bn: EFR_NAME_BN },
-    });
+    config.opensAt = EFR_DATES.opensAt;
+    config.closesAt = EFR_DATES.closesAt;
+    config.driveCode = EFR;
+    config.names = { en: EFR_NAME, bn: EFR_NAME_BN };
     (config.rules as Record<string, unknown>).version = `${EFR}.v1`;
     const candidates = {
       formatVersion: 1,
