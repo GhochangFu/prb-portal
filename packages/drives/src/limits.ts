@@ -28,10 +28,16 @@ export const DRIVE_LIMITS = {
   formTitleLength: 200,
   /** R1-88: the largest count of PDF lines (a drive with 1 examination row). */
   pdfLines: 25,
-  /** R1-88: each examination row after the first takes the room of this count of lines. */
-  pdfLinesPerExamination: 5,
-  /** R1-88: the largest label of a PDF line, in code points. */
-  pdfLabelLength: 100,
+  /**
+   * R1-88: each examination row after the first takes the room of this count of lines (lead
+   * decision of 2026-12-21, measured with Chromium: 25 / 18 / 11 / 4 lines for 1 to 4 rows).
+   */
+  pdfLinesPerExamination: 7,
+  /**
+   * R1-88: the largest label of a PDF line, in code points (lead decision of 2026-12-21): a label
+   * and a short value then fit 1 row of page 2.
+   */
+  pdfLabelLength: 50,
   /**
    * R1-88: the largest `maxLength` of a `text` field that a PDF line names, in code points (lead
    * decision of 2026-12-21, OQ-10): a longer value could fill page 2 of the legacy form.

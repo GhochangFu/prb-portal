@@ -29,12 +29,12 @@ function hasControl(text: string): boolean {
   return false;
 }
 
-/** The largest count of lines of a block with this count of examination rows: 25 - 5 * (n - 1). */
+/** The largest count of lines of a block with this count of examination rows: 25 - 7 * (n - 1). */
 export function maxPdfLines(examinations: number): number {
   return DRIVE_LIMITS.pdfLines - DRIVE_LIMITS.pdfLinesPerExamination * (examinations - 1);
 }
 
-/** 1 text of a label: 1 to 100 code points, no space at the start or the end, no control. */
+/** 1 text of a label: 1 to 50 code points, no space at the start or the end, no control. */
 function checkLabelText(
   label: JsonObject,
   key: 'en' | 'bn',
