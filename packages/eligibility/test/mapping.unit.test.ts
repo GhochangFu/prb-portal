@@ -14,7 +14,14 @@ import {
 } from './support/drives.js';
 
 function wb(category: string): ProfileFacts {
-  return { dateOfBirth: '1995-06-15', gender: 'male', category, permanentStateCode: 'IN-WB' };
+  return {
+    dateOfBirth: '1995-06-15',
+    gender: 'male',
+    category,
+    permanentStateCode: 'IN-WB',
+    permanentDistrictCode: null,
+    permanentSubdivisionCode: null,
+  };
 }
 
 /** The category and the ews value of each value set. */

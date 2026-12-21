@@ -90,6 +90,8 @@ describe('R1-61 D5: drafts with an old profile', () => {
       gender: view.personal.gender,
       category: view.personal.category,
       permanentStateCode: view.address.permanent.state.code,
+      permanentDistrictCode: null,
+      permanentSubdivisionCode: null,
       completeSections: view.completeSections,
       pendingSections: view.pendingSections,
     };
@@ -98,6 +100,8 @@ describe('R1-61 D5: drafts with an old profile', () => {
       gender: 'female',
       category: 'OBC',
       permanentStateCode: 'IN-WB',
+      permanentDistrictCode: null,
+      permanentSubdivisionCode: null,
     });
   });
 });

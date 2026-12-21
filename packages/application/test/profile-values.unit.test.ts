@@ -39,7 +39,14 @@ function categoryCode(driveCode: string, category: (typeof CATEGORIES)[number]):
 }
 
 function facts(category: string, gender: string, state: string): ProfileFacts {
-  return { dateOfBirth: '1995-06-15', gender, category, permanentStateCode: state };
+  return {
+    dateOfBirth: '1995-06-15',
+    gender,
+    category,
+    permanentStateCode: state,
+    permanentDistrictCode: null,
+    permanentSubdivisionCode: null,
+  };
 }
 
 describe('profileFormValues', () => {

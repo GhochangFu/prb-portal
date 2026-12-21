@@ -342,6 +342,8 @@ function profileOf(code: string, candidate: Candidate) {
       gender: candidate.gender,
       category: candidate.category,
       permanentStateCode: candidate.state,
+      permanentDistrictCode: null,
+      permanentSubdivisionCode: null,
     },
     serverRules(code),
   );

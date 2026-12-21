@@ -19,6 +19,8 @@ function full(category: string | null): ProfileInput {
     gender: 'male',
     category,
     permanentStateCode: 'IN-WB',
+    permanentDistrictCode: null,
+    permanentSubdivisionCode: null,
     completeSections: ALL_SECTIONS,
     pendingSections: [],
   };
@@ -69,6 +71,8 @@ function expectOnlyAdds(item: DriveListItem, drive: LoadedDrive, profile: Profil
     gender: profile.gender ?? '',
     category: profile.category,
     permanentStateCode: profile.permanentStateCode ?? '',
+    permanentDistrictCode: profile.permanentDistrictCode,
+    permanentSubdivisionCode: profile.permanentSubdivisionCode,
   });
   expect({ ...rest, overall: eligibility.overall }).toStrictEqual({
     ...head,

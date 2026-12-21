@@ -30,6 +30,8 @@ function p1(completeSections: readonly string[] = ALL_SECTIONS): ProfileInput {
     gender: 'male',
     category: 'UR',
     permanentStateCode: 'IN-WB',
+    permanentDistrictCode: null,
+    permanentSubdivisionCode: null,
     completeSections,
     pendingSections: [],
   };

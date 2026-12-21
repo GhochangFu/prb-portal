@@ -14,6 +14,8 @@ const OLD: ProfileInput = {
   gender: 'female',
   category: 'OBC',
   permanentStateCode: 'IN-WB',
+  permanentDistrictCode: null,
+  permanentSubdivisionCode: null,
   completeSections: OLD_SECTIONS,
   pendingSections: ['personal', 'education'],
 };
