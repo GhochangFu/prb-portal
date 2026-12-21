@@ -122,6 +122,8 @@ export function fieldErrorText(lang: Lang, issue: FieldIssue, form: FormModel): 
       return t(lang, wrongTypeKey(field), { label });
     case 'not_in_list':
       return t(lang, 'apply.error.not_in_list', { label });
+    case 'option_not_allowed':
+      return t(lang, 'apply.error.option_not_allowed', { label });
     case 'too_long':
       if (field.type !== 'text') return noText();
       return t(lang, 'apply.error.too_long', { label, max: numberText(field.maxLength, lang) });

@@ -438,6 +438,7 @@
   "apply.error.wrong_type.select": "Select one of the answers for \"{label}\".",
   "apply.error.wrong_type.text": "Enter text for \"{label}\".",
   "apply.error.not_in_list": "Select one of the answers for \"{label}\".",
+  "apply.error.option_not_allowed": "This answer for \"{label}\" is not open to you. Select another answer.",
   "apply.error.too_long": "Enter {max} characters or fewer for \"{label}\".",
   "apply.error.format": "Remove the characters that are not allowed from \"{label}\".",
   "apply.error.format.name_bn": "Use only Bengali letters for \"{label}\".",

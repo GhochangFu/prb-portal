@@ -4,7 +4,7 @@ import { ErrorList, keyPath } from './errors.js';
 import { hasIsoDateForm, parseIsoDate } from './dates.js';
 import { countCodePoints, hasControlCharacter, isFormatName, matchesFormat } from './formats.js';
 import { LIMITS } from './limits.js';
-import type { FieldConfig, RuleConfig } from './types.js';
+import type { FieldConfig, OptionConfig, RuleConfig } from './types.js';
 
 /** The state of the form after the checks of the values. */
 export interface FormState {
@@ -219,6 +219,27 @@ function checkText(
   return value;
 }
 
+/**
+ * R1-93: true when the value of the `limitBy` field allows the option. An option with no
+ * `allowedFor` is open to each value. With no value (or a value that is not text) the engine
+ * cannot decide, so the option is allowed: the `limitBy` field gets its own error.
+ */
+export function isOptionAllowed(option: OptionConfig, limitValue: unknown): boolean {
+  if (option.allowedFor === undefined || typeof limitValue !== 'string') {
+    return true;
+  }
+  return option.allowedFor.includes(limitValue);
+}
+
+/** R1-93: false when the value is an option that the value of the `limitBy` field does not allow. */
+function isAllowedValue(field: FieldConfig, value: UsableValue, raw: RawValues): boolean {
+  if (field.type !== 'pick_list' || field.limitBy === undefined) {
+    return true;
+  }
+  const option = field.options.find((item) => item.code === value);
+  return option === undefined || isOptionAllowed(option, raw.map.get(field.limitBy));
+}
+
 function isMissing(field: FieldConfig, value: unknown): boolean {
   if (value === undefined || value === null) {
     return true;
@@ -267,6 +288,10 @@ export function evaluateForm(config: RuleConfig, values: unknown): FormState {
       continue;
     }
     const usable = checkValue(field, value, errors, `values.${field.id}`);
+    if (usable !== null && !isAllowedValue(field, usable, raw)) {
+      errors.add(`values.${field.id}`, 'option_not_allowed');
+      continue;
+    }
     if (usable !== null) {
       usedInOrder.set(field.id, usable);
     }

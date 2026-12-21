@@ -438,6 +438,7 @@
   "apply.error.wrong_type.select": "\"{label}\"-এর উত্তরগুলির মধ্যে একটি বাছাই করুন।",
   "apply.error.wrong_type.text": "\"{label}\"-এর জন্য লেখা লিখুন।",
   "apply.error.not_in_list": "\"{label}\"-এর উত্তরগুলির মধ্যে একটি বাছাই করুন।",
+  "apply.error.option_not_allowed": "\"{label}\"-এর এই উত্তরটি আপনার জন্য প্রযোজ্য নয়। অন্য একটি উত্তর বাছাই করুন।",
   "apply.error.too_long": "\"{label}\"-এর জন্য {max}টি বা তার কম অক্ষর লিখুন।",
   "apply.error.format": "\"{label}\" থেকে অননুমোদিত অক্ষরগুলি সরিয়ে দিন।",
   "apply.error.format.name_bn": "\"{label}\"-এর জন্য শুধু বাংলা অক্ষর ব্যবহার করুন।",

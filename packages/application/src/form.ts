@@ -14,6 +14,8 @@ export { effectiveValues, mergeSection } from './merge.js';
 export { checkSection } from './check.js';
 export type { SectionCheck } from './check.js';
 export { formRulesOf } from './form-rules.js';
+// R1-93: the form hides an option that the value of the `limitBy` field does not allow.
+export { isOptionAllowed } from '@prb/rules';
 export { parseDraftView } from './view-schema.js';
 export {
   PAYMENT_STATES,
