@@ -70,7 +70,8 @@ function count(text: string, part: string): number {
 
 describe('R1-22 Q13 (b): the line "Edited on" in version 2 of the application PDF templates', () => {
   it('TC-R1-22-92 (a) the library has version 2 of each code; findTemplate gives version 2; version 1 stays', () => {
-    expect(LIBRARY).toHaveLength(4);
+    // R1-88: version 3 of application_pdf_legacy (the lines of the drive file).
+    expect(LIBRARY).toHaveLength(5);
     expect(LIBRARY).toContain(STANDARD_APPLICATION_PDF);
     expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
     expect(STANDARD_APPLICATION_PDF.version).toBe(1);

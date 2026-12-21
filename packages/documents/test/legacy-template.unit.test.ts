@@ -68,7 +68,8 @@ function namesOf(fields: Readonly<Record<string, FieldSpec>>): string[] {
 describe('the template application_pdf_legacy', () => {
   it('TC-R1-76-17 the library has the standard and the legacy template', () => {
     // R1-22 Q13 (b): version 2 of each code is in the library also.
-    expect(LIBRARY).toHaveLength(4);
+    // R1-88: version 3 of application_pdf_legacy (the lines of the drive file).
+    expect(LIBRARY).toHaveLength(5);
     for (const template of LIBRARY) {
       expect(template.kind).toBe('application_pdf');
       for (const language of ['en', 'bn'] as const) {
