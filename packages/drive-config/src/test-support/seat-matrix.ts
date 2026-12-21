@@ -104,6 +104,44 @@ export function seatMixedObcEdit(config: JsonObject): void {
   vertical['OBC-A'] = { seats: 10 };
 }
 
+/**
+ * A change that gives the field `category` the committed options with these codes, in this order
+ * (R1-89). A code that is removed is also removed from the `values` of each age band and each fee
+ * row that reads `category`; a band or a row with no value left is removed. So the only error of
+ * the file comes from the seat matrix.
+ */
+export function categoryPickListEdit(codes: readonly string[]): (config: JsonObject) => void {
+  return (config) => {
+    const rules = config.rules as JsonObject;
+    const form = rules.form as JsonObject;
+    const field = (form.fields as JsonObject[]).find((entry) => entry.id === 'category');
+    if (field === undefined) {
+      throw new Error('no field category');
+    }
+    const options = field.options as JsonObject[];
+    field.options = codes.map((code) => {
+      const option = options.find((entry) => entry.code === code);
+      if (option === undefined) {
+        throw new Error(`no option ${code}`);
+      }
+      return option;
+    });
+    const kept = new Set<unknown>(codes);
+    const keep = (entry: JsonObject): boolean => {
+      const when = entry.when as JsonObject | undefined;
+      if (when?.field !== 'category' || !Array.isArray(when.values)) {
+        return true;
+      }
+      when.values = (when.values as unknown[]).filter((code) => kept.has(code));
+      return (when.values as unknown[]).length > 0;
+    };
+    const age = rules.age as JsonObject;
+    age.bands = (age.bands as JsonObject[]).filter(keep);
+    const fee = rules.fee as JsonObject;
+    fee.rows = (fee.rows as JsonObject[]).filter(keep);
+  };
+}
+
 /** Adds the `posts` and the `seatMatrix` of SM1 to a configuration. */
 export function seatMatrixEdit(config: JsonObject): void {
   config.posts = sm1Posts();

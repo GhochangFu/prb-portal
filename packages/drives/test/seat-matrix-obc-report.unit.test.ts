@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadDriveConfig } from '../src/loader.js';
+import { reportText } from '../src/report.js';
 import { runDrive } from '../src/runner.js';
 import type { RunnerReport } from '../src/types.js';
 import { setAt } from './support/edit.js';
 import type { FileCopy, JsonObject } from './support/edit.js';
-import { driveBytes, rootBytes } from './support/files.js';
+import { driveBytes, drivePath, driveText, rootBytes } from './support/files.js';
 import { LSI, SEAT_DRIVE, SI, k1, sm1, so1, sox } from './support/seat-matrix.js';
 
 /** A run of a copy of `kp_si_2023` with its committed candidates and open points. */
@@ -168,4 +169,40 @@ describe('TC-R1-89-18 the largest single-form seat matrix', () => {
     });
     expect(matrix?.totals.horizontal.k01).toBe(2_500_000);
   });
+});
+
+const COMMITTED: [string, number][] = [
+  ['kp_si_2023', 1],
+  ['kp_cons_2024', 1],
+  ['kp_cons_2024', 2],
+  ['wbp_cons_2024', 1],
+  ['wbp_cons_2024', 2],
+  ['wbp_si_2024', 1],
+  ['wbp_si_2024', 2],
+];
+
+describe('TC-R1-89-16 the committed drive files give the same results', () => {
+  it.each(COMMITTED)(
+    'TC-R1-89-16 %s v%i: the load, the content hash and the report text',
+    (code, n) => {
+      const name = `v${String(n)}`;
+      const config = driveBytes(code, `${name}.json`);
+      const path = drivePath(code, `${name}.json`);
+      const committed = driveText(code, `${name}.report.json`);
+      const loaded = loadDriveConfig(config, path);
+      expect(loaded.ok ? [] : loaded.errors).toStrictEqual([]);
+      expect(loaded.ok && loaded.contentHash).toBe(
+        (JSON.parse(committed) as { contentHash: string }).contentHash,
+      );
+      expect(loaded.ok && loaded.facts.seatMatrix).toBeNull();
+      const report = runDrive({
+        configPath: path,
+        config,
+        candidates: driveBytes(code, `${name}.candidates.json`),
+        openPoints: rootBytes('open-points.json'),
+      });
+      expect(reportText(report)).toBe(committed);
+      expect(Object.hasOwn(report, 'seatMatrix')).toBe(false);
+    },
+  );
 });

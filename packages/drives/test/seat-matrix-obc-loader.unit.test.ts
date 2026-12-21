@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { loadDriveConfig, loadDriveConfigText } from '../src/loader.js';
 import type { DriveConfigResult } from '../src/types.js';
-import { getAt, removeAt, setAt } from './support/edit.js';
+import { edited, getAt, removeAt, setAt } from './support/edit.js';
 import type { FileCopy, JsonObject } from './support/edit.js';
-import { LSI, SI, k1, sm1, sm1Posts, so1 } from './support/seat-matrix.js';
+import {
+  LSI,
+  PL,
+  SEAT_DRIVE,
+  SI,
+  k1,
+  pickList,
+  renameCategoryField,
+  sm1,
+  sm1Posts,
+  so1,
+  sp1,
+} from './support/seat-matrix.js';
 
 type Change = (config: JsonObject) => void;
 
 const MIXED = 'seat_obc_form_mixed';
+const MISMATCH = 'seat_obc_form_mismatch';
 const SINGLE = ['UR', 'SC', 'ST', 'OBC', 'EWS'];
 const SPLIT = ['UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'];
 
@@ -352,4 +365,134 @@ describe('TC-R1-89-10 the split by gender over the 5 cells', () => {
       expect(errorsOf(load(so1(change)))).toStrictEqual(expected);
     },
   );
+});
+
+describe('R1-89 fixtures of the link check', () => {
+  it.each(Object.entries(PL))('R1-89 fixtures: K1 with the pick-list %s loads', (_, codes) => {
+    expect(errorsOf(load(edited(SEAT_DRIVE, pickList(codes))))).toStrictEqual([]);
+  });
+
+  it('R1-89 fixtures: K1 with no field category loads', () => {
+    expect(errorsOf(load(edited(SEAT_DRIVE, renameCategoryField)))).toStrictEqual([]);
+  });
+});
+
+/** Each error has only the keys `path`, `code` and `params` (no value of the file). */
+function expectOnlyPathCodeParams(result: DriveConfigResult): void {
+  for (const error of errorsOf(result)) {
+    expect(Object.keys(error as object)).toStrictEqual(['path', 'code', 'params']);
+  }
+}
+
+describe('TC-R1-89-11 the single form and the category pick-list', () => {
+  it.each<[string, readonly string[], ReturnType<typeof err>[]]>([
+    ['a', PL.ALL, []],
+    ['b', PL.O, []],
+    ['c', PL.AB, [err('seatMatrix', MISMATCH, { options: ['O'] })]],
+    ['d', PL.A, [err('seatMatrix', MISMATCH, { options: ['O'] })]],
+    ['e', PL.GCT, [err('seatMatrix', MISMATCH, { options: ['O'] })]],
+  ])('TC-R1-89-11 (%s) the single form needs the option O', (_, codes, expected) => {
+    const result = load(so1(pickList(codes)));
+    expect(errorsOf(result)).toStrictEqual(expected);
+    expectOnlyPathCodeParams(result);
+  });
+});
+
+describe('TC-R1-89-12 the split form and the category pick-list', () => {
+  const needed = [err('seatMatrix', MISMATCH, { options: ['A', 'B'] })];
+  it.each<[string, readonly string[], ReturnType<typeof err>[]]>([
+    ['a', PL.ALL, []],
+    ['b', PL.AB, []],
+    ['c', PL.O, needed],
+    ['d', PL.AO, needed],
+    ['e', PL.BO, needed],
+    ['f', PL.GCT, needed],
+  ])('TC-R1-89-12 (%s) the split form needs the options A and B', (_, codes, expected) => {
+    const result = load(sm1(pickList(codes)));
+    expect(errorsOf(result)).toStrictEqual(expected);
+    expectOnlyPathCodeParams(result);
+  });
+});
+
+describe('TC-R1-89-13 the link uses the option code', () => {
+  /** A change that sets the label of the option `code` of the field `category`. */
+  function label(code: string, text: { en: string; bn: string }): Change {
+    return (config) => {
+      const form = (config.rules as JsonObject).form as JsonObject;
+      const field = (form.fields as JsonObject[]).find((entry) => entry.id === 'category');
+      const option = (field?.options as JsonObject[] | undefined)?.find(
+        (entry) => entry.code === code,
+      );
+      if (option === undefined) {
+        throw new Error(`no option ${code}`);
+      }
+      option.label = text;
+    };
+  }
+
+  it.each<[string, FileCopy, ReturnType<typeof err>[]]>([
+    [
+      'a',
+      so1(pickList(PL.AB, [{ code: 'X', label: { en: 'OBC', bn: 'ওবিসি' } }])),
+      [err('seatMatrix', MISMATCH, { options: ['O'] })],
+    ],
+    [
+      'b',
+      so1(pickList(PL.AB, [{ code: 'Q', label: { en: 'O', bn: 'ও' } }])),
+      [err('seatMatrix', MISMATCH, { options: ['O'] })],
+    ],
+    [
+      'c',
+      so1(
+        both(
+          pickList(PL.O),
+          label('O', { en: 'Other Backward Classes', bn: 'অন্যান্য অনগ্রসর শ্রেণি' }),
+        ),
+      ),
+      [],
+    ],
+    [
+      'd',
+      sm1(
+        pickList(PL.O, [
+          { code: 'X', label: { en: 'OBC-A', bn: 'ওবিসি-এ' } },
+          { code: 'Y', label: { en: 'OBC-B', bn: 'ওবিসি-বি' } },
+        ]),
+      ),
+      [err('seatMatrix', MISMATCH, { options: ['A', 'B'] })],
+    ],
+  ])(
+    'TC-R1-89-13 (%s) the link uses the option code, not the label (Review Focus line 4)',
+    (_, copy, expected) => {
+      const result = load(copy);
+      expect(errorsOf(result)).toStrictEqual(expected);
+      expectOnlyPathCodeParams(result);
+    },
+  );
+});
+
+describe('TC-R1-89-14 when the link check runs', () => {
+  it.each<[string, FileCopy, ReturnType<typeof err>[]]>([
+    ['a', sp1(pickList(PL.GCT)), []],
+    ['b', edited(SEAT_DRIVE, pickList(PL.O)), []],
+    ['c', so1(both(pickList(PL.AB), set({ [`${SI}.OBC-A`]: { seats: 10 } }))), [err(SI, MIXED)]],
+    [
+      'd',
+      so1(both(pickList(PL.AB), set({ [`${SI}.OBC.seats`]: 18 }))),
+      [
+        err('seatMatrix', MISMATCH, { options: ['O'] }),
+        err(SI, 'seat_total_mismatch', { expected: 100, actual: 101 }),
+      ],
+    ],
+    [
+      'e',
+      so1(both(pickList(PL.AB), remove('posts'))),
+      [err('posts', 'missing'), err('seatMatrix', MISMATCH, { options: ['O'] })],
+    ],
+    ['f', so1(renameCategoryField), [err('seatMatrix', MISMATCH, { options: ['O'] })]],
+  ])('TC-R1-89-14 (%s) when the link check runs', (_, copy, expected) => {
+    const result = load(copy);
+    expect(errorsOf(result)).toStrictEqual(expected);
+    expectOnlyPathCodeParams(result);
+  });
 });

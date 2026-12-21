@@ -231,3 +231,80 @@ export function sox(): FileCopy {
     };
   });
 }
+
+/** The option codes of the category pick-lists of the R1-89 test-case file. */
+export const PL = {
+  ALL: ['G', 'A', 'B', 'O', 'C', 'T'],
+  O: ['G', 'O', 'C', 'T'],
+  AB: ['G', 'A', 'B', 'C', 'T'],
+  AO: ['G', 'A', 'O', 'C', 'T'],
+  BO: ['G', 'B', 'O', 'C', 'T'],
+  A: ['G', 'A', 'C', 'T'],
+  GCT: ['G', 'C', 'T'],
+} as const;
+
+function categoryField(config: JsonObject): JsonObject {
+  const form = (config.rules as JsonObject).form as JsonObject;
+  const field = (form.fields as JsonObject[]).find((entry) => entry.id === 'category');
+  if (field === undefined) {
+    throw new Error('no field category');
+  }
+  return field;
+}
+
+/**
+ * A change that gives the field `category` the committed options with these codes (in this
+ * order), then the extra options. A code that is removed is also removed from the `values` of
+ * each age band and each fee row that reads `category`; a band or a row with no value left is
+ * removed. So the only error of the file comes from the seat matrix.
+ */
+export function pickList(
+  codes: readonly string[],
+  extra: readonly JsonObject[] = [],
+): (config: JsonObject) => void {
+  return (config) => {
+    const field = categoryField(config);
+    const options = field.options as JsonObject[];
+    field.options = [
+      ...codes.map((code) => {
+        const option = options.find((entry) => entry.code === code);
+        if (option === undefined) {
+          throw new Error(`no option ${code}`);
+        }
+        return option;
+      }),
+      ...extra,
+    ];
+    const kept = new Set<unknown>([...codes, ...extra.map((option) => option.code)]);
+    const keep = (entry: JsonObject): boolean => {
+      const when = entry.when as JsonObject | undefined;
+      if (when?.field !== 'category' || !Array.isArray(when.values)) {
+        return true;
+      }
+      when.values = (when.values as unknown[]).filter((code) => kept.has(code));
+      return (when.values as unknown[]).length > 0;
+    };
+    const rules = config.rules as JsonObject;
+    const age = rules.age as JsonObject;
+    age.bands = (age.bands as JsonObject[]).filter(keep);
+    const fee = rules.fee as JsonObject;
+    fee.rows = (fee.rows as JsonObject[]).filter(keep);
+  };
+}
+
+/** A change after which the file has no field with the ID `category` (the ID is `category_x`). */
+export function renameCategoryField(config: JsonObject): void {
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+    } else if (typeof node === 'object' && node !== null) {
+      const object = node as JsonObject;
+      if (object.field === 'category') {
+        object.field = 'category_x';
+      }
+      Object.values(object).forEach(walk);
+    }
+  };
+  walk(config.rules);
+  categoryField(config).id = 'category_x';
+}

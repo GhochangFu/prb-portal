@@ -6,9 +6,16 @@ import { join } from 'node:path';
 import type { RunnerReport } from '@prb/drives';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runDriveConfigCli } from '../src/index.js';
-import { SEAT_DRIVE, SO1_REPORT, seatSingleObcEdit } from '../src/test-support/index.js';
+import {
+  SEAT_DRIVE,
+  SO1_REPORT,
+  categoryPickListEdit,
+  seatMixedObcEdit,
+  seatSingleObcEdit,
+} from '../src/test-support/index.js';
 import { recordIo } from './support/cli.js';
 import type { RecordedIo } from './support/cli.js';
+import { cli } from './support/record.js';
 import { REPO_DRIVES_ROOT, configPath } from './support/trees.js';
 import type { JsonObject } from './support/trees.js';
 
@@ -57,6 +64,31 @@ async function check(root: string): Promise<CheckRun> {
   return { ...recorded, code };
 }
 
+/** `drive-config record` of the file with no MIGRATION_DATABASE_URL. */
+function recordWithoutSettings(root: string) {
+  return cli(
+    [
+      'record',
+      configPath(root, SEAT_DRIVE),
+      '--root',
+      root,
+      '--actor',
+      'staff-0001',
+      '--reason',
+      'R1-89 single OBC',
+    ],
+    null,
+  );
+}
+
+/** No line holds a stack trace or an error name (design §16). */
+function expectNoTechnicalDetail(lines: readonly string[]): void {
+  for (const line of lines) {
+    expect(line).not.toMatch(/\bat \S*[/\\]/);
+    expect(line).not.toContain('Error:');
+  }
+}
+
 function reportOf(run: CheckRun): RunnerReport {
   return JSON.parse(run.stdout()) as RunnerReport;
 }
@@ -68,5 +100,51 @@ describe('TC-R1-89-02 (command) check gives the totals of the single form', () =
     expect(run.code).toBe(0);
     expect(reportOf(run).seatMatrix).toStrictEqual(SO1_REPORT);
     expect(run.stdout()).not.toContain('OBC-A');
+  });
+});
+
+describe('TC-R1-89-15 the form errors in check and record', () => {
+  /** The lines of the 2 runs show no technical detail, no post name and no seat number. */
+  function expectClean(lines: readonly string[]): void {
+    expectNoTechnicalDetail(lines);
+    for (const line of lines) {
+      expect(line).not.toContain('Sub-Inspector');
+      expect(line).not.toContain('"seats"');
+    }
+  }
+
+  it('TC-R1-89-15 (mismatch) check and record of SO1 with the pick-list PL-AB show no technical detail', async () => {
+    const root = await seatTree((config) => {
+      seatSingleObcEdit(config);
+      categoryPickListEdit(['G', 'A', 'B', 'C', 'T'])(config);
+    });
+    const run = await check(root);
+    expect(run.code).toBe(2);
+    expect(run.err).toStrictEqual([]);
+    const report = reportOf(run);
+    expect(report.status).toBe('invalid_config');
+    expect(report.errors).toStrictEqual([
+      { path: 'seatMatrix', code: 'seat_obc_form_mismatch', params: { options: ['O'] } },
+    ]);
+    expect(Object.hasOwn(report, 'seatMatrix')).toBe(false);
+    const recorded = await recordWithoutSettings(root);
+    expect(recorded.code).toBe(1);
+    expect(recorded.err).toStrictEqual(['seatMatrix: seat_obc_form_mismatch']);
+    expectClean([...run.out, ...run.err, ...recorded.out, ...recorded.err]);
+  });
+
+  it('TC-R1-89-15 (mixed) check and record of SO1 with OBC and OBC-A in the si entry', async () => {
+    const root = await seatTree(seatMixedObcEdit);
+    const run = await check(root);
+    expect(run.code).toBe(2);
+    const report = reportOf(run);
+    expect(report.errors).toStrictEqual([
+      { path: 'seatMatrix.posts[0].vertical', code: 'seat_obc_form_mixed', params: {} },
+    ]);
+    expect(Object.hasOwn(report, 'seatMatrix')).toBe(false);
+    const recorded = await recordWithoutSettings(root);
+    expect(recorded.code).toBe(1);
+    expect(recorded.err).toStrictEqual(['seatMatrix.posts[0].vertical: seat_obc_form_mixed']);
+    expectClean([...run.out, ...run.err, ...recorded.out, ...recorded.err]);
   });
 });

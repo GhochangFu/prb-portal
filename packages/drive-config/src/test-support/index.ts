@@ -22,6 +22,7 @@ export {
   SM1_VIEW,
   SO1_REPORT,
   SO1_VIEW,
+  categoryPickListEdit,
   postsOnlyEdit,
   seatMatrixEdit,
   seatMatrixThirdEdit,
