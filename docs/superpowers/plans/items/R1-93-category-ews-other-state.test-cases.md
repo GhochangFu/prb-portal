@@ -29,6 +29,8 @@ database; `integration` = the API with a real PostgreSQL; `e2e` = Playwright on 
 | TC-R1-93-34 | unit        | The checklist box of the category says "My category is EWS".                                                     |
 | TC-R1-93-35 | unit        | The status text `addressCategoryUr`, the error text and the hint exist in English and Bengali.                   |
 | TC-R1-93-36 | unit        | `addressSavedAs` gives `addressCategoryUr` only for another state and a category that is not UR.                 |
+| TC-R1-93-37 | unit        | The strip of the apply pages says EWS for a profile category EWS; General for UR.                                |
+| TC-R1-93-38 | unit        | The read-only answers (after the last date, the edit page) say EWS and have no EWS line.                         |
 | TC-R1-93-40 | e2e         | EWS candidate: step 1 and the preview show Category EWS and no EWS line; Bengali page shows ইডব্লিউএস.            |
 | TC-R1-93-41 | e2e         | An address in another state sets UR; the personal form shows the category read-only and saves.                   |
 | TC-R1-93-42 | e2e         | A save of the same address in another state (category already UR) gives "Address saved.".                        |
