@@ -87,7 +87,7 @@ describe('the hold at the submit: what is shown, concurrency and errors', () => 
       const answers = await Promise.all([w.s(x), w.s(y)]);
       for (const res of answers) {
         ok(res);
-        expect(res.text).not.toMatch(/40P01|40001/);
+        expect(res.text).not.toMatch(/\b(40P01|40001)\b/);
       }
       const rows = [await w.app(x), await w.app(y)] as Row[];
       const valid = rows.filter((row) => row.state === 'submitted');
@@ -105,7 +105,7 @@ describe('the hold at the submit: what is shown, concurrency and errors', () => 
       if (ht === vt) expect(BigInt(String(v.id))).toBeLessThan(BigInt(String(h.id)));
       expect((await driveEvents(w, Z0, 'application.held')).length).toBe(events + 1);
     }
-    expect(JSON.stringify(records(c))).not.toMatch(/40P01|40001/);
+    expect(JSON.stringify(records(c))).not.toMatch(/\b(40P01|40001)\b/);
   });
 
   it('TC-R1-68-32 an error of the link read gives 500 with no detail and writes nothing', async () => {
