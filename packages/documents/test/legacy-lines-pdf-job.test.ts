@@ -2,9 +2,23 @@
 // SeaweedFS, with the fake renderer (no browser in the group `apps` of CI). The helpers are copies
 // of legacy-pdf-job.test.ts (R1-76).
 import { createHash } from 'node:crypto';
+import { checkAuditChain } from '@prb/audit';
 import type { FileStore } from '@prb/files';
 import { describe, expect, it } from 'vitest';
+import { DocumentJobError, isPermanentDocumentError } from '../src/jobs/errors.js';
 import { runApplicationPdf, type PdfJobDeps } from '../src/jobs/pdf-job.js';
+import type { DocumentJobData } from '../src/jobs/queue.js';
+import { runDocumentsSweep } from '../src/jobs/sweep-job.js';
+import { escapeHtml } from '../src/template/render.js';
+import {
+  E1,
+  E2,
+  E3,
+  ELONG,
+  H4,
+  efrSeedOptions,
+  longDriveEdit,
+} from '../src/test-support/efr-seed.js';
 import { createFakeRenderer, type FakeRenderer } from '../src/test-support/fake-renderer.js';
 import {
   F1,
@@ -12,7 +26,14 @@ import {
   legacySeedOptions,
   type LegacyCandidate,
 } from '../src/test-support/legacy-seed.js';
-import { DRIVE, useDocumentsWorld, type DocumentsWorld } from './support/world.js';
+import {
+  CANDIDATE_VALUES,
+  DATABASE,
+  DRIVE,
+  sha256,
+  useDocumentsWorld,
+  type DocumentsWorld,
+} from './support/world.js';
 
 const world = useDocumentsWorld();
 
@@ -21,6 +42,48 @@ const world = useDocumentsWorld();
 const LD_F1 = '778400c891c079f6731d49fd72472bda5cf138b586b9b34e3f3ee8355f413191';
 /** LS_F1_V2: the SHA-256 (hex) of the HTML of F1 with application_pdf_legacy version 2. */
 const LS_F1_V2 = 'ea199d7b20ada5163a8d874060b669e8428c028d34ec5e81dff48c344ce10ba8';
+
+/** L_E1: the 11 lines of E1, in the order of PDF_EFR. */
+const L_E1 = [
+  { label: 'EFR Community', value: 'Rabha' },
+  { label: 'Ex-Agniveer', value: 'Yes' },
+  { label: 'Agniveer Service (Years)', value: '4' },
+  { label: 'NCC Certificate', value: 'B Certificate' },
+  { label: 'Computer Knowledge', value: 'Yes' },
+  { label: 'Driving Licence', value: 'Yes' },
+  { label: 'Driving Licence No.', value: 'WB-TEST-0099' },
+  { label: 'Driving Licence Valid To', value: '14/04/2031' },
+  { label: 'Height (cm)', value: '168.5' },
+  { label: 'Criminal Case', value: 'No' },
+  { label: 'Village (Bengali)', value: 'কালচিনি' },
+];
+
+// A copy of the field lists of legacy-pdf-job.test.ts (R1-76).
+const ALLOWED_LOG_FIELDS = new Set([
+  'event',
+  'driveCode',
+  'applicationId',
+  'jobId',
+  'templateCode',
+  'templateVersion',
+  'language',
+  'errorCode',
+  'errorName',
+  'reason',
+]);
+
+/** The fields of the line application_pdf_failed (TC-R1-76-36). */
+const FAILED_FIELDS = new Set([
+  'event',
+  'driveCode',
+  'applicationId',
+  'jobId',
+  'templateCode',
+  'templateVersion',
+  'language',
+  'errorCode',
+  'errorName',
+]);
 
 interface StoreSpy extends FileStore {
   puts: string[];
@@ -86,6 +149,79 @@ function seedLegacy(
   return w.seed({ ...options, candidate: { ...options.candidate, ...account } });
 }
 
+/** Seeds the candidate on DRV_EFR (the pattern of seedLegacy). */
+function seedEfr(
+  w: DocumentsWorld,
+  candidate: LegacyCandidate,
+  extra?: Parameters<typeof efrSeedOptions>[1],
+  account?: { mobile: string; email: string },
+) {
+  const options = efrSeedOptions(candidate, extra);
+  return w.seed({ ...options, candidate: { ...options.candidate, ...account } });
+}
+
+/** The HTML text of a line of the drive file. */
+function lineHtml(pair: { label: string; value: string }): string {
+  return `<p class="ln">${pair.label} : <b>${escapeHtml(pair.value)}</b></p>`;
+}
+
+/** Each part is in the text, each after the one before it. */
+function expectInOrder(text: string, parts: readonly string[]): void {
+  let from = 0;
+  for (const part of parts) {
+    const at = text.indexOf(part, from);
+    expect(at, part).toBeGreaterThanOrEqual(0);
+    from = at + part.length;
+  }
+}
+
+function count(text: string, part: string): number {
+  return text.split(part).length - 1;
+}
+
+async function errorOf(promise: Promise<unknown>): Promise<DocumentJobError> {
+  const error: unknown = await promise.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(error).toBeInstanceOf(DocumentJobError);
+  return error as DocumentJobError;
+}
+
+function lines(w: DocumentsWorld, event: string) {
+  return w.logs.filter((entry) => entry.fields.event === event);
+}
+
+function sweepRecorder() {
+  const calls: { kind: 'pdf' | 'confirmation' | 'editNotice'; data: DocumentJobData }[] = [];
+  const record = (kind: 'pdf' | 'confirmation' | 'editNotice') => (data: DocumentJobData) => {
+    calls.push({ kind, data });
+    return Promise.resolve(true);
+  };
+  return {
+    calls,
+    add: {
+      pdf: record('pdf'),
+      confirmation: record('confirmation'),
+      editNotice: record('editNotice'),
+    },
+  };
+}
+
+/** The edit window of TC-R1-88-40: the 4 fields of the computer and the driving licence. */
+function editWindowEdit(config: Record<string, unknown>): void {
+  const window = config.editWindow as Record<string, unknown>;
+  config.editWindow = {
+    ...window,
+    fields: [
+      'computer_knowledge',
+      'driving_licence',
+      'driving_licence_no',
+      'driving_licence_valid_to',
+    ],
+  };
+}
+
 describe('runApplicationPdf with the lines of the drive file', () => {
   it('TC-R1-88-34 a drive with no pdf block keeps version 2 and the digest of main; the PDF is not made again', async () => {
     const w = world();
@@ -117,5 +253,258 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(await w.documentObjectCount()).toBe(objects + 1);
     expect(await w.events('application.pdf_made')).toHaveLength(1);
     expect(store.puts).toHaveLength(1);
+  });
+  it('TC-R1-88-33 a drive with a pdf block gets the legacy PDF with its lines, with the audit rows', async () => {
+    const w = world();
+    const { applicationId } = await seedEfr(w, E1);
+    const { deps, renderer } = setup(w, { checksumKey: K1 });
+    await expect(
+      runApplicationPdf(deps, job(applicationId), run('pdf-drive_a-33')),
+    ).resolves.toEqual({ status: 'made' });
+
+    const rows = await w.documents(applicationId);
+    expect(rows).toHaveLength(1);
+    const row = rows[0];
+    if (row === undefined) throw new Error('no row');
+    expect(row).toMatchObject({
+      template_code: 'application_pdf_legacy',
+      template_version: 3,
+      language: 'en',
+    });
+    expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
+    const object = await w.objectAt(row.object_key);
+    if (object === undefined) throw new Error('no object');
+    expect(row.size_bytes).toBe(object.length);
+    expect(row.sha256).toBe(sha256(object));
+
+    expect(renderer.calls).toHaveLength(1);
+    const html = renderer.calls[0] ?? '';
+    expectInOrder(html, L_E1.map(lineHtml));
+    expect(count(html, 'Madhyamik (Class X)')).toBe(1);
+    expect(count(html, 'Higher Secondary (10+2)')).toBe(0);
+    expect(html).toContain('BT030415NA');
+    expect(html).toContain(H4);
+    expect(html).not.toContain(K1);
+
+    const events = await w.events('application.pdf_made');
+    expect(events).toHaveLength(1);
+    const event = events[0];
+    expect(event?.new_value).toEqual({
+      applicationId,
+      templateCode: 'application_pdf_legacy',
+      templateVersion: 3,
+      language: 'en',
+      sizeBytes: row.size_bytes,
+    });
+    expect(await w.changes('application_document')).toEqual([
+      { table_name: 'application_document', operation: 'INSERT', txid: event?.txid },
+    ]);
+    await w.audit.link(DATABASE);
+    for (const table of ['audit_event', 'audit_change'] as const) {
+      const result = await checkAuditChain({ url: w.audit.appUrl, database: DATABASE, table });
+      expect(result, table).toMatchObject({ status: 'ok', reason: null });
+    }
+  });
+
+  it('TC-R1-88-35 the lines come from the drive version of the application, never from the job data', async () => {
+    const w = world();
+    const reverseNoHeight = (config: Record<string, unknown>) => {
+      const pdf = config.pdf as { lines: { field: string }[] };
+      pdf.lines = pdf.lines.filter((line) => line.field !== 'height_cm').reverse();
+    };
+    const e1 = await seedEfr(w, E1);
+    const e2 = await seedEfr(
+      w,
+      E2,
+      { configVersion: 12, edit: reverseNoHeight },
+      { mobile: '9876500035', email: 'e2-35@example.test' },
+    );
+    const { deps, renderer } = setup(w, { checksumKey: K1 });
+    const data = [job(e1.applicationId), job(e2.applicationId)];
+    await expect(runApplicationPdf(deps, data[0] ?? job(''), run())).resolves.toEqual({
+      status: 'made',
+    });
+    const first = renderer.calls[0] ?? '';
+    expectInOrder(first, L_E1.map(lineHtml));
+    expect(first).toContain('Height (cm) : <b>168.5</b>');
+
+    await expect(runApplicationPdf(deps, data[1] ?? job(''), run())).resolves.toEqual({
+      status: 'made',
+    });
+    const second = renderer.calls[1] ?? '';
+    expect(count(second, 'Height (cm)')).toBe(0);
+    const village = second.indexOf('Village (Bengali) : ');
+    expect(village).toBeGreaterThanOrEqual(0);
+    expect(village).toBeLessThan(second.indexOf('EFR Community : '));
+
+    await expect(runApplicationPdf(deps, data[0] ?? job(''), run())).resolves.toEqual({
+      status: 'exists',
+    });
+    const rows = [
+      ...(await w.documents(e1.applicationId)),
+      ...(await w.documents(e2.applicationId)),
+    ];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.source_digest).not.toBe(rows[1]?.source_digest);
+    for (const item of data)
+      expect(Object.keys(item).sort()).toEqual(['applicationId', 'driveCode']);
+  });
+
+  it('TC-R1-88-36 2 runs at the same time make 1 PDF with the lines', async () => {
+    const w = world();
+    const { deps } = setup(w, { checksumKey: K1 });
+    const objects = await w.documentObjectCount();
+    const ids: string[] = [];
+    for (let index = 1; index <= 20; index += 1) {
+      const number = String(100 + index);
+      const { applicationId } = await seedEfr(
+        w,
+        { ...E1, applicationNo: `EF27000${number}` },
+        undefined,
+        { mobile: `9876502${number}`, email: `e${number}@example.test` },
+      );
+      ids.push(applicationId);
+      const results = await Promise.all([
+        runApplicationPdf(deps, job(applicationId), run(`pdf-drive_a-36-${number}-a`)),
+        runApplicationPdf(deps, job(applicationId), run(`pdf-drive_a-36-${number}-b`)),
+      ]);
+      expect(results.map((result) => result.status).sort()).toEqual(['exists', 'made']);
+      expect(await w.documents(applicationId)).toHaveLength(1);
+    }
+    expect(await w.documentObjectCount()).toBe(objects + 20);
+    expect(await w.events('application.pdf_made')).toHaveLength(20);
+    expect(lines(w, 'application_pdf_failed')).toEqual([]);
+    expect(lines(w, 'application_pdf_retry')).toEqual([]);
+
+    const first = ids[0] ?? '';
+    for (let index = 0; index < 2; index += 1) {
+      await expect(runApplicationPdf(deps, job(first), run())).resolves.toEqual({
+        status: 'exists',
+      });
+    }
+    expect(await w.documents(first)).toHaveLength(1);
+  });
+
+  it('TC-R1-88-37 a page 2 that cannot hold the lines fails at once with a permanent code and no value', async () => {
+    const w = world();
+    const objects = await w.documentObjectCount();
+    const { applicationId } = await seedEfr(w, ELONG, { configVersion: 13, edit: longDriveEdit });
+    const { deps } = setup(w, { checksumKey: K1 });
+    const error = await errorOf(
+      runApplicationPdf(deps, job(applicationId), run('pdf-drive_a-37', false)),
+    );
+    expect(error.code).toBe('legacy_layout_overflow');
+    expect(isPermanentDocumentError(error)).toBe(true);
+    expect(await w.documents(applicationId)).toEqual([]);
+    expect(await w.documentObjectCount()).toBe(objects);
+    expect(await w.events('application.pdf_made')).toEqual([]);
+    const failed = lines(w, 'application_pdf_failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.fields).toMatchObject({
+      applicationId,
+      templateCode: 'application_pdf_legacy',
+      templateVersion: 3,
+      errorCode: 'legacy_layout_overflow',
+    });
+    for (const key of Object.keys(failed[0]?.fields ?? {})) {
+      expect(FAILED_FIELDS.has(key), key).toBe(true);
+    }
+    const text = JSON.stringify(w.logs) + w.logs.map((entry) => entry.message ?? '').join(' ');
+    for (const value of ['WB-SECRET-VALUE', 'BIKASH', 'Remarks']) {
+      expect(text.includes(value), value).toBe(false);
+      expect(error.message.includes(value), value).toBe(false);
+    }
+  });
+
+  it('TC-R1-88-38 no log line, audit row or job data holds a line value, a label or a security mark', async () => {
+    const w = world();
+    const seeded = [
+      await seedEfr(w, E1),
+      await seedEfr(w, E2, undefined, { mobile: '9876500038', email: 'e2-38@example.test' }),
+      await seedEfr(w, E3, undefined, { mobile: '9876500039', email: 'e3-38@example.test' }),
+    ];
+    const { deps } = setup(w, { checksumKey: K1 });
+    for (const { applicationId } of seeded) {
+      await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+        status: 'made',
+      });
+      await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+        status: 'exists',
+      });
+    }
+    const sweep = sweepRecorder();
+    await runDocumentsSweep(
+      { centralDatabaseUrl: w.audit.appUrl, logger: w.logger, confirmations: true },
+      sweep.add,
+    );
+    const ids = seeded.map((item) => item.applicationId);
+    for (const call of sweep.calls) {
+      expect(Object.keys(call.data).sort()).toEqual(['applicationId', 'driveCode']);
+      expect(call.data.driveCode).toBe(DRIVE);
+      expect(ids).toContain(call.data.applicationId);
+    }
+
+    await w.expectNoCandidateValue();
+    const changes = await w.sql<{ value: unknown }>(DATABASE, (client) =>
+      client.query(
+        "select jsonb_build_array(row_key, old_row, new_row) as value from audit_change where table_name = 'application_document'",
+      ),
+    );
+    expect(changes.length).toBeGreaterThanOrEqual(3);
+    // The row holds its object key by design (R1-17): a random key with no value (TC-R1-17-27).
+    const values = CANDIDATE_VALUES.filter((value) => value !== 'documents/');
+    for (const row of changes) {
+      const text = JSON.stringify(row.value);
+      for (const value of values) expect(text.includes(value), value).toBe(false);
+    }
+    const jobLines = w.logs.filter((entry) =>
+      String(entry.fields.event).startsWith('application_pdf_'),
+    );
+    expect(jobLines.length).toBeGreaterThanOrEqual(6);
+    for (const entry of jobLines) {
+      for (const key of Object.keys(entry.fields)) {
+        expect(ALLOWED_LOG_FIELDS.has(key), key).toBe(true);
+      }
+    }
+    for (const entry of w.logs) {
+      for (const key of ['pdfLines', 'label', 'value']) {
+        expect(Object.hasOwn(entry.fields, key), key).toBe(false);
+      }
+    }
+  });
+
+  it('TC-R1-88-40 the PDF of an edit has the lines of the new values and the line Edited on', async () => {
+    const w = world();
+    const { applicationId } = await seedEfr(w, E1, { configVersion: 14, edit: editWindowEdit });
+    const { deps, renderer } = setup(w, { checksumKey: K1 });
+    await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'made',
+    });
+    // The edit, by SQL as the owner (the pattern of editByOwner of edited-on-pdf.test.ts).
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "update application set extra_fields = jsonb_set(extra_fields, '{driving_licence}', 'false'::jsonb), edit_count = 1 where id = $1::bigint",
+        [applicationId],
+      ),
+    );
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into application_edit (application_id, edit_no, from_version, to_version, config_version, old_values, new_values, edited_by, edited_at) select id, 1, 1, 2, config_version, '{}'::jsonb, '{}'::jsonb, candidate_id, $2::timestamptz from application where id = $1::bigint",
+        [applicationId, '2026-04-02T05:00:00.000Z'],
+      ),
+    );
+    await expect(
+      runApplicationPdf(deps, { driveCode: DRIVE, applicationId, editNo: 1 }, run()),
+    ).resolves.toEqual({ status: 'made' });
+    const rows = await w.documents(applicationId);
+    expect(rows.map((row) => row.template_version)).toEqual([3, 3]);
+    expect(await w.objectAt(rows[0]?.object_key ?? '')).toBeDefined();
+    const html = renderer.calls[1] ?? '';
+    expect(html).toContain('Driving Licence : <b>No</b>');
+    expect(html).toContain('Driving Licence Valid To : <b>Not Applicable</b>');
+    expect(count(html, 'Driving Licence No.')).toBe(0);
+    expect(count(html, 'WB-TEST-0099')).toBe(0);
+    expect(html).toContain('Edited on 02 Apr 2026 10:30:00');
+    expect(await w.events('application.pdf_made')).toHaveLength(2);
   });
 });
