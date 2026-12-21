@@ -66,8 +66,9 @@ describe('R1-87 P1 the structure of profileAreas', () => {
   });
 
   it.each([['districts'], ['subdivisions']])('R1-87 P1 %s is absent', (key) => {
-    const entry = area({ districts: ['8'] });
-    delete entry[key];
+    const entry = Object.fromEntries(
+      Object.entries(area({ districts: ['8'] })).filter(([name]) => name !== key),
+    );
     expect(parseRuleConfig(config([entry]))).toStrictEqual(
       only(`profileAreas[0].${key}`, 'invalid_value'),
     );
@@ -157,7 +158,8 @@ describe('R1-87 P1 the structure of profileAreas', () => {
     if (!result.ok) {
       expect.fail(JSON.stringify(result.errors));
     }
-    expect(result.config.profileAreas).toStrictEqual(areas);
+    // The parsed copy has objects with no prototype: compare the JSON data.
+    expect(JSON.parse(JSON.stringify(result.config.profileAreas))).toStrictEqual(areas);
     expect(Object.isFrozen(result.config.profileAreas?.[0]?.subdivisions)).toBe(true);
     expect(Object.isFrozen(result.config.profileAreas?.[0])).toBe(true);
   });

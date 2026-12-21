@@ -37,7 +37,8 @@ describe('R1-87 the key profileAreas of a drive file', () => {
     if (!result.ok) {
       expect.fail(JSON.stringify(result.errors));
     }
-    expect(result.rules.profileAreas).toStrictEqual([
+    // The parsed copy has objects with no prototype: compare the JSON data.
+    expect(JSON.parse(JSON.stringify(result.rules.profileAreas))).toStrictEqual([
       { field: 'hill_area', districts: [], subdivisions: ['55', '56', '58', '68'] },
     ]);
     expect(Object.isFrozen(result.rules.profileAreas)).toBe(true);

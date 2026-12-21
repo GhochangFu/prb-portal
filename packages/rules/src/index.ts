@@ -15,6 +15,7 @@ export type {
   LocalText,
   Outcome,
   ParseResult,
+  ProfileArea,
   RuleConfig,
   RuleError,
   RuleResult,

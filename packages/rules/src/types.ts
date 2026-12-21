@@ -113,6 +113,16 @@ export interface DocumentConfig {
   maxKb?: number;
 }
 
+/** A list of master codes whose result fills a yes/no field from the permanent address (R1-87). */
+export interface ProfileArea {
+  /** The ID of a yes_no field of `form.fields`. */
+  field: string;
+  /** District codes of the masters. No repeat. */
+  districts: string[];
+  /** Subdivision codes of the masters. No repeat. */
+  subdivisions: string[];
+}
+
 export interface RuleConfig {
   schemaVersion: 1;
   version: string;
@@ -125,6 +135,8 @@ export interface RuleConfig {
   age?: { birthDateField: string; referenceDate: string; bands: AgeBand[] };
   fee: { rows: FeeRow[] };
   documents: DocumentConfig[];
+  /** Optional. A file with no key has no area (R1-87). */
+  profileAreas?: ProfileArea[];
 }
 
 export type ParseResult = { ok: true; config: RuleConfig } | { ok: false; errors: RuleError[] };

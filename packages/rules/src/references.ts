@@ -228,6 +228,34 @@ function checkAge(root: SnapObject, index: FieldIndex, state: SchemaState): void
   });
 }
 
+/**
+ * R1-87 planner decision P1: the field of each entry of `profileAreas` is a yes_no field of the
+ * form, and no 2 entries have the same field. A duplicate field gets no second check.
+ */
+function checkProfileAreaFields(root: SnapObject, index: FieldIndex, state: SchemaState): void {
+  const list = listAt(root, 'profileAreas', MAX_LIST);
+  const seen = new Set<string>();
+  list?.forEach((entry, position) => {
+    if (!isSnapObject(entry)) {
+      return;
+    }
+    const id = idAt(entry, 'field', fieldId);
+    if (id === null) {
+      return;
+    }
+    const at = childPath(indexPath('profileAreas', position), 'field');
+    if (seen.has(id)) {
+      state.errors.add(at, 'duplicate');
+      return;
+    }
+    seen.add(id);
+    const info = lookup(index, id, at, state.errors);
+    if (info !== null && info.record.type !== null && info.record.type !== 'yes_no') {
+      state.errors.add(at, 'not_yes_no');
+    }
+  });
+}
+
 /** Checks the value of a leaf that compares a field with `value`. */
 function checkValue(
   node: SnapObject,
@@ -471,6 +499,7 @@ export function checkReferences(config: Snap, state: SchemaState): void {
   checkSections(config, state);
   checkCrossFieldRules(config, index, state);
   checkAge(config, index, state);
+  checkProfileAreaFields(config, index, state);
   checkConditions(index, state);
   findCycles(fieldNodes(index), state.errors);
 }
