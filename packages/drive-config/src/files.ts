@@ -1,15 +1,38 @@
 // Reads the files of 1 drive version from the drives root: the configuration, its candidate file
 // and the open point list. The file rule runs before any read, and no file outside the real path
 // of the root is read (a symbolic link that points outside gives invalid_file_name).
-import { open, realpath } from 'node:fs/promises';
+import { open, readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DRIVE_LIMITS } from '@prb/drives';
+import type { AreaCodes } from '@prb/drives';
+import { parseMastersFile } from '@prb/profile';
 
 /** The folder `drives/` of the repository. */
 export const DEFAULT_DRIVES_ROOT: string = fileURLToPath(
   new URL('../../../drives/', import.meta.url),
 );
+
+/** The file `masters/v1.json` of the repository (R1-87 planner decision P3). */
+export const DEFAULT_MASTERS_FILE: string = fileURLToPath(
+  new URL('../../../masters/v1.json', import.meta.url),
+);
+
+/**
+ * The district and subdivision codes of a masters file (parseMastersFile of @prb/profile; rows
+ * that are not active are in the sets). `null`: the file is missing or the loader refuses it.
+ */
+export async function readAreaCodes(file: string): Promise<AreaCodes | null> {
+  try {
+    const lists = parseMastersFile(await readFile(file, 'utf8'));
+    return {
+      districts: new Set(lists.district.map((row) => row.code)),
+      subdivisions: new Set(lists.subdivision.map((row) => row.code)),
+    };
+  } catch {
+    return null;
+  }
+}
 
 export interface DriveFileSet {
   /** `<root>/<folder>/v<n>.json` */
