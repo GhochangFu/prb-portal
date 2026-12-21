@@ -11,6 +11,7 @@ import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
 import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
+import { checkPdfFields } from './pdf.js';
 import { PREVIEW_UPLOAD_IDS } from './preview.js';
 import type { DriveConfigResult, DriveFacts, EditWindowFacts, UploadFacts } from './types.js';
 import { documentUploadRule } from './uploads.js';
@@ -296,6 +297,7 @@ function checkRules(root: JsonObject, checked: CheckedFacts, errors: ErrorList):
   const config = parsed.ok ? parsed.config : null;
   checkDocumentRanges(config, checked.uploads, errors);
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
+  checkPdfFields(config, checked.facts?.pdf ?? null, errors);
   return config;
 }
 

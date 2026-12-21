@@ -26,6 +26,12 @@ export const DRIVE_LIMITS = {
   declarationTextLength: 2000,
   /** R1-76: the largest form title, in code points. */
   formTitleLength: 200,
+  /** R1-88: the largest count of PDF lines (a drive with 1 examination row). */
+  pdfLines: 25,
+  /** R1-88: each examination row after the first takes the room of this count of lines. */
+  pdfLinesPerExamination: 5,
+  /** R1-88: the largest label of a PDF line, in code points. */
+  pdfLabelLength: 100,
 } as const;
 
 /**
@@ -36,6 +42,17 @@ export const APPLICATION_PDF_TEMPLATE_CODES = [
   'application_pdf_standard',
   'application_pdf_legacy',
 ] as const;
+
+/** R1-88: the examination rows that `pdf.examinations` can name, in the default order. */
+export const PDF_EXAMINATIONS = [
+  'madhyamik',
+  'higher_secondary',
+  'graduation',
+  'post_graduation',
+] as const;
+
+/** R1-88: the template codes that print the lines of `pdf`. */
+export const PDF_LINES_TEMPLATE_CODES = ['application_pdf_legacy'] as const;
 
 /** The template of the application PDF when the drive file names none (R1-17 L4). */
 export const DEFAULT_APPLICATION_PDF_TEMPLATE = 'application_pdf_standard';

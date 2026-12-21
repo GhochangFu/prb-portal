@@ -48,6 +48,23 @@ export interface UploadFacts {
 }
 
 /** The facts of a drive configuration (all keys of the file except `rules`). */
+/** R1-88: an examination row of the legacy application PDF. */
+export type PdfExamination = 'madhyamik' | 'higher_secondary' | 'graduation' | 'post_graduation';
+
+/** R1-88: 1 line of the legacy application PDF. */
+export interface PdfLineFacts {
+  field: string;
+  label: { en: string; bn: string };
+  /** The rule for a field that `showIf` hides. */
+  hidden: 'not_applicable' | 'omit';
+}
+
+/** R1-88: the lines and the examination rows of the legacy application PDF, in their order. */
+export interface PdfFacts {
+  lines: PdfLineFacts[];
+  examinations: PdfExamination[];
+}
+
 export interface DriveFacts {
   formatVersion: 1;
   driveCode: string;
@@ -74,6 +91,8 @@ export interface DriveFacts {
   templates?: { applicationPdf?: string };
   /** R1-76: the title of the legacy application form. Absent: the file has no `formTitle`. */
   formTitle?: { en: string };
+  /** R1-88: the lines of the legacy application PDF. Absent: the file has no `pdf`. */
+  pdf?: PdfFacts;
 }
 
 /** 1 item of the declaration of a drive. */
