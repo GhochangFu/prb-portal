@@ -133,7 +133,7 @@ describe('R1-88 the drive-file key pdf', () => {
     expect(pdfOf(result).lines).toHaveLength(20);
   });
 
-  it('TC-R1-88-06 the label of a line: both languages, 1 to 50 code points, NFC', () => {
+  it('TC-R1-88-06 the label of a line: en required, bn optional (owner OQ-4 (b)), 1 to 50 code points, NFC', () => {
     const D50 = 'D'.repeat(50);
     const B50 = 'ক'.repeat(50);
     const B49E = 'ক'.repeat(49) + '😀';
@@ -157,7 +157,13 @@ describe('R1-88 the drive-file key pdf', () => {
       'missing',
     );
     one(withLabel('EFR'), at, 'invalid_value');
-    one(withLabel({ en: 'EFR' }), `${at}.bn`, 'missing');
+    const noBn = withLabel({ en: 'EFR' });
+    expect(errorsOf(noBn)).toEqual([]);
+    expect(pdfOf(noBn).lines[0]?.label).toEqual({ en: 'EFR' });
+    one(withLabel({ bn: 'ইএফআর' }), `${at}.en`, 'missing');
+    one(withPart('bn', ''), `${at}.bn`, 'missing_label');
+    one(withPart('bn', '   '), `${at}.bn`, 'missing_label');
+    one(withPart('bn', ' ইএফআর'), `${at}.bn`, 'invalid_value');
     one(withPart('en', ''), `${at}.en`, 'missing_label');
     one(withPart('en', '   '), `${at}.en`, 'missing_label');
     one(withPart('en', ' EFR Community'), `${at}.en`, 'invalid_value');
