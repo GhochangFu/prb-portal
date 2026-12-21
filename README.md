@@ -3867,8 +3867,10 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   the first entry that has one, gets `seat_obc_form_mixed` at its `vertical`. The form agrees with
   the option codes of the form field `category`: the single form needs the option `O`, the split
   form needs `A` and `B` (`seat_obc_form_mismatch` at `seatMatrix`; `params.options` has the needed
-  codes). A file with a seat matrix and no field `category` is refused. The check is for 1 file: a
-  later version can have the other form (open owner question).
+  codes). The single form refuses the options `A` and `B` (`seat_obc_option_refused` at
+  `seatMatrix`; `params.options` has the refused codes of the list; owner answer Q4 of #118); the
+  split form allows an extra `O`. A file with a seat matrix and no field `category` is refused. The check is for 1 file: a
+  later version can have the other form (owner answer Q2 of #118).
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
@@ -3879,7 +3881,7 @@ by path, then by code. The codes of the file: `file_too_large`, `invalid_encodin
 `esahaj_channel_mismatch`, `duplicate_code`, `seat_post_unknown`, `seat_post_missing`,
 `seat_post_duplicate`, `seat_total_mismatch`, `horizontal_above_vertical`,
 `horizontal_sum_above_vertical`, `unknown_horizontal_kind`, `gender_split_mismatch`,
-`gender_split_partial`, `seat_obc_form_mixed`, `seat_obc_form_mismatch`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
+`gender_split_partial`, `seat_obc_form_mixed`, `seat_obc_form_mismatch`, `seat_obc_option_refused`, and the codes of `@prb/rules`. The content hash is the SHA-256 of the
 canonical text (RFC 8785) of the file.
 
 ### The candidate file and the report
