@@ -33,3 +33,25 @@ export {
   legacyView,
 } from './legacy-seed.js';
 export type { LegacyCandidate } from './legacy-seed.js';
+export {
+  E1,
+  E2,
+  E3,
+  E4,
+  EFR_FIELDS,
+  ELONG,
+  EMAX,
+  EMAXB,
+  FT_EFR,
+  H4,
+  MAX_FIELDS,
+  MAX_LABEL,
+  PDF_EFR,
+  efrDrive,
+  efrDriveEdit,
+  efrSeedOptions,
+  efrView,
+  longDriveEdit,
+  maxDriveEdit,
+  withValues,
+} from './efr-seed.js';

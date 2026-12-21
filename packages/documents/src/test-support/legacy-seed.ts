@@ -73,7 +73,7 @@ function master(code: string, nameEn: string) {
 }
 
 /** A text of exactly `length` code points: the word repeated; the last code point is not a space. */
-function longText(word: string, length: number): string {
+export function longText(word: string, length: number): string {
   const text = Array.from(`${word} `.repeat(length)).slice(0, length);
   if (text.at(-1) === ' ') text[length - 1] = 'X';
   return text.join('');
@@ -291,21 +291,31 @@ export const F4B: LegacyCandidate = {
   },
 };
 
-/** The facts and rules of the test drive file (drives/wbp_cons_2024/v2.json with the edit). */
-export function legacyDrive() {
+/**
+ * The facts and rules of the test drive file (drives/wbp_cons_2024/v2.json with the edit). R1-88:
+ * `edit` changes the file after legacyDriveEdit (no argument: the drive of R1-76).
+ */
+export function legacyDrive(edit?: (config: Record<string, unknown>) => void) {
   const config = JSON.parse(readFileSync(LEGACY_DRIVE_FILE, 'utf8')) as Record<string, unknown>;
   config.driveCode = DRIVE_CODE;
   const rules = config.rules as Record<string, unknown>;
   rules.version = `${DRIVE_CODE}.v${String(config.version)}`;
   legacyDriveEdit(config);
+  edit?.(config);
   const result = loadDriveConfigText(JSON.stringify(config));
   if (!result.ok) throw new Error('the legacy drive does not load');
   return { facts: result.facts, rules: result.rules };
 }
 
-/** The submitted view of the candidate on the test drive file (the pattern of viewOf of seed.ts). */
-export function legacyView(candidate: LegacyCandidate): DraftView {
-  const { facts, rules } = legacyDrive();
+/**
+ * The submitted view of the candidate on the test drive file (the pattern of viewOf of seed.ts).
+ * R1-88: `edit` changes the drive file as in legacyDrive.
+ */
+export function legacyView(
+  candidate: LegacyCandidate,
+  edit?: (config: Record<string, unknown>) => void,
+): DraftView {
+  const { facts, rules } = legacyDrive(edit);
   const { personal } = candidate.profile;
   const profile = profileFormValues(
     {
