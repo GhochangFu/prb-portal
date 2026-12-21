@@ -2533,6 +2533,26 @@ version `1` with no change.
 The rules, the codes and the operator steps are in
 [packages/documents/README.md](packages/documents/README.md).
 
+### The lines of the drive file in the legacy PDF (R1-88)
+
+A drive file can have the optional top-level key `pdf` (only with the template
+`application_pdf_legacy`). It gives the education rows (`examinations`) and the lines (`lines`:
+field, label `en` and the optional `bn`, `hidden` rule) that page 2 of the legacy PDF prints, in the order of the
+file. Plan: [R1-88](docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md).
+
+- A drive file with no key `pdf` keeps its hash, template version `2` and the PDF of R1-76. No file
+  of `drives/` has the key.
+- With the key, the job uses version `3`. The fixed part of the layout (header, photo, signature,
+  declaration, watermark, Code 39, checksum) does not change; the 7 R1-76 rows of the constable
+  fields print only when the drive lists them as lines.
+- Limits: labels of 1 to 50 code points; `25 - 7 * (examinations - 1)` lines (25, 18, 11, 4); a line
+  for a `text` field needs `maxLength` 200 or less. Gender, category and the birth date are fixed
+  and cannot be lines.
+- A field hidden by `showIf` prints `Not Applicable` or no line (`hidden`: `not_applicable` or
+  `omit`); an empty value prints nothing after the colon.
+- A page 2 that cannot hold its text stops the job with `legacy_layout_overflow` (never a cut text).
+  The lines change only with a new published drive version.
+
 ## Legacy fields (R1-61)
 
 R1-61 adds the legacy fields to the profile and to the 3 drives of 2024 (revamp §5 D5, §9.2 to

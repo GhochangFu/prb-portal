@@ -30,6 +30,7 @@ import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import type { DocumentsLogger } from '../../src/jobs/pdf-job.js';
+import { H4 } from '../../src/test-support/efr-seed.js';
 import { H2 } from '../../src/test-support/legacy-seed.js';
 import { A1, seedSubmittedApplication, type SeedOptions } from '../../src/test-support/seed.js';
 
@@ -123,7 +124,7 @@ export interface DocumentsWorld {
   expectNoCandidateValue(): Promise<void>;
 }
 
-/** The values that no log line and no audit value may hold (R1-17 and R1-76). */
+/** The values that no log line and no audit value may hold (R1-17, R1-76 and R1-88). */
 export const CANDIDATE_VALUES = [
   'ANANYA',
   'SUBHAS',
@@ -156,6 +157,23 @@ export const CANDIDATE_VALUES = [
   'NCO-TEST-0042',
   'Test Municipality',
   'fake-application-pdf-checksum-key',
+  // R1-88: the values of the EFR candidates E1 to E4 and ELONG, their security marks and lines.
+  'BIKASH',
+  'RABHA',
+  'MANIK',
+  'SITA',
+  '9876500011',
+  'bikash.rabha@example.test',
+  'EF270000',
+  'BT030415NA',
+  H4,
+  'WB-TEST-0099',
+  'WB-OLD-0001',
+  'WB-SECRET-VALUE',
+  '14/04/2031',
+  '2031-04-14',
+  'কালচিনি',
+  '168.5',
 ];
 
 function sha256(bytes: Uint8Array): string {

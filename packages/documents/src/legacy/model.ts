@@ -3,12 +3,14 @@
 // application. The form is in English only (lead decision L10). The function never logs; an error
 // holds a code and a field name, never a value.
 import type { DeclarationView, DraftAddress, DraftView } from '@prb/application';
+import type { PdfFacts } from '@prb/drives';
 import { t, type MessageKey } from '@prb/ui/text';
 import { labelsOf } from '../labels.js';
 import { declarationText } from '../model.js';
 import { code39Bars } from './code39.js';
 import { ewsTextOf, legacyCodeOf } from './codes.js';
 import { LegacyFormError } from './errors.js';
+import { pdfLinesOf } from './lines.js';
 import { barcodeTextOf, checksumMessageOf, checksumOf, watermarkOf } from './marks.js';
 
 // The field IDs of the drive forms: the names of STANDARD_FIELDS of @prb/eligibility and of the
@@ -121,6 +123,38 @@ export interface LegacyApplicationDocumentModel {
   edited?: { text: string }[];
 }
 
+/** The 15 keys of the R1-76 drive rows. The model of a drive with a `pdf` block has none of them. */
+export type LegacyDriveRowKey =
+  | 'ews_text'
+  | 'service_text'
+  | 'service_years'
+  | 'service_months'
+  | 'service_days'
+  | 'msp_text'
+  | 'msp_area'
+  | 'msp_discipline'
+  | 'msp_from'
+  | 'msp_to'
+  | 'exempted_text'
+  | 'nco_registration_no'
+  | 'employed_text'
+  | 'organisation'
+  | 'criminal_text';
+
+/** R1-88 P12: the model of the legacy form of a drive with a `pdf` block. */
+export type LegacyLinesApplicationDocumentModel = Omit<
+  LegacyApplicationDocumentModel,
+  LegacyDriveRowKey
+> & {
+  /** The lines of the drive file, in its order. */
+  pdf_lines: { label: string; value: string }[];
+};
+
+export interface LegacyLinesModelOptions extends LegacyModelOptions {
+  /** `facts.pdf` of the drive version. */
+  pdf: PdfFacts;
+}
+
 type LegacyAddressItem = LegacyApplicationDocumentModel['addresses'][number];
 
 const MONTHS = [
@@ -219,6 +253,22 @@ const ROMAN = [
 // keeps its text above the footer.
 const PAGE_1_LIMITS = { f0: 400, f1: 800 } as const;
 const PAGE_2_LIMITS = { f0: 1300, f1: 1800, max: 3000 } as const;
+
+/**
+ * R1-88 P11 (lead decision of 2026-12-21): the code points of a full row of page 2 at each class,
+ * for the widest letters. Measured with the Chromium of CI (Playwright chromium-headless-shell
+ * v1255): 1 row of a line holds 54 / 60 / 73 bold `W` and 52 / 58 / 71 bold `ঞ` at f0 / f1 / f2
+ * (the smaller count is used). Thus `rows` is an upper bound for each text.
+ */
+export const LINES_ROW = { f0: 52, f1: 58, f2: 71 } as const;
+
+/**
+ * R1-88 P11: the largest height of the education rows, the lines and the declaration of page 2,
+ * in 0.1 em. Measured with the Chromium of CI (plan Task 8): pages of E1 with short lines only, or
+ * with lines of 200 bold `W` or `ঞ`, at each height. The free room above the footer falls to 3 mm
+ * at about 642 (f0), 724 (f1) and 852 (f2); each limit is a little below that value.
+ */
+export const PAGE_2_LINES_LIMITS = { f0: 640, f1: 720, max: 850 } as const;
 
 // Each declaration item starts a new line: its load is its count of code points, rounded up to
 // whole lines of DECLARATION_LINE code points (a full line of the page at 9.5 pt).
@@ -386,15 +436,12 @@ function fitOf(load: number, limits: { f0: number; f1: number }): LegacyFit {
   return load <= limits.f1 ? 'f1' : 'f2';
 }
 
-/**
- * The model of the legacy form. The view must be a submitted view: else Error('view_not_submitted').
- * Throws LegacyFormError (legacy_code_missing, date_invalid, barcode_text_invalid,
- * checksum_input_invalid, legacy_layout_overflow). It never logs. Always English.
- */
-export function legacyDocumentModelOf(
-  view: DraftView,
-  options: LegacyModelOptions,
-): LegacyApplicationDocumentModel {
+/** The submitted parts of the view. Throws Error('view_not_submitted') for a draft view. */
+function submittedOf(view: DraftView): {
+  applicationNo: string;
+  submittedAt: string;
+  place: string;
+} {
   if (
     view.state !== 'submitted' ||
     view.applicationNo === null ||
@@ -403,7 +450,49 @@ export function legacyDocumentModelOf(
   ) {
     throw new Error('view_not_submitted');
   }
-  const applicationNo = view.applicationNo;
+  return { applicationNo: view.applicationNo, submittedAt: view.submittedAt, place: view.place };
+}
+
+/** The education rows of the levels, in their order (the row rule of R1-76). */
+function educationRowsOf(
+  view: DraftView,
+  read: ReturnType<typeof readerOf>,
+  levels: readonly string[],
+): LegacyApplicationDocumentModel['education_rows'] {
+  const education = view.profile.education;
+  return levels.flatMap((level) => {
+    const row = EDUCATION.find((item) => item.level === level);
+    if (row === undefined) return [];
+    const found = education.find((item) => item.level === row.level);
+    if (found !== undefined) {
+      return [
+        {
+          examination: row.examination,
+          year: String(found.year).padStart(4, '0'),
+          board: found.board,
+          marks: marksTextOf(found.marks, found.grade),
+        },
+      ];
+    }
+    const year = row.yearField === null ? undefined : read.value(row.yearField);
+    return [
+      {
+        examination: row.examination,
+        year: typeof year === 'number' ? String(year) : '',
+        board: '',
+        marks: '/',
+      },
+    ];
+  });
+}
+
+/**
+ * The parts of the legacy form that do not depend on the drive rows (R1-88: the parts of both
+ * models): the marks, the post, the names, the addresses, the education, the languages, the
+ * religion, the community, the fees, the declarations with the strike rule and the page 1 class.
+ */
+function fixedPartsOf(view: DraftView, options: LegacyModelOptions, levels: readonly string[]) {
+  const { applicationNo, place } = submittedOf(view);
   const { personal, contact } = view.profile;
   const name = view.applicant.name;
   const dateOfBirth = personal.dateOfBirth;
@@ -437,24 +526,7 @@ export function legacyDocumentModelOf(
   const addresses = addressesOf(view);
 
   const education = view.profile.education;
-  const educationRows = EDUCATION.map((row) => {
-    const found = education.find((item) => item.level === row.level);
-    if (found !== undefined) {
-      return {
-        examination: row.examination,
-        year: String(found.year).padStart(4, '0'),
-        board: found.board,
-        marks: marksTextOf(found.marks, found.grade),
-      };
-    }
-    const year = row.yearField === null ? undefined : read.value(row.yearField);
-    return {
-      examination: row.examination,
-      year: typeof year === 'number' ? String(year) : '',
-      board: '',
-      marks: '/',
-    };
-  });
+  const educationRows = educationRowsOf(view, read, levels);
   const classXPass =
     education.some((item) => item.level === 'madhyamik') ||
     typeof read.value(FIELD.classXYear) === 'number'
@@ -487,10 +559,6 @@ export function legacyDocumentModelOf(
       mark: struck && item.id === NOC_ITEM ? ('struck' as const) : ('plain' as const),
     }));
 
-  const organisation = read.text(FIELD.govtOrganisation);
-  const ncoRegistrationNo = read.text(FIELD.ncoRegistrationNo);
-  const place = view.place;
-
   const page1Load = loadOf([
     name,
     fatherName,
@@ -508,33 +576,94 @@ export function legacyDocumentModelOf(
       item.railway_station,
     ]),
   ]);
-  const boards = educationRows.map((row) => row.board);
+
+  return {
+    read,
+    place,
+    name,
+    fatherName,
+    motherName,
+    husbandName,
+    post,
+    checksum,
+    dateOfBirth,
+    contact,
+    addresses,
+    educationRows,
+    classXPass,
+    languagesText,
+    religion,
+    declarations,
+    page1Fit: fitOf(page1Load, PAGE_1_LIMITS),
+    watermarkTiles: Array.from({ length: WATERMARK_TILES }, () => ({ text: watermark })),
+    barcodePage1,
+    barcodePage2,
+  };
+}
+
+/** The form title of the drive, or the title of the post. */
+function formTitleOf(view: DraftView, options: LegacyModelOptions): string {
+  return options.formTitle ?? `APPLICATION FORM FOR THE POST OF ${view.names.en.toUpperCase()}`;
+}
+
+/** The time of the submit and, after an edit, the line `Edited on` (R1-22 Q13 (b)). */
+function timesOf(
+  view: DraftView,
+  options: LegacyModelOptions,
+): Pick<LegacyApplicationDocumentModel, 'submitted_at' | 'edited'> {
+  return {
+    submitted_at: legacyDateTimeOf(submittedOf(view).submittedAt),
+    ...(options.editedAt === undefined
+      ? {}
+      : { edited: [{ text: legacyDateTimeOf(options.editedAt, 'editedAt') }] }),
+  };
+}
+
+/** The level of each row of the education table of R1-76. */
+const ALL_LEVELS: readonly string[] = EDUCATION.map((row) => row.level);
+
+/**
+ * The model of the legacy form. The view must be a submitted view: else Error('view_not_submitted').
+ * Throws LegacyFormError (legacy_code_missing, date_invalid, barcode_text_invalid,
+ * checksum_input_invalid, legacy_layout_overflow). It never logs. Always English.
+ */
+export function legacyDocumentModelOf(
+  view: DraftView,
+  options: LegacyModelOptions,
+): LegacyApplicationDocumentModel {
+  const parts = fixedPartsOf(view, options, ALL_LEVELS);
+  const { read } = parts;
+  const { personal } = view.profile;
+  const organisation = read.text(FIELD.govtOrganisation);
+  const ncoRegistrationNo = read.text(FIELD.ncoRegistrationNo);
+
+  const boards = parts.educationRows.map((row) => row.board);
   const page2Load =
-    loadOf([...boards, organisation, ncoRegistrationNo, place, name]) +
-    declarations.reduce((sum, item) => sum + linesOf(item.text) * DECLARATION_LINE, 0);
+    loadOf([...boards, organisation, ncoRegistrationNo, parts.place, parts.name]) +
+    parts.declarations.reduce((sum, item) => sum + linesOf(item.text) * DECLARATION_LINE, 0);
   // P8: no text is cut silently; a page 2 that cannot hold its text is refused.
   if (page2Load > PAGE_2_LIMITS.max) throw new LegacyFormError('legacy_layout_overflow', 'page2');
   // A board (a column of 36 % of the width), the organisation and the NCO number (a column of
   // 50 %) wrap sooner: for the choice of the class, they count 2 times.
   const page2Fit = page2Load + loadOf([...boards, organisation, ncoRegistrationNo]);
+  const times = timesOf(view, options);
 
   return {
     label: { title: labelsOf('en').title ?? '' },
-    application_no: applicationNo,
-    name,
-    father_name: fatherName,
-    mother_name: motherName,
-    place,
-    form_title:
-      options.formTitle ?? `APPLICATION FORM FOR THE POST OF ${view.names.en.toUpperCase()}`,
-    post,
-    checksum,
+    application_no: submittedOf(view).applicationNo,
+    name: parts.name,
+    father_name: parts.fatherName,
+    mother_name: parts.motherName,
+    place: parts.place,
+    form_title: formTitleOf(view, options),
+    post: parts.post,
+    checksum: parts.checksum,
     gender_text: read.option(FIELD.gender),
     category_text: read.option(FIELD.category),
     ews_text: ewsTextOf(read.value(FIELD.ews)),
-    date_of_birth: dateText(dateOfBirth),
+    date_of_birth: dateText(parts.dateOfBirth),
     marital_status: maritalTextOf(personal.maritalStatus),
-    husband_name: husbandName,
+    husband_name: parts.husbandName,
     service_text: read.option(FIELD.serviceGroup),
     service_years: read.twoDigits(FIELD.serviceYears),
     service_months: read.twoDigits(FIELD.serviceMonths),
@@ -544,29 +673,139 @@ export function legacyDocumentModelOf(
     msp_discipline: read.option(FIELD.mspDiscipline),
     msp_from: dateText(read.value(FIELD.mspFrom)),
     msp_to: dateText(read.value(FIELD.mspTo)),
-    mobile: contact.mobile,
-    email: contact.email,
-    class_x_pass: classXPass,
+    mobile: parts.contact.mobile,
+    email: parts.contact.email,
+    class_x_pass: parts.classXPass,
     exempted_text: read.yesNo(FIELD.nco),
     nco_registration_no: ncoRegistrationNo,
-    languages_text: languagesText,
+    languages_text: parts.languagesText,
     community: textOf(COMMUNITY_KEYS, personal.community),
-    religion,
+    religion: parts.religion,
     employed_text: read.yesNo(FIELD.govtEmployed),
     organisation,
     criminal_text: read.yesNo(FIELD.criminalCase),
     ...feesOf(view),
-    submitted_at: legacyDateTimeOf(view.submittedAt),
-    fit_page_1: fitOf(page1Load, PAGE_1_LIMITS),
+    submitted_at: times.submitted_at,
+    fit_page_1: parts.page1Fit,
     fit_page_2: fitOf(page2Fit, PAGE_2_LIMITS),
-    watermark_tiles: Array.from({ length: WATERMARK_TILES }, () => ({ text: watermark })),
-    barcode_page_1: barcodePage1,
-    barcode_page_2: barcodePage2,
-    addresses,
-    education_rows: educationRows,
-    legacy_declarations: declarations,
-    ...(options.editedAt === undefined
-      ? {}
-      : { edited: [{ text: legacyDateTimeOf(options.editedAt, 'editedAt') }] }),
+    watermark_tiles: parts.watermarkTiles,
+    barcode_page_1: parts.barcodePage1,
+    barcode_page_2: parts.barcodePage2,
+    addresses: parts.addresses,
+    education_rows: parts.educationRows,
+    legacy_declarations: parts.declarations,
+    ...(times.edited === undefined ? {} : { edited: times.edited }),
+  };
+}
+
+/** The count of code points of a text. */
+function pointsOf(text: string): number {
+  return Array.from(text).length;
+}
+
+/**
+ * R1-88 P11: the rows of a line of `count` code points at the class. A line that does not fit 1 row
+ * gets 1 more row: a value with no space goes to a new row after its label (measured).
+ */
+function lineRowsOf(count: number, fit: LegacyFit): number {
+  return count <= LINES_ROW[fit] ? 1 : Math.ceil(count / LINES_ROW[fit]) + 1;
+}
+
+/**
+ * R1-88 P11: the height of page 2 with the lines at the class, in 0.1 em: the education rows, the
+ * lines, the declaration items and the extra rows of a long name (it prints 2 times in a half
+ * column).
+ */
+function linesHeightOf(
+  model: Pick<
+    LegacyLinesApplicationDocumentModel,
+    'education_rows' | 'pdf_lines' | 'legacy_declarations' | 'name'
+  >,
+  fit: LegacyFit,
+): number {
+  const rows = (count: number) => Math.max(1, Math.ceil(count / LINES_ROW[fit]));
+  const education = model.education_rows.reduce(
+    (sum, row) => sum + 13 * rows(3 * pointsOf(row.board)) + 5,
+    0,
+  );
+  const lines = model.pdf_lines.reduce(
+    (sum, line) => sum + 13 * lineRowsOf(pointsOf(line.label) + 3 + pointsOf(line.value), fit) + 2,
+    0,
+  );
+  const declarations = model.legacy_declarations.reduce(
+    (sum, item) => sum + 13 * rows(pointsOf(item.number) + 1 + pointsOf(item.text)) + 3,
+    0,
+  );
+  return education + lines + declarations + 13 * 2 * (rows(2 * pointsOf(model.name)) - 1);
+}
+
+/** R1-88 P11: the class of page 2 with the lines. Throws legacy_layout_overflow (field page2). */
+function linesFitOf(
+  model: Pick<
+    LegacyLinesApplicationDocumentModel,
+    'education_rows' | 'pdf_lines' | 'legacy_declarations' | 'name'
+  >,
+): LegacyFit {
+  if (linesHeightOf(model, 'f0') <= PAGE_2_LINES_LIMITS.f0) return 'f0';
+  if (linesHeightOf(model, 'f1') <= PAGE_2_LINES_LIMITS.f1) return 'f1';
+  if (linesHeightOf(model, 'f2') <= PAGE_2_LINES_LIMITS.max) return 'f2';
+  throw new LegacyFormError('legacy_layout_overflow', 'page2');
+}
+
+/**
+ * The model of the legacy form of a drive with a `pdf` block (R1-88 P12): the fixed parts of
+ * R1-76, the education rows of `pdf.examinations` and the lines of `pdf.lines`, without the 15
+ * keys of the R1-76 drive rows. The view must be a submitted view: else
+ * Error('view_not_submitted'). Throws LegacyFormError as legacyDocumentModelOf. It never logs.
+ * Always English.
+ */
+export function legacyLinesDocumentModelOf(
+  view: DraftView,
+  options: LegacyLinesModelOptions,
+): LegacyLinesApplicationDocumentModel {
+  const parts = fixedPartsOf(view, options, options.pdf.examinations);
+  const { read } = parts;
+  const pdfLines = pdfLinesOf(view, options.pdf);
+  const fitPage2 = linesFitOf({
+    education_rows: parts.educationRows,
+    pdf_lines: pdfLines,
+    legacy_declarations: parts.declarations,
+    name: parts.name,
+  });
+  const times = timesOf(view, options);
+
+  return {
+    label: { title: labelsOf('en').title ?? '' },
+    application_no: submittedOf(view).applicationNo,
+    name: parts.name,
+    father_name: parts.fatherName,
+    mother_name: parts.motherName,
+    place: parts.place,
+    form_title: formTitleOf(view, options),
+    post: parts.post,
+    checksum: parts.checksum,
+    gender_text: read.option(FIELD.gender),
+    category_text: read.option(FIELD.category),
+    date_of_birth: dateText(parts.dateOfBirth),
+    marital_status: maritalTextOf(view.profile.personal.maritalStatus),
+    husband_name: parts.husbandName,
+    mobile: parts.contact.mobile,
+    email: parts.contact.email,
+    class_x_pass: parts.classXPass,
+    languages_text: parts.languagesText,
+    community: textOf(COMMUNITY_KEYS, view.profile.personal.community),
+    religion: parts.religion,
+    ...feesOf(view),
+    submitted_at: times.submitted_at,
+    fit_page_1: parts.page1Fit,
+    fit_page_2: fitPage2,
+    watermark_tiles: parts.watermarkTiles,
+    barcode_page_1: parts.barcodePage1,
+    barcode_page_2: parts.barcodePage2,
+    addresses: parts.addresses,
+    education_rows: parts.educationRows,
+    legacy_declarations: parts.declarations,
+    pdf_lines: pdfLines,
+    ...(times.edited === undefined ? {} : { edited: times.edited }),
   };
 }

@@ -10,6 +10,7 @@
 // no value `edited` (the PDF of the submit) its HTML is the HTML of version 1.
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
 import { withEditedBlock } from './edited-block.js';
+import { withLinesBlock, withoutBlock } from './lines-block.js';
 
 const HTML = `<section class="page p1 {{fit_page_1}}">
   <div class="wm" aria-hidden="true">{{#each watermark_tiles}}<span>{{text}}</span>{{/each}}</div>
@@ -239,6 +240,59 @@ const HTML_V2 = [1, 2].reduce(
   HTML,
 );
 
+// Version 3 (R1-88, planner decisions P5 and P7): the 7 blocks of the drive rows of R1-76, each
+// with its exact text. The lines of the drive file take their place: 1 block on page 2, after the
+// education table and before the languages.
+const DRIVE_BLOCKS: readonly string[] = [
+  ' <span class="gap">EWS : <b>{{ews_text}}</b></span>',
+  `  <div class="cols c2">
+    <p>Ex-ServiceMen/ HG in KP/ CV in KP : <b>{{service_text}}</b></p>
+    <div class="svc">
+      <p>Service Experience Details</p>
+      <table>
+        <tr><th>Year</th><th>Month</th><th>Days</th></tr>
+        <tr><td><b>{{service_years}}</b></td><td><b>{{service_months}}</b></td><td><b>{{service_days}}</b></td></tr>
+      </table>
+    </div>
+  </div>
+`,
+  `  <div class="cols c3">
+    <p>MSP : <b>{{msp_text}}</b></p>
+    <p>Area : <b>{{msp_area}}</b></p>
+    <p>Discipline : <b>{{msp_discipline}}</b></p>
+  </div>
+`,
+  `  <div class="cols c2">
+    <p>Date From : <b>{{msp_from}}</b></p>
+    <p>Date To : <b>{{msp_to}}</b></p>
+  </div>
+`,
+  `  <div class="cols c2">
+    <p>Do you belong to exempted category? : <b>{{exempted_text}}</b></p>
+    <p>Registration &amp; NCO No. issued by the labour department, Govt. of W.B. : <b>{{nco_registration_no}}</b></p>
+  </div>
+`,
+  `  <div class="cols c2">
+    <p>Employed in any Government Organisation : <b>{{employed_text}}</b></p>
+    <p>Organization Name : <b>{{organisation}}</b></p>
+  </div>
+`,
+  `  <p class="row">Have you ever been subjected to a criminal investigation as an accused involving moral turpitude? : <b>{{criminal_text}}</b></p>
+`,
+];
+
+const HTML_V3 = withLinesBlock(
+  DRIVE_BLOCKS.reduce(withoutBlock, HTML_V2),
+  '  <p class="row">Able to Speak, Read &amp; Write : <b>{{languages_text}}</b></p>',
+  '  {{#each pdf_lines}}\n  <p class="ln">{{label}} : <b>{{value}}</b></p>\n  {{/each}}\n',
+);
+
+/** The CSS of version 3: the CSS of versions 1 and 2 plus the rule of a line of the drive file. */
+function linesCssOf(fontStack: string): string {
+  return `${cssOf(fontStack)}.ln { margin: 0.2em 0; }
+`;
+}
+
 function text(fontStack: string, html: string = HTML): TemplateText {
   return Object.freeze({ html, css: cssOf(fontStack) });
 }
@@ -263,5 +317,27 @@ export const LEGACY_APPLICATION_PDF_V2: DocumentTemplate = Object.freeze({
   texts: Object.freeze({
     en: text("'Public Sans', 'Noto Sans Bengali', sans-serif", HTML_V2),
     bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif", HTML_V2),
+  }),
+});
+
+/**
+ * Version 3 (R1-88, owner answer EFR-Q15 of 2026-12-21): version 2 without the 7 drive blocks of
+ * R1-76, with the list `pdf_lines` (the lines of the `pdf` block of the drive file). Only a drive
+ * version with a `pdf` block gets it (findTemplate with `lines`); each other drive keeps version 2.
+ */
+export const LEGACY_LINES_APPLICATION_PDF: DocumentTemplate = Object.freeze({
+  code: 'application_pdf_legacy',
+  version: 3,
+  kind: 'application_pdf',
+  model: 'legacy_lines',
+  texts: Object.freeze({
+    en: Object.freeze({
+      html: HTML_V3,
+      css: linesCssOf("'Public Sans', 'Noto Sans Bengali', sans-serif"),
+    }),
+    bn: Object.freeze({
+      html: HTML_V3,
+      css: linesCssOf("'Noto Sans Bengali', 'Public Sans', sans-serif"),
+    }),
   }),
 });

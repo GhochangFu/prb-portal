@@ -3,7 +3,10 @@ export {
   DRIVE_CODE_PATTERN,
   APPLICATION_PDF_TEMPLATE_CODES,
   DEFAULT_APPLICATION_PDF_TEMPLATE,
+  PDF_EXAMINATIONS,
+  PDF_LINES_TEMPLATE_CODES,
 } from './limits.js';
+export { maxPdfLines } from './pdf.js';
 export { canonicalText } from './canonical.js';
 export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
@@ -28,6 +31,9 @@ export type {
   HorizontalKindFacts,
   ImageUploadRule,
   ObcForm,
+  PdfExamination,
+  PdfFacts,
+  PdfLineFacts,
   PostFacts,
   SeatCellFacts,
   SeatMatrixFacts,

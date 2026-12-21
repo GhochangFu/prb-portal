@@ -1,8 +1,14 @@
-import { APPLICATION_PDF_TEMPLATE_CODES, DRIVE_CODE_PATTERN, DRIVE_LIMITS } from './limits.js';
+import {
+  APPLICATION_PDF_TEMPLATE_CODES,
+  DRIVE_CODE_PATTERN,
+  DRIVE_LIMITS,
+  PDF_LINES_TEMPLATE_CODES,
+} from './limits.js';
 import { childPath, echo, keyPath } from './errors.js';
 import type { ErrorList } from './errors.js';
 import { isIsoDate, parseIstDateTime } from './datetime.js';
 import type { Json } from './json.js';
+import { checkPdf } from './pdf.js';
 import { checkPreview } from './preview.js';
 import { checkSeats } from './seat-matrix.js';
 import { checkUploads } from './uploads.js';
@@ -46,6 +52,7 @@ const ROOT_KEYS = [
   'declaration',
   'templates',
   'formTitle',
+  'pdf',
   'rules',
 ];
 const NAME_KEYS = ['en', 'bn'];
@@ -539,6 +546,19 @@ export function checkFacts(
   const preview = checkPreview(root, errors);
   const templates = checkTemplates(root, errors);
   const formTitle = checkFormTitle(root, errors);
+  const pdf = checkPdf(root, errors);
+  // R1-88 (planner decision P4): the lines print only in the legacy layout. No check when the key
+  // `templates` has an error (1 error for 1 fault).
+  if (
+    pdf !== null &&
+    pdf !== undefined &&
+    templates !== undefined &&
+    !(PDF_LINES_TEMPLATE_CODES as readonly (string | undefined)[]).includes(
+      templates?.applicationPdf,
+    )
+  ) {
+    errors.add('pdf', 'needs_legacy_template');
+  }
   if (root.rules === undefined) {
     errors.add('rules', 'missing');
   }
@@ -584,6 +604,9 @@ export function checkFacts(
   }
   if (formTitle !== null && formTitle !== undefined) {
     facts.formTitle = formTitle;
+  }
+  if (pdf !== null && pdf !== undefined) {
+    facts.pdf = pdf;
   }
   return { driveCode, version, esahaj, uploads, seatObcForm: seats.obcForm, facts };
 }

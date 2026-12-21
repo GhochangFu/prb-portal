@@ -272,3 +272,92 @@ describe('the log lines of R1-76', () => {
     expect(job).not.toMatch(/@prb\/telemetry|@opentelemetry/);
   });
 });
+
+// R1-88: the test files of the item.
+const LINES_TESTS = [
+  /^packages\/documents\/test\/lines-[^/]+\.unit\.test\.ts$/,
+  /^packages\/documents\/test\/legacy-lines-pdf-job\.test\.ts$/,
+  /^packages\/drives\/test\/pdf-block-[^/]+\.unit\.test\.ts$/,
+  /^apps\/portal\/e2e\/pdf\/legacy-lines-render\.spec\.ts$/,
+  /^apps\/api\/test\/pdf-download\.test\.ts$/,
+  // This file (TC-R1-88-31, -38 and -50).
+  /^packages\/repo-tests\/src\/documents-source\.test\.ts$/,
+];
+
+// The start of a test name of R1-88 (as TEST_NAME of R1-76).
+const LINES_TEST_NAME =
+  /\b(?:it|test)(?:\.each\([^)]*\)|\.concurrent)?\(\s*['"`]TC-R1-88-(\d\d)\b/g;
+
+describe('the tests of R1-88', () => {
+  it('TC-R1-88-50 the item adds no PDF file, no skipped test and each test case has a test', () => {
+    const files = trackedFiles();
+    expect(files.filter((file) => file.endsWith('.pdf') && !file.startsWith('docs/'))).toEqual([]);
+    const tests = files.filter((file) => LINES_TESTS.some((pattern) => pattern.test(file)));
+    expect(tests).toContain('apps/portal/e2e/pdf/legacy-lines-render.spec.ts');
+    expect(tests).toContain('packages/documents/test/legacy-lines-pdf-job.test.ts');
+    expect(tests).toContain('packages/drives/test/pdf-block-loader.unit.test.ts');
+    const named = new Set<string>();
+    for (const file of tests) {
+      const source = text(file);
+      for (const call of SKIP_CALLS) expect(source.includes(call), `${file} ${call}`).toBe(false);
+      for (const match of source.matchAll(LINES_TEST_NAME)) named.add(match[1] ?? '');
+    }
+    // TC-R1-88-51 (the text line of 200 code points) is a lead decision of 2026-12-21.
+    const ids = Array.from({ length: 51 }, (_, index) => String(index + 1).padStart(2, '0'));
+    expect(ids.filter((id) => !named.has(id))).toEqual([]);
+    expect(i18nKeys('packages/ui/i18n/bn.json')).toEqual(i18nKeys('packages/ui/i18n/en.json'));
+    // The EFR test candidates use only the test number range and the test mail domain.
+    const seed = text('packages/documents/src/test-support/efr-seed.ts');
+    const mobiles = [...seed.matchAll(/\b\d{10}\b/g)].map((match) => match[0]);
+    expect(mobiles.length).toBeGreaterThan(0);
+    for (const mobile of mobiles) expect(mobile).toMatch(/^98765000\d\d$/);
+    const mails = [...seed.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].map((match) => match[0]);
+    expect(mails.length).toBeGreaterThan(0);
+    for (const mail of mails) expect(mail.endsWith('@example.test'), mail).toBe(true);
+  });
+
+  it('TC-R1-88-38 the code of the lines has no log line and no span', () => {
+    const files = [
+      ...sourcesOf('packages/documents/src/legacy').map((file) => file.replace(/^\//, '')),
+      'packages/documents/src/library/lines-block.ts',
+      'packages/drives/src/pdf.ts',
+    ];
+    expect(files).toContain('packages/documents/src/legacy/lines.ts');
+    for (const file of files) {
+      const source = code(file);
+      for (const word of ['logger', 'console.', '@prb/telemetry', '@opentelemetry']) {
+        expect(source.includes(word), `${file} ${word}`).toBe(false);
+      }
+    }
+    const job = code('packages/documents/src/jobs/pdf-job.ts');
+    // The names of the arguments of each logger call (the texts in quotes are left out).
+    const calls = [...job.matchAll(/deps\.logger\.\w+\(([^;]*)\)/g)].map((match) =>
+      (match[1] ?? '').replace(/'[^']*'/g, "''"),
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      // 1 literal pattern for each word (no RegExp from a value: Semgrep).
+      for (const word of [/\bpdf\b/i, /\blines\b/i, /\blabel\b/i, /\bvalue\b/i]) {
+        expect(word.test(call), `${call} ${String(word)}`).toBe(false);
+      }
+    }
+  });
+
+  it('TC-R1-88-31 the code has no drive code and no EFR field ID', () => {
+    const files = [
+      'packages/documents/src/chromium-renderer.ts',
+      'packages/documents/src/html.ts',
+      'packages/documents/src/jobs/pdf-job.ts',
+      'packages/documents/src/legacy/model.ts',
+      'packages/documents/src/legacy/lines.ts',
+      'packages/documents/src/library/application-pdf-legacy.ts',
+      'packages/drives/src/pdf.ts',
+    ];
+    for (const file of files) {
+      const source = code(file);
+      for (const pattern of [/\befr/i, /wbp_/, /kp_/, /agniveer/i, /ncc_/, /driving_/]) {
+        expect(pattern.test(source), `${file} ${String(pattern)}`).toBe(false);
+      }
+    }
+  });
+});

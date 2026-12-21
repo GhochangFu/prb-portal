@@ -2,7 +2,11 @@
 // code. A template changes only through a pull request; R1-30 adds the editor.
 import { checkTemplate } from '../template/check.js';
 import type { DocumentTemplate, TemplateKind } from '../template/types.js';
-import { LEGACY_APPLICATION_PDF, LEGACY_APPLICATION_PDF_V2 } from './application-pdf-legacy.js';
+import {
+  LEGACY_APPLICATION_PDF,
+  LEGACY_APPLICATION_PDF_V2,
+  LEGACY_LINES_APPLICATION_PDF,
+} from './application-pdf-legacy.js';
 import {
   STANDARD_APPLICATION_PDF,
   STANDARD_APPLICATION_PDF_V2,
@@ -11,8 +15,8 @@ import {
 const CODE = /^[a-z][a-z0-9_]{0,63}$/;
 const KINDS: readonly TemplateKind[] = ['application_pdf'];
 const LANGUAGES = ['en', 'bn'] as const;
-/** The model makers of the job (R1-76, planner decision P1). Absent: 'standard'. */
-const MODELS: readonly unknown[] = [undefined, 'standard', 'legacy'];
+/** The model makers of the job (R1-76, planner decision P1; R1-88). Absent: 'standard'. */
+const MODELS: readonly unknown[] = [undefined, 'standard', 'legacy', 'legacy_lines'];
 
 /** Throws Error('duplicate_template' | 'invalid_template') with the code and version, never a text. */
 export function validateLibrary(library: readonly DocumentTemplate[]): void {
@@ -44,21 +48,29 @@ export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   LEGACY_APPLICATION_PDF,
   STANDARD_APPLICATION_PDF_V2,
   LEGACY_APPLICATION_PDF_V2,
+  // R1-88: the legacy layout with the lines of the drive file (model 'legacy_lines').
+  LEGACY_LINES_APPLICATION_PDF,
 ]);
 
 validateLibrary(LIBRARY);
 
-/** The template of the code with the highest version, or undefined. */
+/**
+ * The template of the code with the highest version, or undefined. A template with the model
+ * 'legacy_lines' (R1-88) is found only with `lines: true`; then no other template is found.
+ */
 export function findTemplate(
   kind: TemplateKind,
   code: string,
   library: readonly DocumentTemplate[] = LIBRARY,
+  options: { lines?: boolean } = {},
 ): DocumentTemplate | undefined {
   let found: DocumentTemplate | undefined;
   // The kind is a union of 1 type now; a later item adds kinds.
   const wanted: string = kind;
+  const lines = options.lines === true;
   for (const template of library) {
     if (template.kind !== wanted || template.code !== code) continue;
+    if ((template.model === 'legacy_lines') !== lines) continue;
     if (found === undefined || template.version > found.version) found = template;
   }
   return found;

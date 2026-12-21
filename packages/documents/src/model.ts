@@ -14,7 +14,10 @@ import {
   type MessageKey,
 } from '@prb/ui/text';
 import { labelsOf } from './labels.js';
-import type { LegacyApplicationDocumentModel } from './legacy/model.js';
+import type {
+  LegacyApplicationDocumentModel,
+  LegacyLinesApplicationDocumentModel,
+} from './legacy/model.js';
 
 export interface ApplicationDocumentModel {
   application_no: string;
@@ -182,7 +185,8 @@ export function documentModelOf(
  * no edit number or 0 the digest is the digest of an application with no edit.
  */
 export function sourceDigestOf(input: {
-  model: ApplicationDocumentModel | LegacyApplicationDocumentModel;
+  model:
+    ApplicationDocumentModel | LegacyApplicationDocumentModel | LegacyLinesApplicationDocumentModel;
   images: { photo: string; signature: string };
   template: { code: string; version: number };
   language: Lang;
