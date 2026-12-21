@@ -12,8 +12,10 @@ import {
   GENDERS,
   LIMITS,
   MARITAL_STATUSES,
+  OTHER_STATE_CATEGORY,
   RELIGIONS,
   checkPersonal,
+  isOtherState,
 } from '@prb/profile/rules';
 import {
   FieldGrid,
@@ -54,9 +56,20 @@ export interface PersonalFormProps {
     religionOther: string | null;
     community: string | null;
   };
+  /** R1-93: the state of the saved permanent address; null: no address. Another state locks the
+   *  category to UR. */
+  permanentStateCode?: string | null;
 }
 
-export function PersonalForm({ lang, version, personal }: PersonalFormProps): ReactElement {
+export function PersonalForm({
+  lang,
+  version,
+  personal,
+  permanentStateCode = null,
+}: PersonalFormProps): ReactElement {
+  // R1-93: an address in another state permits only UR. The category is a read-only value and a
+  // hidden input, so the body always has UR.
+  const urOnly = isOtherState(permanentStateCode);
   const [maritalStatus, setMaritalStatus] = useState(personal.maritalStatus ?? '');
   const [religion, setReligion] = useState(personal.religion ?? '');
   const save = useSectionSave({
@@ -64,7 +77,7 @@ export function PersonalForm({ lang, version, personal }: PersonalFormProps): Re
     section: 'personal',
     check: (data) => {
       const body = personalBodyOf(data, version);
-      const checked = checkPersonal(body);
+      const checked = checkPersonal(body, { permanentStateCode });
       return checked.ok ? { ok: true, body } : checked;
     },
   });
@@ -128,17 +141,29 @@ export function PersonalForm({ lang, version, personal }: PersonalFormProps): Re
           />
         </div>
         <FieldGridItem>
-          <SelectField
-            id="category"
-            name="category"
-            lang={lang}
-            required
-            label={t(lang, 'frame.category')}
-            placeholder={t(lang, 'profile.select.category')}
-            options={CATEGORIES.map((value) => ({ value, label: t(lang, CATEGORY_KEYS[value]) }))}
-            defaultValue={personal.category ?? ''}
-            error={save.errorOf('category')}
-          />
+          {urOnly ? (
+            <div id="category" tabIndex={-1}>
+              <input type="hidden" name="category" value={OTHER_STATE_CATEGORY} />
+              <ReadOnlyField
+                lang={lang}
+                label={t(lang, 'frame.category')}
+                value={t(lang, CATEGORY_KEYS[OTHER_STATE_CATEGORY])}
+                hint={t(lang, 'profile.hint.categoryOtherState')}
+              />
+            </div>
+          ) : (
+            <SelectField
+              id="category"
+              name="category"
+              lang={lang}
+              required
+              label={t(lang, 'frame.category')}
+              placeholder={t(lang, 'profile.select.category')}
+              options={CATEGORIES.map((value) => ({ value, label: t(lang, CATEGORY_KEYS[value]) }))}
+              defaultValue={personal.category ?? ''}
+              error={save.errorOf('category')}
+            />
+          )}
         </FieldGridItem>
         <FieldGridItem>
           <SelectField

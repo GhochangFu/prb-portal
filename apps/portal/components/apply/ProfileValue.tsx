@@ -6,7 +6,7 @@
 import type { DraftView } from '@prb/application/form';
 import { ReadOnlyField, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { displayValue, type FieldConfig } from './display';
+import { profileValueText, type FieldConfig } from './display';
 
 export function ProfileValue({
   lang,
@@ -22,7 +22,7 @@ export function ProfileValue({
       <ReadOnlyField
         lang={lang}
         label={field.label[lang]}
-        value={displayValue(field, view.values[field.id], lang)}
+        value={profileValueText(field, view, lang)}
         hint={field.help?.[lang]}
       />
     </div>

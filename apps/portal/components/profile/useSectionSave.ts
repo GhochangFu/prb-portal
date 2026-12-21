@@ -56,8 +56,9 @@ export function useSectionSave(options: {
   fieldOf?: (path: string) => string;
   /** Runs after a save, before the read view opens (for example to clear the fields). */
   onSaved?: (form: HTMLFormElement) => void;
-  /** The ?saved= value of the read view after a save. Default: the section. */
-  savedAs?: string;
+  /** The ?saved= value of the read view after a save, or a function of the sent body. Default:
+   *  the section. */
+  savedAs?: string | ((body: unknown) => string);
 }): SectionSave {
   const { lang, section, check, fieldOf = fieldIdOf, onSaved, savedAs = section } = options;
   // The Aadhaar row is in the personal section of the read view.
@@ -92,7 +93,9 @@ export function useSectionSave(options: {
     switch (result.status) {
       case 'saved':
         onSaved?.(form);
-        router.push(`${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${savedAs}#${anchor}`);
+        router.push(
+          `${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${typeof savedAs === 'string' ? savedAs : savedAs(checked.body)}#${anchor}`,
+        );
         router.refresh();
         return;
       case 'invalid':

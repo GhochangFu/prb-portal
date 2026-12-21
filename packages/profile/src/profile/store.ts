@@ -3,7 +3,7 @@
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { AadhaarCipherText } from '../aadhaar/crypto.js';
 import type { AddressSection, AddressValues } from '../rules/address.js';
-import { WEST_BENGAL_STATE_CODE } from '../rules/codes.js';
+import { WEST_BENGAL_STATE_CODE, type Category, type Community } from '../rules/codes.js';
 import type { EducationItem } from '../rules/education.js';
 import type { LanguageItem } from '../rules/languages.js';
 import type { PersonalValues } from '../rules/personal.js';
@@ -286,7 +286,13 @@ export async function readAddressMasters(
 // The change of 1 section of the profile, with the values after the field rules.
 export type SectionChange =
   | { section: 'personal'; values: PersonalValues }
-  | { section: 'address'; values: AddressSection }
+  | {
+      section: 'address';
+      values: AddressSection;
+      // R1-93: the category and the community that the save of an address in another state sets
+      // in the same write (categoryAfterAddress). Absent: the 2 columns do not change.
+      personal?: { category: Category; community: Community | null };
+    }
   | { section: 'education'; items: EducationItem[] }
   | { section: 'languages'; items: LanguageItem[] }
   | { section: 'aadhaar'; value: AadhaarCipherText | null };
@@ -348,6 +354,8 @@ export async function writeSection(
     const { permanent: p, communicationSameAsPermanent: same } = change.values;
     // The address for communication is null when it is the same as the permanent address.
     const c = change.values.communication;
+    // R1-93: a first save (no row) has no category, so it never has this part.
+    const fix = change.personal;
     // The subdivision is not a value of the body: the server takes the subdivision of the police
     // station (planner decision P19). For an address in another state the police station code is
     // null, so the subdivision is null.
@@ -394,6 +402,8 @@ export async function writeSection(
              comm_police_station_name = ${c?.policeStationName ?? null},
              comm_post_office = ${c?.postOffice ?? null}, comm_pin_code = ${c?.pinCode ?? null},
              comm_railway_station = ${c?.railwayStation ?? null},
+             category = ${fix === undefined ? sql`category` : fix.category},
+             community = ${fix === undefined ? sql`community` : fix.community},
              version = version + 1, updated_at = now()
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);

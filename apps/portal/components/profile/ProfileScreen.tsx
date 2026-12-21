@@ -304,7 +304,12 @@ export function ProfileScreen({
           {edit === 'personal' ? (
             <div id="personal">
               {formStatus('personal')}
-              <PersonalForm lang={lang} version={profile.version} personal={personal} />
+              <PersonalForm
+                lang={lang}
+                version={profile.version}
+                personal={personal}
+                permanentStateCode={profile.address?.permanent.state.code ?? null}
+              />
             </div>
           ) : edit === 'aadhaar' ? (
             <div id="personal">
@@ -391,7 +396,12 @@ export function ProfileScreen({
           {edit === 'address' ? (
             <div id="address">
               {formStatus('address')}
-              <AddressForm lang={lang} version={profile.version} address={profile.address} />
+              <AddressForm
+                lang={lang}
+                version={profile.version}
+                address={profile.address}
+                category={personal.category}
+              />
             </div>
           ) : (
             <SectionRead

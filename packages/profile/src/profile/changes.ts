@@ -82,6 +82,13 @@ export function sectionDiff(
       communication: row?.communication ?? null,
     };
     const next: Record<string, unknown> = { ...change.values };
+    // R1-93: the category and the community that the save sets go into the same audit event.
+    if (change.personal !== undefined) {
+      stored.category = row?.category ?? null;
+      stored.community = row?.community ?? null;
+      next.category = change.personal.category;
+      next.community = change.personal.community;
+    }
     return diffOf(stored, next);
   }
   if (change.section === 'education') {

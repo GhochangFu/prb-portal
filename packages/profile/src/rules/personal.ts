@@ -19,6 +19,7 @@ import {
   RELIGIONS,
 } from './codes.js';
 import { checkName } from './name.js';
+import { checkStateCategory } from './state-category.js';
 import { checkChoice, checkText } from './text.js';
 
 export interface PersonalInput {
@@ -100,7 +101,16 @@ function checkReligionOther(
   return undefined;
 }
 
-export function checkPersonal(input: PersonalInput): RuleResult<PersonalValues> {
+/** R1-93: the stored values that the rules of the personal details read. */
+export interface PersonalContext {
+  /** The state of the stored permanent address; null or undefined: no address. */
+  permanentStateCode?: string | null;
+}
+
+export function checkPersonal(
+  input: PersonalInput,
+  context: PersonalContext = {},
+): RuleResult<PersonalValues> {
   const fields: FieldError[] = [];
   const fatherName = checkName(input.fatherName);
   if (!fatherName.ok) fields.push({ path: 'fatherName', code: fatherName.code });
@@ -110,6 +120,10 @@ export function checkPersonal(input: PersonalInput): RuleResult<PersonalValues> 
   if (!gender.ok) fields.push({ path: 'gender', code: gender.code });
   const category = checkChoice(input.category, CATEGORIES);
   if (!category.ok) fields.push({ path: 'category', code: category.code });
+  // R1-93: an address in another state permits only UR. The rule runs only with a valid category.
+  if (category.ok) {
+    fields.push(...checkStateCategory(context.permanentStateCode ?? null, category.value));
+  }
   const maritalStatus =
     input.maritalStatus === null
       ? ({ ok: false, code: 'required' } as const)

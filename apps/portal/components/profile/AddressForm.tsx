@@ -10,12 +10,15 @@ import { useState, type ReactElement } from 'react';
 import { AddressFields } from './AddressFields';
 import { textOf } from './formData';
 import { SectionForm } from './SectionForm';
+import { addressSavedAs } from './messages';
 import { useSectionSave } from './useSectionSave';
 
 export interface AddressFormProps {
   lang: Lang;
   version: number;
   address: ProfileView['address'];
+  /** R1-93: the stored category, for the status text after the save (addressSavedAs). */
+  category?: string | null;
 }
 
 const SAME = 'communicationSame';
@@ -45,12 +48,19 @@ function addressOf(data: FormData, prefix: string): AddressInput {
   };
 }
 
-export function AddressForm({ lang, version, address }: AddressFormProps): ReactElement {
+export function AddressForm({
+  lang,
+  version,
+  address,
+  category = null,
+}: AddressFormProps): ReactElement {
   // A new address has the answer Yes.
   const [same, setSame] = useState(address?.communicationSameAsPermanent !== false);
   const save = useSectionSave({
     lang,
     section: 'address',
+    savedAs: (body) =>
+      addressSavedAs((body as { permanent: { stateCode: string } }).permanent.stateCode, category),
     check: (data) => {
       const permanent = addressOf(data, 'permanent');
       const sameAsPermanent = textOf(data, SAME) !== 'no';
