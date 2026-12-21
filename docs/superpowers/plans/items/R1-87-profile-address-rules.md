@@ -639,7 +639,7 @@ if (!checked.ok) {
 - Modify: `packages/eligibility/src/mapping.ts`, `item.ts`, `index.ts`
 - Modify (the 2 new facts at each place that makes a `ProfileFacts` or a `ProfileInput`): `apps/api/src/drives/profile-input.ts`, `apps/api/src/application/application-draft.service.ts` (`profileFactsOf`), `apps/api/src/application/snapshot.ts` (`snapshotFactsOf`), `packages/documents/src/jobs/pdf-job.ts`, `packages/documents/src/test-support/seed.ts`, `packages/documents/src/test-support/legacy-seed.ts`
 - Modify (existing tests, only the 2 new keys with the value `null` in each `ProfileFacts` or `ProfileInput` literal): `packages/eligibility/test/{mapping,precheck,item,category-label,pending}.unit.test.ts`, `packages/application/test/{profile-values,uploads,view}.unit.test.ts`, `apps/api/test/d5-drafts.test.ts`, `apps/portal/test/{apply-check,category-strip}.test.ts`
-- Test: create `packages/eligibility/test/support/areas.ts`, `packages/eligibility/test/areas-mapping.unit.test.ts`, `packages/eligibility/test/areas-precheck.unit.test.ts`, `packages/eligibility/test/areas-existing.unit.test.ts`, `packages/application/test/areas-profile-values.unit.test.ts`, `packages/repo-tests/src/profile-areas-source.test.ts`, `apps/api/test/area-world.ts`, `apps/api/test/area-draft.test.ts`, `apps/api/test/area-submit.test.ts`, `apps/api/test/area-snapshot.test.ts`, `apps/api/test/area-race.test.ts`, `apps/api/test/area-session.test.ts`, `apps/api/test/area-snapshot-facts.unit.test.ts`
+- Test: create `packages/eligibility/test/support/areas.ts`, `packages/eligibility/test/areas-mapping.unit.test.ts`, `packages/eligibility/test/areas-precheck.unit.test.ts`, `packages/eligibility/test/areas-existing.unit.test.ts`, `packages/application/test/areas-profile-values.unit.test.ts`, `packages/repo-tests/src/profile-areas-source.test.ts`, `apps/api/test/area-world.ts`, `apps/api/test/area-draft.test.ts`, `apps/api/test/area-submit.test.ts`, `apps/api/test/area-submitted.test.ts`, `apps/api/test/area-race.test.ts`, `apps/api/test/area-session.test.ts`, `apps/api/test/area-submitted-facts.unit.test.ts`
 
 **Interfaces:**
 
@@ -760,7 +760,7 @@ export async function moveAddress(
 
 - [ ] **Step 5: Write the failing integration tests** (real PostgreSQL and Redis; `beforeEach`: `seedAreaMasters`, `efrDrive`, the clock `T1`).
 
-  `apps/api/test/area-snapshot-facts.unit.test.ts`:
+  `apps/api/test/area-submitted-facts.unit.test.ts`:
   - `TC-R1-87-10 (snapshot)`: `snapshotFactsOf` of a snapshot whose `address.permanent.subdivision` is `{ code: '55', ..., active: false }` gives `permanentSubdivisionCode: '55'` and `permanentDistrictCode: '8'`.
   - `R1-87 P2 a snapshot with no address gives null` (`snapshotFactsOf` gives `null`, as before) and `a snapshot of another state gives 2 null codes`.
 
@@ -777,7 +777,7 @@ export async function moveAddress(
   - `TC-R1-87-58`: P-PLAIN, `fillEfr(bengali: false)`, `submit`: `409` `not_eligible` with `lists.rules` equal to `['bengali_required']`; no application row; no `audit_event` row `application.submitted`.
   - `TC-R1-87-59`: draft of P-HILL with `bengali: false`; keep the digest `d1` (`digestOf`); `moveAddress(ADDR_PLAIN)`; `GET .../application` has `values.hill_area` `false`; `submit` with `checklistDigest: d1` gives `409` `profile_changed`; `submit` with the new digest gives `409` `not_eligible` with `lists.rules` `['bengali_required']`.
 
-  `apps/api/test/area-snapshot.test.ts`:
+  `apps/api/test/area-submitted.test.ts`:
   - `TC-R1-87-60`: submitted application of P-HILL (`bengali: false`); the stored snapshot has `address.permanent.subdivision.code === '55'`. `moveAddress(ADDR_PLAIN)` gives `200`, and `prb_central` has 1 new `audit_event` row `profile.address_update` (the same keys as in the R1-12 tests). Then `GET .../application`: `values.hill_area` is `true` and `profile.address.permanent.subdivision.code` is `'55'`. Then the application PDF: run the PDF job of the world of `pdf-world.ts` and read the view model of the job (or the text of the PDF with the helper of the existing PDF tests): the value of `hill_area` is `Yes` and the permanent address is the old address. The application row is equal before and after the profile change (same `edit_count`, same columns).
   - `TC-R1-87-61`: the drive seeded with `efrDrive(w, edit)` where `edit` adds the text field `{ id: 'nickname', section: 'personal', type: 'text', maxLength: 40, required: false, label }` and an `editWindow` with `fields: ['nickname']` (dates as `E_OPEN` to `E_LAST` of `edit-world.ts`). Submitted application of P-HILL; `moveAddress(ADDR_PLAIN)`; the clock at `E_MID`; `POST .../application/edit` with both OTP tokens (the helpers `requestCodes`, `body` of `edit-world.ts`) and `changes: { nickname: 'Tenzing' }`: `200`. The `audit_event` row of the edit has `old_value` and `new_value` with the key `nickname` only. The application row still has `hill_area` `true`.
   - `TC-R1-87-62`: submitted application of P-HILL; `moveAddress(ADDR_PLAIN)`; `submit` again with the first body: `200` with the submitted view; `values.hill_area` is `true`; 1 application row; 1 `audit_event` row `application.submitted`.
@@ -796,7 +796,7 @@ export async function moveAddress(
 
 - [ ] **Step 7: Run the integration tests and see them fail.**
 
-  Run (one at a time): `pnpm --filter api exec vitest run test/area-draft.test.ts`, `test/area-submit.test.ts`, `test/area-snapshot.test.ts`, `test/area-race.test.ts`, `test/area-session.test.ts`, `test/area-snapshot-facts.unit.test.ts`
+  Run (one at a time): `pnpm --filter api exec vitest run test/area-draft.test.ts`, `test/area-submit.test.ts`, `test/area-submitted.test.ts`, `test/area-race.test.ts`, `test/area-session.test.ts`, `test/area-submitted-facts.unit.test.ts`
   Expected: FAIL. TC-R1-87-51: `overall` is `'unknown'` and the rule `bengali_required` is in the list. TC-R1-87-55: `view.values` has no `hill_area`. TC-R1-87-56: the save gives `200`. TC-R1-87-57: `409 not_eligible`. TC-R1-87-60 to -62: no `hill_area` value. The guards TC-R1-87-53 and -66 pass.
 
 - [ ] **Step 8: Commit the red tests.** `test(red): TC-R1-87-01 to -15, -18, -20, -38, -44, -45, -51, -53 to -67`
