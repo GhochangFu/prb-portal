@@ -605,12 +605,8 @@ export function checkFacts(
   if (formTitle !== null && formTitle !== undefined) {
     facts.formTitle = formTitle;
   }
-<<<<<<< HEAD
   if (pdf !== null && pdf !== undefined) {
     facts.pdf = pdf;
   }
-  return { driveCode, version, esahaj, uploads, facts };
-=======
   return { driveCode, version, esahaj, uploads, seatObcForm: seats.obcForm, facts };
->>>>>>> origin/main
 }

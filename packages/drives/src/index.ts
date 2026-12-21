@@ -30,13 +30,10 @@ export type {
   GenderSplit,
   HorizontalKindFacts,
   ImageUploadRule,
-<<<<<<< HEAD
+  ObcForm,
   PdfExamination,
   PdfFacts,
   PdfLineFacts,
-=======
-  ObcForm,
->>>>>>> origin/main
   PostFacts,
   SeatCellFacts,
   SeatMatrixFacts,
