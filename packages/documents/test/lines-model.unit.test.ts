@@ -230,9 +230,12 @@ function fitModel(short: number, longRows: number, c: Fit) {
   });
 }
 
-/** A count of short lines and the rows of the long line that give the height `target` at c. */
-function linesAt(target: number, c: Fit): { short: number; longRows: number } {
-  for (let longRows = 0; longRows <= 15; longRows += 1) {
+/**
+ * A count of short lines and the rows of the long line (`minLongRows` or more) that give the
+ * height `target` at c.
+ */
+function linesAt(target: number, c: Fit, minLongRows = 0): { short: number; longRows: number } {
+  for (let longRows = minLongRows; longRows <= 15; longRows += 1) {
     const rest = target - heightOf(fitModel(0, longRows, c), c);
     if (rest >= 0 && rest % 15 === 0) return { short: rest / 15, longRows };
   }
@@ -513,7 +516,7 @@ describe('the legacy model with the lines of the drive file', () => {
 
   it('TC-R1-88-30 a page 2 that cannot hold the lines is refused with no value in the error', () => {
     const target = PAGE_2_LINES_LIMITS.max + 1;
-    const { short, longRows } = linesAt(target, 'f2');
+    const { short, longRows } = linesAt(target, 'f2', 1);
     expect(longRows).toBeGreaterThan(0);
     const absent = ['WB-SECRET-VALUE', 'BIKASH', 'Remarks'];
     expectLegacyError(() => fitModel(short, longRows, 'f2'), 'legacy_layout_overflow', 'page2', [

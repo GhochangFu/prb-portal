@@ -19,8 +19,13 @@ export { findTemplate, LIBRARY, validateLibrary } from './library/index.js';
 export { labelsOf } from './labels.js';
 export { documentModelOf, sourceDigestOf } from './model.js';
 export type { ApplicationDocumentModel } from './model.js';
-export { legacyDocumentModelOf } from './legacy/model.js';
-export type { LegacyApplicationDocumentModel, LegacyModelOptions } from './legacy/model.js';
+export { legacyDocumentModelOf, legacyLinesDocumentModelOf } from './legacy/model.js';
+export type {
+  LegacyApplicationDocumentModel,
+  LegacyLinesApplicationDocumentModel,
+  LegacyLinesModelOptions,
+  LegacyModelOptions,
+} from './legacy/model.js';
 export { LegacyFormError } from './legacy/errors.js';
 export type { LegacyFormErrorCode } from './legacy/errors.js';
 export { fontFaceCss, PDF_FONT_FILES } from './fonts.js';
