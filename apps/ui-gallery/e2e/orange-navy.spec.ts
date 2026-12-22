@@ -1086,7 +1086,7 @@ for (const theme of ['light', 'dark', 'contrast'] as const) {
               element?.closest('.rb-footer, .rb-utility, .rb-portal .rb-banner') ?? null;
             // The current tab of the menu has the ground of the page.
             const tab = element?.closest('.rb-bar-nav') != null;
-            return frame !== null && !(tab && element?.getAttribute('aria-current') === 'page');
+            return frame !== null && !(tab && element.getAttribute('aria-current') === 'page');
           });
           expect(ring.outlineColor, `${label} ${ring.name}`).toBe(onNavy ? inverse : onPage);
           const ground =

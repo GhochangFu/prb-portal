@@ -1160,8 +1160,8 @@ dialog.rb-modal::backdrop {
 }
 
 /* ---------- Upload step (R1-15) ---------- */
-/* Each button of the upload step is 48 x 48 CSS px or more (Accessibility.md), also the small
- * buttons of FileUpload (choose, replace, try again). */
+/* Each button of the upload step has the height of a control, also the small buttons of FileUpload
+ * (choose, replace, try again): in the portal 38 px on a desktop and 44 px on a phone (R1-96). */
 .rb-uploads .rb-btn {
   min-height: var(--control-h);
 }
