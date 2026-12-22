@@ -2,7 +2,7 @@
 // earlier version", §8.4 point 4, §8.6). The stored content is checked against its hash and loaded
 // again: a changed or a wrong content gives no rules. Each query is a fixed `sql` template (with
 // parameters, never sql.raw); a bad drive code or version makes no query. R1-13: the list of the
-// ready drives (R1-29: with their published version).
+// ready drives (R1-29: with their published version). R1-97: the same list with the live date.
 import { DRIVE_CODE_PATTERN, encodeUtf8, loadDriveConfigText, sha256Hex } from '@prb/drives';
 import type { DriveFacts } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
@@ -138,4 +138,43 @@ export async function listReadyDrives(db: QueryExecutorProvider): Promise<ReadyD
     where d.state = 'ready'
     order by d.drive_code`.execute(db);
   return result.rows.map((row) => ({ driveCode: row.drive_code, version: row.version }));
+}
+
+export interface PublicReadyDrive {
+  driveCode: string;
+  /** The published version. */
+  version: number;
+  /** The time when the version went live. */
+  liveAt: Date;
+  /** true: the version replaced an earlier published version of the drive. */
+  replacesEarlier: boolean;
+}
+
+/**
+ * The drives of `listReadyDrives` with the live date of the published version, ordered by drive
+ * code (R1-97: the public read route). `db`: a Kysely or a transaction of the prb_app login on
+ * prb_central.
+ */
+export async function listPublicDrives(db: QueryExecutorProvider): Promise<PublicReadyDrive[]> {
+  // A fixed text with no parameter. The publish step sets live_at with the state `published`.
+  const result = await sql<{
+    drive_code: string;
+    version: number;
+    live_at: Date;
+    replaces_earlier: boolean;
+  }>`select d.drive_code, p.version, p.live_at,
+      exists (
+        select from drive_config_publish s
+        where s.drive_code = d.drive_code and s.state = 'superseded'
+      ) as replaces_earlier
+    from drive_database d
+    join drive_config_publish p on p.drive_code = d.drive_code and p.state = 'published'
+    where d.state = 'ready'
+    order by d.drive_code`.execute(db);
+  return result.rows.map((row) => ({
+    driveCode: row.drive_code,
+    version: row.version,
+    liveAt: row.live_at,
+    replacesEarlier: row.replaces_earlier,
+  }));
 }
