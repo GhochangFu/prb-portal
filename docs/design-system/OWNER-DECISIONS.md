@@ -136,9 +136,9 @@ The owner answers of 2026-12-22 to the 8 questions of the pull request (#124):
 - **Q4 (a). Header height.** The portal header is 94 px high on a desktop, in 2 rows.
 - **Q5 (a). Highlight on a light ground.** It is `#c2560f`. The bright orange of the sample is only
   for dark grounds.
-- **Q6 (b). Field icons in the console.** They come in a later item (R1-98).
+- **Q6 (b). Field icons in the console.** They come in a later item (R1-99).
 - **Q7 (a). An icon for a special field of a drive,** for example a certificate number. There is no
-  icon now. An optional key of the drive configuration can come later (R1-99).
+  icon now. An optional key of the drive configuration can come later (R1-100).
 - **Q8 (a). The 2 Bengali button texts.** A reader of the Board checks them before the go-live. The
   merge does not wait for this.
 
