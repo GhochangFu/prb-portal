@@ -1,9 +1,8 @@
 // A second PostgreSQL server for the tests of a drive on its own server. The host port is fixed,
 // so the address is the same after stop() and start() (the drive_database row keeps it).
 import { execFile } from 'node:child_process';
-import { createServer } from 'node:net';
 import { promisify } from 'node:util';
-import { removeContainer } from '@prb/testing';
+import { freePort, removeContainer } from '@prb/testing';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 
@@ -16,19 +15,6 @@ export interface SecondServer {
   stop(): Promise<void>; // docker stop: the container stays
   start(): Promise<void>; // docker start, then wait until `select 1` works
   remove(): Promise<void>;
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-  return port;
 }
 
 async function waitUntilReady(url: string): Promise<void> {

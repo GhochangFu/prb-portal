@@ -4,7 +4,6 @@
 // has a higher version, or the same version and other values (a false summary row). A lower
 // version never replaces a higher version, so the rebuild is safe while the copy job runs. Then
 // it calculates the statistics of the drive again. It does not write to a drive database.
-import { createServer } from 'node:net';
 import { withAudit } from '@prb/audit';
 import {
   bootstrapRoles,
@@ -31,6 +30,7 @@ import {
   type AuditWorld,
   type SummaryApplication,
 } from '@prb/test-world';
+import { freePort } from '@prb/testing';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -436,19 +436,6 @@ function centralTables(): Promise<string[]> {
     }
     return result;
   });
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-  return port;
 }
 
 // The app URL of prb_central with a port where no server listens.

@@ -3,7 +3,7 @@
 // A refused request writes no row and no audit row (design §8.4, §14, §16).
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { testPassword } from '@prb/testing';
+import { freePort, testPassword } from '@prb/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ACTOR,
@@ -13,7 +13,6 @@ import {
   corrigendum,
   createdLines,
   expectSafeOutput,
-  freePort,
   record,
   removeTrees,
   sampleWithFee,
