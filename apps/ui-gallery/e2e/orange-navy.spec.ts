@@ -339,6 +339,37 @@ test('TC-R1-96-11 a text box is inset and shows hover and focus', async ({ page 
   }
 });
 
+test('TC-R1-96-11 the prefix joins the box; the placeholder and a long text box have the same look', async ({
+  page,
+}) => {
+  await page.setViewportSize(V1366);
+  for (const theme of LOOKS) {
+    await open(page, 'text-field', { theme });
+    const prefix = page.locator('.rb-input-affix').first();
+    await expect(prefix, theme).toHaveText('+91');
+    expect(
+      contrastRatio(await one(prefix, 'color'), await one(prefix, 'background-color')),
+      theme,
+    ).toBeGreaterThanOrEqual(4.5);
+    const left = await boxOf(prefix);
+    const right = await boxOf(page.locator('.rb-input-group .rb-input').first());
+    expect(Math.abs(left.x + left.width - right.x), theme).toBeLessThanOrEqual(1);
+    // The gallery has no placeholder and no long text box: the test adds them.
+    const email = page.locator('#tf-email');
+    await email.evaluate((element) => {
+      element.setAttribute('placeholder', 'name@example.in');
+      const box = document.createElement('textarea');
+      box.className = 'rb-input rb-textarea';
+      element.closest('.rb-field')?.append(box);
+    });
+    const field = await token(page, '--field');
+    const hint = await one(email, 'color', '::placeholder');
+    expect(contrastRatio(hint, field), theme).toBeGreaterThanOrEqual(4.5);
+    const names = ['background-color', 'background-image', 'box-shadow', ...EDGE] as const;
+    expect(await css(page.locator('.rb-textarea'), names), theme).toEqual(await css(email, names));
+  }
+});
+
 test('TC-R1-96-12 a list is raised and has an orange arrow block', async ({ page }) => {
   for (const [viewport, least] of [
     [V1366, 36],
@@ -358,6 +389,13 @@ test('TC-R1-96-12 a list is raised and has an orange arrow block', async ({ page
       const block = parseFloat(style['background-size'].split(', ')[3] ?? '');
       expect(block, theme).toBeGreaterThanOrEqual(least);
       expect(parseFloat(style['padding-right']), theme).toBeGreaterThanOrEqual(block);
+      // A click on the block reaches the list.
+      const hit = await list.evaluate((element, width) => {
+        element.scrollIntoView({ block: 'center' });
+        const { right, top, height } = element.getBoundingClientRect();
+        return document.elementFromPoint(right - width / 2, top + height / 2) === element;
+      }, block);
+      expect(hit, theme).toBe(true);
       const arrow = await token(page, '--primary-text');
       const ground = await token(page, '--primary-soft');
       expect(stops(style['background-image']), theme).toEqual(
@@ -401,6 +439,30 @@ test('TC-R1-96-13 a checked radio button or checkbox fills with orange and has a
         expect(contrastRatio(colour, end), label).toBeGreaterThanOrEqual(3);
       }
       expect([on.width, on.height], label).toEqual(['24px', '24px']);
+    }
+  }
+});
+
+test('TC-R1-96-13 the Space key fills the mark, and a second Space empties the checkbox', async ({
+  page,
+}) => {
+  await page.setViewportSize(V1366);
+  await still(page);
+  for (const theme of LOOKS) {
+    await open(page, 'choice-group', { theme });
+    for (const type of ['radio', 'checkbox']) {
+      const input = page.locator(`input[type="${type}"]`).first();
+      const names = ['background-image', 'background-color', 'box-shadow'] as const;
+      const off = await css(input, names);
+      expect(off['background-color'], theme).toBe(await token(page, '--field'));
+      expect(off['box-shadow'], theme).toMatch(/inset$/);
+      await input.press('Space');
+      await expect(input, theme).toBeChecked();
+      expect(await one(input, 'background-image'), theme).toContain('linear-gradient');
+      if (type === 'radio') continue;
+      await input.press('Space');
+      await expect(input, theme).not.toBeChecked();
+      expect(await css(input, names), theme).toEqual(off);
     }
   }
 });
@@ -878,6 +940,51 @@ test('TC-R1-96-21 cards have round corners and a shadow; each badge has an icon 
   }
 });
 
+for (const lang of ['en', 'bn'] as const) {
+  test(`TC-R1-96-21 the border of each card and the 3 colours of each badge: ${lang}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(V1366);
+    for (const theme of LOOKS) {
+      for (const fixture of ['vacancy-card', 'application-card', 'step-card', 'status-badge']) {
+        const label = `${theme} ${fixture}`;
+        await open(page, fixture, { theme, lang });
+        if (fixture === 'vacancy-card' || fixture === 'application-card') {
+          const card = page.locator('.rb-card').first();
+          expect(await css(card, ['background-color', ...EDGE]), label).toEqual({
+            'background-color': await token(page, '--surface'),
+            'border-top-color': await token(page, '--line'),
+            'border-top-style': 'solid',
+            'border-top-width': '1px',
+          });
+        }
+        for (const badge of await page.locator('.rb-badge').all()) {
+          const kind = /rb-badge-(\w+)/.exec((await badge.getAttribute('class')) ?? '')?.[1];
+          const tone = kind ?? 'neutral';
+          // The brand badge has the text colour also on its border.
+          const [soft, line, text] =
+            tone === 'brand'
+              ? ['--primary-soft', '--primary-text', '--primary-text']
+              : [`--${tone}-soft`, `--${tone}-line`, `--${tone}-text`];
+          expect(
+            await css(badge, ['background-color', 'border-top-color', 'color']),
+            `${label} ${tone}`,
+          ).toEqual({
+            'background-color': await token(page, soft),
+            'border-top-color': await token(page, line),
+            color: await token(page, text),
+          });
+          const cut = await badge.evaluate((element) => [
+            element.scrollWidth - element.clientWidth,
+            element.scrollHeight - element.clientHeight,
+          ]);
+          expect(Math.max(...cut), `${label} ${tone}`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+  });
+}
+
 test('TC-R1-96-22 each notice has its ground, its line and its icon', async ({ page }) => {
   await page.setViewportSize(V1366);
   const name = Object.keys(fixtures).find((key) => key.startsWith('notice')) ?? '';
@@ -910,6 +1017,8 @@ test('TC-R1-96-23 the head row of a table has the sunken ground', async ({ page 
     const sunken = await token(page, '--surface-sunken');
     expect(await bgOf(head), theme).toBe(sunken);
     expect(contrastRatio(await one(head, 'color'), sunken), theme).toBeGreaterThanOrEqual(4.5);
+    const cell = page.locator('tbody td').first();
+    expect(await one(cell, 'border-bottom-color'), theme).toBe(await token(page, '--line-soft'));
     await page.setViewportSize(V375);
     await open(page, 'data-table-stack', { theme });
     await expect(page.getByRole('columnheader')).toHaveCount(5);
@@ -1352,7 +1461,7 @@ test('TC-R1-96-37 the menu mode below 1024 px has an orange edge and works with 
 });
 
 /** The footer height at 1366 px on `main` before R1-96 (commit 01810dee). */
-const FOOTER_BEFORE = 141;
+const FOOTER_BEFORE = { en: 141, bn: 157 } as const;
 
 test('TC-R1-96-38 the footer is navy, has its 12 links and is not higher than before', async ({
   page,
@@ -1369,9 +1478,7 @@ test('TC-R1-96-38 the footer is navy, has its 12 links and is not higher than be
         const ratio = contrastRatio(await one(link, 'color'), NAVY[theme]);
         expect(ratio, label).toBeGreaterThanOrEqual(4.5);
       }
-      if (lang === 'en') {
-        expect((await boxOf(footer)).height, label).toBeLessThanOrEqual(FOOTER_BEFORE);
-      }
+      expect((await boxOf(footer)).height, label).toBeLessThanOrEqual(FOOTER_BEFORE[lang]);
       await footer.locator('a').first().focus();
       expect(await one(footer.locator('a').first(), 'outline-color'), label).toBe(WHITE);
       await page.setViewportSize(V320);

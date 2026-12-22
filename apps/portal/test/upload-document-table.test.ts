@@ -192,10 +192,15 @@ describe('the document table', () => {
   it('TC-R1-96-19 only a needed document with no file has the state missing', () => {
     const states = (container: HTMLElement): (string | null)[] =>
       Array.from(container.querySelectorAll('tbody tr'), (row) => row.getAttribute('data-state'));
-    // Admit card and caste certificate: needed. The 2 others: not needed.
+    // The admit card is needed; the 3 others are not.
     const open = states(show(docsView()).container);
     expect(open[0]).toBe('missing');
     expect(open.slice(1)).not.toContain('missing');
+    // A needed document with a file: the mark goes away. A needed one with no file has it.
+    const caste = 'document.caste_cert';
+    expect(states(show(docsView({ [caste]: true })).container)[1]).toBe('missing');
+    const filled = states(show(docsView({ [caste]: true }, { [caste]: CHECKED })).container);
+    expect(filled.slice(0, 2)).toEqual(['missing', null]);
     // The view with no chooser: the same mark, because the document is still missing.
     expect(states(show(docsView(), 'en', false).container)[0]).toBe('missing');
   });
