@@ -14,7 +14,7 @@ import { ReviewList } from '../content/ReviewList.js';
 import { STATUSES, StatusBadge } from '../content/StatusBadge.js';
 import { VacancyCard } from '../content/VacancyCard.js';
 import { formatMoney } from '../text/format.js';
-import { SessionWarningFixture } from './content-modal.js';
+import { KeepOpenFixture, SessionWarningFixture } from './content-modal.js';
 import { S } from './sample.js';
 import type { FixtureMap } from './types.js';
 
@@ -284,7 +284,13 @@ export const contentFixtures: FixtureMap = {
     ),
   },
   modal: {
-    render: ({ lang }) => <SessionWarningFixture lang={lang} />,
+    // `?host=keep`: a host that counts the onClose calls and keeps the dialog open (R1-101).
+    render: ({ lang, params }) =>
+      params.host === 'keep' ? (
+        <KeepOpenFixture lang={lang} />
+      ) : (
+        <SessionWarningFixture lang={lang} />
+      ),
   },
   'empty-state': {
     render: () => (
