@@ -359,3 +359,14 @@ export const LEGACY_APPLICATION_PDF_V4: DocumentTemplate = Object.freeze({
     bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif", HTML_V4),
   }),
 });
+
+/**
+ * Version 5 (R1-94): the texts of version 3 with the model of R1-94 (the category line shows EWS;
+ * a line of the field `ews` does not print). A new version, so that a recorded version 3 keeps
+ * the output that it had (design §12.2 rules 4 to 6). Each new PDF of a drive with a `pdf` block
+ * gets it.
+ */
+export const LEGACY_LINES_APPLICATION_PDF_V5: DocumentTemplate = Object.freeze({
+  ...LEGACY_LINES_APPLICATION_PDF,
+  version: 5,
+});

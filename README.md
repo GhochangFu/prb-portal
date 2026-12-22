@@ -2542,7 +2542,7 @@ file. Plan: [R1-88](docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md).
 
 - A drive file with no key `pdf` keeps its hash and the PDF of R1-76 (template version `4` since
   R1-94: no EWS line). No file of `drives/` has the key.
-- With the key, the job uses version `3`. The fixed part of the layout (header, photo, signature,
+- With the key, the job uses version `3` (version `5` since R1-94). The fixed part of the layout (header, photo, signature,
   declaration, watermark, Code 39, checksum) does not change; the 7 R1-76 rows of the constable
   fields print only when the drive lists them as lines.
 - Limits: labels of 1 to 50 code points; `25 - 7 * (examinations - 1)` lines (25, 18, 11, 4); a line
@@ -2566,7 +2566,8 @@ option of a drive), or `G` with the stored answer `ews` true (the value of the p
 EWS). No PDF has a separate EWS line. Each other category prints its option label. The watermark,
 the barcodes and the checksum keep the drive code (`G` or `E`). A drive with no key `pdf` gets
 template version `4` (version 2 without the EWS line); versions 1 and 2 stay for their stored PDFs.
-A line of the field `ews` in a `pdf` block does not print. Plan:
+A line of the field `ews` in a `pdf` block does not print, and a drive with the key `pdf` gets
+version `5` (the texts of version 3 with this model; version 3 stays for its stored PDFs). Plan:
 [R1-94](docs/superpowers/plans/items/R1-94-pdf-category-ews.md).
 
 ## Legacy fields (R1-61)

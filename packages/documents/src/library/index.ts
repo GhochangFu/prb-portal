@@ -7,6 +7,7 @@ import {
   LEGACY_APPLICATION_PDF_V2,
   LEGACY_APPLICATION_PDF_V4,
   LEGACY_LINES_APPLICATION_PDF,
+  LEGACY_LINES_APPLICATION_PDF_V5,
 } from './application-pdf-legacy.js';
 import {
   STANDARD_APPLICATION_PDF,
@@ -53,6 +54,8 @@ export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   LEGACY_LINES_APPLICATION_PDF,
   // R1-94: the legacy layout without the EWS line (`Category : EWS`); versions 1 and 2 stay.
   LEGACY_APPLICATION_PDF_V4,
+  // R1-94: the lines template with the model of R1-94 (version 3 keeps its output).
+  LEGACY_LINES_APPLICATION_PDF_V5,
 ]);
 
 validateLibrary(LIBRARY);

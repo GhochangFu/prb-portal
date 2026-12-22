@@ -208,7 +208,7 @@ order and a label for each line:
 - **No key `pdf`:** the drive gets version `4` (R1-94: version 2 without the EWS line) and the
   model of `legacyDocumentModelOf`. A stored PDF of version 1 or 2 is not made again (the source
   digest holds the template version).
-- **With the key:** version `3` and the model of `legacyLinesDocumentModelOf`. The lines change only
+- **With the key:** version `3` (version `5` since R1-94, the same texts) and the model of `legacyLinesDocumentModelOf`. The lines change only
   with a new published drive version; the PDF of an application uses the drive version of its row.
 - **Fixed part** (the same with and without the key): header, form title, checksum, barcodes,
   application number, letter, photo, post, name, gender, category, date of birth, parents, marital

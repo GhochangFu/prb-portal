@@ -310,7 +310,7 @@ function loadOf(texts: readonly string[]): number {
 }
 
 /** R1-94: the category text of an EWS candidate (the portal text of the screens, R1-93). */
-export const EWS_CATEGORY_TEXT = 'EWS';
+const EWS_CATEGORY_TEXT = 'EWS';
 
 /** R1-94: the drive code of the own EWS option of a drive, and the code that profile EWS gets. */
 const EWS_CODE = 'E';
