@@ -19,7 +19,7 @@ test('TC-R1-58-09 the dashboard keeps the sizes of main', async ({ page, world }
     expect(sizes.containerMax, key).toBe('1200px');
     expect(sizes.controlH, key).toBe('48px');
     expect(sizes.portalCount, key).toBe(0);
-    expect(sizes.headerPaddingBottom, key).toBe('46px');
+    expect(sizes.headerPaddingBottom, key).toBe('0px');
     expect(sizes.rootClass, key).toContain('rb-console');
     expect(sizes.mainChildMaxWidth.length, key).toBeGreaterThan(0);
     for (const width of sizes.mainChildMaxWidth) expect(width, key).toBe('1200px');

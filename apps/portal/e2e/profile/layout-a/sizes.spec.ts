@@ -132,7 +132,7 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
             const columns = await columnsOf(grid(page, 'fatherName'));
             expect.soft(columns, `${label} columns`).toBeLessThanOrEqual(w === 1280 ? 3 : 2);
             if (w === 1280) {
-              near((await boxOf(page.locator('#fatherName'))).height, 38.4, `${label} input`);
+              near((await boxOf(page.locator('#fatherName'))).height, 45.6, `${label} input`);
             }
           }
         }

@@ -33,9 +33,9 @@ function show(node: React.ReactElement): void {
   });
 }
 
-function find<T extends Element>(selector: string): T {
-  const found = host.querySelector<T>(selector);
-  if (found === null) throw new Error(`no ${selector}`);
+function find<T extends Element>(selector: string, type: new () => T): T {
+  const found = host.querySelector(selector);
+  if (!(found instanceof type)) throw new Error(`no ${selector}`);
   return found;
 }
 
@@ -63,19 +63,19 @@ const PASSWORD = (
 describe('the icon of a text box', () => {
   it('TC-R1-96-45 1 decorative icon comes before the box, and the label is above it', () => {
     show(<TextField id="name" label="Name" icon="user" required />);
-    const icon = find('.rb-ctl-icon');
+    const icon = find('.rb-ctl-icon', Element);
     expect(icon.querySelectorAll('svg')).toHaveLength(1);
     expect(icon.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(icon.nextElementSibling).toBe(find('input#name'));
-    const label = find<HTMLLabelElement>('label.rb-label');
-    expect(label.control).toBe(find('input'));
+    expect(icon.nextElementSibling).toBe(find('input#name', Element));
+    const label = find('label.rb-label', HTMLLabelElement);
+    expect(label.control).toBe(find('input', Element));
     expect(label.contains(icon)).toBe(false);
     expect(label.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   });
 
   it('TC-R1-96-45 with a prefix the icon is before the prefix', () => {
     show(<TextField id="mobile" label="Mobile" icon="phone" prefix="+91" required />);
-    const affix = find('.rb-input-group > .rb-input-affix');
+    const affix = find('.rb-input-group > .rb-input-affix', Element);
     expect(affix.querySelectorAll('svg')).toHaveLength(1);
     expect(affix.textContent).toBe('+91');
     expect(host.querySelector('.rb-ctl-icon')).toBeNull();
@@ -92,10 +92,10 @@ describe('the icon of a text box', () => {
 
   it('TC-R1-96-45 a box that becomes locked stays the same box, with its value', () => {
     show(<TextField id="n" label="Name" icon="user" readOnly={false} />);
-    const input = find<HTMLInputElement>('input');
+    const input = find('input', HTMLInputElement);
     input.value = 'TEST';
     act(() => root?.render(<TextField id="n" label="Name" icon="user" readOnly />));
-    expect(find('input')).toBe(input);
+    expect(find('input', Element)).toBe(input);
     expect(input.value).toBe('TEST');
     expect(host.querySelectorAll('.rb-ctl-mark svg')).toHaveLength(1);
   });
@@ -103,7 +103,7 @@ describe('the icon of a text box', () => {
   it('TC-R1-96-45 only the first box of a date of birth has the calendar', () => {
     show(<DateOfBirth id="dob" legend="Date of birth" icon />);
     expect(host.querySelectorAll('.rb-dob svg')).toHaveLength(1);
-    expect(find('.rb-ctl-icon').nextElementSibling?.id).toBe('dob-day');
+    expect(find('.rb-ctl-icon', Element).nextElementSibling?.id).toBe('dob-day');
     act(() => root?.render(<DateOfBirth id="dob" legend="Date of birth" />));
     expect(host.querySelectorAll('.rb-dob svg')).toHaveLength(0);
   });
@@ -112,12 +112,12 @@ describe('the icon of a text box', () => {
 describe('the states of a text box', () => {
   it('TC-R1-96-46 "correct" has a check mark and a text that describes the box', () => {
     show(<TextField id="m" label="Mobile" hint="10 digits" success="Verified" defaultValue="9" />);
-    const input = find('input');
+    const input = find('input', Element);
     expect(input.getAttribute('aria-describedby')).toBe('m-hint m-success');
-    expect(find('#m-success').textContent).toBe('Verified');
-    expect(find('#m-success').querySelectorAll('svg')).toHaveLength(1);
-    expect(find('.rb-ctl-mark').querySelectorAll('svg')).toHaveLength(1);
-    expect(find('.rb-field').classList.contains('rb-field-ok')).toBe(true);
+    expect(find('#m-success', Element).textContent).toBe('Verified');
+    expect(find('#m-success', Element).querySelectorAll('svg')).toHaveLength(1);
+    expect(find('.rb-ctl-mark', Element).querySelectorAll('svg')).toHaveLength(1);
+    expect(find('.rb-field', Element).classList.contains('rb-field-ok')).toBe(true);
     expect(input.hasAttribute('aria-invalid')).toBe(false);
   });
 
@@ -125,8 +125,8 @@ describe('the states of a text box', () => {
     show(<TextField id="m" label="Mobile" success="Verified" error="Enter 10 digits" />);
     expect(host.querySelector('#m-success')).toBeNull();
     expect(host.querySelector('.rb-ctl-mark')).toBeNull();
-    expect(find('.rb-field').className).toBe('rb-field rb-field-error');
-    expect(find('input').getAttribute('aria-invalid')).toBe('true');
+    expect(find('.rb-field', Element).className).toBe('rb-field rb-field-error');
+    expect(find('input', Element).getAttribute('aria-invalid')).toBe('true');
   });
 
   it('TC-R1-96-46 a locked box and a locked value show a lock', () => {
@@ -136,8 +136,8 @@ describe('the states of a text box', () => {
         <ReadOnlyField lang="en" label="State" value="West Bengal" icon="pin" />
       </>,
     );
-    expect(find('.rb-input-group .rb-ctl-mark').querySelectorAll('svg')).toHaveLength(1);
-    const value = find('.rb-rofield-value');
+    expect(find('.rb-input-group .rb-ctl-mark', Element).querySelectorAll('svg')).toHaveLength(1);
+    const value = find('.rb-rofield-value', Element);
     expect(value.textContent).toBe('West Bengal');
     expect(value.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
   });
@@ -146,8 +146,8 @@ describe('the states of a text box', () => {
 describe('show password', () => {
   it('TC-R1-96-47 the button shows and hides the password; the value and the attributes stay', () => {
     show(<form>{PASSWORD}</form>);
-    const input = find<HTMLInputElement>('input');
-    const button = find<HTMLButtonElement>('button');
+    const input = find('input', HTMLInputElement);
+    const button = find('button', HTMLButtonElement);
     const attributes = () =>
       input
         .getAttributeNames()
@@ -155,7 +155,7 @@ describe('show password', () => {
         .map((name) => `${name}=${String(input.getAttribute(name))}`);
     const before = attributes();
     let submits = 0;
-    find('form').addEventListener('submit', (event) => {
+    find('form', Element).addEventListener('submit', (event) => {
       event.preventDefault();
       submits += 1;
     });
@@ -174,20 +174,20 @@ describe('show password', () => {
     click(button);
     expect(input.type).toBe('password');
     expect(button.textContent).toBe('Show password');
-    expect(find('input')).toBe(input);
+    expect(find('input', Element)).toBe(input);
     expect(submits).toBe(0);
   });
 
   it('TC-R1-96-47 a submit hides the password again', () => {
     show(<form>{PASSWORD}</form>);
-    const form = find<HTMLFormElement>('form');
-    const input = find<HTMLInputElement>('input');
+    const form = find('form', HTMLFormElement);
+    const input = find('input', HTMLInputElement);
     let typeAtSubmit = '';
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       typeAtSubmit = input.type;
     });
-    click(find('button'));
+    click(find('button', Element));
     expect(input.type).toBe('text');
     act(() => {
       form.requestSubmit();
@@ -195,7 +195,7 @@ describe('show password', () => {
     expect(input.value).toBe('TEST-value');
     expect(typeAtSubmit).toBe('password');
     expect(input.type).toBe('password');
-    expect(find('button').textContent).toBe('Show password');
+    expect(find('button', Element).textContent).toBe('Show password');
   });
 
   it('TC-R1-96-47 the button has a Bengali name and is hidden before hydration', () => {
@@ -203,14 +203,14 @@ describe('show password', () => {
       <TextField id="p" label="পাসওয়ার্ড" lang="bn" type="password" showPassword required />
     );
     host.innerHTML = renderToString(field);
-    expect(find<HTMLButtonElement>('button').hidden).toBe(true);
-    expect(find('input').getAttribute('type')).toBe('password');
+    expect(find('button', HTMLButtonElement).hidden).toBe(true);
+    expect(find('input', Element).getAttribute('type')).toBe('password');
     act(() => {
       root = hydrateRoot(host, field);
     });
-    expect(find<HTMLButtonElement>('button').hidden).toBe(false);
-    expect(find('button').textContent).toBe('পাসওয়ার্ড দেখান');
-    click(find('button'));
-    expect(find('button').textContent).toBe('পাসওয়ার্ড লুকান');
+    expect(find('button', HTMLButtonElement).hidden).toBe(false);
+    expect(find('button', Element).textContent).toBe('পাসওয়ার্ড দেখান');
+    click(find('button', Element));
+    expect(find('button', Element).textContent).toBe('পাসওয়ার্ড লুকান');
   });
 });

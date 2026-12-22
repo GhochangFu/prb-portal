@@ -5,15 +5,12 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser } from '@playwright/test';
 import { type ThemeName, V375, setDisplayCookies } from '../../helpers';
-import type { AccountInput, World } from '../world';
+import type { World } from '../world';
 import { ORIGIN } from '../world';
-import { fullA1 } from '../layout-a/world-a';
-import { A1 } from '../world';
-import { W, draftD3 } from './layout-world';
-import { UD, docsDraft } from './legacy-world';
-import { P1, P7, T1, T_DOCS, expect, test } from './upload-world';
+import { eachLookPage, type LookPage } from './orange-navy-pages';
+import { expect, test } from './upload-world';
 
 const FOLDER = process.env.R1_96_SCREENS;
 const WRITE = FOLDER === 'before' || FOLDER === 'after';
@@ -24,15 +21,7 @@ const OUT = fileURLToPath(
 const V1366 = { width: 1366, height: 768 };
 const THEMES: readonly ThemeName[] = ['light', 'dark'];
 
-interface Shot {
-  readonly name: string;
-  readonly path: string;
-  readonly input?: AccountInput;
-  /** What the page must show before the picture. */
-  readonly ready?: (page: Page) => Promise<void>;
-}
-
-async function take(browser: Browser, world: World, shot: Shot): Promise<void> {
+async function take(browser: Browser, world: World, shot: LookPage): Promise<void> {
   for (const viewport of [V1366, V375]) {
     for (const theme of THEMES) {
       const context = await browser.newContext({ viewport, deviceScaleFactor: 2, baseURL: ORIGIN });
@@ -68,49 +57,8 @@ test.describe('the screenshots of the orange and navy look', () => {
   }) => {
     test.setTimeout(300_000);
     if (WRITE) await mkdir(OUT, { recursive: true });
-    const shoot = (shot: Shot): Promise<void> =>
-      test.step(shot.name, () => take(browser, world, shot));
-
-    await drives.setClock(T1);
-    await shoot({ name: 'home', path: '/' });
-    await shoot({ name: 'log-in', path: '/log-in' });
-
-    const draft = await draftD3(page, drives, apply, P1);
-    await shoot({ name: 'dashboard', path: '/dashboard', input: draft });
-    await shoot({ name: 'advertisements', path: '/drives', input: draft });
-    await shoot({
-      name: 'application-step-1',
-      path: `${W}?section=personal`,
-      input: draft,
-      ready: async (shown) => {
-        await expect(shown.locator('.rb-stepcard')).toBeVisible();
-      },
-    });
-
-    await fullA1(page, world);
-    await shoot({
-      name: 'profile-edit',
-      path: '/profile?edit=personal',
-      input: A1,
-      ready: async (shown) => {
-        await expect(shown.locator('#fatherName')).toBeVisible();
-      },
-    });
-
-    // The documents step: the drive t_docs_2024 at its own clock, with no document uploaded yet.
-    await drives.setClock(T_DOCS);
-    const docs = await docsDraft(page, drives, apply, upload, P7, {
-      service_group: 'N',
-      nco: false,
-      msp: false,
-    });
-    await shoot({
-      name: 'documents',
-      path: UD,
-      input: docs,
-      ready: async (shown) => {
-        await expect(shown.locator('table.rb-doctable')).toBeVisible();
-      },
-    });
+    await eachLookPage({ page, world, drives, apply, upload }, (item) =>
+      test.step(item.name, () => take(browser, world, item)),
+    );
   });
 });

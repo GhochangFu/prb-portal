@@ -111,7 +111,7 @@ test.describe('the Advertisements list in layout A', () => {
     // TC-R1-78-54 (R1-78): the profile is in layout A (old: count 0, 48 px). R1-93: 10 with the field
     // grid of the state of permanent residence.
     await expect(page.locator('.rb-compact')).toHaveCount(10);
-    expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(32);
+    expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(38);
   });
 
   test('TC-R1-62-01 2 columns of cards at 1280 px', async ({ page, drives }) => {

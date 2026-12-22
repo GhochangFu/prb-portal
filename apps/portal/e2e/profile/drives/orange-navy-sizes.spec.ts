@@ -1,0 +1,172 @@
+// The sizes and the reflow of the portal in the orange and navy look (R1-96): 38 px on a desktop,
+// 44 px on a phone, no horizontal scroll and no cut text on the pages that the lead brief names.
+import { findReflowProblems } from '@prb/ui/testing';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { setDisplayCookies } from '../../helpers';
+import { langPath } from '../layout-a/world-a';
+import type { World } from '../world';
+import { ORIGIN } from '../world';
+import { cutTexts } from './layout-world';
+import { eachLookPage, type LookPage } from './orange-navy-pages';
+import { expect, test } from './upload-world';
+
+const SIZES = ['90', '100', '120'] as const;
+// The head of the documents table is hidden (1 x 1 px) on a phone, as before R1-96: no `thead th`.
+const CUT = 'h1, h2, h3, label, legend, dt, tbody th, .rb-btn, .rb-badge, .rb-hint, nav a';
+
+interface Measured {
+  name: string;
+  kind: 'button' | 'compact' | 'field' | 'choice' | 'area' | 'other';
+  width: number;
+  height: number;
+  top: number;
+  fontSize: number;
+  datePart: boolean;
+}
+
+/** Each visible control of the page (the header too), except the OTP boxes and text links. */
+async function measure(page: Page): Promise<Measured[]> {
+  return page.evaluate(() => {
+    const out: Measured[] = [];
+    const list = document.querySelectorAll<HTMLElement>(
+      'button, a.rb-btn, input, select, textarea, .rb-bar a, .rb-choice',
+    );
+    for (const element of list) {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 1 || box.height <= 1 || element.closest('.rb-otp') !== null) continue;
+      if (element.closest('.rb-choice') !== null && !element.matches('.rb-choice')) continue;
+      if (element.matches('input[type="file"], .rb-brand, .rb-brand *')) continue;
+      const compact = element.matches('.rb-btn-sm, .rb-btn-compact');
+      const kind = element.matches('.rb-choice')
+        ? 'choice'
+        : element.matches('textarea')
+          ? 'area'
+          : element.matches('input, select')
+            ? 'field'
+            : element.matches('main .rb-btn')
+              ? compact
+                ? 'compact'
+                : 'button'
+              : 'other';
+      out.push({
+        name: `${element.tagName.toLowerCase()} ${element.id || element.textContent.trim().slice(0, 40)}`,
+        kind,
+        width: box.width,
+        height: box.height,
+        top: box.top + window.scrollY,
+        fontSize: parseFloat(getComputedStyle(element).fontSize),
+        datePart: element.closest('.rb-dob') !== null,
+      });
+    }
+    return out;
+  });
+}
+
+async function openPage(
+  context: BrowserContext,
+  world: World,
+  item: LookPage,
+): Promise<{ page: Page; load: (lang: 'en' | 'bn', size: string) => Promise<void> }> {
+  const page = await context.newPage();
+  if (item.input !== undefined) await world.logIn(page, item.input);
+  const load = async (lang: 'en' | 'bn', size: string): Promise<void> => {
+    await setDisplayCookies(context, { size: size as '90' | '100' | '120' }, ORIGIN);
+    await page.goto(langPath(item.path, lang));
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.locator('.rb-bar-panel[data-open]').waitFor({ state: 'attached' });
+    await item.ready?.(page);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  };
+  return { page, load };
+}
+
+async function inContext(browser: Browser, run: (context: BrowserContext) => Promise<void>) {
+  const context = await browser.newContext({ baseURL: ORIGIN });
+  try {
+    await run(context);
+  } finally {
+    await context.close();
+  }
+}
+
+test.describe('the sizes of the orange and navy look', () => {
+  test('TC-R1-96-30 TC-R1-96-31 controls are 38 px on a desktop and 44 px on a phone', async ({
+    page,
+    browser,
+    world,
+    drives,
+    apply,
+    upload,
+  }) => {
+    test.setTimeout(300_000);
+    await eachLookPage({ page, world, drives, apply, upload }, async (item) => {
+      await inContext(browser, async (context) => {
+        const { page: shown, load } = await openPage(context, world, item);
+        for (const size of SIZES) {
+          await load('en', size);
+          for (const width of size === '100' ? [1366, 768] : []) {
+            await shown.setViewportSize({ width, height: 768 });
+            const where = `${item.name} ${String(width)}`;
+            const all = await measure(shown);
+            for (const one of all) {
+              const label = `${where} ${one.name}`;
+              if (one.kind === 'button' || one.kind === 'field')
+                expect.soft(one.height, label).toBeCloseTo(38, 0);
+              if (one.kind === 'area' || one.kind === 'choice')
+                expect.soft(one.height, label).toBeGreaterThanOrEqual(37.5);
+              if (one.kind === 'compact')
+                expect.soft(one.height, label).toBeGreaterThanOrEqual(31.5);
+              expect.soft(Math.min(one.width, one.height), label).toBeGreaterThanOrEqual(24);
+            }
+            const fields = all.filter((one) => one.kind === 'field' && !one.datePart);
+            for (const a of fields)
+              for (const b of fields)
+                if (Math.abs(a.top - b.top) < 12)
+                  expect.soft(a.top, `${where} ${a.name} / ${b.name}`).toBeCloseTo(b.top, 0);
+          }
+          for (const width of [375, 767]) {
+            await shown.setViewportSize({ width, height: 812 });
+            const menu = shown.locator('.rb-bar button[aria-expanded="false"]');
+            if ((await menu.count()) === 1) await menu.click();
+            for (const one of await measure(shown)) {
+              const label = `${item.name} ${String(width)} ${size} ${one.name}`;
+              expect.soft(one.height, `${label} height`).toBeGreaterThanOrEqual(43.9);
+              if (!one.datePart)
+                expect.soft(one.width, `${label} width`).toBeGreaterThanOrEqual(43.9);
+              if (size === '100' && one.kind === 'field')
+                expect.soft(one.fontSize, `${label} font`).toBeGreaterThanOrEqual(16);
+            }
+          }
+        }
+      });
+    });
+  });
+
+  test('TC-R1-96-40 no scroll to the side and no cut text in English and Bengali', async ({
+    page,
+    browser,
+    world,
+    drives,
+    apply,
+    upload,
+  }) => {
+    test.setTimeout(420_000);
+    await eachLookPage({ page, world, drives, apply, upload }, async (item) => {
+      await inContext(browser, async (context) => {
+        const { page: shown, load } = await openPage(context, world, item);
+        for (const lang of ['en', 'bn'] as const)
+          for (const size of SIZES) {
+            await load(lang, size);
+            for (const width of [320, 375, 768, 1024, 1366]) {
+              await shown.setViewportSize({ width, height: 768 });
+              const where = `${item.name} ${lang} ${size} ${String(width)}`;
+              expect
+                .soft(await shown.evaluate(findReflowProblems, width), `${where} reflow`)
+                .toEqual([]);
+              expect.soft(await cutTexts(shown, CUT), `${where} cut`).toEqual([]);
+            }
+          }
+      });
+    });
+  });
+});

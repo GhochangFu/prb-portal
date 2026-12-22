@@ -11,7 +11,8 @@ import {
   R1_61_KEYS,
   R1_62_KEYS,
   R1_65_KEYS,
-  R1_93_KEYS, R1_96_KEYS,
+  R1_93_KEYS,
+  R1_96_KEYS,
   R1_68_KEYS,
 } from './support/i18n-later.js';
 

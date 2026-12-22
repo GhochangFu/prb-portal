@@ -1,0 +1,92 @@
+// R1-96: the documents record the 7 owner decisions of 2026-12-22 and describe the new look
+// (TC-R1-96-44), and the item adds no inline style, no font, no third-party host and no
+// dependency (TC-R1-96-42; the static rules TC-R1-38-82 and -85 test the package itself).
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { repoDir } from './support/css.js';
+
+const read = (path: string): string => readFileSync(join(repoDir, path), 'utf8');
+
+function sectionOf(text: string, heading: string): string {
+  const from = text.indexOf(`\n${heading}\n`);
+  expect(from, heading).toBeGreaterThanOrEqual(0);
+  const to = text.indexOf('\n## ', from + 1);
+  return to < 0 ? text.slice(from) : text.slice(from, to);
+}
+
+describe('documents and limits of R1-96', () => {
+  it('TC-R1-96-44 OWNER-DECISIONS.md records the 7 decisions of 2026-12-22', () => {
+    const text = read('docs/design-system/OWNER-DECISIONS.md');
+    const section = sectionOf(
+      text,
+      '## Owner decisions of 2026-12-22: the orange and navy look (R1-96)',
+    );
+    const numbers = [...section.matchAll(/^- \*\*O(\d)\. /gm)].map((match) => match[1]);
+    expect(numbers).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+    for (const part of [
+      '#b5440c',
+      '#13203b',
+      '#1d4fd7',
+      '#9dbcff',
+      'decisions 6, 7 and 8',
+      'D2',
+      'OQ2',
+      '38 px',
+      '44 px',
+      '28 px',
+      '48 px',
+      'High contrast',
+      'docs/design-system/samples/orange-navy',
+      'Show password',
+    ])
+      expect(section, part).toContain(part);
+    // The earlier decisions stay in the file.
+    for (const heading of [
+      '## Owner decisions of 2026-12-10: the Harbor Fog palette (PR #55)',
+      '## Owner decisions of 2026-12-12: candidate UI revamp',
+      '## Owner answer of 2026-12-14: portal sizes (PR #73, OQ2)',
+    ])
+      expect(text).toContain(`\n${heading}\n`);
+  });
+
+  it('TC-R1-96-44 the design system and the README files describe the new look', () => {
+    for (const path of [
+      'docs/design-system/README.md',
+      'docs/design-system/components/PortalShell/README.md',
+      'docs/design-system/tokens.json',
+      'docs/ux/README.md',
+      'packages/ui/README.md',
+    ]) {
+      const text = read(path);
+      expect(text, path).not.toMatch(/harbor|wave band|#3f6c8c|#8fbcd8|#b35c00/i);
+    }
+    expect(read('docs/design-system/README.md')).toContain('#b5440c');
+    expect(read('docs/design-system/components/PortalShell/README.md')).toContain('38 px');
+    const note = read('docs/design-system/Accessibility.md');
+    expect(note).toContain('> **Portal (owner decision of 2026-12-22, R1-96):**');
+    const ux = read('docs/ux/README.md');
+    expect(ux).toContain('desktop inputs and buttons 38 px');
+    expect(ux).toContain('orange menu bar');
+    const ui = read('packages/ui/README.md');
+    for (const part of ['51 fixtures', 'showPassword', 'success', 'icon', '56 px', '38 px'])
+      expect(ui, part).toContain(part);
+  });
+
+  it('TC-R1-96-42 the 8 fonts are the same files', () => {
+    const folder = join(repoDir, 'packages/ui/assets/fonts');
+    const mockups = join(repoDir, 'docs/ux/mockups/assets/fonts');
+    const files = readdirSync(folder).filter((name) => name.endsWith('.woff2'));
+    expect(files).toHaveLength(8);
+    const sha = (path: string): string =>
+      createHash('sha256').update(readFileSync(path)).digest('hex');
+    for (const name of files) expect(sha(join(folder, name)), name).toBe(sha(join(mockups, name)));
+  });
+
+  it('TC-R1-96-42 the package has the same dependencies', () => {
+    const manifest = JSON.parse(read('packages/ui/package.json')) as Record<string, object>;
+    expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual([]);
+    expect(Object.keys(manifest.peerDependencies ?? {}).sort()).toEqual(['react', 'react-dom']);
+  });
+});

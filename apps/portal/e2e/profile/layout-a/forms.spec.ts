@@ -542,7 +542,7 @@ test.describe('the edit forms of the profile in layout A', () => {
       hint: number;
       padding?: number;
     }[] = [
-      { lang: 'en', size: V1280, control: 32, label: 12.5, dd: 14, hint: 11.5, padding: 14 },
+      { lang: 'en', size: V1280, control: 38, label: 12.5, dd: 14, hint: 11.5, padding: 14 },
       { lang: 'en', size: V375, control: 44, label: 14, dd: 16, hint: 13, padding: 12 },
       { lang: 'bn', size: V1280, label: 13.5, dd: 15, hint: 12.5 },
       { lang: 'bn', size: V375, label: 15, dd: 17, hint: 14 },

@@ -201,7 +201,7 @@ test.describe('the account screens in 1 card', () => {
     const banner = page.getByRole('banner');
     await expect(banner).toHaveCount(1);
     near((await boxOf(page.locator('.rb-bar'))).height, 56, 'bar height', 0.5);
-    near((await boxOf(page.locator('.rb-wave'))).height, 16, 'wave height', 0.5);
+    await expect(page.locator('.rb-wave')).toHaveCount(0);
     await expect(banner.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
     const footer = page.getByRole('contentinfo');
     await expect(footer).toHaveCount(1);

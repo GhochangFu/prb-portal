@@ -360,7 +360,7 @@ logged in` with the blue ring inside the dialog, close button 40 x 40 px (44 x 4
 - [ ] Code: in the reduced-motion block `.rb-root .rb-btn:active { transform: none; }`. A reset
       rule `[data-theme='contrast']` for each selector of Tasks 2 and 3 with a gradient or a
       composed shadow: `background-image: none; box-shadow: none; text-shadow: none`. `@media
-  (forced-colors: active)`: the dot is a border of 0.25rem, the tick is a border, the arrow
+(forced-colors: active)`: the dot is a border of 0.25rem, the tick is a border, the arrow
       block has a border, a selected row has `border-width: 2px`.
 - [ ] Run the unit tests and all gallery files. Expected: PASS. Commit
       `feat(ui): reduced motion, forced colours and High contrast for the new controls (R1-96)`.
@@ -392,10 +392,10 @@ logged in` with the blue ring inside the dialog, close button 40 x 40 px (44 x 4
       controls of the account card 48 px -> 38 px on a desktop, 44 px or more on a phone (Q1).
 - [ ] Run. Expected: FAIL, `32` is not `38`. Commit `test(red): TC-R1-96-30 to TC-R1-96-32`.
 - [ ] Code (`portal.css` only): `--density-control-h: 2.375rem`; the rules of `.rb-compact
-  :is(.rb-input, .rb-select, .rb-btn)` also for `.rb-account-card`; `.rb-portal .rb-btn-sm {
-  min-height: 2rem; }` on a desktop and `var(--density-control-h)` below 768 px; `.rb-portal
-  .rb-compact .rb-select-wrap::before { width: 2.25rem; }` on a desktop; `.rb-compact
-  .rb-choices { gap: 0.5rem; }`, `.rb-compact .rb-choice { padding: 0 0.75rem; }`; check
+:is(.rb-input, .rb-select, .rb-btn)` also for `.rb-account-card`; `.rb-portal .rb-btn-sm {
+min-height: 2rem; }` on a desktop and `var(--density-control-h)` below 768 px; `.rb-portal
+.rb-compact .rb-select-wrap::before { width: 2.25rem; }` on a desktop; `.rb-compact
+.rb-choices { gap: 0.5rem; }`, `.rb-compact .rb-choice { padding: 0 0.75rem; }`; check
       `.rb-upload-card .rb-choice` (its negative margin goes); `.rb-rofield-value` gets
       `surface-sunken`. Change the comment of `.rb-account` (38 px, not 48 px).
 - [ ] Check TC-R1-58-35 and TC-R1-59-27 (a step fits on 1 screen at 1280 x 800). If one fails,
@@ -514,7 +514,7 @@ a[aria-current='page']`), `apps/console/e2e/admin/orange-navy-console.spec.ts` (
       -> 110, each position below the header 46 px less. No other baseline value changes.
 - [ ] Run. Expected: FAIL (`46px`). Commit `test(red): TC-R1-96-34, TC-R1-96-39`.
 - [ ] Code: `.rb-header { background: var(--surface); border-bottom: var(--border-card) solid
-  var(--line); }` with no `padding-bottom` and no SVG; remove the `contrast` rule of
+var(--line); }` with no `padding-bottom` and no SVG; remove the `contrast` rule of
       `.rb-header` that is now equal; the current side link gets `font-weight: 700`. Write the new
       SHA-256 of `recipes.css` and `bundle.css` into `portal-scope.test.ts` and
       `docs-r1-58.test.ts`.
