@@ -136,7 +136,8 @@ All 3 are on each page. Their functions (`src/legacy/marks.ts`) are pure and wri
 
 - The codes are the drive codes (`src/legacy/codes.ts`): gender `M`, `F`, `T`; category `G`, `C`,
   `T`, `A`, `B`, `O`, `E`; service group `N`, `E`, `H`, `C`, `V` (`N` for a drive with no field
-  `service_group`). An EWS candidate has the drive category code (for example `G`).
+  `service_group`). An EWS candidate has the drive category code (for example `G`) in the marks;
+  the category line shows `EWS` (R1-94).
 - The checksum message removes the 19 characters ``;\/:*?"<>|&'%`~^_()`` from the name (an empty
   name is `NA`). An empty mobile is `0000000000`.
 - The barcode is HTML bars of whole CSS pixels (narrow 3 px, wide 8 px, quiet zone 30 px) in a box
@@ -204,8 +205,9 @@ order and a label for each line:
 }
 ```
 
-- **No key `pdf`:** the drive keeps version `2` and the model of `legacyDocumentModelOf`. Its PDFs
-  are not made again (the source digest holds the template version).
+- **No key `pdf`:** the drive gets version `4` (R1-94: version 2 without the EWS line) and the
+  model of `legacyDocumentModelOf`. A stored PDF of version 1 or 2 is not made again (the source
+  digest holds the template version).
 - **With the key:** version `3` and the model of `legacyLinesDocumentModelOf`. The lines change only
   with a new published drive version; the PDF of an application uses the drive version of its row.
 - **Fixed part** (the same with and without the key): header, form title, checksum, barcodes,
@@ -218,6 +220,9 @@ order and a label for each line:
   order of the file, on page 2 after the education table. With the key, the 7 R1-76 blocks of the
   fields `ews`, `service_group` (with the service table), `msp`, `nco`, `govt_employed` and
   `criminal_case` do not print; a drive that wants them lists them as lines.
+- **Category EWS (R1-94):** the category line shows `EWS` for the stored category `E`, or `G` with
+  the stored `ews` true; else the `en` option label. No PDF prints an EWS line: a line of the field
+  `ews` in the block does not print.
 - **A line** is `{label.en} : {value}`; the label is the text of the block, not the field label.
   `label.en` is required. `label.bn` is optional (owner answer OQ-4 (b) of #119): when it is
   given, it has the same checks as `en` and is stored, but not printed (the layout is English).
@@ -252,9 +257,11 @@ a line that does not fit 1 row gets 1 more row. The class is the first of `f0`, 
 height is not more than `PAGE_2_LINES_LIMITS` = 640, 720, 850 (measured: at each limit 3 mm or more
 stay free above the footer). More: the permanent error `legacy_layout_overflow`, never a cut text
 and never a third page. With labels of 50 code points and the count rule, a list of 1-row lines fits
-for each candidate. Long `text` values (up to 200 code points each) can still give
-`legacy_layout_overflow` (open question OQ-10). Then publish a drive version with fewer lines or a
-smaller `maxLength`.
+for each candidate. R1-90: the measure is in `@prb/drives` (`page2HeightOf`), and the drive file
+check refuses a block whose worst page 2 (name 100, board 200 code points, the longest value of
+each line, the longest declaration texts) is more than 850, with
+`{ path: 'pdf', code: 'legacy_layout_overflow' }`. So each candidate of a published drive version
+gets a PDF; the error of the job stays as a last guard (a value over its limit).
 
 ### Not in this item
 
