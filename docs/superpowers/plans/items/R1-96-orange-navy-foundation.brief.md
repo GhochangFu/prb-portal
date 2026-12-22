@@ -6,19 +6,20 @@ this brief, the approved sample and the roadmap rows R1-96 and R1-97.
 ## Goal
 
 The owner finds the portal dull and its controls flat. On 2026-12-22 the owner approved a new look:
-the design sample version 2, **colour set 1 "Orange and navy"**. This item gives the shared UI
+the design sample, **colour set 1 "Orange and navy"**. Later on the same day the owner confirmed
+version 3 of the sample, which adds the field icons, the field states and "Show password". This item gives the shared UI
 package the new colours, the new controls and the new page frame, so that all current pages of the
 portal and the console get the new look. It does not build new page content: that is R1-97.
 
 ## The approved sample
 
 `docs/design-system/samples/orange-navy/`: `sample.html` (self-contained: open it in a browser; the
-pages are `#home`, `#signup`, `#login`, `#dashboard`, `#profile`, `#drives`, `#apply`, `#uploads`,
+pages are `#home`, `#signup`, `#password`, `#login`, `#dashboard`, `#profile`, `#drives`, `#apply`, `#uploads`,
 `#preview`, `#submitted`, `#applications`, `#colours`), and its sources `sample.css` and
 `sample.js`. Rules for its use:
 
-- Set 1 is the default (`:root` and `[data-theme=dark]` without `data-pal`). The owner did not
-  choose the sets `charcoal` and `light`. Do not build them, and do not build the white review bar.
+- The files are version 3 and have only colour set 1. Do not build the white review bar.
+- The page `#colours` shows each control, each field icon and each field state.
 - The sample is the visual reference, not product code. Build with the tokens, the `rb-*` classes
   and the components of `packages/ui`. Its data is invented.
 - Where the sample and an accessibility rule do not agree, the accessibility rule wins. Report it.
@@ -32,13 +33,26 @@ pages are `#home`, `#signup`, `#login`, `#dashboard`, `#profile`, `#drives`, `#a
    orange arrow block, radio buttons and checkboxes that fill with orange inside a full-row button,
    a dashed edge for a locked or unavailable control, a dashed orange box for a missing document.
 3. Pages must be condensed.
-4. The logo, the Board name and all texts stay. Do not name another product in the code, the
+4. The logo, the Board name and all current texts stay (new texts: only those of point 7 below). Do not name another product in the code, the
    documents or the pull request.
-5. The new look replaces the Harbor Fog palette (decisions 6 and 7), the wave bands of the portal
+5. The new look replaces the Harbor Fog palette (decisions 6 and 7 of `OWNER-DECISIONS.md`), the wave bands of the portal
    and the console, and the orange focus ring (decision 8; new focus blue `#1d4fd7`, in Dark
    `#9dbcff`, white on orange and navy grounds). The High contrast theme does not change.
 6. The admin console uses the same tokens, so it gets the new colours and controls. Its layout and
    its control sizes (48 px controls, 32 px utility bar) do not change.
+7. Version 3 (owner confirmation of 2026-12-22):
+   - **Field icons.** A text box of the portal has 1 icon at its left side that shows the type of its
+     content: person for a name, telephone for a mobile number, envelope for an e-mail address, key
+     for a password, calendar for a date of birth (only the first of its boxes), card for a
+     registration number, pin for a state or a PIN code, house for a street, shield for a police
+     station, `#` for a certificate number, magnifier for a search. A text box with no clear type has
+     no icon. Lists have no such icon: they keep the orange arrow block. The OTP boxes have none.
+   - **Field states.** Normal, focus, correct (green edge, check mark and text), error (red edge,
+     warning icon and text), locked (dashed edge and lock). Show "correct" only for a value that the
+     server or a field rule confirmed, for example a verified mobile number.
+   - **Show password.** Each password box of the portal has an eye button. It is a real button with
+     the name "Show password" or "Hide password". The password is hidden at the start and again at
+     the submit. The value, the `autocomplete` attribute and paste do not change.
 
 ## Scope
 
@@ -47,19 +61,25 @@ pages are `#home`, `#signup`, `#login`, `#dashboard`, `#profile`, `#drives`, `#a
   on navy). High contrast keeps its values, and it shows no gradient and no shadow.
 - The recipes and the portal styles: buttons, text boxes, lists, radio buttons, checkboxes, choice
   cards, date of birth, OTP boxes, file upload, cards, badges, notices, tables, stepper, modal.
+- The field icons, states and the show-password button of point 7 above, as optional props of the shared
+  components (`TextField`, `DateOfBirth`), set on the portal screens. The icons come from the `Icon`
+  component, with 1 line thickness, `aria-hidden`; the label stays above the box. New i18n keys: only
+  the show and hide texts, English and a Bengali draft for the reader of the Board.
 - The portal frame: navy header row with the display controls, orange menu bar with the current
   page as a white tab, orange-topped menu mode on a phone, compact navy footer, no wave band.
 - The console frame: the same colours, no wave band.
 - Sizes in the portal: fields and buttons 38 px on a desktop and at least 44 px on a phone. This
   replaces 32 px of the owner answer OQ2 of 2026-12-14. Header controls stay at least 28 px.
-- `docs/design-system/OWNER-DECISIONS.md`: a new section with the 6 decisions above, which says
+- `docs/design-system/OWNER-DECISIONS.md`: a new section with the 7 decisions above, which says
   which earlier decisions it replaces. Do not delete the earlier text. Update the design-system
   files, `packages/ui/README.md` and `docs/ux/README.md` where they describe the old look.
 
 ## Not in scope
 
 - New page content and new page layouts: home page, dashboard, condensed profile, advertisement and
-  application pages (R1-97). Behaviour, API, validation, migrations and i18n texts do not change.
+  application pages, the live password rule and the search in the notices (R1-97).
+- Behaviour (except the show-password button), API, validation, migrations and current i18n texts do
+  not change. The console gets no field icons in this item: put it as an owner question.
 - The application PDF, the admit card and e-mail texts.
 
 ## Points to take care of
@@ -73,6 +93,8 @@ pages are `#home`, `#signup`, `#login`, `#dashboard`, `#profile`, `#drives`, `#a
 - Contrast: text at least 4.5:1, control edges and focus ring at least 3:1, on each ground where
   they appear, in Light and Dark. Colour is never the only sign of a state.
 - `prefers-reduced-motion` turns the press movement off. Forced colours still show each control.
+- An icon or the eye button never covers a long value, a Bengali value or the text at size A+. The eye
+  button is at least 44 x 44 px on a phone, and the keyboard reaches it after its field.
 - No inline `style` attribute (CSP), no third-party font or file, no new dependency.
 - Check English and Bengali, text sizes, 320, 375, 768, 1024, 1366 px. The header must fit at
   1024 px and wider with the longest name; below that width use the menu mode.
