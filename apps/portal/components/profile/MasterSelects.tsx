@@ -135,7 +135,6 @@ export function MasterSelects({
           key={key}
           id={`${prefix}-${field}`}
           name={`${prefix}.${field}`}
-          icon={field === 'policeStationName' ? 'shield' : undefined}
           lang={lang}
           required
           disabled={!usable(list)}
