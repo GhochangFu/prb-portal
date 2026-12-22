@@ -73,7 +73,7 @@ describe('R1-22 Q13 (b): the line "Edited on" in version 2 of the application PD
   it('TC-R1-22-92 (a) the library has version 2 of each code; findTemplate gives version 2; version 1 stays', () => {
     // R1-88: version 3 of application_pdf_legacy (the lines of the drive file).
     // R1-94: version 4 of application_pdf_legacy (version 2 without the EWS line) is found first.
-    expect(LIBRARY).toHaveLength(6);
+    expect(LIBRARY).toHaveLength(7);
     expect(LIBRARY).toContain(STANDARD_APPLICATION_PDF);
     expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
     expect(STANDARD_APPLICATION_PDF.version).toBe(1);

@@ -8,6 +8,7 @@ import {
   LEGACY_APPLICATION_PDF_V2,
   LEGACY_APPLICATION_PDF_V4,
   LEGACY_LINES_APPLICATION_PDF,
+  LEGACY_LINES_APPLICATION_PDF_V5,
 } from '../src/library/application-pdf-legacy.js';
 import { findTemplate, LIBRARY, validateLibrary } from '../src/library/index.js';
 import { checkTemplate } from '../src/template/check.js';
@@ -57,8 +58,8 @@ function isSubsequence(part: readonly string[], whole: readonly string[]): boole
 
 describe('R1-88 the template of the lines of the drive file', () => {
   it('TC-R1-88-31 the library has version 3 of the legacy template for the lines; findTemplate gives it only with lines', () => {
-    // R1-94: 6 templates; without `lines`, findTemplate gives version 4.
-    expect(LIBRARY).toHaveLength(6);
+    // R1-94: 7 templates; without `lines`, findTemplate gives version 4; with `lines`, version 5.
+    expect(LIBRARY).toHaveLength(7);
     expect(() => {
       validateLibrary(LIBRARY);
     }).not.toThrow();
@@ -80,10 +81,10 @@ describe('R1-88 the template of the lines of the drive file', () => {
     const lines = findTemplate('application_pdf', 'application_pdf_legacy', LIBRARY, {
       lines: true,
     });
-    expect(lines).toBe(LEGACY_LINES_APPLICATION_PDF);
+    expect(lines).toBe(LEGACY_LINES_APPLICATION_PDF_V5);
     expect(lines).toMatchObject({
       code: 'application_pdf_legacy',
-      version: 3,
+      version: 5,
       kind: 'application_pdf',
       model: 'legacy_lines',
     });

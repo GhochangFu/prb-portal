@@ -42,6 +42,9 @@ const world = useDocumentsWorld();
 const LD_F1 = '778400c891c079f6731d49fd72472bda5cf138b586b9b34e3f3ee8355f413191';
 /** LS_F1_V2: the SHA-256 (hex) of the HTML of F1 with application_pdf_legacy version 2. */
 const LS_F1_V2 = 'ea199d7b20ada5163a8d874060b669e8428c028d34ec5e81dff48c344ce10ba8';
+/** R1-94: the source digest and the HTML hash of F1 with version 4 (version 2 without EWS line). */
+const LD_F1_V4 = 'ffc3aea8fd8c9bf798ddd8a6d1af6237cc8f388b065ecf0812921867e41bf1f3';
+const LS_F1_V4 = '428f4dc7281dd147d121658a7b28e9bcfad3e8fd8419e0135b516303aeb999aa';
 
 /** L_E1: the 11 lines of E1, in the order of PDF_EFR. */
 const L_E1 = [
@@ -223,7 +226,7 @@ function editWindowEdit(config: Record<string, unknown>): void {
 }
 
 describe('runApplicationPdf with the lines of the drive file', () => {
-  it('TC-R1-88-34 a drive with no pdf block keeps version 2 and the digest of main; the PDF is not made again', async () => {
+  it('TC-R1-88-34 a drive with no pdf block gets the legacy model (version 4 since R1-94); the PDF is not made again', async () => {
     const w = world();
     const { applicationId } = await seedLegacy(w, F1);
     const objects = await w.documentObjectCount();
@@ -235,15 +238,18 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       template_code: 'application_pdf_legacy',
-      template_version: 2,
-      source_digest: LD_F1,
+      template_version: 4,
+      source_digest: LD_F1_V4,
     });
     expect(renderer.calls).toHaveLength(1);
     expect(
       createHash('sha256')
         .update(renderer.calls[0] ?? '', 'utf8')
         .digest('hex'),
-    ).toBe(LS_F1_V2);
+    ).toBe(LS_F1_V4);
+    // The version 4 HTML is the version 2 HTML without the EWS block (R1-94).
+    expect(LD_F1_V4).not.toBe(LD_F1);
+    expect(LS_F1_V4).not.toBe(LS_F1_V2);
     for (let index = 0; index < 2; index += 1) {
       await expect(runApplicationPdf(deps, job(applicationId), run())).resolves.toEqual({
         status: 'exists',
@@ -268,7 +274,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     if (row === undefined) throw new Error('no row');
     expect(row).toMatchObject({
       template_code: 'application_pdf_legacy',
-      template_version: 3,
+      template_version: 5,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
@@ -292,7 +298,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 3,
+      templateVersion: 5,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -403,7 +409,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(failed[0]?.fields).toMatchObject({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 3,
+      templateVersion: 5,
       errorCode: 'legacy_layout_overflow',
     });
     for (const key of Object.keys(failed[0]?.fields ?? {})) {
@@ -497,7 +503,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
       runApplicationPdf(deps, { driveCode: DRIVE, applicationId, editNo: 1 }, run()),
     ).resolves.toEqual({ status: 'made' });
     const rows = await w.documents(applicationId);
-    expect(rows.map((row) => row.template_version)).toEqual([3, 3]);
+    expect(rows.map((row) => row.template_version)).toEqual([5, 5]);
     expect(await w.objectAt(rows[0]?.object_key ?? '')).toBeDefined();
     const html = renderer.calls[1] ?? '';
     expect(html).toContain('Driving Licence : <b>No</b>');

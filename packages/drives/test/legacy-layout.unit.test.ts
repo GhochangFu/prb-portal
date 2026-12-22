@@ -252,9 +252,9 @@ describe('R1-90 the worst page 2 of a pdf block', () => {
   });
 
   it('TC-R1-90-08 a line of the field ews does not count', () => {
-    const atLimit = (withEws: boolean) =>
+    const block = (count: number, withEws: boolean) =>
       efrConfig((config) => {
-        longLines(11)(config);
+        longLines(count)(config);
         if (withEws) {
           (getAt(config, 'pdf.lines') as JsonObject[]).unshift({
             field: 'ews',
@@ -262,9 +262,17 @@ describe('R1-90 the worst page 2 of a pdf block', () => {
           });
         }
       });
-    const without = load(atLimit(false));
-    const withEws = load(atLimit(true));
-    expect(errorsOf(withEws)).toEqual(errorsOf(without));
+    // The most long lines (maxLength 200) that fit: 1 more long line is over the limit.
+    let most = 12;
+    while (most > 0 && !load(block(most, false)).ok) most -= 1;
+    expect(most).toBeGreaterThan(0);
+    expect(errorsOf(load(block(most + 1, false)))).toEqual(OVERFLOW);
+    const atLimit = (withEws: boolean) => block(most, withEws);
+    const worst = worstOf(atLimit(false));
+    expect(worst).toBeLessThanOrEqual(PAGE_2_LINES_LIMITS.max);
+    expect(errorsOf(load(atLimit(false)))).toEqual([]);
+    expect(errorsOf(load(atLimit(true)))).toEqual([]);
+    expect(worstOf(atLimit(true))).toBe(worst);
     expect(
       worstOf(
         efrConfig((config) => {

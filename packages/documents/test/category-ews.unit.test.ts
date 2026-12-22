@@ -9,6 +9,7 @@ import {
   LEGACY_APPLICATION_PDF_V2,
   LEGACY_APPLICATION_PDF_V4,
   LEGACY_LINES_APPLICATION_PDF,
+  LEGACY_LINES_APPLICATION_PDF_V5,
 } from '../src/library/application-pdf-legacy.js';
 import { findTemplate } from '../src/library/index.js';
 import { E1, FT_EFR, PDF_EFR, efrView } from '../src/test-support/efr-seed.js';
@@ -122,7 +123,7 @@ describe('R1-94 the category line of the legacy PDF', () => {
     }
   });
 
-  it('TC-R1-94-06 versions 1 to 3 stay; findTemplate gives 4, and 3 with lines', () => {
+  it('TC-R1-94-06 versions 1 to 3 stay; findTemplate gives 4, and 5 with lines', () => {
     expect(LEGACY_APPLICATION_PDF.version).toBe(1);
     expect(LEGACY_APPLICATION_PDF_V2.version).toBe(2);
     expect(LEGACY_LINES_APPLICATION_PDF.version).toBe(3);
@@ -134,7 +135,20 @@ describe('R1-94 the category line of the legacy PDF', () => {
     );
     expect(
       findTemplate('application_pdf', 'application_pdf_legacy', undefined, { lines: true }),
-    ).toBe(LEGACY_LINES_APPLICATION_PDF);
+    ).toBe(LEGACY_LINES_APPLICATION_PDF_V5);
+  });
+
+  it('TC-R1-94-12 version 5 has the texts of version 3 and the model legacy_lines', () => {
+    // The R1-94 model changes the output of a drive with a pdf block (category EWS, no ews line):
+    // a new version, so that a recorded version 3 keeps its meaning (design §12.2 rules 4 to 6).
+    expect(LEGACY_LINES_APPLICATION_PDF_V5).toMatchObject({
+      code: 'application_pdf_legacy',
+      version: 5,
+      kind: 'application_pdf',
+      model: 'legacy_lines',
+    });
+    expect(LEGACY_LINES_APPLICATION_PDF_V5.texts).toEqual(LEGACY_LINES_APPLICATION_PDF.texts);
+    expect(LEGACY_LINES_APPLICATION_PDF.version).toBe(3);
   });
 
   it('TC-R1-94-07 the HTML of version 4 has Category : EWS and no EWS line, in en and bn', () => {
