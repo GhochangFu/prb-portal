@@ -49,6 +49,8 @@ const PUBLIC_ROUTES = [
   'POST /candidate/v1/password-reset/otp',
   'POST /candidate/v1/password-reset/verify',
   'POST /candidate/v1/password-reset/complete',
+  // R1-97: the public facts of the published drives.
+  'GET /candidate/v1/public/drives',
 ].sort();
 
 // All routes of the candidate group: the public routes and the routes with a session. Pre-flight
@@ -136,6 +138,11 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives/:driveCode/application/edit/otp/verify',
   'PATCH /candidate/v1/drives/:driveCode/application/edit/otp/verify',
   'DELETE /candidate/v1/drives/:driveCode/application/edit/otp/verify',
+  // R1-97: the other methods of the public list give 404 after the guard.
+  'POST /candidate/v1/public/drives',
+  'PUT /candidate/v1/public/drives',
+  'PATCH /candidate/v1/public/drives',
+  'DELETE /candidate/v1/public/drives',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -225,7 +232,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(80);
+    expect(routes).toHaveLength(85);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',
