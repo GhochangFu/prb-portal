@@ -200,7 +200,8 @@ test.describe('the account screens in 1 card', () => {
     await open(page, '/log-in');
     const banner = page.getByRole('banner');
     await expect(banner).toHaveCount(1);
-    near((await boxOf(page.locator('.rb-bar'))).height, 56, 'bar height', 0.5);
+    // R1-96: the navy row of 56 px and the orange line of 5 px (no menu bar on this page).
+    near((await boxOf(page.locator('.rb-bar'))).height, 61, 'bar height', 0.5);
     await expect(page.locator('.rb-wave')).toHaveCount(0);
     await expect(banner.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
     const footer = page.getByRole('contentinfo');
