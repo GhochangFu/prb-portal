@@ -62,6 +62,9 @@ export function Modal({
 
   // Counts the closes of the browser, so that the effect runs again (see onClose below).
   const [reopen, setReopen] = useState(0);
+  // The close events of our own dialog.close() that did not come yet. The browser queues 1 event
+  // for each close() and sends them in order, so the dialog can be open again when one comes.
+  const ownCloses = useRef(0);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -71,6 +74,7 @@ export function Modal({
       // React sets no autofocus attribute in the browser: move the focus to the first action.
       (otherFirst ? (otherLinkRef.current ?? otherButtonRef.current) : safeRef.current)?.focus();
     } else if (!open && dialog.open) {
+      ownCloses.current += 1;
       dialog.close();
     }
   }, [open, otherFirst, reopen]);
@@ -88,6 +92,11 @@ export function Modal({
         onClose();
       }}
       onClose={() => {
+        // The late event of a close from `open`: the host asked for that close.
+        if (ownCloses.current > 0) {
+          ownCloses.current -= 1;
+          return;
+        }
         // A close that did not come from `open` (for example a second Escape: Chromium closes the
         // dialog with no cancel event). If the host keeps `open`, the effect shows it again.
         if (open) {

@@ -33,6 +33,7 @@ import {
   type AuditWorld,
   type SummaryApplication,
 } from '@prb/test-world';
+import { freePort } from '@prb/testing';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -261,19 +262,6 @@ async function expectAllProcessed(database: string, count: number): Promise<void
   const rows = await sw.outboxRows(database);
   expect(rows).toHaveLength(count);
   expect(rows.filter((r) => r.processed_at === null)).toEqual([]);
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-  return port;
 }
 
 // The app URL of prb_central with a port where no server listens.

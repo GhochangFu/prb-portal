@@ -96,9 +96,10 @@ function nextRead(page: Page): Promise<Response> {
   return page.waitForResponse((res) => isSessionRead(res.request()));
 }
 
-// TC-R1-52-31 failed 1 time in CI: the dialog was gone 1 s before the end, with no known cause. A
-// failed test writes the calls and the page loads next to its page snapshot, and CI keeps both
-// files (TC-R1-01-100).
+// TC-R1-52-31 failed 3 times in CI: the dialog was gone 1 s before the end. The cause was a late
+// close event of the Modal: it came after the dialog opened again, and the page sent a second
+// extend (repaired in Modal.tsx of @prb/ui). A failed test writes the calls and the page loads next
+// to its page snapshot, and CI keeps both files (TC-R1-01-100).
 let events: string[] = [];
 
 test.beforeEach(({ page }) => {
