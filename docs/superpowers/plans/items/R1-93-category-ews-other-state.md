@@ -28,6 +28,19 @@ General` and a separate read-only line `Economically weaker section: Yes`. Now t
    only; Gorkha and Jalda are open to each category (Jalda: the Board still decides). The rules
    `community_st` and `community_sc` apply to each state.
 
+## Owner answers on the pull request (2026-12-22)
+
+5. **The state of permanent residence is asked first and is locked for ever** (Q7 b). The personal
+   details ask "State of permanent residence" and its confirmation before the category, with a
+   warning (English and Bengali) that the state cannot change after the save. Another state shows
+   the category UR read-only. After the first save the state is read-only in each form; the address
+   form uses it and cannot change it; the server refuses each change (`state_locked`). There is no
+   correction path, also not for the staff ("Never, no correction").
+6. **The status text after an address save reads the category of the server answer** (Q9 b).
+7. **Portal e2e for `limitBy`** (Q17 b): a test drive with a community limited by the category.
+8. The PDF (Q2 b) and the Advertisements card (Q8 a) show EWS too: 2 new roadmap rows, not in this
+   item.
+
 ## Tasks
 
 ### Task 1: the profile rule (`packages/profile/src/rules/state-category.ts`)
@@ -95,10 +108,34 @@ UR`. The browser check passes the state to `checkPersonal`.
 - README: the keys, the errors and the `is_set` guard.
 - Tests: TC-R1-93-17 to TC-R1-93-19 (changed), TC-R1-93-50 to TC-R1-93-69.
 
+### Task 6: the locked state of permanent residence (Q7, Q9, Q17)
+
+- Central migration `0030_profile_residence_state.sql`: the column `residence_state_code` (foreign
+  key to `state`, null for each existing row) and the check that the state of the permanent address
+  is the state of residence when the 2 are set. No data change: for a row with an address from
+  before this item, the state of that address is the locked state.
+- `packages/profile`: `lockedStateOf(row)` (the state of residence, else the state of the
+  permanent address); `checkResidenceState` (confirmation, `state_locked`, the UR rule with the
+  locked or the new state); the personal body takes the 2 optional keys `permanentStateCode` and
+  `confirmPermanentStateCode`; the view has `personal.permanentState`. The state stays optional in
+  the API body: a body with no state does not change it (the old clients and the address-first
+  flow). The address save refuses a state that is not the locked state and stores the state of
+  residence when there is none. The UR safety net of the address save stays (Q4 a).
+- Portal: the personal form asks the state and the confirmation first, with the warning; another
+  state shows UR read-only. After the save the state is a read-only value in the personal form,
+  the read view and the address form. The address form sends the locked state and its
+  confirmation; the confirmation select shows only when there is no locked state.
+- Q9: `saveSection` gives the category of the answer; `addressSavedAs` compares it with the stored
+  category.
+- Q17: the e2e drives world gets a test drive with a community limited by the category.
+- Tests: TC-R1-93-70 to TC-R1-93-96; TC-R1-93-43 changed (the state of a saved address cannot
+  change now).
+
 ## Not in this item
 
-- The application PDF keeps the lines of the legacy form (`category_text`, `ews_text`). Owner
-  question in the pull request.
+- The application PDF shows `Category: EWS` (owner answer Q2 b): new roadmap row for the template
+  of `packages/documents`.
+- The Advertisements card shows EWS (owner answer Q8 a): new roadmap row.
 - Existing profiles with another state and a reserved category are not changed by a migration. The
   next address save of such a candidate sets UR; a personal save is refused until the category is
-  UR. Submitted applications keep their snapshot. Owner question in the pull request.
+  UR. Submitted applications keep their snapshot (owner answer Q6 a).

@@ -48,12 +48,12 @@ describe('the status text after a save (?saved=)', () => {
     );
   });
 
-  it('TC-R1-93-36 addressSavedAs: another state with a category that is not UR gives addressCategoryUr', () => {
-    expect(addressSavedAs('IN-AS', 'SC')).toBe('addressCategoryUr');
-    expect(addressSavedAs('IN-AS', 'EWS')).toBe('addressCategoryUr');
-    expect(addressSavedAs('IN-AS', 'UR')).toBe('address');
-    expect(addressSavedAs('IN-AS', null)).toBe('address');
-    expect(addressSavedAs('IN-WB', 'SC')).toBe('address');
+  it('TC-R1-93-36 addressSavedAs: a category that the save changed to UR gives addressCategoryUr', () => {
+    expect(addressSavedAs('SC', 'UR')).toBe('addressCategoryUr');
+    expect(addressSavedAs('EWS', 'UR')).toBe('addressCategoryUr');
+    expect(addressSavedAs('UR', 'UR')).toBe('address');
+    expect(addressSavedAs(null, 'UR')).toBe('address');
+    expect(addressSavedAs('SC', 'SC')).toBe('address');
   });
 
   it('TC-R1-12-67 (saved) a value that is not a saved value gives no key', () => {

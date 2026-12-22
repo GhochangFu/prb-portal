@@ -112,6 +112,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0025_hold_check_work',
       '0026_summary_application_no_index',
       '0029_audit_anchor_run',
+      '0030_profile_residence_state',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     // The drive also gets the file 0004 (R1-04 Q6 answer (2026-12-07): no DELETE for prb_app).
@@ -194,7 +195,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0024_profile_legacy_fields' &&
           r.name !== '0025_hold_check_work' &&
           r.name !== '0026_summary_application_no_index' &&
-          r.name !== '0029_audit_anchor_run',
+          r.name !== '0029_audit_anchor_run' &&
+          r.name !== '0030_profile_residence_state',
       ),
     ).toEqual(historyBefore.central);
     expect(

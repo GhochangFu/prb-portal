@@ -1404,6 +1404,7 @@ describe('runSummaryRebuild', () => {
         '0025_hold_check_work',
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
+        '0030_profile_residence_state',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });
