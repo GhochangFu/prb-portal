@@ -81,18 +81,30 @@ with Testcontainers (Docker must run). To use servers that already run, set `TES
 and `TEST_REDIS_URL` (the CI does this).
 
 `pnpm test:ci` runs at most 4 package tasks at the same time (`turbo run test:ci --concurrency=4`,
-owner decision of 2026-12-08). In CI the `test` job runs in 4 parallel jobs (`test (audit)`,
-`test (db)`, `test (apps)`, `test (e2e)`), each with its own PostgreSQL and Redis. A job runs
+owner decision of 2026-12-08). In CI the `test` job runs in 7 parallel jobs, each with its own
+PostgreSQL and Redis: `test (audit)`, `test (db)` and `test (apps)` for the packages, and
+`test (e2e-pages)`, `test (e2e-portal-1)`, `test (e2e-portal-2)` and `test (e2e-console)` for the
+browser tests. A job of the packages runs
 `pnpm test:ci` with a filter of package names (for example `pnpm test:ci --filter=@prb/audit`);
 `test (apps)` takes each package that the other jobs do not name. The packages of 1 job share its
 PostgreSQL and Redis; with all packages in parallel, the database tests came near their 60 s limit.
 
-`test (e2e)` runs the browser tests in 3 parts, one after the other: first the tests that need no
-Docker (the Playwright project `chromium` of each app), then the portal tests and then the console
-tests that start containers. A container that starts or stops changes the network of the runner, and
-Chromium then stops its open requests (`net::ERR_NETWORK_CHANGED`).
+The browser tests run in 4 parts, and each test runs in exactly 1 part:
 
-The artifact `test-reports-e2e` of a run keeps the page snapshot (`error-context.md`) of each failed
+- `test (e2e-pages)`: the tests that need no Docker (the Playwright project `chromium` of each app,
+  and the browser tests of `@prb/rules` and `@prb/drives`).
+- `test (e2e-portal-1)` and `test (e2e-portal-2)`: the portal tests that start containers, in 2
+  Playwright shards (`--shard=1/2` and `--shard=2/2`). Playwright puts whole test files into a shard.
+- `test (e2e-console)`: the console tests that start containers.
+
+A container that starts or stops changes the network of the runner, and Chromium then stops its open
+requests (`net::ERR_NETWORK_CHANGED`). So the tests of 2 of these parts never run on 1 runner.
+
+A pull request has 19 checks: the 7 `test` jobs, the 5 `build` jobs, `format`, `secret-scan`, `sast`,
+`lint`, `typecheck`, `dependency-scan` and `dev-stack`.
+
+The artifact `test-reports-<part>` of a run (for example `test-reports-e2e-portal-1`) keeps the page
+snapshot (`error-context.md`) of each failed
 browser test and, for the session warning tests of the console, the calls and page loads
 (`page-events.txt`).
 

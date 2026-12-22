@@ -321,22 +321,27 @@ describe('the order of the browser tests in CI', () => {
     // its own runner, and a part has 1 run of Playwright tests: the tests that need no Docker, or
     // the tests of 1 app that start containers.
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
-    const runs = Object.fromEntries(
-      (wf.jobs.test?.steps ?? [])
-        .filter((step) => step.run?.includes('test:e2e'))
-        .map((step) => [step.if, linesOf(step).filter((line) => line.includes('test:e2e'))]),
-    );
-    expect(runs).toEqual({
-      "matrix.e2e == 'pages'": [
-        'pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium',
+    const runs = (wf.jobs.test?.steps ?? [])
+      .filter((step) => step.run?.includes('test:e2e'))
+      .map((step) => [step.if, linesOf(step).filter((line) => line.includes('test:e2e'))]);
+    expect(runs).toEqual([
+      [
+        "matrix.e2e == 'pages'",
+        ['pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium'],
       ],
-      "matrix.e2e == 'portal'": [
-        'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --shard="$SHARD" --output=test-results/services',
+      [
+        "matrix.e2e == 'portal'",
+        [
+          'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --shard="$SHARD" --output=test-results/services',
+        ],
       ],
-      "matrix.e2e == 'console'": [
-        'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services',
+      [
+        "matrix.e2e == 'console'",
+        [
+          'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services',
+        ],
       ],
-    });
+    ]);
   });
 
   it('TC-R1-01-97 the runs take each Playwright project, and each run keeps its own report', () => {
