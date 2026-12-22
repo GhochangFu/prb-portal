@@ -89,7 +89,8 @@ const FULL: ProfileView = {
   contact: { mobile: '9876500001', email: 'ananya@example.test' },
   aadhaar: { last4: '2346' },
   address: { permanent: ADDR, communicationSameAsPermanent: true, communication: null },
-  permanentState: null,
+  // R1-93: the locked state of permanent residence is the state of the address.
+  permanentState: ADDR.state,
   education: [
     {
       level: 'madhyamik',
@@ -119,7 +120,6 @@ const FULL: ProfileView = {
 const OLD: ProfileView = {
   ...FULL,
   personal: { ...FULL.personal, maritalStatus: null, husbandName: null },
-  permanentState: null,
   education: FULL.education.map((item) => ({ ...item, marks: null, grade: null })),
   pendingSections: ['personal', 'education'],
 };
@@ -190,6 +190,8 @@ function personalOf(view: ProfileView, lang: Lang): ReactElement {
     lang,
     version: view.version,
     personal: view.personal,
+    // R1-93: a locked state (the address form of these tests has none: it keeps its confirmation).
+    permanentState: view.permanentState,
   });
 }
 function addressOf(view: ProfileView, lang: Lang): ReactElement {
@@ -494,8 +496,13 @@ describe('the edit forms of the profile in layout A', () => {
           expect(spanOf(control(personal, id)), `${at} ${id}`).toBe(1);
         }
         const groups = personal.querySelectorAll('[role="group"].rb-rofield');
-        expect(groups, at).toHaveLength(2);
-        const [nameGroup, birthGroup] = [...groups];
+        // R1-93: the locked state of permanent residence is a 3rd read-only value (FULL only).
+        expect(groups, at).toHaveLength(profile.permanentState === null ? 2 : 3);
+        const [nameGroup, birthGroup, stateGroup] = [...groups];
+        if (profile.permanentState !== null) {
+          expect(stateGroup?.textContent).toContain(t(lang, 'profile.field.permanentState'));
+          expect(stateGroup?.textContent).toContain(t(lang, 'profile.hint.stateLocked'));
+        }
         expect(nameGroup?.textContent).toContain(t(lang, 'profile.field.name'));
         expect(nameGroup?.textContent).toContain('ANANYA MONDAL');
         expect(nameGroup?.textContent).toContain(t(lang, 'profile.hint.name'));
@@ -744,6 +751,7 @@ describe('the edit forms of the profile in layout A', () => {
           lang,
           version: 7,
           personal: { ...FULL.personal, category: 'SC', community: 'rajbansi' },
+          permanentState: FULL.permanentState,
         }),
       ).container;
       submit(root);

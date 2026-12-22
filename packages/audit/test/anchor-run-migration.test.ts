@@ -145,10 +145,13 @@ describe('migration 0029_audit_anchor_run', () => {
 
   it('TC-R1-43-26 the migration 0029 adds first_checked_seq and keeps the rows', async () => {
     await world.stateP();
-    const before = readdirSync(new URL('../../db/migrations/central/', import.meta.url))
+    const names = readdirSync(new URL('../../db/migrations/central/', import.meta.url))
       .filter((file) => file.endsWith('.sql'))
       .map((file) => file.slice(0, -'.sql'.length))
-      .filter((name) => name < NEW_FILE);
+      .sort();
+    const before = names.filter((name) => name < NEW_FILE);
+    // 0029 and the later migrations (R1-93: 0030).
+    const fromNew = names.filter((name) => name >= NEW_FILE);
     const folder = await testFolder('central', {}, undefined, { only: before });
     await migrateCentral({ url: world.migratorUrl, migrationsDir: folder });
 
@@ -175,11 +178,13 @@ describe('migration 0029_audit_anchor_run', () => {
     const historyBefore = await history();
     expect(checksBefore).toHaveLength(3);
 
-    expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [NEW_FILE] });
+    expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: fromNew });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
 
     const historyAfter = await history();
-    expect(historyAfter.filter((row) => row.name !== NEW_FILE)).toEqual(historyBefore);
+    expect(historyAfter.filter((row) => !fromNew.includes(String(row.name)))).toEqual(
+      historyBefore,
+    );
     const checksAfter = await withAdmin(world, CENTRAL, async (c) => {
       const r = await c.query<Row>(
         "select (pg_catalog.to_jsonb(c) - 'first_checked_seq')::text as row, first_checked_seq from audit_chain_check c order by id",
