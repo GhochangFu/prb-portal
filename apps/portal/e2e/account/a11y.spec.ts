@@ -309,6 +309,12 @@ test.describe('the accessibility of the account pages', () => {
       expect(outline).toBe('3px');
     }
 
+    // The submit button is disabled until the script of the page runs, and Tab goes past a disabled
+    // button: the keys start when the button is on.
+    async function pageReady(): Promise<void> {
+      await expect(page.locator('main button[type="submit"]')).toBeEnabled();
+    }
+
     async function expectFocusOnHeading(name: string): Promise<void> {
       const heading = page.getByRole('main').getByRole('heading', { level: 2, name });
       await expect(heading).toBeFocused();
@@ -333,6 +339,7 @@ test.describe('the accessibility of the account pages', () => {
 
     // The registration of N1.
     await page.goto('/sign-up');
+    await pageReady();
     await expectFirstTabToSkipLink();
     await tabTo('#name');
     await keyboard.type(N1.name);
@@ -375,12 +382,14 @@ test.describe('the accessibility of the account pages', () => {
     await tabTo('header a[href="/log-out"]');
     await keyboard.press('Enter');
     await expect(page).toHaveURL(`${ORIGIN}/log-out`);
+    await pageReady();
     await expectFirstTabToSkipLink();
     await tabTo('main button[type="submit"]');
     await keyboard.press('Enter');
     await expect(page).toHaveURL(`${ORIGIN}/log-in?notice=logged-out`);
 
     // The log-in.
+    await pageReady();
     await expectFirstTabToSkipLink();
     await tabTo('#login');
     await keyboard.type(N1.mobile);
