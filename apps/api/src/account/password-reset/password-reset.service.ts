@@ -6,8 +6,9 @@
 // token before the rules with the data of the account, changes the hash 1 time for 1 token in
 // withAudit, then ends all sessions and all trusted devices (R1-70), clears the login limit of the
 // account and of its 2 login texts (R1-46, R1-72: 1 audit row account.login_unlock when a delay or
-// a lock of one of them was active) and adds the security notice. The log lines have the account ID, the IP address and the request ID only:
-// never the mobile number, a password, a hash, a code or a token.
+// a lock of one of them was active) and adds the security notice. The log lines have the account
+// ID, the IP address and the request ID only: never the mobile number, a password, a hash, a code
+// or a token.
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
