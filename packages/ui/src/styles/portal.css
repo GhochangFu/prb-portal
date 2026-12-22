@@ -1839,6 +1839,11 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable tbody th {
   padding-left: 0.625rem;
 }
+@media (width >= 768px) {
+  :where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable tbody td:last-child {
+    padding-right: 0.625rem;
+  }
+}
 @media (width < 768px) {
   .rb-portal .rb-doctable,
   .rb-portal .rb-doctable :is(caption, thead, tbody, tr, th, td) {
