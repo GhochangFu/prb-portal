@@ -1253,6 +1253,13 @@ test('TC-R1-96-28 High contrast shows no gradient and no shadow', async ({ page 
   await expect(button).toHaveCSS('color', 'rgb(0, 0, 0)');
   await page.keyboard.press('Tab');
   await expect(page.locator(':focus')).toHaveCSS('outline-color', 'rgb(0, 229, 255)');
+  // A list still has its arrow: 2 white triangles of 6 px on the black ground.
+  await open(page, 'layout-a', { theme: 'contrast' });
+  const list = page.locator('.rb-fieldgrid select').first();
+  const arrow = await css(list, ['background-image', 'background-size', 'background-color']);
+  expect(stops(arrow['background-image']).filter((colour) => colour === WHITE).length).toBe(2);
+  expect(arrow['background-size']).toBe('6px 6px');
+  expect(arrow['background-color']).toBe('rgb(0, 0, 0)');
 });
 
 test('TC-R1-96-29 a colour is not the only sign of a state', async ({ page }) => {
@@ -1456,6 +1463,50 @@ test('TC-R1-96-36 the header fits from 1024 px with the longest name', async ({ 
           };
         });
         expect(state, label).toEqual({ overlap: false, outside: false, scroll: 0, reached: true });
+      }
+    }
+  }
+});
+
+test('TC-R1-96-40 the header cuts no vowel sign of a Bengali name', async ({ page }) => {
+  for (const width of [1366, 1024, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const size of ['90', '100', '120'] as const) {
+      await open(page, 'portal-shell', {
+        lang: 'bn',
+        size,
+        params: { signedIn: '1', name: 'long-bn' },
+      });
+      await page.locator('.rb-bar-panel[data-open]').waitFor({ state: 'attached' });
+      const menu = page.locator('.rb-menu-btn');
+      if (await menu.isVisible()) await menu.click();
+      const user = page.locator('.rb-header-user-name').first();
+      await expect(user).toBeVisible();
+      for (const name of ['অনন্যা মণ্ডল', 'কুন্তলা দৃষ্টি র্কী', LONG_BN]) {
+        const label = `${String(width)} ${size} ${name.slice(0, 12)}`;
+        // The ink of the text (canvas) is inside the box that cuts it.
+        const over = await user.evaluate((element, text) => {
+          element.textContent = text;
+          const style = getComputedStyle(element);
+          const context = document.createElement('canvas').getContext('2d');
+          if (context === null) throw new Error('no canvas');
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const ink = context.measureText(text);
+          const line = parseFloat(style.lineHeight);
+          const base =
+            (line - ink.fontBoundingBoxAscent - ink.fontBoundingBoxDescent) / 2 +
+            ink.fontBoundingBoxAscent;
+          return {
+            cuts: style.overflowY !== 'visible',
+            top: ink.actualBoundingBoxAscent - base,
+            bottom: base + ink.actualBoundingBoxDescent - line,
+            box: element.scrollHeight - element.clientHeight,
+          };
+        }, name);
+        expect(over.box, label).toBeLessThanOrEqual(0);
+        if (!over.cuts) continue;
+        expect(over.top, label).toBeLessThanOrEqual(0.5);
+        expect(over.bottom, label).toBeLessThanOrEqual(0.5);
       }
     }
   }
