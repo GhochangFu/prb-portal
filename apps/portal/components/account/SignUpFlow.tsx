@@ -531,6 +531,7 @@ export function SignUpFlow({
             <TextField
               id="name"
               name="name"
+              icon="user"
               lang={lang}
               label={at(lang, 'account.field.name')}
               hint={at(lang, 'account.field.name.hint')}
@@ -545,6 +546,7 @@ export function SignUpFlow({
             <DateOfBirth
               id="dob"
               name="dob"
+              icon
               lang={lang}
               legend={at(lang, 'account.field.dateOfBirth')}
               error={fieldErrors.dob}
@@ -554,6 +556,7 @@ export function SignUpFlow({
             <TextField
               id="mobile"
               name="mobile"
+              icon="phone"
               lang={lang}
               label={at(lang, 'account.field.mobile')}
               hint={at(lang, 'account.field.mobile.hint')}
@@ -585,6 +588,7 @@ export function SignUpFlow({
             <TextField
               id="email"
               name="email"
+              icon="mail"
               lang={lang}
               label={at(lang, 'account.field.email')}
               hint={at(lang, 'account.field.email.hint')}
@@ -623,6 +627,8 @@ export function SignUpFlow({
                 hint={at(lang, 'account.password.rules')}
                 error={fieldErrors.password}
                 type="password"
+                icon="key"
+                showPassword
                 autoComplete="new-password"
                 required
                 maxLength={512}
@@ -634,6 +640,8 @@ export function SignUpFlow({
                 label={at(lang, 'account.field.confirm')}
                 error={fieldErrors.confirm}
                 type="password"
+                icon="key"
+                showPassword
                 autoComplete="new-password"
                 required
                 maxLength={512}

@@ -1018,6 +1018,7 @@ html[lang='bn'] .rb-portal .rb-stepcard-head h2 {
 }
 .rb-portal .rb-rofield-value {
   display: flex;
+  gap: 0.5rem;
   align-items: center;
   min-height: var(--density-control-h);
   padding: 0.25rem 0.5rem;
@@ -1025,6 +1026,21 @@ html[lang='bn'] .rb-portal .rb-stepcard-head h2 {
   border-radius: var(--radius-base);
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+/* The icon and the lock of a locked value (R1-96) are parts of the row, beside the text. */
+.rb-portal .rb-rofield-value > :is(.rb-ctl-icon, .rb-ctl-mark) {
+  position: static;
+  flex: none;
+}
+.rb-portal .rb-rofield-value > .rb-ctl-icon {
+  margin-left: 0.25rem;
+}
+.rb-portal .rb-rofield-value > .rb-ctl-mark {
+  margin-left: auto;
+  margin-right: 0.25rem;
+}
+.rb-portal .rb-rofield-text {
+  min-width: 0;
 }
 .rb-portal .rb-rofield-value.rb-muted {
   color: var(--ink-muted);

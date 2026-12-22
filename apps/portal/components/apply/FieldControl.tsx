@@ -105,6 +105,7 @@ export function FieldControl({
           legend={label}
           hint={hint}
           autoComplete="off"
+          icon
           error={error}
           required={field.required}
           defaultValue={dateParts(stored)}

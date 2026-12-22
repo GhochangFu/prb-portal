@@ -197,6 +197,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
             <TextField
               id="login"
               name="login"
+              icon="user"
               lang={lang}
               label={at(lang, 'account.field.login')}
               hint={at(lang, 'account.logIn.hint')}
@@ -249,6 +250,8 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
               name="password"
               lang={lang}
               type="password"
+              icon="key"
+              showPassword
               label={at(lang, 'account.field.newPassword')}
               hint={at(lang, 'account.password.rules')}
               error={errorOf('password')}
@@ -261,6 +264,8 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
               name="confirm"
               lang={lang}
               type="password"
+              icon="key"
+              showPassword
               label={at(lang, 'account.field.confirmNew')}
               error={errorOf('confirm')}
               autoComplete="new-password"

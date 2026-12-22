@@ -304,6 +304,7 @@ export function ContactChangeFlow(props: {
           key={fieldKey}
           id={FIELD_ID}
           name="newValue"
+          icon={channel === 'sms' ? 'phone' : 'mail'}
           lang={lang}
           label={at(lang, texts.newLabel)}
           required

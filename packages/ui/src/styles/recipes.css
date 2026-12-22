@@ -2026,6 +2026,123 @@
   border-top-color: var(--brand-deep-line);
 }
 
+/* ---------- The signs of a text box (R1-96, owner decision 7 of 2026-12-22) ----------
+ * The icon of the content at the start; the lock, the check mark or the show-password button at the
+ * end. The space of each sign is a padding of the box, so a sign never covers a value. The sizes
+ * are in rem: they grow with the text size. */
+.rb-ctl,
+.rb-input-group.rb-ctl-trail,
+.rb-input-group.rb-ctl-button {
+  position: relative;
+}
+.rb-ctl-icon,
+.rb-ctl-mark {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+.rb-ctl-icon {
+  left: 0.75rem;
+}
+.rb-ctl-mark {
+  right: 0.75rem;
+}
+:is(.rb-ctl-icon, .rb-ctl-mark, .rb-input-affix, .rb-eye) > .rb-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.rb-input-affix:has(> .rb-icon) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rb-ctl.rb-ctl-lead > .rb-input.rb-input {
+  padding-left: 2.375rem;
+}
+.rb-ctl-trail.rb-ctl-trail > .rb-input.rb-input {
+  padding-right: 2.375rem;
+}
+.rb-ctl-button.rb-ctl-button > .rb-input.rb-input {
+  padding-right: max(3.125rem, 50px);
+}
+.rb-input-group.rb-ctl-trail > .rb-input {
+  border-radius: 0 var(--radius-base) var(--radius-base) 0;
+}
+.rb-dob .rb-ctl-lead > .rb-input.rb-input {
+  padding-left: 2.25rem;
+  padding-right: 0.375rem;
+}
+.rb-dob > .rb-field:has(> .rb-ctl-lead) {
+  min-width: 5rem;
+}
+.rb-ctl:has(> .rb-input:focus-visible) > .rb-ctl-icon {
+  color: var(--primary-text);
+}
+.rb-field-error .rb-ctl-icon {
+  color: var(--danger-text);
+}
+.rb-field-ok .rb-ctl-mark,
+.rb-ok-msg {
+  color: var(--success-text);
+}
+.rb-field-ok .rb-input.rb-input:not(:focus-visible) {
+  border-color: var(--success-text);
+}
+.rb-ok-msg {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+/* The button is in the box: 44 px on a phone, 32 x 30 px on a desktop as in the sample. */
+.rb-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: max(2rem, 32px);
+  height: max(1.875rem, 30px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-base);
+  background: none;
+  color: var(--primary-text);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.rb-eye[hidden] {
+  display: none;
+}
+.rb-eye:hover {
+  background: var(--surface-hover);
+}
+.rb-eye:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+@media (width < 768px) {
+  .rb-eye {
+    right: 1px;
+    width: max(2.75rem, 44px);
+    height: max(2.75rem, 44px);
+  }
+}
+:where(html:not([data-theme='contrast'])) .rb-input-group.rb-ctl-trail > .rb-input {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+/* The 2 px edge of an error: the text does not move. */
+:where(html:not([data-theme='contrast'])) .rb-field-error .rb-ctl-lead > .rb-input.rb-input {
+  padding-left: calc(2.375rem - 1px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rb-btn:active:not([disabled]):not([aria-disabled='true']) {
     transform: none;

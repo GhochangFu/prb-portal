@@ -57,6 +57,7 @@ export function ResidenceStateFields({
             lang={lang}
             label={t(lang, 'profile.field.permanentState')}
             value={lang === 'bn' ? locked.nameBn : locked.nameEn}
+            icon="pin"
             hint={t(lang, 'profile.hint.stateLocked')}
           />
         </FieldGridItem>

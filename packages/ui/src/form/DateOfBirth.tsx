@@ -2,7 +2,7 @@
 // Never a calendar picker for a date of birth.
 import type { ReactElement } from 'react';
 import { t, type Lang, type MessageKey } from '../text/i18n.js';
-import { describedBy, ErrorMessage, RequiredMark } from './parts.js';
+import { BoxSign, describedBy, ErrorMessage, RequiredMark } from './parts.js';
 
 type Part = 'day' | 'month' | 'year';
 
@@ -26,6 +26,8 @@ export interface DateOfBirthProps {
    * date that is not a birth date (WCAG 1.3.5), with no bday token.
    */
   autoComplete?: 'bday' | 'off' | undefined;
+  /** The calendar at the left side of the first box (R1-96). */
+  icon?: boolean | undefined;
 }
 
 const PARTS: readonly {
@@ -62,23 +64,34 @@ export function DateOfBirth(props: DateOfBirthProps): ReactElement {
         {PARTS.map(({ part, key, autoComplete, width, maxLength }) => {
           const invalid =
             error !== undefined && (invalidPart === undefined || invalidPart === part);
+          const withIcon = props.icon === true && part === 'day';
+          const input = (
+            <input
+              className={withIcon ? 'rb-input' : `rb-input ${width}`}
+              id={`${id}-${part}`}
+              name={name === undefined ? undefined : `${name}-${part}`}
+              type="text"
+              inputMode="numeric"
+              autoComplete={birthDate ? autoComplete : 'off'}
+              maxLength={maxLength}
+              required={required}
+              defaultValue={props.defaultValue?.[part]}
+              aria-invalid={invalid ? 'true' : undefined}
+            />
+          );
           return (
             <div className="rb-field" key={part}>
               <label className="rb-label" htmlFor={`${id}-${part}`}>
                 {t(lang, key)}
               </label>
-              <input
-                className={`rb-input ${width}`}
-                id={`${id}-${part}`}
-                name={name === undefined ? undefined : `${name}-${part}`}
-                type="text"
-                inputMode="numeric"
-                autoComplete={birthDate ? autoComplete : 'off'}
-                maxLength={maxLength}
-                required={required}
-                defaultValue={props.defaultValue?.[part]}
-                aria-invalid={invalid ? 'true' : undefined}
-              />
+              {withIcon ? (
+                <div className={`rb-ctl rb-ctl-lead ${width}`}>
+                  <BoxSign name="calendar" />
+                  {input}
+                </div>
+              ) : (
+                input
+              )}
             </div>
           );
         })}

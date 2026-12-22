@@ -5,7 +5,7 @@
 // Layout A (R1-78): 1 block with the legend and 1 field grid. The line spans 3 columns, the post
 // office and the railway station 2; each field fills its cell (no width, planner decision P9).
 import type { AddressView } from '@prb/profile';
-import { FieldGrid, FieldGridItem, TextField, t, type Lang } from '@prb/ui';
+import { FieldGrid, FieldGridItem, TextField, t, type IconName, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { MasterSelects } from './MasterSelects';
 
@@ -33,7 +33,7 @@ export function AddressFields({
   const text = (
     field: 'line' | 'postOffice' | 'pinCode' | 'railwayStation',
     span: 1 | 2 | 3,
-    extra: { inputMode?: 'numeric' } = {},
+    extra: { inputMode?: 'numeric'; icon?: IconName } = {},
   ): ReactElement => (
     <FieldGridItem span={span}>
       <TextField
@@ -52,7 +52,7 @@ export function AddressFields({
     <fieldset className="rb-fieldset rb-profile-block">
       <legend className="rb-legend">{legend}</legend>
       <FieldGrid>
-        {text('line', 3)}
+        {text('line', 3, { icon: 'house' })}
         <MasterSelects
           lang={lang}
           prefix={prefix}
@@ -72,7 +72,7 @@ export function AddressFields({
           locked={locked}
         >
           {text('postOffice', 2)}
-          {text('pinCode', 1, { inputMode: 'numeric' })}
+          {text('pinCode', 1, { inputMode: 'numeric', icon: 'pin' })}
           {text('railwayStation', 2)}
         </MasterSelects>
       </FieldGrid>

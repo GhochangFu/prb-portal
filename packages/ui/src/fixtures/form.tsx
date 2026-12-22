@@ -11,6 +11,7 @@ import { OtpInput } from '../form/OtpInput.js';
 import { SelectField } from '../form/SelectField.js';
 import { TextField } from '../form/TextField.js';
 import { Button } from '../primitives/Button.js';
+import type { IconName } from '../primitives/Icon.js';
 import type { Lang } from '../text/i18n.js';
 import { STEPS } from './sample.js';
 import type { FixtureMap } from './types.js';
@@ -240,11 +241,123 @@ function upload(lang: Lang, state: FileUploadState): ReactElement {
   }
 }
 
+const LONG_EN = 'A LONG INVENTED VALUE THAT FILLS THE BOX '.repeat(3);
+const LONG_BN = 'একটি দীর্ঘ উদাহরণ যা ঘরটি ভরে দেয় '.repeat(3);
+
+/** Each icon, each state and a password box; the values are invented and longer than the box. */
+function FieldTypes({ lang }: { lang: Lang }): ReactElement {
+  const long = pick(lang, LONG_EN, LONG_BN);
+  const boxes: readonly [IconName, string, string][] = [
+    ['user', 'Name', 'নাম'],
+    ['mail', 'Email ID', 'ইমেল আইডি'],
+    ['card', 'Registration number', 'নিবন্ধন নম্বর'],
+    ['house', 'House, street and locality', 'বাড়ি, রাস্তা ও এলাকা'],
+    ['shield', 'Police station', 'থানা'],
+    ['hash', 'Certificate number', 'শংসাপত্রের নম্বর'],
+    ['search', 'Search', 'খুঁজুন'],
+  ];
+  const mobile = pick(lang, 'Mobile number', 'মোবাইল নম্বর');
+  return (
+    <div className="rb-form">
+      {boxes.map(([icon, en, bn]) => (
+        <TextField
+          key={icon}
+          id={`ft-${icon}`}
+          label={pick(lang, en, bn)}
+          lang={lang}
+          icon={icon}
+          required
+          defaultValue={long}
+        />
+      ))}
+      <TextField
+        id="ft-pin"
+        label={pick(lang, 'PIN code', 'পিন কোড')}
+        lang={lang}
+        icon="pin"
+        required
+        width="sm"
+        defaultValue="700091"
+      />
+      <DateOfBirth
+        id="ft-date"
+        legend={pick(lang, 'Date of birth', 'জন্ম তারিখ')}
+        lang={lang}
+        icon
+        required
+        defaultValue={{ day: '28', month: '12', year: '2003' }}
+      />
+      <TextField
+        id="ft-prefix"
+        label={mobile}
+        lang={lang}
+        icon="phone"
+        prefix="+91"
+        readOnly
+        required
+        width="md"
+        defaultValue="98765 00001"
+      />
+      <TextField
+        id="ft-password"
+        label={pick(lang, 'Password', 'পাসওয়ার্ড')}
+        lang={lang}
+        type="password"
+        icon="key"
+        showPassword
+        required
+        autoComplete="off"
+        defaultValue={long}
+      />
+      <TextField
+        id="ft-normal"
+        label={mobile}
+        lang={lang}
+        icon="phone"
+        required
+        defaultValue="98765 00001"
+      />
+      <TextField
+        id="ft-ok"
+        label={mobile}
+        lang={lang}
+        icon="phone"
+        required
+        success={pick(lang, 'Verified', 'যাচাই করা হয়েছে')}
+        defaultValue="98765 00001"
+      />
+      <TextField
+        id="ft-error"
+        label={mobile}
+        lang={lang}
+        icon="phone"
+        required
+        error={pick(lang, 'Enter all 10 digits.', '১০টি সংখ্যাই লিখুন।')}
+        defaultValue="98765"
+      />
+      <TextField
+        id="ft-locked"
+        label={pick(lang, 'State of permanent residence', 'স্থায়ী বাসস্থানের রাজ্য')}
+        lang={lang}
+        icon="pin"
+        readOnly
+        required
+        hint={pick(lang, 'You cannot change it.', 'আপনি এটি বদলাতে পারবেন না।')}
+        defaultValue={long}
+      />
+    </div>
+  );
+}
+
 function isUploadState(value: string | undefined): value is FileUploadState {
   return UPLOAD_STATES.some((state) => state === value);
 }
 
 export const formFixtures: FixtureMap = {
+  // The icons, the states and the show-password button of a text box (R1-96).
+  'field-types': {
+    render: ({ lang }) => <FieldTypes lang={lang} />,
+  },
   'text-field': {
     render: ({ lang }) => (
       <div className="rb-form">
