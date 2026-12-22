@@ -330,6 +330,7 @@ async function recordOn(
   // lock and the drive database, so a refused file makes no database and no row.
   const masters = await listAreaMasters(db as unknown as Kysely<unknown>);
   const checked = loadDriveConfigText(record.content, {
+    layoutCheck: true,
     areaCodes: {
       districts: new Set(masters.districts.map((row) => row.code)),
       subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
@@ -383,7 +384,7 @@ export type PreparedRecord = { ok: true; record: Version } | Failure;
  * setting or connection.
  */
 export function prepareRecord(files: DriveFileSet): PreparedRecord {
-  const loaded = loadDriveConfig(files.config, files.configPath);
+  const loaded = loadDriveConfig(files.config, files.configPath, { layoutCheck: true });
   if (!loaded.ok) {
     return {
       ok: false,

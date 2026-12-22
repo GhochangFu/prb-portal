@@ -94,13 +94,27 @@ describe('drive-config record (no settings)', () => {
 
   it('TC-R1-90-15 (upload) a pdf block that cannot fit page 2 is refused before the settings', async () => {
     // Owner answer Q4 (b) of #122: the check runs at upload (record) and at publish.
-    const root = await tree([{ code: 'test_layout_upload', edit: (config) => longPdf(config) }]);
+    const root = await tree([
+      {
+        code: 'test_layout_upload',
+        edit: (config) => {
+          longPdf(config);
+        },
+      },
+    ]);
     const run = await record(null, root, 'test_layout_upload');
     expect(run.code).toBe(1);
     expect(run.out).toEqual([]);
     expect(run.err).toEqual(['pdf: legacy_layout_overflow']);
     expectNoSettingsError(run.err);
-    const fits = await tree([{ code: 'test_layout_fits', edit: (config) => longPdf(config, 1) }]);
+    const fits = await tree([
+      {
+        code: 'test_layout_fits',
+        edit: (config) => {
+          longPdf(config, 1);
+        },
+      },
+    ]);
     const ok = await record(null, fits, 'test_layout_fits');
     expect(ok.err.join('\n')).not.toContain('legacy_layout_overflow');
   });

@@ -185,6 +185,7 @@ function loadRow(
   if (sha256Hex(encodeUtf8(row.content)) !== row.content_hash) {
     return { ok: false, detail: 'content_hash_mismatch' };
   }
+  // No page 2 check: a stored version always loads again (owner answer Q4 (b) of #122).
   const loaded = loadDriveConfigText(row.content);
   if (
     !loaded.ok ||
@@ -238,6 +239,24 @@ function contentOf(
 ): { ok: true; config: LoadedDriveConfig } | Refused {
   const loaded = loadRow(row, driveCode, version);
   return loaded.ok ? loaded : { ok: false, code: 'version_unreadable', detail: loaded.detail };
+}
+
+/**
+ * The content check of the version that the publish makes live (prepare, approve, plan): also the
+ * page 2 check of R1-90 (owner answer Q4 (b) of #122). A version that does not fit is refused with
+ * `legacy_layout_overflow`; it still reads (contentOf).
+ */
+function publishContentOf(
+  row: VersionRow,
+  driveCode: string,
+  version: number,
+): { ok: true; config: LoadedDriveConfig } | Refused {
+  const loaded = contentOf(row, driveCode, version);
+  if (!loaded.ok) {
+    return loaded;
+  }
+  const checked = loadDriveConfigText(row.content, { layoutCheck: true });
+  return checked.ok ? loaded : refuse('legacy_layout_overflow');
 }
 
 /** The drives of the drive list with their publish states, in the order of the drive code. */
@@ -483,7 +502,7 @@ export async function prepareVersion(
   if (other !== undefined) {
     return { ok: false, code: 'version_in_progress', version: other.version };
   }
-  const loaded = contentOf(row, driveCode, version);
+  const loaded = publishContentOf(row, driveCode, version);
   if (!loaded.ok) {
     return loaded;
   }
@@ -550,7 +569,7 @@ export async function approveVersion(
   if (contentHash !== context.row.content_hash || contentHash !== context.own.content_hash) {
     return refuse('content_changed');
   }
-  const loaded = contentOf(context.row, driveCode, version);
+  const loaded = publishContentOf(context.row, driveCode, version);
   if (!loaded.ok) {
     return loaded;
   }
@@ -645,7 +664,7 @@ export async function planPublish(
   if (published !== null && version <= published) {
     return refuse('version_not_newer');
   }
-  const newConfig = contentOf(row, driveCode, version);
+  const newConfig = publishContentOf(row, driveCode, version);
   if (!newConfig.ok) {
     return newConfig;
   }

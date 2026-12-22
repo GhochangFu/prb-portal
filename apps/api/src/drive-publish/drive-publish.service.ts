@@ -118,6 +118,7 @@ const STATUS: Record<Refusal['code'], number> = {
   same_version: 422,
   test_candidates_missing: 422,
   test_candidates_failed: 422,
+  legacy_layout_overflow: 422,
 };
 
 // The HTTP error of a refusal code of the store (also for the export of R1-55).

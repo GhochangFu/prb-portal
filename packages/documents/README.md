@@ -260,8 +260,10 @@ and never a third page. With labels of 50 code points and the count rule, a list
 for each candidate. R1-90: the measure is in `@prb/drives` (`page2HeightOf`), and the drive file
 check refuses a block whose worst page 2 (name 100, board 200 code points, the longest value of
 each line, the longest declaration texts) is more than 850, with
-`{ path: 'pdf', code: 'legacy_layout_overflow' }`. So each candidate of a published drive version
-gets a PDF; the error of the job stays as a last guard (a value over its limit).
+`{ path: 'pdf', code: 'legacy_layout_overflow' }`. The check runs only at the upload and at the
+publish; the read of a stored version (also in the PDF job) does not run it (owner answer Q4 (b) of
+#122). So each candidate of a drive version published after R1-90 gets a PDF; the error of the job
+stays as a last guard (a value over its limit, or a version stored before R1-90).
 
 ### Not in this item
 

@@ -41,6 +41,8 @@ export const TEXT = {
     'This version has no test candidates. Record it again with its test candidate file.',
   driveNotReady: 'This drive is not ready.',
   versionUnreadable: 'This version cannot be read. Tell the technical team.',
+  layoutOverflow:
+    'This version does not fit page 2 of the application PDF. Upload a new version with fewer or shorter PDF lines.',
   changedObject: 'Changed (see the configuration file)',
   cutList: 'The first 1000 are shown.',
   notSet: 'Not set',

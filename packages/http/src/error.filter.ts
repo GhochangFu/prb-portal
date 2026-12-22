@@ -113,6 +113,7 @@ export type HttpErrorCode =
   | 'same_version' // 422
   | 'test_candidates_missing' // 422
   | 'test_candidates_failed' // 422
+  | 'legacy_layout_overflow' // 422: a drive version that does not fit page 2 of the legacy PDF
   | 'recheck_unavailable' // 503: the re-check port is not available
   // The codes of the uploads (R1-15).
   | 'slot_not_found' // 404

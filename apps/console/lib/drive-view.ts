@@ -28,6 +28,7 @@ export const DRIVE_NOTICES = [
   'candidates_failed',
   'not_ready',
   'unreadable',
+  'layout_overflow',
   'withdrawn',
   'withdrawal_reason_required',
 ] as const;
@@ -120,6 +121,7 @@ const MESSAGE_OF_CODE: Readonly<Record<string, string>> = {
   test_candidates_missing: TEXT.candidatesMissing,
   drive_not_ready: TEXT.driveNotReady,
   version_unreadable: TEXT.versionUnreadable,
+  legacy_layout_overflow: TEXT.layoutOverflow,
 };
 
 function isVersionNumber(value: unknown): value is number {
@@ -159,6 +161,7 @@ const NOTICE_OF_CODE: Readonly<Record<string, DriveNotice>> = {
   test_candidates_failed: 'candidates_failed',
   drive_not_ready: 'not_ready',
   version_unreadable: 'unreadable',
+  legacy_layout_overflow: 'layout_overflow',
 };
 
 /** The error code of an error body of the admin group, and its version (only for 2 codes). */

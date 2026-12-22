@@ -94,7 +94,7 @@ afterAll(async () => {
 
 describe('R1-90: the page 2 check only at upload and at publish', () => {
   it('TC-R1-90-16 a stored version that does not fit page 2 still loads on read', async () => {
-    const read = await readConfigVersion(app as unknown as Kysely<unknown>, CODE_L, 2);
+    const read = await readConfigVersion(app, CODE_L, 2);
     expect(read).toMatchObject({ ok: true, driveCode: CODE_L, version: 2 });
     if (!read.ok) throw new Error('not loaded');
     expect(read.facts.pdf?.lines).toHaveLength(14);

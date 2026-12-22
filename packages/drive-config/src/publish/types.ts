@@ -82,7 +82,8 @@ export type Refusal =
         | 'test_candidates_missing'
         | 'test_candidates_failed'
         | 'recheck_stale'
-        | 'same_version';
+        | 'same_version'
+        | 'legacy_layout_overflow';
     }
   | { code: 'invalid_state'; state: PublishState }
   | { code: 'version_in_progress'; version: number }

@@ -2557,7 +2557,11 @@ file. Plan: [R1-88](docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md).
   counts a name of 100 and a board of 200 code points, the longest value of each line (`text`:
   its `maxLength`; `pick_list`: the longest English label; `Not Applicable`) and the longest
   declaration texts. To repair the file, use shorter labels, a smaller `maxLength`, or fewer lines
-  or examination rows. Plan: [R1-90](docs/superpowers/plans/items/R1-90-legacy-layout-overflow.md).
+  or examination rows. The check runs only at the upload (`drive-config record`) and at the
+  publish steps (prepare, approve, publish): the publish refuses the version with
+  `legacy_layout_overflow` (API 422). A version that is already stored always loads again, for
+  example in the PDF job (owner answer Q4 (b) of #122). Plan:
+  [R1-90](docs/superpowers/plans/items/R1-90-legacy-layout-overflow.md).
 
 ### The category EWS on the legacy PDF (R1-94)
 
