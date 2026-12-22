@@ -20,6 +20,7 @@ import {
 const world = useProfileWorld();
 
 const PERSONAL_ACTION = 'profile.personal_update';
+const ADDRESS_ACTION = 'profile.address_update';
 
 interface Started {
   id: string;
@@ -90,16 +91,19 @@ describe('R1-93 the locked state of permanent residence', () => {
 
   it('TC-R1-93-81 a new state in another state permits only UR', async () => {
     const w = world();
-    const { cookie } = await login(w);
-    expectFieldErrors(
-      await w.put('personal', cookie, {
-        version: 0,
-        ...PERS1,
-        category: 'SC',
-        ...stateOf('IN-AS'),
-      }),
-      [{ path: 'category', code: 'other_state_ur_only' }],
-    );
+    const { id, cookie } = await login(w);
+    // The refusal writes nothing (item gate finding).
+    await expectNoChange(w, id, async () => {
+      expectFieldErrors(
+        await w.put('personal', cookie, {
+          version: 0,
+          ...PERS1,
+          category: 'SC',
+          ...stateOf('IN-AS'),
+        }),
+        [{ path: 'category', code: 'other_state_ur_only' }],
+      );
+    });
     const wb = await w.put('personal', cookie, {
       version: 0,
       ...PERS1,
@@ -194,6 +198,11 @@ describe('R1-93 the locked state of permanent residence', () => {
     expect(res.status).toBe(200);
     expect(personalOf(res).permanentState?.code).toBe('IN-AS');
     expect((await w.profileRow(id))?.residence_state_code).toBe('IN-AS');
+    // The audit event of the address save has the stored state of residence (item gate finding).
+    const events = await w.auditEvents(ADDRESS_ACTION);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.old_value).toMatchObject({ residenceStateCode: null });
+    expect(events[0]?.new_value).toMatchObject({ residenceStateCode: 'IN-AS' });
     await expectNoChange(w, id, async () => {
       expectFieldErrors(await w.put('address', cookie, addressBody(2, ADDR1)), [
         { path: 'permanent.stateCode', code: 'state_locked' },
@@ -203,25 +212,28 @@ describe('R1-93 the locked state of permanent residence', () => {
 
   it('TC-R1-93-86 a state that is not in the master or not active is refused', async () => {
     const w = world();
-    const { cookie } = await login(w);
-    expectFieldErrors(
-      await w.put('personal', cookie, {
-        version: 0,
-        ...PERS1,
-        category: 'UR',
-        ...stateOf('IN-ZZ'),
-      }),
-      [{ path: 'permanentStateCode', code: 'master_unknown' }],
-    );
-    expectFieldErrors(
-      await w.put('personal', cookie, {
-        version: 0,
-        ...PERS1,
-        category: 'UR',
-        ...stateOf('IN-LD'),
-      }),
-      [{ path: 'permanentStateCode', code: 'master_inactive' }],
-    );
+    const { id, cookie } = await login(w);
+    // The refusals write nothing (item gate finding).
+    await expectNoChange(w, id, async () => {
+      expectFieldErrors(
+        await w.put('personal', cookie, {
+          version: 0,
+          ...PERS1,
+          category: 'UR',
+          ...stateOf('IN-ZZ'),
+        }),
+        [{ path: 'permanentStateCode', code: 'master_unknown' }],
+      );
+      expectFieldErrors(
+        await w.put('personal', cookie, {
+          version: 0,
+          ...PERS1,
+          category: 'UR',
+          ...stateOf('IN-LD'),
+        }),
+        [{ path: 'permanentStateCode', code: 'master_inactive' }],
+      );
+    });
   });
 
   it('TC-R1-93-87 the database refuses an address state that is not the state of residence', async () => {

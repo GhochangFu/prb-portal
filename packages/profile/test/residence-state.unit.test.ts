@@ -16,6 +16,7 @@ import {
   checkResidenceState,
   lockedStateOf,
   parsePersonalForm,
+  type AddressSection,
 } from '../src/rules/index.js';
 
 const PERS1 = {
@@ -199,6 +200,27 @@ describe('R1-93 the locked state of permanent residence', () => {
       newValue: { residenceStateCode: 'IN-AS' },
     });
     expect(sectionDiff(row({}), { section: 'personal', values })).toBeNull();
+  });
+
+  it('TC-R1-93-97 the difference of an address save with no stored state has residenceStateCode', () => {
+    const values = {
+      permanent: ADDR3,
+      communicationSameAsPermanent: true,
+      communication: null,
+    } satisfies AddressSection;
+    // No stored state of residence: the save stores the state of the address (item gate finding).
+    expect(sectionDiff(row({}), { section: 'address', values })).toMatchObject({
+      oldValue: { residenceStateCode: null },
+      newValue: { residenceStateCode: 'IN-AS' },
+    });
+    // A stored state: the key is not in the difference, and the same address gives no difference.
+    const locked = row({
+      residenceStateCode: 'IN-AS',
+      permanent: ADDR3,
+      communicationSameAsPermanent: true,
+      communication: null,
+    });
+    expect(sectionDiff(locked, { section: 'address', values })).toBeNull();
   });
 
   it('TC-R1-93-78 the view has permanentState', () => {
