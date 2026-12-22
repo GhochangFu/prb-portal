@@ -47,7 +47,7 @@ describe('documents and limits of R1-96', () => {
       (match) => `${match[1] ?? ''}${match[2] ?? ''}`,
     );
     expect(answers).toEqual(['1a', '2a', '3a', '4a', '5a', '6b', '7a', '8a']);
-    for (const part of ['1229 px', '#d9672c', '94 px', '#c2560f', 'R1-98', 'R1-99'])
+    for (const part of ['1229 px', '#d9672c', '94 px', '#c2560f', 'R1-99', 'R1-100'])
       expect(section, part).toContain(part);
     // The earlier decisions stay in the file.
     for (const heading of [
