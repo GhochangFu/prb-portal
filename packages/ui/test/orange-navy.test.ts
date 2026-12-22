@@ -340,5 +340,11 @@ describe('the rules of the orange and navy look', () => {
     expect(row.length).toBeGreaterThan(0);
     expect(valueOf(row, 'border')).toBe('var(--border-control) dashed var(--primary-text)');
     expect(valueOf(row, 'background')).toBe('var(--primary-soft)');
+    // The button of the last cell does not touch the edge on a desktop.
+    const last = portal.filter((rule) =>
+      rule.selector.endsWith('.rb-portal .rb-doctable tbody td:last-child'),
+    );
+    expect(valueOf(last, 'padding-right')).toBe('0.625rem');
+    expect(last.map((rule) => rule.media)).toEqual([['(width >= 768px)']]);
   });
 });
