@@ -5,6 +5,7 @@
 import { Icon, type IconName } from '@prb/ui';
 import { cleanup, render } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -140,7 +141,7 @@ describe('the icons of the portal screens', () => {
     expect(iconsOf(personal)).toMatchObject({ fatherName: 'user', motherName: 'user' });
     cleanup();
     expect(lockedIcons(personal)).toMatchObject({
-      'Name of the candidate': 'user',
+      "Candidate's name": 'user',
       'Date of birth': 'calendar',
       'State of permanent residence': 'pin',
     });
@@ -191,10 +192,10 @@ describe('the icons of the portal screens', () => {
 
 /** The .tsx files under a folder of the repository. */
 function sources(folder: string): [string, string][] {
-  const root = new URL(`../../../${folder}/`, import.meta.url);
+  const root = join(process.cwd(), '../..', folder);
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.tsx') && !/node_modules|\.next|test/.test(name))
-    .map((name) => [name, readFileSync(new URL(name, root), 'utf8')]);
+    .map((name) => [name, readFileSync(join(root, name), 'utf8')]);
 }
 
 describe('the password boxes', () => {

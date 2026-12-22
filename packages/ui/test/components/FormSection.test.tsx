@@ -67,12 +67,13 @@ describe('FormSection', () => {
     expect(all(root, '.rb-btn-primary')).toHaveLength(0);
   });
 
-  it('TC-R1-38-53 (fixture) the 9 form fixtures; form-section and form-fields', () => {
+  it('TC-R1-38-53 (fixture) the 10 form fixtures; form-section and form-fields', () => {
     expect(Object.keys(formFixtures).sort()).toEqual(
       [
         'choice-group',
         'date-of-birth',
         'error-summary',
+        'field-types',
         'file-upload',
         'form-fields',
         'form-section',

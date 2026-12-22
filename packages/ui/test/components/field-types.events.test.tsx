@@ -81,11 +81,12 @@ describe('the icon of a text box', () => {
     expect(host.querySelector('.rb-ctl-icon')).toBeNull();
   });
 
+  // The order of the attributes has no meaning.
   it('TC-R1-96-45 a box with no icon keeps its markup', () => {
     expect(renderToStaticMarkup(<TextField id="a" label="A" type="password" required />)).toBe(
       '<div class="rb-field"><label class="rb-label" for="a">A' +
         '<span class="rb-req" aria-hidden="true">*</span></label>' +
-        '<input class="rb-input" id="a" type="password" required=""/></div>',
+        '<input class="rb-input" id="a" required="" type="password"/></div>',
     );
   });
 

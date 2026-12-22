@@ -98,7 +98,7 @@ for (const width of WIDTHS)
         const where = `${lang} ${size}`;
         await expect(page.locator('.rb-eye').first()).toBeVisible();
         expect(await covered(page), where).toEqual([]);
-        expect(await page.evaluate(findReflowProblems), where).toEqual([]);
+        expect(await page.evaluate(findReflowProblems, width), where).toEqual([]);
         const eye = await page.locator('.rb-eye').first().boundingBox();
         const least = width < 768 ? 44 : 28;
         expect(eye?.width ?? 0, where).toBeGreaterThanOrEqual(least);
@@ -113,7 +113,10 @@ test('TC-R1-96-48 the keyboard reaches the eye button directly after its box', a
   await page.locator('#ft-password').focus();
   await page.keyboard.press('Tab');
   await expect(eye).toBeFocused();
-  expect(await focusedOutline(page)).toMatchObject({ width: '3px', style: 'solid' });
+  expect(await focusedOutline(page)).toMatchObject({
+    outlineWidth: '3px',
+    outlineStyle: 'solid',
+  });
   await page.keyboard.press('Enter');
   await expect(eye).toHaveText('Hide password');
   await expect(eye).toBeFocused();
