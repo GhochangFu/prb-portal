@@ -2,6 +2,7 @@
 // and D7, legacy problem 7): the audit values, the log lines of the limit, the metric attributes and
 // the Redis dump of a candidate run and of a staff run.
 import { createTelemetryMemory, startTelemetry, type TelemetryMemory } from '@prb/telemetry';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   P1,
@@ -16,6 +17,8 @@ import {
 import { RESET_COMPLETE } from './account-flows.js';
 import { IPA, IPB, IPC, ipn, loginFrom, wrongLogin } from './login-lock-world.js';
 import { step1Of } from './login-lock-staff-world.js';
+import { KEYRE, expectNoClear } from './otp-ip-keys-world.js';
+import { RQ } from './staff-reset-world.js';
 import { Q1, Q2, STAFF, useStaffWorld } from './staff-world.js';
 
 const accounts = useAccountWorld();
@@ -87,12 +90,17 @@ function expectPlainLines(
   }
 }
 
-// The Redis dump has no entry of the list, and each key of the limit is a keyed hash.
-// The keys otp:ip:* of the OTP limit of R1-05 have the IP address in clear (they come from the OTP
-// of the password reset, not from the login limit): they are left out of the check.
+// The Redis dump has no entry of the list, and each key of the limit is a keyed hash. The keys
+// otp:ip:* of the OTP limit have the keyed hash of the IP address (R1-71): they are in the check.
 function expectPlainRedis(dump: string, keys: string[], forbidden: string[]): void {
-  const blocks = dump.split(/\n(?! )/).filter((block) => !block.startsWith('otp:ip:'));
+  const blocks = dump.split(/\n(?! )/);
   expect(blocks.length).toBeGreaterThan(0);
+  const otpBlocks = blocks.filter((block) => block.startsWith('otp:ip:'));
+  expect(otpBlocks.length).toBeGreaterThan(0);
+  for (const block of otpBlocks) {
+    expect(block.split('\n')[0]?.split(' ')[0]).toMatch(KEYRE);
+    expectNoClear(block);
+  }
   const text = blocks.join('\n');
   for (const value of forbidden) expect(text).not.toContain(value);
   expect(keys.length).toBeGreaterThan(0);
@@ -128,6 +136,15 @@ describe('no secret in the outputs of the login limit', () => {
       for (let i = 0; i < 5; i += 1) await wrongLogin(c, '9876500003', IPA);
       for (let n = 21; n <= 40; n += 1) await wrongLogin(c, '9876500004', ipn(n));
       expect((await loginFrom(c, '9876500003', P2, IPA)).status).toBe(429);
+      // R1-71: an OTP request of the password reset from IPA (an otp:ip: key of IPA).
+      expect(
+        (
+          await c.send('post', '/candidate/v1/password-reset/otp', {
+            body: { login: '9876500002' },
+            ip: IPA,
+          })
+        ).status,
+      ).toBe(202);
       // TC-R1-46-30 (a): the password reset of A1 clears the lock.
       w.at(70);
       const token = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
@@ -204,6 +221,8 @@ describe('no secret in the outputs of the login limit', () => {
       });
       expect(unlocked.status).toBe(204);
 
+      // R1-71: an OTP request of the staff password reset from IPB (an otp:ip: key of IPB).
+      expect((await RQ(m, 'nobody@prb.example.test', { ip: IPB })).status).toBe(202);
       const ips = [IPA, IPB, IPC];
       const emails = [sa1.account.email, pu1.account.email, 'nobody@prb.example.test'];
       const full = [...ips, ...emails, Q1, Q2, '$argon2id$'];
@@ -236,5 +255,11 @@ describe('no secret in the outputs of the login limit', () => {
     } finally {
       await telemetry.shutdown();
     }
+  });
+
+  it('TC-R1-71-24 the Redis check of the login limit has no exclusion of otp:ip:', () => {
+    const text = readFileSync(new URL(import.meta.url), 'utf8');
+    const exclusion = ['filter((block) => !block', '.startsWith('].join('');
+    expect(text).not.toContain(exclusion);
   });
 });

@@ -13,6 +13,7 @@ import {
   expectAccepted,
   expectInvalid,
   expectLimited,
+  tableCounts,
   useOtpApiWorld,
 } from './otp-world.js';
 import type { CandidateApp, OtpApiWorld, Row } from './otp-world.js';
@@ -68,17 +69,6 @@ const TTL_MAX: [string, number][] = [
   ['otp:rcpt:', 3660],
   ['otp:ip:', 660],
 ];
-
-// The row count of each table of the schema public of prb_central. The SQL is 1 fixed text:
-// format('%I') quotes each table name.
-async function tableCounts(w: OtpApiWorld): Promise<Record<string, number>> {
-  return w.central(async (c) => {
-    const result = await c.query<{ name: string; n: number }>(
-      "select table_name as name, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', table_name), false, true, '')))[1]::text::int as n from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name",
-    );
-    return Object.fromEntries(result.rows.map((row) => [row.name, row.n]));
-  });
-}
 
 interface JoinedLine {
   event: unknown;

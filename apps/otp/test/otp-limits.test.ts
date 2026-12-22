@@ -1,12 +1,6 @@
 // The limits of the request route in Redis: the resend cooldown, the limit for each recipient and
 // the limit for each IP address, also for requests at the same time (R1-05).
-import {
-  ipLimitKey,
-  otpIpCounterKey,
-  otpRecipientCounterKey,
-  recipientHash,
-  windowNumber,
-} from '@prb/notify';
+import { otpRecipientCounterKey, recipientHash, windowNumber } from '@prb/notify';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN } from './helpers.js';
@@ -17,6 +11,7 @@ import {
   expectAccepted,
   expectError,
   expectLimited,
+  ipCounterKey,
   useOtpApiWorld,
 } from './otp-world.js';
 import type { CandidateApp, OtpApiWorld } from './otp-world.js';
@@ -37,7 +32,7 @@ function recipientCounter(w: OtpApiWorld, mobile: string): Promise<string | null
 }
 
 function ipCounter(w: OtpApiWorld, ip: string): Promise<string | null> {
-  return w.redis.get(otpIpCounterKey('req', ipLimitKey(ip), windowNumber(w.now(), 600)));
+  return w.redis.get(ipCounterKey(w.env.OTP_HMAC_KEY, 'req', ip, windowNumber(w.now(), 600)));
 }
 
 async function requestAll(app: CandidateApp, mobiles: string[], ip: string): Promise<void> {

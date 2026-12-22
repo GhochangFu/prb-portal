@@ -31,6 +31,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
+import { KEYRE } from './otp-ip-keys-world.js';
 import { startRealWorker, startStaffApp, type RealWorker } from './queue-redis-world.js';
 
 const RESET_OTP = '/candidate/v1/password-reset/otp';
@@ -112,6 +113,7 @@ async function otpSteps(w: AccountWorld, jobs: Redis): Promise<void> {
   expect(await ra.exists(otpStateKey('registration', h), otpCooldownKey(h))).toBe(2);
   expect(await ra.keys(`otp:rcpt:${h}:*`)).not.toEqual([]);
   expect(await ra.keys('otp:ip:req:*')).not.toEqual([]);
+  for (const key of await ra.keys('otp:ip:*')) expect(key).toMatch(KEYRE);
   expect(await ra.keys('bot:*')).not.toEqual([]);
 
   await until(() => w.fs.sent.length > before, WAIT_MS, 'the SMS');

@@ -5,13 +5,14 @@
 // notification worker W of @prb/notify with the fake adapters FS and FE (item plan P2, P3, P6).
 // With the directory D, O uses no PostgreSQL. With the real directory (R1-06), O reads the
 // directory with the login prb_otp_dir.
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { loadBotCheckConfig } from '@prb/bot-check';
 import {
   createFakeSmsAdapter,
   createMemoryEmailAdapter,
   decryptJobPayload,
+  ipLimitKey,
   loadNotifyConfig,
   loadOtpConfig,
   normalizeRecipient,
@@ -52,6 +53,29 @@ export const ACC = '{"status":"accepted","expiresInSeconds":600,"resendAfterSeco
 export const REQUEST = '/candidate/v1/otp/request';
 export const VERIFY = '/candidate/v1/otp/verify';
 export const CHALLENGE = '/candidate/v1/bot-check/challenge';
+
+// The form of a key name of the IP limit (R1-71): the kind, the keyed hash and the window.
+export const KEYRE = /^otp:ip:(req|verify):[0-9a-f]{64}:\d+$/;
+// The texts of an IP address in clear that no key name and no value can have (R1-71).
+export const CLEAR = ['203.0.113.7', '203.0.113.8', '198.51.100.', '2001:db8', '::/64', '::ffff:'];
+
+export function expectNoClear(text: string): void {
+  for (const value of CLEAR) expect(text).not.toContain(value);
+}
+
+// The expected key name of the IP limit: the hash H(k, x) of the IP limit key x, computed here
+// with createHmac (not with the code under test).
+export function ipCounterKey(
+  hmacKey: string,
+  kind: 'req' | 'verify',
+  ip: string,
+  window: number,
+): string {
+  const hash = createHmac('sha256', hmacKey)
+    .update(`ip:${ipLimitKey(ip)}`)
+    .digest('hex');
+  return `otp:ip:${kind}:${hash}:${String(window)}`;
+}
 
 // 202 with the body text ACC (or the text of other settings).
 export function expectAccepted(res: request.Response, text = ACC): void {
@@ -221,6 +245,17 @@ export interface OtpApiWorld {
 }
 
 const CENTRAL = 'prb_central';
+
+// The row count of each table of the schema public of prb_central. The SQL is 1 fixed text:
+// format('%I') quotes each table name.
+export async function tableCounts(w: OtpApiWorld): Promise<Record<string, number>> {
+  return w.central(async (c) => {
+    const result = await c.query<{ name: string; n: number }>(
+      "select table_name as name, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', table_name), false, true, '')))[1]::text::int as n from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name",
+    );
+    return Object.fromEntries(result.rows.map((row) => [row.name, row.n]));
+  });
+}
 const WAIT_STEP_MS = 50;
 const WAIT_LIMIT_MS = 30_000;
 const FRESH_MOBILES = Array.from({ length: 50 }, (_, i) => String(9876590000 + i));
