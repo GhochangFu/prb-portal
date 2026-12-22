@@ -27,6 +27,9 @@
   --density-body: 0.875rem; /* 14 px */
   --density-body-lh: 1.25rem;
   --density-help: 0.71875rem; /* 11.5 px */
+  /* Each button and field of the portal, also outside the compact scope (owner decision 3). */
+  --control-h: var(--density-control-h);
+  --control-h-sm: var(--density-control-h);
 }
 
 @media (width < 768px) {
@@ -1270,6 +1273,10 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
   flex: 0 1 var(--field-w-xs);
   min-width: max(2.75rem, 44px);
 }
+/* The day box has the calendar icon: room for its 2 digits at 320 px with A+. */
+.rb-portal .rb-compact .rb-dob > .rb-field:has(> .rb-ctl-lead) {
+  min-width: 5rem;
+}
 .rb-portal .rb-compact .rb-dob > .rb-field:last-child {
   flex-basis: var(--field-w-sm);
 }
@@ -1941,10 +1948,6 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
 
 /* A link on its own line of an account card (Forgot your password?) is a target of 24 px on a
    desktop and 44 px on a phone (revamp §6.3; TC-R1-62-35). */
-.rb-portal .rb-account-card {
-  --control-h: var(--density-control-h);
-  --control-h-sm: var(--density-control-h);
-}
 .rb-portal .rb-account-card :is(.rb-input, .rb-select) {
   height: var(--control-h);
   padding-top: 0;

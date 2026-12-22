@@ -48,9 +48,9 @@ Load them with `https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;60
 - The application form is one left-aligned column at `form-max` (760px). Put two fields on one row only when they are parts of one answer. Size each input to its answer: `field-w-xs` for day, month, height; `field-w-sm` for year, PIN, mobile; `field-w-md` for names. Full width only for addresses.
 - Dashboard and listings use `container-max` (1200px) with a card grid of `minmax(320px, 1fr)` and `space-6` gaps.
 - Controls are `control-h` (48px) tall, a full touch target; `control-h-sm` (40px) inside cards and tables. In the candidate portal a field and a button are 38px on a desktop and at least 44px on a phone (owner decision O3 of 2026-12-22).
-- Radii are small and few: `radius-base` 4px for controls and notices, `radius-lg` 6px for cards and modals, `radius-sm` 2px for badges and checkboxes, `radius-full` for radios, step markers and the seal. Bands (utility bar, header, footer) are square.
+- Radii are small and few: `radius-control` 6px for controls, `radius-base` 4px for notices, `radius-card` 8px for cards and modals, `radius-sm` 2px for checkboxes, `radius-full` for badges, radios, step markers and the seal. Bands (utility bar, header, footer) are square.
 - The console shell: `utility-bar-h` 36, `header-h` 72, the page, the footer. The portal shell: a navy row of 56px, an orange menu bar of 38px, the page, the footer.
-- The console header (`rb-header`) is `surface` with a 4px line in `primary` at its top edge. The portal header is the navy row and the orange menu bar; the current page is a light tab in the bar. No header has a wave or another decoration. High contrast has a plain header with a `line` border (GIGW). On phones the stepper and header may stick at `z-header`.
+- The console header (`rb-header`) is `surface` with a 4px line in `primary` at its bottom edge. The portal header is the navy row and the orange menu bar; the current page is a light tab in the bar. No header has a wave or another decoration. High contrast has a plain header with a `line` border (GIGW). On phones the stepper and header may stick at `z-header`.
 
 ## The stitch
 
@@ -61,14 +61,14 @@ Load them with `https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;60
 ## States
 
 - **Browser surfaces:** `rb-root` sets `caret-color` and `accent-color` to `primary-text`, and text selection to `primary` with `on-primary` text, in every theme.
-- **Focus:** a `focus-width` (3px) solid `focus-ring` outline with a 2px offset on every interactive element (no offset on inputs, which also darken their border to `ink`). On `brand-deep` bands use `focus-ring-inverse`. The ring is blue in Light and Dark and white on navy and orange grounds. Never remove it.
-- **Hover:** inputs and choices darken their border to `ink`; primary buttons go to `primary-hover`; secondary buttons fill `primary-soft`; menu items take `surface-hover`. Only interactive things react to hover: never a table row, card or badge that does nothing. Transitions are 150 ms on colour only.
+- **Focus:** a `focus-width` (3px) solid `focus-ring` outline with a 2px offset on every interactive element (no offset on inputs, which also take a border in the ring colour). On `brand-deep` bands use `focus-ring-inverse`. The ring is blue in Light and Dark and white on navy and orange grounds. Never remove it.
+- **Hover:** inputs and choices take a `primary-text` border; primary buttons go to `primary-hover`; secondary buttons take a darker gradient (`surface` to `surface-hover`); menu items take `surface-hover`. Only interactive things react to hover: never a table row, card or badge that does nothing. Transitions are 150 ms on colour only.
 - **Error:** a `danger` input border at the same width, the message with its alert icon in bold `danger-text` directly under the input, and the `ErrorSummary` at the top of the section with links to each field. No one-sided bars anywhere in the system, on fields, cards or notices.
 - **Raised and inset:** a button is raised (a light gradient and `shadow-raised`-type shadows), a text box is inset, a list is raised with an orange arrow block, and a radio button or a checkbox is in a full-row button. High contrast and forced colours have no gradient and no shadow.
 - **Pressed:** a button goes down 2px and loses its raised shadow while pressed.
 - **Correct:** a green edge, a check mark and a text, only for a value that the server or a field rule confirmed.
 - **Locked:** a dashed edge and a lock.
-- **Disabled:** `surface-sunken` with `ink-disabled` text and a `line` border, and a hint that says why. Prefer leaving an action enabled and explaining the problem when pressed.
+- **Disabled:** `surface-sunken` with `ink-disabled` text and a dashed `line-strong` border, and a hint that says why. Prefer leaving an action enabled and explaining the problem when pressed.
 - **Busy:** `aria-busy="true"`, the `rb-spinner` and a changed label ("Submitting…").
 - **Saved:** every "Save and continue" saves a draft and says so in the section's one status line (`rb-form-status`). A `success` notice confirms only actions the candidate would doubt (payment, submission, upload), and only after the server has answered.
 - **Containment:** one layer. Never a bordered or tinted box inside a card or panel; inside one, use a plain line (`rb-inline-warning`) or a block over a `line-soft` rule.

@@ -387,6 +387,7 @@
 /* Steps and stages: done = the success colours and a tick, current = the orange fill. */
 :where(html:not([data-theme="contrast"])) .rb-step[data-state="done"] .rb-step-mark, :where(html:not([data-theme="contrast"])) .rb-stage[data-state="done"] .rb-stage-dot { border-color: var(--success); background: var(--success-soft); color: var(--success-text); }
 :where(html:not([data-theme="contrast"])) .rb-step[data-state="current"] .rb-step-mark, :where(html:not([data-theme="contrast"])) .rb-stage[data-state="current"] .rb-stage-dot { border-color: var(--primary-edge); background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary); color: var(--on-primary); }
+:where(html:not([data-theme="contrast"])) .rb-stage[data-state="failed"] .rb-stage-dot { color: var(--surface); }
 /* Shell: the white header of the console has an orange line, inside its height. */
 :where(html:not([data-theme="contrast"])) .rb-header { box-shadow: inset 0 -4px 0 var(--primary); }
 :where(html:not([data-theme="contrast"])) .rb-utility a:hover, :where(html:not([data-theme="contrast"])) .rb-utility button:hover { background: var(--brand-deep-hover); }

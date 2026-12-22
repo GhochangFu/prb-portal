@@ -30,9 +30,9 @@ const BUNDLE_CSS = join(repoDir, 'docs/design-system/components/bundle.css');
 /** The SHA-256 of the 4 files: a change of a shared token or recipe is a decision (last: R1-96). */
 const SHA256: Readonly<Record<string, string>> = {
   [TOKENS_CSS]: '89c94826089dad644261c482d44291b7fca7b2651c85192093d530d99b22eef9',
-  [RECIPES_CSS]: '7bb03ab6c2bfb6e8d8887276c9095bde8050f7568625716464552b0b1cafedff',
+  [RECIPES_CSS]: 'a764bbe1f5400534951e385d410d0d78583158e230788f00ce7777ae78a0b48a',
   [TOKENS_JSON]: '7e0993e4549f23de8a6eba3a48d2eb84f85b39cd5e4bef24948964db461dc7af',
-  [BUNDLE_CSS]: 'b95c97252e113b88a222613ec089fff5a53e27d60898e3a2c31f440a3fbc024b',
+  [BUNDLE_CSS]: '51efd58f472d9a9a457ed35c8fe119e42c740b8415fab1bc40d490761972f0e2',
 };
 
 const COMPACT_PREFIXES = [

@@ -2009,6 +2009,10 @@
   background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
   color: var(--on-primary);
 }
+/* The cross on the danger colour, which is light in Dark. */
+:where(html:not([data-theme='contrast'])) .rb-stage[data-state='failed'] .rb-stage-dot {
+  color: var(--surface);
+}
 
 /* Shell: the white header of the console has an orange line, inside its height. */
 :where(html:not([data-theme='contrast'])) .rb-header {

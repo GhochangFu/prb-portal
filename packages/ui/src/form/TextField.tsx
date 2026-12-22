@@ -29,7 +29,8 @@ export interface TextFieldProps {
   icon?: IconName | undefined;
   /**
    * The state "correct" and its text. Only for a value that the server or a field rule confirmed.
-   * An error of the same field wins.
+   * An error of the same field wins. If the value can be confirmed later, give the prop from the start
+   * (`success={undefined}`): then the box keeps the typed value.
    */
   success?: string | undefined;
   /** Only for `type="password"`: a button that shows and hides the password. */
@@ -46,12 +47,10 @@ export function TextField(props: TextFieldProps): ReactElement {
   const correct = error === undefined && props.success !== undefined;
   const successId = correct ? `${id}-success` : undefined;
   const withButton = props.showPassword === true && props.type === 'password';
-  // `readOnly` in the props, true or false: the box stays the same element when it becomes locked.
+  // `readOnly` or `success` in the props, also with no value: the box stays the same element (and
+  // keeps its typed value) when it becomes locked or correct.
   const decorated =
-    props.icon !== undefined ||
-    props.success !== undefined ||
-    props.readOnly !== undefined ||
-    withButton;
+    props.icon !== undefined || 'success' in props || props.readOnly !== undefined || withButton;
   const box = {
     className: grouped || decorated ? 'rb-input' : `rb-input${widthClass}`,
     id,
@@ -75,7 +74,7 @@ export function TextField(props: TextFieldProps): ReactElement {
   const mark =
     markName === undefined || suffix !== undefined ? null : <BoxSign end name={markName} />;
   const signClasses = [
-    props.icon === undefined || prefix !== undefined ? '' : ' rb-ctl-lead',
+    props.icon === undefined || grouped ? '' : ' rb-ctl-lead',
     mark === null ? '' : ' rb-ctl-trail',
     withButton ? ' rb-ctl-button' : '',
   ].join('');
@@ -93,7 +92,7 @@ export function TextField(props: TextFieldProps): ReactElement {
       )}
       {grouped ? (
         <div className={`rb-input-group${signClasses}${widthClass}`}>
-          {prefix === undefined ? null : (
+          {prefix === undefined && props.icon === undefined ? null : (
             <span className="rb-input-affix">
               {props.icon === undefined ? null : <Icon name={props.icon} />}
               {prefix}
