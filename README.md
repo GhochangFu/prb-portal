@@ -3884,7 +3884,8 @@ Node tests and the browser test use the same files. To add a vector:
 `pnpm --filter @prb/rules test:browser` builds the package and runs all vectors in headless
 Chromium 2 times: with the time zone `Asia/Kolkata` and the locale `en-IN`, and with the time zone
 `America/Los_Angeles` and the locale `bn-IN`. The page has no `process` global during the run. The
-report is `packages/rules/reports/e2e-junit.xml`. The CI runs it in the step "e2e (Playwright)".
+report is `packages/rules/reports/e2e-junit.xml`. The CI runs it in the step
+"e2e pages (Playwright)" of `test (e2e-pages)`.
 
 1. One time: `pnpm --filter portal exec playwright install chromium`.
 2. `pnpm --filter @prb/rules test:browser`.
