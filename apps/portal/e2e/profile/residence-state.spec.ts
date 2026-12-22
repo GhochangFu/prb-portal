@@ -26,7 +26,11 @@ test.describe('R1-93 the state of permanent residence', () => {
     await page.goto('/profile?edit=personal');
     const form = page.locator('form');
     await expect(form.locator('.rb-notice').filter({ hasText: WARNING })).toBeVisible();
-    const state = form.getByLabel('State of permanent residence', { exact: true });
+    // The label has the required mark, so the field is found by its id; the label text is checked.
+    const state = form.locator('#permanentStateCode');
+    await expect(form.locator('label[for="permanentStateCode"]')).toContainText(
+      'State of permanent residence',
+    );
     const category = form.getByRole('combobox', { name: 'Category' });
     // The state comes before the category in the form.
     const before = await state.evaluate(
@@ -120,10 +124,9 @@ test.describe('R1-93 the state of permanent residence', () => {
     await page.goto('/bn/profile?edit=personal');
     const warning = bnTexts['profile.notice.stateWarning'] ?? 'missing';
     await expect(page.locator('form').locator('.rb-notice')).toContainText(warning);
-    await expect(
-      page.locator('form').getByLabel(bnTexts['profile.field.permanentState'] ?? 'missing', {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(page.locator('form label[for="permanentStateCode"]')).toContainText(
+      bnTexts['profile.field.permanentState'] ?? 'missing',
+    );
+    await expect(page.locator('form #permanentStateCode')).toBeVisible();
   });
 });

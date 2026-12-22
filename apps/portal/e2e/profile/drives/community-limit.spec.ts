@@ -10,6 +10,17 @@ function main(page: Page): Locator {
   return page.getByRole('main');
 }
 
+// The texts of the options of a select that have a value (not the empty first option).
+async function optionTexts(select: Locator): Promise<string[]> {
+  return select
+    .locator('option')
+    .evaluateAll((all) =>
+      all
+        .filter((o) => (o as HTMLOptionElement).value !== '')
+        .map((o) => o.textContent.trim()),
+    );
+}
+
 test.describe('R1-93 a community limited by the category', () => {
   test.beforeEach(async ({ area }) => {
     await area.drive();
@@ -24,13 +35,10 @@ test.describe('R1-93 a community limited by the category', () => {
     await drives.setClock(T_EFR);
     expect((await apply.draft(page, EFR)).status()).toBe(201);
     await page.goto(`${EFR_APPLY}?section=personal`);
-    const community = main(page).getByText('Community', { exact: true }).first();
+    // The field is optional: its label is "Community (optional)".
+    const community = main(page).getByRole('combobox', { name: /^Community/ });
     await expect(community).toBeVisible();
-    await expect(main(page)).toContainText('Gorkha');
-    await expect(main(page)).toContainText('Jalda');
-    for (const name of ['Rabha', 'Meche', 'Kachari', 'Garo', 'Koch']) {
-      await expect(main(page), name).not.toContainText(name);
-    }
+    await expect.poll(() => optionTexts(community)).toEqual(['Gorkha', 'Jalda']);
 
     await page.context().clearCookies();
     await drives.setClock(new Date().toISOString());
@@ -38,9 +46,11 @@ test.describe('R1-93 a community limited by the category', () => {
     await drives.setClock(T_EFR);
     expect((await apply.draft(page, EFR)).status()).toBe(201);
     await page.goto(`${EFR_APPLY}?section=personal`);
-    for (const name of ['Gorkha', 'Jalda', 'Rabha', 'Meche', 'Kachari', 'Garo']) {
-      await expect(main(page), name).toContainText(name);
-    }
-    await expect(main(page)).not.toContainText('Koch');
+    const stCommunity = main(page).getByRole('combobox', { name: /^Community/ });
+    await expect(stCommunity).toBeVisible();
+    // The ST communities and the open ones; not Koch/Rajbansi (SC only).
+    await expect
+      .poll(async () => (await optionTexts(stCommunity)).sort())
+      .toEqual(['Garo', 'Gorkha', 'Jalda', 'Kachari', 'Meche', 'Rabha']);
   });
 });

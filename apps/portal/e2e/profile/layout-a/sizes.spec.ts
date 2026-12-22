@@ -223,6 +223,8 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
         'profile.field.fatherName',
         'profile.field.motherName',
         'profile.field.gender',
+        // R1-93: the locked state of permanent residence.
+        'profile.field.permanentState',
         'frame.category',
         'profile.field.maritalStatus',
         'profile.field.husbandName',
@@ -248,8 +250,7 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
     ];
     const ADDRESS_LABELS: readonly [string, MessageKey][] = [
       ['permanent-line', 'profile.field.line'],
-      ['permanent-stateCode', 'profile.field.state'],
-      ['confirmPermanentStateCode', 'profile.field.confirmState'],
+      // R1-93: the locked state is a read-only value (no label element, no confirmation select).
       ['permanent-districtCode', 'profile.field.district'],
       ['permanent-policeStationCode', 'profile.field.policeStation'],
       ['permanent-postOffice', 'profile.field.postOffice'],

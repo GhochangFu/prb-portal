@@ -27,7 +27,6 @@ import {
 
 const LANGS: readonly Lang[] = ['en', 'bn'];
 const PERSONAL_PUT = '/candidate/v1/profile/personal';
-const ADDRESS_PUT = '/candidate/v1/profile/address';
 
 function near(actual: number, expected: number, label: string, tolerance = 1): void {
   expect(
@@ -140,7 +139,10 @@ test.describe('the edit forms of the profile in layout A', () => {
     expect(await styleOf(h3, 'text-transform')).toBe('uppercase');
 
     const ro = page.locator('#personal form .rb-rofield');
-    await expect(ro).toHaveCount(2);
+    // R1-93: the 3rd read-only value is the locked state of permanent residence.
+    await expect(ro).toHaveCount(3);
+    await expect(ro.nth(2).locator('.rb-label')).toHaveText('State of permanent residence');
+    await expect(ro.nth(2).locator('.rb-rofield-value')).toHaveText('West Bengal');
     const name = ro.nth(0);
     await expect(name.locator('.rb-label')).toHaveText("Candidate's name");
     await expect(name.locator('.rb-rofield-value')).toHaveText('ANANYA MONDAL');
@@ -494,7 +496,11 @@ test.describe('the edit forms of the profile in layout A', () => {
           if (size === V375) {
             const sizes = await page.locator('main form').evaluate((root) =>
               [...root.querySelectorAll('input, select')]
-                .filter((c) => !(c instanceof HTMLInputElement && c.type === 'radio'))
+                // R1-93: the hidden inputs of a locked state are not fields.
+                .filter(
+                  (c) =>
+                    !(c instanceof HTMLInputElement && (c.type === 'radio' || c.type === 'hidden')),
+                )
                 .map((c) => {
                   const box = c.getBoundingClientRect();
                   const gridBox = c.closest('.rb-fieldgrid')?.getBoundingClientRect();
@@ -628,7 +634,15 @@ test.describe('the edit forms of the profile in layout A', () => {
     test.setTimeout(180_000);
     await emptyA2(page, world);
     const puts = recordPuts(page);
-    const ids = ['fatherName', 'motherName', 'gender', 'category', 'maritalStatus'];
+    // R1-93: the empty profile has no state of permanent residence: its select is the 1st error.
+    const ids = [
+      'permanentStateCode',
+      'fatherName',
+      'motherName',
+      'gender',
+      'category',
+      'maritalStatus',
+    ];
     for (const lang of LANGS) {
       for (const size of [V1280, V375]) {
         const at = `${lang} ${String(size.width)}`;
@@ -655,7 +669,7 @@ test.describe('the edit forms of the profile in layout A', () => {
         ).toBe(true);
         await expect(summary, at).toBeFocused();
         await expect(summary.locator('h2'), at).toHaveText(
-          t(lang, 'errsum.many', { n: formatNumber(5, lang) }),
+          t(lang, 'errsum.many', { n: formatNumber(6, lang) }),
         );
         const texts = ids.map((id) => t(lang, `profile.error.${id}.required` as MessageKey));
         const links = summary.locator('a');
@@ -788,11 +802,13 @@ test.describe('the edit forms of the profile in layout A', () => {
     for (const size of [V1280, V375]) {
       const at = String(size.width);
       await world.reset();
-      await fullA1(page, world);
+      // R1-93: a profile with no address and no state of residence (the address form then asks the
+      // state and its confirmation; a saved state is locked and has no confirmation select).
+      await emptyA2(page, world);
       const puts = recordPuts(page);
       await page.setViewportSize(size);
       await open(page, '/profile?edit=address');
-      await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
+      await page.locator('#permanent-stateCode').selectOption({ label: 'West Bengal' });
       const confirm = page.locator('#confirmPermanentStateCode');
       await expect(confirm).toHaveValue('');
       await confirm.selectOption({ label: 'Assam' });
@@ -815,11 +831,9 @@ test.describe('the edit forms of the profile in layout A', () => {
         );
       }
       await confirm.selectOption({ label: 'West Bengal' });
-      expect(await saveAndWait(page, ADDRESS_PUT), at).toBe(200);
-      await expect(page).toHaveURL(`${ORIGIN}/profile?saved=address#address`);
-      await open(page, '/profile?edit=address');
-      await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-      await expect(confirm).toHaveValue('');
+      await saveButton(page).click();
+      await expect(error, at).toHaveCount(0);
+      expect(puts, at).toHaveLength(0);
     }
   });
 });

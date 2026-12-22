@@ -108,8 +108,9 @@ test.describe('the Advertisements list in layout A', () => {
     const sizes: PageSizes = await page.evaluate(readPageSizes);
     const baseline = JSON.parse(await readFile(SIZES, 'utf8')) as { profile: PageSizes };
     expect(sizes).toEqual(baseline.profile);
-    // TC-R1-78-54 (R1-78): the profile is in layout A (old: count 0, 48 px).
-    await expect(page.locator('.rb-compact')).toHaveCount(9);
+    // TC-R1-78-54 (R1-78): the profile is in layout A (old: count 0, 48 px). R1-93: 10 with the field
+    // grid of the state of permanent residence.
+    await expect(page.locator('.rb-compact')).toHaveCount(10);
     expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(32);
   });
 

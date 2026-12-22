@@ -92,8 +92,9 @@ test.describe('R1-59 guard tests', () => {
       expect(record).toEqual(JSON.parse(await readFile(SIZES, 'utf8')) as unknown);
     }
     // TC-R1-78-53 (revamp §6.5): the profile form is in layout A: the strip, the section list, the
-    // form card, the 2 field grids of the personal form and the 4 read cards (old: 0).
-    expect(profile.compactCount).toBe(9);
+    // form card, the 2 field grids of the personal form and the 4 read cards (old: 0). R1-93: and
+    // the field grid of the state of permanent residence.
+    expect(profile.compactCount).toBe(10);
     // TC-R1-62-31 (revamp §6.5): the Advertisements list is in layout A, 1 rb-compact card for
     // each of the 3 drives of T1 (old: 0).
     expect(drivesPage.compactCount).toBe(3);

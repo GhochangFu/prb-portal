@@ -190,7 +190,6 @@ test.describe('the anchors of the profile forms in layout A', () => {
         '?edit=personal': () => page.locator('#motherName').fill('রহিমা বিবি'),
         '?edit=address': async () => {
           await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-          await page.locator('#confirmPermanentStateCode').selectOption('IN-WB');
           await page.locator('#permanent-pinCode').fill('713304');
         },
         '?edit=education': () => page.locator('#items-1-grade').fill('B+'),

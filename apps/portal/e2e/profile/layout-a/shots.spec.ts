@@ -93,7 +93,8 @@ async function act(page: Page, item: Shot): Promise<void> {
   }
   if (item.action === 'errors') {
     await page.locator('main').getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('main [role="alert"] a')).toHaveCount(5);
+    // R1-93: the state of permanent residence of the empty profile is the 6th error.
+    await expect(page.locator('main [role="alert"] a')).toHaveCount(6);
   }
   if (item.action === 'addressNo') {
     const question = page.getByRole('group', { name: t('en', 'profile.communicationSame') });

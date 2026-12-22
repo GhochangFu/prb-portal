@@ -174,7 +174,6 @@ test.describe('the behaviour of the profile forms in layout A', () => {
 
     await open(page, '/profile?edit=address');
     await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-    await page.locator('#confirmPermanentStateCode').selectOption('IN-WB');
     await page.locator('#permanent-pinCode').fill('713304');
     expect(await saveAndWait(page, ADDRESS_PUT)).toBe(200);
     await expect(page).toHaveURL(`${ORIGIN}/profile?saved=address#address`);
@@ -336,7 +335,6 @@ test.describe('the behaviour of the profile forms in layout A', () => {
     const puts = recordPuts(page);
     await open(page, '/profile?edit=address');
     await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-    await page.locator('#confirmPermanentStateCode').selectOption('IN-WB');
     await page.locator('#permanent-pinCode').fill('713304');
     await saveButton(page).dblclick();
     await expect(page).toHaveURL(`${ORIGIN}/profile?saved=address#address`);
@@ -384,7 +382,6 @@ test.describe('the behaviour of the profile forms in layout A', () => {
         action: 'profile.address_update',
         change: async () => {
           await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-          await page.locator('#confirmPermanentStateCode').selectOption('IN-WB');
           await page.locator('#permanent-pinCode').fill('713304');
         },
         keys: [
