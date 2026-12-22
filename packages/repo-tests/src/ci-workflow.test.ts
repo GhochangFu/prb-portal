@@ -12,6 +12,14 @@ interface Step {
   env?: Record<string, string>;
   with?: Record<string, string>;
 }
+// 1 entry of the matrix of the test job: a group of packages (`filter`), or a part of the browser
+// tests (`e2e`, and `shard` for the portal).
+interface Group {
+  group: string;
+  filter?: string;
+  e2e?: string;
+  shard?: string;
+}
 interface Job {
   name?: string;
   permissions?: Record<string, string>;
@@ -19,7 +27,7 @@ interface Job {
   env?: Record<string, string>;
   strategy?: {
     'fail-fast'?: boolean;
-    matrix?: { app?: string[]; include?: { group: string; filter: string }[] };
+    matrix?: { app?: string[]; include?: Group[] };
   };
   steps?: Step[];
 }
@@ -238,14 +246,24 @@ describe('the parallel test jobs in CI', () => {
     expect(Object.keys(job?.services ?? {}).sort()).toEqual(['postgres', 'redis']);
     expect(Object.keys(job?.env ?? {}).sort()).toEqual(['TEST_POSTGRES_URL', 'TEST_REDIS_URL']);
     const groups = job?.strategy?.matrix?.include ?? [];
-    expect(groups.map((g) => g.group)).toEqual(['audit', 'db', 'apps', 'e2e']);
+    expect(groups.map((g) => g.group)).toEqual([
+      'audit',
+      'db',
+      'apps',
+      'e2e-pages',
+      'e2e-portal-1',
+      'e2e-portal-2',
+      'e2e-console',
+    ]);
 
     // Each package with a test:ci script runs in exactly 1 group. The group `apps` takes each
     // package that no other group names, so a new package needs no change of the workflow.
     const all = testCiPackages();
     expect(all.length).toBeGreaterThan(15);
     const byGroup = Object.fromEntries(
-      groups.filter((g) => g.group !== 'e2e').map((g) => [g.group, selected(g.filter, all)]),
+      groups
+        .filter((g) => g.e2e === undefined)
+        .map((g) => [g.group, selected(g.filter ?? '', all)]),
     );
     for (const names of Object.values(byGroup)) {
       for (const name of names) expect(all).toContain(name);
@@ -253,12 +271,13 @@ describe('the parallel test jobs in CI', () => {
     expect(Object.values(byGroup).flat().sort()).toEqual(all);
     expect(byGroup.audit).toEqual(['@prb/audit']);
     expect(groups.find((g) => g.group === 'apps')?.filter).not.toMatch(/--filter=[^!]/);
-    expect(groups.find((g) => g.group === 'e2e')?.filter).toBe('');
+    // An entry is a group of packages or a part of the browser tests, not both and not nothing.
+    for (const g of groups) expect(g.filter === undefined, g.group).toBe(g.e2e !== undefined);
 
-    // The parallel run takes the filter of its group; the e2e group has no parallel run.
+    // The parallel run takes the filter of its group; the e2e parts have no parallel run.
     const steps = job?.steps ?? [];
     const parallel = steps.find((st) => st.run?.trim() === PARALLEL_RUN);
-    expect(parallel?.if).toBe("matrix.group != 'e2e'");
+    expect(parallel?.if).toBe('!matrix.e2e');
     expect(parallel?.env).toEqual({ FILTER: '${{ matrix.filter }}' });
 
     // The timing runs are in the group of their packages, after its parallel run (TC-R1-01-51).
@@ -271,8 +290,10 @@ describe('the parallel test jobs in CI', () => {
     ]);
     for (const st of timing) expect(st.if).toBe("matrix.group == 'apps'");
     expect(byGroup.apps).toEqual(expect.arrayContaining(['otp', 'api', 'worker', '@prb/rules']));
-    const e2e = steps.find((st) => st.name === 'e2e (Playwright)');
-    expect(e2e?.if).toBe("matrix.group == 'e2e'");
+    for (const kind of ['pages', 'portal', 'console']) {
+      const e2e = steps.find((st) => st.name === `e2e ${kind} (Playwright)`);
+      expect(e2e?.if).toBe(`matrix.e2e == '${kind}'`);
+    }
 
     // Each group keeps its reports under its own artifact name.
     const upload = steps.find((st) => st.uses?.startsWith('actions/upload-artifact@'));
@@ -289,21 +310,33 @@ const E2E_PROJECTS: Record<string, string[]> = {
   'ui-gallery': ['chromium'],
 };
 
+function linesOf(step: Step): string[] {
+  return (step.run ?? '').split('\n').map((line) => line.trim());
+}
+
 describe('the order of the browser tests in CI', () => {
   it('TC-R1-01-97 no browser test runs while the tests of another app start or remove containers', () => {
     // A container that starts or stops changes the network of the runner. Chromium then stops its
-    // open requests (net::ERR_NETWORK_CHANGED): a page loses a script or a font.
+    // open requests (net::ERR_NETWORK_CHANGED): a page loses a script or a font. So each part has
+    // its own runner, and a part has 1 run of Playwright tests: the tests that need no Docker, or
+    // the tests of 1 app that start containers.
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
-    const e2e = (wf.jobs.test?.steps ?? []).find((step) => step.name === 'e2e (Playwright)');
-    const lines = (e2e?.run ?? '').split('\n').map((line) => line.trim());
-    expect(lines.filter((line) => line.includes('test:e2e'))).toEqual([
-      'pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium || failed=1',
-      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --output=test-results/services || failed=1',
-      'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services || failed=1',
-    ]);
-    // Each run starts also when an earlier run failed, and the step fails at its end.
-    expect(lines).toContain('failed=0');
-    expect(lines.filter((line) => line !== '').at(-1)).toBe('exit $failed');
+    const runs = Object.fromEntries(
+      (wf.jobs.test?.steps ?? [])
+        .filter((step) => step.run?.includes('test:e2e'))
+        .map((step) => [step.if, linesOf(step).filter((line) => line.includes('test:e2e'))]),
+    );
+    expect(runs).toEqual({
+      "matrix.e2e == 'pages'": [
+        'pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium',
+      ],
+      "matrix.e2e == 'portal'": [
+        'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --shard="$SHARD" --output=test-results/services',
+      ],
+      "matrix.e2e == 'console'": [
+        'E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services',
+      ],
+    });
   });
 
   it('TC-R1-01-97 the runs take each Playwright project, and each run keeps its own report', () => {
@@ -330,5 +363,90 @@ describe('the order of the browser tests in CI', () => {
       'apps/*/test-results/**/error-context.md',
       'apps/*/test-results/**/page-events.txt',
     ]);
+  });
+});
+
+describe('the parallel parts of the browser tests in CI', () => {
+  const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
+  const groups = wf.jobs.test?.strategy?.matrix?.include ?? [];
+  const parts = groups.filter((g) => g.e2e !== undefined);
+  const steps = wf.jobs.test?.steps ?? [];
+  const runs = steps.filter((step) => step.run?.includes('test:e2e'));
+
+  it('TC-R1-98-01 the browser tests run in 4 parts, and a failed part does not stop the others', () => {
+    expect(parts.map((g) => [g.group, g.e2e])).toEqual([
+      ['e2e-pages', 'pages'],
+      ['e2e-portal-1', 'portal'],
+      ['e2e-portal-2', 'portal'],
+      ['e2e-console', 'console'],
+    ]);
+    expect(wf.jobs.test?.strategy?.['fail-fast']).toBe(false);
+  });
+
+  it('TC-R1-98-02 the shards of the portal parts are complete, each 1 time', () => {
+    // A missing shard would leave its tests out, and no check would fail.
+    const portal = parts.filter((g) => g.e2e === 'portal');
+    expect(portal.length).toBeGreaterThanOrEqual(2);
+    expect(portal.map((g) => g.shard)).toEqual(
+      portal.map((_, index) => `${String(index + 1)}/${String(portal.length)}`),
+    );
+    for (const g of groups.filter((x) => x.e2e !== 'portal')) expect(g.shard).toBeUndefined();
+    const step = runs.find((st) => st.if === "matrix.e2e == 'portal'");
+    expect(step?.env).toEqual({ SHARD: '${{ matrix.shard }}' });
+  });
+
+  it('TC-R1-98-03 each Playwright project with tests is in exactly 1 part', () => {
+    const taken: string[] = [];
+    for (const line of runs.flatMap(linesOf).filter((text) => text.includes('test:e2e'))) {
+      const apps = [...line.matchAll(/--filter (\S+)/g)].map((match) => match[1]);
+      const projects = [...line.matchAll(/--project=(\S+)/g)].map((match) => match[1]);
+      for (const app of apps) {
+        for (const project of projects) taken.push(`${String(app)}:${String(project)}`);
+      }
+    }
+    const all = Object.entries(E2E_PROJECTS).flatMap(([app, projects]) =>
+      projects.filter((name) => !/-(setup|teardown)$/.test(name)).map((name) => `${app}:${name}`),
+    );
+    expect(taken.sort()).toEqual(all.sort());
+  });
+
+  it('TC-R1-98-04 each part installs the browser and builds its apps before its tests', () => {
+    const install = steps.findIndex((step) =>
+      step.run?.includes('playwright install --with-deps chromium'),
+    );
+    expect(steps[install]?.if).toBe('matrix.e2e');
+    expect(runs).toHaveLength(3);
+    for (const step of runs) {
+      expect(steps.indexOf(step)).toBeGreaterThan(install);
+      const lines = linesOf(step);
+      const test = lines.findIndex((line) => line.includes('test:e2e'));
+      const build = lines.findIndex((line) => line.startsWith('pnpm turbo run build '));
+      expect(build).toBeGreaterThanOrEqual(0);
+      expect(test).toBeGreaterThan(build);
+      const apps = [...(lines[test] ?? '').matchAll(/--filter (\S+)/g)].map((match) => match[1]);
+      const built = [...(lines[build] ?? '').matchAll(/--filter=(\S+)/g)].map((match) => match[1]);
+      expect(built).toEqual(apps);
+    }
+  });
+
+  it('TC-R1-98-05 no retry and no `only`, and a shard always has whole files', () => {
+    for (const app of Object.keys(E2E_PROJECTS)) {
+      const config = readFileSync(`${repoRoot}apps/${app}/playwright.config.ts`, 'utf8');
+      expect(config, app).toMatch(/^ {2}retries: 0,$/m);
+      expect(config, app).toMatch(/^ {2}forbidOnly: true,$/m);
+      // With fullyParallel, Playwright splits the tests of 1 file over the shards.
+      expect(config, app).not.toContain('fullyParallel: true');
+    }
+  });
+
+  it('TC-R1-98-06 the README names each test check and the number of all checks', () => {
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
+    for (const g of groups) expect(readme).toContain(`\`test (${g.group})\``);
+    let checks = 0;
+    for (const job of Object.values(wf.jobs)) {
+      const matrix = job.strategy?.matrix;
+      checks += matrix?.app?.length ?? matrix?.include?.length ?? 1;
+    }
+    expect(readme).toContain(`A pull request has ${String(checks)} checks`);
   });
 });
