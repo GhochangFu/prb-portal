@@ -148,8 +148,16 @@ test('TC-R1-96-48 the date boxes of an application form show their digits at 320
         if (canvas === null) return ['no canvas'];
         canvas.font = computed.font;
         const need = canvas.measureText(index === 2 ? '2003' : '28').width;
-        const room =
-          input.clientWidth - parseFloat(computed.paddingLeft) - parseFloat(computed.paddingRight);
+        const edges = [
+          'paddingLeft',
+          'paddingRight',
+          'borderLeftWidth',
+          'borderRightWidth',
+        ] as const;
+        const room = edges.reduce(
+          (width, edge) => width - parseFloat(computed[edge]),
+          input.getBoundingClientRect().width,
+        );
         if (room < need) problems.push(`${input.id}: ${String(room)} < ${String(need)}`);
         if (input.getBoundingClientRect().top !== top) problems.push(`${input.id}: other line`);
       }
