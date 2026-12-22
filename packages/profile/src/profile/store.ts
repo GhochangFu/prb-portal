@@ -253,6 +253,25 @@ export async function readStateMaster(db: Kysely<unknown>, stateCode: string): P
   return { code: row.code, nameEn: row.name_en, nameBn: row.name_bn, active: row.active };
 }
 
+/**
+ * R1-93 (owner answer Q7 b): the master row of the locked state of permanent residence (the stored
+ * state, else the state of the permanent address), or null. permanentMasters: the masters of the
+ * permanent address of the same row, when read (their state row is used when it is the same).
+ * Each read of the profile view gives this value to buildProfileView (item gate finding: the
+ * helpdesk view and the candidate view of 1 row are the same).
+ */
+export async function readResidenceState(
+  db: Kysely<unknown>,
+  row: ProfileRow | undefined,
+  permanentMasters: AddressMasters | null,
+): Promise<MasterView | null> {
+  const locked = row?.residenceStateCode ?? row?.permanent?.stateCode ?? null;
+  if (locked === null) return null;
+  return permanentMasters?.state.code === locked
+    ? permanentMasters.state
+    : readStateMaster(db, locked);
+}
+
 // The master rows of a stored address, also when a row is not active: the state and, for West
 // Bengal, the police station, its subdivision and the district of the subdivision. The foreign
 // keys of the table make sure that the rows are there and are linked; a missing row is an error.

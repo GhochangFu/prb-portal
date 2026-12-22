@@ -104,7 +104,8 @@ export function buildProfileView(input: {
   permanentMasters: AddressMasters | null;
   communicationMasters: AddressMasters | null;
   aadhaar: AadhaarView | null;
-  /** R1-93: the master row of the stored state of residence. Default: the state of the address. */
+  /** R1-93: the master row of the locked state (readResidenceState). Each read of the API gives
+   *  it; the default (the state of the address) is for the unit tests only. */
   residenceState?: MasterView | null;
 }): ProfileView {
   const { account, row, permanentMasters, communicationMasters } = input;

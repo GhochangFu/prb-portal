@@ -43,6 +43,7 @@ export {
   readAddressMasters,
   readParentNames,
   readProfileRow,
+  readResidenceState,
   readStateMaster,
   writeSection,
 } from './profile/store.js';

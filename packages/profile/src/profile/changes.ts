@@ -94,6 +94,12 @@ export function sectionDiff(
       next.category = change.personal.category;
       next.community = change.personal.community;
     }
+    // R1-93 (owner answer Q7 b): a row with no stored state of residence stores the state of the
+    // address in the same write, so the audit event has it (item gate finding).
+    if ((row?.residenceStateCode ?? null) === null) {
+      stored.residenceStateCode = null;
+      next.residenceStateCode = change.values.permanent.stateCode;
+    }
     return diffOf(stored, next);
   }
   if (change.section === 'education') {

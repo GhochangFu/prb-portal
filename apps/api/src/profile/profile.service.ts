@@ -54,7 +54,7 @@ import {
   parsePersonalForm,
   readAddressMasters,
   readProfileRow,
-  readStateMaster,
+  readResidenceState,
   sectionDiff,
   writeSection,
   type AadhaarView,
@@ -567,14 +567,8 @@ export class ProfileService {
     const permanentMasters = permanent === null ? null : await readAddressMasters(db, permanent);
     const communicationMasters =
       communication === null ? null : await readAddressMasters(db, communication);
-    // R1-93: the master row of the locked state, from the address masters when they have it.
-    const locked = lockedStateOf(row);
-    const residenceState =
-      locked === null
-        ? null
-        : permanentMasters?.state.code === locked
-          ? permanentMasters.state
-          : await readStateMaster(db, locked);
+    // R1-93: the master row of the locked state.
+    const residenceState = await readResidenceState(db, row, permanentMasters);
     return buildProfileView({
       account: {
         name: account.name,
