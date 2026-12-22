@@ -1,13 +1,12 @@
 // The OTP service (design 5.2, 15, 16). Redis holds the OTP states, the limits for each recipient
 // and each IP address, and the verification tokens. Each change of Redis is 1 atomic script. A
-// key or a value holds only keyed hashes, never a code, a recipient or a token. The service has no
-// log call: a caller logs only the masked recipient.
+// key or a value holds only keyed hashes, never a code, a recipient, a token or an IP address. The
+// service has no log call: a caller logs only the masked recipient.
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import type { OtpConfig } from '../config.js';
 import type { RecipientDirectory } from '../directory.js';
 import { NotifyError } from '../errors.js';
-import { ipLimitKey } from '../ip.js';
 import type { Notifier } from '../notifier.js';
 import { CHANNELS, PURPOSES, normalizeRecipient, recipientHash } from '../recipient.js';
 import type { Channel, Purpose } from '../recipient.js';
@@ -15,6 +14,7 @@ import { generateOtpCode, otpHash, otpHashMatches } from './code.js';
 import {
   otpCooldownKey,
   otpIpCounterKey,
+  otpIpHash,
   otpRecipientCounterKey,
   otpStateKey,
   otpTokenKey,
@@ -138,7 +138,7 @@ export function createOtpService(deps: {
   return {
     async requestOtp(input) {
       const target = checkTarget(input);
-      const ipKey = ipLimitKey(input.ip);
+      const ipHash = otpIpHash(hmacKey, input.ip);
       // Only the 2 password resets (candidate and staff) need an account. For an unknown
       // recipient, the service writes a state of the same form (a decoy) and gives the same
       // answer, but sends no message. The hash of a decoy is a random value, not the hash of a
@@ -162,7 +162,7 @@ export function createOtpService(deps: {
           otpStateKey(target.purpose, target.recipientHash),
           otpCooldownKey(target.recipientHash),
           otpRecipientCounterKey(target.recipientHash, recipientWindow),
-          otpIpCounterKey('req', ipKey, ipWindow),
+          otpIpCounterKey('req', ipHash, ipWindow),
           nowMs,
           nowMs + config.resendCooldownSeconds * MS,
           config.recipientLimit,
@@ -201,7 +201,7 @@ export function createOtpService(deps: {
       if (typeof code !== 'string' || !CODE_PATTERN.test(code)) {
         throw new NotifyError('invalid_code');
       }
-      const ipKey = ipLimitKey(input.ip);
+      const ipHash = otpIpHash(hmacKey, input.ip);
       const time = now();
       const nowMs = time.getTime();
       const ipWindow = windowNumber(time, config.verifyIpWindowSeconds);
@@ -209,7 +209,7 @@ export function createOtpService(deps: {
       const result = resultList(
         await commands.otpTakeTry(
           stateKey,
-          otpIpCounterKey('verify', ipKey, ipWindow),
+          otpIpCounterKey('verify', ipHash, ipWindow),
           nowMs,
           config.verifyIpLimit,
           windowEnd(ipWindow, config.verifyIpWindowSeconds),

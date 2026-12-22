@@ -156,7 +156,7 @@ describe('the IP hash in the Redis keys of the OTP limit', () => {
     const ips = [IP6A, IP6B, '2001:DB8:1:2::abcd', IP6C, IPA, IPM];
     const recipients = numbers(9876511000, 6);
     for (const [index, ip] of ips.entries()) {
-      expect(await request({ recipient: recipients[index], ip })).toEqual(ACCEPTED);
+      expect(await request({ recipient: recipients[index] ?? '', ip })).toEqual(ACCEPTED);
     }
     expect(await verify('000001', { recipient: '9876511000', ip: IP6B })).toEqual(NOT_VERIFIED);
     expect(await counter('req', IP6A)).toBe('3');
@@ -217,8 +217,10 @@ describe('the IP hash in the Redis keys of the OTP limit', () => {
     for (const recipient of first.slice(15, 30)) {
       expect(await request({ recipient, ip: IP6B })).toEqual(ACCEPTED);
     }
-    expect(await request({ recipient: first[30], ip: '2001:db8:1:2::abcd' })).toEqual(LIMITED);
-    expect(await request({ recipient: first[31], ip: IP6C })).toEqual(ACCEPTED);
+    expect(await request({ recipient: first[30] ?? '', ip: '2001:db8:1:2::abcd' })).toEqual(
+      LIMITED,
+    );
+    expect(await request({ recipient: first[31] ?? '', ip: IP6C })).toEqual(ACCEPTED);
 
     // A new world: no key of the first part.
     await w.redis.flushall();
@@ -229,7 +231,7 @@ describe('the IP hash in the Redis keys of the OTP limit', () => {
     for (const recipient of second.slice(15, 30)) {
       expect(await request({ recipient, ip: IPM })).toEqual(ACCEPTED);
     }
-    expect(await request({ recipient: second[30], ip: '::ffff:cb00:7107' })).toEqual(LIMITED);
+    expect(await request({ recipient: second[30] ?? '', ip: '::ffff:cb00:7107' })).toEqual(LIMITED);
   });
 
   it.each(RUNS)(
@@ -255,7 +257,7 @@ describe('the IP hash in the Redis keys of the OTP limit', () => {
       const ips = [IP6A, IP6B, '2001:db8:1:2::abcd', '2001:db8:1:2::abce'];
       const all = numbers(9876531000, 40);
       const results = await Promise.all(
-        all.map((recipient, index) => request({ recipient, ip: ips[index % 4] })),
+        all.map((recipient, index) => request({ recipient, ip: ips[index % 4] ?? '' })),
       );
       expect(results.filter((result) => result.status === 'accepted')).toHaveLength(30);
       expect(results.filter((result) => result.status === 'limited')).toHaveLength(10);
@@ -330,9 +332,9 @@ describe('the IP hash in the Redis keys of the OTP limit', () => {
       expect(await service.requestOtp(target({ recipient }))).toEqual(ACCEPTED);
     }
     expect(await counter('req', IPA)).toBe('120');
-    expect(await S1.requestOtp(target({ recipient: all[120] }))).toEqual(LIMITED);
-    expect(await S2.requestOtp(target({ recipient: all[121] }))).toEqual(LIMITED);
-    expect(await S3.requestOtp(target({ recipient: all[122] }))).toEqual(ACCEPTED);
+    expect(await S1.requestOtp(target({ recipient: all[120] ?? '' }))).toEqual(LIMITED);
+    expect(await S2.requestOtp(target({ recipient: all[121] ?? '' }))).toEqual(LIMITED);
+    expect(await S3.requestOtp(target({ recipient: all[122] ?? '' }))).toEqual(ACCEPTED);
     expect(await w.redis.get(ipCounterKey(K2, 'req', IPA, W0))).toBe('1');
   });
 
