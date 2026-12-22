@@ -18,12 +18,12 @@ The visual language is **Swiss Design** (Design Style Atlas #13) for structure �
 ## Colour
 
 - The page ground is `canvas`; every card, form panel, table and modal sits on `surface` with a `border-card` `line` border. Borders separate; shadows only lift (`shadow-sm` on cards, `shadow-lg` on modals and the language menu).
-- The palette is **Harbor Fog**: Ink `#1f2d3a`, Primary `#3f6c8c`, Secondary `#9db7c4`, Accent `#e0a458`, Paper `#f3f1ec`. Light uses Paper for `canvas`, Ink for `ink` and `brand-deep`, Primary for `primary`; Dark uses a slightly livelier Secondary (`#8fbcd8`) for `primary` and the Accent itself for `marigold`. `info` is a harbor teal, so it is kin to the palette but not the same hue as `primary`. The High contrast theme does not use the palette.
-- `primary` (harbor blue, #3f6c8c) is the one brand colour: the primary button, links (`primary-text`), checked controls and the sewn stitch. White on `primary` is `on-primary` (5.6:1).
-- `brand-deep` is the government band: the utility bar and the footer only, with `on-brand-deep` and `on-brand-deep-muted` text.
-- `marigold` is the highlight thread. It appears in four places only: the ring around the current step, the inner ring of the seal, the underline of the current nav link, and the deadline strip (`marigold-soft` with `marigold-text`). It never carries text itself.
+- The palette is **Orange and navy** (owner decisions of 2026-12-22, `OWNER-DECISIONS.md`): Orange `#b5440c`, Navy `#13203b`. Light has a cool grey `canvas` (`#e9edf3`) with white cards; Dark has navy grounds (`#0f192c`, cards `#1a2640`). `info` is a blue of the same family as the navy. The High contrast theme does not use the palette.
+- `primary` (orange, `#b5440c`) is the one action colour: the primary button, the menu bar, checked controls and the sewn stitch, in Light and Dark. White on `primary` is `on-primary` (5.5:1). Links use `primary-text`, a darker orange in Light and a lighter one in Dark. `primary-hi` and `primary-lo` are the 2 ends of the button gradient; `primary-edge` is its edge.
+- `brand-deep` (navy) is the government band: the header row and the footer of the portal, and the utility bar and the footer of the console, with `on-brand-deep` and `on-brand-deep-muted` text. `brand-deep-raised`, `brand-deep-hover` and `brand-deep-line` are for the controls on it.
+- `marigold` is the highlight thread. It appears in three places only: the ring around the current step, the inner ring of the seal and the deadline strip (`marigold-soft` with `marigold-text`). High contrast also has it under the current nav link. It never carries text itself.
 - Text is `ink`; secondary text is `ink-muted`; disabled text is `ink-disabled` on `surface-sunken`, always with a reason nearby.
-- Status has five tones — `success`, `warning`, `danger`, `info`, `neutral` — each with a solid mark colour, a `-soft` ground, a `-line` border and a `-text` colour that reads at 4.5:1 on its own ground and on `surface`. `brand` (harbor blue) is a sixth badge tone for "Admit card issued". Every status is a word in a tinted chip; colour only repeats it, and no status carries a decorative dot.
+- Status has five tones — `success`, `warning`, `danger`, `info`, `neutral` — each with a solid mark colour, a `-soft` ground, a `-line` border and a `-text` colour that reads at 4.5:1 on its own ground and on `surface`. `brand` (orange) is a sixth badge tone for "Admit card issued". Every status is a word in a tinted chip; colour only repeats it, and no status carries a decorative dot.
 - Required fields carry `required-mark` (an alias of `danger-text`).
 - Three themes: **Light** (default), **Dark**, and **High contrast** (the GIGW contrast option: black ground, white text, yellow `primary`, cyan `focus-ring`, every text pair 7:1 or better, borders in white). The theme toggle in the utility bar switches `data-theme` on `html` between `light` and `contrast`; Dark follows `prefers-color-scheme` only if the Board wants it.
 - Every text pair named in a token's usage note has been measured: 4.5:1 or better in Light and Dark, 7:1 or better in High contrast; control borders, the focus ring and status marks 3:1 or better.
@@ -47,24 +47,27 @@ Load them with `https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;60
 - A 4px base: `space-1` 4 … `space-16` 64. Field to field `space-6`; label to input `space-2`; section to section `space-8`; card padding `space-6` (`space-4` on phones).
 - The application form is one left-aligned column at `form-max` (760px). Put two fields on one row only when they are parts of one answer. Size each input to its answer: `field-w-xs` for day, month, height; `field-w-sm` for year, PIN, mobile; `field-w-md` for names. Full width only for addresses.
 - Dashboard and listings use `container-max` (1200px) with a card grid of `minmax(320px, 1fr)` and `space-6` gaps.
-- Controls are `control-h` (48px) tall, a full touch target; `control-h-sm` (40px) inside cards and tables.
+- Controls are `control-h` (48px) tall, a full touch target; `control-h-sm` (40px) inside cards and tables. In the candidate portal a field and a button are 38px on a desktop and at least 44px on a phone (owner decision O3 of 2026-12-22).
 - Radii are small and few: `radius-base` 4px for controls and notices, `radius-lg` 6px for cards and modals, `radius-sm` 2px for badges and checkboxes, `radius-full` for radios, step markers and the seal. Bands (utility bar, header, footer) are square.
-- The shell: `utility-bar-h` 36, `header-h` 72, a text nav, the page, the footer.
-- The header (`rb-header`) is `surface` with the **Harbor Fog wave band** under the logo row: 4 layered waves, 46px high, full width, stretched, in Accent, Secondary, Primary and Ink from top to bottom. The waves end the header, so it has no bottom border. They are decoration only: no text or control sits on them. The band is the same in Light and Dark and at phone width; High contrast has a plain header with a `line` border (GIGW). The SVG keeps the 4 palette hexes, because a `data:` image cannot read CSS variables. On phones the stepper and header may stick at `z-header`.
+- The console shell: `utility-bar-h` 36, `header-h` 72, the page, the footer. The portal shell: a navy row of 56px, an orange menu bar of 38px, the page, the footer.
+- The console header (`rb-header`) is `surface` with a 4px line in `primary` at its top edge. The portal header is the navy row and the orange menu bar; the current page is a light tab in the bar. No header has a wave or another decoration. High contrast has a plain header with a `line` border (GIGW). On phones the stepper and header may stick at `z-header`.
 
 ## The stitch
 
 - `rb-stitch` is a `stitch-weight` (3px) running stitch: `stitch-dash` (10px) of `stitch`, `stitch-gap` (6px) of nothing.
-- Sewn (`stitch`, harbor blue) means done; a 1px dotted `stitch-pending` thread means not yet. The stepper, the stage timeline and the slip's frame all speak this one rule.
+- Sewn (`stitch`, orange) means done; a 1px dotted `stitch-pending` thread means not yet. The stepper, the stage timeline and the slip's frame all speak this one rule.
 - Where it appears: under each form section's title, between step markers, between done stages, around the acknowledgement slip, and around the seal. Never as a card border, a page divider in prose, or a background pattern.
 
 ## States
 
-- **Browser surfaces:** `rb-root` sets `caret-color` and `accent-color` to `primary`, and text selection to `primary` with `on-primary` text, in every theme.
-- **Focus:** a `focus-width` (3px) solid `focus-ring` outline with a 2px offset on every interactive element (no offset on inputs, which also darken their border to `ink`). On `brand-deep` bands use `focus-ring-inverse`. Never remove it.
+- **Browser surfaces:** `rb-root` sets `caret-color` and `accent-color` to `primary-text`, and text selection to `primary` with `on-primary` text, in every theme.
+- **Focus:** a `focus-width` (3px) solid `focus-ring` outline with a 2px offset on every interactive element (no offset on inputs, which also darken their border to `ink`). On `brand-deep` bands use `focus-ring-inverse`. The ring is blue in Light and Dark and white on navy and orange grounds. Never remove it.
 - **Hover:** inputs and choices darken their border to `ink`; primary buttons go to `primary-hover`; secondary buttons fill `primary-soft`; menu items take `surface-hover`. Only interactive things react to hover: never a table row, card or badge that does nothing. Transitions are 150 ms on colour only.
 - **Error:** a `danger` input border at the same width, the message with its alert icon in bold `danger-text` directly under the input, and the `ErrorSummary` at the top of the section with links to each field. No one-sided bars anywhere in the system, on fields, cards or notices.
-- **Pressed:** buttons drop 1px while pressed.
+- **Raised and inset:** a button is raised (a light gradient and `shadow-raised`-type shadows), a text box is inset, a list is raised with an orange arrow block, and a radio button or a checkbox is in a full-row button. High contrast and forced colours have no gradient and no shadow.
+- **Pressed:** a button goes down 1px and loses its raised shadow while pressed.
+- **Correct:** a green edge, a check mark and a text, only for a value that the server or a field rule confirmed.
+- **Locked:** a dashed edge and a lock.
 - **Disabled:** `surface-sunken` with `ink-disabled` text and a `line` border, and a hint that says why. Prefer leaving an action enabled and explaining the problem when pressed.
 - **Busy:** `aria-busy="true"`, the `rb-spinner` and a changed label ("Submitting…").
 - **Saved:** every "Save and continue" saves a draft and says so in the section's one status line (`rb-form-status`). A `success` notice confirms only actions the candidate would doubt (payment, submission, upload), and only after the server has answered.

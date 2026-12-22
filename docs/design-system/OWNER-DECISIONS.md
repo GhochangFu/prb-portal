@@ -98,6 +98,46 @@ pull request lists them as open questions.
   card is **not** compact: its controls keep 48 px (R1-44 TC-R1-44-82). Only its padding uses the
   density table of revamp §6.3. This is an exception to the 32 px note above.
 
+## Owner decisions of 2026-12-22: the orange and navy look (R1-96)
+
+On 2026-12-22 the owner approved a new look for the portal and the console: the design sample in
+`docs/design-system/samples/orange-navy/`, colour set 1 "Orange and navy". Later on the same day
+the owner confirmed version 3 of the sample (O7). Roadmap item R1-96 builds the colours, the
+controls and the page frame; R1-97 builds the new page layouts.
+
+- **O1. Colour set 1.** The main orange is `#b5440c` and the navy is `#13203b`. `tokens.json` has
+  all values, Light and Dark.
+- **O2. The controls do not look flat, and each type looks different.** Raised buttons go down when
+  pressed; text boxes are inset; lists are raised and have an orange arrow block; radio buttons and
+  checkboxes fill with orange inside a full-row button; a locked or unavailable control has a
+  dashed edge; a missing document has a dashed orange box.
+- **O3. Pages are condensed.** In the portal, a field and a button are 38 px high on a desktop and
+  at least 44 px on a phone. Header controls stay at least 28 px.
+- **O4. The logo, the name of the Board and all current texts stay.** The only new texts are the 2
+  names of O7.
+- **O5. The new look replaces the Harbor Fog palette**, the wave bands of the portal and the
+  console, and the orange focus ring. The new focus ring is blue: `#1d4fd7`, in Dark `#9dbcff`, and
+  white on orange and navy grounds. The High contrast theme does not change.
+- **O6. The admin console uses the same tokens**, so it gets the new colours and controls. Its
+  layout and its control sizes (48 px controls, 32 px utility bar) do not change.
+- **O7. Field icons, field states and Show password (portal).** A text box has 1 icon at its left
+  side that shows the type of its content; a list and an OTP box have none. A field has the states
+  normal, focus, correct, error and locked; "correct" is only for a value that the server or a
+  field rule confirmed. Each password box has a button "Show password" / "Hide password". The
+  password is hidden at the start and again at the submit.
+
+These decisions replace:
+
+- decisions 6, 7 and 8 of 2026-12-10 (Dark `primary`, the wave band, the focus ring), and the
+  palette of that section;
+- the header of decision D2 of 2026-12-12: the header is now a navy row of 56 px and an orange menu
+  bar of 38 px, with no wave band. Decision D1 (layout A) stays;
+- the 32 px of owner answer OQ2 of 2026-12-14: it is now 38 px. The 28 px and the 44 px stay.
+
+R1-96 changes `tokens.json`, `README.md`, `Accessibility.md`, `components/bundle.css` and
+`components/PortalShell/README.md` of this folder. The previews of the components read the tokens,
+so they show the new colours; their layout is the layout of the source.
+
 ## Not in this copy
 
 - `assets/Logos/wbprb-logo.png`: the artifact does not serve the image file. The logo README says
