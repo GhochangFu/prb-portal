@@ -39,7 +39,10 @@ const OWN_E: DriveEdit = (config) => {
 
 /** E1 (ST on DRV_EFR) with the profile category EWS. */
 function efrEws(): LegacyCandidate {
-  return { ...E1, profile: { ...E1.profile, personal: { ...E1.profile.personal, category: 'EWS' } } };
+  return {
+    ...E1,
+    profile: { ...E1.profile, personal: { ...E1.profile.personal, category: 'EWS' } },
+  };
 }
 
 function linesModelOf(candidate: LegacyCandidate, pdf: PdfFacts = PDF_EFR as unknown as PdfFacts) {
@@ -53,7 +56,7 @@ function linesModelOf(candidate: LegacyCandidate, pdf: PdfFacts = PDF_EFR as unk
 function htmlOf(
   template: typeof LEGACY_APPLICATION_PDF,
   language: 'en' | 'bn',
-  model: object,
+  model: ReturnType<typeof modelOf>,
 ): string {
   const images = seedImages();
   return applicationHtmlOf({

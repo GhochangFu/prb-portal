@@ -342,13 +342,7 @@ test('TC-R1-76-40 page 1 has the labels and the values of the legacy form', asyn
   // The 4 values of 1 row are on 1 line, and so are the 2 names and the marital status.
   const sameLine = (parts: string[]) =>
     lines.some((line) => missingInOrder([line], parts, false).length === 0);
-  expect(
-    sameLine([
-      'Gender : Female',
-      'Category : SC',
-      'Date of Birth : 31/07/1999',
-    ]),
-  ).toBe(true);
+  expect(sameLine(['Gender : Female', 'Category : SC', 'Date of Birth : 31/07/1999'])).toBe(true);
   // R1-94 (owner answer Q2 of #121): no PDF has an EWS line; the category line carries EWS.
   expect(lines.some((line) => line.includes('EWS :'))).toBe(false);
   expect(sameLine(["Father's Name : GOUTAM SEN", "Mother's Name : RINA SEN"])).toBe(true);

@@ -14,12 +14,15 @@ import {
 } from '@prb/drives';
 import { t, type MessageKey } from '@prb/ui/text';
 import { describe, expect, it } from 'vitest';
+import { LINES_ROW, PAGE_2_LINES_LIMITS, legacyLinesDocumentModelOf } from '../src/legacy/model.js';
 import {
-  LINES_ROW,
-  PAGE_2_LINES_LIMITS,
-  legacyLinesDocumentModelOf,
-} from '../src/legacy/model.js';
-import { EMAX, EMAXB, FT_EFR, efrDrive, efrView, maxDriveEdit } from '../src/test-support/efr-seed.js';
+  EMAX,
+  EMAXB,
+  FT_EFR,
+  efrDrive,
+  efrView,
+  maxDriveEdit,
+} from '../src/test-support/efr-seed.js';
 import { K1 } from '../src/test-support/legacy-seed.js';
 
 const ALL_EXAMINATIONS = ['madhyamik', 'higher_secondary', 'graduation', 'post_graduation'];
@@ -59,22 +62,25 @@ describe('R1-90 the guards of the worst page 2', () => {
     for (const [set, ids] of Object.entries(DEFAULT_DECLARATION_SETS)) {
       const counts = ids.map((id) => {
         const key = `declaration.${set}.${id}`;
-        const texts = set.endsWith('_v2') && id === 'd'
-          ? ['yes', 'no', 'none'].map((answer) => t('en', `${key}.${answer}` as MessageKey))
-          : [t('en', key as MessageKey)];
+        const texts =
+          set.endsWith('_v2') && id === 'd'
+            ? ['yes', 'no', 'none'].map((answer) => t('en', `${key}.${answer}` as MessageKey))
+            : [t('en', key as MessageKey)];
         return Math.max(...texts.map(points));
       });
-      expect(DEFAULT_DECLARATION_POINTS[set as keyof typeof DEFAULT_DECLARATION_POINTS], set).toEqual(
-        counts,
-      );
+      expect(
+        DEFAULT_DECLARATION_POINTS[set as keyof typeof DEFAULT_DECLARATION_POINTS],
+        set,
+      ).toEqual(counts);
     }
     const facts = { declaration: null } as Pick<DriveFacts, 'declaration'>;
     for (const paperLanguage of [false, true]) {
       for (const criminalCase of [false, true]) {
         const rules = rulesWith(paperLanguage, criminalCase);
-        expect(defaultDeclarationSetOf(rules), `${String(paperLanguage)} ${String(criminalCase)}`).toBe(
-          declarationOf(facts, rules).set,
-        );
+        expect(
+          defaultDeclarationSetOf(rules),
+          `${String(paperLanguage)} ${String(criminalCase)}`,
+        ).toBe(declarationOf(facts, rules).set);
       }
     }
   });

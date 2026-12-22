@@ -126,7 +126,14 @@ describe('R1-90 the worst page 2 of a pdf block', () => {
         { code: 'y', label: { en: 'A longer label', bn: 'ক' } },
       ],
     } as Field;
-    const negative = { ...base, id: 'c', type: 'number', min: -12.5, max: 25, decimals: 2 } as Field;
+    const negative = {
+      ...base,
+      id: 'c',
+      type: 'number',
+      min: -12.5,
+      max: 25,
+      decimals: 2,
+    } as Field;
     const large = { ...base, id: 'd', type: 'number', min: 0, max: 250000, decimals: 1 } as Field;
     const date = { ...base, id: 'e', type: 'date' } as Field;
     const text = { ...base, id: 'f', type: 'text', maxLength: 37 } as Field;
@@ -258,12 +265,16 @@ describe('R1-90 the worst page 2 of a pdf block', () => {
     const without = load(atLimit(false));
     const withEws = load(atLimit(true));
     expect(errorsOf(withEws)).toEqual(errorsOf(without));
-    expect(worstOf(efrConfig((config) => {
-      (getAt(config, 'pdf.lines') as JsonObject[]).push({
-        field: 'ews',
-        label: { en: 'E'.repeat(50), bn: 'ক' },
-      });
-    }))).toBe(worstOf(efrConfig()));
+    expect(
+      worstOf(
+        efrConfig((config) => {
+          (getAt(config, 'pdf.lines') as JsonObject[]).push({
+            field: 'ews',
+            label: { en: 'E'.repeat(50), bn: 'ক' },
+          });
+        }),
+      ),
+    ).toBe(worstOf(efrConfig()));
   });
 
   it('TC-R1-90-09 the check runs only on a file with no other error', () => {
