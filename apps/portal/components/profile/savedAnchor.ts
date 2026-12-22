@@ -8,6 +8,7 @@ const ANCHORS: ReadonlyMap<MessageKey, EditableSection> = new Map<MessageKey, Ed
   ['profile.saved.aadhaar', 'personal'],
   ['profile.saved.aadhaarRemoved', 'personal'],
   ['profile.saved.address', 'address'],
+  ['profile.saved.addressCategoryUr', 'address'],
   ['profile.saved.education', 'education'],
   ['profile.saved.languages', 'languages'],
 ]);

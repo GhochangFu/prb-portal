@@ -25,6 +25,7 @@ import {
 import { useMemo, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { useDocumentTitle } from '../account/useDocumentTitle';
 import { useSettleOnMount } from './ApplyLive';
+import { profileFieldsShown } from './display';
 import { FieldControl } from './FieldControl';
 import { readSectionValues } from './formValues';
 import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
@@ -103,7 +104,11 @@ function SectionFields({
   const fields = view.form.fields.filter(
     (field) => field.section === sectionId && visible.includes(field.id),
   );
-  const profileFields = fields.filter((field) => view.fromProfile.includes(field.id));
+  // R1-93: the EWS line of a profile category EWS does not show (the category says EWS).
+  const profileFields = profileFieldsShown(
+    fields.filter((field) => view.fromProfile.includes(field.id)),
+    view,
+  );
   const answers = fields.filter((field) => !view.fromProfile.includes(field.id));
 
   // The visible fields of the answers in the form now. No error shows while the candidate types.

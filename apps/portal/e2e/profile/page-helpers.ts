@@ -11,6 +11,15 @@ export function rowValue(page: Page, id: string, label: string): Locator {
     .locator('dd');
 }
 
+/**
+ * R1-93 (owner answer Q7 b): selects the state of permanent residence and its confirmation in the
+ * personal form of a profile with no locked state.
+ */
+export async function chooseResidenceState(page: Page, stateCode = 'IN-WB'): Promise<void> {
+  await page.locator('#permanentStateCode').selectOption(stateCode);
+  await page.locator('#confirmPermanentStateCode').selectOption(stateCode);
+}
+
 export interface Recorded {
   method: string;
   path: string;

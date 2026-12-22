@@ -521,6 +521,8 @@ describe('the Aadhaar number of the profile', () => {
       personal: { name: 'ANANYA MONDAL', dateOfBirth: '2003-08-14', ...PERS1 },
       contact: { mobile: '9876500001', email: 'ananya@example.test' },
       aadhaar: { last4: '2346' },
+      // R1-93: the locked state of permanent residence (the state of the address).
+      permanentState: { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true },
       address: {
         permanent: {
           state: { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true },

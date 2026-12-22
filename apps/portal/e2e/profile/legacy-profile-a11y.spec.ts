@@ -60,15 +60,17 @@ async function personalWithError(page: Page, lang: Lang): Promise<void> {
   await expectLinked(page, ['religionOther'], 'personal');
 }
 
-// The address form with the error of the confirmation (the other state).
+// The address form with 1 error (no PIN code). R1-93: the saved state is locked, so the form has
+// no confirmation select.
 async function addressWithMismatch(page: Page, lang: Lang): Promise<void> {
   await page.goto(`${prefix(lang)}/profile?edit=address`);
-  await expect(page.locator('#permanent-stateCode')).toHaveValue('IN-WB');
-  await page.locator('#confirmPermanentStateCode').selectOption('IN-AS');
+  await expect(page.locator('#permanent-stateCode')).toBeVisible();
+  await expect(page.locator('#confirmPermanentStateCode')).toHaveCount(0);
+  await page.locator('#permanent-pinCode').fill('');
   await save(page, lang).click();
   await expect(page.getByRole('main').getByRole('alert')).toBeFocused();
   await expect(page.getByRole('main').getByRole('alert').getByRole('link')).toHaveCount(1);
-  await expectLinked(page, ['confirmPermanentStateCode'], 'address');
+  await expectLinked(page, ['permanent-pinCode'], 'address');
 }
 
 // The education form with 1 error (the marks of the first qualification are over 100).
@@ -207,7 +209,8 @@ test.describe('the accessibility of the legacy fields', () => {
               await page.locator('#religion').selectOption('other');
             }
             if (form === 'address') {
-              await expect(page.locator('#permanent-stateCode')).toHaveValue('IN-WB');
+              // R1-93: the locked state is a read-only value.
+              await expect(page.locator('#permanent-stateCode')).toBeVisible();
             }
             const metrics = await page.evaluate(() => ({
               scrollWidth: document.documentElement.scrollWidth,
@@ -239,7 +242,11 @@ test.describe('the accessibility of the legacy fields', () => {
               const cut = await label.evaluate((el) => el.scrollWidth > el.clientWidth);
               expect(cut, `${where} label ${(await label.textContent()) ?? ''}`).toBe(false);
             }
-            if (form === 'address') {
+            // R1-93: a locked state has no confirmation select.
+            if (
+              form === 'address' &&
+              (await page.locator('#confirmPermanentStateCode').count()) > 0
+            ) {
               // The confirmation select goes under the state select.
               const state = await page.locator('#permanent-stateCode').boundingBox();
               const confirm = await page.locator('#confirmPermanentStateCode').boundingBox();

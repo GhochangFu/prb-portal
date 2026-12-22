@@ -304,7 +304,12 @@ export function ProfileScreen({
           {edit === 'personal' ? (
             <div id="personal">
               {formStatus('personal')}
-              <PersonalForm lang={lang} version={profile.version} personal={personal} />
+              <PersonalForm
+                lang={lang}
+                version={profile.version}
+                personal={personal}
+                permanentState={profile.permanentState}
+              />
             </div>
           ) : edit === 'aadhaar' ? (
             <div id="personal">
@@ -340,6 +345,16 @@ export function ProfileScreen({
                     personal.gender === null
                       ? notGiven
                       : choice(lang, GENDER_KEYS, personal.gender),
+                },
+                // R1-93 (owner answer Q7 b): the locked state of permanent residence.
+                {
+                  label: t(lang, 'profile.field.permanentState'),
+                  value:
+                    profile.permanentState === null
+                      ? notGiven
+                      : lang === 'bn'
+                        ? profile.permanentState.nameBn
+                        : profile.permanentState.nameEn,
                 },
                 {
                   label: t(lang, 'frame.category'),
@@ -391,7 +406,13 @@ export function ProfileScreen({
           {edit === 'address' ? (
             <div id="address">
               {formStatus('address')}
-              <AddressForm lang={lang} version={profile.version} address={profile.address} />
+              <AddressForm
+                lang={lang}
+                version={profile.version}
+                address={profile.address}
+                category={personal.category}
+                permanentState={profile.permanentState}
+              />
             </div>
           ) : (
             <SectionRead

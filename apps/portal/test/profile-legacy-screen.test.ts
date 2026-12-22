@@ -62,6 +62,7 @@ const OLD: ProfileView = {
   contact: { mobile: '9876500001', email: 'ananya@example.org' },
   aadhaar: null,
   address: { permanent: ADDR1, communicationSameAsPermanent: true, communication: null },
+  permanentState: null,
   education: [
     {
       level: 'madhyamik',
@@ -103,6 +104,7 @@ const FULL: ProfileView = {
     religionOther: 'Sarna',
     community: 'rajbansi',
   },
+  permanentState: null,
   education: itemsOf({ marks: 78.25 }, { grade: 'A+' }),
   pendingSections: [],
 };

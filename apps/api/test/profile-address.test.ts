@@ -217,13 +217,16 @@ describe('the address of the profile', () => {
       object_type: 'candidate_profile',
       object_id: id,
     });
+    // R1-93: the first address stores the state of residence too.
     expect(event.old_value).toStrictEqual({
       permanent: null,
       communicationSameAsPermanent: null,
+      residenceStateCode: null,
     });
     expect(event.new_value).toStrictEqual({
       permanent: ADDR1,
       communicationSameAsPermanent: true,
+      residenceStateCode: 'IN-WB',
     });
     const newValue = event.new_value as { permanent: Record<string, unknown> };
     // The 9 keys of the body (jsonb keeps no key order).

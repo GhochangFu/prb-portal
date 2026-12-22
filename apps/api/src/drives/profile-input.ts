@@ -42,6 +42,7 @@ export async function profileOf(
   const row = await readProfileRow(db, account.id);
   const permanent = row?.permanent ?? null;
   const communication = row?.communication ?? null;
+  const permanentMasters = permanent === null ? null : await readAddressMasters(db, permanent);
   const view = buildProfileView({
     account: {
       name: account.name,
@@ -50,7 +51,7 @@ export async function profileOf(
       email: account.email,
     },
     row,
-    permanentMasters: permanent === null ? null : await readAddressMasters(db, permanent),
+    permanentMasters,
     communicationMasters:
       communication === null ? null : await readAddressMasters(db, communication),
     aadhaar: null,

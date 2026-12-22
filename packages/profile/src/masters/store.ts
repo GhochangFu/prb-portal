@@ -111,6 +111,23 @@ function masterCode(active: boolean | null): FieldCode | undefined {
   return active ? undefined : 'master_inactive';
 }
 
+// R1-93 (owner answer Q7 b): the error of the state of residence of the personal details at the
+// path: master_unknown when the state is not in the table, master_inactive when it is not active.
+export async function checkStateMaster(
+  db: Kysely<unknown> | Transaction<unknown>,
+  path: string,
+  stateCode: string,
+): Promise<FieldError[]> {
+  const result = await sql<{ st_active: boolean | null }>`
+    select st.active as st_active
+      from (select 1) as one
+      left join state st on st.code = ${stateCode}`.execute(db);
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('state_check_failed');
+  const code = masterCode(row.st_active);
+  return code === undefined ? [] : [{ path, code }];
+}
+
 // The errors of the master codes of 1 address (planner decision P22), in the order state,
 // district, police station. The state: not in the table: master_unknown; not active:
 // master_inactive. An address in another state has no other check. For West Bengal: the district

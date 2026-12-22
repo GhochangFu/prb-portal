@@ -90,7 +90,6 @@ test.describe('no profile value in a log', () => {
     await saveTo(page, saveButton(page), 'personal', 'personal');
     await open(page, '/profile?edit=address');
     await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-    await page.locator('#confirmPermanentStateCode').selectOption('IN-WB');
     await page.locator('#permanent-pinCode').fill('713304');
     await saveTo(page, saveButton(page), 'address', 'address');
     await open(page, '/profile?edit=education');
@@ -139,7 +138,8 @@ test.describe('no profile value in a log', () => {
       await emptyA2(page2, world);
       await open(page2, '/profile?edit=personal');
       await saveButton(page2).click();
-      await expect(page2.locator('main [role="alert"] a')).toHaveCount(5);
+      // R1-93: the state of permanent residence of the empty profile is the 6th error.
+      await expect(page2.locator('main [role="alert"] a')).toHaveCount(6);
     } finally {
       await other.close();
     }

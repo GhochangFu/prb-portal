@@ -19,6 +19,7 @@ import {
   RELIGIONS,
 } from './codes.js';
 import { checkName } from './name.js';
+import { checkResidenceState } from './state-category.js';
 import { checkChoice, checkText } from './text.js';
 
 export interface PersonalInput {
@@ -31,6 +32,10 @@ export interface PersonalInput {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  /** R1-93: the state of permanent residence; absent or null: no change of the stored state. */
+  permanentStateCode?: string | null | undefined;
+  /** R1-93: the confirmation of the state (the same state). */
+  confirmPermanentStateCode?: string | null | undefined;
 }
 
 export interface PersonalValues {
@@ -100,7 +105,20 @@ function checkReligionOther(
   return undefined;
 }
 
-export function checkPersonal(input: PersonalInput): RuleResult<PersonalValues> {
+/** R1-93: the stored values that the rules of the personal details read. */
+export interface PersonalContext {
+  /**
+   * The locked state of permanent residence (lockedStateOf); null: no stored state. undefined:
+   * the stored state is not known (the API checks the state after the read of the row), so the
+   * state rules do not run.
+   */
+  permanentStateCode?: string | null;
+}
+
+export function checkPersonal(
+  input: PersonalInput,
+  context: PersonalContext = {},
+): RuleResult<PersonalValues> {
   const fields: FieldError[] = [];
   const fatherName = checkName(input.fatherName);
   if (!fatherName.ok) fields.push({ path: 'fatherName', code: fatherName.code });
@@ -110,6 +128,17 @@ export function checkPersonal(input: PersonalInput): RuleResult<PersonalValues> 
   if (!gender.ok) fields.push({ path: 'gender', code: gender.code });
   const category = checkChoice(input.category, CATEGORIES);
   if (!category.ok) fields.push({ path: 'category', code: category.code });
+  // R1-93: the state of residence (its confirmation, the lock) and the UR rule of another state.
+  // The UR rule runs only with a valid category.
+  if (context.permanentStateCode !== undefined) {
+    fields.push(
+      ...checkResidenceState(
+        input,
+        context.permanentStateCode,
+        category.ok ? category.value : null,
+      ),
+    );
+  }
   const maritalStatus =
     input.maritalStatus === null
       ? ({ ok: false, code: 'required' } as const)

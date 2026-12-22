@@ -11,6 +11,7 @@ import type {
   Religion,
 } from '@prb/profile/rules';
 import type { MessageKey } from '@prb/ui';
+import { OTHER_STATE_CATEGORY } from '@prb/profile/rules';
 
 export const GENDER_KEYS: Readonly<Record<Gender, MessageKey>> = {
   male: 'profile.gender.male',
@@ -84,6 +85,7 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.gender.value_not_allowed',
   'profile.error.category.required',
   'profile.error.category.value_not_allowed',
+  'profile.error.category.other_state_ur_only',
   'profile.error.maritalStatus.required',
   'profile.error.maritalStatus.value_not_allowed',
   'profile.error.husbandName.required',
@@ -129,6 +131,13 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.stateCode.master_inactive',
   'profile.error.confirmPermanentStateCode.required',
   'profile.error.confirmPermanentStateCode.confirm_mismatch',
+  // R1-93 (owner answer Q7 b): the state of permanent residence of the personal details, and the
+  // lock of the state in the address.
+  'profile.error.permanentStateCode.required',
+  'profile.error.permanentStateCode.master_unknown',
+  'profile.error.permanentStateCode.master_inactive',
+  'profile.error.permanentStateCode.state_locked',
+  'profile.error.stateCode.state_locked',
   'profile.error.districtCode.required',
   'profile.error.districtCode.master_unknown',
   'profile.error.districtCode.master_inactive',
@@ -169,11 +178,24 @@ export function errorKey(section: string, path: string, code: string): MessageKe
 const SAVED_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['personal', 'profile.saved.personal'],
   ['address', 'profile.saved.address'],
+  // R1-93: the address save set the category UR (an address in another state).
+  ['addressCategoryUr', 'profile.saved.addressCategoryUr'],
   ['education', 'profile.saved.education'],
   ['languages', 'profile.saved.languages'],
   ['aadhaar', 'profile.saved.aadhaar'],
   ['aadhaarRemoved', 'profile.saved.aadhaarRemoved'],
 ]);
+
+/**
+ * R1-93: the ?saved= value of an address save. before: the stored category before the save; after:
+ * the category of the server answer (owner answer Q9 b). A category that the save changed to UR
+ * gives 'addressCategoryUr' (an address in another state); else 'address'.
+ */
+export function addressSavedAs(before: string | null, after: string | null | undefined): string {
+  return after === OTHER_STATE_CATEGORY && before !== null && before !== OTHER_STATE_CATEGORY
+    ? 'addressCategoryUr'
+    : 'address';
+}
 
 /**
  * The key of the status text of a ?saved= value. A value that is not in the list (for example

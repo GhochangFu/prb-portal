@@ -343,10 +343,11 @@ test.describe('the edit form of the address', () => {
 
     await page.goto('/profile?edit=address');
     const group = page.getByRole('group', { name: 'Permanent address' });
-    const state = group.getByLabel(/^State/);
     const district = group.getByLabel('District');
     const station = group.getByLabel('Police station');
-    await expect(state).toHaveValue(ADDR3.stateCode);
+    // R1-93 (owner answer Q7 b): the saved state is locked, a read-only value with no select.
+    await expect(group.getByRole('group', { name: 'State', exact: true })).toContainText('Assam');
+    await expect(group.getByRole('combobox', { name: /^State/ })).toHaveCount(0);
     await expect(group.getByLabel(LINE)).toHaveValue(ADDR3.line);
     for (const [field, name] of [
       [district, ADDR3.districtName],
@@ -354,14 +355,6 @@ test.describe('the edit form of the address', () => {
     ] as const) {
       await expect(field).toHaveJSProperty('tagName', 'INPUT');
       await expect(field).toHaveValue(name);
-    }
-
-    // Another state: the 2 text fields are empty.
-    await state.selectOption({ label: 'Delhi' });
-    await expect(state).toHaveValue('IN-DL');
-    for (const field of [district, station]) {
-      await expect(field).toHaveJSProperty('tagName', 'INPUT');
-      await expect(field).toHaveValue('');
     }
   });
 
@@ -391,7 +384,11 @@ test.describe('the edit form of the address', () => {
     await page.goto('/profile?edit=address');
     await expect(page.getByLabel(LINE)).toHaveValue(HTML_LINE);
     // The stored master codes are the selected values.
-    await expect(page.getByLabel(/^State/)).toHaveValue(ADDR1.stateCode);
+    await expect(
+      page
+        .getByRole('group', { name: 'Permanent address' })
+        .getByRole('group', { name: 'State', exact: true }),
+    ).toContainText('West Bengal');
     await expect(page.getByLabel('District')).toHaveValue('TD1');
     await expect(page.getByLabel('Police station')).toHaveValue('TP111');
     await expect(page.locator('img[src="x"]')).toHaveCount(0);

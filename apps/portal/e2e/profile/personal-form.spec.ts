@@ -1,6 +1,6 @@
 // The edit form of the personal details (TC-R1-12-67) and a save from a second tab
 // (TC-R1-12-73).
-import { recordAnswers, rowValue } from './page-helpers';
+import { chooseResidenceState, recordAnswers, rowValue } from './page-helpers';
 import { A1, A2, PERS1 } from './world';
 import { expect, test } from './fixtures';
 
@@ -27,6 +27,7 @@ test.describe('the edit form of the personal details', () => {
     await expect(form.locator('input[name="name"], input[name="dateOfBirth"]')).toHaveCount(0);
 
     const answers = recordAnswers(page);
+    await chooseResidenceState(page);
     await page.getByLabel("Father's name").fill('Abdul  Karim');
     await page.getByLabel("Mother's name").fill('রহিমা বিবি');
     await page.getByLabel('Gender').selectOption({ label: 'Male' });
@@ -82,10 +83,13 @@ test.describe('the edit form of the personal details', () => {
     await page.goto('/profile?edit=personal');
     await page2.goto('/profile?edit=personal');
 
+    // R1-93: the profile has no state yet, so each form asks it.
+    await chooseResidenceState(page);
     await page.getByLabel("Father's name").fill('SUBRATA KUMAR MONDAL');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(rowValue(page, 'personal', "Father's name")).toHaveText('SUBRATA KUMAR MONDAL');
 
+    await chooseResidenceState(page2);
     await page2.getByLabel("Mother's name").fill('MITA ROY');
     await page2.getByRole('button', { name: 'Save', exact: true }).click();
     // The route announcer of Next.js also has role="alert" (outside the main area).

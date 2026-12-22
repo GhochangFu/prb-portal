@@ -154,9 +154,7 @@ test.describe('the area field of the profile', () => {
       await page.goto('/profile');
       await page.getByRole('link', { name: 'Edit address', exact: true }).click();
       await expect(page).toHaveURL(/\?edit=address#address$/);
-      await page
-        .getByLabel('Confirm state of permanent residence')
-        .selectOption({ label: 'West Bengal' });
+      // R1-93 (owner answer Q7 b): the saved state is locked, the form has no confirmation select.
       await page.getByLabel('Police station').first().selectOption({ label: 'Khoribari' });
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(page).toHaveURL(`${ORIGIN}/profile?saved=address#address`);

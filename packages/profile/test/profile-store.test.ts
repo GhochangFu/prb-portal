@@ -198,19 +198,24 @@ describe('the address of the profile row', () => {
       ...prefixed('comm_', {}),
     });
     expect((await readProfileRow(w.appDb, id))?.permanent).toStrictEqual(ADDR3);
+    // R1-93: the first address stores the state of residence; the database refuses another
+    // permanent state for the row (candidate_profile_residence_state_check), so the address in
+    // West Bengal with a communication address in another state is the row of a 2nd account.
+    expect((await readProfileRow(w.appDb, id))?.residenceStateCode).toBe('IN-AS');
+    const id2 = await w.seedAccount();
     expect(
-      await write(id, 1, {
+      await write(id2, 0, {
         permanent: ADDR1,
         communicationSameAsPermanent: false,
         communication: ADDR3,
       }),
-    ).toBe(2);
-    expect(await columns(id)).toStrictEqual({
+    ).toBe(1);
+    expect(await columns(id2)).toStrictEqual({
       comm_same_as_perm: false,
       ...prefixed('perm_', ADDR1_COLUMNS),
       ...prefixed('comm_', ADDR3_COLUMNS),
     });
-    const row = await readProfileRow(w.appDb, id);
+    const row = await readProfileRow(w.appDb, id2);
     expect(row?.permanent).toStrictEqual(ADDR1);
     expect(row?.communication).toStrictEqual(ADDR3);
 

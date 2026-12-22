@@ -256,6 +256,73 @@ function checkProfileAreaFields(root: SnapObject, index: FieldIndex, state: Sche
   });
 }
 
+/**
+ * R1-93: `limitBy` of a pick_list names another pick_list. Each code of `allowedFor` of its options
+ * is an option of that pick_list. `allowedFor` needs `limitBy`. A wrong form of a key has an error
+ * of the schema, so it gets no check here.
+ */
+function checkLimits(index: FieldIndex, state: SchemaState): void {
+  for (const record of state.fields) {
+    if (record.type !== 'pick_list') {
+      continue;
+    }
+    const limit = limitOf(record, index, state.errors);
+    const path = childPath(record.path, 'options');
+    listAt(record.node, 'options', LIMITS.options)?.forEach((entry, position) => {
+      if (!isSnapObject(entry) || !Array.isArray(entry.allowedFor)) {
+        return;
+      }
+      const at = childPath(indexPath(path, position), 'allowedFor');
+      if (limit === undefined) {
+        state.errors.add(at, 'invalid_value');
+        return;
+      }
+      if (limit === null) {
+        return;
+      }
+      entry.allowedFor.forEach((code, codeAt) => {
+        if (typeof code !== 'string' || !isValid(optionCode, code) || limit.options.has(code)) {
+          return;
+        }
+        const text = echo(code);
+        state.errors.add(
+          indexPath(at, codeAt),
+          'unknown_option',
+          text === undefined ? { field: limit.id } : { field: limit.id, value: text },
+        );
+      });
+    });
+  }
+}
+
+/**
+ * The pick_list that `limitBy` of the record names. `undefined` when the record has no `limitBy`;
+ * `null` when it has an error (or a wrong form).
+ */
+function limitOf(
+  record: FieldRecord,
+  index: FieldIndex,
+  errors: ErrorList,
+): { id: string; options: Set<string> } | null | undefined {
+  if (record.node.limitBy === undefined) {
+    return undefined;
+  }
+  const id = idAt(record.node, 'limitBy', fieldId);
+  if (id === null) {
+    return null;
+  }
+  const at = childPath(record.path, 'limitBy');
+  const info = lookup(index, id, at, errors);
+  if (info === null) {
+    return null;
+  }
+  if (info.record === record || info.record.type !== 'pick_list' || info.options === null) {
+    errors.add(at, 'invalid_value');
+    return null;
+  }
+  return { id, options: info.options };
+}
+
 /** Checks the value of a leaf that compares a field with `value`. */
 function checkValue(
   node: SnapObject,
@@ -500,6 +567,7 @@ export function checkReferences(config: Snap, state: SchemaState): void {
   checkCrossFieldRules(config, index, state);
   checkAge(config, index, state);
   checkProfileAreaFields(config, index, state);
+  checkLimits(index, state);
   checkConditions(index, state);
   findCycles(fieldNodes(index), state.errors);
 }

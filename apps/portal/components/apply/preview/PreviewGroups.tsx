@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle } from '../ApplyLive';
-import { displayValue } from '../display';
+import { profileFieldsShown, profileValueText } from '../display';
 import { FilePreview } from '../upload/FilePreview';
 import { ProfileGroup } from './ProfileGroup';
 import { kindOf } from '../upload/slot';
@@ -101,10 +101,11 @@ export function PreviewGroups({
   return (
     <>
       {view.form.sections.map((section, index) => {
-        const rows: Row[] = view.form.fields
+        // R1-93: no EWS line for a profile category EWS; its category says EWS.
+        const rows: Row[] = profileFieldsShown(view.form.fields, view)
           .filter((field) => field.section === section.id && visible.has(field.id))
           .map((field) => {
-            const text = displayValue(field, view.values[field.id], lang);
+            const text = profileValueText(field, view, lang);
             return {
               key: field.id,
               label: field.label[lang],

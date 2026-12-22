@@ -17,7 +17,8 @@ function optional(form: FormData, name: string): string | null {
 
 /**
  * The body of PUT /profile/personal from the form. husbandName is null unless the marital status
- * is 'married'; religionOther is null unless the religion is 'other'; an empty text is null.
+ * is 'married'; religionOther is null unless the religion is 'other'; an empty text is null. The
+ * 2 state keys are sent only when the form has the state field (R1-93).
  */
 export function personalBodyOf(form: FormData, version: number): PersonalBody {
   const maritalStatus = optional(form, 'maritalStatus');
@@ -33,5 +34,13 @@ export function personalBodyOf(form: FormData, version: number): PersonalBody {
     religion,
     religionOther: religion === 'other' ? optional(form, 'religionOther') : null,
     community: optional(form, 'community'),
+    // R1-93 (owner answer Q7 b): the state of permanent residence and its confirmation, only when
+    // the form has the state field (no locked state yet).
+    ...(form.has('permanentStateCode')
+      ? {
+          permanentStateCode: optional(form, 'permanentStateCode'),
+          confirmPermanentStateCode: optional(form, 'confirmPermanentStateCode'),
+        }
+      : {}),
   };
 }

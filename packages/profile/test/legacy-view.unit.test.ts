@@ -60,6 +60,7 @@ const OLD: ProfileRow = {
   religion: null,
   religionOther: null,
   community: null,
+  residenceStateCode: null,
   aadhaar: null,
   permanent: ADDR1,
   communicationSameAsPermanent: true,

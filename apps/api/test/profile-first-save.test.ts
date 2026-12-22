@@ -85,9 +85,11 @@ describe('the first save of each section', () => {
       'contact',
       'address',
     ]);
+    // R1-93: the first address stores the state of residence too.
     expect(event.old_value).toStrictEqual({
       permanent: null,
       communicationSameAsPermanent: null,
+      residenceStateCode: null,
     });
     // The subdivision comes from the police station.
     expect(await w.profileRow(String(event.object_id))).toMatchObject({

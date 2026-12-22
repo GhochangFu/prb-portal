@@ -11,7 +11,15 @@
 // district and the police station (selects: 1 column each; text fields of another state: 2), then
 // the other fields of the address. Each cell has the React key of its field.
 import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
-import { FieldGridItem, Notice, SelectField, TextField, t, type Lang } from '@prb/ui';
+import {
+  FieldGridItem,
+  Notice,
+  ReadOnlyField,
+  SelectField,
+  TextField,
+  t,
+  type Lang,
+} from '@prb/ui';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { loadMasters, type MasterOption, type MastersPath } from '../../lib/candidate-api.client';
 
@@ -31,6 +39,12 @@ export interface MasterSelectsProps {
   errorOf: (field: string) => string | undefined;
   /** The name and id of the select that confirms the state. undefined: no such select. */
   confirmName?: string | undefined;
+  /**
+   * R1-93 (owner answer Q7 b): the locked state of permanent residence, with its name in the
+   * language of the page. The state is then a read-only value with hidden inputs (the state, and
+   * the confirmation when confirmName is given), and the form has no state select.
+   */
+  locked?: { code: string; name: string } | undefined;
   /** The other cells of the address (FieldGridItem elements), in the same grid as the selects. */
   children?: ReactNode;
 }
@@ -78,14 +92,16 @@ export function MasterSelects({
   stored,
   errorOf,
   confirmName,
+  locked,
   children,
 }: MasterSelectsProps): ReactElement {
-  const [state, setState] = useState(stored?.stateCode ?? '');
+  const [state, setState] = useState(locked?.code ?? stored?.stateCode ?? '');
   const [district, setDistrict] = useState(stored?.districtCode ?? '');
   const [station, setStation] = useState(stored?.policeStationCode ?? '');
 
-  const states = useList('states');
-  const stateValue = known(states, state);
+  // A locked state needs no list of the states.
+  const states = useList(locked === undefined ? 'states' : undefined);
+  const stateValue = locked === undefined ? known(states, state) : locked.code;
   const westBengal = stateValue === WEST_BENGAL_STATE_CODE;
   const districts = useList(westBengal ? 'districts' : undefined);
   const districtValue = known(districts, district);
@@ -201,27 +217,46 @@ export function MasterSelects({
           </Notice>
         </FieldGridItem>
       ) : null}
-      <FieldGridItem key={`state-${ready(states)}`}>
-        <SelectField
-          key={`state-${ready(states)}`}
-          id={`${prefix}-stateCode`}
-          name={`${prefix}.stateCode`}
-          lang={lang}
-          required
-          disabled={!usable(states)}
-          label={t(lang, 'profile.field.state')}
-          placeholder={t(lang, 'profile.select.state')}
-          options={options(states)}
-          defaultValue={stateValue}
-          error={errorOf(`${prefix}-stateCode`)}
-          onValueChange={(value) => {
-            setState(value);
-            setDistrict('');
-            setStation('');
-          }}
-        />
-      </FieldGridItem>
-      {confirmName === undefined ? null : (
+      {locked !== undefined ? (
+        // The locked state takes the 2 cells of the state and its confirmation: the rows of the
+        // form stay as they are.
+        <FieldGridItem key="state-locked" span={2}>
+          <div id={`${prefix}-stateCode`} tabIndex={-1}>
+            <input type="hidden" name={`${prefix}.stateCode`} value={locked.code} />
+            {confirmName === undefined ? null : (
+              <input type="hidden" name={confirmName} value={locked.code} />
+            )}
+            <ReadOnlyField
+              lang={lang}
+              label={t(lang, 'profile.field.state')}
+              value={locked.name}
+              hint={t(lang, 'profile.hint.stateLocked')}
+            />
+          </div>
+        </FieldGridItem>
+      ) : (
+        <FieldGridItem key={`state-${ready(states)}`}>
+          <SelectField
+            key={`state-${ready(states)}`}
+            id={`${prefix}-stateCode`}
+            name={`${prefix}.stateCode`}
+            lang={lang}
+            required
+            disabled={!usable(states)}
+            label={t(lang, 'profile.field.state')}
+            placeholder={t(lang, 'profile.select.state')}
+            options={options(states)}
+            defaultValue={stateValue}
+            error={errorOf(`${prefix}-stateCode`)}
+            onValueChange={(value) => {
+              setState(value);
+              setDistrict('');
+              setStation('');
+            }}
+          />
+        </FieldGridItem>
+      )}
+      {confirmName === undefined || locked !== undefined ? null : (
         <FieldGridItem key={`confirm-${state}-${ready(states)}`}>
           <SelectField
             key={`confirm-${state}-${ready(states)}`}

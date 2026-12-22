@@ -30,6 +30,7 @@ export type { AreaCodes } from './profile-areas.js';
 export {
   DOCUMENT_SLOT_PREFIX,
   EDIT_PROFILE_FIELDS,
+  PROFILE_DISPLAY_FIELDS,
   editWindowStateOf,
   editsLeftOf,
 } from './edit-window.js';

@@ -3775,6 +3775,36 @@ expression. A part that is not in this list gives the error `unknown_part`.
   processing charge and the charge of each payment channel, in paise.
 - **Cross-field rules** (`form.crossFieldRules`): compare 2 number fields or 2 date fields.
 - **Document required if** (`documents[].requiredIf`).
+- **Options limited by another pick-list** (R1-93): a `pick_list` field can have `limitBy`, the
+  id of another `pick_list` field (in a drive: `category`). An option of the field can then have
+  `allowedFor`, a list of 1 or more option codes of the `limitBy` field, with no repeat. An option
+  with no `allowedFor` is open to each value. The form hides an option that the value of the
+  `limitBy` field does not allow, and the engine refuses a saved value that is not allowed
+  (`option_not_allowed` at `values.<field>`; the value is not used). With no value of the `limitBy`
+  field the engine cannot decide, so each option is allowed. Example (EFR: Rabha is ST only, Gorkha
+  is open):
+
+  ```json
+  {
+    "id": "efr_community",
+    "type": "pick_list",
+    "limitBy": "category",
+    "options": [
+      { "code": "gorkha", "label": { "en": "Gorkha", "bn": "গোর্খা" } },
+      { "code": "rabha", "label": { "en": "Rabha", "bn": "রাভা" }, "allowedFor": ["T"] }
+    ]
+  }
+  ```
+
+  The `check` errors: `unknown_key` (`limitBy` on a field that is not a `pick_list`),
+  `invalid_value` at `limitBy` (not an id, the field itself, or a field that is not a
+  `pick_list`), `unknown_field` at `limitBy` (no field with the id), `invalid_value` at
+  `allowedFor` (not a list, an empty list, a code that is not text, or `allowedFor` on a field with
+  no `limitBy`), `duplicate` (a code 2 times), `unknown_option` (a code that is not an option of
+  the `limitBy` field). A rule that reads an optional pick-list must test `is_set` first, for
+  example `{ "op": "all", "of": [{ "op": "is_set", "field": "efr_community" }, { "op": "in",
+"field": "efr_community", "values": ["rabha"] }] }`: else a candidate with no value gets
+  `unknown`.
 
 A result has codes and values only, no display text. The UI shows the labels in English or Bengali
 and formats the digits.

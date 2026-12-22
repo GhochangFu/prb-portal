@@ -3,7 +3,7 @@
 import type { DraftView } from '@prb/application/form';
 import { ReviewList, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { displayValue } from './display';
+import { profileFieldsShown, profileValueText } from './display';
 
 export function ReadOnlyAnswers({
   lang,
@@ -26,7 +26,8 @@ export function ReadOnlyAnswers({
         .filter((section) => sections.includes(section.id))
         .map((section) => ({
           section,
-          fields: view.form.fields.filter(
+          // R1-93: no EWS line for a profile category EWS; its category says EWS.
+          fields: profileFieldsShown(view.form.fields, view).filter(
             (field) =>
               field.section === section.id && visible.has(field.id) && !omit.includes(field.id),
           ),
@@ -39,7 +40,7 @@ export function ReadOnlyAnswers({
             locked
             title={section.title[lang]}
             rows={fields.map((field) => {
-              const text = displayValue(field, view.values[field.id], lang);
+              const text = profileValueText(field, view, lang);
               return { label: field.label[lang], value: text === '' ? notGiven : text };
             })}
           />

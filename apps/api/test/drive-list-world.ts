@@ -191,8 +191,11 @@ export async function cand(
   const made = await bare(w, c, values.dob);
   const { cookie } = made;
   const permanent = values.state === 'IN-WB' ? ADDR1 : ADDR3;
+  // R1-93: a profile with another state is UR. A test that needs a reserved category with another
+  // state (a profile from before R1-93) saves UR, then writes the category into the row.
+  const old = values.state !== 'IN-WB' && values.category !== 'UR';
   const steps: [Parameters<ProfileWorld['put']>[0], Record<string, unknown>][] = [
-    ['personal', personal(values.gender, values.category)],
+    ['personal', personal(values.gender, old ? 'UR' : values.category)],
     [
       'address',
       {
@@ -208,6 +211,16 @@ export async function cand(
   for (const [version, [section, body]] of steps.entries()) {
     const res = await w.put(section, cookie, { version, ...body });
     expect(res.status, section).toBe(200);
+  }
+  if (old) {
+    // A test seed with no audit row: the triggers are off.
+    await w.pg.guardOff('prb_central', async (client) => {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        'update public.candidate_profile set category = $1 where account_id = $2',
+        [values.category, made.id],
+      );
+    });
   }
   return made;
 }

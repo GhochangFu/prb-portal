@@ -10,6 +10,7 @@ import { LOGGER } from '@prb/http';
 import {
   buildProfileView,
   readAddressMasters,
+  readResidenceState,
   readProfileRow,
   type AadhaarKeyRing,
   type ProfileView,
@@ -52,6 +53,8 @@ export class HelpdeskProfileReader {
       permanentMasters,
       communicationMasters,
       aadhaar,
+      // R1-93: the locked state of permanent residence (the same value as the candidate view).
+      residenceState: await readResidenceState(db, row, permanentMasters),
     });
   }
 }

@@ -1,21 +1,27 @@
 'use client';
-// The edit form of the address (p11): the permanent address with the confirmation of its state,
+// The edit form of the address (p11): the permanent address with the confirmation of its state
+// (R1-93: a locked state of permanent residence is a read-only value, with no confirmation select),
 // the question "the same address for communication?", and the address for communication when the
 // answer is No. The rules of @prb/profile/rules check the values in the browser. The API checks
 // them again, with the master codes.
-import type { ProfileView } from '@prb/profile';
+import type { MasterView, ProfileView } from '@prb/profile';
 import { checkAddress, WEST_BENGAL_STATE_CODE, type AddressInput } from '@prb/profile/rules';
 import { ChoiceGroup, t, type Lang } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
 import { AddressFields } from './AddressFields';
 import { textOf } from './formData';
 import { SectionForm } from './SectionForm';
+import { addressSavedAs } from './messages';
 import { useSectionSave } from './useSectionSave';
 
 export interface AddressFormProps {
   lang: Lang;
   version: number;
   address: ProfileView['address'];
+  /** R1-93: the stored category, for the status text after the save (addressSavedAs). */
+  category?: string | null;
+  /** R1-93 (owner answer Q7 b): the locked state of permanent residence; null: no state yet. */
+  permanentState?: MasterView | null;
 }
 
 const SAME = 'communicationSame';
@@ -45,12 +51,20 @@ function addressOf(data: FormData, prefix: string): AddressInput {
   };
 }
 
-export function AddressForm({ lang, version, address }: AddressFormProps): ReactElement {
+export function AddressForm({
+  lang,
+  version,
+  address,
+  category = null,
+  permanentState = null,
+}: AddressFormProps): ReactElement {
   // A new address has the answer Yes.
   const [same, setSame] = useState(address?.communicationSameAsPermanent !== false);
   const save = useSectionSave({
     lang,
     section: 'address',
+    // The category of the server answer (owner answer Q9 b).
+    savedAs: (after) => addressSavedAs(category, after),
     check: (data) => {
       const permanent = addressOf(data, 'permanent');
       const sameAsPermanent = textOf(data, SAME) !== 'no';
@@ -86,6 +100,14 @@ export function AddressForm({ lang, version, address }: AddressFormProps): React
         stored={address?.permanent ?? null}
         errorOf={save.errorOf}
         confirmName={CONFIRM}
+        locked={
+          permanentState === null
+            ? undefined
+            : {
+                code: permanentState.code,
+                name: lang === 'bn' ? permanentState.nameBn : permanentState.nameEn,
+              }
+        }
       />
       <div
         onChange={(event) => {

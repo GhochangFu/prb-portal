@@ -33,6 +33,10 @@ const personalForm = z.strictObject({
   religion: z.string().nullable(),
   religionOther: z.string().nullable(),
   community: z.string().nullable(),
+  // R1-93 (owner answer Q7 b): the state of permanent residence and its confirmation. Optional: a
+  // body with no state does not change the stored state.
+  permanentStateCode: z.string().regex(STATE_CODE_PATTERN).nullable().optional(),
+  confirmPermanentStateCode: z.string().regex(STATE_CODE_PATTERN).nullable().optional(),
 });
 
 const addressForm = z.strictObject({
@@ -81,6 +85,8 @@ export function parsePersonalForm(body: unknown): FormResult<{
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  permanentStateCode?: string | null | undefined;
+  confirmPermanentStateCode?: string | null | undefined;
 }> {
   return parseWith(personalForm, body);
 }

@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import { setDisplayCookies, V1024, V1280, V320, V375, V768 } from '../../helpers';
 import { expect, test } from '../fixtures';
 import { codePoints } from '../legacy-texts';
-import { rowValue } from '../page-helpers';
+import { chooseResidenceState, rowValue } from '../page-helpers';
 import { ORIGIN } from '../world';
 import {
   FORMS,
@@ -223,6 +223,8 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
         'profile.field.fatherName',
         'profile.field.motherName',
         'profile.field.gender',
+        // R1-93: the locked state of permanent residence.
+        'profile.field.permanentState',
         'frame.category',
         'profile.field.maritalStatus',
         'profile.field.husbandName',
@@ -248,8 +250,7 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
     ];
     const ADDRESS_LABELS: readonly [string, MessageKey][] = [
       ['permanent-line', 'profile.field.line'],
-      ['permanent-stateCode', 'profile.field.state'],
-      ['confirmPermanentStateCode', 'profile.field.confirmState'],
+      // R1-93: the locked state is a read-only value (no label element, no confirmation select).
       ['permanent-districtCode', 'profile.field.district'],
       ['permanent-policeStationCode', 'profile.field.policeStation'],
       ['permanent-postOffice', 'profile.field.postOffice'],
@@ -364,6 +365,8 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
     const MOTHER = `${'A'.repeat(50)} ${'B'.repeat(49)}`;
     const HUSBAND = 'A'.repeat(45);
     await open(page, '/profile?edit=personal');
+    // R1-93 (owner answer Q7 b): the state of permanent residence comes first.
+    await chooseResidenceState(page);
     await page.locator('#fatherName').fill('Sk.  Abdul  Karim');
     await page.locator('#motherName').fill(MOTHER);
     await page.locator('#gender').selectOption({ label: 'Male' });

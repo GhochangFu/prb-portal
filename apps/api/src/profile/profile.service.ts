@@ -31,16 +31,22 @@ import {
 import { errorFields, withAudit } from '@prb/audit';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import {
+  CATEGORIES,
+  COMMUNITIES,
   buildProfileView,
+  categoryAfterAddress,
   checkAadhaar,
   checkAddress,
   checkAddressMasters,
   checkEducation,
   checkLanguages,
   checkPersonal,
+  checkResidenceState,
+  checkStateMaster,
   encryptAadhaar,
   istYearOf,
   lockMastersShared,
+  lockedStateOf,
   parseAadhaarForm,
   parseAddressForm,
   parseEducationForm,
@@ -48,11 +54,15 @@ import {
   parsePersonalForm,
   readAddressMasters,
   readProfileRow,
+  readResidenceState,
   sectionDiff,
   writeSection,
   type AadhaarView,
   type AddressSection,
+  type Category,
+  type Community,
   type FieldError,
+  type PersonalValues,
   type ProfileRow,
   type ProfileView,
   type SectionChange,
@@ -128,8 +138,12 @@ interface SavePlan {
   // stored: the stored number through the reader of the request. A plan calls it only when it
   // needs the number.
   diff(row: ProfileRow | undefined, stored: () => StoredAadhaar): SectionDiff | null;
-  // The change to write. Only a change that writes calls it (the Aadhaar encryption).
-  change(accountId: string): SectionChange;
+  // The change to write. Only a change that writes calls it (the Aadhaar encryption). row: the
+  // stored row of the read (R1-93: the address change reads the stored category).
+  change(accountId: string, row: ProfileRow | undefined): SectionChange;
+  // R1-93: the errors of the change for the stored row (422 profile_invalid), after the read of the
+  // row. The version check of the write refuses a row that changed after the read (409).
+  refuse?: (row: ProfileRow | undefined) => FieldError[];
   masters?: MasterCheck;
   // The Aadhaar value of the answer after a write; undefined: the stored number does not change.
   aadhaarAfter?: AadhaarView | null;
@@ -146,6 +160,53 @@ function formPlan(change: FormChange, masters?: MasterCheck): SavePlan {
   };
 }
 
+// The change of an address. R1-93: an address in another state sets the category UR (and clears
+// the community Rajbansi) when the stored category is not UR.
+function addressChange(
+  values: AddressSection,
+  row: ProfileRow | undefined,
+): Extract<SectionChange, { section: 'address' }> {
+  const personal = categoryAfterAddress(
+    values.permanent.stateCode,
+    categoryOf(row?.category ?? null),
+    communityOf(row?.community ?? null),
+  );
+  return personal === null
+    ? { section: 'address', values }
+    : { section: 'address', values, personal };
+}
+
+// R1-93 (owner answer Q7 b): the change of the personal details. The state of the body is stored
+// only when the row has no locked state (a locked state never changes: the refuse step refuses
+// another state).
+function personalChange(
+  values: PersonalValues,
+  stateCode: string | null,
+  row: ProfileRow | undefined,
+): Extract<SectionChange, { section: 'personal' }> {
+  return stateCode === null || lockedStateOf(row) !== null
+    ? { section: 'personal', values }
+    : { section: 'personal', values, residenceStateCode: stateCode };
+}
+
+// R1-93 (owner answer Q7 b): the error of an address whose state is not the locked state.
+function addressStateErrors(values: AddressSection, row: ProfileRow | undefined): FieldError[] {
+  const locked = lockedStateOf(row);
+  return locked !== null && values.permanent.stateCode !== locked
+    ? [{ path: 'permanent.stateCode', code: 'state_locked' }]
+    : [];
+}
+
+// The stored category as a value of CATEGORIES, or null.
+function categoryOf(value: string | null): Category | null {
+  return CATEGORIES.find((item) => item === value) ?? null;
+}
+
+// The stored community as a value of COMMUNITIES, or null.
+function communityOf(value: string | null): Community | null {
+  return COMMUNITIES.find((item) => item === value) ?? null;
+}
+
 // A row with no values: the base of the first write of an account.
 function emptyRow(accountId: string): ProfileRow {
   return {
@@ -160,6 +221,7 @@ function emptyRow(accountId: string): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    residenceStateCode: null,
     aadhaar: null,
     permanent: null,
     communicationSameAsPermanent: null,
@@ -180,9 +242,18 @@ function changedRow(
   const base = { ...(row ?? emptyRow(accountId)), version };
   switch (change.section) {
     case 'personal':
-      return { ...base, ...change.values };
+      return {
+        ...base,
+        ...change.values,
+        residenceStateCode: base.residenceStateCode ?? change.residenceStateCode ?? null,
+      };
     case 'address':
-      return { ...base, ...change.values };
+      return {
+        ...base,
+        ...change.values,
+        ...(change.personal ?? {}),
+        residenceStateCode: base.residenceStateCode ?? change.values.permanent.stateCode,
+      };
     case 'education':
       return { ...base, education: change.items };
     case 'languages':
@@ -231,11 +302,21 @@ export class ProfileService {
     if (!form.ok) throw new BadRequestException();
     const checked = checkPersonal(form.value);
     if (!checked.ok) throw profileInvalid(checked.fields);
-    return this.save(
-      req,
-      form.value.version,
-      formPlan({ section: 'personal', values: checked.value }),
-    );
+    const values = checked.value;
+    const stateCode = form.value.permanentStateCode ?? null;
+    return this.save(req, form.value.version, {
+      section: 'personal',
+      action: ACTIONS.personal,
+      diff: (row) => sectionDiff(row, personalChange(values, stateCode, row)),
+      change: (_accountId, row) => personalChange(values, stateCode, row),
+      // R1-93 (owner answer Q7 b): the confirmation of a new state, the lock of a stored state, and
+      // UR only for another state.
+      refuse: (row) => checkResidenceState(form.value, lockedStateOf(row), values.category),
+      // The state of the body is a row of the state master, active.
+      ...(stateCode === null
+        ? {}
+        : { masters: (db) => checkStateMaster(db, 'permanentStateCode', stateCode) }),
+    });
   }
 
   // The address, with the master checks. Throws BadRequestException (400), CodedHttpException
@@ -246,11 +327,15 @@ export class ProfileService {
     const checked = checkAddress(form.value);
     if (!checked.ok) throw profileInvalid(checked.fields);
     const values = checked.value;
-    return this.save(
-      req,
-      form.value.version,
-      formPlan({ section: 'address', values }, (db) => addressMasterErrors(db, values)),
-    );
+    return this.save(req, form.value.version, {
+      section: 'address',
+      action: ACTIONS.address,
+      diff: (row) => sectionDiff(row, addressChange(values, row)),
+      change: (_accountId, row) => addressChange(values, row),
+      // R1-93 (owner answer Q7 b): the state of the permanent address is the locked state.
+      refuse: (row) => addressStateErrors(values, row),
+      masters: (db) => addressMasterErrors(db, values),
+    });
   }
 
   // The education list. A year after the year of the service clock in IST is refused. Throws
@@ -354,6 +439,8 @@ export class ProfileService {
       );
       const storedOf = (from: ProfileRow | undefined) => () => reader.read(from?.aadhaar ?? null);
       const aadhaarOf = (from: ProfileRow | undefined) => aadhaarViewOf(storedOf(from)());
+      const refused = plan.refuse?.(row) ?? [];
+      if (refused.length > 0) throw profileInvalid(refused);
       if (masters !== undefined) {
         const fields = await masters(db);
         if (fields.length > 0) throw profileInvalid(fields);
@@ -363,7 +450,7 @@ export class ProfileService {
       if (diff === null) return await this.unchanged(req, account, row, aadhaarOf(row), section);
       if (version !== (row?.version ?? 0)) throw this.conflict(req, account.id, section);
 
-      const change = plan.change(account.id);
+      const change = plan.change(account.id, row);
       const context = auditContextOf(req, {
         action: plan.action,
         objectType: OBJECT_TYPE,
@@ -480,6 +567,8 @@ export class ProfileService {
     const permanentMasters = permanent === null ? null : await readAddressMasters(db, permanent);
     const communicationMasters =
       communication === null ? null : await readAddressMasters(db, communication);
+    // R1-93: the master row of the locked state.
+    const residenceState = await readResidenceState(db, row, permanentMasters);
     return buildProfileView({
       account: {
         name: account.name,
@@ -491,6 +580,7 @@ export class ProfileService {
       permanentMasters,
       communicationMasters,
       aadhaar,
+      residenceState,
     });
   }
 }

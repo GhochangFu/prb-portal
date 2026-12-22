@@ -2,7 +2,7 @@
 // field type, the length of a text, the options that the view permits and the control give the
 // span through fieldSpan of @prb/ui. No layout code reads a field ID of a drive, and a `span` key
 // of the configuration is not read.
-import type { DraftView } from '@prb/application/form';
+import { isOptionAllowed, type DraftView } from '@prb/application/form';
 import { fieldSpan, type FieldSpan } from '@prb/ui';
 import type { FieldConfig } from './display';
 
@@ -15,7 +15,16 @@ export function shownOptions(field: FieldConfig, view: DraftView): readonly { co
   const allowed = Object.hasOwn(view.allowedOptions, field.id)
     ? view.allowedOptions[field.id]
     : undefined;
-  return field.options.filter((option) => allowed === undefined || allowed.includes(option.code));
+  // R1-93: an option that the value of the `limitBy` field (the drive category) does not allow is
+  // hidden. With no value the engine cannot decide, so the option shows.
+  const limit =
+    field.limitBy !== undefined && Object.hasOwn(view.values, field.limitBy)
+      ? view.values[field.limitBy]
+      : undefined;
+  return field.options.filter(
+    (option) =>
+      (allowed === undefined || allowed.includes(option.code)) && isOptionAllowed(option, limit),
+  );
 }
 
 /** 'radios' for a pick_list with MAX_RADIOS shown options or fewer; else 'select'. */

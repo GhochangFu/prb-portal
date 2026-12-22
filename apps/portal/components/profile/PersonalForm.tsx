@@ -5,15 +5,20 @@
 // field grid in the order of main: the 2 names span 2 columns, the others 1; Gender starts a row
 // (P4). The husband's name shows only with the status married,
 // and the text of the religion only with the religion other (R1-61 P17): a hidden field is not
-// mounted, and personalBodyOf does not send its value.
+// mounted, and personalBodyOf does not send its value. R1-93 (owner answer Q7 b): the state of
+// permanent residence and its confirmation come first, in their own field grid, with a warning;
+// after the save the state is a read-only value.
+import type { MasterView } from '@prb/profile';
 import {
   CATEGORIES,
   COMMUNITIES,
   GENDERS,
   LIMITS,
   MARITAL_STATUSES,
+  OTHER_STATE_CATEGORY,
   RELIGIONS,
   checkPersonal,
+  isOtherState,
 } from '@prb/profile/rules';
 import {
   FieldGrid,
@@ -35,6 +40,7 @@ import {
   RELIGION_KEYS,
 } from './messages';
 import { personalBodyOf } from './personalBody';
+import { ResidenceStateFields, STATE_FIELD } from './ResidenceStateFields';
 import { SectionForm } from './SectionForm';
 import { useSectionSave } from './useSectionSave';
 
@@ -54,9 +60,23 @@ export interface PersonalFormProps {
     religionOther: string | null;
     community: string | null;
   };
+  /** R1-93 (owner answer Q7 b): the locked state of permanent residence; null: no state yet.
+   *  Another state locks the category to UR. */
+  permanentState?: MasterView | null;
 }
 
-export function PersonalForm({ lang, version, personal }: PersonalFormProps): ReactElement {
+export function PersonalForm({
+  lang,
+  version,
+  personal,
+  permanentState = null,
+}: PersonalFormProps): ReactElement {
+  const locked = permanentState?.code ?? null;
+  // The state that the candidate selects (no locked state); '' for no state.
+  const [chosen, setChosen] = useState('');
+  // R1-93: another state permits only UR. The category is a read-only value and a hidden input, so
+  // the body always has UR.
+  const urOnly = isOtherState(locked ?? (chosen === '' ? null : chosen));
   const [maritalStatus, setMaritalStatus] = useState(personal.maritalStatus ?? '');
   const [religion, setReligion] = useState(personal.religion ?? '');
   const save = useSectionSave({
@@ -64,8 +84,14 @@ export function PersonalForm({ lang, version, personal }: PersonalFormProps): Re
     section: 'personal',
     check: (data) => {
       const body = personalBodyOf(data, version);
-      const checked = checkPersonal(body);
-      return checked.ok ? { ok: true, body } : checked;
+      const checked = checkPersonal(body, { permanentStateCode: locked });
+      // The form asks the state when there is no locked state (the API does not need it).
+      const noState =
+        locked === null && (body.permanentStateCode ?? null) === null
+          ? [{ path: STATE_FIELD, code: 'required' as const }]
+          : [];
+      if (checked.ok && noState.length === 0) return { ok: true, body };
+      return { ok: false, fields: [...noState, ...(checked.ok ? [] : checked.fields)] };
     },
   });
   // The names of the religions and the communities are English on the Bengali page too.
@@ -90,6 +116,12 @@ export function PersonalForm({ lang, version, personal }: PersonalFormProps): Re
           />
         </FieldGridItem>
       </FieldGrid>
+      <ResidenceStateFields
+        lang={lang}
+        locked={permanentState}
+        errorOf={save.errorOf}
+        onStateChange={setChosen}
+      />
       <FieldGrid>
         <FieldGridItem span={2}>
           <TextField
@@ -128,17 +160,29 @@ export function PersonalForm({ lang, version, personal }: PersonalFormProps): Re
           />
         </div>
         <FieldGridItem>
-          <SelectField
-            id="category"
-            name="category"
-            lang={lang}
-            required
-            label={t(lang, 'frame.category')}
-            placeholder={t(lang, 'profile.select.category')}
-            options={CATEGORIES.map((value) => ({ value, label: t(lang, CATEGORY_KEYS[value]) }))}
-            defaultValue={personal.category ?? ''}
-            error={save.errorOf('category')}
-          />
+          {urOnly ? (
+            <div id="category" tabIndex={-1}>
+              <input type="hidden" name="category" value={OTHER_STATE_CATEGORY} />
+              <ReadOnlyField
+                lang={lang}
+                label={t(lang, 'frame.category')}
+                value={t(lang, CATEGORY_KEYS[OTHER_STATE_CATEGORY])}
+                hint={t(lang, 'profile.hint.categoryOtherState')}
+              />
+            </div>
+          ) : (
+            <SelectField
+              id="category"
+              name="category"
+              lang={lang}
+              required
+              label={t(lang, 'frame.category')}
+              placeholder={t(lang, 'profile.select.category')}
+              options={CATEGORIES.map((value) => ({ value, label: t(lang, CATEGORY_KEYS[value]) }))}
+              defaultValue={personal.category ?? ''}
+              error={save.errorOf('category')}
+            />
+          )}
         </FieldGridItem>
         <FieldGridItem>
           <SelectField

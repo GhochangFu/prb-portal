@@ -18,7 +18,7 @@ describe('the profile read route', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).toBe(
-      '{"version":0,"personal":{"name":"ANANYA MONDAL","dateOfBirth":"2003-08-14","fatherName":null,"motherName":null,"gender":null,"category":null,"maritalStatus":null,"husbandName":null,"religion":null,"religionOther":null,"community":null},"contact":{"mobile":"9876500001","email":"ananya@example.test"},"aadhaar":null,"address":null,"education":[],"languages":[],"completeSections":["contact"],"pendingSections":[]}',
+      '{"version":0,"personal":{"name":"ANANYA MONDAL","dateOfBirth":"2003-08-14","fatherName":null,"motherName":null,"gender":null,"category":null,"maritalStatus":null,"husbandName":null,"religion":null,"religionOther":null,"community":null},"contact":{"mobile":"9876500001","email":"ananya@example.test"},"aadhaar":null,"address":null,"permanentState":null,"education":[],"languages":[],"completeSections":["contact"],"pendingSections":[]}',
     );
     expect(await w.profileRow(a1.id)).toBeUndefined();
     expect(await w.auditCounts()).toStrictEqual(before);

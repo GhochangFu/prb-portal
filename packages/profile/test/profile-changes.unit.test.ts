@@ -62,6 +62,7 @@ function row(changes: Partial<ProfileRow> = {}): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    residenceStateCode: null,
     aadhaar: null,
     permanent: null,
     communicationSameAsPermanent: null,
@@ -109,11 +110,21 @@ describe('sectionDiff', () => {
   it('TC-R1-12-42 the address gives only the keys that change', () => {
     const same = { permanent: ADDR1, communicationSameAsPermanent: true, communication: null };
     // No address: the address for communication stays null, so it is not in the values.
+    // R1-93: the first address stores the state of residence too.
     expect(sectionDiff(row(), { section: 'address', values: same })).toStrictEqual({
-      oldValue: { permanent: null, communicationSameAsPermanent: null },
-      newValue: { permanent: ADDR1, communicationSameAsPermanent: true },
+      oldValue: { permanent: null, communicationSameAsPermanent: null, residenceStateCode: null },
+      newValue: {
+        permanent: ADDR1,
+        communicationSameAsPermanent: true,
+        residenceStateCode: 'IN-WB',
+      },
     });
-    const stored = row({ permanent: { ...ADDR1 }, communicationSameAsPermanent: true });
+    // A row with a stored state of residence (R1-93).
+    const stored = row({
+      permanent: { ...ADDR1 },
+      communicationSameAsPermanent: true,
+      residenceStateCode: 'IN-WB',
+    });
     expect(sectionDiff(stored, { section: 'address', values: same })).toBeNull();
     expect(
       sectionDiff(stored, {

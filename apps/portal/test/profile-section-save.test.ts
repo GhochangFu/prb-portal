@@ -378,6 +378,8 @@ describe('server field errors of the legacy fields', () => {
           religionOther: null,
           community: 'rajbansi',
         },
+        // R1-93: the locked state of permanent residence.
+        permanentState: { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true },
       }),
     );
     await submit(personal.container);

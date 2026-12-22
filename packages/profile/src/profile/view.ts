@@ -54,6 +54,10 @@ export interface ProfileView {
     communicationSameAsPermanent: boolean | null;
     communication: AddressView | null;
   } | null;
+  // R1-93 (owner answer Q7 b): the locked state of permanent residence (the stored state, else
+  // the state of the permanent address), or null when there is no state yet. It is not in
+  // personal: the profile snapshot of an application copies personal and does not change.
+  permanentState: MasterView | null;
   education: EducationItem[];
   languages: LanguageItem[];
   completeSections: SectionName[];
@@ -100,8 +104,12 @@ export function buildProfileView(input: {
   permanentMasters: AddressMasters | null;
   communicationMasters: AddressMasters | null;
   aadhaar: AadhaarView | null;
+  /** R1-93: the master row of the locked state (readResidenceState). Each read of the API gives
+   *  it; the default (the state of the address) is for the unit tests only. */
+  residenceState?: MasterView | null;
 }): ProfileView {
   const { account, row, permanentMasters, communicationMasters } = input;
+  const residenceState = input.residenceState ?? permanentMasters?.state ?? null;
   const personal = {
     name: account.name,
     dateOfBirth: account.dateOfBirth,
@@ -164,6 +172,7 @@ export function buildProfileView(input: {
             communicationSameAsPermanent: row?.communicationSameAsPermanent ?? null,
             communication,
           },
+    permanentState: residenceState === null ? null : { ...residenceState },
     education,
     languages,
     completeSections,

@@ -34,7 +34,7 @@ const ROOT_KEYS = [
 const FORM_KEYS = ['sections', 'fields', 'crossFieldRules'];
 const SECTION_KEYS = ['id', 'title'];
 const FIELD_KEYS = ['id', 'section', 'type', 'label', 'help', 'required', 'showIf'];
-const OPTION_KEYS = ['code', 'label'];
+const OPTION_KEYS = ['code', 'label', 'allowedFor'];
 const LOCAL_TEXT_KEYS = ['en', 'bn'];
 const CROSS_KEYS = ['id', 'left', 'op', 'right', 'offset'];
 const RULE_KEYS = ['id', 'kind', 'when', 'check'];
@@ -250,6 +250,29 @@ function checkOptions(field: SnapObject, path: string, state: SchemaState): void
     leaf.checkKeys(option, OPTION_KEYS, optionAt, state.errors);
     checkLeaf(option, 'code', leaf.optionCode, optionAt, state.errors);
     checkLocalText(option.label, childPath(optionAt, 'label'), LIMITS.labelLength, state.errors);
+    checkAllowedFor(option, optionAt, state.errors);
+  });
+}
+
+/**
+ * R1-93: the key `allowedFor` of an option, when present, is a list of 1 or more option codes with
+ * no repeat. checkReferences checks that each code is an option of the `limitBy` field.
+ */
+function checkAllowedFor(option: SnapObject, path: string, errors: ErrorList): void {
+  if (option.allowedFor === undefined) {
+    return;
+  }
+  const at = childPath(path, 'allowedFor');
+  const list = asList(option.allowedFor, at, errors, 1, LIMITS.options);
+  list?.forEach((entry, index) => {
+    const entryAt = indexPath(at, index);
+    if (!leaf.isValid(leaf.optionCode, entry)) {
+      if (!isInvalid(entry)) {
+        errors.add(entryAt, 'invalid_value');
+      }
+    } else if (list.indexOf(entry) !== index) {
+      errors.add(entryAt, 'duplicate');
+    }
   });
 }
 
@@ -299,7 +322,7 @@ function checkField(entry: Snap | undefined, index: number, state: SchemaState):
       extra.push('min', 'max', 'decimals');
       break;
     case 'pick_list':
-      extra.push('options');
+      extra.push('options', 'limitBy');
       break;
     default:
       break;
@@ -323,6 +346,9 @@ function checkField(entry: Snap | undefined, index: number, state: SchemaState):
       break;
     case 'pick_list':
       checkOptions(field, path, state);
+      if (field.limitBy !== undefined) {
+        checkLeaf(field, 'limitBy', leaf.fieldId, path, state.errors);
+      }
       break;
     default:
       break;

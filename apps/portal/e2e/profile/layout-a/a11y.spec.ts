@@ -36,7 +36,8 @@ function summary(page: Page): Locator {
   return page.locator('main [role="alert"]');
 }
 
-/** PERSONAL_ERR: the personal form with Married and Others chosen and Save clicked (5 errors). */
+/** PERSONAL_ERR: the personal form with Married and Others chosen and Save clicked (6 errors; R1-93:
+ *  the state of permanent residence of the empty profile is the 6th). */
 async function personalErrors(page: Page, lang: Lang): Promise<void> {
   await open(page, langPath('/profile?edit=personal', lang));
   await page.locator('#maritalStatus').selectOption('married');
@@ -44,17 +45,17 @@ async function personalErrors(page: Page, lang: Lang): Promise<void> {
   await page.locator('#religion').selectOption('other');
   await expect(page.locator('#religionOther')).toBeVisible();
   await saveButton(page, lang).click();
-  await expect(summary(page).locator('a')).toHaveCount(5);
+  await expect(summary(page).locator('a')).toHaveCount(6);
 }
 
-/** ADDRESS_ERR: the confirmation Assam and Save. */
+/** ADDRESS_ERR: no PIN code and Save. R1-93: the saved state is locked, so the error is not the
+ *  confirmation of the state. */
 async function addressError(page: Page, lang: Lang): Promise<void> {
   await open(page, langPath('/profile?edit=address', lang));
   await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
-  // Assam by its code: the label of the option is Bengali on the Bengali page.
-  await page.locator('#confirmPermanentStateCode').selectOption('IN-AS', { timeout: 10_000 });
+  await page.locator('#permanent-pinCode').fill('');
   await saveButton(page, lang).click();
-  await expect(page.locator('#confirmPermanentStateCode-error')).toBeVisible();
+  await expect(page.locator('#permanent-pinCode-error')).toBeVisible();
 }
 
 /** EDUCATION_ERR: Save with no marks and no grade. */

@@ -376,6 +376,8 @@ const COLUMNS: Record<string, Column[]> = {
     ['religion', 'text', true],
     ['religion_other', 'text', true],
     ['community', 'text', true],
+    // R1-93 (0030): the locked state of permanent residence.
+    ['residence_state_code', 'text', true],
   ],
 };
 
@@ -551,6 +553,15 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
       [
         'candidate_profile_religion_other_check',
         "CHECK ((((religion_other IS NULL) AND (religion IS DISTINCT FROM 'other'::text)) OR ((religion = 'other'::text) AND (religion_other IS NOT NULL) AND ((char_length(religion_other) >= 1) AND (char_length(religion_other) <= 30)))))",
+      ],
+      // R1-93 (0030): the locked state of permanent residence.
+      [
+        'candidate_profile_residence_state_check',
+        'CHECK (((residence_state_code IS NULL) OR (perm_state_code IS NULL) OR (perm_state_code = residence_state_code)))',
+      ],
+      [
+        'candidate_profile_residence_state_fkey',
+        'FOREIGN KEY (residence_state_code) REFERENCES state(code)',
       ],
     ] satisfies [string, string][]
   ).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),

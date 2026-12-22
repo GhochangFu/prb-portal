@@ -9,7 +9,7 @@ import {
 } from '@prb/application/form';
 import { t, type Lang, type MessageKey } from '@prb/ui';
 import { createElement, type ReactNode } from 'react';
-import { displayValue } from '../display';
+import { profileValueText } from '../display';
 
 /** In English, the label with a lower-case first letter when its second letter is lower case. */
 export function labelInSentence(label: string, lang: Lang): string {
@@ -32,7 +32,7 @@ function valueOf(
   if (field === undefined || fieldId === null) {
     return { label: '', value: t(lang, 'profile.notGiven') };
   }
-  const text = displayValue(field, view.values[fieldId], lang);
+  const text = profileValueText(field, view, lang);
   return { label: field.label[lang], value: text === '' ? t(lang, 'profile.notGiven') : text };
 }
 

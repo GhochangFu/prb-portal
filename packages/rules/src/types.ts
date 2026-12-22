@@ -39,6 +39,12 @@ export interface SectionConfig {
 export interface OptionConfig {
   code: string;
   label: LocalText;
+  /**
+   * R1-93: the option codes of the field that `limitBy` of the pick_list names, for which this
+   * option is allowed. Absent: the option is open to each value. The form hides a not allowed
+   * option; the engine refuses it (`option_not_allowed`).
+   */
+  allowedFor?: string[];
 }
 
 interface FieldBase {
@@ -53,7 +59,12 @@ interface FieldBase {
 export type FieldConfig =
   | (FieldBase & { type: 'text'; maxLength: number; format?: string })
   | (FieldBase & { type: 'number'; min: number; max: number; decimals: number })
-  | (FieldBase & { type: 'pick_list'; options: OptionConfig[] })
+  | (FieldBase & {
+      type: 'pick_list';
+      options: OptionConfig[];
+      /** R1-93: the id of the pick_list whose value limits the options (with `allowedFor`). */
+      limitBy?: string;
+    })
   | (FieldBase & { type: 'date' | 'yes_no' });
 
 export interface CrossFieldRule {
