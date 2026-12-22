@@ -2322,3 +2322,20 @@ html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
   .rb-hstep-mark {
   background: none;
 }
+
+/* The colours of the user: no orange fill shows, so a thick edge and a line mark the current step. */
+@media (forced-colors: active) {
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    .rb-hstepper-list
+    > li[aria-current='step'][aria-current] {
+    border-width: 3px;
+  }
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    .rb-hstepper-list
+    > li[aria-current='step']
+    .rb-hstep-name {
+    text-decoration: underline;
+  }
+}

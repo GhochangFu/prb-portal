@@ -1824,11 +1824,6 @@
   padding-bottom: calc(var(--space-2) - 1px);
   padding-left: calc(var(--space-3) - 1px);
 }
-:where(html:not([data-theme='contrast'])) .rb-field-error .rb-textarea,
-:where(html:not([data-theme='contrast'])) .rb-textarea[aria-invalid='true'] {
-  padding-top: calc(var(--space-3) - 1px);
-  padding-bottom: calc(var(--space-3) - 1px);
-}
 :where(html:not([data-theme='contrast'])) .rb-field-error .rb-select,
 :where(html:not([data-theme='contrast'])) .rb-select[aria-invalid='true'] {
   background-image:

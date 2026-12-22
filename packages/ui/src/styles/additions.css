@@ -644,6 +644,12 @@ html[lang='bn']
   padding-bottom: var(--space-3);
   resize: vertical;
 }
+/* With an error: 2 px of border and 1 px less padding, as for the text box in recipes.css. */
+:where(html:not([data-theme='contrast'])) .rb-field-error .rb-textarea,
+:where(html:not([data-theme='contrast'])) .rb-textarea[aria-invalid='true'] {
+  padding-top: calc(var(--space-3) - 1px);
+  padding-bottom: calc(var(--space-3) - 1px);
+}
 
 /* ---------- New design for owner review: application form and profile ---------- */
 .rb-apphead {

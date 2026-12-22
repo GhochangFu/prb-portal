@@ -22,6 +22,7 @@ export function ProfileValue({
       <ReadOnlyField
         lang={lang}
         label={field.label[lang]}
+        icon={field.type === 'date' ? 'calendar' : undefined}
         value={profileValueText(field, view, lang)}
         hint={field.help?.[lang]}
       />

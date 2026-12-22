@@ -5,8 +5,8 @@ import type { ReactElement, ReactNode } from 'react';
 
 /**
  * The frame of an account screen: 1 centred column of 30rem with the head (the h1 and what comes
- * before it) and 1 card with the content. The card is not `rb-compact` (plan P6): its controls
- * keep 48 px.
+ * before it) and 1 card with the content. The card is not `rb-compact` (plan P6); its controls are
+ * 38 px high on a desktop and 44 px on a phone, as on the other pages (R1-96).
  */
 export function AccountFrame({
   head,
