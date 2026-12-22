@@ -15,9 +15,7 @@ async function optionTexts(select: Locator): Promise<string[]> {
   return select
     .locator('option')
     .evaluateAll((all) =>
-      all
-        .filter((o) => (o as HTMLOptionElement).value !== '')
-        .map((o) => o.textContent.trim()),
+      all.filter((o) => (o as HTMLOptionElement).value !== '').map((o) => o.textContent.trim()),
     );
 }
 
