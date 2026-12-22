@@ -10,7 +10,7 @@ import {
   longestLineValue,
   page2HeightOf,
 } from '../src/index.js';
-import { loadDriveConfigText } from '../src/loader.js';
+import { loadDriveConfig, loadDriveConfigText } from '../src/loader.js';
 import type { DriveConfigResult, PdfFacts } from '../src/types.js';
 import { getAt, setAt } from './support/edit.js';
 import type { JsonObject } from './support/edit.js';
@@ -21,8 +21,9 @@ const OVERFLOW = [{ path: 'pdf', code: 'legacy_layout_overflow', params: {} }];
 
 type Field = RuleConfig['form']['fields'][number];
 
+/** A load at upload or at publish: with the page 2 check (owner answer Q4 (b) of #122). */
 function load(config: JsonObject): DriveConfigResult {
-  return loadDriveConfigText(JSON.stringify(config));
+  return loadDriveConfigText(JSON.stringify(config), { layoutCheck: true });
 }
 
 function loaded(result: DriveConfigResult) {
@@ -325,5 +326,22 @@ describe('R1-90 the worst page 2 of a pdf block', () => {
         71,
       ),
     );
+  });
+
+  it('TC-R1-90-14 a stored version that does not fit page 2 still loads (no layoutCheck)', () => {
+    // Owner answer Q4 (b) of #122: the check runs only at upload and at publish. A version that is
+    // already recorded or published always loads again, for example in the PDF job.
+    const config = efrConfig(longLines(12));
+    expect(errorsOf(load(config))).toEqual(OVERFLOW);
+    const text = JSON.stringify(config);
+    for (const result of [
+      loadDriveConfigText(text),
+      loadDriveConfigText(text, {}),
+      loadDriveConfigText(text, { layoutCheck: false }),
+      loadDriveConfig(new TextEncoder().encode(text), 'drives/wbp_cons_2024/v2.json'),
+    ]) {
+      expect(errorsOf(result)).toEqual([]);
+      expect(loaded(result).facts.pdf?.lines.length).toBeGreaterThan(12);
+    }
   });
 });

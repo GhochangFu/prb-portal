@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { readDriveFiles } from '../src/files.js';
 import { recordDriveConfig } from '../src/record.js';
 import { ACTOR, REASON, removeTrees, record, setFullFee, tree } from './support/record.js';
-import { configPath, sample } from './support/trees.js';
+import { configPath, longPdf, sample } from './support/trees.js';
 
 afterAll(async () => {
   await removeTrees();
@@ -90,5 +90,18 @@ describe('drive-config record (no settings)', () => {
       url: 'postgres://nobody@127.0.0.1:1/prb_central',
     });
     expect(result).toMatchObject({ ok: false, code: 'invalid_config', created: false });
+  });
+
+  it('TC-R1-90-15 (upload) a pdf block that cannot fit page 2 is refused before the settings', async () => {
+    // Owner answer Q4 (b) of #122: the check runs at upload (record) and at publish.
+    const root = await tree([{ code: 'test_layout_upload', edit: (config) => longPdf(config) }]);
+    const run = await record(null, root, 'test_layout_upload');
+    expect(run.code).toBe(1);
+    expect(run.out).toEqual([]);
+    expect(run.err).toEqual(['pdf: legacy_layout_overflow']);
+    expectNoSettingsError(run.err);
+    const fits = await tree([{ code: 'test_layout_fits', edit: (config) => longPdf(config, 1) }]);
+    const ok = await record(null, fits, 'test_layout_fits');
+    expect(ok.err.join('\n')).not.toContain('legacy_layout_overflow');
   });
 });
