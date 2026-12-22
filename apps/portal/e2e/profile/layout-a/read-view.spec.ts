@@ -62,8 +62,8 @@ test.describe('the read view of the profile in layout A', () => {
     await openProfile(page);
 
     await expect(page.getByRole('banner')).toHaveCount(1);
-    near((await boxOf(page.locator('.rb-bar'))).height, 56, 'bar height');
-    near((await boxOf(page.locator('.rb-wave'))).height, 16, 'wave height');
+    near((await boxOf(page.locator('.rb-bar'))).height, 94, 'bar height');
+    await expect(page.locator('.rb-wave')).toHaveCount(0);
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1, name: 'Your profile' })).toBeVisible();
     await expect(page.getByText(t('en', 'profile.intro'), { exact: true })).toBeVisible();

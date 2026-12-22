@@ -148,6 +148,7 @@ export function LogInForm(props: {
         <TextField
           id="login"
           name="login"
+          icon="user"
           lang={lang}
           label={at(lang, 'account.field.login')}
           hint={at(lang, 'account.logIn.hint')}
@@ -162,6 +163,8 @@ export function LogInForm(props: {
           id="password"
           name="password"
           type="password"
+          icon="key"
+          showPassword
           lang={lang}
           label={at(lang, 'account.field.password')}
           error={errors.fields.password}

@@ -121,13 +121,17 @@ for (const theme of THEMES) {
       expect(contrastRatio(expectedFg, bg), name).toBeGreaterThanOrEqual(minimum);
     }
 
-    // R1-58: the language links are in the header bar: the link colour on the header surface
-    // (the current language in ink).
-    const surface = rgb(tokenValue('surface', theme));
-    for (const [name, token] of [
-      ['English', 'ink'],
-      ['বাংলা', 'primary-text'],
-    ] as const) {
+    // R1-96: the language links are on the navy row: white, and the current language has the orange
+    // fill (the other language has a lighter navy on hover). High contrast keeps the colours of R1-58 (the current language in ink).
+    for (const [name, token, ground] of theme === 'contrast'
+      ? ([
+          ['English', 'ink', 'surface'],
+          ['বাংলা', 'primary-text', 'surface'],
+        ] as const)
+      : ([
+          ['English', 'on-primary', 'primary'],
+          ['বাংলা', 'on-brand-deep', 'brand-deep-hover'],
+        ] as const)) {
       const link = page.getByRole('banner').getByRole('link', { name, exact: true });
       await link.hover();
       const fg = rgb(tokenValue(token, theme));
@@ -135,7 +139,7 @@ for (const theme of THEMES) {
         .poll(() => link.evaluate((e) => getComputedStyle(e).color), { message: name })
         .toBe(fg);
       const bg = await link.evaluate(backgroundOf);
-      expect(bg, name).toBe(surface);
+      expect(bg, name).toBe(rgb(tokenValue(ground, theme)));
       expect(contrastRatio(fg, bg), name).toBeGreaterThanOrEqual(minimum);
     }
     await context.close();
@@ -150,8 +154,8 @@ for (const theme of THEMES) {
     await page.goto(`${BASE_URL}/`);
 
     const ring = {
-      light: { page: 'rgb(179, 92, 0)', inverse: 'rgb(255, 181, 71)' },
-      dark: { page: 'rgb(255, 181, 71)', inverse: 'rgb(255, 181, 71)' },
+      light: { page: 'rgb(29, 79, 215)', inverse: 'rgb(255, 255, 255)' },
+      dark: { page: 'rgb(157, 188, 255)', inverse: 'rgb(255, 255, 255)' },
       contrast: { page: 'rgb(0, 229, 255)', inverse: 'rgb(0, 229, 255)' },
     }[theme];
 
@@ -163,7 +167,9 @@ for (const theme of THEMES) {
         const e = document.activeElement;
         if (e === null || e === document.body) return null;
         const s = getComputedStyle(e);
-        let node: Element | null = e.parentElement;
+        // R1-96: the ring of a link of the menu bar is inside the link: its ground is the link.
+        const inside = s.outlineOffset === '-3px';
+        let node: Element | null = inside ? e : e.parentElement;
         let ground = 'rgb(255, 255, 255)';
         while (node !== null) {
           const bg = getComputedStyle(node).backgroundColor;
@@ -178,7 +184,12 @@ for (const theme of THEMES) {
           key: `${e.tagName}#${String(index)}`,
           name: `${e.tagName.toLowerCase()} ${e.textContent.trim().slice(0, 40)}`,
           field: e.matches('input, select, textarea, .rb-otp input'),
-          inverse: e.closest('.rb-utility, .rb-footer') !== null,
+          // R1-96: the current link of the menu bar is a light tab: the ring of the page.
+          inverse:
+            e.closest('.rb-utility, .rb-banner, .rb-footer') !== null &&
+            !e.matches('.rb-bar-nav a[aria-current]'),
+          // R1-96: a link fills the height of the orange menu bar, so its ring is inside.
+          inBar: e.matches('.rb-bar-nav a'),
           style: s.outlineStyle,
           width: s.outlineWidth,
           offset: s.outlineOffset,
@@ -192,7 +203,9 @@ for (const theme of THEMES) {
       count += 1;
       expect(focused.style, focused.name).toBe('solid');
       expect(focused.width, focused.name).toBe('3px');
-      expect(focused.offset, focused.name).toBe(focused.field ? '0px' : '2px');
+      expect(focused.offset, focused.name).toBe(
+        focused.field ? '0px' : focused.inBar && theme !== 'contrast' ? '-3px' : '2px',
+      );
       expect(focused.colour, focused.name).toBe(focused.inverse ? ring.inverse : ring.page);
       expect(contrastRatio(focused.colour, focused.ground), focused.name).toBeGreaterThanOrEqual(3);
     }
@@ -214,7 +227,7 @@ for (const theme of THEMES) {
     await page.waitForLoadState('networkidle');
 
     const names = tokens.color.tokens.map((t) => t.name);
-    expect(names).toHaveLength(48);
+    expect(names).toHaveLength(62);
     const values = await page.evaluate((list) => {
       const s = getComputedStyle(document.documentElement);
       return Object.fromEntries(

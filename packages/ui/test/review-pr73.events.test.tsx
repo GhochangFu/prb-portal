@@ -152,14 +152,14 @@ function change(query: FakeQuery, matches: boolean): void {
 }
 
 describe('minor finding 3: the menu closes at the full-bar width (review of #73)', () => {
-  it('a resize to the full bar closes the open menu (text size 100: 80em)', () => {
+  it('a resize to the full bar closes the open menu (text size 100: 64em)', () => {
     const queries = stubMatchMedia();
     render(shell(100));
     const menu = screen.getByRole('button', { name: 'Menu' });
     const panel = document.getElementById(menu.getAttribute('aria-controls') ?? '') as HTMLElement;
     fireEvent.click(menu);
     expect(panel.getAttribute('data-open')).toBe('true');
-    const full = queries.filter((query) => query.media === '(width >= 80em)');
+    const full = queries.filter((query) => query.media === '(width >= 64em)');
     expect(full.length).toBeGreaterThan(0);
     const live = full.find((query) => query.listeners.length > 0);
     expect(live).toBeDefined();
@@ -168,14 +168,14 @@ describe('minor finding 3: the menu closes at the full-bar width (review of #73)
     expect(menu.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('with A+ the full bar starts at 96em', () => {
+  it('with A+ the full bar starts at 76.8em', () => {
     const queries = stubMatchMedia();
     render(shell(120));
     const menu = screen.getByRole('button', { name: 'Menu' });
     const panel = document.getElementById(menu.getAttribute('aria-controls') ?? '') as HTMLElement;
     fireEvent.click(menu);
     const live = queries.find(
-      (query) => query.media === '(width >= 96em)' && query.listeners.length > 0,
+      (query) => query.media === '(width >= 76.8em)' && query.listeners.length > 0,
     );
     expect(live).toBeDefined();
     change(live as FakeQuery, true);

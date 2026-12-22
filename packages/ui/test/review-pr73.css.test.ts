@@ -74,8 +74,8 @@ describe('minor finding 5: Bengali + 1 px (review of #73)', () => {
   it('the nav links of the full bar are 1 px larger in Bengali, in both full-bar blocks', () => {
     const all = rules();
     for (const [prefix, media] of [
-      [NOT_120, '(width >= 80em)'],
-      [IS_120, '(width >= 96em)'],
+      [NOT_120, '(width >= 64em)'],
+      [IS_120, '(width >= 76.8em)'],
     ] as const) {
       const en = rem(valueFor(all, `${prefix} .rb-portal .rb-bar-nav a`, 'font-size', [media]));
       const bn = rem(

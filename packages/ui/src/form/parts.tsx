@@ -1,7 +1,7 @@
-// Small parts that the form fields share: the required star, the optional text, the error message
-// and the list of ids for `aria-describedby`. Not exported from the package.
+// Small parts that the form fields share: the required star, the optional text, the error message,
+// the message of a correct value, the signs of a text box and the list of ids for `aria-describedby`. Not exported from the package.
 import type { ReactElement } from 'react';
-import { Icon } from '../primitives/Icon.js';
+import { Icon, type IconName } from '../primitives/Icon.js';
 import { t, type Lang } from '../text/i18n.js';
 
 /** `*` for a required field, `(optional)` for a field that is not required. */
@@ -36,6 +36,25 @@ export function ErrorMessage({
       <Icon name="alert" />
       {children}
     </p>
+  );
+}
+
+/** The message of the state "correct" (R1-96): the check mark and the text. */
+export function SuccessMessage({ id, children }: { id: string; children: string }): ReactElement {
+  return (
+    <p className="rb-ok-msg" id={id}>
+      <Icon name="check" />
+      {children}
+    </p>
+  );
+}
+
+/** The sign at the start (`rb-ctl-icon`) or at the end (`rb-ctl-mark`) of a text box (R1-96). */
+export function BoxSign({ end = false, name }: { end?: boolean; name: IconName }): ReactElement {
+  return (
+    <span className={end ? 'rb-ctl-mark' : 'rb-ctl-icon'}>
+      <Icon name={name} />
+    </span>
   );
 }
 

@@ -211,7 +211,7 @@ html[lang='bn'] .rb-pagehead h1 {
 progress.rb-upload-progress {
   width: 100%;
   height: 0.375rem;
-  accent-color: var(--primary);
+  accent-color: var(--primary-text);
 }
 .rb-split {
   display: grid;
@@ -644,6 +644,12 @@ html[lang='bn']
   padding-bottom: var(--space-3);
   resize: vertical;
 }
+/* With an error: 2 px of border and 1 px less padding, as for the text box in recipes.css. */
+:where(html:not([data-theme='contrast'])) .rb-field-error .rb-textarea,
+:where(html:not([data-theme='contrast'])) .rb-textarea[aria-invalid='true'] {
+  padding-top: calc(var(--space-3) - 1px);
+  padding-bottom: calc(var(--space-3) - 1px);
+}
 
 /* ---------- New design for owner review: application form and profile ---------- */
 .rb-apphead {
@@ -810,11 +816,11 @@ html[lang='bn']
 }
 .rb-vsteps li[data-state='done'] .rb-vstep-mark {
   background: var(--primary);
-  border-color: var(--primary);
+  border-color: var(--primary-text);
   color: var(--on-primary);
 }
 .rb-vsteps li[data-state='current'] .rb-vstep-mark {
-  border-color: var(--primary);
+  border-color: var(--primary-text);
   color: var(--primary-text);
   box-shadow:
     0 0 0 3px var(--canvas),
@@ -851,7 +857,7 @@ html[lang='bn']
 .rb-profile-meter progress {
   width: 100%;
   height: 0.5rem;
-  accent-color: var(--primary);
+  accent-color: var(--primary-text);
 }
 /* The summary on the right. */
 .rb-aside {
@@ -1137,7 +1143,16 @@ html[lang='bn']
 /* ---------- Corrections of the recipes (phase B) ---------- */
 /* The close button of a modal stays inside the head: no negative margin (TC-R1-38-81). */
 .rb-modal-close {
+  flex: none;
   margin: 0;
+}
+@media (width < 768px) {
+  .rb-modal-close {
+    width: 2.75rem;
+    min-width: 44px;
+    height: 2.75rem;
+    min-height: 44px;
+  }
 }
 /* The modal is a native dialog element: no padding of the browser, and the dialog stays inside the
  * screen at 320 px. */
@@ -1151,8 +1166,8 @@ dialog.rb-modal::backdrop {
 }
 
 /* ---------- Upload step (R1-15) ---------- */
-/* Each button of the upload step is 48 x 48 CSS px or more (Accessibility.md), also the small
- * buttons of FileUpload (choose, replace, try again). */
+/* Each button of the upload step has the height of a control, also the small buttons of FileUpload
+ * (choose, replace, try again): in the portal 38 px on a desktop and 44 px on a phone (R1-96). */
 .rb-uploads .rb-btn {
   min-height: var(--control-h);
 }
@@ -1225,4 +1240,38 @@ button.rb-menu-btn[hidden] {
 }
 .rb-sample-label {
   fill: var(--ink);
+}
+
+/* ---------- Raised and inset look: the parts of this file (R1-96) ---------- */
+/* Light and Dark only, as the last part of recipes.css. */
+/* The thinner border must not make the list of the console header lower (44 px, R1-58). */
+:where(html:not([data-theme='contrast'])) .rb-console-select {
+  min-height: 2.75rem;
+}
+:where(html:not([data-theme='contrast'])) :is(.rb-panel, .rb-console-stats) {
+  border-radius: var(--radius-card);
+}
+:where(html:not([data-theme='contrast'])) .rb-panel-head {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-panel-foot {
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+}
+:where(html:not([data-theme='contrast'])) .rb-vsteps li[data-state='done'] .rb-vstep-mark {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+:where(html:not([data-theme='contrast'])) .rb-vsteps li[data-state='current'] .rb-vstep-mark {
+  border-color: var(--primary-edge);
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+  color: var(--on-primary);
+}
+:where(html:not([data-theme='contrast'])) :is(.rb-secnav, .rb-console-side) a {
+  border-radius: var(--radius-control);
+}
+:where(html:not([data-theme='contrast'])) .rb-secnav a[aria-current='true'],
+:where(html:not([data-theme='contrast'])) .rb-console-side a[aria-current='page'] {
+  box-shadow: inset 4px 0 0 var(--primary-text);
 }

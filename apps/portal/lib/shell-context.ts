@@ -12,6 +12,7 @@ import {
   TEXT_SIZE_COOKIE,
   THEME_COOKIE,
 } from '@prb/ui';
+import { EDIT_STEP, SUBMITTED_STEP } from './drive-paths';
 
 export interface ShellContext {
   lang: Lang;
@@ -34,18 +35,34 @@ export function readShellContext(
   };
 }
 
+/** The application page of a drive (`/drives/<code>/apply`), in each language. */
+const APPLY_PATH = /^(?:\/bn)?\/drives\/[^/]+\/apply$/;
+
+function pathnameOf(path: string): string {
+  return path.split(/[?#]/, 1)[0] ?? '';
+}
+
 /**
- * `home` on the home page (`/` or `/bn`, with or without a query); `applications` on the page My
- * applications (R1-23 P9); `dashboard` and `adverts` on the dashboard and on the drive list (R1-62
- * P9), and `admit` on the Admit cards page (R1-62, owner answer OQ3 (b)), each on its exact page in
- * each language; no current item elsewhere (the application page of a drive has none).
+ * The marked item of the main menu, in each language: `home` on the home page; `applications`
+ * (R1-23 P9), `dashboard`, `adverts` (R1-62 P9), `admit` (R1-62, owner answer OQ3 (b)) and
+ * `profile` (R1-96) on their own page. The application page of a drive is a part of `adverts`, and
+ * its submitted page and the edit page of a submitted application are a part of `applications`
+ * (R1-96, the approved sample). Only the path decides: `/apply` with no section is `adverts`, also
+ * when the application is submitted. No item elsewhere.
  */
 export function currentNavOf(path: string): PortalNavKey | undefined {
-  const pathname = path.split(/[?#]/, 1)[0];
+  const pathname = pathnameOf(path);
   if (pathname === '/' || pathname === '/bn') return 'home';
-  for (const key of ['applications', 'dashboard', 'adverts', 'admit'] as const) {
+  for (const key of ['applications', 'dashboard', 'adverts', 'admit', 'profile'] as const) {
     const route = PORTAL_ROUTES[key];
     if (pathname === route || pathname === `/bn${route}`) return key;
   }
-  return undefined;
+  if (!APPLY_PATH.test(pathname)) return undefined;
+  const section = new URL(path, 'http://localhost').searchParams.get('section');
+  return section === SUBMITTED_STEP || section === EDIT_STEP ? 'applications' : 'adverts';
+}
+
+/** `aria-current` of the marked item: `page` on its own page, `true` on a page that is a part. */
+export function currentNavMatchOf(path: string): 'page' | 'true' {
+  return APPLY_PATH.test(pathnameOf(path)) ? 'true' : 'page';
 }

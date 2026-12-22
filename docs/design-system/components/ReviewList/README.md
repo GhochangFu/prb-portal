@@ -8,7 +8,7 @@ The read-only summary on "Review and declare": every answer grouped by form sect
 
 ## Rules
 
-- One `rb-review` card per section: `surface`, `border-card` `line`, `radius-lg`. Head row with the `h2` (20/28 600) and a tertiary "Change" link whose accessible name includes the section ("Change personal details").
+- One `rb-review` card per section: `surface`, `border-card` `line`, `radius-card`, `shadow-sm`. Head row on `surface-sunken` with the `h2` (20/28 600) and a tertiary "Change" link whose accessible name includes the section ("Change personal details").
 - Rows are a `dl`: label in `small` `ink-muted`, value in `body-strong`. 1px `line-soft` between rows. Below 600px the label sits above the value.
 - Show values exactly as they will print on the admit card: capitals for names, dates as 14 August 2003.
 - Identifiers (application number) use `rb-id`.

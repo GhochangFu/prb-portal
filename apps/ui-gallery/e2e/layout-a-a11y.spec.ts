@@ -4,7 +4,7 @@
 import { fixtures } from '@prb/ui/fixtures';
 import { contrastRatio, findReflowProblems } from '@prb/ui/testing';
 import { expect, type Page, test } from '@playwright/test';
-import { focusedOutline, open, runAxe, THEMES, V1280, V320, V390 } from './helpers.js';
+import { bgOf, focusedOutline, open, runAxe, THEMES, V1280, V320, V390 } from './helpers.js';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -68,8 +68,8 @@ async function openPanels(page: Page): Promise<number> {
   return opened;
 }
 
-test('TC-R1-58-43 the gallery has 49 fixtures (R1-60 adds the 4 samples)', () => {
-  expect(Object.keys(fixtures)).toHaveLength(49);
+test('TC-R1-58-43 the gallery has 51 fixtures (R1-60 adds the 4 samples, R1-96 the buttons)', () => {
+  expect(Object.keys(fixtures)).toHaveLength(51);
 });
 
 for (const variant of VARIANTS) {
@@ -142,10 +142,10 @@ for (const variant of VARIANTS) {
   });
 }
 
-/** The ring colours of TC-R1-38-78: in the page, and in the footer. */
+/** The ring colours of TC-R1-38-78: in the page, and on the navy and orange grounds (R1-96). */
 const RING = {
-  light: { page: 'rgb(179, 92, 0)', inverse: 'rgb(255, 181, 71)' },
-  dark: { page: 'rgb(255, 181, 71)', inverse: 'rgb(255, 181, 71)' },
+  light: { page: 'rgb(29, 79, 215)', inverse: 'rgb(255, 255, 255)' },
+  dark: { page: 'rgb(157, 188, 255)', inverse: 'rgb(255, 255, 255)' },
   contrast: { page: 'rgb(0, 229, 255)', inverse: 'rgb(0, 229, 255)' },
 } as const;
 
@@ -163,14 +163,24 @@ for (const theme of THEMES) {
       // control again, when the focus has gone round the page.
       if (ring === null || ring.name === seen[0]) break;
       seen.push(ring.name);
-      const inFooter = await page.evaluate(
-        () => document.activeElement?.closest('.rb-footer') != null,
-      );
+      // R1-96: the header is navy and orange too. The current page is a tab with the page colour.
+      const { inverse, inNav } = await page.evaluate(() => {
+        const element = document.activeElement;
+        return {
+          inverse:
+            element?.closest('.rb-footer, .rb-banner') != null &&
+            element.getAttribute('aria-current') !== 'page',
+          inNav: element?.closest('.rb-bar-nav') != null,
+        };
+      });
       expect(ring.outlineStyle, ring.name).toBe('solid');
       expect(ring.outlineWidth, ring.name).toBe('3px');
-      expect(ring.outlineOffset, ring.name).toBe(ring.isField ? '0px' : '2px');
-      expect(ring.outlineColor, ring.name).toBe(inFooter ? RING[theme].inverse : RING[theme].page);
-      expect(contrastRatio(ring.outlineColor, ring.ground), ring.name).toBeGreaterThanOrEqual(3);
+      // R1-96: the ring of a menu link is inside the link, on the ground of the link.
+      const inside = inNav && theme !== 'contrast';
+      expect(ring.outlineOffset, ring.name).toBe(ring.isField ? '0px' : inside ? '-3px' : '2px');
+      expect(ring.outlineColor, ring.name).toBe(inverse ? RING[theme].inverse : RING[theme].page);
+      const ground = inside ? await bgOf(page.locator(':focus')) : ring.ground;
+      expect(contrastRatio(ring.outlineColor, ground), ring.name).toBeGreaterThanOrEqual(3);
     }
     expect(seen.length, seen.join('\n')).toBeGreaterThan(25);
   });

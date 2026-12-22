@@ -299,10 +299,12 @@ test.describe('accessibility of the changed screens', () => {
       await other.setViewportSize(V1280);
       await open(other, '/log-in');
       const stops = await stopsOf(other);
-      expect(stops.slice(0, 5).map((stop) => stop.text)).toEqual([
+      expect(stops.slice(0, 6).map((stop) => stop.text)).toEqual([
         'Sign up',
         'Mobile number or registration number',
         'Password',
+        // R1-96: the show-password button is directly after its box.
+        'Show password',
         'Log in',
         'Forgot your password?',
       ]);

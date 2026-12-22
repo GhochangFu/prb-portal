@@ -60,7 +60,6 @@ const FIELDS: readonly { field: Field; target: string }[] = [
   { field: 'password', target: 'password' },
   { field: 'confirm', target: 'confirm' },
 ];
-const DOB_PARTS = ['dob-day', 'dob-month', 'dob-year'] as const;
 const HEADING_ID = 'sign-up-step';
 
 interface Details {
@@ -309,14 +308,6 @@ export function SignUpFlow({
       ? at(lang, control.state.error.key, control.state.error.params)
       : null;
 
-  // The 3 parts of the date of birth are read-only with the other fields of step 1.
-  useEffect(() => {
-    for (const id of DOB_PARTS) {
-      const input = document.getElementById(id);
-      if (input instanceof HTMLInputElement) input.readOnly = locked;
-    }
-  }, [locked, detailsKey, step]);
-
   function startOtp(otp: OtpControl, lock: (value: boolean) => void): void {
     sendBusy.run(async () => {
       if (await otp.send()) lock(true);
@@ -531,6 +522,7 @@ export function SignUpFlow({
             <TextField
               id="name"
               name="name"
+              icon="user"
               lang={lang}
               label={at(lang, 'account.field.name')}
               hint={at(lang, 'account.field.name.hint')}
@@ -545,15 +537,18 @@ export function SignUpFlow({
             <DateOfBirth
               id="dob"
               name="dob"
+              icon
               lang={lang}
               legend={at(lang, 'account.field.dateOfBirth')}
               error={fieldErrors.dob}
               required
               defaultValue={{ day: details.day, month: details.month, year: details.year }}
+              readOnly={locked}
             />
             <TextField
               id="mobile"
               name="mobile"
+              icon="phone"
               lang={lang}
               label={at(lang, 'account.field.mobile')}
               hint={at(lang, 'account.field.mobile.hint')}
@@ -585,6 +580,7 @@ export function SignUpFlow({
             <TextField
               id="email"
               name="email"
+              icon="mail"
               lang={lang}
               label={at(lang, 'account.field.email')}
               hint={at(lang, 'account.field.email.hint')}
@@ -623,6 +619,8 @@ export function SignUpFlow({
                 hint={at(lang, 'account.password.rules')}
                 error={fieldErrors.password}
                 type="password"
+                icon="key"
+                showPassword
                 autoComplete="new-password"
                 required
                 maxLength={512}
@@ -634,6 +632,8 @@ export function SignUpFlow({
                 label={at(lang, 'account.field.confirm')}
                 error={fieldErrors.confirm}
                 type="password"
+                icon="key"
+                showPassword
                 autoComplete="new-password"
                 required
                 maxLength={512}

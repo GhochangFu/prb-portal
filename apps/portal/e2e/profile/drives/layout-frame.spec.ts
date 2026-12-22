@@ -149,6 +149,7 @@ test.describe('the layout-A frame of the application steps', () => {
     await expect(two.locator('a')).toHaveCount(0);
     await expect(two).toHaveAttribute('aria-current', 'step');
     await expect(two.locator('.rb-hstep-state')).toHaveText('In progress');
+    // R1-96: the current step is an orange box (before: a soft ground with a line of 3 px).
     const style = await two.evaluate((element) => {
       const computed = getComputedStyle(element);
       return {
@@ -158,10 +159,10 @@ test.describe('the layout-A frame of the application steps', () => {
         color: computed.borderBottomColor,
       };
     });
-    expect(rgb(style.background)).toBe(await tokenRgb(page, '--primary-soft'));
-    expect(style.width).toBe('3px');
+    expect(rgb(style.background)).toBe(await tokenRgb(page, '--primary'));
+    expect(style.width).toBe('1px');
     expect(style.style).toBe('solid');
-    expect(rgb(style.color)).toBe(await tokenRgb(page, '--primary'));
+    expect(rgb(style.color)).toBe(await tokenRgb(page, '--primary-edge'));
 
     for (const index of [2, 3]) {
       await expect(items.nth(index).locator('a')).toHaveCount(0);

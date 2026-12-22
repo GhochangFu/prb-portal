@@ -104,6 +104,7 @@ export function PersonalForm({
           <ReadOnlyField
             lang={lang}
             label={t(lang, 'profile.field.name')}
+            icon="user"
             value={personal.name}
             hint={t(lang, 'profile.hint.name')}
           />
@@ -112,6 +113,7 @@ export function PersonalForm({
           <ReadOnlyField
             lang={lang}
             label={t(lang, 'profile.field.dateOfBirth')}
+            icon="calendar"
             value={formatDate(personal.dateOfBirth, lang)}
           />
         </FieldGridItem>
@@ -127,6 +129,7 @@ export function PersonalForm({
           <TextField
             id="fatherName"
             name="fatherName"
+            icon="user"
             lang={lang}
             required
             label={t(lang, 'profile.field.fatherName')}
@@ -138,6 +141,7 @@ export function PersonalForm({
           <TextField
             id="motherName"
             name="motherName"
+            icon="user"
             lang={lang}
             required
             label={t(lang, 'profile.field.motherName')}
@@ -206,6 +210,7 @@ export function PersonalForm({
             <TextField
               id="husbandName"
               name="husbandName"
+              icon="user"
               lang={lang}
               maxLength={LIMITS.husbandName}
               label={t(lang, 'profile.field.husbandName')}

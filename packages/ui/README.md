@@ -35,7 +35,7 @@ This file is written in ASD-STE100 Simplified Technical English.
   Open item before go-live: the Board gives the helpline number, the hours and the e-mail address
   (owner answer Q3 on PR #32, 2026-12-08). Until then these 3 values in `site-settings.json` are
   empty, and the footer does not show the helpline line. Do not put a placeholder number.
-- **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component (49 fixtures). The
+- **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component (51 fixtures). The
   test-only app `apps/ui-gallery` renders them for the accessibility, contrast, reflow and CSP
   tests. Its route `POST /display` answers 303 to the fixture with the chosen text size and theme
   in the query (the gallery sets no cookie).
@@ -52,12 +52,29 @@ An app imports 2 files, in this order:
    1. `tokens.css`: the custom properties of `docs/design-system/tokens.json` (generated).
    2. `recipes.css`: the `rb-*` recipes of the design system.
    3. `additions.css`: the rules of the mockups and the corrections of the recipes.
-   4. `portal.css` (R1-58): the frame of the candidate portal (the 56 px header bar with the 16 px
-      wave band, the compact footer, the page width of 1320 px) and the layout-A components. Each
+   4. `portal.css` (R1-58): the frame of the candidate portal (the navy row of 56 px with the
+      orange menu bar of 38 px, the compact footer, the page width of 1320 px) and the layout-A components. Each
       selector has `.rb-portal`, the class of the `PortalShell` root (`rb-root rb-portal`), so the
       console does not change. The density tokens are on `.rb-portal`, not on `:root`.
 2. `@prb/ui/fonts.css`: the 8 `@font-face` rules. Each `url()` is a path from the root of the site
    (`/fonts/...`).
+
+## The look (R1-96)
+
+The look is "Orange and navy" (owner decisions of 2026-12-22). Each rule of a gradient, a shadow or
+a new colour starts with `:where(html:not([data-theme='contrast']))`, so High contrast does not
+change. In forced colours the browser draws the controls.
+
+- **Sizes:** in the portal, a field and a button are 38 px on a desktop and at least 44 px on a
+  phone. The console keeps 48 px.
+- **Field icons:** `TextField` and `DateOfBirth` have the optional prop `icon`, the name of an icon of
+  `Icon` that shows the type of the content. The icon is `aria-hidden`. A list and an OTP box have
+  no icon. The console sets no icon.
+- **Field states:** `success` is a text for a value that the server or a field rule confirmed; `error`
+  is as before; a read-only box and `ReadOnlyField` have a lock.
+- **Show password:** `showPassword` on a `TextField` of type `password` adds the button "Show
+  password" / "Hide password". The button shows after the hydration. The form hides the password
+  again at its submit.
 
 An app does not define a token or a `.rb-` rule of its own.
 

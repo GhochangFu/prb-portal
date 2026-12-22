@@ -32,6 +32,8 @@ The portal must work for every eligible candidate, on any phone, in English, ব
 
 > **Portal (owner answer OQ2 of 2026-12-14):** in the candidate portal, inputs in the layout-A components are 32 px high on a desktop, the header bar controls are at least 28 × 28 px (WCAG 2.2 minimum 24 px), and phone touch targets are at least 44 × 44 px. See `OWNER-DECISIONS.md`.
 
+> **Portal (owner decision of 2026-12-22, R1-96):** fields and buttons are 38 px high on a desktop. This replaces the 32 px of the note above. The 28 px, the 24 px and the 44 px stay. The console keeps 48 px. See `OWNER-DECISIONS.md`.
+
 - Required fields carry the `required` attribute; the visible `*` is `aria-hidden` so it is not read as "star".
 - Dialogs use the native `dialog`, trap focus, close on Escape and return focus.
 - `prefers-reduced-motion` stops transitions and the spinner.

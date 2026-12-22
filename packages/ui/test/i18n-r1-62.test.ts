@@ -11,6 +11,7 @@ import {
   R1_61_KEYS,
   R1_65_KEYS,
   R1_93_KEYS,
+  R1_96_KEYS,
   R1_68_KEYS,
 } from './support/i18n-later.js';
 
@@ -96,7 +97,8 @@ describe('the texts of the other candidate screens in layout A', () => {
           !R1_68_KEYS.includes(key) &&
           !R1_22_KEYS.includes(key) &&
           !R1_65_KEYS.includes(key) &&
-          !R1_93_KEYS.includes(key),
+          !R1_93_KEYS.includes(key) &&
+          !R1_96_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],

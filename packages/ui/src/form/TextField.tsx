@@ -1,7 +1,11 @@
-// A single-line text input with its label, hint and error (design system TextField).
+// A single-line text input with its label, hint and error (design system TextField). R1-96 adds the
+// optional icon of the content, the states "correct" and "locked", and the show-password button. A
+// field that uses none of them has the same markup as before.
 import type { ReactElement } from 'react';
+import { Icon, type IconName } from '../primitives/Icon.js';
 import type { Lang } from '../text/i18n.js';
-import { describedBy, ErrorMessage, RequiredMark } from './parts.js';
+import { BoxSign, describedBy, ErrorMessage, RequiredMark, SuccessMessage } from './parts.js';
+import { PasswordInput } from './PasswordInput.js';
 
 export interface TextFieldProps {
   id: string;
@@ -21,6 +25,16 @@ export interface TextFieldProps {
   defaultValue?: string | undefined;
   readOnly?: boolean | undefined;
   spellCheck?: boolean | undefined;
+  /** The type of the content, at the left side of the box (decoration: the label names the box). */
+  icon?: IconName | undefined;
+  /**
+   * The state "correct" and its text. Only for a value that the server or a field rule confirmed.
+   * An error of the same field wins. If the value can be confirmed later, give the prop from the start
+   * (`success={undefined}`): then the box keeps the typed value.
+   */
+  success?: string | undefined;
+  /** Only for `type="password"`: a button that shows and hides the password. */
+  showPassword?: boolean | undefined;
 }
 
 /** Order: label, hint, input, error. The error is directly under the input that it is about. */
@@ -30,25 +44,43 @@ export function TextField(props: TextFieldProps): ReactElement {
   const errorId = error === undefined ? undefined : `${id}-error`;
   const widthClass = width === undefined ? '' : ` rb-w-${width}`;
   const grouped = prefix !== undefined || suffix !== undefined;
-  const input = (
-    <input
-      className={grouped ? 'rb-input' : `rb-input${widthClass}`}
-      id={id}
-      name={props.name}
-      type={props.type ?? 'text'}
-      required={required}
-      autoComplete={props.autoComplete}
-      inputMode={props.inputMode}
-      maxLength={props.maxLength}
-      defaultValue={props.defaultValue}
-      readOnly={props.readOnly}
-      spellCheck={props.spellCheck}
-      aria-invalid={error === undefined ? undefined : 'true'}
-      aria-describedby={describedBy(hintId, errorId)}
-    />
+  const correct = error === undefined && props.success !== undefined;
+  const successId = correct ? `${id}-success` : undefined;
+  const withButton = props.showPassword === true && props.type === 'password';
+  // `readOnly` or `success` in the props, also with no value: the box stays the same element (and
+  // keeps its typed value) when it becomes locked or correct.
+  const decorated =
+    props.icon !== undefined || 'success' in props || props.readOnly !== undefined || withButton;
+  const box = {
+    className: grouped || decorated ? 'rb-input' : `rb-input${widthClass}`,
+    id,
+    name: props.name,
+    required,
+    autoComplete: props.autoComplete,
+    inputMode: props.inputMode,
+    maxLength: props.maxLength,
+    defaultValue: props.defaultValue,
+    readOnly: props.readOnly,
+    'aria-invalid': error === undefined ? undefined : ('true' as const),
+    'aria-describedby': describedBy(hintId, errorId, successId),
+  };
+  const input = withButton ? (
+    <PasswordInput lang={lang} box={box} />
+  ) : (
+    <input {...box} type={props.type ?? 'text'} spellCheck={props.spellCheck} />
   );
+  const markName = props.readOnly === true ? 'lock' : correct ? 'check' : undefined;
+  // A suffix has the place of the sign at the end.
+  const mark =
+    markName === undefined || suffix !== undefined ? null : <BoxSign end name={markName} />;
+  const signClasses = [
+    props.icon === undefined || grouped ? '' : ' rb-ctl-lead',
+    mark === null ? '' : ' rb-ctl-trail',
+    withButton ? ' rb-ctl-button' : '',
+  ].join('');
+  const fieldState = error !== undefined ? ' rb-field-error' : correct ? ' rb-field-ok' : '';
   return (
-    <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
+    <div className={`rb-field${fieldState}`}>
       <label className="rb-label" htmlFor={id}>
         {label}
         <RequiredMark required={required} lang={lang} />
@@ -59,14 +91,27 @@ export function TextField(props: TextFieldProps): ReactElement {
         </p>
       )}
       {grouped ? (
-        <div className={`rb-input-group${widthClass}`}>
-          {prefix === undefined ? null : <span className="rb-input-affix">{prefix}</span>}
+        <div className={`rb-input-group${signClasses}${widthClass}`}>
+          {prefix === undefined && props.icon === undefined ? null : (
+            <span className="rb-input-affix">
+              {props.icon === undefined ? null : <Icon name={props.icon} />}
+              {prefix}
+            </span>
+          )}
           {input}
+          {mark}
           {suffix === undefined ? null : <span className="rb-input-affix">{suffix}</span>}
+        </div>
+      ) : decorated ? (
+        <div className={`rb-ctl${signClasses}${widthClass}`}>
+          {props.icon === undefined ? null : <BoxSign name={props.icon} />}
+          {input}
+          {mark}
         </div>
       ) : (
         input
       )}
+      {correct ? <SuccessMessage id={`${id}-success`}>{props.success ?? ''}</SuccessMessage> : null}
       {error === undefined ? null : <ErrorMessage id={errorId}>{error}</ErrorMessage>}
     </div>
   );

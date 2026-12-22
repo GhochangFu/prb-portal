@@ -8,6 +8,7 @@ import {
   clickAndLoad,
   setDisplayCookies,
   THEMES,
+  V1200,
   V1280,
   V320,
   V390,
@@ -39,7 +40,8 @@ test.describe('the frame of the portal, signed in', () => {
     const account = await world.seedAccount(A1);
     const REG = account.registrationNo;
     await world.logIn(page, A1);
-    await page.setViewportSize(V1280);
+    // R1-96: at 1200 px the header is a full bar at 100 % and in menu mode with A+.
+    await page.setViewportSize(V1200);
     await page.goto('/profile');
     await loaded(page);
 
@@ -81,7 +83,7 @@ test.describe('the frame of the portal, signed in', () => {
         .map((element) => element.textContent.trim());
     });
     expect(outside).toEqual([]);
-    expect(await page.evaluate(findReflowProblems, 1280)).toEqual([]);
+    expect(await page.evaluate(findReflowProblems, 1200)).toEqual([]);
     await clickAndLoad(page, page.getByRole('button', { name: 'A Normal text size', exact: true }));
     await loaded(page);
     // At 100 % the server sets no data-text-size (display.ts), and the root size is 16 px.

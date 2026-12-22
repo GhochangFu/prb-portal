@@ -22,6 +22,20 @@ const NAMES = [
   'lock',
 ];
 
+/** The field icons of R1-96 (owner decision 7 of 2026-12-22). They are not in the mockups. */
+const FIELD_ICONS = [
+  'phone',
+  'mail',
+  'key',
+  'card',
+  'pin',
+  'house',
+  'shield',
+  'hash',
+  'eye',
+  'eyeOff',
+];
+
 /** The shapes of `ICONS` of the mockup generator, the source of the design. */
 function mockupShapes(): Map<string, string> {
   const source = readFileSync(
@@ -44,11 +58,24 @@ function expand(shape: string): string {
 }
 
 describe('Icon', () => {
-  it('TC-R1-38-67 (a) each of the 15 icons has the shape of the mockups', () => {
-    expect([...ICON_NAMES]).toEqual(NAMES);
+  it('TC-R1-96-45 the 10 field icons are decorative shapes with the same line as the others', () => {
+    const seen = new Set<string>();
+    for (const name of FIELD_ICONS as IconName[]) {
+      const html = renderToStaticMarkup(<Icon name={name} />);
+      expect(html, name).toMatch(
+        /^<svg class="rb-icon" viewBox="0 0 24 24" aria-hidden="true">.+<\/svg>$/,
+      );
+      expect(html, name).not.toMatch(/style|stroke|fill|href|width="1"/);
+      seen.add(html);
+    }
+    expect(seen.size).toBe(FIELD_ICONS.length);
+  });
+
+  it('TC-R1-38-67 (a) each of the 15 icons of the mockups has the shape of the mockups', () => {
+    expect([...ICON_NAMES]).toEqual([...NAMES, ...FIELD_ICONS]);
     const shapes = mockupShapes();
     expect([...shapes.keys()]).toEqual(NAMES);
-    for (const name of ICON_NAMES) {
+    for (const name of NAMES as IconName[]) {
       const html = renderToStaticMarkup(<Icon name={name} />);
       expect({ name, html }).toEqual({
         name,

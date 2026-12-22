@@ -143,7 +143,7 @@ test.describe('console shell, signed out', () => {
     expect(csp).not.toMatch(/https?:|\*/);
   });
 
-  test('TC-R1-38-88 (console) has the 49 token values of tokens.json in each theme', async ({
+  test('TC-R1-38-88 (console) has the 63 token values of tokens.json in each theme', async ({
     browser,
   }) => {
     for (const theme of THEMES) {
@@ -162,7 +162,7 @@ test.describe('console shell, signed out', () => {
       await page.waitForLoadState('networkidle');
 
       const expected = expectedTokenValues(theme);
-      expect(Object.keys(expected)).toHaveLength(49);
+      expect(Object.keys(expected)).toHaveLength(63);
       const actual = await page.evaluate((names) => {
         const style = getComputedStyle(document.documentElement);
         return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]));
@@ -172,7 +172,7 @@ test.describe('console shell, signed out', () => {
       );
       expect(normalized, theme).toEqual(expected);
       expect(normalized['--primary']).toBe(
-        canonicalCss({ light: '#3f6c8c', dark: '#8fbcd8', contrast: '#ffd23f' }[theme]),
+        canonicalCss({ light: '#b5440c', dark: '#b5440c', contrast: '#ffd23f' }[theme]),
       );
 
       const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);

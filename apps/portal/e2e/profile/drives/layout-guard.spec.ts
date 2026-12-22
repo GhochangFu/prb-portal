@@ -98,7 +98,7 @@ test.describe('R1-59 guard tests', () => {
     // TC-R1-62-31 (revamp §6.5): the Advertisements list is in layout A, 1 rb-compact card for
     // each of the 3 drives of T1 (old: 0).
     expect(drivesPage.compactCount).toBe(3);
-    // TC-R1-78-53: the compact inputs of layout A (old: 48).
-    expect(profile.inputHeight).toBe(32);
+    // TC-R1-78-53: the compact inputs of layout A (old: 48; R1-96: 32 -> 38).
+    expect(profile.inputHeight).toBe(38);
   });
 });

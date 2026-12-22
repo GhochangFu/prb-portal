@@ -27,12 +27,12 @@ const RECIPES_CSS = join(packageDir, 'src/styles/recipes.css');
 const TOKENS_JSON = join(repoDir, 'docs/design-system/tokens.json');
 const BUNDLE_CSS = join(repoDir, 'docs/design-system/components/bundle.css');
 
-/** The SHA-256 of the 4 files on the tree before R1-58. */
+/** The SHA-256 of the 4 files: a change of a shared token or recipe is a decision (last: R1-96). */
 const SHA256: Readonly<Record<string, string>> = {
-  [TOKENS_CSS]: '5605155935a9186b5bbce98f64ec8a64029f1bc23b6ed18f7a594c477eaa9f29',
-  [RECIPES_CSS]: 'b2298f6c7cbfe60a009aa53549a5fcaa4fd851082083b024ce926b7790ac8748',
-  [TOKENS_JSON]: 'a7a9122a541b3af70a63d3e2158f82acfe4137080b54e19da3826cf4901141f0',
-  [BUNDLE_CSS]: '8500a2d7aea458876945479b032a98987513983b0bf864a827806a4157bf106d',
+  [TOKENS_CSS]: '89c94826089dad644261c482d44291b7fca7b2651c85192093d530d99b22eef9',
+  [RECIPES_CSS]: '1af9be584b5b6f92c0338ede1168691e135a41163ca3ff6aee3919178d2879af',
+  [TOKENS_JSON]: '7e0993e4549f23de8a6eba3a48d2eb84f85b39cd5e4bef24948964db461dc7af',
+  [BUNDLE_CSS]: '6e4bb13344534d5df6bcca193768d88c5bf1e1e23859406e7d4d3522337d3a78',
 };
 
 const COMPACT_PREFIXES = [
@@ -81,7 +81,6 @@ const SCOPE_PREFIXES = [
   '--density-',
   '--page-pad',
   '--bar-h',
-  '--wave-h',
   '--target-min',
   '--grid-col-min',
   '--side-col',
@@ -196,7 +195,7 @@ describe('the portal scope', () => {
     const desktopValues = NAMES.map((name) => valueOf([desktop], name));
     const phoneValues = NAMES.map((name) => valueOf([phone], name));
     expect(desktopValues).toEqual([
-      '2rem',
+      '2.375rem',
       '0.625rem',
       '0.875rem',
       '0.875rem',
@@ -222,40 +221,21 @@ describe('the portal scope', () => {
       if (max === null) throw new Error(`not a rem value: ${String(value)}`);
       return Math.max(parseFloat(max[1] ?? '') * 16, Number(max[2]));
     };
-    expect(desktopValues.map(px)).toEqual([32, 10, 14, 14, 12.5, 14, 11.5]);
+    expect(desktopValues.map(px)).toEqual([38, 10, 14, 14, 12.5, 14, 11.5]);
     expect(phoneValues.map(px)).toEqual([44, 12, 12, 12, 14, 16, 13]);
   });
 });
-
-/** The `--hf-waves-big` value of the first rule with this selector. */
-function wavesOf(rules: CssRule[], selector: string): string | undefined {
-  return valueOf(
-    rulesWith(rules, selector).filter((rule) => rule.media.length === 0),
-    '--hf-waves-big',
-  );
-}
 
 const NOT_120 = "html:not([data-text-size='120'])";
 const IS_120 = "html[data-text-size='120']";
 
 describe('the portal header (CSS)', () => {
-  it('TC-R1-58-16 (CSS) the portal wave band is 16 px and the 2 full-bar blocks are equal', () => {
+  it('TC-R1-58-16 (CSS) the header has no wave band and the 2 full-bar blocks are equal', () => {
     const rules = parseRules(readText(PORTAL_CSS));
-    expect(valueOf([portalRule(rules, [])], '--wave-h')).toBe('16px');
-
-    const waves = wavesOf(rules, '.rb-portal .rb-wave');
-    expect(waves).toBeDefined();
-    expect(waves).toBe(wavesOf(parseRules(readText(RECIPES_CSS)), '.rb-header'));
-    expect([...(waves ?? '').matchAll(/fill='([^']+)'/g)].map((m) => m[1])).toEqual([
-      '%23E0A458',
-      '%239DB7C4',
-      '%233F6C8C',
-      '%231F2D3A',
-    ]);
+    // R1-96: the wave band is gone (owner decision 5 of 2026-12-22).
+    expect(valueOf([portalRule(rules, [])], '--wave-h')).toBeUndefined();
+    expect(readText(PORTAL_CSS)).not.toContain('rb-wave');
     const plain = rules.filter((rule) => rule.media.length === 0);
-    expect(
-      valueOf(rulesWith(plain, "[data-theme='contrast'] .rb-portal .rb-wave"), 'display'),
-    ).toBe('none');
     expect(
       valueOf(rulesWith(plain, "[data-theme='contrast'] .rb-portal .rb-banner"), 'border-bottom'),
     ).toBe('var(--border-card) solid var(--line)');
@@ -265,10 +245,10 @@ describe('the portal header (CSS)', () => {
       rules
         .filter((rule) => rule.media.join(' ') === media && rule.selector.startsWith('html'))
         .map((rule) => ({ selector: rule.selector, declarations: rule.declarations }));
-    // Plan Task 3 fallback: the full bar starts at 1280 px (1536 px with A+), not at 1200 px. In em,
-    // so that a larger browser font moves the limit (review of #73, defect 1).
-    const a = block('(width >= 80em)');
-    const b = block('(width >= 96em)');
+    // R1-96: the header has 2 rows, so the full bar starts at 1024 px (1229 px with A+), not at
+    // 1280 px. In em, so that a larger browser font moves the limit (review of #73, defect 1).
+    const a = block('(width >= 64em)');
+    const b = block('(width >= 76.8em)');
     expect(a.length).toBeGreaterThan(5);
     for (const rule of a) {
       for (const selector of splitSelectors(rule.selector)) {

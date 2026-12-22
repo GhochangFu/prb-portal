@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
-import { R1_22_KEYS, R1_65_KEYS, R1_93_KEYS } from './support/i18n-later.js';
+import { R1_22_KEYS, R1_65_KEYS, R1_93_KEYS, R1_96_KEYS } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -89,7 +89,10 @@ describe('R1-22 texts of the edit window', () => {
       // before this item.
       const old = Object.entries(messages).filter(
         ([key]) =>
-          !R1_22_KEYS.includes(key) && !R1_65_KEYS.includes(key) && !R1_93_KEYS.includes(key),
+          !R1_22_KEYS.includes(key) &&
+          !R1_65_KEYS.includes(key) &&
+          !R1_93_KEYS.includes(key) &&
+          !R1_96_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }

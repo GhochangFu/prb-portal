@@ -26,7 +26,7 @@ test('TC-R1-58-09 the signed-out console keeps the sizes of main', async ({ page
     expect(sizes.containerMax, key).toBe('1200px');
     expect(sizes.controlH, key).toBe('48px');
     expect(sizes.rootFontSize, key).toBe('16px');
-    expect(sizes.headerPaddingBottom, key).toBe('46px');
+    expect(sizes.headerPaddingBottom, key).toBe('0px');
     expect(sizes.portalCount, key).toBe(0);
     expect(sizes.rootClass, key).toBe('rb-root rb-console');
     const textInputs = sizes.controls.filter((control) =>

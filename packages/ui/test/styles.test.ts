@@ -166,7 +166,7 @@ describe('styles.css', () => {
 
     expect(declaration('progress.rb-upload-progress', 'width')).toBe('100%');
     expect(declaration('progress.rb-upload-progress', 'height')).toMatch(/^[\d.]+rem$/);
-    expect(declaration('progress.rb-upload-progress', 'accent-color')).toBe('var(--primary)');
+    expect(declaration('progress.rb-upload-progress', 'accent-color')).toBe('var(--primary-text)');
 
     expect(declaration('.rb-brand .rb-brand-sub', 'display')).toBe('block');
     expect(declaration('.rb-lang-bn', 'font-family')).toBe('var(--font-bn)');

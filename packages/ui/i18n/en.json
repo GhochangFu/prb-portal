@@ -78,6 +78,8 @@
   "field.day": "Day",
   "field.month": "Month",
   "field.year": "Year",
+  "field.showPassword": "Show password",
+  "field.hidePassword": "Hide password",
   "otp.legend": "Enter the 6-digit OTP",
   "otp.sentTo": "Sent to {number}",
   "otp.digit": "Digit {n} of {total}",

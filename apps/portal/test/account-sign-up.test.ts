@@ -2,6 +2,7 @@
 // The registration flow of the account screens (components/account/SignUpFlow.tsx): step 1 (the
 // details and the mobile OTP), step 2 (the email OTP) and step 3 (the password). The calls to C
 // and O are mocks; the bot check solver is a mock.
+import { Icon } from '@prb/ui';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -421,6 +422,14 @@ describe('the answers of C in the registration flow', () => {
     );
     expect(otpBoxes()).toHaveLength(0);
     expect(byId('mobile').readOnly).toBe(false);
+  });
+
+  it('TC-R1-96-49 (sign-up) the email box has the envelope', async () => {
+    await toStep2();
+    const envelope = render(createElement(Icon, { name: 'mail' })).container.innerHTML;
+    const box = byId('email').closest('.rb-ctl')?.querySelector('.rb-ctl-icon');
+    expect(envelope).toContain('<svg');
+    expect(box?.innerHTML).toBe(envelope);
   });
 
   it('TC-R1-44-28 (flow) a bad email ID shows the field error and sends no request', async () => {

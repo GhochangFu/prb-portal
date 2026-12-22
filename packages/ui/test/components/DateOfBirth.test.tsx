@@ -128,4 +128,18 @@ describe('DateOfBirth', () => {
       expect(all(root, '.rb-dob input').length).toBeGreaterThanOrEqual(3);
     }
   });
+
+  it('TC-R1-96-46 a locked date: 3 read-only boxes, 1 lock at the end of the year', () => {
+    const { root } = renderDom(<DateOfBirth id="dob" legend="Date of birth" icon readOnly />);
+    const inputs = all(root, '.rb-dob input');
+    expect(inputs.map((input) => input.hasAttribute('readonly'))).toEqual([true, true, true]);
+    const marks = all(root, '.rb-ctl-mark');
+    expect(marks).toHaveLength(1);
+    const lock = one(root, '.rb-ctl-trail > #dob-year + .rb-ctl-mark').querySelector('svg');
+    expect(lock?.getAttribute('aria-hidden')).toBe('true');
+    // With readOnly={false} the box is the same element, with no lock: a typed value stays.
+    const open = renderDom(<DateOfBirth id="dob" legend="Date of birth" icon readOnly={false} />);
+    expect(all(open.root, '.rb-ctl > #dob-year')).toHaveLength(1);
+    expect(all(open.root, '.rb-ctl-mark, input[readonly]')).toHaveLength(0);
+  });
 });

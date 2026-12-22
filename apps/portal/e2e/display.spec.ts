@@ -1,5 +1,5 @@
 import { type APIResponse, expect, test } from '@playwright/test';
-import { BASE_URL, clickAndLoad, V1280, V390 } from './helpers';
+import { BASE_URL, clickAndLoad, V1200, V1280, V390 } from './helpers';
 
 test.use({ viewport: V1280 });
 
@@ -15,6 +15,7 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   context,
   browser,
 }) => {
+  await page.setViewportSize(V1200);
   await page.goto('/');
   const html = page.locator('html');
 
@@ -22,7 +23,7 @@ test('TC-R1-38-27 changes the text size with a session cookie, on each page, wit
   await clickAndLoad(page, page.getByRole('button', { name: 'A+ Larger text', exact: true }));
   await expect(html).toHaveAttribute('data-text-size', '120');
   await expect(html).toHaveCSS('font-size', '19.2px');
-  // R1-58: with A+ at 1280 px the header is in menu mode (the full bar needs 1536 px), so the
+  // R1-96: with A+ at 1200 px the header is in menu mode (the full bar needs 1229 px), so the
   // button is in the closed menu panel.
   await expect(page.locator('button[name="size"][value="120"]')).toHaveAttribute(
     'aria-pressed',
@@ -87,8 +88,8 @@ test('TC-R1-38-28 has 3 colour themes as buttons, with the white logo plate in e
 
   await clickAndLoad(page, page.getByRole('button', { name: 'Dark', exact: true }));
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  expect(await canvas()).toBe('#121a22');
-  await expect(body).toHaveCSS('background-color', 'rgb(18, 26, 34)');
+  expect(await canvas()).toBe('#0f192c');
+  await expect(body).toHaveCSS('background-color', 'rgb(15, 25, 44)');
   expect(await pressed()).toEqual(['Dark']);
   await expect(plate).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.reload();
@@ -105,7 +106,7 @@ test('TC-R1-38-28 has 3 colour themes as buttons, with the white logo plate in e
 
   await clickAndLoad(page, page.getByRole('button', { name: 'Standard', exact: true }));
   await expect(html).not.toHaveAttribute('data-theme');
-  await expect(body).toHaveCSS('background-color', 'rgb(243, 241, 236)');
+  await expect(body).toHaveCSS('background-color', 'rgb(233, 237, 243)');
   expect(await pressed()).toEqual(['Standard']);
   await expect(plate).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.reload();

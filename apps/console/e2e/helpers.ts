@@ -106,7 +106,7 @@ export function canonicalCss(value: string): string {
 }
 
 /**
- * The 49 expected values of one theme (TC-R1-38-88): the 48 colour tokens of tokens.json, with
+ * The 63 expected values of one theme (TC-R1-38-88): the 62 colour tokens of tokens.json, with
  * each alias `{name}` resolved, and `--font-sans`. The sans stack of tokens.json names Noto Sans
  * Devanagari; owner decision 2 removes it (TC-R1-38-04).
  */

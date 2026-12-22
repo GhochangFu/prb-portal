@@ -1,4 +1,6 @@
-// The 15 icons: the Lucide shapes of `ICONS` of docs/ux/mockups/build.mjs (24 units). An icon is
+// 15 icons have the Lucide shapes of `ICONS` of docs/ux/mockups/build.mjs (24 units). The 10 icons
+// from `phone` have the shapes of docs/design-system/samples/orange-navy/sample.js (R1-96): the type
+// of a text box, and the show-password button. Each icon has the same line thickness. An icon is
 // decoration: it has `aria-hidden` and always comes before a text label (ux §9).
 import type { ReactElement } from 'react';
 
@@ -18,6 +20,16 @@ export const ICON_NAMES = [
   'menu',
   'search',
   'lock',
+  'phone',
+  'mail',
+  'key',
+  'card',
+  'pin',
+  'house',
+  'shield',
+  'hash',
+  'eye',
+  'eyeOff',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -110,6 +122,63 @@ const SHAPES: Readonly<Record<IconName, ReactElement>> = {
     <>
       <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </>
+  ),
+  phone: (
+    <path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.7 5.7L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" />
+  ),
+  mail: (
+    <>
+      <rect width="18" height="14" x="3" y="5" rx="2" />
+      <path d="m3.5 7 8.5 6 8.5-6" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4.5" />
+      <path d="M11.3 11.7 20 3" />
+      <path d="m16 7 3 3" />
+    </>
+  ),
+  card: (
+    <>
+      <rect width="18" height="14" x="3" y="5" rx="1.5" />
+      <path d="M7 10h5" />
+      <path d="M7 14h10" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21c-4.5-5-7-8.3-7-11.5a7 7 0 0 1 14 0c0 3.2-2.5 6.5-7 11.5z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
+  house: (
+    <>
+      <path d="m3 11 9-7 9 7" />
+      <path d="M5.5 9.5V20h13V9.5" />
+      <path d="M10 20v-6h4v6" />
+    </>
+  ),
+  shield: <path d="m12 3 8 3v6c0 4.5-3.3 7.5-8 9-4.7-1.5-8-4.5-8-9V6z" />,
+  hash: (
+    <>
+      <path d="M9 4 7 20" />
+      <path d="m17 4-2 16" />
+      <path d="M4 9h16.5" />
+      <path d="M3.5 15H20" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
+      <path d="m4 4 16 16" />
     </>
   ),
 };

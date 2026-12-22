@@ -436,9 +436,9 @@ test.describe('the step card of layout A', () => {
   test('TC-R1-59-44 the form screens use the compact sizes', async ({ page, drives, apply }) => {
     await draftD1(page, drives, apply);
     const cases = [
-      { path: W, viewport: V1280, input: 32, label: '12.5px', body: '14px', target: 24 },
+      { path: W, viewport: V1280, input: 38, label: '12.5px', body: '14px', target: 24 },
       { path: W, viewport: V390, input: 44, label: '14px', body: '16px', target: 44 },
-      { path: `/bn${W}`, viewport: V1280, input: 32, label: '13.5px', body: '15px', target: 24 },
+      { path: `/bn${W}`, viewport: V1280, input: 38, label: '13.5px', body: '15px', target: 24 },
       { path: `/bn${W}`, viewport: V390, input: 44, label: '15px', body: '17px', target: 44 },
     ];
     for (const { path, viewport, input, label, body, target } of cases) {

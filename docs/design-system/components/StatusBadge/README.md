@@ -20,6 +20,6 @@ The fixed vocabulary of application statuses, each a word with a dot. Used in `A
 
 ## Rules
 
-- `rb-badge`: 2px by `space-3`, `radius-sm`, `border-card`, `small-strong`. No dot before the word: the word and the tinted chip carry the state. Each tone uses its `-soft` ground, `-line` border and `-text` colour; `brand` uses `primary-soft`, `primary` and `primary-text`.
+- `rb-badge`: 1px by 10px, `radius-full`, `border-card`, `small` at 700. No dot before the word: the word and the tinted chip carry the state. Each tone uses its `-soft` ground, `-line` border and `-text` colour; `brand` uses `primary-soft` for the ground and `primary-text` for the border and the text.
 - The word always carries the meaning; colour only repeats it. Never a coloured dot, alone or before the word.
 - For a stage result, name the stage in the sentence near it: "Qualified in PMT", not a badge that says "Qualified in PMT".

@@ -157,6 +157,7 @@ export function MasterSelects({
         key={`${field}-${stateValue}`}
         id={`${prefix}-${field}`}
         name={`${prefix}.${field}`}
+        icon={field === 'policeStationName' ? 'shield' : undefined}
         lang={lang}
         required
         label={t(
@@ -230,6 +231,7 @@ export function MasterSelects({
               lang={lang}
               label={t(lang, 'profile.field.state')}
               value={locked.name}
+              icon="pin"
               hint={t(lang, 'profile.hint.stateLocked')}
             />
           </div>
