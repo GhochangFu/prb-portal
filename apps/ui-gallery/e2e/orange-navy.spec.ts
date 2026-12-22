@@ -13,6 +13,8 @@ const V375 = { width: 375, height: 667 } as const;
 const LOOKS = ['light', 'dark'] as const;
 const ORANGE = 'rgb(181, 68, 12)';
 const DEEP = 'rgb(127, 45, 5)';
+/** The 2 ends of the orange gradient. */
+const ORANGE_ENDS = ['rgb(192, 77, 18)', 'rgb(154, 56, 8)'];
 const WHITE = 'rgb(255, 255, 255)';
 const NAVY = { light: 'rgb(19, 32, 59)', dark: 'rgb(11, 20, 38)' } as const;
 const RING = { light: 'rgb(29, 79, 215)', dark: 'rgb(157, 188, 255)' } as const;
@@ -88,7 +90,7 @@ test('TC-R1-96-06 white text on orange has 4.5:1 on each end of the gradient, al
     await button.hover();
     const hover = await css(button, ['color', 'background-image', 'filter']);
     expect(hover['background-image'], theme).not.toBe(rest['background-image']);
-    expect(stops(rest['background-image']), theme).toEqual(['rgb(192, 77, 18)', 'rgb(154, 56, 8)']);
+    expect(stops(rest['background-image']), theme).toEqual(ORANGE_ENDS);
     for (const state of [rest, hover]) {
       expect(state.filter, theme).toBe('none');
       expect(stops(state['background-image']), theme).toHaveLength(2);
@@ -996,6 +998,15 @@ test('TC-R1-96-22 each notice has its ground, its line and its icon', async ({ p
     for (const notice of notices) {
       const ground = await one(notice, 'background-color');
       grounds.add(ground);
+      const kind = /rb-notice-(\w+)/.exec((await notice.getAttribute('class')) ?? '')?.[1] ?? '';
+      const [soft, line] =
+        kind === 'deadline'
+          ? ['--marigold-soft', '--marigold']
+          : [`--${kind}-soft`, `--${kind}-line`];
+      expect(ground, `${theme} ${kind}`).toBe(await token(page, soft));
+      expect(await one(notice, 'border-top-color'), `${theme} ${kind}`).toBe(
+        await token(page, line),
+      );
       expect(await one(notice, 'border-top-style'), theme).toBe('solid');
       const icon = notice.locator('svg').first();
       expect(contrastRatio(await one(icon, 'color'), ground), theme).toBeGreaterThanOrEqual(3);
@@ -1047,6 +1058,10 @@ test('TC-R1-96-24 the current step is orange, a done step has the success colour
       for (const step of await page.locator('.rb-hstepper li').all()) {
         await expect(step.locator('.rb-hstep-state'), label).not.toBeEmpty();
         if ((await step.getAttribute('aria-current')) === 'step') continue;
+        if ((await step.getAttribute('data-state')) !== 'completed') {
+          const muted = await token(page, '--ink-muted');
+          expect(await one(step.locator('.rb-hstep-name'), 'color'), label).toBe(muted);
+        }
         for (const part of ['.rb-hstep-name', '.rb-hstep-state']) {
           const ratio = contrastRatio(await one(step.locator(part), 'color'), await bgOf(step));
           expect(ratio, label).toBeGreaterThanOrEqual(4.5);
@@ -1080,7 +1095,14 @@ test('TC-R1-96-25 the modal is a raised card with raised buttons', async ({ page
       await expect(stay, theme).toBeFocused();
       expect(await one(stay, 'box-shadow'), theme).not.toBe('none');
       expect(await one(stay, 'outline-color'), theme).toBe(RING[theme]);
+      expect(await one(dialog, 'border-top-style'), theme).toBe('solid');
+      // The page behind the dialog is darker.
+      expect(await one(dialog, 'background-color', '::backdrop'), theme).toBe(
+        await token(page, '--overlay'),
+      );
       const [ring, frame] = [await boxOf(stay), await boxOf(dialog)];
+      expect(ring.y - 5, theme).toBeGreaterThanOrEqual(frame.y);
+      expect(ring.y + ring.height + 5, theme).toBeLessThanOrEqual(frame.y + frame.height);
       expect(ring.x - 5, theme).toBeGreaterThanOrEqual(frame.x);
       expect(ring.x + ring.width + 5, theme).toBeLessThanOrEqual(frame.x + frame.width);
     }
@@ -1141,9 +1163,25 @@ test('TC-R1-96-27 forced colours still show each control', async ({ page }) => {
   expect(await one(page.locator('select').first(), 'appearance')).toBe('auto');
   for (const type of ['radio', 'checkbox']) {
     const input = page.locator(`input[type="${type}"]`).first();
-    const off = await input.screenshot();
+    // The mark itself: the picture with the mark differs from the picture with no mark, with the
+    // same focus, the same mouse place and the same edge.
     await input.check();
-    expect((await input.screenshot()).equals(off), type).toBe(false);
+    await page.mouse.move(0, 0);
+    const mark = await css(input, ['content', 'width', 'height'], '::after');
+    expect(mark.content, type).not.toBe('none');
+    expect(parseFloat(mark.width), type).toBeGreaterThan(0);
+    const shown = await input.screenshot();
+    const sheet = await input.evaluateHandle((element) => {
+      const rules = new CSSStyleSheet();
+      rules.replaceSync(`#${CSS.escape(element.id)}::after { display: none !important; }`);
+      document.adoptedStyleSheets.push(rules);
+      return rules;
+    });
+    expect((await input.screenshot()).equals(shown), type).toBe(false);
+    await sheet.evaluate((rules) => {
+      rules.disabled = true;
+    });
+    expect((await input.screenshot()).equals(shown), type).toBe(true);
   }
   await page.keyboard.press('Tab');
   const ring = await focusedOutline(page);
@@ -1331,6 +1369,21 @@ test('TC-R1-96-35 the header has a navy row and an orange menu bar', async ({ pa
       await open(page, 'portal-shell', { theme, lang, params: { signedIn: '1' } });
       expect(await bgOf(page.locator('.rb-brand')), label).toBe(NAVY[theme]);
       expect(await bgOf(page.locator('.rb-logo')), label).toBe(WHITE);
+      // The menu bar: the orange gradient, 38 px high, at the lower edge; no picture of a wave.
+      const paint = await css(page.locator('.rb-bar'), [
+        'background-image',
+        'background-size',
+        'background-position',
+        'background-repeat',
+      ]);
+      expect(paint['background-image'], label).toMatch(/^linear-gradient\(/);
+      expect(paint['background-image'], label).not.toContain('url(');
+      expect(stops(paint['background-image']), label).toEqual(ORANGE_ENDS);
+      // The first layer is the bar; the navy ground is under it.
+      expect(paint['background-size'].split(', ')[0], label).toBe('100% 38px');
+      expect(paint['background-position'].split(', ')[0], label).toBe('0% 100%');
+      expect(paint['background-repeat'].split(', ')[0], label).toBe('no-repeat');
+      await expect(page.locator('.rb-wave'), label).toHaveCount(0);
       const links = page.locator('.rb-bar-nav a');
       await expect(links, label).toHaveCount(5);
       const current = page.locator('.rb-bar-nav a[aria-current="page"]');
@@ -1351,7 +1404,9 @@ test('TC-R1-96-35 the header has a navy row and an orange menu bar', async ({ pa
     await expect(page.locator('.rb-bar').getByRole('link', { name: 'Log in' })).toBeVisible();
     const signUp = page.locator('.rb-bar').getByRole('link', { name: 'Sign up' });
     await expect(signUp).toBeVisible();
-    for (const end of stops(await one(signUp, 'background-image'))) {
+    const ends = stops(await one(signUp, 'background-image'));
+    expect(ends, theme).toHaveLength(2);
+    for (const end of ends) {
       expect(contrastRatio(await one(signUp, 'color'), end), theme).toBeGreaterThanOrEqual(4.5);
     }
   }
@@ -1432,6 +1487,12 @@ test('TC-R1-96-37 the menu mode below 1024 px has an orange edge and works with 
       }
       await menu.click();
       for (const link of await links.all()) await expect(link, label).toBeVisible();
+      for (const control of await page
+        .locator('.rb-bar button[name="size"], .rb-bar button[name="theme"], .rb-bar a[lang]')
+        .all()) {
+        await expect(control, label).toBeVisible();
+      }
+      await expect(page.locator('.rb-header-user-name').first(), label).toHaveText(LONG);
       const current = page.locator('.rb-bar-nav a[aria-current="page"]');
       expect(await css(current, ['background-color', 'font-weight']), label).toEqual({
         'background-color': WHITE,
@@ -1492,6 +1553,11 @@ test('TC-R1-96-39 the console frame has the navy bars and keeps its layout', asy
   for (const theme of LOOKS) {
     await page.setViewportSize({ width: 960, height: 768 });
     await open(page, 'console-shell', { theme });
+    // No wave band: no picture in the header, and no space for it.
+    expect(await css(page.locator('.rb-header'), ['background-image', 'padding-bottom'])).toEqual({
+      'background-image': 'none',
+      'padding-bottom': '0px',
+    });
     for (const part of ['.rb-utility', '.rb-console .rb-footer-base, .rb-console-foot']) {
       const bar = page.locator(part).first();
       const ground = await bgOf(bar);
