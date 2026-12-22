@@ -286,6 +286,67 @@ describe('Modal alert variant (R1-52)', () => {
     expect(dialog.open).toBe(false);
   });
 
+  // The close() of a browser: the close event comes later, as a queued task (Chromium: up to 1
+  // frame later). `deliver` sends the oldest event that waits.
+  function queuedClose(): { deliver: () => void; waiting: () => number } {
+    const queue: HTMLDialogElement[] = [];
+    Object.defineProperty(proto, 'close', {
+      configurable: true,
+      value: function (this: HTMLDialogElement) {
+        if (!this.hasAttribute('open')) return;
+        this.removeAttribute('open');
+        queue.push(this);
+      },
+    });
+    return {
+      deliver: () => {
+        const dialog = queue.shift();
+        if (dialog === undefined) throw new Error('no close event waits');
+        act(() => {
+          dialog.dispatchEvent(new Event('close'));
+        });
+      },
+      waiting: () => queue.length,
+    };
+  }
+
+  it('TC-R1-52-31 (unit) a late close event of the close from `open` does not call onClose', () => {
+    const events = queuedClose();
+    const onClose = vi.fn();
+    const { container, rerender } = render(session(true, onClose));
+    const dialog = dialogOf(container);
+    // 2 times: the host closes the dialog and opens it again before the close event comes.
+    for (let i = 0; i < 2; i += 1) {
+      rerender(session(false, onClose));
+      expect(dialog.open).toBe(false);
+      rerender(session(true, onClose));
+      expect(dialog.open).toBe(true);
+    }
+    expect(events.waiting()).toBe(2);
+    events.deliver();
+    events.deliver();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+  });
+
+  it('TC-R1-52-31 (unit) a close of the browser after a close from `open` calls onClose', () => {
+    const events = queuedClose();
+    const onClose = vi.fn();
+    const { container, rerender } = render(session(true, onClose));
+    const dialog = dialogOf(container);
+    rerender(session(false, onClose));
+    rerender(session(true, onClose));
+    // A second Escape: the browser closes the dialog before the first close event comes.
+    dialog.close();
+    expect(events.waiting()).toBe(2);
+    events.deliver();
+    expect(onClose).not.toHaveBeenCalled();
+    events.deliver();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    // The host keeps `open`: the dialog shows again.
+    expect(dialog.open).toBe(true);
+  });
+
   it('TC-R1-52-30 (unit) Modal alert: an otherAction with href stays a link', () => {
     const { container } = render(
       <Modal
