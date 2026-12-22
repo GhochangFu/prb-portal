@@ -9,7 +9,7 @@ One numbered part of the application form on a `surface` panel, opened by a Kant
 
 ## Rules
 
-- Panel: `surface`, `border-card` `line`, `radius-lg`, `space-6` padding, `shadow-sm`, `space-8` between panels. Below 600px the panel goes edge to edge with `space-4` padding and no side borders.
+- Panel: `surface`, `border-card` `line`, `radius-card`, `space-6` padding, `shadow-sm`, `space-8` between panels. Below 600px the panel goes edge to edge with `space-4` padding and no side borders.
 - Head: the title in `h2`, its description in `small` `ink-muted`. Then the `rb-stitch` divider: `stitch-weight` running stitch in `stitch`, `stitch-dash` on, `stitch-gap` off. This stitch is the one ornament in the form; never add another.
 - Under the stitch, one line: "Fields marked * are required." in `small` `ink-muted`, so the star is explained in words before the first field.
 - One column of fields at `form-max`. Put two fields on one row only when they are parts of one answer (first and last name, height and chest).

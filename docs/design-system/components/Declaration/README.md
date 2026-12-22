@@ -8,7 +8,7 @@ The candidate's declaration before final submission: the numbered statements fro
 
 ## Rules
 
-- A `surface` panel with a `border-control` `primary` border and `radius-lg`, so it stands apart from the review cards above it.
+- A `surface` panel with a `border-control` `primary` border and `radius-card`, so it stands apart from the review cards above it.
 - Statements are `body`, held to `measure`, numbered because their order is the Board's.
 - The checkbox is not pre-ticked. If the candidate submits without it, show an error on the checkbox, not a disabled button.
 - After submission the application can no longer be edited: say so before the button in an `rb-inline-warning` line (warning icon, bold `warning-text`), never a notice box inside the panel.

@@ -126,6 +126,22 @@ controls and the page frame; R1-97 builds the new page layouts.
   field rule confirmed. Each password box has a button "Show password" / "Hide password". The
   password is hidden at the start and again at the submit.
 
+The owner answers of 2026-12-22 to the 8 questions of the pull request (#124):
+
+- **Q1 (a). Log-in and sign-up pages.** Controls are 38 px high on a desktop and 44 px on a phone,
+  as on the other portal pages.
+- **Q2 (a). Header with A+.** Below 1229 px the menu is behind the button "Menu".
+- **Q3 (a). Orange edges in Dark.** They are `#d9672c`, which is easier to see than the edge of the
+  sample.
+- **Q4 (a). Header height.** The portal header is 94 px high on a desktop, in 2 rows.
+- **Q5 (a). Highlight on a light ground.** It is `#c2560f`. The bright orange of the sample is only
+  for dark grounds.
+- **Q6 (b). Field icons in the console.** They come in a later item (R1-98).
+- **Q7 (a). An icon for a special field of a drive,** for example a certificate number. There is no
+  icon now. An optional key of the drive configuration can come later (R1-99).
+- **Q8 (a). The 2 Bengali button texts.** A reader of the Board checks them before the go-live. The
+  merge does not wait for this.
+
 These decisions replace:
 
 - decisions 6, 7 and 8 of 2026-12-10 (Dark `primary`, the wave band, the focus ring), and the

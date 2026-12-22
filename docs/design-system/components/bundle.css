@@ -366,6 +366,8 @@
 :where(html:not([data-theme="contrast"])) .rb-choice input[type="checkbox"]:disabled::after { border-color: var(--ink-disabled); }
 :where(html:not([data-theme="contrast"])) .rb-choice input[type="radio"]:disabled::after { background: var(--ink-disabled); }
 :where(html:not([data-theme="contrast"])) .rb-choices + .rb-error-msg { margin-top: var(--space-2); }
+/* Edge has its own button in a password box: only the button of the field shows. */
+.rb-ctl-button > .rb-input::-ms-reveal { display: none; }
 :where(html:not([data-theme="contrast"])) .rb-otp input { border-width: var(--border-card); border-radius: var(--radius-control); background: var(--field); box-shadow: var(--shadow-inset); }
 :where(html:not([data-theme="contrast"])) .rb-otp input:hover { border-color: var(--primary-text); }
 :where(html:not([data-theme="contrast"])) .rb-otp input:focus-visible { border-color: var(--focus-ring); }

@@ -9,7 +9,8 @@ Radios and checkboxes in a `fieldset` with a `legend`: gender, category, yes/no 
 
 ## Rules
 
-- Boxes are `choice-size` (24px) with a `border-control` `line-strong` border; radios are `radius-full`, checkboxes `radius-sm`. Checked fills `primary` with an `on-primary` tick (checkbox) or a `primary` dot (radio).
-- The whole label is clickable; cards highlight with a `primary` border on `primary-soft` when checked.
+- Each choice is a full-row button: a `line-strong` border, `radius-control` and `shadow-raised`. In it, the box is `choice-size` (24px), inset, with a `border-control` `line-strong` border; radios are `radius-full`, checkboxes `radius-sm`. Checked fills with the orange gradient (`primary-hi` to `primary-lo`) and an `on-primary` tick (checkbox) or dot (radio).
+- The whole row is clickable. A checked row has a `primary-text` border on `primary-soft`; a disabled row is flat with a dashed border.
 - Categories follow the Board's list in its order: General (Unreserved), SC, ST, OBC-A, OBC-B, EWS. A category that needs a certificate opens the certificate fields right under it.
 - Never pre-select a category, gender or quota.
+- The High contrast theme keeps the earlier plain box: no gradient, no shadow.
