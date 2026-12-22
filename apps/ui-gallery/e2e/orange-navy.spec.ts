@@ -1045,8 +1045,21 @@ test('TC-R1-96-27 forced colours still show each control', async ({ page }) => {
   expect(await weight('.rb-bar-nav a[aria-current="page"]')).not.toBe(
     await weight('.rb-bar-nav a:not([aria-current])'),
   );
-  await open(page, 'horizontal-stepper');
-  await expect(page.locator('.rb-hstepper li').first()).toHaveCSS('border-top-style', 'solid');
+  await open(page, 'horizontal-stepper', { params: { current: '2' } });
+  const signs = async (step: Locator) => ({
+    edge: await css(step, ['border-top-width', 'border-bottom-width']),
+    line: await one(step.locator('.rb-hstep-name'), 'text-decoration-line'),
+  });
+  const step = await signs(page.locator('.rb-hstepper li[aria-current="step"]'));
+  expect(step).toEqual({
+    edge: { 'border-top-width': '3px', 'border-bottom-width': '3px' },
+    line: 'underline',
+  });
+  const others = await page.locator('.rb-hstepper li:not([aria-current])').all();
+  expect(others.length).toBeGreaterThan(1);
+  for (const other of others) {
+    expect((await signs(other)).edge['border-top-width']).toBe('1px');
+  }
 });
 
 test('TC-R1-96-28 High contrast shows no gradient and no shadow', async ({ page }) => {

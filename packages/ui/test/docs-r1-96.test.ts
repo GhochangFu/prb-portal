@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { repoDir } from './support/css.js';
+import { parseRules, repoDir, type CssRule } from './support/css.js';
 
 const read = (path: string): string => readFileSync(join(repoDir, path), 'utf8');
 
@@ -92,6 +92,28 @@ describe('documents and limits of R1-96', () => {
       expect(ui, part).toContain(part);
   });
 
+  it('TC-R1-96-44 the changed rules are equal in bundle.css and recipes.css', () => {
+    const same = (text: string): string =>
+      text
+        .replace(/"/g, "'")
+        .replace(/\s+/g, '')
+        .replace(/(?<!\d)0\./g, '.')
+        .toLowerCase();
+    const list = (path: string): string[] =>
+      parseRules(read(path)).map((rule: CssRule) =>
+        [
+          rule.media.map(same).join('&'),
+          rule.selectors.map(same).join(','),
+          rule.declarations.map((d) => same(`${d.property}:${d.value}`)).join(';'),
+        ].join(' | '),
+      );
+    const bundle = list('docs/design-system/components/bundle.css');
+    const recipes = list('packages/ui/src/styles/recipes.css');
+    expect(recipes.length).toBeGreaterThan(300);
+    expect(recipes.filter((rule) => !bundle.includes(rule))).toEqual([]);
+    expect(bundle.filter((rule) => !recipes.includes(rule))).toEqual([]);
+  });
+
   it('TC-R1-96-44 the README of each changed component describes the new control', () => {
     const readme = (name: string): string =>
       read(`docs/design-system/components/${name}/README.md`);
@@ -104,6 +126,8 @@ describe('documents and limits of R1-96', () => {
       FileUpload: /dashed `line-strong` box on `surface`/,
       ApplicationStepper: /Done: `primary` fill/,
       RecruitmentStages: /Done: `primary` dot/,
+      Declaration: /`primary` border/,
+      StatusBadge: /`primary-soft`, `primary` and/,
     };
     const present: Record<string, string[]> = {
       TextField: ['`field`', '`shadow-inset`', '`radius-control`', 'lock', 'Show password'],

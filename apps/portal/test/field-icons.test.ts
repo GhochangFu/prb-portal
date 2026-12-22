@@ -242,6 +242,28 @@ describe('the icons of the portal screens', () => {
     cleanup();
     expect(iconsOf(field('number', { decimals: 0 }))).toEqual({ x: null });
   });
+
+  it('TC-R1-96-49 the application form: a locked date of the profile has the calendar', () => {
+    const label = { en: 'Label', bn: 'লেবেল' };
+    const shapes = (type: string, value: string): string[] => {
+      cleanup();
+      const { container } = render(
+        createElement(FieldControl, {
+          lang: 'en',
+          view: { fromProfile: ['x'], values: { x: value }, allowedOptions: {} },
+          error: undefined,
+          field: { id: 'x', type, required: true, label },
+        } as never),
+      );
+      expect(container.querySelector('input')).toBeNull();
+      return Array.from(container.querySelectorAll('#x svg'), (svg) => svg.innerHTML);
+    };
+    const { container } = render(createElement(Icon, { name: 'calendar' }));
+    const calendar = container.querySelector('svg')?.innerHTML;
+    expect(calendar).toBeTruthy();
+    expect(shapes('date', '2003-08-14')).toContain(calendar);
+    expect(shapes('text', 'ANANYA MONDAL')).not.toContain(calendar);
+  });
 });
 
 /** The .tsx files under a folder of the repository. */
