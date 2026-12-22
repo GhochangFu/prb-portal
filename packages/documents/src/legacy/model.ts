@@ -4,6 +4,7 @@
 // holds a code and a field name, never a value.
 import type { DeclarationView, DraftAddress, DraftView } from '@prb/application';
 import {
+  LEGACY_EWS_FIELD,
   LINES_ROW,
   PAGE_2_LINES_LIMITS,
   legacyItemNumber,
@@ -27,7 +28,7 @@ const FIELD = {
   post: 'post_option',
   gender: 'gender',
   category: 'category',
-  ews: 'ews',
+  ews: LEGACY_EWS_FIELD,
   serviceGroup: 'service_group',
   serviceYears: 'service_years',
   serviceMonths: 'service_months',
