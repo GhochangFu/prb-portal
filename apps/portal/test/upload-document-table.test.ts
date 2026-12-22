@@ -189,6 +189,17 @@ afterEach(() => {
 });
 
 describe('the document table', () => {
+  it('TC-R1-96-19 only a needed document with no file has the state missing', () => {
+    const states = (container: HTMLElement): (string | null)[] =>
+      Array.from(container.querySelectorAll('tbody tr'), (row) => row.getAttribute('data-state'));
+    // Admit card and caste certificate: needed. The 2 others: not needed.
+    const open = states(show(docsView()).container);
+    expect(open[0]).toBe('missing');
+    expect(open.slice(1)).not.toContain('missing');
+    // The view with no chooser: the same mark, because the document is still missing.
+    expect(states(show(docsView(), 'en', false).container)[0]).toBe('missing');
+  });
+
   it('TC-R1-60-37 (table) all documents show, with the reason', () => {
     const { container } = show(docsView());
     const table = container.querySelector('div.rb-doctable-wrap > table.rb-doctable');

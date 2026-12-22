@@ -8,8 +8,8 @@ import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import { setDisplayCookies, V1280, V320, V390 } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
-import { otpBoxes } from './flows';
-import { expect, test } from './support';
+import { fillSignUpDetails, otpBoxes } from './flows';
+import { N1, expect, test } from './support';
 
 type Lang = 'en' | 'bn';
 
@@ -300,6 +300,53 @@ test.describe('the account screens in 1 card', () => {
     for (const lang of ['en', 'bn'] as const) {
       for (const path of SESSION) await check(path, lang);
     }
+  });
+
+  test('TC-R1-96-30 TC-R1-96-31 the OTP boxes are 38 px on a desktop and 44 px on a phone', async ({
+    page,
+    world,
+  }) => {
+    await world.seedAccount(A1);
+    await open(page, '/reset-password');
+    await page.locator('#login').fill(A1.mobile);
+    await card(page).getByRole('button', { name: en['account.action.sendOtp'] }).click();
+    await expect(otpBoxes(page)).toHaveCount(6);
+    for (const [viewport, height] of [
+      [V1280, 38],
+      [{ width: 768, height: 1024 }, 38],
+      [{ width: 767, height: 1024 }, 44],
+      [{ width: 375, height: 812 }, 44],
+      [V320, 44],
+    ] as const) {
+      await page.setViewportSize(viewport);
+      const label = String(viewport.width);
+      for (const box of await otpBoxes(page).all()) {
+        const b = await boxOf(box);
+        near(b.height, height, `${label} height`, 0.5);
+        if (height === 38) near(b.width, 42, `${label} width`, 0.5);
+        expect(b.width, label).toBeGreaterThanOrEqual(24);
+        await expect(box).toHaveCSS('font-size', '19px');
+      }
+      expect(await cutTexts(page, '.rb-otp input'), label).toEqual([]);
+    }
+  });
+
+  test('TC-R1-96-46 the date of birth of the sign-up is locked with the other fields', async ({
+    page,
+  }) => {
+    await fillSignUpDetails(page, N1);
+    await card(page).getByRole('button', { name: en['account.action.sendOtp'] }).click();
+    await expect(otpBoxes(page)).toHaveCount(6);
+    const date = page.locator('.rb-dob');
+    for (const part of ['day', 'month', 'year'])
+      await expect(page.locator(`#dob-${part}`)).toHaveAttribute('readonly', '');
+    await expect(date.locator('.rb-ctl-mark')).toHaveCount(1);
+    await expect(page.locator('#dob-year')).toHaveCSS('border-style', 'dashed');
+    const year = await page.locator('#dob-year').inputValue();
+    expect(year).toMatch(/^\d{4}$/);
+    await page.getByRole('button', { name: en['account.action.changeDetails'] }).click();
+    await expect(date.locator('.rb-ctl-mark, input[readonly]')).toHaveCount(0);
+    await expect(page.locator('#dob-year')).toHaveValue(year);
   });
 
   test('TC-R1-62-16 error summary in the card; focus after an error', async ({ page }) => {

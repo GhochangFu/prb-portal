@@ -40,6 +40,7 @@ function shell(options: {
   path: string;
   user?: PortalUser;
   currentNav?: PortalNavKey;
+  currentNavMatch?: 'page' | 'true' | undefined;
   flow?: boolean;
 }): HTMLElement {
   return dom(
@@ -51,6 +52,7 @@ function shell(options: {
       lastUpdated="2026-12-07"
       user={options.user}
       currentNav={options.currentNav}
+      currentNavMatch={options.currentNavMatch}
       flow={options.flow}
     >
       <h1>Page</h1>
@@ -262,5 +264,24 @@ describe('PortalHeader (R1-58)', () => {
     const panel = one(flow, '.rb-bar-panel');
     expect(panel.id).not.toBe('');
     expect(toggle.getAttribute('aria-controls')).toBe(panel.id);
+  });
+
+  it('TC-R1-96-52 a page below a menu item has aria-current="true", its own page has "page"', () => {
+    const marked = (currentNavMatch?: 'page' | 'true'): (string | null)[][] => {
+      const host = shell({
+        lang: 'en',
+        path: '/drives/x/apply',
+        user: { name: S.candidate.name, registrationNo: S.registrationNumber },
+        currentNav: 'adverts',
+        currentNavMatch,
+      });
+      return [...host.querySelectorAll('nav [aria-current]')].map((link) => [
+        link.textContent,
+        link.getAttribute('aria-current'),
+      ]);
+    };
+    expect(marked('true')).toEqual([['Advertisements', 'true']]);
+    expect(marked('page')).toEqual([['Advertisements', 'page']]);
+    expect(marked()).toEqual([['Advertisements', 'page']]);
   });
 });

@@ -315,3 +315,30 @@ describe('the contrast of the orange and navy look', () => {
     });
   }
 });
+
+describe('the rules of the orange and navy look', () => {
+  const recipes = parseRules(readText(join(packageDir, 'src/styles/recipes.css')));
+  const portal = parseRules(readText(join(packageDir, 'src/styles/portal.css')));
+
+  it('TC-R1-96-47 the browser shows no second button in a password box', () => {
+    const own = rulesWith(recipes, '.rb-ctl-button > .rb-input::-ms-reveal');
+    expect(valueOf(own, 'display')).toBe('none');
+  });
+
+  it('TC-R1-96-52 the tab of the menu shows for each value of aria-current', () => {
+    const tabs = portal.flatMap((rule) =>
+      rule.selectors.filter((selector) => /\.rb-bar-nav.* a\[aria-current/.test(selector)),
+    );
+    expect(tabs.length).toBeGreaterThan(5);
+    expect(tabs.filter((selector) => !selector.includes('a[aria-current]'))).toEqual([]);
+  });
+
+  it('TC-R1-96-19 a needed document with no file has the dashed orange box in the table', () => {
+    const row = portal.filter((rule) =>
+      rule.selector.includes(".rb-doctable tr[data-state='missing']"),
+    );
+    expect(row.length).toBeGreaterThan(0);
+    expect(valueOf(row, 'border')).toBe('var(--border-control) dashed var(--primary-text)');
+    expect(valueOf(row, 'background')).toBe('var(--primary-soft)');
+  });
+});

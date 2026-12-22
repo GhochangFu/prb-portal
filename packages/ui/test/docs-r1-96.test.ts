@@ -42,6 +42,13 @@ describe('documents and limits of R1-96', () => {
       'Show password',
     ])
       expect(section, part).toContain(part);
+    // The owner answers to the 8 questions of the pull request.
+    const answers = [...section.matchAll(/^- \*\*Q(\d) \((a|b)\)\. /gm)].map(
+      (match) => `${match[1] ?? ''}${match[2] ?? ''}`,
+    );
+    expect(answers).toEqual(['1a', '2a', '3a', '4a', '5a', '6b', '7a', '8a']);
+    for (const part of ['1229 px', '#d9672c', '94 px', '#c2560f', 'R1-98', 'R1-99'])
+      expect(section, part).toContain(part);
     // The earlier decisions stay in the file.
     for (const heading of [
       '## Owner decisions of 2026-12-10: the Harbor Fog palette (PR #55)',
@@ -83,6 +90,36 @@ describe('documents and limits of R1-96', () => {
     const ui = read('packages/ui/README.md');
     for (const part of ['51 fixtures', 'showPassword', 'success', 'icon', '56 px', '38 px'])
       expect(ui, part).toContain(part);
+  });
+
+  it('TC-R1-96-44 the README of each changed component describes the new control', () => {
+    const readme = (name: string): string =>
+      read(`docs/design-system/components/${name}/README.md`);
+    const old: Record<string, RegExp> = {
+      TextField: /Hover darkens the border to `ink`|`border-control` `line-strong` border/,
+      SelectField: /a drawn chevron/,
+      Button: /`border-control` `primary` border/,
+      ChoiceGroup: /or a `primary` dot/,
+      OtpInput: /`border-control` `line-strong`/,
+      FileUpload: /dashed `line-strong` box on `surface`/,
+      ApplicationStepper: /Done: `primary` fill/,
+      RecruitmentStages: /Done: `primary` dot/,
+    };
+    const present: Record<string, string[]> = {
+      TextField: ['`field`', '`shadow-inset`', '`radius-control`', 'lock', 'Show password'],
+      SelectField: ['`shadow-raised`', 'arrow block', '`primary-soft`'],
+      Button: ['`primary-hi`', '`primary-lo`', '`shadow-button`', '`shadow-pressed`', 'dashed'],
+      ChoiceGroup: ['`shadow-raised`', '`primary-text`', 'dashed'],
+      OtpInput: ['`shadow-inset`', '38 px', '44 px'],
+      DateOfBirth: ['calendar', 'lock'],
+      FileUpload: ['dashed `primary-text`', '`primary-soft`', '`danger-soft`'],
+      ApplicationStepper: ['`success-soft`', '`primary-hi`'],
+      RecruitmentStages: ['`success-soft`', '`primary-hi`'],
+    };
+    for (const [name, pattern] of Object.entries(old))
+      expect(readme(name), name).not.toMatch(pattern);
+    for (const [name, parts] of Object.entries(present))
+      for (const part of parts) expect(readme(name), `${name} ${part}`).toContain(part);
   });
 
   it('TC-R1-96-42 the 8 fonts are the same files', () => {

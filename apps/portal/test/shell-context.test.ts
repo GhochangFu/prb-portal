@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { currentNavOf, readShellContext } from '../lib/shell-context.js';
+import { currentNavMatchOf, currentNavOf, readShellContext } from '../lib/shell-context.js';
 import { proxy } from '../proxy.js';
 
 function headerOf(values: Readonly<Record<string, string>>): (name: string) => string | null {
@@ -79,13 +79,61 @@ describe('the path, the language and the display settings of a request', () => {
       expect(currentNavOf(path), path).toBe('adverts');
     }
     for (const path of [
-      '/drives/wbp_cons_2024/apply',
-      '/bn/drives/x/apply',
       '/dashboardx',
       '/admit-cardsx',
-      '/profile',
+      '/drivesx',
+      '/drives/x',
+      '/bn/drives/x/y',
     ]) {
       expect(currentNavOf(path), path).toBeUndefined();
+    }
+  });
+
+  it('TC-R1-96-52 marks Profile on the profile page in each language', () => {
+    for (const path of ['/profile', '/profile?edit=personal', '/bn/profile', '/bn/profile?x=1']) {
+      expect(currentNavOf(path), path).toBe('profile');
+      expect(currentNavMatchOf(path), path).toBe('page');
+    }
+    for (const path of ['/profilex', '/profile/x', '/bn/profile/x', '/en/profile']) {
+      expect(currentNavOf(path), path).toBeUndefined();
+    }
+  });
+
+  it('TC-R1-96-52 marks Advertisements on each step of an application', () => {
+    for (const path of [
+      '/drives/wbp_cons_2024/apply',
+      '/bn/drives/x/apply',
+      '/drives/x/apply?section=personal',
+      '/drives/x/apply?section=uploads',
+      '/bn/drives/x/apply?section=preview',
+      '/drives/x/apply?section=submittedx',
+      '/drives/x/apply?other=submitted',
+    ]) {
+      expect(currentNavOf(path), path).toBe('adverts');
+      // The link goes to the list, not to this page.
+      expect(currentNavMatchOf(path), path).toBe('true');
+    }
+    for (const path of [
+      '/drives//apply',
+      '/drives/x/applyx',
+      '/drives/x/apply/y',
+      '/x/drives/x/apply',
+    ]) {
+      expect(currentNavOf(path), path).toBeUndefined();
+    }
+  });
+
+  it('TC-R1-96-52 marks My applications on the submitted page', () => {
+    for (const path of [
+      '/drives/x/apply?section=submitted',
+      '/bn/drives/x/apply?section=submitted',
+      '/drives/x/apply?a=1&section=submitted#top',
+    ]) {
+      expect(currentNavOf(path), path).toBe('applications');
+      expect(currentNavMatchOf(path), path).toBe('true');
+    }
+    for (const path of ['/', '/bn', '/drives', '/bn/applications', '/dashboard', '/admit-cards']) {
+      expect(currentNavMatchOf(path), path).toBe('page');
     }
   });
 

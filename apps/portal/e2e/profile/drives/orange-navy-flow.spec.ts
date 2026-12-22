@@ -22,6 +22,15 @@ async function heading(page: Page, name: string): Promise<void> {
   await expect(main(page).getByRole('heading', { level: 2, name, exact: true })).toBeFocused();
 }
 
+/** The marked item of the main menu (TC-R1-96-52): its text and the value of aria-current. */
+async function expectTab(page: Page, name: string, value: 'page' | 'true'): Promise<void> {
+  const current = page.getByRole('navigation', { name: 'Main' }).locator('[aria-current]');
+  await expect(current).toHaveText([name]);
+  await expect(current).toHaveAttribute('aria-current', value);
+  // The white tab of the orange menu bar.
+  await expect(current).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+}
+
 /** Selects a picture, crops it and ticks the declaration of the upload card. */
 async function picture(
   page: Page,
@@ -44,7 +53,11 @@ async function picture(
   expect((await answer).status()).toBe(200);
 }
 
-test('TC-R1-96-43 the candidate flow has no CSP message', async ({ page, drives, world }) => {
+test('TC-R1-96-43 TC-R1-96-52 the candidate flow has no CSP message and the correct menu item', async ({
+  page,
+  drives,
+  world,
+}) => {
   test.setTimeout(240_000);
   await drives.setClock(T1);
   await drives.seedD4();
@@ -69,12 +82,15 @@ test('TC-R1-96-43 the candidate flow has no CSP message', async ({ page, drives,
   await page.locator('#motherName').fill('RINA MONDAL');
   await main(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#personal')).toContainText('RINA MONDAL');
+  await expectTab(page, 'Profile', 'page');
 
   // Start an application.
   await page.goto('/drives');
+  await expectTab(page, 'Advertisements', 'page');
   const drive = page.locator('main article').filter({ hasText: NAME });
   await drive.getByRole('link', { name: /Start application/ }).click();
   await expect(page).toHaveURL(ORIGIN + W);
+  await expectTab(page, 'Advertisements', 'true');
   await main(page).getByRole('button', { name: 'Start application', exact: true }).click();
 
   // The steps with fields.
@@ -95,14 +111,17 @@ test('TC-R1-96-43 the candidate flow has no CSP message', async ({ page, drives,
 
   // The documents.
   await heading(page, 'Photo, signature and documents');
+  await expectTab(page, 'Advertisements', 'true');
   await picture(page, 'photo', 'Photograph', 'Use this photo', 1000, 1000);
   await picture(page, 'signature', 'Signature', 'Use this signature', 1400, 400);
   await next(page);
 
   // The preview and the submit.
   await fillPreview(page);
+  await expectTab(page, 'Advertisements', 'true');
   expect(await submitAndWait(page)).toBe(200);
   await expect(page).toHaveURL(ORIGIN + CONF);
   await heading(page, 'Application submitted');
+  await expectTab(page, 'My applications', 'true');
   expect(csp).toEqual([]);
 });

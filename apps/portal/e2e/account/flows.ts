@@ -85,8 +85,8 @@ async function sendAndVerify(page: Page, world: World, to: string): Promise<void
   await button(page, 'account.action.verify').click();
 }
 
-/** Step 1 of the registration (on /sign-up, or /bn/sign-up when the page is on it). */
-export async function signUpToStep2(page: Page, world: World, person: AccountInput): Promise<void> {
+/** Types the details of step 1 (on /sign-up, or /bn/sign-up when the page is on it). */
+export async function fillSignUpDetails(page: Page, person: AccountInput): Promise<void> {
   await openUnlessOn(page, '/sign-up');
   await field(page, 'account.field.name').fill(person.name);
   const [year = '', month = '', day = ''] = person.dateOfBirth.split('-');
@@ -96,6 +96,11 @@ export async function signUpToStep2(page: Page, world: World, person: AccountInp
   await parts.nth(1).fill(month);
   await parts.nth(2).fill(year);
   await field(page, 'account.field.mobile').fill(person.mobile);
+}
+
+/** Step 1 of the registration. The page then shows step 2 (the e-mail). */
+export async function signUpToStep2(page: Page, world: World, person: AccountInput): Promise<void> {
+  await fillSignUpDetails(page, person);
   await sendAndVerify(page, world, `+91${person.mobile}`);
   await expect(
     page.getByRole('heading', { name: text(page, 'account.signUp.email.h2') }),
