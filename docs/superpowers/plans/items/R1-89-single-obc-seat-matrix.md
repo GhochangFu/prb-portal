@@ -1903,10 +1903,10 @@ git commit -m "docs: README: the single OBC form of the seat matrix (R1-89)"
     are test data);
   - the note of "Design conflicts".
 
-  Read the 16 checks. The integration and e2e tests (TC-R1-89-24 to TC-R1-89-32) run here for the
+  Read the 19 checks (16 before R1-98). The integration and e2e tests (TC-R1-89-24 to TC-R1-89-32) run here for the
   first time: repair each failure with a new commit (a product fault gets a failing test first).
-  Mark the pull request ready only when the 16 checks are green. Report the head commit and the
-  16 checks. Do not merge.
+  Mark the pull request ready only when the 19 checks are green. Report the head commit and the
+  19 checks. Do not merge.
 
 - [ ] **Step 7: Roadmap.** In `ROADMAP.md`, change only the row R1-89: the state to `done` and the
       PR column to the link of the pull request (lead brief). Commit:

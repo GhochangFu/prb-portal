@@ -63,7 +63,7 @@ compact and puts all legacy content back.
 - Fonts are hosted with the app (decision 4). No third-party request.
 - The candidate texts are in `packages/ui/i18n/en.json` and `bn.json`; every new text has both.
 - Each roadmap item follows the delivery model: plan, test cases first, cloud build session, review,
-  16 green checks, merge on the owner's word.
+  19 green checks (16 before R1-98), merge on the owner's word.
 
 ## 4. Approaches
 

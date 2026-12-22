@@ -88,7 +88,7 @@ jobs:
 
   # Unit and integration tests with real PostgreSQL 16 and Redis 7 (job services), then the
   # browser tests of the 2 web apps. Some integration tests start their own containers
-  # (Testcontainers) because they stop the service during the test. The tests run in 4 parallel
+  # (Testcontainers) because they stop the service during the test. The tests run in 7 parallel
   # jobs (matrix `group`), each on its own runner with its own PostgreSQL and Redis and the same
   # environment. A group takes its packages by name (turbo --filter), not by a list of files:
   # the group `apps` takes each package that no other group names, so a new package or a new test
@@ -97,7 +97,11 @@ jobs:
   #   audit: @prb/audit (444 tests, 13 min of the old job)
   #   db:    @prb/db, @prb/summary, @prb/drive-config (the other long database packages)
   #   apps:  all other packages, then the timing runs, alone after the parallel run of the group
-  #   e2e:   the browser tests (Playwright); no other test runs on that runner
+  #   e2e-*: the browser tests (Playwright) in 4 parts (R1-98); no other test runs on that runner.
+  #          e2e-pages: the tests that need no Docker. e2e-portal-<i>: 1 Playwright shard of the
+  #          portal tests with services. e2e-console: the console tests with services. For 1 more
+  #          portal part, add an entry and change the number after the `/` of each shard
+  #          (TC-R1-98-02).
   test:
     name: test (${{ matrix.group }})
     runs-on: ubuntu-latest
@@ -114,8 +118,16 @@ jobs:
             filter: >-
               --filter=!@prb/audit --filter=!@prb/db --filter=!@prb/summary
               --filter=!@prb/drive-config
-          - group: e2e
-            filter: ''
+          - group: e2e-pages
+            e2e: pages
+          - group: e2e-portal-1
+            e2e: portal
+            shard: 1/2
+          - group: e2e-portal-2
+            e2e: portal
+            shard: 2/2
+          - group: e2e-console
+            e2e: console
     services:
       postgres:
         image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
@@ -148,7 +160,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The parallel run of the packages of the group (the root script test:ci, at most 4 package
       # tasks at the same time, TC-R1-06-126). FILTER is not quoted: it holds 1 or more words.
-      - if: matrix.group != 'e2e'
+      - if: '!matrix.e2e'
         env:
           FILTER: ${{ matrix.filter }}
         run: pnpm test:ci $FILTER
@@ -165,22 +177,33 @@ jobs:
       # The time limits of the rule engine (TC-R1-09-16, -17, -36, -64, -65) run alone too.
       - if: matrix.group == 'apps'
         run: pnpm --filter @prb/rules test:timing:ci
-      # The browser tests run in 3 parts, one after the other (TC-R1-01-97). A container that starts
-      # or stops changes the network of the runner, and Chromium then stops its open requests
-      # (net::ERR_NETWORK_CHANGED). So the tests that need no Docker run first, and then the tests of
-      # 1 app at a time start their containers. Each part runs also when an earlier part failed.
-      - name: e2e (Playwright)
-        if: matrix.group == 'e2e'
+      # The browser tests run in parts, each on its own runner (TC-R1-01-97, R1-98). A container that
+      # starts or stops changes the network of the runner, and Chromium then stops its open requests
+      # (net::ERR_NETWORK_CHANGED). So the tests that need no Docker have their own part, and in each
+      # other part only 1 app starts its containers.
+      - name: e2e browser
+        if: matrix.e2e
+        run: pnpm --filter portal exec playwright install --with-deps chromium
+      - name: e2e pages (Playwright)
+        if: matrix.e2e == 'pages'
         run: |
-          pnpm --filter portal exec playwright install --with-deps chromium
           pnpm --filter @prb/rules test:browser
           pnpm --filter @prb/drives test:browser
           pnpm turbo run build --filter=portal --filter=console --filter=ui-gallery
-          failed=0
-          pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium || failed=1
-          E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --output=test-results/services || failed=1
-          E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services || failed=1
-          exit $failed
+          pnpm --filter portal --filter console --filter ui-gallery test:e2e --project=chromium
+      # A shard has whole test files. Each shard starts its own services (the setup project).
+      - name: e2e portal (Playwright)
+        if: matrix.e2e == 'portal'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          pnpm turbo run build --filter=portal
+          E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter portal test:e2e --project=profile --project=account --shard="$SHARD" --output=test-results/services
+      - name: e2e console (Playwright)
+        if: matrix.e2e == 'console'
+        run: |
+          pnpm turbo run build --filter=console
+          E2E_JUNIT=reports/e2e-services-junit.xml pnpm --filter console test:e2e --project=admin --output=test-results/services
       - name: summary
         if: always()
         run: node packages/repo-tests/src/test-summary.ts >> "$GITHUB_STEP_SUMMARY"

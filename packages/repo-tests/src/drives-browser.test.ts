@@ -5,6 +5,7 @@ import { repoRoot } from './paths.js';
 
 interface Step {
   name?: string;
+  if?: string;
   run?: string;
 }
 interface Workflow {
@@ -19,18 +20,21 @@ const BROWSER_LINE = 'pnpm --filter @prb/drives test:browser';
 describe('the browser run of @prb/drives', () => {
   it('TC-R1-10-37 (CI) the browser run of @prb/drives is in the CI e2e step', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
-    const e2e = (wf.jobs.test?.steps ?? []).find((step) => step.name === 'e2e (Playwright)');
-    expect(e2e).toBeDefined();
-    const lines = (e2e?.run ?? '').split('\n').map((line) => line.trim());
-    const install = lines.findIndex((line) =>
-      line.includes('playwright install --with-deps chromium'),
+    const steps = wf.jobs.test?.steps ?? [];
+    const e2e = steps.findIndex((step) => step.name === 'e2e pages (Playwright)');
+    // 1 part of the matrix runs this step (TC-R1-98-01), so the tests run exactly once.
+    expect(steps[e2e]?.if).toBe("matrix.e2e == 'pages'");
+    const lines = (steps[e2e]?.run ?? '').split('\n').map((line) => line.trim());
+    const install = steps.findIndex((step) =>
+      step.run?.includes('playwright install --with-deps chromium'),
     );
-    expect(install).toBeGreaterThanOrEqual(0);
-    expect(lines.indexOf(BROWSER_LINE)).toBeGreaterThan(install);
+    expect(steps[install]?.if).toBe('matrix.e2e');
+    expect(e2e).toBeGreaterThan(install);
+    expect(lines.filter((line) => line === BROWSER_LINE)).toHaveLength(1);
     // No other step of the workflow runs the browser tests of the drives.
     const others = Object.values(wf.jobs)
       .flatMap((job) => job.steps ?? [])
-      .filter((step) => step !== e2e)
+      .filter((step) => step !== steps[e2e])
       .filter((step) => (step.run ?? '').includes(BROWSER_LINE));
     expect(others).toEqual([]);
   });
