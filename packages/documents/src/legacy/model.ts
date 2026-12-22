@@ -3,7 +3,14 @@
 // application. The form is in English only (lead decision L10). The function never logs; an error
 // holds a code and a field name, never a value.
 import type { DeclarationView, DraftAddress, DraftView } from '@prb/application';
-import type { PdfFacts } from '@prb/drives';
+import {
+  LINES_ROW,
+  PAGE_2_LINES_LIMITS,
+  legacyItemNumber,
+  page2HeightOf,
+  type LegacyFit,
+  type PdfFacts,
+} from '@prb/drives';
 import { t, type MessageKey } from '@prb/ui/text';
 import { labelsOf } from '../labels.js';
 import { declarationText } from '../model.js';
@@ -55,8 +62,8 @@ export interface LegacyModelOptions {
 /** The count of the watermark tiles of each page (planner decision P6: 4 columns, 12 rows). */
 export const WATERMARK_TILES = 48;
 
-/** The font size class of a page (planner decision P8). */
-export type LegacyFit = 'f0' | 'f1' | 'f2';
+/** The font size class of a page (planner decision P8). One type with @prb/drives (R1-90). */
+export type { LegacyFit };
 
 export interface LegacyApplicationDocumentModel {
   label: Record<string, string>;
@@ -224,29 +231,6 @@ const NOC_SETS: readonly DeclarationView['set'][] = [
 ];
 const NOC_ITEM = 'e';
 
-const ROMAN = [
-  'i',
-  'ii',
-  'iii',
-  'iv',
-  'v',
-  'vi',
-  'vii',
-  'viii',
-  'ix',
-  'x',
-  'xi',
-  'xii',
-  'xiii',
-  'xiv',
-  'xv',
-  'xvi',
-  'xvii',
-  'xviii',
-  'xix',
-  'xx',
-] as const;
-
 // The limits of the load of a page (planner decision P8): the largest load of f0 and of f1, and
 // the largest load of page 2. The page 2 limits were set with a real Chromium (R1-76, Task 7): the
 // 5 texts of the default set constable2024_v2 have 950 code points, and at each limit the page
@@ -255,20 +239,11 @@ const PAGE_1_LIMITS = { f0: 400, f1: 800 } as const;
 const PAGE_2_LIMITS = { f0: 1300, f1: 1800, max: 3000 } as const;
 
 /**
- * R1-88 P11 (lead decision of 2026-12-21): the code points of a full row of page 2 at each class,
- * for the widest letters. Measured with the Chromium of CI (Playwright chromium-headless-shell
- * v1255): 1 row of a line holds 54 / 60 / 73 bold `W` and 52 / 58 / 71 bold `ঞ` at f0 / f1 / f2
- * (the smaller count is used). Thus `rows` is an upper bound for each text.
+ * R1-88 P11: the code points of a full row of page 2 at each class, and the largest height of the
+ * education rows, the lines and the declaration of page 2. R1-90: the measure is in @prb/drives
+ * (1 source for the model and the drive check).
  */
-export const LINES_ROW = { f0: 52, f1: 58, f2: 71 } as const;
-
-/**
- * R1-88 P11: the largest height of the education rows, the lines and the declaration of page 2,
- * in 0.1 em. Measured with the Chromium of CI (plan Task 8): pages of E1 with short lines only, or
- * with lines of 200 bold `W` or `ঞ`, at each height. The free room above the footer falls to 3 mm
- * at about 642 (f0), 724 (f1) and 852 (f2); each limit is a little below that value.
- */
-export const PAGE_2_LINES_LIMITS = { f0: 640, f1: 720, max: 850 } as const;
+export { LINES_ROW, PAGE_2_LINES_LIMITS };
 
 // Each declaration item starts a new line: its load is its count of code points, rounded up to
 // whole lines of DECLARATION_LINE code points (a full line of the page at 9.5 pt).
@@ -332,6 +307,26 @@ function linesOf(text: string): number {
 /** The count of code points of the texts. */
 function loadOf(texts: readonly string[]): number {
   return texts.reduce((sum, text) => sum + Array.from(text).length, 0);
+}
+
+/** R1-94: the category text of an EWS candidate (the portal text of the screens, R1-93). */
+export const EWS_CATEGORY_TEXT = 'EWS';
+
+/** R1-94: the drive code of the own EWS option of a drive, and the code that profile EWS gets. */
+const EWS_CODE = 'E';
+const GENERAL_CODE = 'G';
+
+/**
+ * R1-94 (owner answer Q2 of #121): the text of the category line. `EWS` when the stored category is
+ * `E`, or `G` with the stored `ews` true (the mapping of profile EWS, CATEGORY_CODES of
+ * @prb/eligibility); else the English label of the option. The security marks keep the code.
+ */
+function categoryTextOf(read: ReturnType<typeof readerOf>): string {
+  const category = read.value(FIELD.category);
+  if (category === EWS_CODE || (category === GENERAL_CODE && read.value(FIELD.ews) === true)) {
+    return EWS_CATEGORY_TEXT;
+  }
+  return read.option(FIELD.category);
 }
 
 /** The reader of the visible form values of a view. */
@@ -554,7 +549,7 @@ function fixedPartsOf(view: DraftView, options: LegacyModelOptions, levels: read
     }))
     .filter((item) => item.text !== '')
     .map((item, index) => ({
-      number: `(${ROMAN[index] ?? String(index + 1)})`,
+      number: legacyItemNumber(index),
       text: item.text,
       mark: struck && item.id === NOC_ITEM ? ('struck' as const) : ('plain' as const),
     }));
@@ -659,7 +654,7 @@ export function legacyDocumentModelOf(
     post: parts.post,
     checksum: parts.checksum,
     gender_text: read.option(FIELD.gender),
-    category_text: read.option(FIELD.category),
+    category_text: categoryTextOf(read),
     ews_text: ewsTextOf(read.value(FIELD.ews)),
     date_of_birth: dateText(parts.dateOfBirth),
     marital_status: maritalTextOf(personal.maritalStatus),
@@ -704,17 +699,8 @@ function pointsOf(text: string): number {
 }
 
 /**
- * R1-88 P11: the rows of a line of `count` code points at the class. A line that does not fit 1 row
- * gets 1 more row: a value with no space goes to a new row after its label (measured).
- */
-function lineRowsOf(count: number, fit: LegacyFit): number {
-  return count <= LINES_ROW[fit] ? 1 : Math.ceil(count / LINES_ROW[fit]) + 1;
-}
-
-/**
- * R1-88 P11: the height of page 2 with the lines at the class, in 0.1 em: the education rows, the
- * lines, the declaration items and the extra rows of a long name (it prints 2 times in a half
- * column).
+ * R1-88 P11: the height of page 2 with the lines at the class, in 0.1 em (page2HeightOf of
+ * @prb/drives, R1-90).
  */
 function linesHeightOf(
   model: Pick<
@@ -723,20 +709,21 @@ function linesHeightOf(
   >,
   fit: LegacyFit,
 ): number {
-  const rows = (count: number) => Math.max(1, Math.ceil(count / LINES_ROW[fit]));
-  const education = model.education_rows.reduce(
-    (sum, row) => sum + 13 * rows(3 * pointsOf(row.board)) + 5,
-    0,
+  return page2HeightOf(
+    {
+      boards: model.education_rows.map((row) => pointsOf(row.board)),
+      lines: model.pdf_lines.map((line) => ({
+        label: pointsOf(line.label),
+        value: pointsOf(line.value),
+      })),
+      declarations: model.legacy_declarations.map((item) => ({
+        number: pointsOf(item.number),
+        text: pointsOf(item.text),
+      })),
+      name: pointsOf(model.name),
+    },
+    fit,
   );
-  const lines = model.pdf_lines.reduce(
-    (sum, line) => sum + 13 * lineRowsOf(pointsOf(line.label) + 3 + pointsOf(line.value), fit) + 2,
-    0,
-  );
-  const declarations = model.legacy_declarations.reduce(
-    (sum, item) => sum + 13 * rows(pointsOf(item.number) + 1 + pointsOf(item.text)) + 3,
-    0,
-  );
-  return education + lines + declarations + 13 * 2 * (rows(2 * pointsOf(model.name)) - 1);
 }
 
 /** R1-88 P11: the class of page 2 with the lines. Throws legacy_layout_overflow (field page2). */
@@ -785,7 +772,7 @@ export function legacyLinesDocumentModelOf(
     post: parts.post,
     checksum: parts.checksum,
     gender_text: read.option(FIELD.gender),
-    category_text: read.option(FIELD.category),
+    category_text: categoryTextOf(read),
     date_of_birth: dateText(parts.dateOfBirth),
     marital_status: maritalTextOf(view.profile.personal.maritalStatus),
     husband_name: parts.husbandName,

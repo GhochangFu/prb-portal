@@ -5,6 +5,7 @@ import type { DocumentTemplate, TemplateKind } from '../template/types.js';
 import {
   LEGACY_APPLICATION_PDF,
   LEGACY_APPLICATION_PDF_V2,
+  LEGACY_APPLICATION_PDF_V4,
   LEGACY_LINES_APPLICATION_PDF,
 } from './application-pdf-legacy.js';
 import {
@@ -50,6 +51,8 @@ export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   LEGACY_APPLICATION_PDF_V2,
   // R1-88: the legacy layout with the lines of the drive file (model 'legacy_lines').
   LEGACY_LINES_APPLICATION_PDF,
+  // R1-94: the legacy layout without the EWS line (`Category : EWS`); versions 1 and 2 stay.
+  LEGACY_APPLICATION_PDF_V4,
 ]);
 
 validateLibrary(LIBRARY);

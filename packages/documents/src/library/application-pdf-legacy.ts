@@ -341,3 +341,21 @@ export const LEGACY_LINES_APPLICATION_PDF: DocumentTemplate = Object.freeze({
     }),
   }),
 });
+
+// Version 4 (R1-94, owner answer Q2 of #121): version 2 without the block of the EWS answer. The
+// category line carries EWS (`Category : EWS`), so no PDF has a separate EWS line. The model is
+// the model of versions 1 and 2 (`legacy`); it keeps `ews_text` for those versions.
+const EWS_BLOCK = DRIVE_BLOCKS[0] ?? '';
+const HTML_V4 = withoutBlock(HTML_V2, EWS_BLOCK);
+
+/** Version 4 (R1-94): version 2 without the EWS block. Each drive with no `pdf` block gets it. */
+export const LEGACY_APPLICATION_PDF_V4: DocumentTemplate = Object.freeze({
+  code: 'application_pdf_legacy',
+  version: 4,
+  kind: 'application_pdf',
+  model: 'legacy',
+  texts: Object.freeze({
+    en: text("'Public Sans', 'Noto Sans Bengali', sans-serif", HTML_V4),
+    bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif", HTML_V4),
+  }),
+});

@@ -11,6 +11,7 @@ import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
 import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
+import { checkLegacyLayout } from './legacy-layout.js';
 import { checkPdfFields } from './pdf.js';
 import { PREVIEW_UPLOAD_IDS } from './preview.js';
 import { OBC_FORM_OPTIONS, OBC_FORM_REFUSED_OPTIONS } from './seat-matrix.js';
@@ -378,6 +379,16 @@ function checkRules(
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
   checkPdfFields(config, checked.facts?.pdf ?? null, errors);
   checkSeatObcForm(config, checked.seatObcForm, errors);
+  // R1-90: only a file with no other error (1 error for 1 fault): the worst page 2 needs valid
+  // lines, a valid declaration and the form fields.
+  if (errors.size === 0) {
+    checkLegacyLayout(
+      config,
+      checked.facts?.pdf ?? null,
+      checked.facts?.declaration ?? null,
+      errors,
+    );
+  }
   return config;
 }
 
