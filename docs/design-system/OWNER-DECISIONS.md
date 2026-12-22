@@ -150,9 +150,12 @@ These decisions replace:
   bar of 38 px, with no wave band. Decision D1 (layout A) stays;
 - the 32 px of owner answer OQ2 of 2026-12-14: it is now 38 px. The 28 px and the 44 px stay.
 
-R1-96 changes `tokens.json`, `README.md`, `Accessibility.md`, `components/bundle.css` and
-`components/PortalShell/README.md` of this folder. The previews of the components read the tokens,
-so they show the new colours; their layout is the layout of the source.
+R1-96 changes `tokens.json`, `README.md`, `Accessibility.md` and `components/bundle.css` of this
+folder, and the `README.md` of these components: ApplicationStepper, Button, ChoiceGroup, DataTable,
+DateOfBirth, Declaration, FileUpload, FormSection, Modal, OtpInput, PortalShell, RecruitmentStages,
+ReviewList, SelectField, StatusBadge, TextField and VacancyCard. It adds `samples/orange-navy/`. The
+previews of the components read the tokens, so they show the new colours; their layout is the
+layout of the source.
 
 ## Not in this copy
 

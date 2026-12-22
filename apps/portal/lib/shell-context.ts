@@ -12,7 +12,7 @@ import {
   TEXT_SIZE_COOKIE,
   THEME_COOKIE,
 } from '@prb/ui';
-import { SUBMITTED_STEP } from './drive-paths';
+import { EDIT_STEP, SUBMITTED_STEP } from './drive-paths';
 
 export interface ShellContext {
   lang: Lang;
@@ -46,7 +46,9 @@ function pathnameOf(path: string): string {
  * The marked item of the main menu, in each language: `home` on the home page; `applications`
  * (R1-23 P9), `dashboard`, `adverts` (R1-62 P9), `admit` (R1-62, owner answer OQ3 (b)) and
  * `profile` (R1-96) on their own page. The application page of a drive is a part of `adverts`, and
- * its submitted page is a part of `applications` (R1-96, the approved sample). No item elsewhere.
+ * its submitted page and the edit page of a submitted application are a part of `applications`
+ * (R1-96, the approved sample). Only the path decides: `/apply` with no section is `adverts`, also
+ * when the application is submitted. No item elsewhere.
  */
 export function currentNavOf(path: string): PortalNavKey | undefined {
   const pathname = pathnameOf(path);
@@ -57,7 +59,7 @@ export function currentNavOf(path: string): PortalNavKey | undefined {
   }
   if (!APPLY_PATH.test(pathname)) return undefined;
   const section = new URL(path, 'http://localhost').searchParams.get('section');
-  return section === SUBMITTED_STEP ? 'applications' : 'adverts';
+  return section === SUBMITTED_STEP || section === EDIT_STEP ? 'applications' : 'adverts';
 }
 
 /** `aria-current` of the marked item: `page` on its own page, `true` on a page that is a part. */
