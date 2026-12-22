@@ -6,7 +6,13 @@ import { encodeUtf8, sha256Hex } from '@prb/drives';
 import type { Kysely, Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readConfigVersion } from '../src/index.js';
-import { prepareVersion, readVersionConfig } from '../src/publish-entry.js';
+import {
+  approveVersion,
+  planPublish,
+  prepareVersion,
+  readVersionConfig,
+} from '../src/publish-entry.js';
+import { seedPublishStaff } from '../src/test-support/index.js';
 import type { CentralTables } from '../src/tables.js';
 import { record, removeTrees, tree } from './support/record.js';
 import { longPdf } from './support/trees.js';
@@ -20,6 +26,9 @@ const NOW = new Date('2026-12-22T10:00:00.000Z');
 
 let world: ConfigWorld;
 let app: Kysely<CentralTables>;
+let staff: { preparer: string; approver: string; prbAdmin: string };
+/** The content hash of the stored version 2. */
+let hash2: string;
 
 /** A refusal of the store: the callback of withAudit throws it, so nothing is written. */
 class Refused extends Error {
@@ -77,13 +86,15 @@ beforeAll(async () => {
   (config.rules as JsonObject).version = `${CODE_L}.v2`;
   longPdf(config);
   const content = JSON.stringify(config);
+  hash2 = sha256Hex(encodeUtf8(content));
   await withClient(world.as('prb_migrator', MIGRATOR_PASSWORD, 'prb_central'), (client) =>
     client.query(
       'insert into drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 2, $2, $3, $4)',
-      [CODE_L, sha256Hex(encodeUtf8(content)), content, `${CODE_L}.v2`],
+      [CODE_L, hash2, content, `${CODE_L}.v2`],
     ),
   );
   app = openDatabase<CentralTables>(parseConnectionUrl(world.appUrl), 2);
+  staff = await seedPublishStaff(app as unknown as Kysely<unknown>, NOW);
 }, 600_000);
 
 afterAll(async () => {
@@ -100,7 +111,9 @@ describe('R1-90: the page 2 check only at upload and at publish', () => {
     expect(read.facts.pdf?.lines).toHaveLength(14);
 
     const view = await readVersionConfig(app, CODE_L, 2);
-    expect(view).toMatchObject({ ok: true });
+    expect(view).toMatchObject({ ok: true, contentHash: hash2 });
+    if (!view.ok) throw new Error('not loaded');
+    expect(view.config.facts.pdf?.lines).toHaveLength(14);
   });
 
   it('TC-R1-90-17 (publish) the prepare refuses a stored version that does not fit page 2', async () => {
@@ -112,5 +125,35 @@ describe('R1-90: the page 2 check only at upload and at publish', () => {
     expect(await readConfigVersion(app as unknown as Kysely<unknown>, CODE_L, 2)).toMatchObject({
       ok: true,
     });
+  });
+
+  it('TC-R1-90-17 (publish) the approval and the publish plan refuse it too', async () => {
+    // A prepare from before R1-90 (as the superuser): the version waits for the approval.
+    const publishRow = (state: string) =>
+      withClient(world.admin('prb_central'), (client) =>
+        client.query(
+          'insert into drive_config_publish (drive_code, version, state, content_hash, prepared_by, prepared_at) values ($1, 2, $2, $3, $4, $5) on conflict (drive_code, version) do update set state = excluded.state',
+          [CODE_L, state, hash2, staff.preparer, NOW],
+        ),
+      );
+    await publishRow('prepared');
+    const approved = await step((trx) =>
+      approveVersion(trx, {
+        driveCode: CODE_L,
+        version: 2,
+        actorId: staff.approver,
+        contentHash: hash2,
+        now: NOW,
+      }),
+    );
+    expect(approved).toStrictEqual({ ok: false, code: 'legacy_layout_overflow' });
+
+    // An approval from before R1-90: the publish plan refuses the version.
+    await publishRow('approved');
+    expect(await planPublish(app, { driveCode: CODE_L, version: 2 })).toStrictEqual({
+      ok: false,
+      code: 'legacy_layout_overflow',
+    });
+    expect(await readVersionConfig(app, CODE_L, 2)).toMatchObject({ ok: true });
   });
 });

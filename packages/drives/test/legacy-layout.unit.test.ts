@@ -341,7 +341,8 @@ describe('R1-90 the worst page 2 of a pdf block', () => {
       loadDriveConfig(new TextEncoder().encode(text), 'drives/wbp_cons_2024/v2.json'),
     ]) {
       expect(errorsOf(result)).toEqual([]);
-      expect(loaded(result).facts.pdf?.lines.length).toBeGreaterThan(12);
+      // The 11 lines of DRV_EFR and the 12 long lines.
+      expect(loaded(result).facts.pdf?.lines).toHaveLength(23);
     }
   });
 });
