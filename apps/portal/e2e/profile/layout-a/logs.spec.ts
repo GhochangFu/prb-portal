@@ -138,7 +138,8 @@ test.describe('no profile value in a log', () => {
       await emptyA2(page2, world);
       await open(page2, '/profile?edit=personal');
       await saveButton(page2).click();
-      await expect(page2.locator('main [role="alert"] a')).toHaveCount(5);
+      // R1-93: the state of permanent residence of the empty profile is the 6th error.
+      await expect(page2.locator('main [role="alert"] a')).toHaveCount(6);
     } finally {
       await other.close();
     }

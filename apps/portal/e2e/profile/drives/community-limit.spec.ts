@@ -10,13 +10,18 @@ function main(page: Page): Locator {
   return page.getByRole('main');
 }
 
-// The texts of the options of a select that have a value (not the empty first option).
-async function optionTexts(select: Locator): Promise<string[]> {
-  return select
-    .locator('option')
-    .evaluateAll((all) =>
-      all.filter((o) => (o as HTMLOptionElement).value !== '').map((o) => o.textContent.trim()),
+// The shown communities of the field efr_community: the options of its select, or the labels of
+// its radios (a pick-list with few options shows as radios, MAX_RADIOS).
+async function communities(page: Page): Promise<string[]> {
+  return main(page).evaluate((root) => {
+    const select = root.querySelector('select#efr_community');
+    if (select instanceof HTMLSelectElement) {
+      return [...select.options].filter((o) => o.value !== '').map((o) => o.text.trim());
+    }
+    return [...root.querySelectorAll('input[name="efr_community"]')].map((input) =>
+      ((input as HTMLInputElement).labels?.[0]?.textContent ?? '').trim(),
     );
+  });
 }
 
 test.describe('R1-93 a community limited by the category', () => {
@@ -33,10 +38,10 @@ test.describe('R1-93 a community limited by the category', () => {
     await drives.setClock(T_EFR);
     expect((await apply.draft(page, EFR)).status()).toBe(201);
     await page.goto(`${EFR_APPLY}?section=personal`);
-    // The field is optional: its label is "Community (optional)".
-    const community = main(page).getByRole('combobox', { name: /^Community/ });
-    await expect(community).toBeVisible();
-    await expect.poll(() => optionTexts(community)).toEqual(['Gorkha', 'Jalda']);
+    await expect(
+      main(page).locator('#efr_community, input[name="efr_community"]').first(),
+    ).toBeVisible();
+    await expect.poll(() => communities(page)).toEqual(['Gorkha', 'Jalda']);
 
     await page.context().clearCookies();
     await drives.setClock(new Date().toISOString());
@@ -44,11 +49,12 @@ test.describe('R1-93 a community limited by the category', () => {
     await drives.setClock(T_EFR);
     expect((await apply.draft(page, EFR)).status()).toBe(201);
     await page.goto(`${EFR_APPLY}?section=personal`);
-    const stCommunity = main(page).getByRole('combobox', { name: /^Community/ });
-    await expect(stCommunity).toBeVisible();
+    await expect(
+      main(page).locator('#efr_community, input[name="efr_community"]').first(),
+    ).toBeVisible();
     // The ST communities and the open ones; not Koch/Rajbansi (SC only).
     await expect
-      .poll(async () => (await optionTexts(stCommunity)).sort())
+      .poll(async () => (await communities(page)).sort())
       .toEqual(['Garo', 'Gorkha', 'Jalda', 'Kachari', 'Meche', 'Rabha']);
   });
 });
