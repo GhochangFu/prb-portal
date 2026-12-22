@@ -60,7 +60,6 @@ const FIELDS: readonly { field: Field; target: string }[] = [
   { field: 'password', target: 'password' },
   { field: 'confirm', target: 'confirm' },
 ];
-const DOB_PARTS = ['dob-day', 'dob-month', 'dob-year'] as const;
 const HEADING_ID = 'sign-up-step';
 
 interface Details {
@@ -309,14 +308,6 @@ export function SignUpFlow({
       ? at(lang, control.state.error.key, control.state.error.params)
       : null;
 
-  // The 3 parts of the date of birth are read-only with the other fields of step 1.
-  useEffect(() => {
-    for (const id of DOB_PARTS) {
-      const input = document.getElementById(id);
-      if (input instanceof HTMLInputElement) input.readOnly = locked;
-    }
-  }, [locked, detailsKey, step]);
-
   function startOtp(otp: OtpControl, lock: (value: boolean) => void): void {
     sendBusy.run(async () => {
       if (await otp.send()) lock(true);
@@ -552,6 +543,7 @@ export function SignUpFlow({
               error={fieldErrors.dob}
               required
               defaultValue={{ day: details.day, month: details.month, year: details.year }}
+              readOnly={locked}
             />
             <TextField
               id="mobile"

@@ -24,7 +24,7 @@ export function mergeFixtures(...maps: readonly FixtureMap[]): FixtureMap {
 }
 
 /**
- * The fixtures of the gallery: one entry for each fixture name (50 names; the 7th map holds the
+ * The fixtures of the gallery: one entry for each fixture name (51 names; the 7th map holds the
  * layout-A fixtures of R1-58, the 8th the samples of R1-60).
  */
 export const fixtures: FixtureMap = mergeFixtures(

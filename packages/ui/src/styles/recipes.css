@@ -2073,6 +2073,10 @@
 .rb-ctl-button.rb-ctl-button > .rb-input.rb-input {
   padding-right: max(3.125rem, 50px);
 }
+/* Edge has its own button in a password box: only the button of the field shows. */
+.rb-ctl-button > .rb-input::-ms-reveal {
+  display: none;
+}
 .rb-input-group.rb-ctl-trail > .rb-input {
   border-radius: 0 var(--radius-base) var(--radius-base) 0;
 }

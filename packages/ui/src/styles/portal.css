@@ -316,7 +316,7 @@ html[lang='bn'] .rb-portal .rb-bar-in {
   color: var(--ink);
   text-decoration: none;
 }
-.rb-portal .rb-bar-nav a[aria-current='page'] {
+.rb-portal .rb-bar-nav a[aria-current] {
   color: var(--primary-text);
   box-shadow: inset 3px 0 0 var(--marigold);
   padding-left: 0.5rem;
@@ -426,7 +426,7 @@ html[lang='bn'] .rb-portal .rb-bar-in {
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a:hover {
   background: var(--primary-hover);
 }
-:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a[aria-current='page'] {
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a[aria-current] {
   padding: 0 0.75rem;
   background: var(--surface);
   color: var(--primary-text);
@@ -436,10 +436,7 @@ html[lang='bn'] .rb-portal .rb-bar-in {
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a:focus-visible {
   outline-offset: -3px;
 }
-:where(html:not([data-theme='contrast']))
-  .rb-portal
-  .rb-bar-nav
-  a[aria-current='page']:focus-visible {
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a[aria-current]:focus-visible {
   outline-color: var(--focus-ring);
 }
 
@@ -510,14 +507,11 @@ html[lang='bn'] .rb-portal .rb-bar-in {
   html:not([data-text-size='120'])[lang='bn'] .rb-portal .rb-bar-nav a {
     font-size: 1rem;
   }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current='page'] {
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current] {
     padding: 0 0.875rem;
     box-shadow: none;
   }
-  html:not([data-text-size='120'])[data-theme='contrast']
-    .rb-portal
-    .rb-bar-nav
-    a[aria-current='page'] {
+  html:not([data-text-size='120'])[data-theme='contrast'] .rb-portal .rb-bar-nav a[aria-current] {
     border-bottom: 3px solid var(--marigold);
   }
   :where(html:not([data-theme='contrast'])):not([data-text-size='120'])
@@ -599,11 +593,11 @@ html[lang='bn'] .rb-portal .rb-bar-in {
   html[data-text-size='120'][lang='bn'] .rb-portal .rb-bar-nav a {
     font-size: 1rem;
   }
-  html[data-text-size='120'] .rb-portal .rb-bar-nav a[aria-current='page'] {
+  html[data-text-size='120'] .rb-portal .rb-bar-nav a[aria-current] {
     padding: 0 0.875rem;
     box-shadow: none;
   }
-  html[data-text-size='120'][data-theme='contrast'] .rb-portal .rb-bar-nav a[aria-current='page'] {
+  html[data-text-size='120'][data-theme='contrast'] .rb-portal .rb-bar-nav a[aria-current] {
     border-bottom: 3px solid var(--marigold);
   }
   :where(html:not([data-theme='contrast']))[data-text-size='120']
@@ -1837,6 +1831,14 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
 .rb-portal .rb-doctable .rb-error-msg {
   margin: 0;
 }
+/* A needed document with no file (R1-96): the dashed orange box of an empty upload card. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable tr[data-state='missing'] {
+  border: var(--border-control) dashed var(--primary-text);
+  background: var(--primary-soft);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable tbody th {
+  padding-left: 0.625rem;
+}
 @media (width < 768px) {
   .rb-portal .rb-doctable,
   .rb-portal .rb-doctable :is(caption, thead, tbody, tr, th, td) {
@@ -1946,13 +1948,29 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   border-radius: var(--radius-lg);
 }
 
-/* A link on its own line of an account card (Forgot your password?) is a target of 24 px on a
-   desktop and 44 px on a phone (revamp §6.3; TC-R1-62-35). */
+/* The boxes of the account pages, and the 6 boxes of a code (R1-96): 42 px wide, and on a phone they
+ * share the line. */
 .rb-portal .rb-account-card :is(.rb-input, .rb-select) {
   height: var(--control-h);
   padding-top: 0;
   padding-bottom: 0;
 }
+.rb-portal .rb-otp input {
+  height: var(--control-h);
+  max-width: 42px;
+  padding: 0.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+@media (width < 768px) {
+  .rb-portal .rb-otp input {
+    max-width: none;
+  }
+}
+
+/* A link on its own line of an account card (Forgot your password?) is a target of 24 px on a
+   desktop and 44 px on a phone (revamp §6.3; TC-R1-62-35). */
 .rb-portal .rb-account-link {
   display: inline-flex;
   align-items: center;

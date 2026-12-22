@@ -68,10 +68,12 @@ function Cells(props: {
   rulesId: string;
   status: ReactNode;
   action: ReactNode;
+  /** A needed document with no file: the row has the dashed box (R1-96). */
+  isMissing: boolean;
 }): ReactElement {
-  const { lang, form, document, headId, rulesId, status, action } = props;
+  const { lang, form, document, headId, rulesId, status, action, isMissing } = props;
   return (
-    <tr>
+    <tr data-state={isMissing ? 'missing' : undefined}>
       <th scope="row" id={headId}>
         {document.label[lang]}
       </th>
@@ -131,6 +133,7 @@ function StaticRow(props: DocumentRowProps): ReactElement {
       rulesId={`${id}-rules`}
       status={status}
       action={action}
+      isMissing={document.needed && file?.state !== 'checked'}
     />
   );
 }
@@ -318,6 +321,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
           {action}
         </div>
       }
+      isMissing={!uploaded && upload.state === 'empty'}
     />
   );
 }

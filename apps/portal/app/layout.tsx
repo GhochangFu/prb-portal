@@ -8,7 +8,7 @@ import { loadSessionUser } from '../lib/account-api.server';
 import { isFlowPath } from '../lib/account-paths';
 import { SESSION_COOKIE } from '../lib/candidate-api.server';
 import { requestShellContext } from '../lib/request-context';
-import { currentNavOf } from '../lib/shell-context';
+import { currentNavMatchOf, currentNavOf } from '../lib/shell-context';
 
 // Each page is made for each request, so that Next.js puts the nonce of the
 // Content-Security-Policy (proxy.ts) on its scripts.
@@ -45,6 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           user={user}
           flow={flow}
           currentNav={currentNavOf(path)}
+          currentNavMatch={currentNavMatchOf(path)}
         >
           {children}
         </PortalShell>

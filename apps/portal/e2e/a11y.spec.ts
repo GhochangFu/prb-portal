@@ -187,7 +187,7 @@ for (const theme of THEMES) {
           // R1-96: the current link of the menu bar is a light tab: the ring of the page.
           inverse:
             e.closest('.rb-utility, .rb-banner, .rb-footer') !== null &&
-            !e.matches('.rb-bar-nav a[aria-current="page"]'),
+            !e.matches('.rb-bar-nav a[aria-current]'),
           // R1-96: a link fills the height of the orange menu bar, so its ring is inside.
           inBar: e.matches('.rb-bar-nav a'),
           style: s.outlineStyle,

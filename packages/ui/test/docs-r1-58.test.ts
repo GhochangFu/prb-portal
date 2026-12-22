@@ -30,7 +30,7 @@ const COPIED: Readonly<Record<string, string>> = {
   'docs/design-system/README.md':
     '4da043341a3e435487a86f40330d542337c5f03ac9e65717bef77eabadbcd4c4',
   'docs/design-system/components/bundle.css':
-    '51efd58f472d9a9a457ed35c8fe119e42c740b8415fab1bc40d490761972f0e2',
+    '80fae01d19b068b7216f847f7ae5e59fddd2f25e61b650c52568c2b3bbf7d5aa',
 };
 
 describe('documents of R1-58', () => {

@@ -32,6 +32,8 @@ export interface PortalHeaderProps {
   display: DisplaySettings;
   user?: PortalUser | undefined;
   currentNav?: PortalNavKey | undefined;
+  /** `true` when this page is a part of `currentNav`, not its own page. Default `page`. */
+  currentNavMatch?: 'page' | 'true' | undefined;
   flow?: boolean | undefined;
   /** Default '/display'. */
   displayAction?: string | undefined;
@@ -83,6 +85,7 @@ export function PortalHeader({
   display,
   user,
   currentNav,
+  currentNavMatch = 'page',
   flow = false,
   displayAction = '/display',
   onDisplayChange,
@@ -167,7 +170,7 @@ export function PortalHeader({
                   <a
                     key={key}
                     href={languageHref(PORTAL_ROUTES[key], lang)}
-                    aria-current={currentNav === key ? 'page' : undefined}
+                    aria-current={currentNav === key ? currentNavMatch : undefined}
                   >
                     {t(lang, NAV_TEXT[key])}
                   </a>

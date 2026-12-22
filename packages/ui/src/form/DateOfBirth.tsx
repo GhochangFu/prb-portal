@@ -26,6 +26,11 @@ export interface DateOfBirthProps {
    * date that is not a birth date (WCAG 1.3.5), with no bday token.
    */
   autoComplete?: 'bday' | 'off' | undefined;
+  /**
+   * The 3 boxes are locked, with 1 lock at the end of the year (R1-96). Give `false` for a date
+   * that can become locked: its boxes then stay the same elements and keep their values.
+   */
+  readOnly?: boolean | undefined;
   /** The calendar at the left side of the first box (R1-96). */
   icon?: boolean | undefined;
 }
@@ -65,9 +70,13 @@ export function DateOfBirth(props: DateOfBirthProps): ReactElement {
           const invalid =
             error !== undefined && (invalidPart === undefined || invalidPart === part);
           const withIcon = props.icon === true && part === 'day';
+          // The lock is in the year, the widest box.
+          const withLock = props.readOnly !== undefined && part === 'year';
+          const wrapped = withIcon || withLock;
+          const locked = withLock && props.readOnly === true;
           const input = (
             <input
-              className={withIcon ? 'rb-input' : `rb-input ${width}`}
+              className={wrapped ? 'rb-input' : `rb-input ${width}`}
               id={`${id}-${part}`}
               name={name === undefined ? undefined : `${name}-${part}`}
               type="text"
@@ -76,6 +85,7 @@ export function DateOfBirth(props: DateOfBirthProps): ReactElement {
               maxLength={maxLength}
               required={required}
               defaultValue={props.defaultValue?.[part]}
+              readOnly={props.readOnly}
               aria-invalid={invalid ? 'true' : undefined}
             />
           );
@@ -84,10 +94,13 @@ export function DateOfBirth(props: DateOfBirthProps): ReactElement {
               <label className="rb-label" htmlFor={`${id}-${part}`}>
                 {t(lang, key)}
               </label>
-              {withIcon ? (
-                <div className={`rb-ctl rb-ctl-lead ${width}`}>
-                  <BoxSign name="calendar" />
+              {wrapped ? (
+                <div
+                  className={`rb-ctl${withIcon ? ' rb-ctl-lead' : ''}${locked ? ' rb-ctl-trail' : ''} ${width}`}
+                >
+                  {withIcon ? <BoxSign name="calendar" /> : null}
                   {input}
+                  {locked ? <BoxSign end name="lock" /> : null}
                 </div>
               ) : (
                 input

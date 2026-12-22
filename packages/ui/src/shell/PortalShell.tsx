@@ -19,6 +19,8 @@ export interface PortalShellProps {
   lastUpdated: string;
   user?: PortalUser | undefined;
   currentNav?: PortalNavKey | undefined;
+  /** `true` when this page is a part of `currentNav`, not its own page. Default `page`. */
+  currentNavMatch?: 'page' | 'true' | undefined;
   flow?: boolean | undefined;
   onDisplayChange?: ((change: DisplayChange) => void) | undefined;
   children: ReactNode;
@@ -32,6 +34,7 @@ export function PortalShell({
   lastUpdated,
   user,
   currentNav,
+  currentNavMatch,
   flow,
   onDisplayChange,
   children,
@@ -44,6 +47,7 @@ export function PortalShell({
         display={display}
         user={user}
         currentNav={currentNav}
+        currentNavMatch={currentNavMatch}
         flow={flow}
         onDisplayChange={onDisplayChange}
       />
