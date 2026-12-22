@@ -79,8 +79,9 @@ describe('the bot check of the login', () => {
     }
     expect(calls.verify).toBe(10);
     const state = await lockState(w);
-    // R1-46: 1 account key and 1 pair key, each with the count 1.
-    expect(Object.values(state).map((fields) => fields.count)).toEqual(['1', '1']);
+    // R1-46: 1 account key and 1 pair key, each with the count 1, for each of the 2 layers of
+    // R1-72 (the login text and the account).
+    expect(Object.values(state).map((fields) => fields.count)).toEqual(['1', '1', '1', '1']);
 
     // The 11th without botCheck: 428, no try, no hash.
     const refused = await loginOf(c, { login: '9876500001', password: P1 });

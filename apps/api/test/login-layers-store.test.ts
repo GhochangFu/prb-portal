@@ -289,11 +289,12 @@ describe('the 2 layers of the login limit (store)', () => {
       allowed: true,
       passedAccountLock: true,
     });
-    // (d)
+    // (d) The trusted take (c) at T0+1 counted and set a new lock of VM (R1-70: a trusted take can
+    // set a new lock), so the lock ends at T0+61.
     expect(await takeLayers(limit, L(VM), IPC)).toEqual({
       allowed: false,
       refusedBy: 'login',
-      retryAfterSeconds: 59,
+      retryAfterSeconds: 60,
     });
     at(2);
     for (let i = 0; i < 5; i += 1) {

@@ -162,7 +162,7 @@ describe('the 2 layers of the candidate login: audit rows, log lines and counts'
   });
 
   it('TC-R1-72-41 1 text only gives the lines, the rows and the counts of R1-46', async () => {
-    await withMemory(async ({ w, c, memory }) => {
+    await withMemory(async ({ c, memory }) => {
       // The steps of TC-R1-46-33 (candidate).
       for (let i = 0; i < 5; i += 1) await wrongLogin(c, M1, IPA);
       for (let i = 0; i < 2; i += 1) expect((await wrongLogin(c, M1, IPA)).status).toBe(429);
@@ -230,7 +230,7 @@ describe('the 2 layers of the candidate login: audit rows, log lines and counts'
       try {
         const res = await loginFrom(c, R1, P1, IPA);
         expectError(res, 500, 'internal_error');
-        expect(res.body).toStrictEqual({ error: 'internal_error', requestId: expect.any(String) });
+        expect(Object.keys(res.body as object).sort()).toEqual(['error', 'requestId']);
         for (const text of setCookiesOf(res)) {
           expect(text).not.toMatch(/^__Host-prb_session=/);
           expect(text).not.toMatch(/^__Host-prb_trust=/);

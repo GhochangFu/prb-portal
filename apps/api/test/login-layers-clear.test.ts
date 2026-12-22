@@ -111,7 +111,8 @@ describe('the 2 layers of the candidate login: trust and clear', () => {
       const lines = eventsOf(c, 'login_lock_trusted');
       expect(lines).toHaveLength(2);
       for (const line of lines) {
-        expect(line).toMatchObject({ accountId: a1.id, requestId: expect.any(String) });
+        expect(line.accountId).toBe(a1.id);
+        expect(typeof line.requestId).toBe('string');
         expect(line).not.toHaveProperty('ip');
       }
       for (const value of [ta1, next ?? '']) expect(c.logs.text).not.toContain(value);
