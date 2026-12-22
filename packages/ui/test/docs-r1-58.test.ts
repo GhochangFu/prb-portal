@@ -28,7 +28,7 @@ const COPIED: Readonly<Record<string, string>> = {
   'docs/design-system/Application-form.md':
     '25a9507c7ade08237647ecf8fc3c0bc2953284eb29b894d8274cc41b354d0909',
   'docs/design-system/README.md':
-    '4da043341a3e435487a86f40330d542337c5f03ac9e65717bef77eabadbcd4c4',
+    'fc936bc1ff2f1d7e75320b2d7d5c62a548e9c0679650b20f6fb6fbacddd768c2',
   'docs/design-system/components/bundle.css':
     '6e4bb13344534d5df6bcca193768d88c5bf1e1e23859406e7d4d3522337d3a78',
 };
