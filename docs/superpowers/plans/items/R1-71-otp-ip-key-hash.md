@@ -98,10 +98,10 @@ docs/superpowers/plans/items/R1-71-otp-ip-key-hash.test-cases.md           the e
 
 ## Task order
 
-| Task | Subject                                        | Test cases                 | Needs |
-| ---- | ---------------------------------------------- | -------------------------- | ----- |
-| 1    | The IP hash, the key name, and all code tests  | 01 to 03, 10 to 27, 40     | —     |
-| 2    | Documents, then the item gate                  | 30                         | 1     |
+| Task | Subject                                       | Test cases             | Needs |
+| ---- | --------------------------------------------- | ---------------------- | ----- |
+| 1    | The IP hash, the key name, and all code tests | 01 to 03, 10 to 27, 40 | —     |
+| 2    | Documents, then the item gate                 | 30                     | 1     |
 
 Task 2 can start when the `fix:` commit of Task 1 is on the branch. R1-72 can run in parallel with the 2 tasks: it shares only `README.md` and `ROADMAP.md` (Task 2 Step 3 and Step 5).
 
@@ -140,9 +140,21 @@ export function recipientHash(hmacKey: string, channel: Channel, normal: string)
 // packages/notify/src/otp/keys.ts
 export function windowNumber(now: Date, windowSeconds: number): number;
 // packages/notify/src/config.ts
-interface OtpConfig { otpHmacKey: string; ipLimit: number; ipWindowSeconds: number; verifyIpLimit: number; verifyIpWindowSeconds: number; /* ... */ }
+interface OtpConfig {
+  otpHmacKey: string;
+  ipLimit: number;
+  ipWindowSeconds: number;
+  verifyIpLimit: number;
+  verifyIpWindowSeconds: number; /* ... */
+}
 // packages/notify/src/otp/service.ts
-export function createOtpService(deps: { redis: Redis; config: OtpConfig; notifier: Notifier; directory: RecipientDirectory; now?: () => Date }): OtpService;
+export function createOtpService(deps: {
+  redis: Redis;
+  config: OtpConfig;
+  notifier: Notifier;
+  directory: RecipientDirectory;
+  now?: () => Date;
+}): OtpService;
 ```
 
 New and changed interfaces:
@@ -451,6 +463,22 @@ The plan differs from the text of the test-case file at these points. The lead a
 6. **TC-R1-71-40** stays at the level e2e (decision P9).
 7. **TC-R1-71-14, "a new world".** The second part runs in the same test after `FLUSHALL`.
 
+## Found at the run (2026-12-22)
+
+The implementers found these points. The test-case file has them in the section "Edits after the
+item plan and the run".
+
+- **TC-R1-71-23, the staff part.** The 6th staff reset request gives `202` (lead ruling, "Test-case
+  edits" point 2).
+- **Task 1 Step 8, the break of TC-R1-71-21.** The break used the limit `config.ipLimit + 1` in the
+  service for a moment, not the key name with the time of Step 8.
+- **TC-R1-71-27, the API body.** The refused call of the candidate API group has the body
+  `{ channel, target, newValue }`.
+- **TC-R1-71-25, the base fields.** The base fields of each log line are `level`, `time`, `service`
+  and `msg`.
+- **TC-R1-71-30, the ROADMAP part.** The test accepts an empty PR cell or the PR link, so it passes
+  before the pull request exists (point 4 below is thus closed).
+
 ## Points for the lead and the owner
 
 These are the open questions of the test-case file, with the recommendation first. They go into the pull request body. None changes a decision of the design.
@@ -458,7 +486,7 @@ These are the open questions of the test-case file, with the recommendation firs
 1. **The field `ip` of the log lines `otp_request` and `otp_verify` (R1-05).** (a) Keep it (recommended for R1-71: the operator uses it to find an attack from 1 address, and the item is about Redis key names). (b) Remove it. (c) Write the keyed hash in its place. With (b) or (c), `TC-R1-71-25` and the README log table change in a new item.
 2. **The reset of the IP limits at the deploy.** (a) Accept it and deploy at a quiet time, not during the application peak of the EFR Rifleman 2027 drive (recommended; at most 2 times the limit for 1 window of 600 s). (b) A one-time script that copies each old count into its new key (it needs `SCAN` on the live Redis and the HMAC key in the script).
 3. **The hash key.** (a) `OTP_HMAC_KEY` with the label `ip:` (recommended: no new secret, as R1-46 uses `SESSION_HMAC_KEY`). (b) A new secret `OTP_IP_HMAC_KEY`.
-4. **The ROADMAP part of TC-R1-71-30** needs the pull request number. The checks are green only after the commit of Task 2 Step 5.
+4. **The ROADMAP part of TC-R1-71-30** accepts an empty PR cell or the PR link (found at the run). The lead agent adds the PR link after the pull request exists.
 
 ## Design conflicts
 

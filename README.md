@@ -1161,7 +1161,8 @@ never shows a value.
 A change of a key has these results (there is no rotation with 2 keys):
 
 - A new `OTP_HMAC_KEY` makes all open codes and tokens not valid, and changes the Redis keys of
-  each recipient (the limits start again).
+  each recipient and of each IP address (the limits for each recipient and for each IP address
+  start again).
 - A new `NOTIFY_JOB_KEY` makes each waiting job fail with `invalid_job_payload`. Those persons
   must ask again after the cooldown.
 
@@ -1169,17 +1170,19 @@ A change of a key has these results (there is no rotation with 2 keys):
 
 Each change of Redis is 1 atomic script. A refused request changes no key. When more than 1 limit
 refuses a request, `Retry-After` is the longest wait. A window is fixed: its number is
-`floor(epoch seconds / window seconds)`. A key or a value never holds a code, a recipient or a
-token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HMAC_KEY`.
+`floor(epoch seconds / window seconds)`. A key or a value never holds a code, a recipient, a token
+or an IP address: `<recipient hash>`, `<token hash>` and `<IP hash>` are HMAC-SHA256 values with
+`OTP_HMAC_KEY`. `<IP hash>` is the HMAC-SHA256 of the text `ip:<IP limit key>` (64 hex characters,
+R1-71).
 
-| Key                                            | Content                                                                                   |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `otp:state:<purpose>:<recipient hash>`         | Hash with `hash` (of the code), `expiresAt`, `tries`. A new request replaces the code.    |
-| `otp:cooldown:<recipient hash>`                | The end of the cooldown (epoch ms).                                                       |
-| `otp:rcpt:<recipient hash>:<window number>`    | Accepted requests for the recipient in the window.                                        |
-| `otp:ip:req:<IP limit key>:<window number>`    | Accepted requests from the IP address in the window.                                      |
-| `otp:ip:verify:<IP limit key>:<window number>` | Verifies from the IP address in the window (also a verify with no code to verify).        |
-| `otp:token:<token hash>`                       | Hash with `binding` (purpose and recipient hash) and `expiresAt` of a verification token. |
+| Key                                         | Content                                                                                   |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `otp:state:<purpose>:<recipient hash>`      | Hash with `hash` (of the code), `expiresAt`, `tries`. A new request replaces the code.    |
+| `otp:cooldown:<recipient hash>`             | The end of the cooldown (epoch ms).                                                       |
+| `otp:rcpt:<recipient hash>:<window number>` | Accepted requests for the recipient in the window.                                        |
+| `otp:ip:req:<IP hash>:<window number>`      | Accepted requests from the IP address in the window.                                      |
+| `otp:ip:verify:<IP hash>:<window number>`   | Verifies from the IP address in the window (also a verify with no code to verify).        |
+| `otp:token:<token hash>`                    | Hash with `binding` (purpose and recipient hash) and `expiresAt` of a verification token. |
 
 - The IP limit key of an IPv4 address is the address. Of an IPv6 address, it is the `/64` network
   (`2001:db8:1:2::/64`). The OTP service reads the address of the caller with `TRUST_PROXY_HOPS`.
@@ -1190,6 +1193,14 @@ token: `<recipient hash>` and `<token hash>` are HMAC-SHA256 values with `OTP_HM
   restart without persistence removes the limits and the open codes (R1-33).
 - The `otp:*` keys are on the Redis of `REDIS_URL`. The keys `<prefix>:notification:*` and all
   other BullMQ keys are on the Redis of `REDIS_QUEUE_URL` (R1-39).
+
+Upgrade note (R1-71): before R1-71 the keys of the IP limit were
+`otp:ip:<kind>:<IP limit key>:<window number>`, with the address in clear. After the deploy of
+R1-71 these old keys are not read. There is no migration script. Each old key expires after its
+window + 60 s (660 s with the defaults). Thus the IP limits start again for 1 window at the
+deploy: in that window, 1 IP address can get at most 2 times `OTP_IP_LIMIT` requests and 2 times
+`OTP_VERIFY_IP_LIMIT` verifies. Deploy the OTP service and the 2 API groups together: an old and a
+new replica do not share a count. Deploy at a time with few candidates.
 
 ### The queue and the retry rule
 
@@ -1332,9 +1343,23 @@ inside the limits that the verify of a stored hash accepts (memory 8 to 1048576 
 parallelism 1 to 16). A right login makes a new hash with the settings when the stored hash has
 lower settings (1 audit row `account.password_rehash`).
 
-The login limit (R1-46, ASVS 2.2.1) is only in Redis. Its subject is 1 account (with the mobile
-number or the registration number) or, with the same rules, 1 login text with no account. Each
-subject has 2 counters:
+The login limit (R1-46, ASVS 2.2.1) is only in Redis. It has 2 layers (R1-72):
+
+- The visible layer. Each login text (the mobile number, the registration number, or a text with
+  no account) has its own subject, `login:<text>`. Only the pair delay and the account lock of this
+  layer give `429` with `Retry-After`.
+- The hidden layer. The account has a hidden counter of the tries of both login texts, with the
+  subject `account:<account ID>`. A login text with no account has a decoy counter of the text,
+  with the subject `decoy:<text>`, so the Redis work is the same for a known and an unknown text.
+
+Each login takes 1 try on the visible layer and then, only when the visible layer allows it, 1 try
+on the hidden layer. When only the hidden counter refuses, the login gets `401` `unauthorized`, the
+answer of a wrong password, with no password check, no session and 1 verify of the dummy hash. Thus
+the answer does not show that 2 login texts are 1 account. During such a hidden delay or lock, the
+right password with the other login text of the account also gets `401`, until the delay or the
+lock ends (60 s for the account lock, 60 s to 900 s for a delay of 1 IP address). The total of the
+password checks of 1 account stays at the limits of R1-46. Each subject of each layer has 2
+counters:
 
 - The pair counter: the subject and the IP address of the request (an IPv4 address, or the `/64`
   network of an IPv6 address). The 5th wrong try (`LOGIN_MAX_FAILURES`) from 1 IP address sets a
@@ -1351,8 +1376,8 @@ the end of a lock sets the next lock. With about 6 IPv4 addresses or IPv6 `/64` 
 each minute never sets a pair delay (each address gets about 2 tries in 900 s, fewer than 5). So
 the attacker keeps the account locked almost all the time, for as long as the attack lasts, with
 about 60 tries an hour. The real user then gets `429` at almost each try, also from a new IP
-address. A password reset (or, for a staff account, an unlock or a 2FA reset) clears the count,
-but 20 more tries lock the account again. The repair is the cookie of a trusted device (R1-70,
+address (or `401` with the other login text, R1-72). A password reset (or, for a staff account,
+an unlock or a 2FA reset) clears the count, but 20 more tries lock the account again. The repair is the cookie of a trusted device (R1-70,
 see "Trusted devices" below): a trusted device (a browser that signed in before) signs in
 during an account lock, so the attack no longer stops the owner on that device. A new device of
 the owner still gets `429` during the lock. Watch the metric `prb.login.locks` with `scope` `account`, the
@@ -1361,22 +1386,36 @@ rows `account.login_locked` come at most 1 time in each window, see below).
 
 The window of each counter is `LOGIN_FAILURE_WINDOW_SECONDS` from the last try: a try after the end
 of the window is try 1 of a new window. A try counts before the hash, so tries at the same time
-cannot pass the limit. A delayed or locked login gets `429` `too_many_requests` with `Retry-After`,
-after 1 verify of the dummy hash: a wrong password, an unknown login and a locked login thus give
-the same answer after the same hash work (Review Focus 5). A refused login is not a try. A verified
-right password deletes the delay of its IP address and the account count. Each new delay or lock
-writes 1 log line `login_locked` and counts in the metric `prb.login.locks`. The first new delay or
-lock of a login subject and a scope in a window also writes 1 audit row `account.login_locked` with
+cannot pass the limit. A login that the visible layer delays or locks gets `429`
+`too_many_requests` with `Retry-After`, after 1 verify of the dummy hash: a wrong password, an
+unknown login and a locked login thus give the same answer after the same hash work (Review Focus
+5). A login that the visible layer refuses is not a try. A login that only the hidden layer refuses
+stays 1 try of the visible layer, and gives 1 log line `login_refused` with `layer` `account`. A
+right password clears both layers of its login text (not the counters of the other login text): the
+delay of its IP address and the account count of the visible subject and of the hidden subject. The
+new delays and locks of the 2 layers in 1 request give 1 log line `login_locked` and 1 count in the
+metric `prb.login.locks` for each scope. The first new delay or lock of an account (or of a login
+text with no account) and a scope in a window also writes 1 audit row `account.login_locked` with
 `new_value` `{ "scope", "seconds" }` (`scope` `account_ip` for a delay, `account` for the account
 lock; the account as the actor, or anonymous with no account), also when the try then ends in a
-`500`. The next delays and locks of the same subject and scope in the next
+`500`. The next delays and locks of the same account (or login text) and scope in the next
 `LOGIN_FAILURE_WINDOW_SECONDS` write no audit row (owner review of 2026-12-16): a spray of wrong
 tries over many login texts cannot grow the audit table with 1 row for each lock. The mark of the
-window is the Redis key `login:lim:m:<h>`; a failed audit write deletes it again, and an unlock
-deletes it. A password reset clears both counters of
-the account and writes 1 audit row `account.login_unlock` (`new_value` `{ "by": "password_reset" }`)
-when a delay or a lock was there. The change of password (`PUT /candidate/v1/account/password`)
-uses the same counters with the IP address of the request.
+window is the Redis key `login:lim:m:<h>` of the hidden subject; a failed audit write deletes it
+again, and an unlock deletes it. A password reset clears the account and its 2 login texts (the
+counters of `account:<account ID>`, of the mobile number and of the registration number) and writes
+1 audit row `account.login_unlock` (`new_value` `{ "by": "password_reset" }`) when a delay or a lock
+of one of them was there. The change of password (`PUT /candidate/v1/account/password`) uses only
+the counters of the account (`account:<account ID>`) with the IP address of the request. Its
+refusal stays `429` with `Retry-After` (the caller has a session). A delay or a lock that the
+change of password sets is in the hidden layer: a login then gets `401`, not `429`.
+
+**Deployment of R1-72.** No migration. The existing keys of `account:<account ID>` stay valid as
+the hidden layer, and the existing keys of `login:<text>` of a text with no account are the visible
+layer. The decoy keys and the keys of the login texts of the accounts start empty. A delay or a lock
+of an account that is active at the deployment gives `401` (not `429`) to both login texts until
+its end (at most 900 s). After a rollback, the old code does not read the new keys; they end by
+their TTL (at most 1860 s).
 
 The Redis keys of the limit have only keyed hashes (HMAC-SHA256 with `SESSION_HMAC_KEY`), never a
 login text, an IP address or an account ID: `login:lim:a:<h>` (the account counter),
@@ -1396,8 +1435,10 @@ account or a forged cookie changes nothing in Redis), and always clears the cook
 (`__Host-prb_trust=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`). The other devices of
 the account keep their trusts. A Redis error at that delete gives 1 log line `login_trust_error`
 with `by` `logout`; the session still ends and the cookie is still cleared. A later login of the same account with a valid trust
-cookie skips only the account lock of the login limit. It does not skip the password check, the
-delay of 1 IP address or the bot check. A trusted try still counts on both counters, and it can set a new delay or lock. Each trusted login during an account
+cookie skips only the account lock of the login limit, on both layers (the visible and the hidden
+layer, R1-72). It does not skip the password check, the delay of 1 IP address (of either layer) or
+the bot check. A trusted try still counts on both counters of both layers, and it can set a new
+delay or lock. Each trusted login during an account
 lock writes 1 log line `login_lock_trusted` and counts in the metric `prb.login.trusted`; the
 login, its audit row and its answer are the same as a login with no lock. A login that passes the
 lock clears the account count, as each right login does. Each login with a trust cookie gives a new
@@ -1687,22 +1728,22 @@ IP address or a token in clear: `<h>` is the hex HMAC-SHA256 with `SESSION_HMAC_
 clock of the service decides each end (a time in the value); the Redis TTL is for the clean-up only
 (the end plus 60 s).
 
-| Key                             | Content                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sess:<h>`                      | A session: hash with `accountId`, `createdAt`, `lastSeenAt` (epoch ms). `<h>` of `session:<token>`.                                                                                                                                                                                                                                                                           |
-| `sess:acct:<h>`                 | The set of the session keys of 1 account. `<h>` of `account:<account ID>`. A new session removes the members whose key is not there now.                                                                                                                                                                                                                                      |
-| `sess:gen:<h>`                  | The session generation of 1 account (a number; not there is `0`). The end of all sessions and a rotation increase it. `<h>` as `sess:acct:<h>`. No TTL: the key never expires, so the generation never goes back to an earlier value (item gate run 5 G8). Each increase also removes a TTL of an earlier version. 1 small key for each account that had a reset or a change. |
-| `reg:draft:<h>`                 | A registration draft: JSON `{ name, dateOfBirth, mobile, email?, expiresAt }`. The name, the date and the number are in clear in the value. `<h>` of `registration:<registrationId>`.                                                                                                                                                                                         |
-| `login:lim:a:<h>`               | The account counter of the login limit (R1-46): hash with `count`, `lastAt`, `lockedUntil`, `pairUntil`, `epoch`. `<h>` of `login-limit:account:<subject>`; the subject is `account:<account ID>`, or `login:<text>` (the 10 digits or the registration number) with no account.                                                                                              |
-| `login:lim:p:<h>`               | The pair counter of the login limit: hash with `count`, `lastAt`, `delayedUntil`, `epoch`. `<h>` of `login-limit:pair:` and the JSON of the subject and the IP limit key. A pair hash whose `epoch` is not the `epoch` of the account hash is empty (a password reset adds 1).                                                                                                |
-| `login:trust:<h>`               | A trust of 1 device (R1-70): hash with `acct` (the keyed hash of the account ID), `pw` (the keyed hash of the stored password hash), `gen`, `createdAt`, `endsAt` and, after a wrong try, `fails` and `failAt`. `<h>` of `login-trust:token:<token>`. TTL `LOGIN_TRUST_SECONDS` plus 60 s.                                                                                    |
-| `login:trust:a:<h>`             | The sorted set of the trust keys of 1 account (score `createdAt`). `<h>` of `login-trust:account:<account ID>`.                                                                                                                                                                                                                                                               |
-| `login:trust:g:<h>`             | The trust generation of 1 account (a number; not there is `0`). A revocation adds 1. TTL `LOGIN_TRUST_SECONDS` plus 60 s from the last trust or revocation.                                                                                                                                                                                                                   |
-| `contact:new:<h>:<IST day>`     | The set of the keyed hashes of the new contact values of 1 account in 1 IST day (at most 3, owner answer Q18). `<h>` of `contact-account:<account ID>`. A request that added a value removes it again when an R1-05 limit refuses its OTP (owner review 2 M3) or when `requestOtp` fails (item gate run 5 G9).                                                                |
-| `pwchange:<h>:<IST day>`        | The count of the password changes of 1 account in 1 IST day (at most 3 committed changes, owner review 2 I1). `<h>` of `pwchange-account:<account ID>`.                                                                                                                                                                                                                       |
-| `bot:ip:<action>:<h>:<window>`  | The requests of 1 IP address for 1 action in 1 window. `<h>` of `ip:<IP limit key>`.                                                                                                                                                                                                                                                                                          |
-| `bot:dev:<action>:<h>:<window>` | The requests of 1 device for 1 action in 1 window. `<h>` of `device:<device ID>`.                                                                                                                                                                                                                                                                                             |
-| `bot:used:<h>`                  | The one-time mark of a challenge, until `exp` plus 60 s. `<h>` of `used:<challenge id>`.                                                                                                                                                                                                                                                                                      |
+| Key                             | Content                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sess:<h>`                      | A session: hash with `accountId`, `createdAt`, `lastSeenAt` (epoch ms). `<h>` of `session:<token>`.                                                                                                                                                                                                                                                                                               |
+| `sess:acct:<h>`                 | The set of the session keys of 1 account. `<h>` of `account:<account ID>`. A new session removes the members whose key is not there now.                                                                                                                                                                                                                                                          |
+| `sess:gen:<h>`                  | The session generation of 1 account (a number; not there is `0`). The end of all sessions and a rotation increase it. `<h>` as `sess:acct:<h>`. No TTL: the key never expires, so the generation never goes back to an earlier value (item gate run 5 G8). Each increase also removes a TTL of an earlier version. 1 small key for each account that had a reset or a change.                     |
+| `reg:draft:<h>`                 | A registration draft: JSON `{ name, dateOfBirth, mobile, email?, expiresAt }`. The name, the date and the number are in clear in the value. `<h>` of `registration:<registrationId>`.                                                                                                                                                                                                             |
+| `login:lim:a:<h>`               | The account counter of the login limit (R1-46): hash with `count`, `lastAt`, `lockedUntil`, `pairUntil`, `epoch`. `<h>` of `login-limit:account:<subject>`; the subject is `login:<text>` (each login text: the 10 digits or the registration number; the visible layer), `account:<account ID>` (the hidden layer), or `decoy:<text>` (the hidden layer of a login text with no account, R1-72). |
+| `login:lim:p:<h>`               | The pair counter of the login limit: hash with `count`, `lastAt`, `delayedUntil`, `epoch`. `<h>` of `login-limit:pair:` and the JSON of the subject (as `login:lim:a:<h>`) and the IP limit key. A pair hash whose `epoch` is not the `epoch` of the account hash is empty (a password reset adds 1).                                                                                             |
+| `login:trust:<h>`               | A trust of 1 device (R1-70): hash with `acct` (the keyed hash of the account ID), `pw` (the keyed hash of the stored password hash), `gen`, `createdAt`, `endsAt` and, after a wrong try, `fails` and `failAt`. `<h>` of `login-trust:token:<token>`. TTL `LOGIN_TRUST_SECONDS` plus 60 s.                                                                                                        |
+| `login:trust:a:<h>`             | The sorted set of the trust keys of 1 account (score `createdAt`). `<h>` of `login-trust:account:<account ID>`.                                                                                                                                                                                                                                                                                   |
+| `login:trust:g:<h>`             | The trust generation of 1 account (a number; not there is `0`). A revocation adds 1. TTL `LOGIN_TRUST_SECONDS` plus 60 s from the last trust or revocation.                                                                                                                                                                                                                                       |
+| `contact:new:<h>:<IST day>`     | The set of the keyed hashes of the new contact values of 1 account in 1 IST day (at most 3, owner answer Q18). `<h>` of `contact-account:<account ID>`. A request that added a value removes it again when an R1-05 limit refuses its OTP (owner review 2 M3) or when `requestOtp` fails (item gate run 5 G9).                                                                                    |
+| `pwchange:<h>:<IST day>`        | The count of the password changes of 1 account in 1 IST day (at most 3 committed changes, owner review 2 I1). `<h>` of `pwchange-account:<account ID>`.                                                                                                                                                                                                                                           |
+| `bot:ip:<action>:<h>:<window>`  | The requests of 1 IP address for 1 action in 1 window. `<h>` of `ip:<IP limit key>`.                                                                                                                                                                                                                                                                                                              |
+| `bot:dev:<action>:<h>:<window>` | The requests of 1 device for 1 action in 1 window. `<h>` of `device:<device ID>`.                                                                                                                                                                                                                                                                                                                 |
+| `bot:used:<h>`                  | The one-time mark of a challenge, until `exp` plus 60 s. `<h>` of `used:<challenge id>`.                                                                                                                                                                                                                                                                                                          |
 
 ### Audit actions
 
@@ -1713,15 +1754,15 @@ deletes a row of `candidate_account`. A login, a failed login and a log out writ
 (owner decision: sessions and counters are in Redis). A new delay or lock of the login limit and
 its clear by a password reset write 1 audit event each (R1-46), with no `audit_change` row.
 
-| Action                    | Actor                    | When                                                                                                                                                                                                                                              |
-| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account.register`        | `anonymous`, no actor ID | Step 3 made the account.                                                                                                                                                                                                                          |
-| `account.password_reset`  | `anonymous`, no actor ID | A password reset.                                                                                                                                                                                                                                 |
-| `account.password_change` | `candidate`, the account | A password change.                                                                                                                                                                                                                                |
-| `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                                                                                                                                                              |
-| `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value.                                                                                                                                  |
-| `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit, at most 1 row for each subject and scope in a window. With no account: `anonymous`, no actor ID, no object ID. |
-| `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                                                                         |
+| Action                    | Actor                    | When                                                                                                                                                                                                                                                                              |
+| ------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account.register`        | `anonymous`, no actor ID | Step 3 made the account.                                                                                                                                                                                                                                                          |
+| `account.password_reset`  | `anonymous`, no actor ID | A password reset.                                                                                                                                                                                                                                                                 |
+| `account.password_change` | `candidate`, the account | A password change.                                                                                                                                                                                                                                                                |
+| `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                                                                                                                                                                                              |
+| `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value.                                                                                                                                                                  |
+| `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit, at most 1 row for each account (or login text with no account) and scope in a window. With no account: `anonymous`, no actor ID, no object ID. |
+| `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                                                                                                         |
 
 The object is `candidate_account` with the account ID. `ip`, `device` (the `User-Agent`) and
 `request_id` come from the request.
@@ -1735,38 +1776,38 @@ line has `errorName` and `errorCode` (`errorFields` of `@prb/audit`). When an er
 commit of a change, the line has `changeCommitted: true`: the change is done, but a step after it
 (the sessions, the notices) failed, and the answer is `500`.
 
-| Event                      | Level | Fields                                                                                                                      | What it means                                                                                                                                                     |
-| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registration_started`     | info  | `recipientMasked`, `ip`, `requestId`                                                                                        | Step 1 made a draft.                                                                                                                                              |
-| `registration_completed`   | info  | `accountId`, `ip`, `requestId`                                                                                              | Step 3 made the account.                                                                                                                                          |
-| `registration_failed`      | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A registration step gave `500`. Check Redis and PostgreSQL.                                                                                                       |
-| `login_succeeded`          | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A login.                                                                                                                                                          |
-| `login_failed`             | info  | `loginMasked`, `ip`, `requestId`                                                                                            | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.                                                                                |
-| `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `scope`, `seconds`, `requestId` (no `ip`)                                          | A wrong try (or a try that then failed) that set a delay (`account_ip`) or a lock (`account`).                                                                    |
-| `login_refused`            | info  | `accountId` (when known), `loginMasked`, `requestId` (no `ip`)                                                              | A login or a change of password during a delay or a lock: `429`.                                                                                                  |
-| `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                               | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
-| `login_lock_trusted`       | info  | `accountId`, `requestId`                                                                                                    | A login (or a password change) with a valid trust cookie passed the account lock (R1-70).                                                                         |
-| `login_trust_revoked`      | info  | `accountId`, `by` (`password_change`, `password_reset`, `trusted_failures` or `logout`), `requestId`                        | All trusts of the account ended, or (`trusted_failures`, `logout`) the trust of 1 device ended.                                                                   |
-| `login_trust_error`        | error | `errorName`, `errorCode`, `accountId`, `by` (only `logout`), `requestId`                                                    | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends. |
-| `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login gave `500`.                                                                                                                                             |
-| `session_rotate_refused`   | info  | `accountId`, `requestId`                                                                                                    | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
-| `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                              | A log out.                                                                                                                                                        |
-| `session_check_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                       | The login guard could not read the session (Redis): `500`.                                                                                                        |
-| `session_end_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                       | A login or `GET /account` could not end a session: `500`.                                                                                                         |
-| `account_read_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                       | `GET /account` gave `500`.                                                                                                                                        |
-| `password_rehash_skipped`  | info  | `accountId`, `requestId`                                                                                                    | A newer password won the race; no write. No action.                                                                                                               |
-| `password_rehash_failed`   | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                          | The new hash at a login failed; the login goes on.                                                                                                                |
-| `password_reset_completed` | info  | `accountId`, `ip`, `requestId`                                                                                              | A password reset.                                                                                                                                                 |
-| `password_reset_limited`   | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                               | The R1-05 limit refused a reset step. The answer does not show it. No recipient.                                                                                  |
-| `password_reset_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A reset gave `500`.                                                                                                                                               |
-| `password_changed`         | info  | `accountId`, `ip`, `requestId`                                                                                              | A password change.                                                                                                                                                |
-| `password_change_failed`   | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A password change gave `500`.                                                                                                                                     |
-| `contact_change_otp`       | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId` | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.                                                                              |
-| `contact_changed`          | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                   | A change of the mobile number or the e-mail address.                                                                                                              |
-| `contact_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                 | A contact change gave `500`.                                                                                                                                      |
-| `bot_check_required`       | info  | `action`, `ip`, `requestId`                                                                                                 | A request above a free limit with no solution: `428`.                                                                                                             |
-| `bot_check_failed`         | info  | `action`, `ip`, `requestId`                                                                                                 | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.                                                                                |
-| `notice_enqueue_failed`    | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                            | The change is done, but its notice job was not added: the person gets no notice. Check Redis.                                                                     |
+| Event                      | Level | Fields                                                                                                                            | What it means                                                                                                                                                     |
+| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registration_started`     | info  | `recipientMasked`, `ip`, `requestId`                                                                                              | Step 1 made a draft.                                                                                                                                              |
+| `registration_completed`   | info  | `accountId`, `ip`, `requestId`                                                                                                    | Step 3 made the account.                                                                                                                                          |
+| `registration_failed`      | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A registration step gave `500`. Check Redis and PostgreSQL.                                                                                                       |
+| `login_succeeded`          | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A login.                                                                                                                                                          |
+| `login_failed`             | info  | `loginMasked`, `ip`, `requestId`                                                                                                  | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.                                                                                |
+| `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `scope`, `seconds`, `requestId` (no `ip`)                                                | A wrong try (or a try that then failed) that set a delay (`account_ip`) or a lock (`account`).                                                                    |
+| `login_refused`            | info  | `accountId` (when known), `loginMasked`, `layer` (`login` or `account`; absent for the change of password), `requestId` (no `ip`) | A login or a change of password during a delay or a lock: `429` (`layer` `login`), or `401` with no password check (`layer` `account`, R1-72).                    |
+| `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
+| `login_lock_trusted`       | info  | `accountId`, `requestId`                                                                                                          | A login (or a password change) with a valid trust cookie passed the account lock (R1-70).                                                                         |
+| `login_trust_revoked`      | info  | `accountId`, `by` (`password_change`, `password_reset`, `trusted_failures` or `logout`), `requestId`                              | All trusts of the account ended, or (`trusted_failures`, `logout`) the trust of 1 device ended.                                                                   |
+| `login_trust_error`        | error | `errorName`, `errorCode`, `accountId`, `by` (only `logout`), `requestId`                                                          | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends. |
+| `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                             | The login gave `500`.                                                                                                                                             |
+| `session_rotate_refused`   | info  | `accountId`, `requestId`                                                                                                          | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
+| `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                                    | A log out.                                                                                                                                                        |
+| `session_check_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                             | The login guard could not read the session (Redis): `500`.                                                                                                        |
+| `session_end_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                             | A login or `GET /account` could not end a session: `500`.                                                                                                         |
+| `account_read_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                             | `GET /account` gave `500`.                                                                                                                                        |
+| `password_rehash_skipped`  | info  | `accountId`, `requestId`                                                                                                          | A newer password won the race; no write. No action.                                                                                                               |
+| `password_rehash_failed`   | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                                | The new hash at a login failed; the login goes on.                                                                                                                |
+| `password_reset_completed` | info  | `accountId`, `ip`, `requestId`                                                                                                    | A password reset.                                                                                                                                                 |
+| `password_reset_limited`   | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                                     | The R1-05 limit refused a reset step. The answer does not show it. No recipient.                                                                                  |
+| `password_reset_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A reset gave `500`.                                                                                                                                               |
+| `password_changed`         | info  | `accountId`, `ip`, `requestId`                                                                                                    | A password change.                                                                                                                                                |
+| `password_change_failed`   | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A password change gave `500`.                                                                                                                                     |
+| `contact_change_otp`       | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId`       | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.                                                                              |
+| `contact_changed`          | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                         | A change of the mobile number or the e-mail address.                                                                                                              |
+| `contact_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A contact change gave `500`.                                                                                                                                      |
+| `bot_check_required`       | info  | `action`, `ip`, `requestId`                                                                                                       | A request above a free limit with no solution: `428`.                                                                                                             |
+| `bot_check_failed`         | info  | `action`, `ip`, `requestId`                                                                                                       | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.                                                                                |
+| `notice_enqueue_failed`    | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                                  | The change is done, but its notice job was not added: the person gets no notice. Check Redis.                                                                     |
 
 ### Notices
 
@@ -2978,7 +3019,7 @@ e-mail or IP address. The clock of the service decides each end; the TTL only re
 | `staff:totp:step:<h>`                                                                                                                        | The last accepted TOTP step of 1 account (TTL 600 s); a 2FA reset and an enrolment start remove it                                                                                                          |
 | `staff:reset:req:a:<h>`, `staff:reset:req:p:<h>`, `staff:reset:req:m:<h>`, `staff:reset:req:u:<h>`                                           | The limit set of the reset request (R1-45): the kinds `a:`, `p:`, `m:` and `u:` of `staff:lim:`, for 1 e-mail (a keyed hash of the normal e-mail, never the e-mail)                                         |
 | `staff:reset:ver:a:<h>`, `staff:reset:ver:p:<h>`, `staff:reset:ver:m:<h>`, `staff:reset:ver:u:<h>`                                           | The limit set of the reset verify (R1-45), with the same kinds                                                                                                                                              |
-| `otp:state:staff_password_reset:<h>`, `otp:cooldown:<h>`, `otp:rcpt:<h>:<n>`, `otp:ip:req:<k>:<n>`, `otp:ip:verify:<k>:<n>`, `otp:token:<h>` | The OTP keys of the reset (R1-45): the keys of [Limits and Redis keys](#limits-and-redis-keys) with the purpose `staff_password_reset`, on the Redis of `REDIS_URL` of the admin group, with `OTP_HMAC_KEY` |
+| `otp:state:staff_password_reset:<h>`, `otp:cooldown:<h>`, `otp:rcpt:<h>:<n>`, `otp:ip:req:<h>:<n>`, `otp:ip:verify:<h>:<n>`, `otp:token:<h>` | The OTP keys of the reset (R1-45): the keys of [Limits and Redis keys](#limits-and-redis-keys) with the purpose `staff_password_reset`, on the Redis of `REDIS_URL` of the admin group, with `OTP_HMAC_KEY` |
 
 ### Log events of the staff login
 
