@@ -1066,7 +1066,9 @@ test('TC-R1-96-24 (current and completed) the tick of a completed step that is o
     await open(page, 'horizontal-stepper', { theme });
     const current = page.locator('.rb-hstepper-list > li[aria-current="step"]');
     // The state of step 1 when a candidate opens it again: the step is current and completed.
-    await current.evaluate((element) => { element.setAttribute('data-state', 'completed'); });
+    await current.evaluate((element) => {
+      element.setAttribute('data-state', 'completed');
+    });
     const mark = await current.locator('.rb-hstep-mark').evaluate((element) => ({
       color: getComputedStyle(element).color,
       ground: getComputedStyle(element).backgroundColor,
