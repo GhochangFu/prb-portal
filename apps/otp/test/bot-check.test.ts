@@ -9,10 +9,12 @@ import {
   ACC,
   CHALLENGE,
   IPA,
+  KEYRE,
   REQUEST,
   T0_R106,
   expectAccepted,
   expectError,
+  expectNoClear,
   useOtpApiWorld,
 } from './otp-world.js';
 import type { CandidateApp, OtpApiWorld } from './otp-world.js';
@@ -187,6 +189,32 @@ describe('the bot check of the OTP service', () => {
     for (const key of await w.keys('bot:*')) {
       for (const clear of [...devices, IPA]) expect(key).not.toContain(clear);
     }
+  });
+
+  it('TC-R1-71-22 the R1-05 counters under the bot check have the IP hash', async () => {
+    const w = world();
+    const app = await w.candidate({ env: DEFAULTS });
+    for (let n = 0; n < 10; n += 1) {
+      expectAccepted(await app.post(REQUEST, sms(String(9876522000 + n)), IPA));
+    }
+    const counters = await r105Counters(w);
+    const refused = await app.post(REQUEST, sms('9876522010'), IPA);
+    expectError(refused, 428, 'bot_check_required');
+    expect(await r105Counters(w)).toEqual(counters);
+    const challenge = await challengeOf(app);
+    const solution = { challenge, nonce: solveChallenge(challenge) };
+    expectAccepted(await app.post(REQUEST, { ...sms('9876522010'), botCheck: solution }, IPA));
+
+    const ipKeys = await w.keys('otp:ip:req:*');
+    expect(ipKeys).toHaveLength(1);
+    for (const key of ipKeys) expect(key).toMatch(KEYRE);
+    expect(await w.redis.get(ipKeys[0] ?? '')).toBe('11');
+    // The key forms of R1-06 (packages/bot-check/src/counters.ts and challenge.ts).
+    const botForms = [/^bot:(ip|dev):otp_request:[0-9a-f]{64}:\d+$/, /^bot:used:[0-9a-f]{64}$/];
+    const botKeys = await w.keys('bot:*');
+    expect(botKeys.length).toBeGreaterThan(0);
+    for (const key of botKeys) expect(botForms.some((form) => form.test(key))).toBe(true);
+    expectNoClear(await w.dump());
   });
 
   it('TC-R1-06-36 (fake adapter) the gate with the adapter fake on the OTP route', async () => {

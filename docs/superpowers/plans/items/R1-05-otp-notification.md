@@ -1,5 +1,9 @@
 # R1-05 OTP and Notification Service Implementation Plan
 
+Note (R1-71, 2026-12-22): the key name of the IP limit holds a keyed hash of the IP limit key
+(`otp:ip:<kind>:<IP hash>:<window number>`), not the IP limit key. See `R1-71-otp-ip-key-hash.md`.
+No test case has a new number.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 This file is written in ASD-STE100 Simplified Technical English. Code, commands and names stay as

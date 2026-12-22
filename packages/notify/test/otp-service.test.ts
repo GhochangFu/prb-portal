@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotifyError,
   createEmptyRecipientDirectory,
-  otpIpCounterKey,
   otpRecipientCounterKey,
   otpStateKey,
   recipientHash,
@@ -18,7 +17,7 @@ import type {
   Purpose,
   RecipientDirectory,
 } from '../src/index.js';
-import { IPA, IPB, T0, useOtpWorld } from './support/otp-world.js';
+import { IPA, IPB, T0, ipCounterKey, useOtpWorld } from './support/otp-world.js';
 
 vi.mock('node:crypto', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:crypto')>();
@@ -90,7 +89,7 @@ function recipientCounter(recipient: string, seconds = 0): Promise<string | null
 
 function ipCounter(kind: 'req' | 'verify', ip: string, seconds = 0): Promise<string | null> {
   const window = windowNumber(new Date(T0 + seconds * 1000), 600);
-  return world().redis.get(otpIpCounterKey(kind, ip, window));
+  return world().redis.get(ipCounterKey(world().env.OTP_HMAC_KEY, kind, ip, window));
 }
 
 // The 10-digit numbers from first to first + count - 1.
@@ -116,7 +115,7 @@ describe('the OTP service on Redis', () => {
     const w = world();
     nextCode(482913);
     expect(await request({ recipient: '+91 98765 00001' })).toEqual(ACCEPTED);
-    const secrets = ['482913', '9876500001', '919876500001', w.env.OTP_HMAC_KEY];
+    const secrets = ['482913', '9876500001', '919876500001', w.env.OTP_HMAC_KEY, '203.0.113.7'];
     secrets.push(w.env.NOTIFY_JOB_KEY);
 
     const first = await w.dump();

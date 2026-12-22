@@ -10,6 +10,7 @@ import { loadOtpAppConfig } from '../src/config.js';
 import {
   IPA,
   IPB,
+  KEYRE,
   REQUEST,
   VERIFY,
   expectAccepted,
@@ -120,6 +121,7 @@ describe('POST /candidate/v1/otp/verify', () => {
     expect(await w.keys('otp:cooldown:*')).toHaveLength(1);
     expect(await w.keys('otp:rcpt:*')).toHaveLength(1);
     expect(await w.keys('otp:ip:req:*')).toHaveLength(1);
+    expect((await w.keys('otp:ip:req:*'))[0]).toMatch(KEYRE);
   });
 
   it('TC-R1-05-20 a used code is refused', async () => {

@@ -1,14 +1,18 @@
 // The login of a candidate (owner decision 9): the login text is the mobile number or the
 // registration number. A wrong login text and a wrong password give the same error, after the same
 // hash work: a login with no account verifies the dummy hash. The login limit (R1-46) counts the
-// tries of an account and of a login text with no account in the same way, in Redis: a growing
-// delay for 1 subject and 1 IP address, and a short lock of the subject for all IP addresses. The
-// lock does not refuse a device with a valid trust of the account (R1-70); a trusted try is still a
-// try, and the pair delay still applies. A refused login verifies the dummy hash too, and gets 429
-// with Retry-After. A login writes no PostgreSQL row, except the rehash of an old password hash
-// (owner answer Q13) and 1 audit row account.login_locked for the first new delay or lock of a
-// subject and a scope in the window. The log lines have a masked login text, never the password,
-// the hash, the token or a trust cookie value; the lines of the limit have no IP address.
+// tries in Redis: a growing delay for 1 subject and 1 IP address, and a short lock of the subject
+// for all IP addresses. Each login takes 1 try on 2 layers (R1-72, login-attempts.store.ts): the
+// visible subject of the login text, and the hidden subject of the account (or a decoy of a text
+// with no account). A refusal of the visible layer gives 429 with Retry-After. A refusal of the
+// hidden layer only gives the 401 of a wrong password, with no password check: thus an answer does
+// not show that the 2 login texts are 1 account. Each refused login verifies the dummy hash. The
+// account lock does not refuse a device with a valid trust of the account (R1-70); a trusted try is
+// still a try, and the pair delay still applies. A login writes no PostgreSQL row, except the
+// rehash of an old password hash (owner answer Q13) and 1 audit row account.login_locked for the
+// first new delay or lock of an account (or a login text with no account) and a scope in the
+// window. The log lines have a masked login text, never the password, the hash, the token or a
+// trust cookie value; the lines of the limit have no IP address.
 import {
   HttpException,
   Inject,
@@ -32,7 +36,7 @@ import type { TrustAccount } from '../../common/login-trust/login-trust.store.js
 import type { AuditAction } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
-import { accountSubject, loginSubject } from './login-attempts.store.js';
+import { loginSubject, loginSubjects, succeedLayers, takeLayers } from './login-attempts.store.js';
 
 export interface LoginResult {
   token: string;
@@ -127,7 +131,9 @@ export class LoginService {
     // The login text gives another account (or none) after the read of the generation: the
     // generation is not the generation of that account, so the login is a wrong login.
     const account = fresh !== undefined && fresh.id === known?.id ? fresh : undefined;
-    const subject = account === undefined ? loginSubject(input.login) : accountSubject(account.id);
+    // The 2 subjects of the login (R1-72). The hidden subject comes from the account row that the
+    // server read, never from the request.
+    const subjects = loginSubjects(input.login, account?.id);
     // The fields of the lines of the limit: no IP address.
     const limitFields = {
       loginMasked,
@@ -143,16 +149,26 @@ export class LoginService {
         : { id: account.id, passwordHash: account.passwordHash };
     const trusted =
       input.trustToken !== undefined && (await loginTrust.check(input.trustToken, trustAccount));
-    // The try is taken before the hash. A refused login verifies the dummy hash: the same hash
-    // work as the other paths. A trusted take is not refused by the account lock only.
-    const take = await loginLimit.take(subject, input.ip, { trusted });
+    // The try is taken on the 2 layers before the hash. A refused login verifies the dummy hash:
+    // the same hash work as the other paths. A trusted take is not refused by an account lock only.
+    const take = await takeLayers(loginLimit, subjects, input.ip, { trusted });
     if (!take.allowed) {
       await hasher.verify(hasher.dummyHash, password);
-      this.logger.info({ event: 'login_refused', ...limitFields }, 'login refused');
+      this.logger.info(
+        { event: 'login_refused', ...limitFields, layer: take.refusedBy },
+        'login refused',
+      );
       loginMetrics.refused();
-      throw new CodedHttpException(429, 'too_many_requests', {
-        retryAfterSeconds: take.retryAfterSeconds,
-      });
+      if (take.refusedBy === 'login') {
+        throw new CodedHttpException(429, 'too_many_requests', {
+          retryAfterSeconds: take.retryAfterSeconds,
+        });
+      }
+      // A refusal of the hidden layer: the answer of a wrong password, with no password check, no
+      // count of a trusted try and no line login_failed. The visible try stays counted, and its new
+      // locks are recorded.
+      await this.recordLocks(take.locks, subjects.hidden, account?.id, input, limitFields);
+      throw new UnauthorizedException();
     }
     if (take.passedAccountLock === true && account !== undefined) {
       this.logger.info(
@@ -164,7 +180,10 @@ export class LoginService {
     // The new delays and locks of the take are recorded on each path that does not end in
     // succeed: the wrong password, and an error after the take (planner decision P6).
     let settled = false;
-    const record = () => this.recordLocks(take.locks, subject, account?.id, input, limitFields);
+    // The audit mark is always the mark of the hidden subject (planner decision P5): at most 1 row
+    // for each account (or login text with no account) and scope in a window.
+    const record = () =>
+      this.recordLocks(take.locks, subjects.hidden, account?.id, input, limitFields);
     try {
       const verified =
         account === undefined
@@ -182,7 +201,7 @@ export class LoginService {
         await record();
         throw new UnauthorizedException();
       }
-      await loginLimit.succeed(subject, input.ip);
+      await succeedLayers(loginLimit, subjects, input.ip);
       settled = true;
     } catch (error) {
       // Best effort: an error of the record is dropped, and the first error goes on.

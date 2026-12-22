@@ -50,9 +50,11 @@ async function tableCounts(w: AccountWorld): Promise<Row[]> {
 }
 
 describe('the login limit of the candidates: login text and IP address', () => {
-  it('TC-R1-46-26 the spellings of 1 login are 1 subject, and a bad login text takes no try', async () => {
+  it('TC-R1-46-26 the spellings of 1 login text are 1 subject, and a bad login text takes no try', async () => {
     const { w, c, calls } = await setUp();
-    // (a) The mobile number and the registration number in each spelling: 1 subject.
+    // (a) The spellings of 1 login text are 1 subject. The mobile number and the registration
+    // number are 2 subjects (R1-72): the 5th try of the account sets the hidden delay, so the
+    // registration number gets the 401 of a wrong password.
     for (const login of [
       '9876500001',
       '9876500001',
@@ -62,7 +64,9 @@ describe('the login limit of the candidates: login text and IP address', () => {
     ]) {
       expectError(await wrongLogin(c, login, IPA), 401, 'unauthorized');
     }
-    expectError(await loginFrom(c, 'WBPRB26R0000001', P1, IPA), 429, 'too_many_requests');
+    const hidden = await loginFrom(c, 'WBPRB26R0000001', P1, IPA);
+    expectError(hidden, 401, 'unauthorized');
+    expect(hidden.headers['retry-after']).toBeUndefined();
 
     // (b) 2 spellings of 1 unknown number: 1 subject.
     for (const login of [

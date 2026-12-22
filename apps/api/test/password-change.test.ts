@@ -278,7 +278,11 @@ describe('the password change', () => {
     const locked = await change(c, k1, { currentPassword: P1, newPassword: P3 });
     expectError(locked, 429, 'too_many_requests');
     expect(locked.headers['retry-after']).toBe(String(DELAY_SECONDS));
-    expectError(await loginOf(c, '9876500001', P1), 429, 'too_many_requests');
+    // R1-72: the password change counts on the account (the hidden layer) only. The login gets
+    // the 401 of a wrong password, not a 429.
+    const login = await loginOf(c, '9876500001', P1);
+    expectError(login, 401, 'unauthorized');
+    expect(login.headers['retry-after']).toBeUndefined();
 
     // After the end of the delay, with a new session.
     w.at(DELAY_SECONDS + 1);

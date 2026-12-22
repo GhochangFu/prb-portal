@@ -5,9 +5,10 @@
 // same answer as a request or a verify under the limit (owner answer Q17). The complete checks the
 // token before the rules with the data of the account, changes the hash 1 time for 1 token in
 // withAudit, then ends all sessions and all trusted devices (R1-70), clears the login limit of the
-// account (R1-46: 1 audit row account.login_unlock when a delay or a lock was active) and adds the
-// security notice. The log lines have the account ID, the IP address and the request ID only:
-// never the mobile number, a password, a hash, a code or a token.
+// account and of its 2 login texts (R1-46, R1-72: 1 audit row account.login_unlock when a delay or
+// a lock of one of them was active) and adds the security notice. The log lines have the account
+// ID, the IP address and the request ID only: never the mobile number, a password, a hash, a code
+// or a token.
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
@@ -27,7 +28,7 @@ import { anonymousAuditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
 import { sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
-import { accountSubject } from '../session/login-attempts.store.js';
+import { accountSubjects } from '../session/login-attempts.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
 import { decoyMobile } from './decoy.js';
 
@@ -231,14 +232,18 @@ export class PasswordResetService {
         'login trust revoked',
       );
     });
-    // The clear of the login limit: 1 audit row when a delay or a lock is active, then the clear of
-    // each counter of the account (the epoch).
+    // The clear of the login limit (R1-72): the account subject and the 2 login text subjects (the
+    // mobile number and the registration number). Each of the 3 subjects is read: 1 audit row when
+    // a delay or a lock of one of them is active. Then the clear of each counter of the 3 subjects
+    // (the epoch).
     await step(async () => {
-      const subject = accountSubject(account.id);
-      if (await loginLimit.lockActive(subject)) {
-        await withAudit(db, unlockContext, () => Promise.resolve());
+      const subjects = accountSubjects(account);
+      let active = false;
+      for (const subject of subjects) {
+        if (await loginLimit.lockActive(subject)) active = true;
       }
-      await loginLimit.unlockAll(subject);
+      if (active) await withAudit(db, unlockContext, () => Promise.resolve());
+      for (const subject of subjects) await loginLimit.unlockAll(subject);
     });
     // sendNotices never throws: an error of the queue gives its own log line.
     await sendNotices(

@@ -1,5 +1,7 @@
-// The Redis keys of the OTP service. A key holds a keyed hash of the recipient or of the token,
-// never the recipient, the code or the token.
+// The Redis keys of the OTP service. A key holds a keyed hash of the recipient, of the token or of
+// the IP limit key, never the recipient, the code, the token or an IP address.
+import { createHmac } from 'node:crypto';
+import { ipLimitKey } from '../ip.js';
 import type { Purpose } from '../recipient.js';
 
 // The OTP state: a hash with exactly the fields hash, expiresAt and tries.
@@ -16,12 +18,21 @@ export function otpRecipientCounterKey(recipientHash: string, windowNumber: numb
   return `otp:rcpt:${recipientHash}:${String(windowNumber)}`;
 }
 
+// The keyed hash of the IP limit key of an address: lower-case hex of HMAC-SHA256(hmacKey,
+// 'ip:' + ipLimitKey(ip)). Throws NotifyError('invalid_ip').
+export function otpIpHash(hmacKey: string, ip: string): string {
+  return createHmac('sha256', hmacKey)
+    .update(`ip:${ipLimitKey(ip)}`)
+    .digest('hex');
+}
+
+// ipHash: the result of otpIpHash. The name is otp:ip:<kind>:<ipHash>:<windowNumber>.
 export function otpIpCounterKey(
   kind: 'req' | 'verify',
-  ipKey: string,
+  ipHash: string,
   windowNumber: number,
 ): string {
-  return `otp:ip:${kind}:${ipKey}:${String(windowNumber)}`;
+  return `otp:ip:${kind}:${ipHash}:${String(windowNumber)}`;
 }
 
 // A verification token: a hash with the fields binding and expiresAt.

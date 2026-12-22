@@ -1,6 +1,7 @@
 // The 6 settings of the login limit (R1-46): the base of the pair delay, and the count and the
 // length of the account lock, for the candidates and for the staff. A bad setting gives 1
 // ConfigError that names the variables, never a value.
+import { readFileSync } from 'node:fs';
 import { ConfigError } from '@prb/config';
 import { accountTestEnv, notifyTestEnv, adminTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
@@ -129,5 +130,40 @@ describe('loadApiConfig, TRUST_PROXY_HOPS in production', () => {
       // Outside production the default stays 0.
       expect(loadApiConfig(env).trustProxyHops).toBe(0);
     }
+  });
+});
+
+// The setting names of the candidate group on main before R1-72 (written from the result of
+// Object.keys(loadApiConfig(S1).candidate).sort()). R1-72 adds no setting.
+const CANDIDATE_SETTINGS = [
+  'aadhaarKeys',
+  'argon2',
+  'botCheck',
+  'loginAccountLockSeconds',
+  'loginAccountMaxFailures',
+  'loginDelayBaseSeconds',
+  'loginFailureWindowSeconds',
+  'loginLockSeconds',
+  'loginMaxFailures',
+  'loginTrustMaxDevices',
+  'loginTrustSeconds',
+  'otp',
+  'portalOrigin',
+  'registrationDraftTtlSeconds',
+  'sessionAbsoluteSeconds',
+  'sessionHmacKey',
+  'sessionIdleSeconds',
+];
+
+describe('loadApiConfig, the 2 layers of the login limit (R1-72)', () => {
+  it('TC-R1-72-10 no setting turns off a layer of the login limit', () => {
+    for (const nodeEnv of ['test', 'development']) {
+      const config = loadApiConfig({ ...s1(), NODE_ENV: nodeEnv });
+      expect(Object.keys(config.candidate ?? {}).sort(), nodeEnv).toEqual(CANDIDATE_SETTINGS);
+    }
+    const source = readFileSync(new URL('../src/config.ts', import.meta.url), 'utf8');
+    const names = source.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? [];
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => /LAYER|DECOY|HIDDEN|VISIBLE|SUBJECT/.test(name))).toEqual([]);
   });
 });

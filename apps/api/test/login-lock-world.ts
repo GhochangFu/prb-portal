@@ -1,15 +1,18 @@
 // The helpers of the candidate tests of the login limit (R1-46): the addresses of the test-case
 // file, a hasher that records the stored-hash argument of each verify, a wrong login, the check of
 // a refused login, and the Redis keys of a subject and an IP address.
+import { parseLogin } from '@prb/accounts';
 import type request from 'supertest';
 import { expect } from 'vitest';
 import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
+import { loginSubjects, type LoginSubjects } from '../src/account/session/login-attempts.store.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { loginLimitKeys } from '../src/common/login-limit/login-limit.store.js';
 import {
   P2,
   SESSION,
   SESSION_COOKIE,
+  eventsOf,
   expectError,
   setCookiesOf,
   type AccountWorld,
@@ -100,3 +103,79 @@ export function lockRows(w: AccountWorld, action: string): Promise<Row[]> {
 export function headerNames(res: request.Response): string[] {
   return Object.keys(res.headers).sort();
 }
+
+// "The 401" of R1-72: 401 unauthorized with no Retry-After, no session cookie and no trust cookie.
+export function expectWrong401(res: request.Response): void {
+  expectError(res, 401, 'unauthorized');
+  expect(res.headers['retry-after']).toBeUndefined();
+  for (const text of setCookiesOf(res)) {
+    expect(text.startsWith(`${SESSION_COOKIE}=`)).toBe(false);
+    expect(text.startsWith('__Host-prb_trust=')).toBe(false);
+  }
+}
+
+// The body of an answer with no requestId.
+function bodyWithoutRequestId(res: request.Response): unknown {
+  const body = { ...(res.body as Record<string, unknown>) };
+  delete body.requestId;
+  return body;
+}
+
+// "Equal answers" of R1-72: the same status, the same header names, the same body without
+// requestId, and the same Retry-After (or none in both).
+export function expectEqualAnswers(a: request.Response, b: request.Response): void {
+  expect(a.status).toBe(b.status);
+  expect(headerNames(a)).toEqual(headerNames(b));
+  expect(bodyWithoutRequestId(a)).toEqual(bodyWithoutRequestId(b));
+  expect(a.headers['retry-after']).toBe(b.headers['retry-after']);
+}
+
+// "Delay X at ip" of R1-72: w.at(0), then 5 logins of the text with the password from ip; each is
+// 401.
+export async function delay(
+  app: ApiApp,
+  w: AccountWorld,
+  login: string,
+  ip: string,
+  password = P2,
+): Promise<void> {
+  w.at(0);
+  for (let i = 0; i < 5; i += 1) {
+    expectError(await loginFrom(app, login, password, ip), 401, 'unauthorized');
+  }
+}
+
+// The 2 subjects of a login text (R1-72): the visible subject and the hidden subject.
+export function subjectsOf(text: string, accountId?: string): LoginSubjects {
+  return loginSubjects(parseLogin(text), accountId);
+}
+
+// The count of the pair counter of a subject and an IP address, or null.
+export function pairCount(w: AccountWorld, subject: string, ip: string): Promise<string | null> {
+  return w.redis.hget(candidateKeys(w, subject, ip).pair, 'count');
+}
+
+// The count of the account counter of a subject, or null.
+export function accountCount(w: AccountWorld, subject: string): Promise<string | null> {
+  return w.redis.hget(candidateKeys(w, subject, IPA).account, 'count');
+}
+
+// "No session" of R1-72: the check of an answer. The answer has no session cookie, the number of
+// session keys did not grow, and no new log line login_succeeded is there.
+export async function noSessionCheck(
+  app: ApiApp,
+  w: AccountWorld,
+): Promise<(res: request.Response) => Promise<void>> {
+  const sessionKeys = async () => (await w.keys('sess:*')).filter((key) => SESSION_KEY.test(key));
+  const keys = (await sessionKeys()).length;
+  const lines = eventsOf(app, 'login_succeeded').length;
+  return async (res) => {
+    for (const text of setCookiesOf(res)) {
+      expect(text.startsWith(`${SESSION_COOKIE}=`)).toBe(false);
+    }
+    expect((await sessionKeys()).length).toBeLessThanOrEqual(keys);
+    expect(eventsOf(app, 'login_succeeded')).toHaveLength(lines);
+  };
+}
+
+const SESSION_KEY = /^sess:[0-9a-f]{64}$/;

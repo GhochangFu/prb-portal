@@ -1,5 +1,9 @@
 # R1-05 OTP and notification service: test cases
 
+Note (R1-71, 2026-12-22): the key name of the IP limit holds a keyed hash of the IP limit key
+(`otp:ip:<kind>:<IP hash>:<window number>`), not the IP limit key. See `R1-71-otp-ip-key-hash.md`.
+No test case has a new number.
+
 On 2026-12-07 a test-designer agent changed this file to follow the plan changes P1 to P15 and the
 lead changes L1 and L2 of the item plan `R1-05-otp-notification.md` (sections "Plan changes" and
 "Changes of the lead agent"). Each changed point names its source as "item plan P<n>" or "item plan

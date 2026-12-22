@@ -60,6 +60,7 @@ export { createEmptyRecipientDirectory } from './directory.js';
 export type { RecipientDirectory } from './directory.js';
 export {
   otpCooldownKey,
+  otpIpHash,
   otpIpCounterKey,
   otpRecipientCounterKey,
   otpStateKey,
