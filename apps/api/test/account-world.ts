@@ -171,6 +171,11 @@ export const TELEMETRY_OFF = {
 
 export interface AccountWorld {
   env: Record<string, string>; // S1
+  // The end of this world and the start of a new world, as between 2 tests (the same steps as
+  // afterEach and beforeEach). After it, the caller uses the world of the getter again: this
+  // object is ended. For a test with more than 1 run, each run in a new world (R1-72 owner answer
+  // Q7 of 2026-12-22).
+  reset(): Promise<void>;
   // The memory of the option telemetry (R1-40), or null without it.
   memory: TelemetryMemory | null;
   // The memory handle of the service on the memory, made at the first call (each later call of
@@ -445,7 +450,7 @@ export function useAccountWorld(
     await pgWorld?.stop();
   });
 
-  beforeEach(async () => {
+  async function start(): Promise<void> {
     if (own === undefined || admin === undefined || pgWorld === undefined || db === undefined) {
       throw new Error('the account world did not start');
     }
@@ -782,14 +787,21 @@ export function useAccountWorld(
         `sess:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')
           .update(`session:${token}`)
           .digest('hex')}`,
+      async reset() {
+        await end();
+        await start();
+      },
     };
     world = w;
-  });
+  }
 
-  afterEach(async () => {
+  async function end(): Promise<void> {
     for (const close of closers.splice(0)) await close();
     world = undefined;
-  });
+  }
+
+  beforeEach(start);
+  afterEach(end);
 
   return () => {
     if (world === undefined) throw new Error('the account world runs only in a test');

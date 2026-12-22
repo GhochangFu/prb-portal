@@ -291,3 +291,7 @@ ip, options)`. A refusal by `account` has the field `locks` (the new locks of th
    (not `429`) for up to 900 s. Recommended: accept, and say it in the pull request.
 6. **The proposed names and lines**: the decoy subject `decoy:<text>`, the log field `layer`, and no
    line `login_failed` and no count of `prb.login.failures` for a hidden refusal (rule 7).
+
+## Owner answer Q7 (2026-12-22): the runs of 1 case are in 1 test
+
+The runs of TC-R1-72-20 (runs 1 to 4), TC-R1-72-21, TC-R1-72-23 and TC-R1-72-24 (runs 1 and 2) are in 1 test for each case. Each run starts in a new account world (`world().reset()`: the same steps as `afterEach` and `beforeEach`). The test compares the answers of its runs. Thus each test passes alone (`vitest -t`) and in the full file, and no test depends on another test (item gate nit of PR #123).

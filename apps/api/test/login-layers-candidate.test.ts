@@ -66,69 +66,87 @@ async function verifiesOf<T>(
 type Answer = request.Response;
 type Command = { name: string; keys: number | null };
 
-// The answers of the runs of TC-R1-72-20, -21, -23 and -24 (the runs are tests of 1 file; they run
-// in order).
-const kept20: { sixth: Answer; last: Answer; commands: Command[] }[] = [];
-const kept21: Answer[] = [];
-const kept23: Answer[] = [];
-const kept24: Answer[][] = [];
+// The runs of TC-R1-72-20, -21, -23 and -24: all runs of 1 case are in 1 test, each run in a new
+// world (world().reset()), so each test passes alone and in the full file (owner answer Q7 of
+// 2026-12-22).
+const RUNS_TIMEOUT = 300_000;
+
+// Runs each function in a new world, in order, and gives the results.
+async function eachInNewWorld<T>(runs: (() => Promise<T>)[]): Promise<T[]> {
+  const results: T[] = [];
+  for (const [index, run] of runs.entries()) {
+    if (index > 0) await world().reset();
+    results.push(await run());
+  }
+  return results;
+}
 
 describe('the 2 layers of the candidate login: no link between the 2 texts', () => {
-  it.each([
-    ['1', R1, P2],
-    ['2', M2, P3],
-    ['3', 'WBPRB26R0000009', P2],
-    ['4', '9876500003', P2],
-  ])(
-    'TC-R1-72-20 the other text of an account gets the answers of a text of another account (run %s)',
-    async (run, text, wrong) => {
-      const { w, a2, c, calls } = await setUp();
-      await delay(c, w, M1, IPA);
-      const cmd = redisCommands(c);
-      try {
-        w.at(1);
-        cmd.clear();
-        const { res: sixth, verify } = await verifiesOf(calls, () =>
-          loginFrom(c, text, wrong, IPA),
-        );
-        expectWrong401(sixth);
-        expect(verify).toEqual([run === '2' ? a2.passwordHash : dummyOf(c)]);
-        const commands = cmd.list.map(({ name, keys }) => ({ name, keys }));
-        w.at(2);
-        for (let i = 0; i < 4; i += 1) expectWrong401(await loginFrom(c, text, wrong, IPA));
-        w.at(3);
-        const last = await loginFrom(c, text, wrong, IPA);
-        expectRefused(last, 59);
-        kept20.push({ sixth, last, commands });
-      } finally {
-        cmd.restore();
-      }
-      if (kept20.length === 4) {
-        const [first, ...others] = kept20;
-        if (first === undefined) throw new Error('no run');
-        for (const other of others) {
-          expectEqualAnswers(other.sixth, first.sixth);
-          expectEqualAnswers(other.last, first.last);
-          expect(other.commands).toEqual(first.commands);
-        }
+  async function run20(
+    run: string,
+    text: string,
+    wrong: string,
+  ): Promise<{ sixth: Answer; last: Answer; commands: Command[] }> {
+    const { w, a2, c, calls } = await setUp();
+    await delay(c, w, M1, IPA);
+    const cmd = redisCommands(c);
+    try {
+      w.at(1);
+      cmd.clear();
+      const { res: sixth, verify } = await verifiesOf(calls, () => loginFrom(c, text, wrong, IPA));
+      expectWrong401(sixth);
+      expect(verify).toEqual([run === '2' ? a2.passwordHash : dummyOf(c)]);
+      const commands = cmd.list.map(({ name, keys }) => ({ name, keys }));
+      w.at(2);
+      for (let i = 0; i < 4; i += 1) expectWrong401(await loginFrom(c, text, wrong, IPA));
+      w.at(3);
+      const last = await loginFrom(c, text, wrong, IPA);
+      expectRefused(last, 59);
+      return { sixth, last, commands };
+    } finally {
+      cmd.restore();
+    }
+  }
+
+  it(
+    'TC-R1-72-20 the other text of an account gets the answers of a text of another account (runs 1 to 4)',
+    async () => {
+      const [first, ...others] = await eachInNewWorld([
+        () => run20('1', R1, P2),
+        () => run20('2', M2, P3),
+        () => run20('3', 'WBPRB26R0000009', P2),
+        () => run20('4', '9876500003', P2),
+      ]);
+      if (first === undefined) throw new Error('no run');
+      expect(others).toHaveLength(3);
+      for (const other of others) {
+        expectEqualAnswers(other.sixth, first.sixth);
+        expectEqualAnswers(other.last, first.last);
+        expect(other.commands).toEqual(first.commands);
       }
     },
+    RUNS_TIMEOUT,
   );
 
-  it.each(['1', '2'])(
-    'TC-R1-72-21 the other order: a delay of the registration number does not show on the mobile number (run %s)',
-    async (run) => {
-      const { w, a1, a2, c, calls } = await setUp();
-      if (run === '1') await delay(c, w, R1, IPA);
-      else await delay(c, w, a2.registrationNo, IPA, P3);
-      w.at(1);
-      const { res, verify } = await verifiesOf(calls, () => loginFrom(c, M1, P2, IPA));
-      expectWrong401(res);
-      expect(verify).toEqual([run === '1' ? dummyOf(c) : a1.passwordHash]);
-      kept21.push(res);
-      const [first, second] = kept21;
-      if (first !== undefined && second !== undefined) expectEqualAnswers(second, first);
+  async function run21(run: string): Promise<Answer> {
+    const { w, a1, a2, c, calls } = await setUp();
+    if (run === '1') await delay(c, w, R1, IPA);
+    else await delay(c, w, a2.registrationNo, IPA, P3);
+    w.at(1);
+    const { res, verify } = await verifiesOf(calls, () => loginFrom(c, M1, P2, IPA));
+    expectWrong401(res);
+    expect(verify).toEqual([run === '1' ? dummyOf(c) : a1.passwordHash]);
+    return res;
+  }
+
+  it(
+    'TC-R1-72-21 the other order: a delay of the registration number does not show on the mobile number (runs 1 and 2)',
+    async () => {
+      const [first, second] = await eachInNewWorld([() => run21('1'), () => run21('2')]);
+      if (first === undefined || second === undefined) throw new Error('no run');
+      expectEqualAnswers(second, first);
     },
+    RUNS_TIMEOUT,
   );
 
   it('TC-R1-72-22 a hidden refusal checks no password and makes no session', async () => {
@@ -171,64 +189,77 @@ describe('the 2 layers of the candidate login: no link between the 2 texts', () 
     expect((await loginFrom(c, R1, P1, IPB)).status).toBe(200);
   });
 
-  it.each(['1', '2'])(
-    'TC-R1-72-23 an account lock does not show on the other text (run %s)',
-    async (run) => {
-      const { w, c, calls } = await setUp();
-      await lock(c, w, M1);
-      w.at(1);
-      if (run === '2') {
-        const res = await loginFrom(c, M2, P3, ipn(21));
-        expectWrong401(res);
-        const [first] = kept23;
-        if (first === undefined) throw new Error('no run 1');
-        expectEqualAnswers(res, first);
-        return;
-      }
-      const first = await loginFrom(c, R1, P2, ipn(21));
-      expectWrong401(first);
-      kept23.push(first);
-      const noSession = await noSessionCheck(c, w);
-      const { res: right, verify } = await verifiesOf(calls, () => loginFrom(c, R1, P1, ipn(22)));
-      expectWrong401(right);
-      await noSession(right);
-      expect(verify).toEqual([dummyOf(c)]);
-      expectRefused(await loginFrom(c, M1, P1, ipn(23)), 59);
-      w.at(60);
-      expect((await loginFrom(c, R1, P1, ipn(24))).status).toBe(200);
+  // Run 1: the other text of A1 (the full checks). Gives the answer of its first try.
+  async function run23First(): Promise<Answer> {
+    const { w, c, calls } = await setUp();
+    await lock(c, w, M1);
+    w.at(1);
+    const first = await loginFrom(c, R1, P2, ipn(21));
+    expectWrong401(first);
+    const noSession = await noSessionCheck(c, w);
+    const { res: right, verify } = await verifiesOf(calls, () => loginFrom(c, R1, P1, ipn(22)));
+    expectWrong401(right);
+    await noSession(right);
+    expect(verify).toEqual([dummyOf(c)]);
+    expectRefused(await loginFrom(c, M1, P1, ipn(23)), 59);
+    w.at(60);
+    expect((await loginFrom(c, R1, P1, ipn(24))).status).toBe(200);
+    return first;
+  }
+
+  // Run 2: the text of another account (A2) after the lock of M1.
+  async function run23Second(): Promise<Answer> {
+    const { w, c } = await setUp();
+    await lock(c, w, M1);
+    w.at(1);
+    const res = await loginFrom(c, M2, P3, ipn(21));
+    expectWrong401(res);
+    return res;
+  }
+
+  it(
+    'TC-R1-72-23 an account lock does not show on the other text (runs 1 and 2)',
+    async () => {
+      const [first, second] = await eachInNewWorld([run23First, run23Second]);
+      if (first === undefined || second === undefined) throw new Error('no run');
+      expectEqualAnswers(second, first);
     },
+    RUNS_TIMEOUT,
   );
 
-  it.each(['1', '2'])(
-    'TC-R1-72-24 the visible lock of the other text comes as for another account (run %s)',
-    async (run) => {
-      const { w, c } = await setUp();
-      await lock(c, w, M1);
-      w.at(1);
-      const answers: Answer[] = [];
-      for (let n = 21; n <= 40; n += 1) {
-        answers.push(
-          run === '1' ? await wrongLogin(c, R1, ipn(n)) : await loginFrom(c, M2, P3, ipn(n)),
-        );
-      }
+  async function run24(run: string): Promise<Answer[]> {
+    const { w, c } = await setUp();
+    await lock(c, w, M1);
+    w.at(1);
+    const answers: Answer[] = [];
+    for (let n = 21; n <= 40; n += 1) {
       answers.push(
-        run === '1' ? await loginFrom(c, R1, P1, ipn(41)) : await loginFrom(c, M2, P2, ipn(41)),
+        run === '1' ? await wrongLogin(c, R1, ipn(n)) : await loginFrom(c, M2, P3, ipn(n)),
       );
-      for (const res of answers.slice(0, 20)) expectWrong401(res);
-      const last = answers[20];
-      if (last === undefined) throw new Error('no answer');
-      expectRefused(last, 60);
-      kept24.push(answers);
-      const [first, second] = kept24;
-      if (first !== undefined && second !== undefined) {
-        expect(second).toHaveLength(21);
-        second.forEach((res, index) => {
-          const other = first[index];
-          if (other === undefined) throw new Error('no answer');
-          expectEqualAnswers(res, other);
-        });
-      }
+    }
+    answers.push(
+      run === '1' ? await loginFrom(c, R1, P1, ipn(41)) : await loginFrom(c, M2, P2, ipn(41)),
+    );
+    for (const res of answers.slice(0, 20)) expectWrong401(res);
+    const last = answers[20];
+    if (last === undefined) throw new Error('no answer');
+    expectRefused(last, 60);
+    return answers;
+  }
+
+  it(
+    'TC-R1-72-24 the visible lock of the other text comes as for another account (runs 1 and 2)',
+    async () => {
+      const [first, second] = await eachInNewWorld([() => run24('1'), () => run24('2')]);
+      if (first === undefined || second === undefined) throw new Error('no run');
+      expect(second).toHaveLength(21);
+      second.forEach((res, index) => {
+        const other = first[index];
+        if (other === undefined) throw new Error('no answer');
+        expectEqualAnswers(res, other);
+      });
     },
+    RUNS_TIMEOUT,
   );
 
   it('TC-R1-72-25 the delay and the lock of a text give 429 on that text, as in R1-46', async () => {
