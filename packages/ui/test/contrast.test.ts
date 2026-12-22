@@ -23,8 +23,9 @@ const TEXT_PAIRS: [fg: string, bg: string][] = [
   ['primary-text', 'primary-soft'],
   ['primary-text', 'surface'],
   ['primary-text', 'canvas'],
-  ['primary-hover', 'surface'],
-  ['primary-hover', 'canvas'],
+  // R1-96: the hover colour of a link is link-hover; primary-hover is a ground only.
+  ['link-hover', 'surface'],
+  ['link-hover', 'canvas'],
   ['ink', 'surface'],
   ['ink', 'canvas'],
   ['ink-muted', 'surface'],

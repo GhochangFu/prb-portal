@@ -27,11 +27,11 @@ const RECIPES_CSS = join(packageDir, 'src/styles/recipes.css');
 const TOKENS_JSON = join(repoDir, 'docs/design-system/tokens.json');
 const BUNDLE_CSS = join(repoDir, 'docs/design-system/components/bundle.css');
 
-/** The SHA-256 of the 4 files on the tree before R1-58. */
+/** The SHA-256 of the 4 files: a change of a shared token or recipe is a decision (last: R1-96). */
 const SHA256: Readonly<Record<string, string>> = {
-  [TOKENS_CSS]: '5605155935a9186b5bbce98f64ec8a64029f1bc23b6ed18f7a594c477eaa9f29',
+  [TOKENS_CSS]: 'ba6ba8060a32350e4c84e134deca207d8ef1399513c10e6b706a6d1d22a844c3',
   [RECIPES_CSS]: 'b2298f6c7cbfe60a009aa53549a5fcaa4fd851082083b024ce926b7790ac8748',
-  [TOKENS_JSON]: 'a7a9122a541b3af70a63d3e2158f82acfe4137080b54e19da3826cf4901141f0',
+  [TOKENS_JSON]: '3b6773d1cd880040e6f3379e4ef392d35f19fc987d9a8f728c2412a736d77088',
   [BUNDLE_CSS]: '8500a2d7aea458876945479b032a98987513983b0bf864a827806a4157bf106d',
 };
 

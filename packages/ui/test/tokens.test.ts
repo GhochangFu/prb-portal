@@ -48,9 +48,9 @@ function sameQuotes(value: string | undefined): string | undefined {
 describe('tokens.css', () => {
   it('TC-R1-38-01 has each token of tokens.json in each theme block', () => {
     const tokens = loadTokens();
-    expect(tokens.color.tokens).toHaveLength(48);
-    expect(plainTokens(tokens)).toHaveLength(35);
-    expect(tokens.shadow.tokens).toHaveLength(2);
+    expect(tokens.color.tokens).toHaveLength(62);
+    expect(plainTokens(tokens)).toHaveLength(37);
+    expect(tokens.shadow.tokens).toHaveLength(7);
 
     for (const theme of THEMES) {
       expect(block(theme), BLOCKS[theme]).not.toHaveLength(0);
@@ -71,8 +71,8 @@ describe('tokens.css', () => {
       expect(valueOf(block('light'), `--${token.name}`), token.name).toBe(token.value);
     }
 
-    expect(valueOf(block('light'), '--primary')).toBe('#3f6c8c');
-    expect(valueOf(block('dark'), '--primary')).toBe('#8fbcd8');
+    expect(valueOf(block('light'), '--primary')).toBe('#b5440c');
+    expect(valueOf(block('dark'), '--primary')).toBe('#b5440c');
     expect(valueOf(block('contrast'), '--primary')).toBe('#ffd23f');
     expect(valueOf(block('light'), '--stitch')).toBe('var(--primary)');
     expect(valueOf(block('light'), '--required-mark')).toBe('var(--danger-text)');
@@ -93,10 +93,10 @@ describe('tokens.css', () => {
     const json2 = loadTokens();
     const primary = json2.color.tokens.find((token) => token.name === 'primary');
     if (primary === undefined) throw new Error('tokens.json has no primary token');
-    primary.value.light = '#3f6c8d';
+    primary.value.light = '#b5440d';
 
     expect(compareTokensCss(json2, committedCss)).toEqual([
-      '--primary (light): CSS #3f6c8c, tokens.json #3f6c8d',
+      '--primary (light): CSS #b5440c, tokens.json #b5440d',
     ]);
   });
 
@@ -107,7 +107,7 @@ describe('tokens.css', () => {
       result = compareTokensCss(tokens, '');
     }).not.toThrow();
 
-    expect(result).toHaveLength(48 * 3 + 35 + 2 * 3);
+    expect(result).toHaveLength(62 * 3 + 37 + 7 * 3);
     for (const theme of THEMES) {
       for (const token of [...tokens.color.tokens, ...tokens.shadow.tokens]) {
         expect(result).toContain(`--${token.name} (${theme}) missing`);
