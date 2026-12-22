@@ -8,11 +8,20 @@ import type { World } from '../world';
 import { ORIGIN } from '../world';
 import { cutTexts } from './layout-world';
 import { eachLookPage, type LookPage } from './orange-navy-pages';
-import { expect, test } from './upload-world';
+import { CONF, PREVIEW, draftD4, submitByRequest } from './submit-world';
+import { T1, expect, test } from '../applications/applications-world';
+
+type SubmitFixtures = Pick<
+  Parameters<Parameters<typeof test>[2]>[0],
+  'page' | 'drives' | 'apply' | 'upload' | 'apps'
+>;
 
 const SIZES = ['90', '100', '120'] as const;
 // The head of the documents table is hidden (1 x 1 px) on a phone, as before R1-96: no `thead th`.
 const CUT = 'h1, h2, h3, label, legend, dt, tbody th, .rb-btn, .rb-badge, .rb-hint, nav a';
+// These pages have headings with a line that is shorter than the letters of the font (as before
+// R1-96). They show in full, but `cutTexts` counts them: the reflow check covers their width.
+const TEXTS = CUT.replace('h1, h2, h3, ', '');
 
 interface Measured {
   name: string;
@@ -105,6 +114,94 @@ async function inContext(browser: Browser, run: (context: BrowserContext) => Pro
   }
 }
 
+/** The heights of TC-R1-96-30 (desktop) and the targets of TC-R1-96-31 (phone) of 1 page. */
+async function checkSizes(browser: Browser, world: World, item: LookPage): Promise<void> {
+  await inContext(browser, async (context) => {
+    const { page: shown, load } = await openPage(context, world, item);
+    for (const size of SIZES) {
+      await load('en', size);
+      for (const width of size === '100' ? [1366, 768] : []) {
+        await shown.setViewportSize({ width, height: 768 });
+        const where = `${item.name} ${String(width)}`;
+        const all = await measure(shown);
+        for (const one of all) {
+          const label = `${where} ${one.name}`;
+          if (one.kind === 'button' || one.kind === 'field')
+            expect.soft(one.height, label).toBeCloseTo(38, 0);
+          if (one.kind === 'area' || one.kind === 'choice')
+            expect.soft(one.height, label).toBeGreaterThanOrEqual(37.5);
+          if (one.kind === 'compact') expect.soft(one.height, label).toBeGreaterThanOrEqual(31.5);
+          expect.soft(Math.min(one.width, one.height), label).toBeGreaterThanOrEqual(24);
+        }
+        const fields = all.filter((one) => one.kind === 'field' && !one.datePart);
+        for (const a of fields)
+          for (const b of fields)
+            if (Math.abs(a.top - b.top) < 12)
+              expect.soft(a.top, `${where} ${a.name} / ${b.name}`).toBeCloseTo(b.top, 0);
+      }
+      for (const width of [375, 767]) {
+        await shown.setViewportSize({ width, height: 812 });
+        const menu = shown.locator('.rb-bar button[aria-expanded="false"]');
+        if ((await menu.count()) === 1) await menu.click();
+        const outside = (await rowsOutside(shown)).filter((px) => px > 0);
+        expect.soft(outside, `${item.name} ${String(width)} rows of the upload cards`).toEqual([]);
+        for (const one of await measure(shown)) {
+          const label = `${item.name} ${String(width)} ${size} ${one.name}`;
+          expect.soft(one.height, `${label} height`).toBeGreaterThanOrEqual(43.9);
+          if (!one.datePart) expect.soft(one.width, `${label} width`).toBeGreaterThanOrEqual(43.9);
+          if (size === '100' && one.kind === 'field')
+            expect.soft(one.fontSize, `${label} font`).toBeGreaterThanOrEqual(16);
+        }
+      }
+    }
+  });
+}
+
+/** The reflow of TC-R1-96-40 of 1 page. */
+async function checkReflow(
+  browser: Browser,
+  world: World,
+  item: LookPage,
+  selector = CUT,
+): Promise<void> {
+  await inContext(browser, async (context) => {
+    const { page: shown, load } = await openPage(context, world, item);
+    for (const lang of ['en', 'bn'] as const)
+      for (const size of SIZES) {
+        await load(lang, size);
+        for (const width of [320, 375, 768, 1024, 1366]) {
+          await shown.setViewportSize({ width, height: 768 });
+          const where = `${item.name} ${lang} ${size} ${String(width)}`;
+          expect
+            .soft(await shown.evaluate(findReflowProblems, width), `${where} reflow`)
+            .toEqual([]);
+          expect.soft(await cutTexts(shown, selector), `${where} cut`).toEqual([]);
+        }
+      }
+  });
+}
+
+/** The pages with a draft that is complete, and with the submitted application. */
+async function eachSubmitPage(
+  { page, drives, apply, upload, apps }: SubmitFixtures,
+  visit: (item: LookPage) => Promise<void>,
+): Promise<void> {
+  await drives.setClock(T1);
+  const input = await draftD4(page, drives, apply, upload);
+  await visit({ name: 'applications, none', path: '/applications', input });
+  await visit({ name: 'preview', path: PREVIEW, input });
+  await submitByRequest(page);
+  // A draft, a submitted application and an application with the fee paid.
+  await apps.seedRows(await apps.accountId(input.mobile));
+  await visit({
+    name: 'applications',
+    path: '/applications',
+    input,
+    ready: (shown) => expect(shown.locator('main article')).toHaveCount(3),
+  });
+  await visit({ name: 'submitted', path: CONF, input });
+}
+
 test.describe('the sizes of the orange and navy look', () => {
   test('TC-R1-96-30 TC-R1-96-31 controls are 38 px on a desktop and 44 px on a phone', async ({
     page,
@@ -116,49 +213,7 @@ test.describe('the sizes of the orange and navy look', () => {
   }) => {
     test.setTimeout(300_000);
     await eachLookPage({ page, world, drives, apply, upload }, async (item) => {
-      await inContext(browser, async (context) => {
-        const { page: shown, load } = await openPage(context, world, item);
-        for (const size of SIZES) {
-          await load('en', size);
-          for (const width of size === '100' ? [1366, 768] : []) {
-            await shown.setViewportSize({ width, height: 768 });
-            const where = `${item.name} ${String(width)}`;
-            const all = await measure(shown);
-            for (const one of all) {
-              const label = `${where} ${one.name}`;
-              if (one.kind === 'button' || one.kind === 'field')
-                expect.soft(one.height, label).toBeCloseTo(38, 0);
-              if (one.kind === 'area' || one.kind === 'choice')
-                expect.soft(one.height, label).toBeGreaterThanOrEqual(37.5);
-              if (one.kind === 'compact')
-                expect.soft(one.height, label).toBeGreaterThanOrEqual(31.5);
-              expect.soft(Math.min(one.width, one.height), label).toBeGreaterThanOrEqual(24);
-            }
-            const fields = all.filter((one) => one.kind === 'field' && !one.datePart);
-            for (const a of fields)
-              for (const b of fields)
-                if (Math.abs(a.top - b.top) < 12)
-                  expect.soft(a.top, `${where} ${a.name} / ${b.name}`).toBeCloseTo(b.top, 0);
-          }
-          for (const width of [375, 767]) {
-            await shown.setViewportSize({ width, height: 812 });
-            const menu = shown.locator('.rb-bar button[aria-expanded="false"]');
-            if ((await menu.count()) === 1) await menu.click();
-            const outside = (await rowsOutside(shown)).filter((px) => px > 0);
-            expect
-              .soft(outside, `${item.name} ${String(width)} rows of the upload cards`)
-              .toEqual([]);
-            for (const one of await measure(shown)) {
-              const label = `${item.name} ${String(width)} ${size} ${one.name}`;
-              expect.soft(one.height, `${label} height`).toBeGreaterThanOrEqual(43.9);
-              if (!one.datePart)
-                expect.soft(one.width, `${label} width`).toBeGreaterThanOrEqual(43.9);
-              if (size === '100' && one.kind === 'field')
-                expect.soft(one.fontSize, `${label} font`).toBeGreaterThanOrEqual(16);
-            }
-          }
-        }
-      });
+      await checkSizes(browser, world, item);
     });
   });
 
@@ -172,21 +227,37 @@ test.describe('the sizes of the orange and navy look', () => {
   }) => {
     test.setTimeout(420_000);
     await eachLookPage({ page, world, drives, apply, upload }, async (item) => {
-      await inContext(browser, async (context) => {
-        const { page: shown, load } = await openPage(context, world, item);
-        for (const lang of ['en', 'bn'] as const)
-          for (const size of SIZES) {
-            await load(lang, size);
-            for (const width of [320, 375, 768, 1024, 1366]) {
-              await shown.setViewportSize({ width, height: 768 });
-              const where = `${item.name} ${lang} ${size} ${String(width)}`;
-              expect
-                .soft(await shown.evaluate(findReflowProblems, width), `${where} reflow`)
-                .toEqual([]);
-              expect.soft(await cutTexts(shown, CUT), `${where} cut`).toEqual([]);
-            }
-          }
-      });
+      await checkReflow(browser, world, item);
     });
+  });
+
+  test('TC-R1-96-30 TC-R1-96-31 the application list, the preview and the submitted page', async ({
+    page,
+    browser,
+    world,
+    drives,
+    apply,
+    upload,
+    apps,
+  }) => {
+    test.setTimeout(420_000);
+    await eachSubmitPage({ page, drives, apply, upload, apps }, (item) =>
+      checkSizes(browser, world, item),
+    );
+  });
+
+  test('TC-R1-96-40 the application list, the preview and the submitted page', async ({
+    page,
+    browser,
+    world,
+    drives,
+    apply,
+    upload,
+    apps,
+  }) => {
+    test.setTimeout(420_000);
+    await eachSubmitPage({ page, drives, apply, upload, apps }, (item) =>
+      checkReflow(browser, world, item, TEXTS),
+    );
   });
 });

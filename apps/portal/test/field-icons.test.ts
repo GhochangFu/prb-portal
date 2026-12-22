@@ -3,19 +3,24 @@
 // the type of the content, none when the type is not clear, and none in the console. The values
 // are invented.
 import { Icon, type IconName } from '@prb/ui';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+// The lists of the states, districts and police stations: they do not load, except in the test of
+// the police station.
+const noList = (): Promise<unknown> => new Promise(() => undefined);
+let masters: (path: string) => Promise<unknown> = noList;
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('../lib/candidate-api.client', () => ({
   saveSection: vi.fn(),
-  loadMasters: () => new Promise(() => undefined),
+  loadMasters: (path: string) => masters(path),
 }));
 
 const { LogInForm } = await import('../components/account/LogInForm.js');
@@ -27,7 +32,10 @@ const { AddressForm } = await import('../components/profile/AddressForm.js');
 const { AadhaarForm } = await import('../components/profile/AadhaarForm.js');
 const { FieldControl } = await import('../components/apply/FieldControl.js');
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  masters = noList;
+});
 
 const NAMES: readonly IconName[] = [
   'user',
@@ -166,6 +174,52 @@ describe('the icons of the portal screens', () => {
         iconsOf(createElement(AadhaarForm, { lang: 'en', version: 1, remove: false } as never)),
       ),
     ).toEqual([null]);
+  });
+
+  it('TC-R1-96-49 the police station: a shield on the text box, no icon on the list', async () => {
+    const state = (code: string, nameEn: string) => ({ code, nameEn, nameBn: nameEn });
+    masters = (path) =>
+      Promise.resolve(
+        path === 'states' ? [state('IN-JH', 'Jharkhand'), state('IN-WB', 'West Bengal')] : [],
+      );
+    const form = (stateCode: string) =>
+      createElement(AddressForm, {
+        lang: 'en',
+        version: 1,
+        address: {
+          permanent: {
+            line: '1 Test Road',
+            state: state(stateCode, 'State'),
+            district: null,
+            policeStation: null,
+            districtName: 'TEST DISTRICT',
+            policeStationName: 'TEST STATION',
+            postOffice: 'TEST',
+            pinCode: '700001',
+            railwayStation: 'TEST',
+          },
+          communication: null,
+          sameAsPermanent: true,
+        },
+      } as never);
+    const { container } = render(form('IN-JH'));
+    const box = await screen.findByDisplayValue('TEST STATION');
+    expect(box.id).toBe('permanent-policeStationName');
+    expect(nameOf(box.previousElementSibling?.querySelector('svg'))).toBe('shield');
+    const district = container.querySelector('#permanent-districtName');
+    expect(district).not.toBeNull();
+    expect(nameOf(district?.previousElementSibling?.querySelector('svg'))).toBeNull();
+    cleanup();
+    // In West Bengal the police station is a list: it has only its arrow.
+    const list = render(form('IN-WB')).container;
+    await vi.waitFor(() => {
+      expect(list.querySelector('#permanent-policeStationCode')).not.toBeNull();
+    });
+    expect(list.querySelector('#permanent-policeStationName')).toBeNull();
+    const parts = list.querySelector('#permanent-policeStationCode')?.closest('.rb-field');
+    const icons = [...(parts?.querySelectorAll('svg') ?? [])].map(nameOf);
+    expect(icons).not.toContain('shield');
+    expect(parts?.querySelector('.rb-ctl-lead')).toBeNull();
   });
 
   it('TC-R1-96-49 the application form: a date has the calendar, no other box has an icon', () => {

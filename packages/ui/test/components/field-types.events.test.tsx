@@ -61,6 +61,24 @@ const PASSWORD = (
 );
 
 describe('the icon of a text box', () => {
+  it('TC-R1-96-45 with a suffix and no prefix the icon shows before the box', () => {
+    show(<TextField id="fee" label="Number" icon="card" suffix="cm" />);
+    const affix = find('.rb-input-group > .rb-input-affix:first-child', Element);
+    expect(affix.querySelectorAll('svg')).toHaveLength(1);
+    expect(affix.nextElementSibling).toBe(find('input#fee', Element));
+    expect(find('.rb-input-group', Element).classList.contains('rb-ctl-lead')).toBe(false);
+  });
+
+  it('TC-R1-96-46 a value stays when the state "correct" comes after it', () => {
+    show(<TextField id="mobile" label="Mobile" success={undefined} />);
+    const input = find('input#mobile', HTMLInputElement);
+    input.value = '9876500001';
+    act(() => root?.render(<TextField id="mobile" label="Mobile" success="Verified" />));
+    expect(find('input#mobile', HTMLInputElement)).toBe(input);
+    expect(input.value).toBe('9876500001');
+    expect(host.textContent).toContain('Verified');
+  });
+
   it('TC-R1-96-45 1 decorative icon comes before the box, and the label is above it', () => {
     show(<TextField id="name" label="Name" icon="user" required />);
     const icon = find('.rb-ctl-icon', Element);

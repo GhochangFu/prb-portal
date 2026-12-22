@@ -764,6 +764,38 @@ test('TC-R1-96-29 a colour is not the only sign of a state', async ({ page }) =>
     expect(await one(free, 'border-top-color'), theme).not.toBe(
       await token(page, '--on-brand-deep'),
     );
+    // The pressed display button also has heavier text.
+    expect(await one(pressed, 'font-weight'), theme).toBe('700');
+    expect(await one(free, 'font-weight'), theme).toBe('600');
+    // A selected choice has a filled mark; a choice that is not selected has an empty one.
+    await open(page, 'choice-group', { theme });
+    await page.locator('.rb-choice input').first().check();
+    const selected = page.locator('.rb-choice:has(input:checked) input').first();
+    const empty = page.locator('.rb-choice:has(input:not(:checked)) input').first();
+    const mark = async (input: Locator) => css(input, ['border-top-width', 'background-image']);
+    expect(await mark(selected), theme).not.toEqual(await mark(empty));
+    // A box with an error has a message with a sign, and a thicker edge than the other boxes.
+    await open(page, 'field-types', { theme });
+    const wrong = page.locator('.rb-field-error').first();
+    await expect(wrong.locator('.rb-error-msg svg'), theme).toHaveCount(1);
+    const width = (part: Locator) => one(part, 'border-top-width');
+    const plain = page.locator('.rb-field:not(.rb-field-error) .rb-input:enabled').first();
+    expect(await width(wrong.locator('.rb-input, .rb-select').first()), theme).not.toBe(
+      await width(plain),
+    );
+    // The current step has `aria-current` and each step has the text of its state.
+    await open(page, 'horizontal-stepper', { theme, params: { current: '2' } });
+    const step = page.locator('li[aria-current="step"] .rb-hstep-state');
+    const next = page.locator('li[data-state]:not([aria-current]) .rb-hstep-state').last();
+    await expect(step, theme).toBeVisible();
+    await expect(next, theme).toBeVisible();
+    expect(await step.textContent(), theme).not.toBe(await next.textContent());
+    // A disabled button has a dashed edge.
+    await open(page, 'buttons', { theme });
+    const off = page.locator('.rb-btn:disabled').first();
+    const on = page.locator('.rb-btn:enabled').first();
+    expect(await one(off, 'border-top-style'), theme).toBe('dashed');
+    expect(await one(on, 'border-top-style'), theme).toBe('solid');
     await open(page, 'file-upload', { theme, params: { state: 'error' } });
     await expect(page.locator('.rb-upload .rb-error-msg svg'), theme).toHaveCount(1);
     await open(page, 'file-upload', { theme, params: { state: 'done' } });
@@ -1003,21 +1035,29 @@ test('TC-R1-96-39 the console frame has the navy bars and keeps its layout', asy
     await expect(nav, theme).toBeVisible();
     const current = nav.locator('a[aria-current="page"]');
     const other = nav.locator('a:not([aria-current])').first();
-    // The current link has a bar on the left, not only a colour.
-    expect(await one(current, 'border-left-color'), theme).not.toBe(
-      await one(other, 'border-left-color'),
-    );
+    expect((await nav.boundingBox())?.width, theme).toBe(256);
+    // The current link has a bar of 4 px on the left, not only a colour.
+    const bar = await token(page, '--primary-text');
+    expect(await one(current, 'box-shadow'), theme).toBe(`${bar} 4px 0px 0px 0px inset`);
+    expect(await one(other, 'box-shadow'), theme).toBe('none');
     await page.setViewportSize({ width: 959, height: 768 });
     await expect(nav, theme).toBeHidden();
   }
 });
 
-for (const theme of LOOKS) {
+for (const theme of ['light', 'dark', 'contrast'] as const) {
   test(`TC-R1-96-41 axe and the focus ring on each ground in ${theme}`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     for (const viewport of [V1366, V375]) {
       await page.setViewportSize(viewport);
-      for (const name of ['layout-a', 'portal-shell', 'console-shell', 'buttons']) {
+      for (const name of [
+        'layout-a',
+        'portal-shell',
+        'portal-footer',
+        'console-shell',
+        'form-fields',
+        'buttons',
+      ]) {
         const label = `${name} ${String(viewport.width)}`;
         await open(page, name, {
           theme,
@@ -1028,14 +1068,27 @@ for (const theme of LOOKS) {
           axe.violations.map((violation) => violation.id),
           label,
         ).toEqual([]);
+        const onPage = await token(page, '--focus-ring');
+        const inverse = await token(page, '--focus-ring-inverse');
+        if (theme !== 'contrast') expect([onPage, inverse]).toEqual([RING[theme], WHITE]);
         const seen = new Set<string>();
-        for (let i = 0; i < 60; i += 1) {
+        for (let i = 0; i < 80; i += 1) {
           await page.keyboard.press('Tab');
           const ring = await focusedOutline(page);
-          if (ring === null || seen.has(ring.name)) break;
+          // The end of the page. Links of the frame can have the same name: they do not stop the
+          // loop.
+          if (ring === null) break;
           seen.add(ring.name);
           expect([ring.outlineStyle, ring.outlineWidth], ring.name).toEqual(['solid', '3px']);
-          expect([WHITE, RING[theme]], ring.name).toContain(ring.outlineColor);
+          const onNavy = await page.evaluate(() => {
+            const element = document.activeElement;
+            const frame =
+              element?.closest('.rb-footer, .rb-utility, .rb-portal .rb-banner') ?? null;
+            // The current tab of the menu has the ground of the page.
+            const tab = element?.closest('.rb-bar-nav') != null;
+            return frame !== null && !(tab && element?.getAttribute('aria-current') === 'page');
+          });
+          expect(ring.outlineColor, `${label} ${ring.name}`).toBe(onNavy ? inverse : onPage);
           const ground =
             ring.outlineOffset === '-3px' ? await bgOf(page.locator(':focus')) : ring.ground;
           const ratio = contrastRatio(ring.outlineColor, ground);
@@ -1075,5 +1128,17 @@ test('TC-R1-96-24 (current and completed) the tick of a completed step that is o
     }));
     expect(mark.color, theme).toBe('rgb(255, 255, 255)');
     expect(mark.ground, theme).toBe('rgba(0, 0, 0, 0)');
+  }
+});
+
+test('TC-R1-96-24 the cross of a failed stage has 3:1 in each theme', async ({ page }) => {
+  for (const theme of ['light', 'dark', 'contrast'] as const) {
+    await open(page, 'recruitment-stages', { theme });
+    const dot = page.locator('.rb-stage-dot').first();
+    await dot.evaluate((element) => {
+      element.closest('.rb-stage')?.setAttribute('data-state', 'failed');
+    });
+    const ratio = contrastRatio(await one(dot, 'color'), await one(dot, 'background-color'));
+    expect(ratio, theme).toBeGreaterThanOrEqual(3);
   }
 });

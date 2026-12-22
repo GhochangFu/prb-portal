@@ -49,6 +49,17 @@ describe('documents and limits of R1-96', () => {
       '## Owner answer of 2026-12-14: portal sizes (PR #73, OQ2)',
     ])
       expect(text).toContain(`\n${heading}\n`);
+    // Each earlier line is still there, in the same order (the start of the SHA-256 of each line).
+    const before = JSON.parse(
+      read('packages/ui/test/support/owner-decisions-before-r1-96.json'),
+    ) as string[];
+    expect(before).toHaveLength(87);
+    let at = 0;
+    for (const line of text.split('\n')) {
+      const digest = createHash('sha256').update(line).digest('hex').slice(0, 12);
+      if (digest === before[at]) at += 1;
+    }
+    expect(before.length - at, `earlier line ${String(at + 1)} is not in the file`).toBe(0);
   });
 
   it('TC-R1-96-44 the design system and the README files describe the new look', () => {

@@ -124,3 +124,39 @@ test('TC-R1-96-48 the keyboard reaches the eye button directly after its box', a
   await page.keyboard.press('Space');
   await expect(page.locator('#ft-password')).toHaveAttribute('type', 'password');
 });
+
+test('TC-R1-96-48 the date boxes of an application form show their digits at 320 px with A+', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  for (const size of ['100', '120'] as const) {
+    await open(page, FIXTURE, { size });
+    const cut = await page.evaluate(() => {
+      // The scope of the application form: the portal root and a compact grid in a step card.
+      const parts = document.querySelector('.rb-dob');
+      const parent = parts?.parentElement;
+      if (parts === null || parent === null || parent === undefined) return ['no date field'];
+      document.querySelector('.rb-root')?.classList.add('rb-portal');
+      parent.classList.add('rb-compact');
+      parent.style.width = '250px';
+      const problems: string[] = [];
+      const canvas = document.createElement('canvas').getContext('2d');
+      const inputs = [...parts.querySelectorAll('input')];
+      const top = inputs[0]?.getBoundingClientRect().top;
+      for (const [index, input] of inputs.entries()) {
+        const computed = getComputedStyle(input);
+        if (canvas === null) return ['no canvas'];
+        canvas.font = computed.font;
+        const need = canvas.measureText(index === 2 ? '2003' : '28').width;
+        const room =
+          input.clientWidth - parseFloat(computed.paddingLeft) - parseFloat(computed.paddingRight);
+        if (room < need) problems.push(`${input.id}: ${String(room)} < ${String(need)}`);
+        if (input.getBoundingClientRect().top !== top) problems.push(`${input.id}: other line`);
+      }
+      const last = inputs.at(-1)?.getBoundingClientRect().right ?? 0;
+      if (last > parent.getBoundingClientRect().right + 0.5) problems.push('out of the card');
+      return problems;
+    });
+    expect(cut, size).toEqual([]);
+  }
+});
