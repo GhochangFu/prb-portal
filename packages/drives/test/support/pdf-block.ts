@@ -201,14 +201,15 @@ export const MAX_LABEL = {
 
 /**
  * DRV_MAX(lines, examinations): DRV_EFR with the 20 test fields, the given examinations and the
- * first `lines` entries of (the 11 fields of PDF_EFR, then t01 to t20), each with MAX_LABEL.
+ * first `lines` entries of (t01 to t20, then the 11 fields of PDF_EFR), each with MAX_LABEL.
  */
 export function maxConfig(lines: number, examinations: readonly string[]): JsonObject {
   return efrConfig((config) => {
     (getAt(config, 'rules.form.fields') as JsonObject[]).push(...copy(MAX_FIELDS));
+    // R1-90: the 20 short test fields first, so that each longest list fits the worst page 2.
     const fields = [
-      ...PDF_EFR.lines.map((entry) => entry.field as string),
       ...MAX_FIELDS.map((field) => field.id as string),
+      ...PDF_EFR.lines.map((entry) => entry.field as string),
     ];
     config.pdf = {
       examinations: [...examinations],
