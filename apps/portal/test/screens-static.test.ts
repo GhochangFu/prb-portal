@@ -22,6 +22,7 @@ const FILES: readonly string[] = [
   ...tsxOf('components/drives'),
   'components/account/AccountFrame.tsx',
   ...tsxOf('components/dashboard'),
+  ...tsxOf('components/home'),
   'lib/dashboard-paths.ts',
   'app/dashboard/page.tsx',
   'app/bn/dashboard/page.tsx',

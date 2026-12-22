@@ -312,3 +312,9 @@ export const R1_93_KEYS: readonly string[] = [
 
 /** The keys of R1-96 (owner decision 7 of 2026-12-22): the names of the show-password button. */
 export const R1_96_KEYS: readonly string[] = ['field.showPassword', 'field.hidePassword'];
+
+/** The keys of R1-97 in `packages/ui/i18n`: the page layouts of the orange and navy look. */
+export const R1_97_KEYS: readonly string[] = [];
+
+/** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
+export const R1_97_ACCOUNT_KEYS: readonly string[] = [];
