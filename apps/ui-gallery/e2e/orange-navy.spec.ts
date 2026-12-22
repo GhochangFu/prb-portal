@@ -88,6 +88,7 @@ test('TC-R1-96-06 white text on orange has 4.5:1 on each end of the gradient, al
     await button.hover();
     const hover = await css(button, ['color', 'background-image', 'filter']);
     expect(hover['background-image'], theme).not.toBe(rest['background-image']);
+    expect(stops(rest['background-image']), theme).toEqual(['rgb(192, 77, 18)', 'rgb(154, 56, 8)']);
     for (const state of [rest, hover]) {
       expect(state.filter, theme).toBe('none');
       expect(stops(state['background-image']), theme).toHaveLength(2);
@@ -99,6 +100,87 @@ test('TC-R1-96-06 white text on orange has 4.5:1 on each end of the gradient, al
     }
   }
 });
+
+for (const [fixture, params] of [
+  ['links', {}],
+  ['buttons', {}],
+  ['portal-shell', { signedIn: '1' }],
+  ['horizontal-stepper', {}],
+  ['form-fields', {}],
+] as const) {
+  test(`TC-R1-96-06 each text on a gradient has 4.5:1, also on hover: ${fixture}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(V1366);
+    await still(page);
+    for (const theme of LOOKS) {
+      await open(page, fixture, { theme, params });
+      // Each visible part with a gradient and a text on it. A list and a mark are not here: the
+      // text of a list is not on its arrow (TC-R1-96-12), and a mark has no text (TC-R1-96-13).
+      const count = await page.evaluate(() => {
+        let n = 0;
+        for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+          const { backgroundImage } = getComputedStyle(element);
+          const text = element.textContent.trim();
+          if (!backgroundImage.includes('gradient') || text === '') continue;
+          if (element.matches('select') || element.getClientRects().length === 0) continue;
+          element.dataset['gradient'] = String((n += 1));
+        }
+        return n;
+      });
+      expect(count, `${theme} ${fixture}`).toBeGreaterThan(0);
+      for (let index = 1; index <= count; index += 1) {
+        const part = page.locator(`[data-gradient="${String(index)}"]`);
+        // The colours of the texts on it: the colour of the element that holds each text. A text
+        // with its own ground is not on the gradient, and the header paints only its lower bar.
+        const inks = async () =>
+          part.evaluate((element) => {
+            const colours = new Set<string>();
+            const [, high = ''] = getComputedStyle(element).backgroundSize.split(/,? /);
+            const { top, bottom } = element.getBoundingClientRect();
+            const painted = high.endsWith('px') ? bottom - parseFloat(high) : top;
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              const holder = node.parentElement;
+              if (holder === null || (node.textContent ?? '').trim() === '') continue;
+              if (holder.getBoundingClientRect().bottom <= painted) continue;
+              let own = false;
+              for (let up: Element = holder; up !== element; up = up.parentElement ?? element) {
+                own ||= getComputedStyle(up).backgroundColor !== 'rgba(0, 0, 0, 0)';
+              }
+              if (!own) colours.add(getComputedStyle(holder).color);
+            }
+            return [...colours];
+          });
+        const read = async () => ({
+          ...(await css(part, ['background-image', 'background-color', 'filter'])),
+          inks: await inks(),
+        });
+        await page.mouse.move(0, 0);
+        const rest = await read();
+        const states = [rest];
+        if (await part.evaluate((element) => element.matches('a, button:enabled'))) {
+          await part.hover();
+          const hover = await read();
+          states.push(hover);
+          if (await part.evaluate((element) => element.matches('.rb-btn'))) {
+            expect(hover, `${theme} ${fixture} ${String(index)} hover`).not.toEqual(rest);
+          }
+        }
+        for (const state of states) {
+          expect(state.filter, theme).toBe('none');
+          const image = stops(state['background-image']);
+          for (const colour of image.length > 0 ? image : [state['background-color']]) {
+            for (const ink of state.inks) {
+              const label = `${theme} ${fixture} ${String(index)} ${ink} on ${colour}`;
+              expect(contrastRatio(ink, colour), label).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+        }
+      }
+    }
+  });
+}
 
 test('TC-R1-96-07 the primary button is raised, and a link button is the same', async ({
   page,
@@ -197,7 +279,20 @@ test('TC-R1-96-10 a button that is not available has a dashed edge and does not 
       'cursor',
       ...EDGE,
     ] as const;
-    for (const button of await page.locator('button[disabled]').all()) {
+    // The gallery has no link button that is off: the test sets the attribute of a busy link.
+    await page.locator('button.rb-btn-secondary:enabled').evaluate((element: Element) => {
+      const link = document.createElement('a');
+      link.href = '#';
+      link.setAttribute('class', element.getAttribute('class') ?? '');
+      link.textContent = 'link disabled';
+      link.setAttribute('aria-disabled', 'true');
+      element.after(link);
+    });
+    const off = await page.locator('button[disabled], a[aria-disabled="true"]').all();
+    expect(off, theme).toHaveLength(5);
+    for (const button of off) {
+      const ground = await token(page, '--surface-sunken');
+      expect(contrastRatio(await one(button, 'color'), ground), theme).toBeGreaterThanOrEqual(4.5);
       const rest = await css(button, names);
       expect(rest, theme).toEqual({
         'background-color': await token(page, '--surface-sunken'),
@@ -346,6 +441,85 @@ test('TC-R1-96-14 a choice is a button of the full row; the selected one has a 2
   }
 });
 
+for (const [lang, viewport] of [
+  ['en', V1366],
+  ['en', V375],
+  ['bn', V1366],
+  ['bn', V375],
+] as const) {
+  test(`TC-R1-96-14 the choices work with the arrow keys: ${lang} ${String(viewport.width)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    for (const theme of LOOKS) {
+      await open(page, 'choice-group', { theme, lang });
+      const rows = page.locator('.rb-choice:has(input[name="cg-category"])');
+      const first = await boxOf(rows.first());
+      await page.mouse.click(first.x + first.width - 4, first.y + first.height / 2);
+      await expect(rows.first().locator('input'), theme).toBeChecked();
+      await page.keyboard.press('ArrowDown');
+      const next = rows.nth(1);
+      await expect(next.locator('input'), theme).toBeChecked();
+      await expect(next.locator('input'), theme).toBeFocused();
+      const rings = await next.evaluate((element) =>
+        [element, ...element.querySelectorAll('*')]
+          .map((node) => getComputedStyle(node))
+          .filter((style) => style.outlineStyle === 'solid')
+          .map((style) => style.outlineWidth),
+      );
+      expect(rings, theme).toEqual(['3px']);
+      // The hint text of a selected row.
+      const card = page.locator('.rb-choice-card').first();
+      await card.click();
+      await expect(card.locator('input'), theme).toBeChecked();
+      const soft = await token(page, '--primary-soft');
+      await expect.poll(() => one(card, 'background-color'), { message: theme }).toBe(soft);
+      const hint = await one(card.locator('small'), 'color');
+      expect(contrastRatio(hint, soft), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
+test('TC-R1-96-15 a locked radio button and checkbox are dashed; Tab goes past a locked control', async ({
+  page,
+}) => {
+  await page.setViewportSize(V1366);
+  for (const theme of LOOKS) {
+    await open(page, 'choice-group', { theme });
+    const sunken = await token(page, '--surface-sunken');
+    for (const type of ['radio', 'checkbox']) {
+      const row = page.locator(`.rb-choice:has(input[type="${type}"])`).first();
+      await row.locator('input').evaluate((element) => {
+        element.setAttribute('disabled', '');
+      });
+      // The row is the control: it has the dashed edge.
+      expect(await one(row, 'border-top-style'), `${theme} ${type}`).toBe('dashed');
+      for (const part of [row, row.locator('input')]) {
+        const label = `${theme} ${type}`;
+        expect(await one(part, 'background-color'), label).toBe(sunken);
+        expect(await one(part, 'background-image'), label).toBe('none');
+        expect(await one(part, 'box-shadow'), label).toBe('none');
+      }
+      const text = await one(row, 'color');
+      expect(contrastRatio(text, sunken), `${theme} ${type}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // The read-only box takes the focus with the ring; a disabled box does not take it.
+    await open(page, 'text-field', { theme });
+    await page.locator('#tf-email').evaluate((element) => {
+      element.setAttribute('disabled', '');
+    });
+    await page.locator('#tf-mobile-error').focus();
+    await page.keyboard.press('Tab');
+    const name = page.locator('#tf-name');
+    await expect(name, theme).toBeFocused();
+    await expect(name, theme).toHaveValue('ANANYA MONDAL');
+    expect(await css(name, ['outline-width', 'outline-color']), theme).toEqual({
+      'outline-width': '3px',
+      'outline-color': RING[theme],
+    });
+  }
+});
+
 test('TC-R1-96-15 a locked field has a dashed edge on the sunken ground', async ({ page }) => {
   await page.setViewportSize(V1366);
   for (const theme of LOOKS) {
@@ -413,6 +587,43 @@ test('TC-R1-96-16 a field with an error has a 2 px danger edge and the same heig
   }
 });
 
+test('TC-R1-96-16 the error text has a sign, a heavy weight and 4.5:1; the summary is the same', async ({
+  page,
+}) => {
+  await page.setViewportSize(V1366);
+  for (const theme of LOOKS) {
+    for (const [fixture, id] of [
+      ['text-field', 'tf-mobile-error'],
+      ['select-field', 'sf-ps'],
+      ['choice-group', 'cg-case'],
+    ] as const) {
+      const label = `${theme} ${fixture}`;
+      await open(page, fixture, { theme });
+      const control = page.locator(`#${id}`);
+      await expect(control, label).toHaveAttribute('aria-invalid', 'true');
+      const message = page.locator('.rb-error-msg');
+      await expect(message, label).toHaveCount(1);
+      await expect(message.locator('svg'), label).toBeVisible();
+      const text = await css(message, ['color', 'font-weight']);
+      expect(Number(text['font-weight']), label).toBeGreaterThanOrEqual(600);
+      for (const ground of ['--surface', '--canvas']) {
+        const ratio = contrastRatio(text.color, await token(page, ground));
+        expect(ratio, `${label} ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+      if (fixture === 'choice-group') continue;
+      expect(await one(control, 'border-top-width'), label).toBe('2px');
+      await control.focus();
+      expect(await one(control, 'outline-color'), label).toBe(RING[theme]);
+      await expect(message, label).toBeVisible();
+    }
+    await open(page, 'error-summary', { theme });
+    const summary = page.locator('.rb-errsum');
+    await expect(summary.locator('h2'), theme).toHaveCount(1);
+    await expect(summary.locator('a'), theme).toHaveCount(2);
+    await expect(summary.locator('svg').first(), theme).toBeVisible();
+  }
+});
+
 test('TC-R1-96-16 the text of a long text box does not move when it has an error', async ({
   page,
 }) => {
@@ -462,6 +673,26 @@ test('TC-R1-96-17 the date of birth has 3 inset boxes; the wrong part has the er
   }
 });
 
+for (const lang of ['en', 'bn'] as const) {
+  test(`TC-R1-96-17 the date of birth is on 1 line, and is not cut at 320 px: ${lang}`, async ({
+    page,
+  }) => {
+    for (const theme of LOOKS) {
+      await page.setViewportSize(V1366);
+      await open(page, 'date-of-birth', { theme, lang });
+      const parts = page.locator('.rb-dob').first().locator('.rb-input');
+      const tops = await Promise.all((await parts.all()).map(async (p) => (await boxOf(p)).y));
+      expect(new Set(tops).size, theme).toBe(1);
+      await page.setViewportSize(V320);
+      expect(await page.evaluate(findReflowProblems, 320), theme).toEqual([]);
+      for (const part of await page.locator('.rb-dob .rb-input').all()) {
+        const cut = await part.evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(cut, theme).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}
+
 test('TC-R1-96-18 the OTP boxes are inset, and are not too small at 320 px', async ({ page }) => {
   for (const theme of LOOKS) {
     await page.setViewportSize(V1366);
@@ -470,6 +701,17 @@ test('TC-R1-96-18 the OTP boxes are inset, and are not too small at 320 px', asy
       expect(await one(box, 'box-shadow'), theme).toMatch(/inset$/);
       expect(await one(box, 'background-color'), theme).toBe(await token(page, '--field'));
     }
+    // A digit moves the focus to box 2, with the blue ring.
+    const second = page.locator('.rb-otp input').nth(1);
+    await expect(async () => {
+      await page.locator('.rb-otp input').first().fill('');
+      await page.locator('.rb-otp input').first().press('4');
+      await expect(second).toBeFocused({ timeout: 500 });
+    }).toPass();
+    expect(await css(second, ['outline-width', 'outline-color']), theme).toEqual({
+      'outline-width': '3px',
+      'outline-color': RING[theme],
+    });
     await open(page, 'otp-input', { theme, params: { error: '1' } });
     const wrong = page.locator('.rb-otp input').first();
     expect(await one(wrong, 'border-top-width'), theme).toBe('2px');
@@ -520,6 +762,72 @@ test('TC-R1-96-19 a missing document has a dashed orange box; the other states a
     }
     expect(looks['done']?.['box-shadow'], theme).not.toBe('none');
     expect(looks['error']?.['border-top-color'], theme).toBe(await token(page, '--danger'));
+  }
+});
+
+for (const viewport of [V1366, V375]) {
+  test(`TC-R1-96-19 each upload state keeps its parts at ${String(viewport.width)} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    for (const theme of LOOKS) {
+      const card = page.locator('.rb-upload');
+      const show = async (state: string): Promise<void> =>
+        open(page, 'file-upload', { theme, params: { state } });
+      await show('empty');
+      expect(await one(card, 'border-top-style'), theme).toBe('dashed');
+      const chooser = card.locator('label.rb-btn');
+      await expect(chooser, theme).toBeVisible();
+      await expect(chooser, theme).toHaveText(/\S/);
+      await show('uploading');
+      const bar = card.locator('progress');
+      await expect(bar, theme).toBeVisible();
+      const ground = await one(card, 'background-color');
+      const colour = await one(bar, 'accent-color');
+      expect(contrastRatio(colour, ground), theme).toBeGreaterThanOrEqual(3);
+      await show('done');
+      await expect(card, theme).toContainText('ananya-photo.jpg');
+      await expect(card.locator('svg').first(), theme).toBeVisible();
+      await show('error');
+      await expect(card.locator('.rb-error-msg'), theme).toHaveText(/\S/);
+      await expect(card.locator('.rb-error-msg svg'), theme).toBeVisible();
+      expect(await one(card, 'border-top-color'), theme).toBe(await token(page, '--danger'));
+    }
+  });
+}
+
+test('TC-R1-96-20 the controls differ also with no colours', async ({ page }) => {
+  await page.setViewportSize(V1366);
+  for (const theme of LOOKS) {
+    await open(page, 'layout-a', { theme });
+    // The signs of a control, with each colour removed.
+    const signs = async (locator: Locator) =>
+      locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const shadows = style.boxShadow.split(/, (?=rgb)/).filter((part) => part !== 'none');
+        const outer = shadows.filter((part) => !part.endsWith('inset'));
+        return {
+          raised: outer.length > 0,
+          inset: shadows.length > 0 && outer.length === 0,
+          gradients: style.backgroundImage.split('linear-gradient').length - 1,
+          lowerEdge: outer.some((part) => part.endsWith(' 0px 2px 0px 0px')),
+          control: element.querySelector('input[type="radio"], input[type="checkbox"]') !== null,
+          edge: style.borderTopStyle,
+        };
+      });
+    const box = await signs(page.locator('.rb-fieldgrid .rb-input:not([readonly])').first());
+    const list = await signs(page.locator('.rb-fieldgrid select').first());
+    const row = await signs(page.locator('.rb-fieldgrid .rb-choice').first());
+    const locked = await signs(page.locator('.rb-rofield-value').first());
+    const button = await signs(page.getByRole('main').locator('.rb-btn-secondary').first());
+    expect(box, theme).toMatchObject({ inset: true, raised: false, gradients: 0, edge: 'solid' });
+    // The list: the arrow (2), the line and the ground of the arrow block, the ground of the list.
+    expect(list, theme).toMatchObject({ raised: true, gradients: 5, lowerEdge: false });
+    expect(row, theme).toMatchObject({ raised: true, gradients: 1, control: true });
+    expect(button, theme).toMatchObject({ raised: true, lowerEdge: true, control: false });
+    expect(locked, theme).toMatchObject({ raised: false, inset: false, edge: 'dashed' });
+    const all = [box, list, row, locked, button].map((item) => JSON.stringify(item));
+    expect(new Set(all).size, theme).toBe(5);
   }
 });
 

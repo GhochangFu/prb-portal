@@ -179,6 +179,11 @@ describe('the tokens of the orange and navy look', () => {
           plain(sampleValue(property, theme)),
         );
       }
+      // The raised shadow is the shadow of the sample after a light inner line at the top.
+      const raised = plain(value('shadow-raised', theme));
+      const lift = plain(sampleValue('--lift', theme));
+      expect(raised.endsWith(`,${lift}`), `--lift -> ${raised}`).toBe(true);
+      expect(raised.startsWith('inset01px0rgba(255,255,255,')).toBe(true);
       expect(value('primary', theme)).toBe('#b5440c');
       for (const white of ['on-primary', 'on-brand-deep', 'focus-ring-inverse']) {
         expect(value(white, theme), white).toBe('#ffffff');
