@@ -447,7 +447,8 @@ describe('the password reset', () => {
     for (let i = 0; i < 5; i += 1) {
       expectError(await loginOf(c, '9876500001', P2), 401, 'unauthorized');
     }
-    expect(await w.keys('login:lim:a:*')).toHaveLength(1);
+    // R1-72: the login text and the account.
+    expect(await w.keys('login:lim:a:*')).toHaveLength(2);
     const t1 = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
     // The session set of A1 becomes a text: the end of all sessions fails (WRONGTYPE).
     const sessionSet = `sess:acct:${createHmac('sha256', w.env.SESSION_HMAC_KEY ?? '')

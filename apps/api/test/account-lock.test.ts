@@ -30,6 +30,7 @@ import {
   DEVICE_SET_COOKIE,
   SESSION_COOKIE,
   setCookiesOf,
+  sessionCookiesOf,
 } from './account-world.js';
 
 const world = useAccountWorld();
@@ -242,8 +243,13 @@ describe('the login lock', () => {
     }
     expect(calls.verify).toBe(5);
 
+    // R1-72: the 5 tries of the 2 login texts set the delay of the hidden layer (the account). The
+    // mobile number gets the 401 of a wrong password, not a 429.
     w.at(99);
-    expectLocked(await loginOf(c, '9876500001', P1), 1);
+    const hidden = await loginOf(c, '9876500001', P1);
+    expectError(hidden, 401, 'unauthorized');
+    expect(hidden.headers['retry-after']).toBeUndefined();
+    expect(sessionCookiesOf(hidden)).toEqual([]);
     expect(calls.verify).toBe(6);
 
     w.at(100);
@@ -368,7 +374,8 @@ describe('the login lock', () => {
     expect(first.status).toBe(200);
     tokens.push(sessionTokenOf(first));
     for (let i = 0; i < 5; i += 1) await expectWrong(c, '9876500001');
-    expectLocked(await loginOf(c, 'WBPRB26R0000001', P1), DELAY_SECONDS);
+    // R1-72: the registration number has its own visible subject; the hidden delay gives 401.
+    expectError(await loginOf(c, 'WBPRB26R0000001', P1), 401, 'unauthorized');
     const lockedKeys = await w.keys('*');
 
     w.at(941);
@@ -381,8 +388,9 @@ describe('the login lock', () => {
     const notAudit = (rows: Row[]) => rows.filter((row) => row.table_name !== 'audit_event');
     expect(notAudit(await tableCounts(w))).toEqual(notAudit(tables));
     expect(lockedKeys.some((key) => /^sess:[0-9a-f]{64}$/.test(key))).toBe(true);
-    expect(lockedKeys.filter((key) => /^login:lim:a:[0-9a-f]{64}$/.test(key))).toHaveLength(1);
-    expect(lockedKeys.filter((key) => /^login:lim:p:[0-9a-f]{64}$/.test(key))).toHaveLength(1);
+    // R1-72: 3 subjects (login:9876500001, login:WBPRB26R0000001 and the account), 2 keys each.
+    expect(lockedKeys.filter((key) => /^login:lim:a:[0-9a-f]{64}$/.test(key))).toHaveLength(3);
+    expect(lockedKeys.filter((key) => /^login:lim:p:[0-9a-f]{64}$/.test(key))).toHaveLength(3);
     expect(lockedKeys.some((key) => key.startsWith('login:try:'))).toBe(false);
     expect(endKeys.some((key) => /^sess:[0-9a-f]{64}$/.test(key))).toBe(true);
     for (const key of [...lockedKeys, ...endKeys]) {
@@ -404,11 +412,11 @@ describe('the login lock', () => {
     for (const nodeEnv of ['test', 'development'] as const) {
       const c = await w.c({ nodeEnv });
       for (const [index, password] of wrong.entries()) {
-        // The 4 tries before made 1 counter of the account.
-        if (index > 0 && index % 4 === 0) expect(await resetCounters(w)).toBe(1);
+        // The 4 tries before made 2 counters: the login text and the account (R1-72).
+        if (index > 0 && index % 4 === 0) expect(await resetCounters(w)).toBe(2);
         await expectWrong(c, '9876500001', password);
       }
-      expect(await resetCounters(w)).toBe(1);
+      expect(await resetCounters(w)).toBe(2);
       expect((await loginOf(c, '9876500001', P1)).status, nodeEnv).toBe(200);
       expectNoSecret(c.logs.text, [P1, P2, a1.passwordHash]);
     }

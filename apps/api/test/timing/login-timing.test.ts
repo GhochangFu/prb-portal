@@ -47,7 +47,8 @@ describe('no account enumeration of the login (timing)', () => {
     const url = await c.app.getUrl();
 
     // 1 wrong login: its answer time, its count of verify calls, and the count of login counters
-    // that the test deletes after it (each wrong login makes 2 counters: 1 account key and 1 pair key).
+    // that the test deletes after it (each wrong login makes 4 counters: 1 account key and 1 pair key
+    // for each of the 2 layers of R1-72).
     const wrongLogin = async (login: string) => {
       const verifies = calls.verify;
       const start = performance.now();
@@ -80,7 +81,7 @@ describe('no account enumeration of the login (timing)', () => {
       expect({ login, verifies: answer.verifies, counters: answer.counters }).toEqual({
         login,
         verifies: 1,
-        counters: 2,
+        counters: 4,
       });
       times.get(login)?.push(answer.ms);
     }

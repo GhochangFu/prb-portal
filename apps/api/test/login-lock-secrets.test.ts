@@ -178,12 +178,20 @@ describe('no secret in the outputs of the login limit', () => {
       );
       expectPlainLines(records(c), CANDIDATE_EVENTS, [...ips, ...full]);
       await expectPlainMetrics(memory, 'prb-api-candidate');
-      expectPlainRedis(await w.dump(), await w.keys('login:lim:*'), [
+      // R1-72: no subject text (login:<text>, account:<id>, decoy:<text>) in a key or a value of
+      // the login limit.
+      const dump = await w.dump();
+      const limitBlocks = dump.split(/\n(?! )/).filter((block) => block.startsWith('login:lim:'));
+      expect(limitBlocks.length).toBeGreaterThan(0);
+      expect(limitBlocks.join('\n')).not.toMatch(/login:(?!lim:)/);
+      expectPlainRedis(dump, await w.keys('login:lim:*'), [
         ...ips,
         ...full,
         '98******01',
         a1.id,
         a2.id,
+        'decoy',
+        'account:',
       ]);
     } finally {
       await telemetry.shutdown();
