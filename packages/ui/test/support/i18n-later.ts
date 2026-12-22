@@ -313,8 +313,64 @@ export const R1_93_KEYS: readonly string[] = [
 /** The keys of R1-96 (owner decision 7 of 2026-12-22): the names of the show-password button. */
 export const R1_96_KEYS: readonly string[] = ['field.showPassword', 'field.hidePassword'];
 
+/** The keys of package A of R1-97 (the home page), in the order of the files. */
+export const R1_97_HOME_KEYS: readonly string[] = [
+  'home.hero.title',
+  'home.hero.lead',
+  'home.hero.dashboard',
+  'home.open.heading',
+  'home.open.pill',
+  'home.open.lastDate',
+  'home.open.timeLeft',
+  'home.open.fee',
+  'home.open.edit',
+  'home.open.see',
+  'home.open.seeLogIn',
+  'home.open.unavailable',
+  'home.soon.heading',
+  'home.fee.none',
+  'home.fee.range',
+  'home.edit.range',
+  'home.edit.none',
+  'timeLeft.day',
+  'timeLeft.days',
+  'timeLeft.hour',
+  'timeLeft.hours',
+  'timeLeft.minute',
+  'timeLeft.minutes',
+  'timeLeft.underMinute',
+  'home.steps.heading',
+  'home.steps.1.title',
+  'home.steps.2.title',
+  'home.steps.3.title',
+  'home.steps.4.title',
+  'home.steps.1.body',
+  'home.steps.2.body',
+  'home.steps.3.body',
+  'home.steps.4.body',
+  'home.ready.heading',
+  'home.ready.photo',
+  'home.ready.signature',
+  'home.ready.documents',
+  'home.ready.image',
+  'home.ready.file',
+  'home.ready.noRule',
+  'home.notices.heading',
+  'home.notices.none',
+  'home.notices.unavailable',
+  'home.notice.open',
+  'home.notice.near',
+  'home.notice.edit',
+  'home.notice.version',
+  'home.search.label',
+  'home.search.clear',
+  'home.search.none',
+  'home.search.count1',
+  'home.search.count',
+];
+
 /** The keys of R1-97 in `packages/ui/i18n`: the page layouts of the orange and navy look. */
-export const R1_97_KEYS: readonly string[] = [];
+export const R1_97_KEYS: readonly string[] = [...R1_97_HOME_KEYS];
 
 /** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
 export const R1_97_ACCOUNT_KEYS: readonly string[] = [];
