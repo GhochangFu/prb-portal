@@ -30,6 +30,7 @@ const BENGALI = new Set([
   'links',
   'form-step-frame',
   'text-field',
+  'field-types',
   'select-field',
   'choice-group',
   'date-of-birth',
@@ -79,8 +80,8 @@ function label(fixture: string, params: Record<string, string>): string {
   return query === '' ? fixture : `${fixture}?${query}`;
 }
 
-test('TC-R1-38-74 the gallery has a page for each of the 50 fixtures', () => {
-  expect(Object.keys(fixtures)).toHaveLength(50);
+test('TC-R1-38-74 the gallery has a page for each of the 51 fixtures', () => {
+  expect(Object.keys(fixtures)).toHaveLength(51);
 });
 
 for (const { fixture, params } of VARIANTS) {

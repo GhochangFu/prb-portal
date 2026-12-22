@@ -309,3 +309,6 @@ export const R1_93_KEYS: readonly string[] = [
   'profile.error.permanentStateCode.master_inactive',
   'profile.error.permanentStateCode.state_locked',
 ];
+
+/** The keys of R1-96 (owner decision 7 of 2026-12-22): the names of the show-password button. */
+export const R1_96_KEYS: readonly string[] = ['field.showPassword', 'field.hidePassword'];

@@ -360,7 +360,7 @@ logged in` with the blue ring inside the dialog, close button 40 x 40 px (44 x 4
 - [ ] Code: in the reduced-motion block `.rb-root .rb-btn:active { transform: none; }`. A reset
       rule `[data-theme='contrast']` for each selector of Tasks 2 and 3 with a gradient or a
       composed shadow: `background-image: none; box-shadow: none; text-shadow: none`. `@media
-    (forced-colors: active)`: the dot is a border of 0.25rem, the tick is a border, the arrow
+  (forced-colors: active)`: the dot is a border of 0.25rem, the tick is a border, the arrow
       block has a border, a selected row has `border-width: 2px`.
 - [ ] Run the unit tests and all gallery files. Expected: PASS. Commit
       `feat(ui): reduced motion, forced colours and High contrast for the new controls (R1-96)`.
@@ -392,10 +392,10 @@ logged in` with the blue ring inside the dialog, close button 40 x 40 px (44 x 4
       controls of the account card 48 px -> 38 px on a desktop, 44 px or more on a phone (Q1).
 - [ ] Run. Expected: FAIL, `32` is not `38`. Commit `test(red): TC-R1-96-30 to TC-R1-96-32`.
 - [ ] Code (`portal.css` only): `--density-control-h: 2.375rem`; the rules of `.rb-compact
-    :is(.rb-input, .rb-select, .rb-btn)` also for `.rb-account-card`; `.rb-portal .rb-btn-sm {
-    min-height: 2rem; }` on a desktop and `var(--density-control-h)` below 768 px; `.rb-portal
-    .rb-compact .rb-select-wrap::before { width: 2.25rem; }` on a desktop; `.rb-compact
-    .rb-choices { gap: 0.5rem; }`, `.rb-compact .rb-choice { padding: 0 0.75rem; }`; check
+  :is(.rb-input, .rb-select, .rb-btn)` also for `.rb-account-card`; `.rb-portal .rb-btn-sm {
+  min-height: 2rem; }` on a desktop and `var(--density-control-h)` below 768 px; `.rb-portal
+  .rb-compact .rb-select-wrap::before { width: 2.25rem; }` on a desktop; `.rb-compact
+  .rb-choices { gap: 0.5rem; }`, `.rb-compact .rb-choice { padding: 0 0.75rem; }`; check
       `.rb-upload-card .rb-choice` (its negative margin goes); `.rb-rofield-value` gets
       `surface-sunken`. Change the comment of `.rb-account` (38 px, not 48 px).
 - [ ] Check TC-R1-58-35 and TC-R1-59-27 (a step fits on 1 screen at 1280 x 800). If one fails,
@@ -514,7 +514,7 @@ a[aria-current='page']`), `apps/console/e2e/admin/orange-navy-console.spec.ts` (
       -> 110, each position below the header 46 px less. No other baseline value changes.
 - [ ] Run. Expected: FAIL (`46px`). Commit `test(red): TC-R1-96-34, TC-R1-96-39`.
 - [ ] Code: `.rb-header { background: var(--surface); border-bottom: var(--border-card) solid
-    var(--line); }` with no `padding-bottom` and no SVG; remove the `contrast` rule of
+  var(--line); }` with no `padding-bottom` and no SVG; remove the `contrast` rule of
       `.rb-header` that is now equal; the current side link gets `font-weight: 700`. Write the new
       SHA-256 of `recipes.css` and `bundle.css` into `portal-scope.test.ts` and
       `docs-r1-58.test.ts`.
@@ -561,6 +561,29 @@ a[aria-current='page']`), `apps/console/e2e/admin/orange-navy-console.spec.ts` (
 - [ ] Open a draft pull request: screenshots before and after (Light, Dark, 375 px), the list of
       each changed test "old -> new" (Tasks 1 to 8), the measured contrast ratios, "Design
       conflicts" and "Owner questions". `ROADMAP.md`: R1-96 `review` with the plan and the link.
+
+### Task 10: Field icons, field states and show password (scope addition of 2026-12-22)
+
+The owner confirmed version 3 of the sample (point 7 of the lead brief).
+
+- `packages/ui/src/primitives/Icon.tsx`: 10 new icons with the same line thickness: `phone`, `mail`,
+  `key`, `card`, `pin`, `house`, `shield`, `hash`, `eye`, `eyeOff`.
+- `TextField`: the optional props `icon`, `success` (the text of the state "correct") and
+  `showPassword`. A read-only box shows a lock. With none of them the markup does not change, so the
+  console does not change. With a prefix (`+91`) the icon is before the prefix.
+- `DateOfBirth`: the optional prop `icon` (calendar in the first box). `ReadOnlyField`: the optional
+  prop `icon`, and a lock.
+- `packages/ui/src/form/PasswordInput.tsx` (client component): the box and its button. The button is
+  hidden before hydration. The `submit` event of the form hides the password.
+- The portal forms set the icons. In the application form only the field type `date` has an icon: the
+  repository has no code for a field ID of a drive (TC-R1-59-25), and the configuration of a drive
+  has no key for an icon. A certificate number of a drive has no icon for that reason (owner
+  question).
+- New fixture `field-types`. New texts `field.showPassword` and `field.hidePassword`.
+- "Correct" has no use on a current screen: the sign-up page and the contact page go to the next step
+  when the server confirms a number, so no text box shows a confirmed value. R1-97 can use it.
+
+Test cases: TC-R1-96-45 to -51. Red first, as for each task.
 
 ## Test case map
 

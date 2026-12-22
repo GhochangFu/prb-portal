@@ -54,7 +54,8 @@ describe('the text of a cancelled application', () => {
           !R1_62_KEYS.includes(key) &&
           !R1_22_KEYS.includes(key) &&
           !R1_65_KEYS.includes(key) &&
-          !R1_93_KEYS.includes(key),
+          !R1_93_KEYS.includes(key) &&
+          !R1_96_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }
