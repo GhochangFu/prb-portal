@@ -2,7 +2,7 @@
 // P8 and P9): the en label of the block and the text of the stored value. The functions never
 // log; they read only the view and the block.
 import type { DraftView, FormModel } from '@prb/application';
-import type { PdfFacts } from '@prb/drives';
+import { LEGACY_EWS_FIELD, type PdfFacts } from '@prb/drives';
 
 type FormField = FormModel['fields'][number];
 
@@ -44,12 +44,14 @@ export function lineValueOf(field: FormField, value: unknown): string {
 
 /**
  * The pairs of the lines of the block, in the order of the block. A field that `showIf` hides:
- * NOT_APPLICABLE (its stored value is not read), or no pair with the rule `omit`.
+ * NOT_APPLICABLE (its stored value is not read), or no pair with the rule `omit`. R1-94: the line
+ * of the field `ews` gives no pair for each candidate (the category line carries EWS).
  */
 export function pdfLinesOf(view: DraftView, pdf: PdfFacts): { label: string; value: string }[] {
   const visible = new Set(view.visibleFields);
   const pairs: { label: string; value: string }[] = [];
   for (const line of pdf.lines) {
+    if (line.field === LEGACY_EWS_FIELD) continue;
     if (!visible.has(line.field)) {
       if (line.hidden === 'not_applicable') {
         pairs.push({ label: line.label.en, value: NOT_APPLICABLE });

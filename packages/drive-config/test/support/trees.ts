@@ -146,3 +146,28 @@ export async function makeTree(
 export function configPath(root: string, code = CODE, version = 1): string {
   return join(root, code, `v${String(version)}.json`);
 }
+
+/**
+ * R1-90: the legacy template and a `pdf` block of `count` text lines with `maxLength` 200. With 14
+ * lines, the longest values cannot fit page 2 (`legacy_layout_overflow` at upload and at publish).
+ */
+export function longPdf(config: JsonObject, count = 14): void {
+  config.templates = { applicationPdf: 'application_pdf_legacy' };
+  config.formTitle = { en: 'TEST APPLICATION FORM' };
+  const form = (config.rules as JsonObject).form as JsonObject;
+  const fields = form.fields as JsonObject[];
+  const lines: JsonObject[] = [];
+  for (let index = 1; index <= count; index += 1) {
+    const id = `long_${String(index)}`;
+    fields.push({
+      id,
+      section: 'service',
+      type: 'text',
+      label: { en: `Long ${String(index)}`, bn: 'দীর্ঘ' },
+      required: false,
+      maxLength: 200,
+    });
+    lines.push({ field: id, label: { en: 'Long', bn: 'দীর্ঘ' } });
+  }
+  config.pdf = { examinations: ['madhyamik'], lines };
+}

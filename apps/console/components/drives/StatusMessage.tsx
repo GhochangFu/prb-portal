@@ -29,6 +29,7 @@ const TEXTS: Readonly<Record<Exclude<DriveNotice, 'in_progress'>, string>> = {
   candidates_failed: TEXT.candidatesFailed,
   not_ready: TEXT.driveNotReady,
   unreadable: TEXT.versionUnreadable,
+  layout_overflow: TEXT.layoutOverflow,
   withdrawn: DRIVE_TEXT.withdrawnDone,
   withdrawal_reason_required: DRIVE_TEXT.withdrawalReasonRequired,
 };

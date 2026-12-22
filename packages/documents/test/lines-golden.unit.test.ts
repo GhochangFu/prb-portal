@@ -104,7 +104,11 @@ describe('R1-88 the legacy PDF of a drive with no pdf block (pins)', () => {
     expect(htmlHash(LEGACY_APPLICATION_PDF, 'en', modelOf(F1))).toBe(LS_F1_V1);
     expect(htmlHash(LEGACY_APPLICATION_PDF_V2, 'en', modelOf(F1))).toBe(LS_F1_V2);
     expect(htmlHash(LEGACY_APPLICATION_PDF_V2, 'en', modelOf(F1, EDITED_AT))).toBe(LS_F1E_V2);
-    expect(htmlHash(LEGACY_APPLICATION_PDF_V2, 'bn', modelOf(F4B))).toBe(LS_F4B_V2);
+    // R1-94: F4B is EWS (G with ews true), so its model has the category text EWS. The pin of the
+    // template takes the category text of main, to show that version 2 does not change.
+    expect(
+      htmlHash(LEGACY_APPLICATION_PDF_V2, 'bn', { ...modelOf(F4B), category_text: 'General' }),
+    ).toBe(LS_F4B_V2);
     expect(textHash(LEGACY_APPLICATION_PDF)).toBe(LT_V1);
     expect(textHash(LEGACY_APPLICATION_PDF_V2)).toBe(LT_V2);
   });

@@ -69,7 +69,9 @@ describe('the template application_pdf_legacy', () => {
   it('TC-R1-76-17 the library has the standard and the legacy template', () => {
     // R1-22 Q13 (b): version 2 of each code is in the library also.
     // R1-88: version 3 of application_pdf_legacy (the lines of the drive file).
-    expect(LIBRARY).toHaveLength(5);
+    // R1-94: version 4 of application_pdf_legacy (no EWS line) and version 5 (the lines, with the
+    // R1-94 model).
+    expect(LIBRARY).toHaveLength(7);
     for (const template of LIBRARY) {
       expect(template.kind).toBe('application_pdf');
       for (const language of ['en', 'bn'] as const) {
@@ -85,7 +87,7 @@ describe('the template application_pdf_legacy', () => {
     const found = legacy();
     expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
     expect(LEGACY_APPLICATION_PDF.version).toBe(1);
-    expect(found.version).toBe(2);
+    expect(found.version).toBe(4);
     expect(found.model).toBe('legacy');
 
     expect(() => {

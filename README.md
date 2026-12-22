@@ -2540,9 +2540,9 @@ A drive file can have the optional top-level key `pdf` (only with the template
 field, label `en` and the optional `bn`, `hidden` rule) that page 2 of the legacy PDF prints, in the order of the
 file. Plan: [R1-88](docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md).
 
-- A drive file with no key `pdf` keeps its hash, template version `2` and the PDF of R1-76. No file
-  of `drives/` has the key.
-- With the key, the job uses version `3`. The fixed part of the layout (header, photo, signature,
+- A drive file with no key `pdf` keeps its hash and the PDF of R1-76 (template version `4` since
+  R1-94: no EWS line). No file of `drives/` has the key.
+- With the key, the job uses version `3` (version `5` since R1-94). The fixed part of the layout (header, photo, signature,
   declaration, watermark, Code 39, checksum) does not change; the 7 R1-76 rows of the constable
   fields print only when the drive lists them as lines.
 - Limits: labels of 1 to 50 code points; `25 - 7 * (examinations - 1)` lines (25, 18, 11, 4); a line
@@ -2552,6 +2552,27 @@ file. Plan: [R1-88](docs/superpowers/plans/items/R1-88-pdf-lines-by-drive.md).
   `omit`); an empty value prints nothing after the colon.
 - A page 2 that cannot hold its text stops the job with `legacy_layout_overflow` (never a cut text).
   The lines change only with a new published drive version.
+- R1-90: the drive file check (upload and publish) refuses a `pdf` block whose longest possible
+  values cannot fit page 2, with `{ path: 'pdf', code: 'legacy_layout_overflow' }`. The check
+  counts a name of 100 and a board of 200 code points, the longest value of each line (`text`:
+  its `maxLength`; `pick_list`: the longest English label; `Not Applicable`) and the longest
+  declaration texts. To repair the file, use shorter labels, a smaller `maxLength`, or fewer lines
+  or examination rows. The check runs only at the upload (`drive-config record`) and at the
+  publish steps (prepare, approve, publish): the publish refuses the version with
+  `legacy_layout_overflow` (API 422). A version that is already stored always loads again, for
+  example in the PDF job (owner answer Q4 (b) of #122). Plan:
+  [R1-90](docs/superpowers/plans/items/R1-90-legacy-layout-overflow.md).
+
+### The category EWS on the legacy PDF (R1-94)
+
+The category line shows `Category : EWS` for an EWS candidate: the stored category `E` (the own
+option of a drive), or `G` with the stored answer `ews` true (the value of the profile category
+EWS). No PDF has a separate EWS line. Each other category prints its option label. The watermark,
+the barcodes and the checksum keep the drive code (`G` or `E`). A drive with no key `pdf` gets
+template version `4` (version 2 without the EWS line); versions 1 and 2 stay for their stored PDFs.
+A line of the field `ews` in a `pdf` block does not print, and a drive with the key `pdf` gets
+version `5` (the texts of version 3 with this model; version 3 stays for its stored PDFs). Plan:
+[R1-94](docs/superpowers/plans/items/R1-94-pdf-category-ews.md).
 
 ## Legacy fields (R1-61)
 

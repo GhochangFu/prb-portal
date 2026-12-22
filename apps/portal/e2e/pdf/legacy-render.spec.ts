@@ -313,7 +313,6 @@ test('TC-R1-76-40 page 1 has the labels and the values of the legacy form', asyn
         'Name in Full : PRIYA SEN',
         'Gender : Female',
         'Category : SC',
-        'EWS : Not Applicable',
         'Date of Birth : 31/07/1999',
         "Father's Name : GOUTAM SEN",
         "Mother's Name : RINA SEN",
@@ -343,14 +342,9 @@ test('TC-R1-76-40 page 1 has the labels and the values of the legacy form', asyn
   // The 4 values of 1 row are on 1 line, and so are the 2 names and the marital status.
   const sameLine = (parts: string[]) =>
     lines.some((line) => missingInOrder([line], parts, false).length === 0);
-  expect(
-    sameLine([
-      'Gender : Female',
-      'Category : SC',
-      'EWS : Not Applicable',
-      'Date of Birth : 31/07/1999',
-    ]),
-  ).toBe(true);
+  expect(sameLine(['Gender : Female', 'Category : SC', 'Date of Birth : 31/07/1999'])).toBe(true);
+  // R1-94 (owner answer Q2 of #121): no PDF has an EWS line; the category line carries EWS.
+  expect(lines.some((line) => line.includes('EWS :'))).toBe(false);
   expect(sameLine(["Father's Name : GOUTAM SEN", "Mother's Name : RINA SEN"])).toBe(true);
   expect(sameLine(['Marital Status : Un-Married', 'Husband Name :'])).toBe(true);
 
@@ -668,6 +662,27 @@ test('TC-R1-76-47 a missing optional value prints as an empty value', async () =
     'Not given',
   ]) {
     expect(all, part).not.toContain(part);
+  }
+});
+
+test('TC-R1-94-11 an EWS candidate has Category : EWS and no EWS line, in the en and the bn PDF', async () => {
+  // F4 and F4B are EWS (category G and ews true); the HTML of bn is the same with Bengali first.
+  for (const [candidate, language] of [
+    [F4, 'en'],
+    [F4B, 'bn'],
+  ] as const) {
+    const pdf = await renderer.render(legacyHtmlOf(legacyView(candidate), language));
+    const [one] = pagesOf(pdf);
+    if (one === undefined) throw new Error('no page 1');
+    const lines = linesText(one);
+    expect(
+      lines.some((line) => line.includes('Category : EWS')),
+      language,
+    ).toBe(true);
+    expect(
+      lines.some((line) => line.includes('EWS :')),
+      language,
+    ).toBe(false);
   }
 });
 

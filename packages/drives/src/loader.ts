@@ -11,6 +11,7 @@ import { DRIVE_LIMITS } from './limits.js';
 import { sha256Hex } from './sha256.js';
 import { encodeUtf8 } from './utf8.js';
 import { DOCUMENT_SLOT_PREFIX, EDIT_PROFILE_FIELDS } from './edit-window.js';
+import { checkLegacyLayout } from './legacy-layout.js';
 import { checkPdfFields } from './pdf.js';
 import { PREVIEW_UPLOAD_IDS } from './preview.js';
 import { OBC_FORM_OPTIONS, OBC_FORM_REFUSED_OPTIONS } from './seat-matrix.js';
@@ -29,6 +30,12 @@ import type { AreaCodes } from './profile-areas.js';
 export interface LoadOptions {
   /** With the set, each code of `profileAreas` must be in it. With no set, no code is checked. */
   areaCodes?: AreaCodes;
+  /**
+   * R1-90: with `true`, a `pdf` block whose longest values cannot fit page 2 gives
+   * `legacy_layout_overflow`. Only the upload and the publish set it (owner answer Q4 (b) of #122):
+   * a version that is already stored always loads again.
+   */
+  layoutCheck?: boolean;
 }
 
 const FILE_NAME = /^v([1-9][0-9]{0,5})\.json$/;
@@ -378,6 +385,16 @@ function checkRules(
   checkEditFields(config, checked.facts?.editWindow ?? null, errors);
   checkPdfFields(config, checked.facts?.pdf ?? null, errors);
   checkSeatObcForm(config, checked.seatObcForm, errors);
+  // R1-90: only at upload and at publish, and only a file with no other error (1 error for 1
+  // fault): the worst page 2 needs valid lines, a valid declaration and the form fields.
+  if (options.layoutCheck === true && errors.size === 0) {
+    checkLegacyLayout(
+      config,
+      checked.facts?.pdf ?? null,
+      checked.facts?.declaration ?? null,
+      errors,
+    );
+  }
   return config;
 }
 

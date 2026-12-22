@@ -82,6 +82,15 @@ describe('drive configuration texts and formats', () => {
     expect(TEXT.changedObject).toBe('Changed (see the configuration file)');
   });
 
+  it('TC-R1-90-18 (publish) legacy_layout_overflow has its own text and notice', () => {
+    const text =
+      'This version does not fit page 2 of the application PDF. Upload a new version with fewer or shorter PDF lines.';
+    expect(actionMessage({ status: 422, error: 'legacy_layout_overflow' })).toBe(text);
+    expect(noticeOf(422, errorOf({ error: 'legacy_layout_overflow' }))).toEqual({
+      notice: 'layout_overflow',
+    });
+  });
+
   it('TC-R1-29-70 (notice) an answer of the admin group maps to a notice of a page', () => {
     expect(noticeOf(409, errorOf({ error: 'invalid_state', state: 'refused' }))).toEqual({
       notice: 'changed',

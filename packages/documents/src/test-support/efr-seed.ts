@@ -220,15 +220,16 @@ export const MAX_LABEL = {
 
 /**
  * DRV_MAX(lines, examinations), as an edit after efrDriveEdit: the 20 test fields, the given
- * examinations and the first `lines` entries of (the 11 fields of PDF_EFR, then t01 to t20), each
+ * examinations and the first `lines` entries of (t01 to t20, then the 11 fields of PDF_EFR), each
  * with MAX_LABEL.
  */
 export function maxDriveEdit(lines: number, examinations: readonly string[]): DriveEdit {
   return (config) => {
     fieldsOf(config).push(...copy(MAX_FIELDS));
+    // R1-90: the 20 short test fields first, so that each longest list fits the worst page 2.
     const fields = [
-      ...PDF_EFR.lines.map((entry) => String(entry.field)),
       ...MAX_FIELDS.map((field) => String(field.id)),
+      ...PDF_EFR.lines.map((entry) => String(entry.field)),
     ];
     config.pdf = {
       examinations: [...examinations],
@@ -259,13 +260,16 @@ const REMARKS_FIELDS: readonly Record<string, unknown>[] = Array.from(
   }),
 );
 
-/** DRV_LONG, as an edit after efrDriveEdit: 14 text fields of 200 code points and 14 lines. */
+/**
+ * DRV_LONG, as an edit after efrDriveEdit: the 14 text fields of 200 code points, and 1 line
+ * (remarks_1). R1-90: the drive check refuses a block whose worst page 2 cannot fit, so the file
+ * has only the lines that fit; the tests of the page fit give their own `pdf` facts.
+ */
 export function longDriveEdit(config: Record<string, unknown>): void {
   fieldsOf(config).push(...copy(REMARKS_FIELDS));
   const pdf = config.pdf as { lines: Record<string, unknown>[] };
-  for (const field of REMARKS_FIELDS) {
-    pdf.lines.push({ field: field.id, label: copy(field.label) });
-  }
+  const [first] = REMARKS_FIELDS;
+  if (first !== undefined) pdf.lines.push({ field: first.id, label: copy(first.label) });
 }
 
 /** The edit of efrDrive, efrView and efrSeedOptions: efrDriveEdit, then `edit`. */
@@ -433,8 +437,22 @@ export const EMAXB: LegacyCandidate = { ...EMAX, profile: F4B.profile };
 /** The value of each remarks field of ELONG: 200 code points, the widest letter. */
 const LONG_REMARK = 'WB-SECRET-VALUE-' + 'W'.repeat(184);
 
-/** ELONG: E1 with the 14 remarks fields of 200 code points each (on DRV_LONG). */
+/**
+ * ELONG: E1 with the 14 remarks fields of 200 code points each (on DRV_LONG) and a Madhyamik board
+ * of 3016 code points. R1-90: a drive file that loads fits each candidate whose values keep their
+ * limits; only a value over its limit (a board of more than 200 code points) can still fill page 2.
+ * The model refuses it (`legacy_layout_overflow`, the last guard).
+ */
 export const ELONG: LegacyCandidate = withValues(
-  { ...E1, applicationNo: 'EF27000005' },
+  {
+    ...E1,
+    applicationNo: 'EF27000005',
+    profile: {
+      ...E1.profile,
+      education: E1.profile.education.map((row) =>
+        row.level === 'madhyamik' ? { ...row, board: 'WB-SECRET-VALUE-' + 'W'.repeat(3000) } : row,
+      ),
+    },
+  },
   Object.fromEntries(REMARKS_FIELDS.map((field) => [String(field.id), LONG_REMARK])),
 );

@@ -212,7 +212,7 @@ describe('runApplicationPdf with the legacy template', () => {
     expect(row).toMatchObject({
       kind: 'application_pdf',
       template_code: 'application_pdf_legacy',
-      template_version: 2,
+      template_version: 4,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
@@ -244,7 +244,7 @@ describe('runApplicationPdf with the legacy template', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 2,
+      templateVersion: 4,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -256,6 +256,29 @@ describe('runApplicationPdf with the legacy template', () => {
       const result = await checkAuditChain({ url: w.audit.appUrl, database: DATABASE, table });
       expect(result, table).toMatchObject({ status: 'ok', reason: null });
     }
+  });
+
+  it('TC-R1-94-10 the job makes version 4 for an EWS candidate: Category : EWS and no EWS line', async () => {
+    const w = world();
+    const ews: LegacyCandidate = {
+      ...F1,
+      profile: { ...F1.profile, personal: { ...F1.profile.personal, category: 'EWS' } },
+    };
+    const { applicationId } = await seedLegacy(w, ews);
+    const { deps, renderer } = setup(w, { checksumKey: K1 });
+    await expect(
+      runApplicationPdf(deps, job(applicationId), run('pdf-drive_a-94')),
+    ).resolves.toEqual({ status: 'made' });
+    const [row] = await w.documents(applicationId);
+    expect(row).toMatchObject({
+      template_code: 'application_pdf_legacy',
+      template_version: 4,
+      language: 'en',
+    });
+    expect(renderer.calls).toHaveLength(1);
+    const html = renderer.calls[0] ?? '';
+    expect(html).toContain('Category : <b>EWS</b>');
+    expect(html).not.toContain('EWS :');
   });
 
   it('TC-R1-76-33 a drive with no key templates keeps application_pdf_standard (version 2 since R1-22 Q13, with the HTML of version 1)', async () => {

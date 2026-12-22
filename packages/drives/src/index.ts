@@ -7,6 +7,19 @@ export {
   PDF_LINES_TEMPLATE_CODES,
 } from './limits.js';
 export { maxPdfLines } from './pdf.js';
+export {
+  DEFAULT_DECLARATION_POINTS,
+  LEGACY_EWS_FIELD,
+  LEGACY_WORST,
+  LINES_ROW,
+  PAGE_2_LINES_LIMITS,
+  defaultDeclarationSetOf,
+  legacyItemNumber,
+  legacyPage2WorstHeight,
+  longestLineValue,
+  page2HeightOf,
+} from './legacy-layout.js';
+export type { DefaultDeclarationSet, LegacyFit, Page2Counts } from './legacy-layout.js';
 export { canonicalText } from './canonical.js';
 export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
