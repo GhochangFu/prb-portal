@@ -1,7 +1,6 @@
 // Helpers of the tests of `drive-config record`: a run of the command in the test process, the
 // test trees of the record tests and the checks of the output lines (design §16).
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect } from 'vitest';
@@ -158,18 +157,4 @@ function reverseKeys(value: unknown): unknown {
 /** A text of the same JSON value with other white space and another key order. */
 export function reformatted(text: string): string {
   return `${JSON.stringify(reverseKeys(JSON.parse(text)), null, '\t')}\n\n`;
-}
-
-/** A free TCP port of the host with no server. */
-export async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-  return port;
 }
