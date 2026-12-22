@@ -41,10 +41,12 @@ import {
   checkEducation,
   checkLanguages,
   checkPersonal,
-  checkStateCategory,
+  checkResidenceState,
+  checkStateMaster,
   encryptAadhaar,
   istYearOf,
   lockMastersShared,
+  lockedStateOf,
   parseAadhaarForm,
   parseAddressForm,
   parseEducationForm,
@@ -52,6 +54,7 @@ import {
   parsePersonalForm,
   readAddressMasters,
   readProfileRow,
+  readStateMaster,
   sectionDiff,
   writeSection,
   type AadhaarView,
@@ -59,6 +62,7 @@ import {
   type Category,
   type Community,
   type FieldError,
+  type PersonalValues,
   type ProfileRow,
   type ProfileView,
   type SectionChange,
@@ -172,6 +176,27 @@ function addressChange(
     : { section: 'address', values, personal };
 }
 
+// R1-93 (owner answer Q7 b): the change of the personal details. The state of the body is stored
+// only when the row has no locked state (a locked state never changes: the refuse step refuses
+// another state).
+function personalChange(
+  values: PersonalValues,
+  stateCode: string | null,
+  row: ProfileRow | undefined,
+): Extract<SectionChange, { section: 'personal' }> {
+  return stateCode === null || lockedStateOf(row) !== null
+    ? { section: 'personal', values }
+    : { section: 'personal', values, residenceStateCode: stateCode };
+}
+
+// R1-93 (owner answer Q7 b): the error of an address whose state is not the locked state.
+function addressStateErrors(values: AddressSection, row: ProfileRow | undefined): FieldError[] {
+  const locked = lockedStateOf(row);
+  return locked !== null && values.permanent.stateCode !== locked
+    ? [{ path: 'permanent.stateCode', code: 'state_locked' }]
+    : [];
+}
+
 // The stored category as a value of CATEGORIES, or null.
 function categoryOf(value: string | null): Category | null {
   return CATEGORIES.find((item) => item === value) ?? null;
@@ -196,6 +221,7 @@ function emptyRow(accountId: string): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    residenceStateCode: null,
     aadhaar: null,
     permanent: null,
     communicationSameAsPermanent: null,
@@ -216,9 +242,18 @@ function changedRow(
   const base = { ...(row ?? emptyRow(accountId)), version };
   switch (change.section) {
     case 'personal':
-      return { ...base, ...change.values };
+      return {
+        ...base,
+        ...change.values,
+        residenceStateCode: base.residenceStateCode ?? change.residenceStateCode ?? null,
+      };
     case 'address':
-      return { ...base, ...change.values, ...(change.personal ?? {}) };
+      return {
+        ...base,
+        ...change.values,
+        ...(change.personal ?? {}),
+        residenceStateCode: base.residenceStateCode ?? change.values.permanent.stateCode,
+      };
     case 'education':
       return { ...base, education: change.items };
     case 'languages':
@@ -268,10 +303,19 @@ export class ProfileService {
     const checked = checkPersonal(form.value);
     if (!checked.ok) throw profileInvalid(checked.fields);
     const values = checked.value;
+    const stateCode = form.value.permanentStateCode ?? null;
     return this.save(req, form.value.version, {
-      ...formPlan({ section: 'personal', values }),
-      // R1-93: an address in another state permits only UR.
-      refuse: (row) => checkStateCategory(row?.permanent?.stateCode ?? null, values.category),
+      section: 'personal',
+      action: ACTIONS.personal,
+      diff: (row) => sectionDiff(row, personalChange(values, stateCode, row)),
+      change: (_accountId, row) => personalChange(values, stateCode, row),
+      // R1-93 (owner answer Q7 b): the confirmation of a new state, the lock of a stored state, and
+      // UR only for another state.
+      refuse: (row) => checkResidenceState(form.value, lockedStateOf(row), values.category),
+      // The state of the body is a row of the state master, active.
+      ...(stateCode === null
+        ? {}
+        : { masters: (db) => checkStateMaster(db, 'permanentStateCode', stateCode) }),
     });
   }
 
@@ -288,6 +332,8 @@ export class ProfileService {
       action: ACTIONS.address,
       diff: (row) => sectionDiff(row, addressChange(values, row)),
       change: (_accountId, row) => addressChange(values, row),
+      // R1-93 (owner answer Q7 b): the state of the permanent address is the locked state.
+      refuse: (row) => addressStateErrors(values, row),
       masters: (db) => addressMasterErrors(db, values),
     });
   }
@@ -521,6 +567,14 @@ export class ProfileService {
     const permanentMasters = permanent === null ? null : await readAddressMasters(db, permanent);
     const communicationMasters =
       communication === null ? null : await readAddressMasters(db, communication);
+    // R1-93: the master row of the locked state, from the address masters when they have it.
+    const locked = lockedStateOf(row);
+    const residenceState =
+      locked === null
+        ? null
+        : permanentMasters?.state.code === locked
+          ? permanentMasters.state
+          : await readStateMaster(db, locked);
     return buildProfileView({
       account: {
         name: account.name,
@@ -532,6 +586,7 @@ export class ProfileService {
       permanentMasters,
       communicationMasters,
       aadhaar,
+      residenceState,
     });
   }
 }

@@ -183,10 +183,18 @@ describe('marksOf', () => {
   });
 });
 
+// R1-93: the locked state of permanent residence (the form then has no state select).
+const WB = { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true };
+
 describe('the personal form', () => {
   it('R1-61 P17 the order of the fields; the husband and the other religion show only when chosen', () => {
     const { container } = render(
-      createElement(PersonalForm, { lang: 'en', version: 5, personal: PERSONAL }),
+      createElement(PersonalForm, {
+        lang: 'en',
+        version: 5,
+        personal: PERSONAL,
+        permanentState: WB,
+      }),
     );
     expect(fieldIds(container)).toStrictEqual([
       'fatherName',
@@ -285,7 +293,12 @@ describe('the personal form', () => {
 
   it('TC-R1-61-86 the browser rule refuses Rajbansi with OBC and sends no request', async () => {
     const { container } = render(
-      createElement(PersonalForm, { lang: 'en', version: 5, personal: PERSONAL }),
+      createElement(PersonalForm, {
+        lang: 'en',
+        version: 5,
+        personal: PERSONAL,
+        permanentState: WB,
+      }),
     );
     fireEvent.change(select(container, 'maritalStatus'), { target: { value: 'unmarried' } });
     fireEvent.change(select(container, 'community'), { target: { value: 'rajbansi' } });
@@ -306,6 +319,7 @@ describe('the personal form', () => {
         lang: 'en',
         version: 5,
         personal: { ...PERSONAL, maritalStatus: 'married', husbandName: 'RAHUL DAS' },
+        permanentState: WB,
       }),
     );
     // The name was in the form; the candidate then selects Unmarried.

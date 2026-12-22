@@ -201,7 +201,7 @@ describe('R1-93 the locked state of permanent residence', () => {
     expect(sectionDiff(row({}), { section: 'personal', values })).toBeNull();
   });
 
-  it('TC-R1-93-78 the view has personal.permanentState', () => {
+  it('TC-R1-93-78 the view has permanentState', () => {
     const account = {
       name: 'ANANYA MONDAL',
       dateOfBirth: '2003-08-14',
@@ -214,21 +214,23 @@ describe('R1-93 the locked state of permanent residence', () => {
       communicationMasters: null,
       aadhaar: null,
     };
-    expect(buildProfileView({ ...base, row: undefined }).personal.permanentState).toBeNull();
+    expect(buildProfileView({ ...base, row: undefined }).permanentState).toBeNull();
     expect(
       buildProfileView({
         ...base,
         row: row({ residenceStateCode: 'IN-AS' }),
         residenceState: ASSAM,
-      }).personal.permanentState,
+      }).permanentState,
     ).toStrictEqual(ASSAM);
     const withAddress = buildProfileView({
       ...base,
       row: row({ permanent: ADDR3 }),
       permanentMasters: { state: ASSAM, district: null, subdivision: null, policeStation: null },
     });
-    expect(withAddress.personal.permanentState).toStrictEqual(ASSAM);
-    // The key is the last key of personal (the JSON text keeps the order).
-    expect(Object.keys(withAddress.personal).at(-1)).toBe('permanentState');
+    expect(withAddress.permanentState).toStrictEqual(ASSAM);
+    // The key is after address, not in personal (the snapshot of an application copies personal).
+    const keys = Object.keys(withAddress);
+    expect(keys.indexOf('permanentState')).toBe(keys.indexOf('address') + 1);
+    expect(Object.keys(withAddress.personal)).not.toContain('permanentState');
   });
 });

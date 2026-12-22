@@ -89,6 +89,7 @@ const FULL: ProfileView = {
   contact: { mobile: '9876500001', email: 'ananya@example.test' },
   aadhaar: { last4: '2346' },
   address: { permanent: ADDR, communicationSameAsPermanent: true, communication: null },
+  permanentState: null,
   education: [
     {
       level: 'madhyamik',
@@ -118,6 +119,7 @@ const FULL: ProfileView = {
 const OLD: ProfileView = {
   ...FULL,
   personal: { ...FULL.personal, maritalStatus: null, husbandName: null },
+  permanentState: null,
   education: FULL.education.map((item) => ({ ...item, marks: null, grade: null })),
   pendingSections: ['personal', 'education'],
 };

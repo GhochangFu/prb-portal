@@ -167,12 +167,14 @@ describe('an address in another state', () => {
     await refused({ ...ADDR1, policeStationCode: null }, [
       { path: 'permanent.policeStationCode', code: 'required' },
     ]);
-    // (n) An inactive state; (o) a state that is not there; (p) no state.
+    // (n) An inactive state; (o) a state that is not there; (p) no state. R1-93 (owner answer Q7 b):
+    // after (a) the state IN-AS is locked, so another state is refused with state_locked before the
+    // check of the masters (TC-R1-93-82 checks master_inactive and master_unknown).
     await refused({ ...ADDR3, stateCode: 'IN-LD' }, [
-      { path: 'permanent.stateCode', code: 'master_inactive' },
+      { path: 'permanent.stateCode', code: 'state_locked' },
     ]);
     await refused({ ...ADDR3, stateCode: 'IN-ZZ' }, [
-      { path: 'permanent.stateCode', code: 'master_unknown' },
+      { path: 'permanent.stateCode', code: 'state_locked' },
     ]);
     await refused({ ...ADDR3, stateCode: null }, [
       { path: 'permanent.stateCode', code: 'required' },
@@ -196,26 +198,13 @@ describe('an address in another state', () => {
       { path: 'permanent.policeStationName', code: 'required' },
     ]);
 
-    // (t) Back to West Bengal (after (a): the last saved address is an address in IN-AS).
-    const changesBefore = (await w.auditChanges('candidate_profile')).length;
-    await accepted(ADDR1);
+    // (t) Back to West Bengal: R1-93 (owner answer Q7 b) refuses it, the state IN-AS is locked.
+    await refused(ADDR1, [{ path: 'permanent.stateCode', code: 'state_locked' }]);
     expect(await w.profileRow(id)).toMatchObject({
-      perm_state_code: 'IN-WB',
-      perm_district_code: 'TD1',
-      perm_subdivision_code: 'TS11',
-      perm_police_station_code: 'TP111',
-      perm_district_name: null,
-      perm_police_station_name: null,
-    });
-    const changes = (await w.auditChanges('candidate_profile')).slice(changesBefore);
-    expect(changes).toHaveLength(1);
-    expect(changes[0]?.old_row).toMatchObject({
+      residence_state_code: 'IN-AS',
+      perm_state_code: 'IN-AS',
       perm_district_name: districtName,
       perm_police_station_name: policeStationName,
-    });
-    expect(changes[0]?.new_row).toMatchObject({
-      perm_district_name: null,
-      perm_police_station_name: null,
     });
 
     expect(statuses).not.toContain(500);

@@ -18,6 +18,7 @@ export type FieldCode =
   | 'confirm_mismatch'
   | 'community_category'
   | 'other_state_ur_only'
+  | 'state_locked'
   | 'marks_out_of_range'
   | 'too_many_decimals';
 

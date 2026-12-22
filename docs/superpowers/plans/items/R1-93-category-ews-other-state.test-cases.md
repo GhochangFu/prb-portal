@@ -65,7 +65,7 @@ database; `integration` = the API with a real PostgreSQL; `e2e` = Playwright on 
 | TC-R1-93-75 | unit        | `checkPersonal` with no context (the check before the row read) does not run the state rules.                                                          |
 | TC-R1-93-76 | unit        | `lockedStateOf`: the stored state of residence, else the state of the stored permanent address, else null.                                             |
 | TC-R1-93-77 | unit        | `sectionDiff` of a personal change that sets the state has the key `residenceStateCode`.                                                               |
-| TC-R1-93-78 | unit        | `buildProfileView`: `personal.permanentState` is the state master, else the state of the address, else null.                                           |
+| TC-R1-93-78 | unit        | `buildProfileView`: `permanentState` (after `address`) is the state master, else the state of the address, else null.                                  |
 | TC-R1-93-80 | integration | A personal save with a new state and its confirmation stores the state; the view and the audit event have it.                                          |
 | TC-R1-93-81 | integration | A personal save with a new state in another state and a reserved category: 422 `other_state_ur_only`; UR is accepted.                                  |
 | TC-R1-93-82 | integration | A personal save with another state after the state is stored: 422 `state_locked`, no change.                                                           |

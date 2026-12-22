@@ -62,6 +62,7 @@ function row(changes: Partial<ProfileRow> = {}): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    residenceStateCode: null,
     aadhaar: null,
     permanent: null,
     communicationSameAsPermanent: null,

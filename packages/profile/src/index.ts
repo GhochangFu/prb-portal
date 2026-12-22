@@ -21,6 +21,7 @@ export type { AadhaarCipherText, AadhaarCryptoErrorCode } from './aadhaar/crypto
 export {
   MASTERS_LOCK,
   checkAddressMasters,
+  checkStateMaster,
   listAreaMasters,
   listDistricts,
   listPoliceStationsOfDistrict,
@@ -42,6 +43,7 @@ export {
   readAddressMasters,
   readParentNames,
   readProfileRow,
+  readStateMaster,
   writeSection,
 } from './profile/store.js';
 export type {

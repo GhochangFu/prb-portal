@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { V1280 } from '../helpers';
 import { en } from './legacy-texts';
 import { rowValue } from './page-helpers';
-import { A1 } from './world';
+import { A1, PERS1 } from './world';
 import { expect, test } from './fixtures';
 
 const ADDRESS_PUT = '/candidate/v1/profile/address';
@@ -25,16 +25,18 @@ function puts(page: Page, path: string): () => number {
 test.describe('the state confirmation of the address', () => {
   test('TC-R1-61-103 the state confirmation in the form', async ({ page, world }) => {
     await page.setViewportSize(V1280);
-    const account = await world.seedAccount(A1);
-    await world.seedOld(account.id);
+    // R1-93 (owner answer Q7 b): a saved state is locked and the address form has no confirmation
+    // select then. The test uses a profile with the personal details (sent with no state) and no
+    // address, so the form asks the state and its confirmation.
+    await world.seedAccount(A1);
     await world.logIn(page, A1);
+    expect((await world.api(page).put('personal', { version: 0, ...PERS1 })).status()).toBe(200);
     await page.goto('/profile?edit=address');
 
     const permanent = page.getByRole('group', { name: 'Permanent address' });
     const state = permanent.locator('#permanent-stateCode');
     const confirm = permanent.getByLabel('Confirm state of permanent residence');
-    await expect(state).toHaveValue('IN-WB');
-    // The form opens with an empty confirmation for an old address.
+    await state.selectOption({ label: 'West Bengal' });
     await expect(confirm).toHaveValue('');
     await expect(confirm.locator('option')).toHaveText([
       'Select state',
@@ -55,6 +57,20 @@ test.describe('the state confirmation of the address', () => {
     expect(confirmBox).not.toBeNull();
     expect(Math.abs((stateBox?.y ?? 0) - (confirmBox?.y ?? 1000))).toBeLessThan(2);
     expect(confirmBox?.x ?? 0).toBeGreaterThan(stateBox?.x ?? 0);
+
+    // A change of the state clears the confirmation.
+    await confirm.selectOption({ label: 'West Bengal' });
+    await expect(confirm).toHaveValue('IN-WB');
+    await state.selectOption({ label: 'Assam' });
+    await expect(confirm).toHaveValue('');
+    await state.selectOption({ label: 'West Bengal' });
+    await permanent.getByLabel('House, street and locality').fill('12/3 Station Road');
+    await permanent.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
+    await permanent.getByLabel('Police station').selectOption({ label: 'Asansol (North)' });
+    await permanent.getByLabel('Post office').fill('Ushagram');
+    await permanent.getByLabel('PIN code').fill('713303');
+    await permanent.getByLabel('Nearest railway station').fill('Asansol Junction');
+    await page.getByRole('radio', { name: 'Yes', exact: true }).check();
 
     // A state that is not the state of the address (Assam is the other state of the masters
     // fixture; Jharkhand of the test case is not in it): the text on the field, 0 PUT.
@@ -79,13 +95,12 @@ test.describe('the state confirmation of the address', () => {
     ).toBe('IN-WB');
     expect((await answer).status()).toBe(200);
 
-    // A change of the state clears the confirmation.
+    // After the save the state is locked: no state select and no confirmation select.
     await page.goto('/profile?edit=address');
-    await expect(confirm).toHaveValue('');
-    await confirm.selectOption({ label: 'West Bengal' });
-    await expect(confirm).toHaveValue('IN-WB');
-    await state.selectOption({ label: 'Assam' });
-    await expect(confirm).toHaveValue('');
+    await expect(permanent.getByRole('group', { name: 'State', exact: true })).toContainText(
+      'West Bengal',
+    );
+    await expect(confirm).toHaveCount(0);
   });
 });
 

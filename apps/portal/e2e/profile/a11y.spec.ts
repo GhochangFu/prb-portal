@@ -24,10 +24,7 @@ async function addressWithErrors(page: Page): Promise<void> {
   await page.goto('/profile?edit=address');
   const station = page.getByLabel('Police station');
   await expect(station).toHaveValue(ADDR1.policeStationCode);
-  await page.getByLabel(/^State/).selectOption({ label: 'West Bengal' });
-  await page
-    .getByLabel('Confirm state of permanent residence')
-    .selectOption({ label: 'West Bengal' });
+  // R1-93 (owner answer Q7 b): the saved state West Bengal is locked (no state select).
   await page.getByLabel('District').selectOption({ label: 'Paschim Bardhaman' });
   await station.selectOption('');
   await page.getByLabel('PIN code').fill('71330');
@@ -38,13 +35,16 @@ async function addressWithErrors(page: Page): Promise<void> {
 }
 
 // The address form with another state (Assam): the district and the police station are text
-// fields.
+// fields. R1-93 (owner answer Q7 b): the permanent state is locked, so the communication address
+// has the other state.
 async function addressInOtherState(page: Page): Promise<void> {
   await page.goto('/profile?edit=address');
-  await expect(page.getByLabel('Police station')).toHaveValue(ADDR1.policeStationCode);
-  await page.getByLabel(/^State/).selectOption({ label: 'Assam' });
-  await expect(page.getByLabel('District')).toHaveAttribute('type', 'text');
-  await expect(page.getByLabel('Police station')).toHaveAttribute('type', 'text');
+  await expect(page.getByLabel('Police station').first()).toHaveValue(ADDR1.policeStationCode);
+  await page.getByRole('radio', { name: 'No', exact: true }).check();
+  const communication = page.getByRole('group', { name: 'Address for communication' });
+  await communication.getByLabel(/^State/).selectOption({ label: 'Assam' });
+  await expect(communication.getByLabel('District')).toHaveAttribute('type', 'text');
+  await expect(communication.getByLabel('Police station')).toHaveAttribute('type', 'text');
 }
 
 test.describe('the accessibility of the profile', () => {

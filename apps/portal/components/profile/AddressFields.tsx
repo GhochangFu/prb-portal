@@ -17,6 +17,8 @@ export interface AddressFieldsProps {
   errorOf: (field: string) => string | undefined;
   /** The name and id of the select that confirms the state (the permanent address). */
   confirmName?: string | undefined;
+  /** R1-93: the locked state of permanent residence (the permanent address only). */
+  locked?: { code: string; name: string } | undefined;
 }
 
 export function AddressFields({
@@ -26,6 +28,7 @@ export function AddressFields({
   stored,
   errorOf,
   confirmName,
+  locked,
 }: AddressFieldsProps): ReactElement {
   const text = (
     field: 'line' | 'postOffice' | 'pinCode' | 'railwayStation',
@@ -66,6 +69,7 @@ export function AddressFields({
           }
           errorOf={errorOf}
           confirmName={confirmName}
+          locked={locked}
         >
           {text('postOffice', 2)}
           {text('pinCode', 1, { inputMode: 'numeric' })}

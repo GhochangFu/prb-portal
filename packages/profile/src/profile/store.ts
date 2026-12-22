@@ -20,6 +20,9 @@ export interface ProfileRow {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  // R1-93: the state of permanent residence (owner answer Q7 b). null: not stored (a row from
+  // before the rule reads the state of its permanent address: lockedStateOf).
+  residenceStateCode: string | null;
   aadhaar: AadhaarCipherText | null;
   permanent: AddressValues | null;
   communicationSameAsPermanent: boolean | null;
@@ -70,6 +73,7 @@ interface DbProfileRow {
   religion: string | null;
   religion_other: string | null;
   community: string | null;
+  residence_state_code: string | null;
   aadhaar_ciphertext: Buffer | null;
   aadhaar_key_id: string | null;
   comm_same_as_perm: boolean | null;
@@ -153,7 +157,7 @@ export async function readProfileRow(
   const result = await sql<DbProfileRow>`
     select account_id, version, father_name, mother_name, gender, category,
            marital_status, husband_name, religion, religion_other, community,
-           aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
+           residence_state_code, aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
            perm_state_code, perm_line, perm_district_code, perm_district_name,
            perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code,
            perm_railway_station,
@@ -176,6 +180,7 @@ export async function readProfileRow(
     religion: row.religion,
     religionOther: row.religion_other,
     community: row.community,
+    residenceStateCode: row.residence_state_code,
     aadhaar:
       row.aadhaar_ciphertext === null || row.aadhaar_key_id === null
         ? null
@@ -238,6 +243,16 @@ function masterView(
   return { code, nameEn, nameBn, active };
 }
 
+// R1-93: the master row of a stored state of residence, also when it is not active. The foreign key
+// of the column makes sure that the row is there; a missing row is an error.
+export async function readStateMaster(db: Kysely<unknown>, stateCode: string): Promise<MasterView> {
+  const result = await sql<{ code: string; name_en: string; name_bn: string; active: boolean }>`
+    select code, name_en, name_bn, active from state where code = ${stateCode}`.execute(db);
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('state_master_missing');
+  return { code: row.code, nameEn: row.name_en, nameBn: row.name_bn, active: row.active };
+}
+
 // The master rows of a stored address, also when a row is not active: the state and, for West
 // Bengal, the police station, its subdivision and the district of the subdivision. The foreign
 // keys of the table make sure that the rows are there and are linked; a missing row is an error.
@@ -285,7 +300,13 @@ export async function readAddressMasters(
 
 // The change of 1 section of the profile, with the values after the field rules.
 export type SectionChange =
-  | { section: 'personal'; values: PersonalValues }
+  | {
+      section: 'personal';
+      values: PersonalValues;
+      // R1-93: the state of permanent residence that the save stores (only when the row has no
+      // locked state). Absent: the column does not change.
+      residenceStateCode?: string;
+    }
   | {
       section: 'address';
       values: AddressSection;
@@ -327,14 +348,15 @@ export async function writeSection(
       religionOther,
       community,
     } = change.values;
+    const residence = change.residenceStateCode ?? null;
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
         insert into candidate_profile (account_id, version, father_name, mother_name, gender,
                                        category, marital_status, husband_name, religion,
-                                       religion_other, community)
+                                       religion_other, community, residence_state_code)
         values (${accountId}, ${FIRST_VERSION}, ${fatherName}, ${motherName}, ${gender},
                 ${category}, ${maritalStatus}, ${husbandName}, ${religion}, ${religionOther},
-                ${community})
+                ${community}, ${residence})
         on conflict (account_id) do nothing
         returning version`.execute(trx);
       return versionOfResult(result.rows);
@@ -345,6 +367,7 @@ export async function writeSection(
              category = ${category}, marital_status = ${maritalStatus},
              husband_name = ${husbandName}, religion = ${religion},
              religion_other = ${religionOther}, community = ${community},
+             residence_state_code = coalesce(residence_state_code, ${residence}),
              version = version + 1, updated_at = now()
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);
@@ -361,14 +384,14 @@ export async function writeSection(
     // null, so the subdivision is null.
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
-        insert into candidate_profile (account_id, version,
+        insert into candidate_profile (account_id, version, residence_state_code,
           perm_state_code, perm_line, perm_district_code, perm_district_name,
           perm_subdivision_code, perm_police_station_code, perm_police_station_name,
           perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm,
           comm_state_code, comm_line, comm_district_code, comm_district_name,
           comm_subdivision_code, comm_police_station_code, comm_police_station_name,
           comm_post_office, comm_pin_code, comm_railway_station)
-        values (${accountId}, ${FIRST_VERSION},
+        values (${accountId}, ${FIRST_VERSION}, ${p.stateCode},
           ${p.stateCode}, ${p.line}, ${p.districtCode}, ${p.districtName},
           (select ps.subdivision_code from police_station ps where ps.code = ${p.policeStationCode}),
           ${p.policeStationCode}, ${p.policeStationName},
@@ -385,7 +408,8 @@ export async function writeSection(
     }
     const result = await sql<{ version: number }>`
       update candidate_profile
-         set perm_state_code = ${p.stateCode}, perm_line = ${p.line},
+         set residence_state_code = coalesce(residence_state_code, ${p.stateCode}),
+             perm_state_code = ${p.stateCode}, perm_line = ${p.line},
              perm_district_code = ${p.districtCode}, perm_district_name = ${p.districtName},
              perm_subdivision_code = (select ps.subdivision_code from police_station ps
                                        where ps.code = ${p.policeStationCode}),

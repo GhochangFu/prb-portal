@@ -308,7 +308,7 @@ export function ProfileScreen({
                 lang={lang}
                 version={profile.version}
                 personal={personal}
-                permanentStateCode={profile.address?.permanent.state.code ?? null}
+                permanentState={profile.permanentState}
               />
             </div>
           ) : edit === 'aadhaar' ? (
@@ -345,6 +345,16 @@ export function ProfileScreen({
                     personal.gender === null
                       ? notGiven
                       : choice(lang, GENDER_KEYS, personal.gender),
+                },
+                // R1-93 (owner answer Q7 b): the locked state of permanent residence.
+                {
+                  label: t(lang, 'profile.field.permanentState'),
+                  value:
+                    profile.permanentState === null
+                      ? notGiven
+                      : lang === 'bn'
+                        ? profile.permanentState.nameBn
+                        : profile.permanentState.nameEn,
                 },
                 {
                   label: t(lang, 'frame.category'),
@@ -401,6 +411,7 @@ export function ProfileScreen({
                 version={profile.version}
                 address={profile.address}
                 category={personal.category}
+                permanentState={profile.permanentState}
               />
             </div>
           ) : (

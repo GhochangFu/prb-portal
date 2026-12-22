@@ -251,17 +251,16 @@ test.describe('the edit forms of the profile in layout A', () => {
       (await boxOf(grid(page, 'permanent-line'))).width,
       'line width',
     );
-    await sameRow(page, 'permanent-stateCode', 'confirmPermanentStateCode');
+    // R1-93 (owner answer Q7 b): the saved state is locked. Its read-only value takes the 2 cells of
+    // the state and the confirmation.
+    await expect(page.locator('#confirmPermanentStateCode')).toHaveCount(0);
     await sameRow(page, 'permanent-stateCode', 'permanent-districtCode');
-    const lefts = [
+    expect((await cellBox(page, 'permanent-districtCode')).left).toBeGreaterThan(
       (await cellBox(page, 'permanent-stateCode')).left,
-      (await cellBox(page, 'confirmPermanentStateCode')).left,
-      (await cellBox(page, 'permanent-districtCode')).left,
-    ];
-    expect(lefts[1]).toBeGreaterThan(lefts[0] ?? 0);
-    expect(lefts[2]).toBeGreaterThan(lefts[1] ?? 0);
-    const c = (await cellBox(page, 'permanent-stateCode')).width;
+    );
+    const c = (await cellBox(page, 'permanent-districtCode')).width;
     const g = await px(grid(page, 'permanent-line'), 'column-gap');
+    near((await cellBox(page, 'permanent-stateCode')).width, 2 * c + g, 'locked state width');
     await sameRow(page, 'permanent-policeStationCode', 'permanent-postOffice');
     near((await cellBox(page, 'permanent-postOffice')).width, 2 * c + g, 'post office width');
     await sameRow(page, 'permanent-pinCode', 'permanent-railwayStation');
@@ -510,7 +509,11 @@ test.describe('the edit forms of the profile in layout A', () => {
               await page.evaluate(() => document.documentElement.scrollWidth),
               `${at} scrollWidth`,
             ).toBe(375);
-            if (form === 'address') {
+            // R1-93: a locked state has no confirmation select.
+            if (
+              form === 'address' &&
+              (await page.locator('#confirmPermanentStateCode').count()) > 0
+            ) {
               const state = await boxOf(page.locator('#permanent-stateCode'));
               const confirm = await boxOf(page.locator('#confirmPermanentStateCode'));
               expect(confirm.top, at).toBeGreaterThanOrEqual(state.bottom - 0.5);

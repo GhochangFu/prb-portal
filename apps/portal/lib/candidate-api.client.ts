@@ -15,7 +15,9 @@ import { parseEditView, type EditView } from './edit-view';
 import { missingSectionsOf } from './profile-sections';
 
 export type SaveResult =
-  | { status: 'saved' }
+  // R1-93 (owner answer Q9 b): category is the category of personal in the answer, when the answer
+  // has one. No other value of the answer is read.
+  | { status: 'saved'; category?: string | null }
   | { status: 'invalid'; fields: { path: string; code: string }[] } // 422 profile_invalid
   | { status: 'aadhaar_invalid' } // 422 aadhaar_invalid
   | { status: 'conflict' } // 409 profile_changed
@@ -57,6 +59,13 @@ async function errorOf(res: Response): Promise<unknown> {
   }
 }
 
+// The category of personal in a profile view, or undefined when the value has no such key.
+function categoryOf(view: unknown): string | null | undefined {
+  if (!isObject(view) || !isObject(view.personal)) return undefined;
+  const category = view.personal.category;
+  return typeof category === 'string' || category === null ? category : undefined;
+}
+
 /** PUT /candidate/v1/profile/<section> with the JSON body. */
 export async function saveSection(section: ProfileSection, body: unknown): Promise<SaveResult> {
   try {
@@ -67,7 +76,10 @@ export async function saveSection(section: ProfileSection, body: unknown): Promi
       credentials: 'same-origin',
       cache: 'no-store',
     });
-    if (res.status === 200) return { status: 'saved' };
+    if (res.status === 200) {
+      const category = categoryOf(await errorOf(res));
+      return category === undefined ? { status: 'saved' } : { status: 'saved', category };
+    }
     if (res.status === 401) return { status: 'unauthorized' };
     if (res.status === 409) return { status: 'conflict' };
     if (res.status === 422) {

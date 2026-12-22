@@ -47,13 +47,18 @@ function addressBody(version: number, permanent: { stateCode: string }): Record<
   };
 }
 
-interface PersonalView {
+interface ViewPart {
   category: string | null;
   permanentState: { code: string; nameEn: string; nameBn: string; active: boolean } | null;
 }
 
-function personalOf(res: request.Response): PersonalView {
-  return (res.body as { personal: PersonalView }).personal;
+// The category of personal and the locked state of the view.
+function personalOf(res: request.Response): ViewPart {
+  const body = res.body as { personal: { category: string | null } } & Pick<
+    ViewPart,
+    'permanentState'
+  >;
+  return { category: body.personal.category, permanentState: body.permanentState };
 }
 
 describe('R1-93 the locked state of permanent residence', () => {

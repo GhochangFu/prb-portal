@@ -86,6 +86,7 @@ function row(permanent: AddressValues): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    residenceStateCode: null,
     aadhaar: null,
     permanent,
     communicationSameAsPermanent: true,

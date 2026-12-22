@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import bnAccount from '../../../i18n/account.bn.json' with { type: 'json' };
 import { V1024, V1280, V375, V767, V768 } from '../../helpers';
 import { expect, test } from '../fixtures';
-import { rowValue } from '../page-helpers';
+import { chooseResidenceState, rowValue } from '../page-helpers';
 import { ORIGIN } from '../world';
 import {
   boxOf,
@@ -416,6 +416,8 @@ test.describe('the read view of the profile in layout A', () => {
     await emptyA2(page, world);
     await page.setViewportSize(V1280);
     await openProfile(page, '/profile?edit=personal');
+    // R1-93 (owner answer Q7 b): the state of permanent residence comes first.
+    await chooseResidenceState(page);
     await page.locator('#fatherName').fill('Abdul Karim');
     await page.locator('#motherName').fill('রহিমা বিবি');
     await page.locator('#gender').selectOption({ label: 'Male' });

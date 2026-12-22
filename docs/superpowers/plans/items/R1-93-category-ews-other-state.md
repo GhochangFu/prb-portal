@@ -133,9 +133,9 @@ UR`. The browser check passes the state to `checkPersonal`.
 
 ## Not in this item
 
-- The application PDF shows `Category: EWS` (owner answer Q2 b): new roadmap row for the template
+- The application PDF shows `Category: EWS` (owner answer Q2 b): roadmap row R1-94 for the template
   of `packages/documents`.
-- The Advertisements card shows EWS (owner answer Q8 a): new roadmap row.
+- The Advertisements card shows EWS (owner answer Q8 a): roadmap row R1-95.
 - Existing profiles with another state and a reserved category are not changed by a migration. The
   next address save of such a candidate sets UR; a personal save is refused until the category is
   UR. Submitted applications keep their snapshot (owner answer Q6 a).

@@ -299,4 +299,13 @@ export const R1_93_KEYS: readonly string[] = [
   'profile.error.category.other_state_ur_only',
   'apply.categoryEws',
   'apply.error.option_not_allowed',
+  // Owner answer Q7 b (2026-12-22): the locked state of permanent residence.
+  'profile.field.permanentState',
+  'profile.hint.stateLocked',
+  'profile.notice.stateWarning',
+  'profile.error.stateCode.state_locked',
+  'profile.error.permanentStateCode.required',
+  'profile.error.permanentStateCode.master_unknown',
+  'profile.error.permanentStateCode.master_inactive',
+  'profile.error.permanentStateCode.state_locked',
 ];

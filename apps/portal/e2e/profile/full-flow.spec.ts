@@ -2,7 +2,7 @@
 // through the screens only, with the real clock.
 import type { Locator, Page } from '@playwright/test';
 import { testPassword } from '@prb/testing';
-import { rowValue } from './page-helpers';
+import { chooseResidenceState, rowValue } from './page-helpers';
 import { registerAccount } from './registration';
 import { ADDR1, ADDR3, AA1, EDU1, PERS1, spaced, type AccountInput } from './world';
 import { expect, test } from './fixtures';
@@ -37,9 +37,14 @@ async function fillAddress(
   stateName: string,
 ): Promise<void> {
   await group.getByLabel('House, street and locality').fill(address.line);
-  const state = group.getByLabel(/^State/);
-  await state.selectOption({ label: stateName });
-  await expect(state).toHaveValue(address.stateCode);
+  const state = group.getByRole('combobox', { name: /^State/ });
+  if ((await state.count()) > 0) {
+    await state.selectOption({ label: stateName });
+    await expect(state).toHaveValue(address.stateCode);
+  } else {
+    // R1-93 (owner answer Q7 b): the locked state of the permanent address is read-only.
+    await expect(group.getByRole('group', { name: 'State', exact: true })).toContainText(stateName);
+  }
   // The state confirmation of the permanent address (R1-61): the communication address has none.
   const confirm = group.getByLabel('Confirm state of permanent residence');
   if ((await confirm.count()) > 0) await confirm.selectOption({ label: stateName });
@@ -76,6 +81,8 @@ test.describe('the full flow of the profile', () => {
 
     // The personal details.
     await page.getByRole('link', { name: 'Edit personal details', exact: true }).click();
+    // R1-93 (owner answer Q7 b): the state of permanent residence comes first.
+    await chooseResidenceState(page, ADDR1.stateCode);
     await page.getByLabel("Father's name").fill(PERS1.fatherName);
     await page.getByLabel("Mother's name").fill(PERS1.motherName);
     await page.getByLabel('Gender').selectOption(PERS1.gender);

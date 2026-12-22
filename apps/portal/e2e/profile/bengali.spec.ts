@@ -92,10 +92,11 @@ test.describe('the Bengali profile', () => {
     // The address form: the Bengali names of the masters.
     await page.getByRole('link', { name: bn('profile.edit.address'), exact: true }).click();
     await expect(page).toHaveURL(/\/bn\/profile\?edit=address#address$/);
-    const state = page.getByLabel(bn('profile.field.state'));
-    await expect
-      .poll(() => optionTexts(state))
-      .toEqual(expect.arrayContaining(['পশ্চিমবঙ্গ'.normalize('NFC')]));
+    // R1-93 (owner answer Q7 b): the saved state is locked, a read-only value with its Bengali name.
+    const state = page
+      .getByRole('group', { name: bn('profile.field.permanentAddress') })
+      .getByRole('group', { name: bn('profile.field.state'), exact: true });
+    await expect(state).toContainText('পশ্চিমবঙ্গ'.normalize('NFC'));
     const district = page.getByLabel(bn('profile.field.district'));
     await expect
       .poll(() => optionTexts(district))
@@ -115,7 +116,8 @@ test.describe('the Bengali profile', () => {
       await expect(page.locator('label', { hasText: removed })).toHaveCount(0);
       await expect(page.locator('option', { hasText: removed })).toHaveCount(0);
     }
-    // The state, the state confirmation (R1-61), the district and the police station.
-    await expect(page.locator('main select')).toHaveCount(4);
+    // The district and the police station (R1-93: the locked state has no select and no
+    // confirmation select).
+    await expect(page.locator('main select')).toHaveCount(2);
   });
 });

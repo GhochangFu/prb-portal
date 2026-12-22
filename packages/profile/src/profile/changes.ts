@@ -73,6 +73,11 @@ export function sectionDiff(
       community: row?.community ?? null,
     };
     const next: Record<string, unknown> = { ...change.values };
+    // R1-93: the state of residence that the save stores goes into the same audit event.
+    if (change.residenceStateCode !== undefined) {
+      stored.residenceStateCode = row?.residenceStateCode ?? null;
+      next.residenceStateCode = change.residenceStateCode;
+    }
     return diffOf(stored, next);
   }
   if (change.section === 'address') {

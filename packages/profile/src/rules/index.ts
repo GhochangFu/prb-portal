@@ -39,9 +39,12 @@ export type { PersonalContext, PersonalInput, PersonalValues } from './personal.
 export {
   OTHER_STATE_CATEGORY,
   categoryAfterAddress,
+  checkResidenceState,
   checkStateCategory,
   isOtherState,
+  lockedStateOf,
 } from './state-category.js';
+export type { StoredState } from './state-category.js';
 export { checkAddress } from './address.js';
 export type { AddressInput, AddressSection, AddressValues } from './address.js';
 export { checkEducation, highestEducationLevel, istYearOf } from './education.js';

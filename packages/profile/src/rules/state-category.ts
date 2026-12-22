@@ -39,3 +39,49 @@ export function categoryAfterAddress(
   // The community Rajbansi needs the category RAJBANSI_CATEGORY (SC), never UR.
   return { category: OTHER_STATE_CATEGORY, community: community === 'rajbansi' ? null : community };
 }
+
+/** The stored values that give the locked state (a ProfileRow has them). */
+export interface StoredState {
+  residenceStateCode: string | null;
+  permanent: { stateCode: string } | null;
+}
+
+/**
+ * R1-93 (owner answer Q7 b): the locked state of permanent residence. The stored state of
+ * residence, else the state of the stored permanent address (a row from before the rule), else
+ * null (no state yet: the next save sets it).
+ */
+export function lockedStateOf(row: StoredState | undefined): string | null {
+  return row?.residenceStateCode ?? row?.permanent?.stateCode ?? null;
+}
+
+/**
+ * R1-93 (owner answer Q7 b): the errors of the state of residence of the personal details, in
+ * this order. A new state (no locked state) needs the same state in the confirmation (required,
+ * confirm_mismatch). A locked state cannot change (state_locked). Then the UR rule of another
+ * state, with the locked state, else the new state (other_state_ur_only); category null: no UR
+ * rule.
+ */
+export function checkResidenceState(
+  input: {
+    permanentStateCode?: string | null | undefined;
+    confirmPermanentStateCode?: string | null | undefined;
+  },
+  lockedStateCode: string | null,
+  category: string | null,
+): FieldError[] {
+  const fields: FieldError[] = [];
+  const stateCode = input.permanentStateCode ?? null;
+  const confirmation = input.confirmPermanentStateCode ?? null;
+  if (stateCode !== null && lockedStateCode !== null && stateCode !== lockedStateCode) {
+    fields.push({ path: 'permanentStateCode', code: 'state_locked' });
+  } else if (stateCode !== null && lockedStateCode === null) {
+    const path = 'confirmPermanentStateCode';
+    if (confirmation === null) fields.push({ path, code: 'required' });
+    else if (confirmation !== stateCode) fields.push({ path, code: 'confirm_mismatch' });
+  }
+  if (category !== null) {
+    fields.push(...checkStateCategory(lockedStateCode ?? stateCode, category));
+  }
+  return fields;
+}

@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import { setDisplayCookies, V1024, V1280, V320, V375, V768 } from '../../helpers';
 import { expect, test } from '../fixtures';
 import { codePoints } from '../legacy-texts';
-import { rowValue } from '../page-helpers';
+import { chooseResidenceState, rowValue } from '../page-helpers';
 import { ORIGIN } from '../world';
 import {
   FORMS,
@@ -364,6 +364,8 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
     const MOTHER = `${'A'.repeat(50)} ${'B'.repeat(49)}`;
     const HUSBAND = 'A'.repeat(45);
     await open(page, '/profile?edit=personal');
+    // R1-93 (owner answer Q7 b): the state of permanent residence comes first.
+    await chooseResidenceState(page);
     await page.locator('#fatherName').fill('Sk.  Abdul  Karim');
     await page.locator('#motherName').fill(MOTHER);
     await page.locator('#gender').selectOption({ label: 'Male' });

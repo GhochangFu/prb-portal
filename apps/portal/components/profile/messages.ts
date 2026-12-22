@@ -11,7 +11,7 @@ import type {
   Religion,
 } from '@prb/profile/rules';
 import type { MessageKey } from '@prb/ui';
-import { OTHER_STATE_CATEGORY, isOtherState } from '@prb/profile/rules';
+import { OTHER_STATE_CATEGORY } from '@prb/profile/rules';
 
 export const GENDER_KEYS: Readonly<Record<Gender, MessageKey>> = {
   male: 'profile.gender.male',
@@ -131,6 +131,13 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.stateCode.master_inactive',
   'profile.error.confirmPermanentStateCode.required',
   'profile.error.confirmPermanentStateCode.confirm_mismatch',
+  // R1-93 (owner answer Q7 b): the state of permanent residence of the personal details, and the
+  // lock of the state in the address.
+  'profile.error.permanentStateCode.required',
+  'profile.error.permanentStateCode.master_unknown',
+  'profile.error.permanentStateCode.master_inactive',
+  'profile.error.permanentStateCode.state_locked',
+  'profile.error.stateCode.state_locked',
   'profile.error.districtCode.required',
   'profile.error.districtCode.master_unknown',
   'profile.error.districtCode.master_inactive',
@@ -180,11 +187,12 @@ const SAVED_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>(
 ]);
 
 /**
- * R1-93: the ?saved= value of an address save. An address in another state with a stored category
- * that is not UR gives 'addressCategoryUr' (the server sets UR in the same save); else 'address'.
+ * R1-93: the ?saved= value of an address save. before: the stored category before the save; after:
+ * the category of the server answer (owner answer Q9 b). A category that the save changed to UR
+ * gives 'addressCategoryUr' (an address in another state); else 'address'.
  */
-export function addressSavedAs(stateCode: string, category: string | null): string {
-  return isOtherState(stateCode) && category !== null && category !== OTHER_STATE_CATEGORY
+export function addressSavedAs(before: string | null, after: string | null | undefined): string {
+  return after === OTHER_STATE_CATEGORY && before !== null && before !== OTHER_STATE_CATEGORY
     ? 'addressCategoryUr'
     : 'address';
 }
