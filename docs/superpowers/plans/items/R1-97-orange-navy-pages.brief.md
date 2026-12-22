@@ -1,8 +1,8 @@
 # Lead brief: R1-97 Orange and navy look, part 2 (page layouts)
 
-Date: 2026-12-23. Work on the branch `item/R1-97-orange-navy-pages`. It has this brief and the
-roadmap rows R1-97 and R1-102. It is cut from `a38c0352`, the head of the pull request #124 (R1-96),
-which is not merged yet: its 19 checks still run. See "The base of the branch" below.
+Date: 2026-12-23. Work on the branch `item/R1-97-orange-navy-pages`. R1-96 (#124) is merged as
+`f29167c7`, and this branch contains it. The test cases and the item plan are written: start with the
+section "Decisions of 2026-12-23" of the plan.
 
 ## Goal
 
@@ -118,33 +118,22 @@ the change 1 time, not at each key.
 - No new dependency, no third-party font or file, no inline `style` attribute (CSP), no change of
   `ci.yml` or of an existing migration. A new migration needs a reason in the plan.
 
-## The base of the branch
-
-- Until #124 is merged, the diff of this item is `a38c0352..HEAD`. Use `a38c0352` as `base` of the gate.
-- The lead session merges #124 as 1 squash commit. After that, fetch and merge `origin/main` into this
-  branch (no rebase). Main then has the same content as `a38c0352`, so in a conflict in a file of R1-96 keep the
-  side of this branch, and check the result: `git diff origin/main...HEAD` and `git diff origin/main HEAD`
-  must show only the changes of R1-97.
-- Do not open the pull request before #124 is in main and the merge above is pushed. If #124 changes
-  before its merge, take the new head in first.
-
 ## Dynamic workflows
 
 The owner asked on 2026-12-23: "Use dynamic workflows to finish R1-97". Use the `Workflow` tool for the
 phases below, 1 workflow for each phase, and read each result before the next one starts. Load the
 `workflow-authoring` skill first. Keep each workflow below 10 agents.
 
-1. **Study** (read only, parallel): the R1-96 components and tokens; the drive data, its public facts and the
-   present routes; the tests that pin the old pages; the sample against the present pages.
-2. **Test cases, then plan**: the `test-designer` agent, then the `item-planner` agent, then 1 critic that looks
-   for a missing state, a missing test case and a conflict with an owner decision.
-3. **Build**: package A first, alone, because it adds the public route and the shared page parts. Then B, C
+1. **Study** and 2. **Test cases, then plan**: done by the lead session on 2026-12-23. Do not repeat
+   them. Correct the plan where the code shows that it is wrong, and say so in the pull request.
+
+2. **Build**: package A first, alone, because it adds the public route and the shared page parts. Then B, C
    and D. Run them in parallel only where the plan shows that they share no file, each agent in its own
    worktree; else 1 after the other. i18n files, shared styles and `ROADMAP.md` have 1 writer. The TDD order
    (`test(red)` before the code) stays visible in `git log` for each package.
-4. **Screen check** (parallel, 1 agent for each group of pages): real screenshots in the themes, sizes and
+3. **Screen check** (parallel, 1 agent for each group of pages): real screenshots in the themes, sizes and
    languages of this brief, compared with the sample. Repair each confirmed difference with a test first.
-5. **Gate**: the present workflow `.claude/workflows/item-gate.js`, until `passed: true`.
+4. **Gate**: the present workflow `.claude/workflows/item-gate.js`, until `passed: true`.
 
 A result of an agent is a claim: run the tests and look at the pictures yourself before you report.
 

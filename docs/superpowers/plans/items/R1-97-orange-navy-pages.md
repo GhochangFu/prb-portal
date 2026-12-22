@@ -28,6 +28,30 @@ Playwright, axe.
 `docs/design-system/OWNER-DECISIONS.md`, design §6.4, §8.4, §8.6, §11.1, §14, §15, §16,
 `docs/process/delivery.md`, `R1-97-orange-navy-pages.test-cases.md` (86 test cases).
 
+## Decisions of 2026-12-23 (they win over the rest of this plan)
+
+Owner answers:
+
+- **Q8 and the banner: as the sample.** The navy banner has the full width of the window, and the open
+  advertisement with its tiles is inside it, beside the headline. With 2 or more open drives, the
+  drive that closes first is in the banner, and the others are in the section "Open advertisements"
+  below it; no drive shows 2 times. With no open drive, or with no drive data, the banner says so in
+  that place. Change Tasks A7 and A8, their test cases (TC-R1-97-23 to 27, 39), the shell tests and
+  the table "Differences from the sample" first. Text stays inside the 1320 px container.
+- **Q9: a public advertisement page is the later item R1-103.** Until then the link says "Log in to
+  see the advertisement" for a visitor and "See the advertisement" for a candidate with a session.
+- **Q10: correct the preview text in this item** (Task C5). For a drive with an edit window the text
+  says that the candidate can change the answers after the submit only from the first to the last
+  edit date. It states a limit of the number of changes only if the edit rules of the server have
+  that limit. Other drives keep the present text. The submitted page and the declaration
+  must not say the opposite. Test both kinds of drive. The Bengali text is a draft for the Board.
+
+Lead decisions: Q1 a, Q2 a, Q3 a, Q4 a, Q5 a, Q6 a, Q7 a, Q11 a, Q12 a, Q13 a, Q15 a, and L1 to L4 as
+proposed. Q14: build the sign-up only and put the reset page in the pull request as an owner
+question. The security review of the gate must check L2 (the limit fails open).
+
+Pull requests: 1 = package A, 2 = packages B and D, 3 = package C, in this order.
+
 ## Global Constraints
 
 - The sample data is invented. No date, fee, name or number of the sample goes into the product, a
