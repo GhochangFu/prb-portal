@@ -370,6 +370,15 @@ test('TC-R1-96-15 a locked field has a dashed edge on the sunken ground', async 
       expect(await css(control, names), theme).toEqual(locked);
       expect(await one(control, 'box-shadow'), theme).toBe('none');
     }
+    // The arrow of a locked list stays an arrow: it does not cover the text.
+    const arrowSize = ['background-size', 'background-repeat'] as const;
+    expect(await css(list, arrowSize), theme).toEqual({
+      'background-size': '6px 6px',
+      'background-repeat': 'no-repeat',
+    });
+    const at = (await one(list, 'background-position')).split(', ');
+    expect(at, theme).toHaveLength(2);
+    for (const place of at) expect(place, theme).toMatch(/^calc\(100% [-+] /);
     // The arrow of a locked list is not orange.
     const arrow = stops(await one(list, 'background-image'));
     expect(arrow, theme).not.toContain(await token(page, '--primary-text'));
@@ -401,6 +410,37 @@ test('TC-R1-96-16 a field with an error has a 2 px danger edge and the same heig
     }
     expect(contrastRatio(danger, await token(page, '--surface')), theme).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(await token(page, '--ink'), soft), theme).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('TC-R1-96-16 the text of a long text box does not move when it has an error', async ({
+  page,
+}) => {
+  await page.setViewportSize(V1366);
+  for (const theme of LOOKS) {
+    // The gallery has no long text box: the test adds the markup of the console forms.
+    await open(page, 'text-field', { theme });
+    await page.getByRole('main').evaluate((main) => {
+      const box = document.createElement('textarea');
+      box.className = 'rb-input rb-textarea';
+      main.append(box);
+    });
+    const box = page.locator('.rb-textarea');
+    const start = async (): Promise<number[]> =>
+      box.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return ['top', 'left', 'bottom'].map(
+          (side) =>
+            parseFloat(style.getPropertyValue(`border-${side}-width`)) +
+            parseFloat(style.getPropertyValue(`padding-${side}`)),
+        );
+      });
+    const before = await start();
+    await box.evaluate((element) => {
+      element.setAttribute('aria-invalid', 'true');
+    });
+    expect(await one(box, 'border-top-width'), theme).toBe('2px');
+    expect(await start(), theme).toEqual(before);
   }
 });
 

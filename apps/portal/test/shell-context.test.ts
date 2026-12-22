@@ -123,11 +123,13 @@ describe('the path, the language and the display settings of a request', () => {
     }
   });
 
-  it('TC-R1-96-52 marks My applications on the submitted page', () => {
+  it('TC-R1-96-52 marks My applications on the submitted page and on its edit page', () => {
     for (const path of [
       '/drives/x/apply?section=submitted',
       '/bn/drives/x/apply?section=submitted',
       '/drives/x/apply?a=1&section=submitted#top',
+      '/drives/x/apply?section=edit',
+      '/bn/drives/x/apply?section=edit',
     ]) {
       expect(currentNavOf(path), path).toBe('applications');
       expect(currentNavMatchOf(path), path).toBe('true');
