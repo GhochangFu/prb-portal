@@ -798,6 +798,8 @@ test('TC-R1-96-33 each header control is 28 x 28 px or more', async ({ page }) =
       for (const size of ['90', '100', '120'] as const) {
         const label = `${String(width)} ${lang} ${size}`;
         await open(page, 'portal-shell', { lang, size, params: { signedIn: '1' } });
+        // After the hydration: before it, the panel is open and the Menu button is not there.
+        await page.locator('.rb-bar-panel[data-open]').waitFor({ state: 'attached' });
         const menu = page.locator('.rb-menu-btn');
         if (await menu.isVisible()) await menu.click();
         const controls = await page
@@ -1064,7 +1066,7 @@ test('TC-R1-96-24 (current and completed) the tick of a completed step that is o
     await open(page, 'horizontal-stepper', { theme });
     const current = page.locator('.rb-hstepper-list > li[aria-current="step"]');
     // The state of step 1 when a candidate opens it again: the step is current and completed.
-    await current.evaluate((element) => element.setAttribute('data-state', 'completed'));
+    await current.evaluate((element) => { element.setAttribute('data-state', 'completed'); });
     const mark = await current.locator('.rb-hstep-mark').evaluate((element) => ({
       color: getComputedStyle(element).color,
       ground: getComputedStyle(element).backgroundColor,
