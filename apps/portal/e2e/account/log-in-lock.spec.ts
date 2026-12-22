@@ -125,4 +125,56 @@ test.describe('the wait message of the login limit', () => {
     await x.close();
     await y.close();
   });
+
+  test('TC-R1-72-60 a wrong-login message, not the wait message, for the other login text during a hidden delay', async ({
+    browser,
+    world,
+    accounts,
+  }) => {
+    test.setTimeout(90_000);
+    const account = await world.seedAccount(A1);
+    const registrationNo = account.registrationNo;
+    expect(registrationNo).toBe('WBPRB26R0000001');
+    const x = await contextWithIp(browser, '203.0.113.7');
+    const y = await contextWithIp(browser, '203.0.113.8');
+    try {
+      const rec = record(x);
+      rec.addSecret(A1.password);
+      const pageX = await x.newPage();
+      await pageX.goto('/log-in');
+      const retryAfter = retryAfterOf(pageX);
+      // 5 wrong log-ins with the mobile number set the pair delay of the mobile number and the
+      // hidden pair delay of the account for this IP address.
+      for (let index = 0; index < 5; index += 1) {
+        expect(await logInStatus(pageX, A1.mobile, WRONG)).toBe(401);
+      }
+      // The registration number has its own visible subject: the hidden delay gives the answer of
+      // a wrong login, not the wait message.
+      expect(await logInStatus(pageX, registrationNo, A1.password)).toBe(401);
+      await expect(summary(pageX)).toContainText(LOGIN_FAILED);
+      await expect(pageX.getByRole('main')).not.toContainText('Too many wrong tries');
+      await expect(pageX).toHaveURL(`${ORIGIN}/log-in`);
+      expect(retryAfter).toEqual([]);
+
+      // The mobile number is in its visible delay: the wait message.
+      expect(await logInStatus(pageX, A1.mobile, A1.password)).toBe(429);
+      expect(retryAfter).toHaveLength(1);
+      const seconds = Number(retryAfter[0]);
+      expect(seconds).toBeGreaterThanOrEqual(45);
+      expect(seconds).toBeLessThanOrEqual(60);
+      await expect(summary(pageX)).toContainText(
+        `Too many wrong tries. Try again in ${waitEn(seconds)}.`,
+      );
+
+      // Another IP address has no delay.
+      const pageY = await y.newPage();
+      await pageY.goto('/log-in');
+      expect(await logInStatus(pageY, registrationNo, A1.password)).toBe(200);
+      await expect(pageY).toHaveURL(`${ORIGIN}/profile`);
+      await rec.expectNoLeak(await accounts.logs());
+    } finally {
+      await x.close();
+      await y.close();
+    }
+  });
 });
