@@ -33,4 +33,5 @@ pull request with both repairs in it.
       exception:** the repair of Task 1 was already on the branch, so there is no `test(red)` commit
       before the code. In its place, the tests ran against the `Modal.tsx` of `main`: the results are
       in the pull request.
-- [ ] **Task 4:** the item gate, and the pull request with all checks green.
+- [x] **Task 4:** the item gate, and the repair of its findings. The first run passed with 3 nits: 2
+      are repaired, and the third is the TDD exception of Task 3.
