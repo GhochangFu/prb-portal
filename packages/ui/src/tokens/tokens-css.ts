@@ -61,8 +61,31 @@ function prettierValue(value: string): string {
   return value.replace(/"/g, "'").replace(/\s*,\s*/g, ', ');
 }
 
+/** The line width of Prettier (.prettierrc). */
+const LINE_WIDTH = 100;
+
+/**
+ * A declaration. A list of shadows that is longer than a line starts on the next line, and each line
+ * takes as many shadows as fit, as Prettier does (R1-96).
+ */
 function declaration(name: string, value: string): string {
-  return `  --${name}: ${prettierValue(value)};`;
+  const text = prettierValue(value);
+  const line = `  --${name}: ${text};`;
+  if (line.length <= LINE_WIDTH) return line;
+  // The commas between the shadows, and not those inside rgba(...).
+  const parts = text.split(/, (?![^(]*\))/);
+  const lines: string[] = [];
+  let current = '';
+  for (const [index, part] of parts.entries()) {
+    const item = part + (index === parts.length - 1 ? ';' : ',');
+    if (current !== '' && `    ${current} ${item}`.length > LINE_WIDTH) {
+      lines.push(current);
+      current = item;
+    } else {
+      current = current === '' ? item : `${current} ${item}`;
+    }
+  }
+  return [`  --${name}:`, ...[...lines, current].map((entry) => `    ${entry}`)].join('\n');
 }
 
 function themeLines(tokens: TokensJson, theme: Theme): string[] {

@@ -14,11 +14,11 @@
   --page-pad: 1.75rem; /* 28 px */
   --page-pad-y: 1rem;
   --bar-h: 3.5rem; /* 56 px */
-  --wave-h: 16px;
+  --nav-h: 2.375rem; /* 38 px: the menu bar */
   --target-min: 24px;
   --grid-col-min: 15rem;
   --side-col: 18.75rem; /* 300 px */
-  --density-control-h: 2rem; /* 32 px */
+  --density-control-h: 2.375rem; /* 38 px (owner decision 3 of 2026-12-22; 32 px before) */
   --density-gap-row: 0.625rem; /* 10 px */
   --density-gap-col: 0.875rem; /* 14 px */
   --density-card-pad: 0.875rem; /* 14 px: in the range 12 to 16 px */
@@ -125,13 +125,17 @@ html[lang='bn'] .rb-portal .rb-grouphead h3 {
 .rb-portal .rb-compact .rb-textarea {
   height: auto;
   min-height: 4rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
 .rb-portal .rb-compact .rb-btn {
   padding: 0 0.875rem;
 }
 
-/* ---------- Header (R1-58 Task 3, revamp §6.1): 1 bar of 56 px and the 16 px wave band ---------- */
+/* ---------- Header (R1-58 Task 3; the look of R1-96) ----------
+ * A navy row (brand, display controls, account) and the orange menu bar. High contrast has the
+ * same 2 rows in its own colours: each colour of the new look has the :where() of recipes.css. */
 .rb-portal .rb-banner {
   position: relative;
   background: var(--surface);
@@ -174,7 +178,7 @@ html[lang='bn'] .rb-portal .rb-bar-in {
   line-height: 1.25rem;
 }
 .rb-portal .rb-brand {
-  flex: none;
+  flex: 0 1 auto;
   gap: 0.5rem;
   min-height: var(--target-min);
   min-width: var(--target-min);
@@ -183,21 +187,18 @@ html[lang='bn'] .rb-portal .rb-bar-in {
 .rb-portal .rb-logo {
   height: 2.25rem; /* 36 px */
 }
-/* The English name takes 2 lines and the Bengali name 1 line (3 lines of 16 px); in Bengali the
- * Bengali name takes 1 line and the English name 2 lines. */
 .rb-portal .rb-brand-text {
-  max-width: 8.75rem;
-}
-html[lang='bn'] .rb-portal .rb-brand-text {
-  max-width: 9.75rem;
+  min-width: 0;
 }
 .rb-portal .rb-brand-name {
-  font-size: 0.8125rem;
-  line-height: 1rem;
+  display: block;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  font-weight: 700;
 }
 .rb-portal .rb-brand-name-bn {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
 }
 .rb-portal .rb-header-user-name,
 .rb-portal .rb-header-user-id {
@@ -228,13 +229,13 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   gap: 0.125rem;
 }
 .rb-portal .rb-bar-set :is(a, button) {
-  min-width: max(1.75rem, var(--target-min));
-  min-height: max(1.75rem, var(--target-min));
+  min-width: max(1.75rem, 28px, var(--target-min));
+  min-height: max(1.75rem, 28px, var(--target-min));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  padding: 0 0.25rem;
+  padding: 0 0.375rem;
   border: var(--border-card) solid transparent;
   border-radius: var(--radius-base);
   background: none;
@@ -245,7 +246,7 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 }
 .rb-portal .rb-bar-set [aria-pressed='true'] {
   background: var(--primary-soft);
-  border-color: var(--primary);
+  border-color: var(--primary-text);
   font-weight: 700;
 }
 .rb-portal .rb-bar-set [aria-current='true'] {
@@ -265,17 +266,6 @@ html[lang='bn'] .rb-portal .rb-brand-text {
 }
 .rb-portal .rb-swatch-contrast {
   border-width: 4px;
-}
-.rb-portal .rb-wave {
-  height: var(--wave-h);
-  --hf-waves-big: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C120 0 260 36 400 18 S680 0 800 16 S1060 36 1200 10 V60 H0Z' fill='%23E0A458'/%3E%3Cpath d='M0 30 C160 10 320 50 520 28 S880 8 1000 30 S1140 46 1200 24 V60 H0Z' fill='%239DB7C4'/%3E%3Cpath d='M0 40 C140 24 300 60 480 40 S820 22 960 42 S1120 56 1200 36 V60 H0Z' fill='%233F6C8C'/%3E%3Cpath d='M0 50 C200 38 380 64 600 48 S980 36 1200 50 V60 H0Z' fill='%231F2D3A'/%3E%3C/svg%3E");
-  background:
-    var(--hf-waves-big) left bottom / 100% 100% no-repeat,
-    var(--surface);
-}
-[data-theme='contrast'] .rb-portal .rb-wave {
-  display: none;
-  background: none;
 }
 [data-theme='contrast'] .rb-portal .rb-banner {
   border-bottom: var(--border-card) solid var(--line);
@@ -352,16 +342,112 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   }
 }
 
-/* Full bar (plan P3, with the fallback of plan Task 3). A media query does not see the root font
- * size, so the full bar has 2 blocks with equal declarations: block A for the text sizes 90 and
- * 100 from 80em (1280 px), block B for 120 from 96em (1536 px, 1280 x 1.2). The items of the
- * signed-in bar need about 1230 px, so the bar does not fit at 1200 px; below 1280 px the header is
- * in menu mode. The em of a media query is the font size of the browser: with a 20 px browser font
- * the full bar starts at 1600 px, so the larger bar still fits (review of #73, defect 1).
- * A unit test compares the 2 blocks (TC-R1-58-16). */
-@media (width >= 80em) {
+/* ---------- The colours of the header in Light and Dark (R1-96) ---------- */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-banner {
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-banner :focus-visible {
+  outline-color: var(--focus-ring-inverse);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar {
+  background: var(--brand-deep);
+  border-bottom: 5px solid var(--primary);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-brand,
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-brand:hover {
+  color: var(--on-brand-deep);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal :is(.rb-brand-name-bn, .rb-header-user-id) {
+  color: var(--on-brand-deep-muted);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-skip:focus {
+  border: var(--border-card) solid var(--brand-deep-line);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-panel {
+  border-top-color: var(--brand-deep-line);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set {
+  padding: 1px;
+  border: var(--border-card) solid var(--brand-deep-line);
+  border-radius: var(--radius-control);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set :is(a, button) {
+  color: var(--on-brand-deep);
+  font-weight: 600;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set :is(a, button):hover {
+  background: var(--brand-deep-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set [aria-pressed='true'],
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set [aria-pressed='true']:hover,
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set [aria-current='true'],
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-set [aria-current='true']:hover {
+  border-color: var(--on-brand-deep);
+  color: var(--on-primary);
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+  font-weight: 700;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-banner .rb-btn {
+  border-color: var(--brand-deep-line);
+  background: var(--brand-deep-raised);
+  color: var(--on-brand-deep);
+  box-shadow: 0 2px 0 var(--brand-deep-line);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-banner .rb-btn:hover {
+  background: var(--brand-deep-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-user .rb-btn {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+  box-shadow: 0 2px 0 var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-user .rb-btn:hover {
+  background: var(--bright-hi);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-banner .rb-btn:active {
+  box-shadow: var(--shadow-pressed);
+}
+/* The menu bar; in menu mode an orange box of block links. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav {
+  padding: 0.25rem;
+  border-radius: var(--radius-control);
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a {
+  padding: 0 0.75rem;
+  border-radius: var(--radius-control);
+  color: var(--on-primary);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a:hover {
+  background: var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a[aria-current='page'] {
+  padding: 0 0.75rem;
+  background: var(--surface);
+  color: var(--primary-text);
+  font-weight: 700;
+  box-shadow: none;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-bar-nav a:focus-visible {
+  outline-offset: -3px;
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-bar-nav
+  a[aria-current='page']:focus-visible {
+  outline-color: var(--focus-ring);
+}
+
+/* Full bar: 2 rows (R1-96). The media query does not see the root font size, so the full bar has 2
+ * blocks with equal declarations: block A for the text sizes 90 and 100 from 64em (1024 px), block
+ * B for 120 from 76.8em (1229 px, 1024 x 1.2). Below that width the header is in menu mode. The em
+ * of a media query is the font size of the browser, so a larger browser font moves the limit. The
+ * queries of PortalHeader.tsx are the same. A unit test compares the 2 blocks (TC-R1-58-16). */
+@media (width >= 64em) {
   html:not([data-text-size='120']) .rb-portal .rb-bar-in {
-    flex-wrap: nowrap;
+    column-gap: 0.75rem;
   }
   html:not([data-text-size='120']) .rb-portal .rb-bar-panel,
   html:not([data-text-size='120']) .rb-portal .rb-bar-panel[data-open] {
@@ -370,38 +456,17 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   html:not([data-text-size='120']) .rb-portal :is(.rb-menu-btn, .rb-bar-toggle) {
     display: none;
   }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav {
-    display: flex;
-    align-self: stretch;
-    gap: 0.125rem;
-  }
   html:not([data-text-size='120']) .rb-portal .rb-display {
-    display: contents;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-brand {
+    flex: 1 1 0;
+    min-height: var(--bar-h);
   }
   html:not([data-text-size='120']) .rb-portal .rb-bar-panel .rb-bar-set :is(a, button) {
-    min-width: max(1.75rem, var(--target-min));
-    min-height: max(1.75rem, var(--target-min));
-  }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 0;
-    padding: 0 0.375rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--ink-muted);
-    text-decoration: none;
-    white-space: nowrap;
-    border-bottom: var(--stitch-weight) solid transparent;
-  }
-  html:not([data-text-size='120'])[lang='bn'] .rb-portal .rb-bar-nav a {
-    font-size: 0.875rem;
-  }
-  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current='page'] {
-    color: var(--primary-text);
-    border-bottom-color: var(--marigold);
-    box-shadow: none;
-    padding-left: 0.375rem;
+    min-width: max(1.75rem, 28px, var(--target-min));
+    min-height: max(1.75rem, 28px, var(--target-min));
   }
   html:not([data-text-size='120']) .rb-portal .rb-bar-theme .rb-bar-set-text {
     position: absolute;
@@ -417,17 +482,61 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     text-align: right;
   }
   html:not([data-text-size='120']) .rb-portal .rb-header-user-name {
-    max-width: 11rem;
+    max-width: 9rem;
     margin-left: auto;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow-wrap: normal;
   }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav {
+    order: 9;
+    flex: 1 0 100%;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.125rem;
+    height: var(--nav-h);
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a {
+    min-height: calc(var(--nav-h) - 5px);
+    padding: 0 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  html:not([data-text-size='120'])[lang='bn'] .rb-portal .rb-bar-nav a {
+    font-size: 1rem;
+  }
+  html:not([data-text-size='120']) .rb-portal .rb-bar-nav a[aria-current='page'] {
+    padding: 0 0.875rem;
+    box-shadow: none;
+  }
+  html:not([data-text-size='120'])[data-theme='contrast']
+    .rb-portal
+    .rb-bar-nav
+    a[aria-current='page'] {
+    border-bottom: 3px solid var(--marigold);
+  }
+  :where(html:not([data-theme='contrast'])):not([data-text-size='120'])
+    .rb-portal
+    .rb-bar:has(.rb-bar-nav) {
+    background:
+      linear-gradient(var(--primary-hi), var(--primary-lo)) left bottom / 100% var(--nav-h)
+        no-repeat,
+      var(--brand-deep);
+    border-bottom: 0;
+  }
+  :where(html:not([data-theme='contrast'])):not([data-text-size='120']) .rb-portal .rb-bar-nav a {
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+  :where(html:not([data-theme='contrast'])):not([data-text-size='120']) .rb-portal .rb-bar-nav {
+    padding: 0;
+    border-radius: 0;
+  }
 }
-@media (width >= 96em) {
+@media (width >= 76.8em) {
   html[data-text-size='120'] .rb-portal .rb-bar-in {
-    flex-wrap: nowrap;
+    column-gap: 0.75rem;
   }
   html[data-text-size='120'] .rb-portal .rb-bar-panel,
   html[data-text-size='120'] .rb-portal .rb-bar-panel[data-open] {
@@ -436,38 +545,17 @@ html[lang='bn'] .rb-portal .rb-brand-text {
   html[data-text-size='120'] .rb-portal :is(.rb-menu-btn, .rb-bar-toggle) {
     display: none;
   }
-  html[data-text-size='120'] .rb-portal .rb-bar-nav {
-    display: flex;
-    align-self: stretch;
-    gap: 0.125rem;
-  }
   html[data-text-size='120'] .rb-portal .rb-display {
-    display: contents;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+  html[data-text-size='120'] .rb-portal .rb-brand {
+    flex: 1 1 0;
+    min-height: var(--bar-h);
   }
   html[data-text-size='120'] .rb-portal .rb-bar-panel .rb-bar-set :is(a, button) {
-    min-width: max(1.75rem, var(--target-min));
-    min-height: max(1.75rem, var(--target-min));
-  }
-  html[data-text-size='120'] .rb-portal .rb-bar-nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 0;
-    padding: 0 0.375rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--ink-muted);
-    text-decoration: none;
-    white-space: nowrap;
-    border-bottom: var(--stitch-weight) solid transparent;
-  }
-  html[data-text-size='120'][lang='bn'] .rb-portal .rb-bar-nav a {
-    font-size: 0.875rem;
-  }
-  html[data-text-size='120'] .rb-portal .rb-bar-nav a[aria-current='page'] {
-    color: var(--primary-text);
-    border-bottom-color: var(--marigold);
-    box-shadow: none;
-    padding-left: 0.375rem;
+    min-width: max(1.75rem, 28px, var(--target-min));
+    min-height: max(1.75rem, 28px, var(--target-min));
   }
   html[data-text-size='120'] .rb-portal .rb-bar-theme .rb-bar-set-text {
     position: absolute;
@@ -483,12 +571,53 @@ html[lang='bn'] .rb-portal .rb-brand-text {
     text-align: right;
   }
   html[data-text-size='120'] .rb-portal .rb-header-user-name {
-    max-width: 11rem;
+    max-width: 9rem;
     margin-left: auto;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow-wrap: normal;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-nav {
+    order: 9;
+    flex: 1 0 100%;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.125rem;
+    height: var(--nav-h);
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-nav a {
+    min-height: calc(var(--nav-h) - 5px);
+    padding: 0 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  html[data-text-size='120'][lang='bn'] .rb-portal .rb-bar-nav a {
+    font-size: 1rem;
+  }
+  html[data-text-size='120'] .rb-portal .rb-bar-nav a[aria-current='page'] {
+    padding: 0 0.875rem;
+    box-shadow: none;
+  }
+  html[data-text-size='120'][data-theme='contrast'] .rb-portal .rb-bar-nav a[aria-current='page'] {
+    border-bottom: 3px solid var(--marigold);
+  }
+  :where(html:not([data-theme='contrast']))[data-text-size='120']
+    .rb-portal
+    .rb-bar:has(.rb-bar-nav) {
+    background:
+      linear-gradient(var(--primary-hi), var(--primary-lo)) left bottom / 100% var(--nav-h)
+        no-repeat,
+      var(--brand-deep);
+    border-bottom: 0;
+  }
+  :where(html:not([data-theme='contrast']))[data-text-size='120'] .rb-portal .rb-bar-nav a {
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+  :where(html:not([data-theme='contrast']))[data-text-size='120'] .rb-portal .rb-bar-nav {
+    padding: 0;
+    border-radius: 0;
   }
 }
 
@@ -622,7 +751,7 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
 }
 .rb-portal .rb-hstepper-list > li[aria-current='step'] {
   background: var(--primary-soft);
-  border-bottom: 3px solid var(--primary);
+  border-bottom: 3px solid var(--primary-text);
 }
 .rb-portal .rb-hstep {
   display: flex;
@@ -666,12 +795,12 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
   font-size: var(--density-help);
 }
 .rb-portal [data-state='completed'] .rb-hstep-mark {
-  border-color: var(--primary);
+  border-color: var(--primary-text);
   background: var(--primary);
   color: var(--on-primary);
 }
 .rb-portal [aria-current='step'] .rb-hstep-mark {
-  border-color: var(--primary);
+  border-color: var(--primary-text);
 }
 .rb-portal .rb-hstep-mark .rb-icon {
   width: 0.875rem;
@@ -784,6 +913,12 @@ html[lang='bn'] .rb-portal .rb-la-card > h2 {
 .rb-portal .rb-stepcard-body,
 .rb-portal .rb-stepcard-foot {
   padding: var(--density-card-pad);
+}
+/* The fields are 38 px (R1-96): a smaller head and foot keep a step of 9 fields on 1 screen. */
+.rb-portal .rb-stepcard-head,
+.rb-portal .rb-stepcard-foot {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 /* A notice or an error summary at the top of the body of a step card (R1-59); .rb-notice-wrap is
    the box of a notice that takes the focus (R1-16). */
@@ -1098,6 +1233,14 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
   min-height: var(--density-control-h);
   min-width: var(--density-control-h);
 }
+/* The boxes of the new look are wider than the plain choices: 2 short answers stay on 1 line. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-compact .rb-choices {
+  column-gap: 0.5rem;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-compact .rb-choice {
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
+}
 
 /* The date field in the compact scope (R1-59, review of #80, owner answer of 2026-12-15): the 3
  * boxes stay on 1 line in a cell of the field grid. Each box starts from its width of recipes.css
@@ -1378,7 +1521,7 @@ html[lang='bn'] .rb-portal .rb-ruleswin .rb-modal-head h2 {
 }
 .rb-portal .rb-ruleswin-tab[aria-selected='true'] {
   color: var(--ink);
-  border-bottom-color: var(--primary);
+  border-bottom-color: var(--primary-text);
 }
 .rb-portal .rb-ruleswin-panel {
   display: grid;
@@ -1759,8 +1902,8 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   }
 }
 
-/* Account screens: 1 column of 30rem with 1 card. The card is not `rb-compact`: its controls
- * keep 48 px (TC-R1-44-82). */
+/* Account screens: 1 column of 30rem with 1 card. The card is not `rb-compact`; its controls have
+ * the control height of the portal: 38 px on a desktop, 44 px on a phone (R1-96). */
 .rb-portal .rb-account {
   max-width: 30rem;
   margin: 0 auto;
@@ -1774,6 +1917,15 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
 
 /* A link on its own line of an account card (Forgot your password?) is a target of 24 px on a
    desktop and 44 px on a phone (revamp §6.3; TC-R1-62-35). */
+.rb-portal .rb-account-card {
+  --control-h: var(--density-control-h);
+  --control-h-sm: var(--density-control-h);
+}
+.rb-portal .rb-account-card :is(.rb-input, .rb-select) {
+  height: var(--control-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
 .rb-portal .rb-account-link {
   display: inline-flex;
   align-items: center;
@@ -2037,4 +2189,78 @@ html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
   html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
     line-height: 1.375rem;
   }
+}
+
+/* ---------- Raised and inset look: the parts of the portal (R1-96) ---------- */
+/* Light and Dark only, as the last part of recipes.css. */
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  :is(.rb-stepcard, .rb-sidecard, .rb-la-card, .rb-upload-card, .rb-profile-card, .rb-profile-sec) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal :is(.rb-stepcard-head, .rb-profile-sec-head) {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal :is(.rb-stepcard-foot, .rb-profile-sec-foot) {
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal :is(.rb-account-card, .rb-dash-card) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-card:hover {
+  border-color: var(--primary-text);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-rofield-value {
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+/* The step bar: 1 box for each step. Done = the success colours and a tick; current = orange. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-hstepper-list {
+  gap: 0.3125rem;
+  border: 0;
+  background: none;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-hstepper-list > li,
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-hstepper-list > li[aria-current='step'] {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-hstep:not(a) {
+  color: var(--ink-muted);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-hstepper-list
+  > li[data-state='completed'] {
+  border-color: var(--success-line);
+  background: var(--success-soft);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-hstepper-list
+  > [data-state='completed']
+  :is(.rb-hstep-name, .rb-hstep-state) {
+  color: var(--success-text);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal [data-state='completed'] .rb-hstep-mark {
+  border-color: var(--success);
+  background: var(--surface);
+  color: var(--success-text);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-hstepper-list > li[aria-current='step'] {
+  border-color: var(--primary-edge);
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-hstepper-list
+  > [aria-current='step']
+  :is(.rb-hstep, .rb-hstep-name, .rb-hstep-state, .rb-hstep-mark) {
+  border-color: var(--on-primary);
+  color: var(--on-primary);
 }

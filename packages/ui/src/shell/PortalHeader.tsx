@@ -1,8 +1,9 @@
 'use client';
-// The banner of the portal (R1-58, revamp §6.1): the skip link, then 1 bar with the brand, the
-// main navigation, the display settings (text size and colour theme), the language links, the
-// account block and Log out (or Sign up and Log in), then the 16 px wave band. The DOM has 1 copy
-// of each control: the CSS shows them in the bar (full bar) or in the menu panel (menu mode).
+// The banner of the portal (R1-58, revamp §6.1): the skip link, then the brand, the main
+// navigation, the display settings (text size and colour theme), the language links, the account
+// block and Log out (or Sign up and Log in). The DOM has 1 copy of each control: the CSS shows
+// them in 2 rows (full bar: a navy row and the orange menu bar, R1-96) or in the menu panel (menu
+// mode).
 // A registration or sign-in step (`flow`) has no navigation and no account block (ux §7); its
 // display settings are behind the display toggle in menu mode (plan P6). The component keeps the
 // open state of the menu; Escape closes it and puts the focus on the toggle. Before hydration the
@@ -111,8 +112,8 @@ export function PortalHeader({
     };
   }, [open, panelId]);
   // At the full-bar width the panel is part of the bar: an open menu closes (review of #73,
-  // finding 3). The queries are those of portal.css (80em; 96em with A+).
-  const fullBar = current.textSize === 120 ? '(width >= 96em)' : '(width >= 80em)';
+  // finding 3). The queries are those of portal.css (64em; 76.8em with A+).
+  const fullBar = current.textSize === 120 ? '(width >= 76.8em)' : '(width >= 64em)';
   useEffect(() => {
     if (!open || typeof window.matchMedia !== 'function') return undefined;
     const query = window.matchMedia(fullBar);
@@ -285,7 +286,6 @@ export function PortalHeader({
           )}
         </div>
       </div>
-      <div className="rb-wave" />
     </header>
   );
 }

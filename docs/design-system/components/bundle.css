@@ -4,11 +4,11 @@
 /* Type is set in rem (1rem = 16px at the default size) so the GIGW text-size control can scale it: set html { font-size: 90% | 100% | 120% }. */
 .rb-root { font-family: var(--font-sans); font-size: 1rem; line-height: 1.5rem; color: var(--ink); background: var(--canvas); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 .rb-root *, .rb-root *::before, .rb-root *::after { box-sizing: border-box; }
-.rb-root { caret-color: var(--primary); accent-color: var(--primary); overflow-x: clip; }
+.rb-root { caret-color: var(--primary-text); accent-color: var(--primary-text); overflow-x: clip; }
 .rb-root ::selection { background: var(--primary); color: var(--on-primary); }
 .rb-root :focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .rb-root :where(a:not(.rb-btn)) { color: var(--primary-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.rb-root :where(a:not(.rb-btn)):hover { color: var(--primary-hover); text-decoration-thickness: 2px; }
+.rb-root :where(a:not(.rb-btn)):hover { color: var(--link-hover); text-decoration-thickness: 2px; }
 .rb-id { font-family: var(--font-mono); font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
 .rb-muted { color: var(--ink-muted); }
 .rb-small { font-size: 0.875rem; line-height: 1.25rem; }
@@ -30,11 +30,8 @@
 .rb-utility-set { display: inline-flex; align-items: center; gap: var(--space-1); }
 .rb-utility-set + .rb-utility-set { border-left: var(--border-card) solid var(--on-brand-deep-muted); padding-left: var(--space-2); margin-left: var(--space-1); }
 .rb-utility-group [aria-pressed="true"] { color: var(--on-brand-deep); font-weight: 700; text-decoration: underline; }
-/* Harbor Fog wave band (owner decision, 10 December 2026): 4 layered waves under the logo row,
- * decoration only. A data: URI cannot read CSS variables, so the SVG keeps the 4 palette hexes:
- * Accent, Secondary, Primary, Ink. High contrast has a plain header (GIGW). */
-.rb-header { --hf-waves-big: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C120 0 260 36 400 18 S680 0 800 16 S1060 36 1200 10 V60 H0Z' fill='%23E0A458'/%3E%3Cpath d='M0 30 C160 10 320 50 520 28 S880 8 1000 30 S1140 46 1200 24 V60 H0Z' fill='%239DB7C4'/%3E%3Cpath d='M0 40 C140 24 300 60 480 40 S820 22 960 42 S1120 56 1200 36 V60 H0Z' fill='%233F6C8C'/%3E%3Cpath d='M0 50 C200 38 380 64 600 48 S980 36 1200 50 V60 H0Z' fill='%231F2D3A'/%3E%3C/svg%3E"); padding-bottom: 46px; background: var(--hf-waves-big) left bottom / 100% 46px no-repeat, var(--surface); border-bottom: 0; }
-[data-theme='contrast'] .rb-header { background: var(--surface); padding-bottom: 0; border-bottom: var(--border-card) solid var(--line); }
+.rb-header { background: var(--surface); }
+[data-theme='contrast'] .rb-header { border-bottom: var(--border-card) solid var(--line); }
 .rb-header-in { max-width: var(--container-max); margin: 0 auto; min-height: var(--header-h); padding: var(--space-3) var(--space-6); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .rb-brand { display: flex; align-items: center; gap: var(--space-3); text-decoration: none; color: var(--ink); }
 .rb-logo-plate { display: inline-flex; flex: none; background: var(--logo-plate); border-radius: var(--radius-base); padding: var(--space-1); }
@@ -76,10 +73,10 @@
 .rb-btn-primary { background: var(--primary); color: var(--on-primary); }
 .rb-btn-primary:hover { background: var(--primary-hover); }
 .rb-btn-primary:focus-visible { outline-color: var(--focus-ring); }
-.rb-btn-secondary { background: var(--surface); color: var(--primary-text); border-color: var(--primary); }
+.rb-btn-secondary { background: var(--surface); color: var(--primary-text); border-color: var(--primary-text); }
 .rb-btn-secondary:hover { background: var(--primary-soft); }
 .rb-btn-tertiary { background: transparent; color: var(--primary-text); padding: 0 var(--space-2); text-decoration: underline; text-underline-offset: 3px; }
-.rb-btn-tertiary:hover { color: var(--primary-hover); text-decoration-thickness: 2px; }
+.rb-btn-tertiary:hover { color: var(--link-hover); text-decoration-thickness: 2px; }
 .rb-btn-danger { background: var(--surface); color: var(--danger-text); border-color: var(--danger); }
 .rb-btn-danger:hover { background: var(--danger-soft); }
 .rb-btn-sm { min-height: var(--control-h-sm); padding: 0 var(--space-4); font-size: 0.875rem; line-height: 1.25rem; }
@@ -126,7 +123,7 @@
 .rb-choice input { appearance: none; margin: 0; flex: none; width: var(--choice-size); height: var(--choice-size); border: var(--border-control) solid var(--line-strong); background: var(--surface); border-radius: var(--radius-sm); display: grid; place-items: center; cursor: pointer; }
 .rb-choice input[type="radio"] { border-radius: var(--radius-full); }
 .rb-choice input:hover { border-color: var(--ink); }
-.rb-choice input:checked { border-color: var(--primary); background: var(--primary); }
+.rb-choice input:checked { border-color: var(--primary-text); background: var(--primary); }
 .rb-choice input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 12px; border: solid var(--on-primary); border-width: 0 3px 3px 0; transform: translateY(-2px) rotate(45deg); }
 .rb-choice input[type="radio"]:checked { background: var(--surface); }
 .rb-choice input[type="radio"]:checked::after { content: ""; width: 12px; height: 12px; border-radius: var(--radius-full); background: var(--primary); }
@@ -135,7 +132,7 @@
 .rb-choice-text { display: flex; flex-direction: column; }
 .rb-choice-text small { font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .rb-choice-card { padding: var(--space-3) var(--space-4); border: var(--border-control) solid var(--line); border-radius: var(--radius-base); background: var(--surface); }
-.rb-choice-card:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.rb-choice-card:has(input:checked) { border-color: var(--primary-text); background: var(--primary-soft); }
 .rb-choice-card:has(input:checked) .rb-choice-text small { color: var(--ink); }
 
 /* ---------- Date of birth ---------- */
@@ -153,7 +150,7 @@
 
 /* ---------- File upload ---------- */
 .rb-upload { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4); align-items: start; padding: var(--space-4); border: var(--border-control) dashed var(--line-strong); border-radius: var(--radius-base); background: var(--surface); }
-.rb-upload[data-state="dragover"] { border-color: var(--primary); background: var(--primary-soft); }
+.rb-upload[data-state="dragover"] { border-color: var(--primary-text); background: var(--primary-soft); }
 .rb-upload[data-state="error"] { border-color: var(--danger); border-style: solid; }
 .rb-upload[data-state="done"] { border-style: solid; border-color: var(--line); }
 .rb-upload-thumb { width: 96px; height: 124px; border-radius: var(--radius-sm); background: var(--surface-sunken); border: var(--border-card) solid var(--line); display: grid; place-items: center; color: var(--ink-muted); overflow: hidden; }
@@ -163,7 +160,7 @@
 .rb-upload-spec { margin: 0; padding: 0; list-style: none; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .rb-upload-file { display: flex; align-items: center; gap: var(--space-2); font-size: 0.875rem; line-height: 1.25rem; }
 .rb-progress { height: 6px; background: var(--surface-sunken); border-radius: var(--radius-full); overflow: hidden; }
-.rb-progress > span { display: block; height: 100%; background: var(--primary); }
+.rb-progress > span { display: block; height: 100%; background: var(--primary-text); }
 @media (max-width: 520px) { .rb-upload { grid-template-columns: 1fr; } }
 
 /* ---------- Form section ---------- */
@@ -191,8 +188,8 @@
 .rb-step:first-child::before { display: none; }
 .rb-step[data-state="done"]::before, .rb-step[data-state="current"]::before { top: 14px; height: var(--stitch-weight); background: repeating-linear-gradient(90deg, var(--stitch) 0 var(--stitch-dash), transparent var(--stitch-dash) calc(var(--stitch-dash) + var(--stitch-gap))); }
 .rb-step-mark { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: var(--radius-full); display: grid; place-items: center; font: 600 0.875rem/1.25rem var(--font-sans); background: var(--surface); border: var(--border-control) solid var(--line-strong); color: var(--ink-muted); }
-.rb-step[data-state="done"] .rb-step-mark { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.rb-step[data-state="current"] .rb-step-mark { border-color: var(--primary); color: var(--primary-text); box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--marigold); }
+.rb-step[data-state="done"] .rb-step-mark { background: var(--primary); border-color: var(--primary-text); color: var(--on-primary); }
+.rb-step[data-state="current"] .rb-step-mark { border-color: var(--primary-text); color: var(--primary-text); box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--marigold); }
 .rb-step-label { font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .rb-step[data-state="current"] .rb-step-label { color: var(--ink); font-weight: 600; }
 .rb-step[data-state="done"] .rb-step-label { color: var(--ink); }
@@ -218,7 +215,7 @@
 @media (max-width: 600px) { .rb-review-row { grid-template-columns: 1fr; gap: 0; } .rb-review dl, .rb-review-head { padding-left: var(--space-4); padding-right: var(--space-4); } }
 
 /* ---------- Declaration ---------- */
-.rb-declare { background: var(--surface); border: var(--border-control) solid var(--primary); border-radius: var(--radius-lg); padding: var(--space-6); }
+.rb-declare { background: var(--surface); border: var(--border-control) solid var(--primary-text); border-radius: var(--radius-lg); padding: var(--space-6); }
 .rb-declare h2 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 700; margin: 0 0 var(--space-3); }
 .rb-declare ol { margin: 0 0 var(--space-4); padding-left: var(--space-6); max-width: var(--measure); }
 .rb-declare li { margin-bottom: var(--space-2); }
@@ -268,7 +265,7 @@
 .rb-badge-success { border-color: var(--success-line); background: var(--success-soft); color: var(--success-text); } 
 .rb-badge-warning { border-color: var(--warning-line); background: var(--warning-soft); color: var(--warning-text); } 
 .rb-badge-danger { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-text); } 
-.rb-badge-brand { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-text); } 
+.rb-badge-brand { border-color: var(--primary-text); background: var(--primary-soft); color: var(--primary-text); } 
 
 /* ---------- Recruitment stages ---------- */
 .rb-stages { list-style: none; margin: 0; padding: 0; }
@@ -277,8 +274,8 @@
 .rb-stage:last-child { padding-bottom: 0; } .rb-stage:last-child::before { display: none; }
 .rb-stage[data-state="done"]::before { left: 10px; width: var(--stitch-weight); background: repeating-linear-gradient(180deg, var(--stitch) 0 var(--stitch-dash), transparent var(--stitch-dash) calc(var(--stitch-dash) + var(--stitch-gap))); }
 .rb-stage-dot { width: 24px; height: 24px; border-radius: var(--radius-full); border: var(--border-control) solid var(--line-strong); background: var(--surface); display: grid; place-items: center; color: var(--on-primary); }
-.rb-stage[data-state="done"] .rb-stage-dot { background: var(--primary); border-color: var(--primary); }
-.rb-stage[data-state="current"] .rb-stage-dot { border-color: var(--primary); box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--marigold); }
+.rb-stage[data-state="done"] .rb-stage-dot { background: var(--primary); border-color: var(--primary-text); }
+.rb-stage[data-state="current"] .rb-stage-dot { border-color: var(--primary-text); box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--marigold); }
 .rb-stage[data-state="failed"] .rb-stage-dot { background: var(--danger); border-color: var(--danger); }
 .rb-stage-title { font-weight: 600; margin: 0; }
 .rb-stage[data-state="upcoming"] .rb-stage-title { color: var(--ink-muted); font-weight: 400; }
@@ -323,3 +320,85 @@
 .rb-empty { text-align: left; padding: var(--space-8); border: var(--border-card) dashed var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); max-width: 640px; }
 .rb-empty h3 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; margin: 0 0 var(--space-2); }
 .rb-empty p { color: var(--ink-muted); margin: 0 0 var(--space-4); max-width: var(--measure); }
+/* ---------- Raised and inset look: Light and Dark (R1-96) ---------- */
+/* Owner decisions of 2026-12-22 (OWNER-DECISIONS.md). High contrast keeps its flat recipes above:
+ * each rule here starts with :where(html:not([data-theme='contrast'])), which adds no specificity.
+ * A button is raised and goes down; a text box is inset; a list has an orange arrow block; a choice
+ * is a button of the full row; a dashed edge means locked or missing. */
+:where(html:not([data-theme="contrast"])) .rb-btn { border-width: var(--border-card); border-radius: var(--radius-control); font-weight: 700; transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s; }
+:where(html:not([data-theme="contrast"])) .rb-btn-primary { background-image: linear-gradient(var(--primary-hi), var(--primary-lo)); border-color: var(--primary-edge); box-shadow: var(--shadow-button-primary); }
+:where(html:not([data-theme="contrast"])) .rb-btn-primary:hover { background-image: linear-gradient(var(--primary), var(--primary-hover)); }
+:where(html:not([data-theme="contrast"])) .rb-btn-secondary { background-image: linear-gradient(var(--surface), var(--surface-sunken)); border-color: var(--line-strong); color: var(--ink); box-shadow: var(--shadow-button); }
+:where(html:not([data-theme="contrast"])) .rb-btn-secondary:hover { background-image: linear-gradient(var(--surface), var(--surface-hover)); border-color: var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-btn-danger { background-image: linear-gradient(var(--surface), var(--danger-soft)); box-shadow: var(--shadow-button); }
+:where(html:not([data-theme="contrast"])) .rb-btn-danger:hover { background-image: none; }
+:where(html:not([data-theme="contrast"])) .rb-btn:active:not([disabled]):not([aria-disabled="true"]) { transform: translateY(2px); }
+:where(html:not([data-theme="contrast"])) .rb-btn:active:not(.rb-btn-tertiary):not([disabled]):not([aria-disabled="true"]) { box-shadow: var(--shadow-pressed); }
+:where(html:not([data-theme="contrast"])) .rb-btn[disabled], :where(html:not([data-theme="contrast"])) .rb-btn[aria-disabled="true"] { background: var(--surface-sunken); color: var(--ink-disabled); border: var(--border-card) dashed var(--line-strong); box-shadow: none; }
+:where(html:not([data-theme="contrast"])) .rb-input, :where(html:not([data-theme="contrast"])) .rb-select { border-width: var(--border-card); border-radius: var(--radius-control); }
+:where(html:not([data-theme="contrast"])) .rb-input { background-color: var(--field); box-shadow: var(--shadow-inset); }
+:where(html:not([data-theme="contrast"])) .rb-select { --arrow-w: max(2.25rem, 36px); background-color: var(--surface); background-image: linear-gradient(45deg, transparent 50%, var(--primary-text) 50%), linear-gradient(135deg, var(--primary-text) 50%, transparent 50%), linear-gradient(var(--primary-line), var(--primary-line)), linear-gradient(var(--primary-soft), var(--primary-soft)), linear-gradient(var(--surface), var(--surface-sunken)); background-position: calc(100% - var(--arrow-w) / 2) 50%, calc(100% - var(--arrow-w) / 2 + 6px) 50%, calc(100% - var(--arrow-w)) 0, 100% 0, 0 0; background-size: 6px 6px, 6px 6px, 1px 100%, var(--arrow-w) 100%, 100% 100%; padding-right: calc(var(--arrow-w) + var(--space-2)); box-shadow: var(--shadow-raised); }
+@media (width < 768px) {
+  :where(html:not([data-theme="contrast"])) .rb-select { --arrow-w: max(2.5rem, 40px); }
+}
+:where(html:not([data-theme="contrast"])) .rb-input:hover, :where(html:not([data-theme="contrast"])) .rb-select:hover { border-color: var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-input:focus-visible, :where(html:not([data-theme="contrast"])) .rb-select:focus-visible { border-color: var(--focus-ring); }
+/* 2 px of border and 1 px less padding: the text does not move. */
+:where(html:not([data-theme="contrast"])) .rb-field-error .rb-input, :where(html:not([data-theme="contrast"])) .rb-field-error .rb-select, :where(html:not([data-theme="contrast"])) .rb-input[aria-invalid="true"], :where(html:not([data-theme="contrast"])) .rb-select[aria-invalid="true"] { border: var(--border-control) solid var(--danger); background-color: var(--danger-soft); padding-top: calc(var(--space-2) - 1px); padding-bottom: calc(var(--space-2) - 1px); padding-left: calc(var(--space-3) - 1px); }
+:where(html:not([data-theme="contrast"])) .rb-field-error .rb-select, :where(html:not([data-theme="contrast"])) .rb-select[aria-invalid="true"] { background-image: linear-gradient(45deg, transparent 50%, var(--primary-text) 50%), linear-gradient(135deg, var(--primary-text) 50%, transparent 50%), linear-gradient(var(--primary-line), var(--primary-line)), linear-gradient(var(--primary-soft), var(--primary-soft)), linear-gradient(var(--danger-soft), var(--danger-soft)); }
+:where(html:not([data-theme="contrast"])) .rb-input[readonly], :where(html:not([data-theme="contrast"])) .rb-input[disabled], :where(html:not([data-theme="contrast"])) .rb-select[disabled] { background-color: var(--surface-sunken); border: var(--border-card) dashed var(--line-strong); box-shadow: none; }
+:where(html:not([data-theme="contrast"])) .rb-select[disabled] { background-image: linear-gradient(45deg, transparent 50%, var(--ink-disabled) 50%), linear-gradient(135deg, var(--ink-disabled) 50%, transparent 50%); }
+:where(html:not([data-theme="contrast"])) .rb-input-affix { border-width: var(--border-card); }
+:where(html:not([data-theme="contrast"])) .rb-input-affix:first-child, :where(html:not([data-theme="contrast"])) .rb-input-group .rb-input:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+:where(html:not([data-theme="contrast"])) .rb-input-affix:last-child, :where(html:not([data-theme="contrast"])) .rb-input-group .rb-input:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+:where(html:not([data-theme="contrast"])) .rb-choice { padding: var(--space-1) var(--space-3); border: var(--border-card) solid var(--line-strong); border-radius: var(--radius-control); background: linear-gradient(var(--surface), var(--surface-sunken)) var(--surface); box-shadow: var(--shadow-raised); }
+:where(html:not([data-theme="contrast"])) .rb-choice-card { padding: var(--space-3) var(--space-4); }
+:where(html:not([data-theme="contrast"])) .rb-choice:hover { border-color: var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-choice:active { box-shadow: var(--shadow-pressed); }
+:where(html:not([data-theme="contrast"])) .rb-choice:has(input[aria-invalid="true"]) { border-color: var(--danger); }
+:where(html:not([data-theme="contrast"])) .rb-choice:has(input:checked) { border-color: var(--primary-text); background: var(--primary-soft); color: var(--primary-ink); box-shadow: inset 0 0 0 1px var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-choice:has(input:disabled) { border: var(--border-card) dashed var(--line-strong); background: var(--surface-sunken); color: var(--ink-disabled); box-shadow: none; cursor: not-allowed; }
+:where(html:not([data-theme="contrast"])) .rb-choice input { background-color: var(--field); box-shadow: var(--shadow-inset); }
+:where(html:not([data-theme="contrast"])) .rb-choice input:hover { border-color: var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-choice input:checked, :where(html:not([data-theme="contrast"])) .rb-choice input[type="radio"]:checked { border-color: var(--primary-edge); background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary); box-shadow: none; }
+:where(html:not([data-theme="contrast"])) .rb-choice input[type="radio"]:checked::after { width: 10px; height: 10px; background: var(--on-primary); }
+:where(html:not([data-theme="contrast"])) .rb-choice input:disabled, :where(html:not([data-theme="contrast"])) .rb-choice input[type="radio"]:disabled { border-color: var(--line-strong); background: var(--surface-sunken); box-shadow: none; }
+:where(html:not([data-theme="contrast"])) .rb-choice input[type="checkbox"]:disabled::after { border-color: var(--ink-disabled); }
+:where(html:not([data-theme="contrast"])) .rb-choice input[type="radio"]:disabled::after { background: var(--ink-disabled); }
+:where(html:not([data-theme="contrast"])) .rb-choices + .rb-error-msg { margin-top: var(--space-2); }
+:where(html:not([data-theme="contrast"])) .rb-otp input { border-width: var(--border-card); border-radius: var(--radius-control); background: var(--field); box-shadow: var(--shadow-inset); }
+:where(html:not([data-theme="contrast"])) .rb-otp input:hover { border-color: var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-otp input:focus-visible { border-color: var(--focus-ring); }
+:where(html:not([data-theme="contrast"])) .rb-otp input[aria-invalid="true"] { border-width: var(--border-control); background: var(--danger-soft); }
+:where(html:not([data-theme="contrast"])) .rb-upload { border: var(--border-control) solid var(--line); border-radius: var(--radius-control); box-shadow: var(--shadow-raised); }
+:where(html:not([data-theme="contrast"])) .rb-upload[data-state="empty"], :where(html:not([data-theme="contrast"])) .rb-upload[data-state="dragover"] { border: var(--border-control) dashed var(--primary-text); background: var(--primary-soft); box-shadow: none; }
+:where(html:not([data-theme="contrast"])) .rb-upload[data-state="dragover"] { box-shadow: inset 0 0 0 3px var(--primary-text); }
+:where(html:not([data-theme="contrast"])) .rb-upload[data-state="error"] { border-color: var(--danger); background: var(--danger-soft); box-shadow: none; }
+:where(html:not([data-theme="contrast"])) :is(.rb-section, .rb-review, .rb-declare, .rb-ack, .rb-card, .rb-table-wrap, .rb-modal) { border-radius: var(--radius-card); }
+:where(html:not([data-theme="contrast"])) :is(.rb-section, .rb-review, .rb-declare, .rb-ack, .rb-card, .rb-table-wrap) { box-shadow: var(--shadow-sm); }
+@media (max-width: 600px) {
+  :where(html:not([data-theme="contrast"])) .rb-section { border-radius: 0; }
+}
+:where(html:not([data-theme="contrast"])) :is(.rb-review-head, .rb-table caption) { background: var(--surface-sunken); border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0; }
+:where(html:not([data-theme="contrast"])) .rb-card-foot { background: var(--surface-sunken); border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px); }
+:where(html:not([data-theme="contrast"])) .rb-table th { color: var(--ink-muted); font-size: 0.8125rem; font-weight: 700; }
+:where(html:not([data-theme="contrast"])) :is(.rb-notice, .rb-errsum) { border-radius: var(--radius-control); }
+:where(html:not([data-theme="contrast"])) .rb-badge { padding: 1px 0.625rem; border-radius: var(--radius-full); font-weight: 700; }
+/* Steps and stages: done = the success colours and a tick, current = the orange fill. */
+:where(html:not([data-theme="contrast"])) .rb-step[data-state="done"] .rb-step-mark, :where(html:not([data-theme="contrast"])) .rb-stage[data-state="done"] .rb-stage-dot { border-color: var(--success); background: var(--success-soft); color: var(--success-text); }
+:where(html:not([data-theme="contrast"])) .rb-step[data-state="current"] .rb-step-mark, :where(html:not([data-theme="contrast"])) .rb-stage[data-state="current"] .rb-stage-dot { border-color: var(--primary-edge); background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary); color: var(--on-primary); }
+/* Shell: the white header of the console has an orange line, inside its height. */
+:where(html:not([data-theme="contrast"])) .rb-header { box-shadow: inset 0 -4px 0 var(--primary); }
+:where(html:not([data-theme="contrast"])) .rb-utility a:hover, :where(html:not([data-theme="contrast"])) .rb-utility button:hover { background: var(--brand-deep-hover); }
+:where(html:not([data-theme="contrast"])) .rb-utility-group [aria-pressed="true"], :where(html:not([data-theme="contrast"])) .rb-utility-group [aria-pressed="true"]:hover { background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary); }
+:where(html:not([data-theme="contrast"])) .rb-footer-base { border-top-color: var(--brand-deep-line); }
+@media (prefers-reduced-motion: reduce) {
+  .rb-btn:active:not([disabled]):not([aria-disabled="true"]) { transform: none; }
+}
+/* The colours of the user: no gradient and no fill that hides a text or a mark. */
+@media (forced-colors: active) {
+  :where(html:not([data-theme="contrast"])) :is(.rb-btn, .rb-choice, .rb-choice input, .rb-utility button) { background-image: none; }
+  .rb-select{appearance:auto}
+  .rb-choice input:checked { border-color: Highlight; }
+  .rb-choice input[type="radio"]:checked::after { background: Highlight; forced-color-adjust: none; }
+}

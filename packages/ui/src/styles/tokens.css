@@ -102,11 +102,15 @@
   --neutral-line: #cbd4e1;
   --neutral-text: #48556b;
   --required-mark: var(--danger-text);
-  --shadow-sm: 0 1px 2px rgba(19, 32, 59, 0.10), 0 5px 14px -5px rgba(19, 32, 59, 0.22);
+  --shadow-sm: 0 1px 2px rgba(19, 32, 59, 0.1), 0 5px 14px -5px rgba(19, 32, 59, 0.22);
   --shadow-lg: 0 12px 32px rgba(19, 32, 59, 0.28);
-  --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 1px rgba(19, 32, 59, 0.12), 0 2px 4px rgba(19, 32, 59, 0.14);
-  --shadow-button: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 #cbd4e1, 0 3px 6px -1px rgba(19, 32, 59, 0.22);
-  --shadow-button-primary: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 #7f2d05, 0 4px 7px -1px rgba(90, 32, 4, 0.4);
+  --shadow-raised:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 1px rgba(19, 32, 59, 0.12),
+    0 2px 4px rgba(19, 32, 59, 0.14);
+  --shadow-button:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 #cbd4e1, 0 3px 6px -1px rgba(19, 32, 59, 0.22);
+  --shadow-button-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 #7f2d05, 0 4px 7px -1px rgba(90, 32, 4, 0.4);
   --shadow-inset: inset 0 2px 3px rgba(19, 32, 59, 0.13);
   --shadow-pressed: inset 0 2px 4px rgba(19, 32, 59, 0.35);
 }
@@ -175,9 +179,13 @@
   --required-mark: var(--danger-text);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -6px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-  --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 5px rgba(0, 0, 0, 0.35);
-  --shadow-button: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 0 #3a4a69, 0 3px 6px -1px rgba(0, 0, 0, 0.5);
-  --shadow-button-primary: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 #7f2d05, 0 4px 7px -1px rgba(0, 0, 0, 0.5);
+  --shadow-raised:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.5),
+    0 2px 5px rgba(0, 0, 0, 0.35);
+  --shadow-button:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 0 #3a4a69, 0 3px 6px -1px rgba(0, 0, 0, 0.5);
+  --shadow-button-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 #7f2d05, 0 4px 7px -1px rgba(0, 0, 0, 0.5);
   --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.45);
   --shadow-pressed: inset 0 2px 4px rgba(0, 0, 0, 0.55);
 }
