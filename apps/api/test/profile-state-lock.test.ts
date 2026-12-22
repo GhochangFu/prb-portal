@@ -233,6 +233,15 @@ describe('R1-93 the locked state of permanent residence', () => {
         }),
         [{ path: 'permanentStateCode', code: 'master_inactive' }],
       );
+      // The address of a profile with no locked state has the same master checks (item gate nit).
+      expectFieldErrors(
+        await w.put('address', cookie, addressBody(0, { ...ADDR3, stateCode: 'IN-ZZ' })),
+        [{ path: 'permanent.stateCode', code: 'master_unknown' }],
+      );
+      expectFieldErrors(
+        await w.put('address', cookie, addressBody(0, { ...ADDR3, stateCode: 'IN-LD' })),
+        [{ path: 'permanent.stateCode', code: 'master_inactive' }],
+      );
     });
   });
 

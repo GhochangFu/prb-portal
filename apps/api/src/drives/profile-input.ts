@@ -14,7 +14,6 @@ import {
   highestEducationLevel,
   readAddressMasters,
   readProfileRow,
-  readResidenceState,
   type ProfileView,
 } from '@prb/profile';
 import type { AccountRuntime } from '../account/account.runtime.js';
@@ -56,8 +55,6 @@ export async function profileOf(
     communicationMasters:
       communication === null ? null : await readAddressMasters(db, communication),
     aadhaar: null,
-    // R1-93: the locked state of permanent residence (not in the snapshot).
-    residenceState: await readResidenceState(db, row, permanentMasters),
   });
   return {
     input: {

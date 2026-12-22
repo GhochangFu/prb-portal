@@ -169,7 +169,7 @@ describe('an address in another state', () => {
     ]);
     // (n) An inactive state; (o) a state that is not there; (p) no state. R1-93 (owner answer Q7 b):
     // after (a) the state IN-AS is locked, so another state is refused with state_locked before the
-    // check of the masters (TC-R1-93-82 checks master_inactive and master_unknown).
+    // check of the masters (TC-R1-93-86 checks master_inactive and master_unknown).
     await refused({ ...ADDR3, stateCode: 'IN-LD' }, [
       { path: 'permanent.stateCode', code: 'state_locked' },
     ]);
