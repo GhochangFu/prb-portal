@@ -62,6 +62,22 @@ async function measure(page: Page): Promise<Measured[]> {
   });
 }
 
+/** How far a choice row goes out of the content of its upload card, in px (0: it is inside). */
+async function rowsOutside(page: Page): Promise<number[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('.rb-upload-card .rb-choice'), (row) => {
+      const card = row.closest('.rb-upload-card') as HTMLElement;
+      const style = getComputedStyle(card);
+      const outer = card.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      const left = outer.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+      const right =
+        outer.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+      return Math.round(Math.max(0, left - box.left, box.right - right));
+    }),
+  );
+}
+
 async function openPage(
   context: BrowserContext,
   world: World,
@@ -128,6 +144,10 @@ test.describe('the sizes of the orange and navy look', () => {
             await shown.setViewportSize({ width, height: 812 });
             const menu = shown.locator('.rb-bar button[aria-expanded="false"]');
             if ((await menu.count()) === 1) await menu.click();
+            const outside = (await rowsOutside(shown)).filter((px) => px > 0);
+            expect
+              .soft(outside, `${item.name} ${String(width)} rows of the upload cards`)
+              .toEqual([]);
             for (const one of await measure(shown)) {
               const label = `${item.name} ${String(width)} ${size} ${one.name}`;
               expect.soft(one.height, `${label} height`).toBeGreaterThanOrEqual(43.9);

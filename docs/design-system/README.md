@@ -65,7 +65,7 @@ Load them with `https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;60
 - **Hover:** inputs and choices darken their border to `ink`; primary buttons go to `primary-hover`; secondary buttons fill `primary-soft`; menu items take `surface-hover`. Only interactive things react to hover: never a table row, card or badge that does nothing. Transitions are 150 ms on colour only.
 - **Error:** a `danger` input border at the same width, the message with its alert icon in bold `danger-text` directly under the input, and the `ErrorSummary` at the top of the section with links to each field. No one-sided bars anywhere in the system, on fields, cards or notices.
 - **Raised and inset:** a button is raised (a light gradient and `shadow-raised`-type shadows), a text box is inset, a list is raised with an orange arrow block, and a radio button or a checkbox is in a full-row button. High contrast and forced colours have no gradient and no shadow.
-- **Pressed:** a button goes down 1px and loses its raised shadow while pressed.
+- **Pressed:** a button goes down 2px and loses its raised shadow while pressed.
 - **Correct:** a green edge, a check mark and a text, only for a value that the server or a field rule confirmed.
 - **Locked:** a dashed edge and a lock.
 - **Disabled:** `surface-sunken` with `ink-disabled` text and a `line` border, and a hint that says why. Prefer leaving an action enabled and explaining the problem when pressed.

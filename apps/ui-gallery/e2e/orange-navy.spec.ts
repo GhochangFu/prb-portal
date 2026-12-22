@@ -1056,3 +1056,20 @@ test('TC-R1-96-12 (forced size) the arrow block stays inside a narrow list at 76
   await page.setViewportSize(V1280);
   expect(await page.evaluate(findReflowProblems, 1280)).toEqual([]);
 });
+
+test('TC-R1-96-24 (current and completed) the tick of a completed step that is open is visible', async ({
+  page,
+}) => {
+  for (const theme of ['light', 'dark'] as const) {
+    await open(page, 'horizontal-stepper', { theme });
+    const current = page.locator('.rb-hstepper-list > li[aria-current="step"]');
+    // The state of step 1 when a candidate opens it again: the step is current and completed.
+    await current.evaluate((element) => element.setAttribute('data-state', 'completed'));
+    const mark = await current.locator('.rb-hstep-mark').evaluate((element) => ({
+      color: getComputedStyle(element).color,
+      ground: getComputedStyle(element).backgroundColor,
+    }));
+    expect(mark.color, theme).toBe('rgb(255, 255, 255)');
+    expect(mark.ground, theme).toBe('rgba(0, 0, 0, 0)');
+  }
+});
