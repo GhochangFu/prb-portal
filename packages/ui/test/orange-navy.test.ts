@@ -216,6 +216,10 @@ describe('the tokens of the orange and navy look', () => {
 
   it('TC-R1-96-04 the generated file is correct and each new token has its own role', () => {
     expect(generateTokensCss(tokens)).toBe(tokensCss);
+    // The format of Prettier: a long list of shadows is on more than 1 line.
+    for (const line of tokensCss.split('\n').slice(1)) {
+      expect(line.length, line).toBeLessThanOrEqual(100);
+    }
     for (const token of themed) {
       for (const theme of ['light', 'dark', 'contrast'] as const) {
         expect(token.value[theme], `${token.name} ${theme}`).not.toBe('');

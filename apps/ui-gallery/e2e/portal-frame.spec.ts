@@ -8,7 +8,6 @@ import {
   THEMES,
   V1024,
   V1200,
-  V1279,
   V1280,
   V320,
   V390,
@@ -78,12 +77,13 @@ function near(actual: number, expected: number, label: string): void {
   expect(Math.abs(actual - expected), `${label}: ${String(actual)}`).toBeLessThanOrEqual(0.5);
 }
 
-test('TC-R1-58-14 the bar is 56 px high and holds all items on 1 row', async ({ page }) => {
+test('TC-R1-58-14 the bar is 2 rows of 56 and 38 px and holds all items', async ({ page }) => {
   for (const lang of ['en', 'bn'] as const) {
     await page.setViewportSize(V1280);
     await open(page, 'portal-shell', { lang, size: '100', params: { signedIn: '1' } });
     const bar = await boxOf(page.locator('.rb-bar'));
-    near(bar.height, 56, `${lang} bar height`);
+    // R1-96: the navy row (56 px) and the menu row (38 px).
+    near(bar.height, 94, `${lang} bar height`);
     const items = await headerItems(page);
     expect(items.length, lang).toBe(7);
     for (const { name, box } of items) {
@@ -91,19 +91,25 @@ test('TC-R1-58-14 the bar is 56 px high and holds all items on 1 row', async ({ 
       expect(box.bottom, `${lang} ${name} bottom`).toBeLessThanOrEqual(bar.bottom + 0.5);
     }
     expect(overlaps(items), lang).toEqual([]);
-    const wave = await boxOf(page.locator('.rb-wave'));
-    near(wave.top, bar.bottom, `${lang} wave top`);
-    near(wave.height, 16, `${lang} wave height`);
-    near((await boxOf(page.locator('header.rb-banner'))).height, 72, `${lang} banner height`);
+    const nav = await boxOf(page.locator('.rb-bar-nav'));
+    near(nav.bottom, bar.bottom, `${lang} menu row bottom`);
+    for (const { name, box } of items) {
+      if (!name.startsWith('.rb-bar-nav')) {
+        expect(box.bottom, `${lang} ${name}`).toBeLessThanOrEqual(bar.top + 56.5);
+      }
+    }
+    await expect(page.locator('.rb-wave')).toHaveCount(0);
+    near((await boxOf(page.locator('header.rb-banner'))).height, 94, `${lang} banner height`);
     expect(await page.evaluate(findReflowProblems, 1280), lang).toEqual([]);
     await expect(page.getByText(lang === 'en' ? 'Ananya Mondal' : 'অনন্যা মণ্ডল')).toBeVisible();
     await expect(page.getByText('WBPRB25R0412887')).toBeVisible();
     await expect(page.locator('.rb-menu-btn')).toBeHidden();
 
     // The extra check at the lowest width of the full bar.
-    await page.setViewportSize(V1200);
-    expect(overlaps(await headerItems(page)), `${lang} at 1200 px`).toEqual([]);
-    expect(await page.evaluate(findReflowProblems, 1200), `${lang} at 1200 px`).toEqual([]);
+    await page.setViewportSize(V1024);
+    await expect(page.locator('.rb-menu-btn')).toBeHidden();
+    expect(overlaps(await headerItems(page)), `${lang} at 1024 px`).toEqual([]);
+    expect(await page.evaluate(findReflowProblems, 1024), `${lang} at 1024 px`).toEqual([]);
   }
 });
 
@@ -139,7 +145,8 @@ async function checkMenu(page: Page, lang: 'en' | 'bn', label: string): Promise<
 }
 
 test('TC-R1-58-15 the bar at middle widths and at A+ in Bengali', async ({ page }) => {
-  for (const viewport of [V1280, V1024, V768]) {
+  // R1-96: the full bar starts at 1229 px at A+, and at 1024 px at A.
+  for (const viewport of [V1200, V1024, V768]) {
     const label = `bn 120 at ${String(viewport.width)} px`;
     await page.setViewportSize(viewport);
     await open(page, 'portal-shell', { lang: 'bn', size: '120', params: { signedIn: '1' } });
@@ -148,23 +155,14 @@ test('TC-R1-58-15 the bar at middle widths and at A+ in Bengali', async ({ page 
     await checkMenu(page, 'bn', label);
     expect(await page.evaluate(findReflowProblems, viewport.width), `${label}, menu`).toEqual([]);
   }
-  await page.setViewportSize(V1024);
+  await page.setViewportSize({ width: 1023, height: 800 });
   await open(page, 'portal-shell', { lang: 'bn', size: '100', params: { signedIn: '1' } });
-  expect(await page.evaluate(findReflowProblems, 1024)).toEqual([]);
+  expect(await page.evaluate(findReflowProblems, 1023)).toEqual([]);
   expect(overlaps(await headerItems(page))).toEqual([]);
-  await checkMenu(page, 'bn', 'bn 100 at 1024 px');
+  await checkMenu(page, 'bn', 'bn 100 at 1023 px');
 });
 
-/** The marigold token of each theme as the browser reports it (tokens.json). */
-const MARIGOLD = {
-  light: 'rgb(168, 112, 31)',
-  dark: 'rgb(224, 164, 88)',
-  contrast: 'rgb(255, 210, 63)',
-} as const;
-
-const FILLS = ['E0A458', '9DB7C4', '3F6C8C', '1F2D3A'];
-
-test('TC-R1-58-16 wave band of 16 px in Standard and Dark, a plain line in High contrast', async ({
+test('TC-R1-58-16 no wave band; the current page is a tab in Standard and Dark, a plain line in High contrast', async ({
   page,
 }) => {
   for (const viewport of [V1280, V390]) {
@@ -172,42 +170,40 @@ test('TC-R1-58-16 wave band of 16 px in Standard and Dark, a plain line in High 
     for (const theme of THEMES) {
       const label = `${theme} at ${String(viewport.width)} px`;
       await open(page, 'portal-shell', { theme, params: { signedIn: '1' } });
-      const wave = page.locator('.rb-wave');
       const header = page.locator('header.rb-banner');
+      await expect(page.locator('.rb-wave'), label).toHaveCount(0);
+      const images = await header.evaluate((element) =>
+        [element, ...Array.from(element.querySelectorAll('*'))].map(
+          (node) => getComputedStyle(node).backgroundImage,
+        ),
+      );
+      for (const image of images) expect(image, label).not.toContain('url(');
       if (theme === 'contrast') {
-        const images = await header.evaluate((element) =>
-          [element, ...Array.from(element.querySelectorAll('*'))].map(
-            (node) => getComputedStyle(node).backgroundImage,
-          ),
-        );
         expect(new Set(images), label).toEqual(new Set(['none']));
-        await expect(wave, label).toBeHidden();
         await expect(header, label).toHaveCSS('border-bottom-width', '1px');
         await expect(header, label).toHaveCSS('border-bottom-style', 'solid');
         // The colour of --line in High contrast (tokens.json).
         await expect(header, label).toHaveCSS('border-bottom-color', 'rgb(255, 255, 255)');
       } else {
-        const image = await wave.evaluate((element) => getComputedStyle(element).backgroundImage);
-        expect(image, label).toContain('data:image/svg+xml');
-        const fills = [...image.matchAll(/fill=(?:\\?['"])?(?:%23|#)([0-9A-Fa-f]{6})/g)].map((m) =>
-          m[1]?.toUpperCase(),
-        );
-        expect(fills, label).toEqual(FILLS);
-        near((await boxOf(wave)).height, 16, `${label} wave height`);
         await expect(header, label).toHaveCSS('border-bottom-width', '0px');
       }
       if (viewport === V1280) {
         const current = page.locator(".rb-bar-nav a[aria-current='page']");
-        await expect(current, label).toHaveCSS('border-bottom-color', MARIGOLD[theme]);
-        const primaryText = await current.evaluate((element) => {
+        const tokens = await current.evaluate((element) => {
           const probe = document.createElement('span');
-          probe.style.color = 'var(--primary-text)';
           element.appendChild(probe);
-          const colour = getComputedStyle(probe).color;
+          const read = (name: string): string => {
+            probe.style.color = `var(${name})`;
+            return getComputedStyle(probe).color;
+          };
+          const found = { text: read('--primary-text'), marigold: read('--marigold') };
           probe.remove();
-          return colour;
+          return found;
         });
-        await expect(current, label).toHaveCSS('color', primaryText);
+        await expect(current, label).toHaveCSS('color', tokens.text);
+        if (theme === 'contrast') {
+          await expect(current, label).toHaveCSS('border-bottom-color', tokens.marigold);
+        }
       }
     }
   }
@@ -222,7 +218,7 @@ const DISPLAY_EN = [
   'High contrast',
 ];
 
-test('TC-R1-58-18 phone header is 1 row of 56 px; content starts in the first screen', async ({
+test('TC-R1-58-18 phone header is 1 row of 56 px and the orange edge; content starts in the first screen', async ({
   page,
 }) => {
   for (const viewport of [V390, V767]) {
@@ -232,7 +228,8 @@ test('TC-R1-58-18 phone header is 1 row of 56 px; content starts in the first sc
     const menu = page.getByRole('button', { name: 'Menu', exact: true });
     await expect(menu, label).toBeVisible();
     await expect(menu, label).toHaveAttribute('aria-expanded', 'false');
-    near((await boxOf(page.locator('.rb-bar'))).height, 56, `${label} bar height`);
+    // R1-96: 56 px and the orange edge.
+    near((await boxOf(page.locator('.rb-bar'))).height, 61, `${label} bar height`);
     await expect(page.locator('.rb-logo'), label).toBeVisible();
     await expect(page.getByRole('link', { name: 'Log out' }), label).toBeVisible();
     for (const name of NAV_EN) {
@@ -252,10 +249,7 @@ test('TC-R1-58-18 phone header is 1 row of 56 px; content starts in the first sc
     const name = await boxOf(page.locator('.rb-brand-name'));
     expect(name.width, label).toBeLessThanOrEqual(1);
     expect(name.height, label).toBeLessThanOrEqual(1);
-    const bar = await boxOf(page.locator('.rb-bar'));
-    const wave = await boxOf(page.locator('.rb-wave'));
-    near(wave.top, bar.bottom, `${label} wave top`);
-    near(wave.height, 16, `${label} wave height`);
+    await expect(page.locator('.rb-wave'), label).toHaveCount(0);
     expect((await boxOf(page.locator('main'))).top, label).toBeLessThanOrEqual(88);
   }
 
@@ -264,14 +258,14 @@ test('TC-R1-58-18 phone header is 1 row of 56 px; content starts in the first sc
   await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
   await expect(page.locator('.rb-brand-name')).toBeVisible();
-  near((await boxOf(page.locator('.rb-bar'))).height, 56, '768 px bar height');
+  near((await boxOf(page.locator('.rb-bar'))).height, 61, '768 px bar height');
 
-  // Plan Task 3 fallback: menu mode up to 1279 px, the full bar from 1280 px.
-  for (const viewport of [V1200, V1279]) {
-    await page.setViewportSize(viewport);
+  // R1-96: menu mode up to 1023 px, the full bar from 1024 px.
+  for (const width of [1000, 1023]) {
+    await page.setViewportSize({ width, height: 800 });
     await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
     await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
-    near((await boxOf(page.locator('.rb-bar'))).height, 56, `${String(viewport.width)} px bar`);
+    near((await boxOf(page.locator('.rb-bar'))).height, 61, `${String(width)} px bar`);
   }
   await page.setViewportSize(V1280);
   await open(page, 'portal-shell', { lang: 'en', params: { signedIn: '1' } });
@@ -279,7 +273,7 @@ test('TC-R1-58-18 phone header is 1 row of 56 px; content starts in the first sc
   for (const name of NAV_EN) {
     await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  near((await boxOf(page.locator('.rb-bar'))).height, 56, '1280 px bar height');
+  near((await boxOf(page.locator('.rb-bar'))).height, 94, '1280 px bar height');
 });
 
 /** Opens the menu if it is closed. */
@@ -414,7 +408,7 @@ test('TC-R1-58-21 without JavaScript the menu content shows', async ({ browser, 
 });
 
 /** The inverse focus ring of TC-R1-38-78 in the theme light (a11y.spec.ts). */
-const RING_INVERSE_LIGHT = 'rgb(255, 181, 71)';
+const RING_INVERSE_LIGHT = 'rgb(255, 255, 255)';
 
 test('TC-R1-58-23 the footer is 2 rows on a desktop and nothing is cut', async ({ page }) => {
   for (const lang of ['en', 'bn'] as const) {

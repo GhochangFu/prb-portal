@@ -7,13 +7,13 @@ import { bgOf, open, THEMES, V1280 } from './helpers.js';
 
 /** The primary link on hover: on-primary on primary-hover (tokens.json). */
 const PRIMARY_HOVER = {
-  light: { color: 'rgb(255, 255, 255)', bg: 'rgb(47, 85, 112)' },
-  dark: { color: 'rgb(20, 33, 44)', bg: 'rgb(169, 204, 226)' },
+  light: { color: 'rgb(255, 255, 255)', bg: 'rgb(127, 45, 5)' },
+  dark: { color: 'rgb(255, 255, 255)', bg: 'rgb(127, 45, 5)' },
   contrast: { color: 'rgb(0, 0, 0)', bg: 'rgb(255, 226, 122)' },
 } as const;
 
 /** The footer link and the skip link in light: on-brand-deep on brand-deep. */
-const BRAND_DEEP_LIGHT = { color: 'rgb(255, 255, 255)', bg: 'rgb(31, 45, 58)' };
+const BRAND_DEEP_LIGHT = { color: 'rgb(255, 255, 255)', bg: 'rgb(19, 32, 59)' };
 
 function targets(page: Page): { name: string; locator: Locator; brandDeep: boolean }[] {
   const main = page.getByRole('main');

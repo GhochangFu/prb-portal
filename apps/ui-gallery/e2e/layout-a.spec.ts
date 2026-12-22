@@ -98,8 +98,8 @@ test('TC-R1-58-26 strip warning colours and layout', async ({ page }) => {
 
 /** The ring colours of TC-R1-38-78 in the page. */
 const RING = {
-  light: 'rgb(179, 92, 0)',
-  dark: 'rgb(255, 181, 71)',
+  light: 'rgb(29, 79, 215)',
+  dark: 'rgb(157, 188, 255)',
   contrast: 'rgb(0, 229, 255)',
 } as const;
 
@@ -126,10 +126,16 @@ test('TC-R1-58-29 stepper on a desktop', async ({ page }) => {
         color: computed.borderBottomColor,
       };
     });
-    expect(rgb(style.background), theme).toBe(await tokenRgb(page, '--primary-soft'));
-    expect(style.width, theme).toBe('3px');
+    // R1-96: the current step is an orange box. High contrast keeps the soft ground and the line.
+    const box = theme !== 'contrast';
+    expect(rgb(style.background), theme).toBe(
+      await tokenRgb(page, box ? '--primary' : '--primary-soft'),
+    );
+    expect(style.width, theme).toBe(box ? '1px' : '3px');
     expect(style.style, theme).toBe('solid');
-    expect(rgb(style.color), theme).toBe(await tokenRgb(page, '--primary'));
+    expect(rgb(style.color), theme).toBe(
+      await tokenRgb(page, box ? '--primary-edge' : '--primary'),
+    );
 
     // Tab from the top of the page: the only stop in the stepper is the link of step 1.
     let inside = false;
@@ -287,7 +293,7 @@ test('TC-R1-58-04 desktop compact sizes at 1280 px', async ({ page }) => {
     const actual = await sizes(page);
     expectSizes(
       actual,
-      { input: 32, select: 32, rowGap: 10, colGap: 14, label: 12.5, body: 14, help: 11.5 },
+      { input: 38, select: 38, rowGap: 10, colGap: 14, label: 12.5, body: 14, help: 11.5 },
       where,
     );
     expect(actual.labelWeight, where).toBe('600');
@@ -313,7 +319,7 @@ test('TC-R1-58-05 phone compact sizes at 390 px and at the 767 px boundary', asy
   }
   await page.setViewportSize(V768);
   await open(page, 'field-grid', { lang: 'en', size: '100' });
-  expect((await sizes(page)).input).toBeCloseTo(32, 1);
+  expect((await sizes(page)).input).toBeCloseTo(38, 1);
 });
 
 test('TC-R1-58-06 text size A- and A+ scale the desktop sizes', async ({ page }) => {
@@ -325,7 +331,7 @@ test('TC-R1-58-06 text size A- and A+ scale the desktop sizes', async ({ page })
   const small = await sizes(page);
   expectSizes(
     small,
-    { input: 28.8, select: 28.8, rowGap: 9, colGap: 12.6, label: 11.25, body: 12.6, help: 10.35 },
+    { input: 34.2, select: 34.2, rowGap: 9, colGap: 12.6, label: 11.25, body: 12.6, help: 10.35 },
     '90',
   );
   small.pads.forEach((pad, index) => {
@@ -336,7 +342,7 @@ test('TC-R1-58-06 text size A- and A+ scale the desktop sizes', async ({ page })
   const large = await sizes(page);
   expectSizes(
     large,
-    { input: 38.4, select: 38.4, rowGap: 12, colGap: 16.8, label: 15, body: 16.8, help: 13.8 },
+    { input: 45.6, select: 45.6, rowGap: 12, colGap: 16.8, label: 15, body: 16.8, help: 13.8 },
     '120',
   );
   large.pads.forEach((pad, index) => {

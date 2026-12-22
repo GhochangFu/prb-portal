@@ -1,6 +1,6 @@
 // The gallery fixtures of the portal shell (Task 4). The query `theme` and `size` set the pressed
 // display buttons; `signedIn=1` gives the user of S (`name=long`: a name of 100 upper-case letters,
-// the maximum of the name rule); `helpline=long|empty` sets the helpline.
+// the maximum of the name rule; `name=long-bn`: the same in Bengali); `helpline=long|empty` sets the helpline.
 import type { ReactElement, ReactNode } from 'react';
 import { Button } from '../primitives/Button.js';
 import { PortalFooter } from '../shell/PortalFooter.js';
@@ -17,6 +17,9 @@ import type { FixtureMap, FixtureQuery } from './types.js';
 
 /** A name of 100 code points, the maximum of the name rule (review of PR #73, defect 1). */
 export const LONG_NAME = 'W'.repeat(50) + ' ' + 'M'.repeat(49);
+
+/** A Bengali name of 100 code points: 33 conjuncts of 3 code points and 1 letter (R1-96). */
+export const LONG_NAME_BN = 'ক্ষ'.repeat(33) + 'ক';
 
 /** A helpline of 200 characters (TC-R1-38-23 (c), TC-R1-38-76). */
 const LONG_HELPLINE = `TEST-HELPLINE-${'9'.repeat(186)}`;
@@ -43,7 +46,13 @@ function userOf(lang: Lang, params: FixtureQuery['params']): PortalUser | undefi
   if (params.signedIn !== '1') return undefined;
   return {
     name:
-      params.name === 'long' ? LONG_NAME : lang === 'bn' ? S.candidate.nameBn : S.candidate.name,
+      params.name === 'long'
+        ? LONG_NAME
+        : params.name === 'long-bn'
+          ? LONG_NAME_BN
+          : lang === 'bn'
+            ? S.candidate.nameBn
+            : S.candidate.name,
     registrationNo: S.registrationNumber,
   };
 }

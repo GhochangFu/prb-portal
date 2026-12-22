@@ -304,7 +304,7 @@ test('TC-R1-38-81 the recipe corrections hold in the browser', async ({ page }) 
   await page.setViewportSize(V1280);
   await open(page, 'otp-input', { params: { error: '1' } });
   for (const box of await page.locator('.rb-otp input').all()) {
-    await expect(box).toHaveCSS('border-color', 'rgb(180, 35, 24)');
+    await expect(box).toHaveCSS('border-color', 'rgb(176, 22, 58)');
     await expect(box).toHaveCSS('border-width', '2px');
   }
 
@@ -326,38 +326,16 @@ test('TC-R1-38-81 the recipe corrections hold in the browser', async ({ page }) 
   );
 });
 
-/** The marigold token of each theme as the browser reports it (tokens.json). */
-const MARIGOLD = {
-  light: 'rgb(168, 112, 31)',
-  dark: 'rgb(224, 164, 88)',
-  contrast: 'rgb(255, 210, 63)',
-} as const;
-
-test('Harbor Fog header: the wave band in light and dark, a plain header in high contrast', async ({
+test('R1-96 header: no wave band; the console has an orange line, High contrast a plain header', async ({
   page,
 }) => {
   for (const viewport of [V1280, V390]) {
     await page.setViewportSize(viewport);
     for (const theme of THEMES) {
       const label = `${theme} at ${String(viewport.width)} px`;
-      // The portal (R1-58, TC-R1-58-16): a separate wave band of 16 px under the bar.
       await open(page, 'portal-shell', { theme, params: { signedIn: '1' } });
-      const wave = page.locator('.rb-wave');
-      if (theme === 'contrast') {
-        await expect(wave, label).toBeHidden();
-      } else {
-        await expect(wave, label).toHaveCSS('height', '16px');
-        expect(
-          await wave.evaluate((element) => getComputedStyle(element).backgroundImage),
-          label,
-        ).toContain('data:image/svg+xml');
-      }
-      if (viewport === V1280) {
-        const current = page.locator(".rb-bar-nav a[aria-current='page']");
-        await expect(current, label).toHaveCSS('border-bottom-color', MARIGOLD[theme]);
-      }
+      await expect(page.locator('.rb-wave'), label).toHaveCount(0);
 
-      // The console keeps the header of 46 px waves (D2).
       await open(page, 'console-shell', { theme });
       const header = await page.locator('.rb-header').evaluate((element) => {
         const style = getComputedStyle(element);
@@ -365,15 +343,15 @@ test('Harbor Fog header: the wave band in light and dark, a plain header in high
           image: style.backgroundImage,
           paddingBottom: style.paddingBottom,
           border: style.borderBottomWidth,
+          shadow: style.boxShadow,
         };
       });
-      if (theme === 'contrast') {
-        expect(header, label).toEqual({ image: 'none', paddingBottom: '0px', border: '1px' });
-      } else {
-        expect(header.image, label).toContain('data:image/svg+xml');
-        expect(header.paddingBottom, label).toBe('46px');
-        expect(header.border, label).toBe('0px');
-      }
+      expect(header, label).toEqual({
+        image: 'none',
+        paddingBottom: '0px',
+        border: theme === 'contrast' ? '1px' : '0px',
+        shadow: theme === 'contrast' ? 'none' : 'rgb(181, 68, 12) 0px -4px 0px 0px inset',
+      });
     }
   }
 });

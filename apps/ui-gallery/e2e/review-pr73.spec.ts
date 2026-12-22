@@ -114,7 +114,19 @@ test('defect 1: with a 20 px browser font, Log out stays on the bar from 1280 to
         label,
       ).toBe('20px');
       await logOutReachable(page, lang, label);
-      expect(await page.evaluate(findReflowProblems, width), label).toEqual([]);
+      // R1-96: the full bar starts at 1024 px x 1.25. The name is the only text that is cut, with
+      // the ellipsis, as at 1280 px with the normal font.
+      const names = page.locator('.rb-header-user-name');
+      for (const name of await names.all()) {
+        await name.evaluate((element) => {
+          element.id = 'cut-name';
+        });
+      }
+      const problems = await page.evaluate(findReflowProblems, width);
+      expect(
+        problems.filter((problem) => !problem.startsWith('div#cut-name: text cut')),
+        label,
+      ).toEqual([]);
     }
   }
   await cdp.detach();

@@ -6,6 +6,8 @@ import { formatMoney } from '../text/format.js';
 import type { FixtureMap } from './types.js';
 import { S } from './sample.js';
 
+const VARIANTS = ['primary', 'secondary', 'tertiary', 'danger'] as const;
+
 export const primitiveFixtures: FixtureMap = {
   button: {
     render: () => (
@@ -27,6 +29,27 @@ export const primitiveFixtures: FixtureMap = {
           <Button variant="primary" busy busyLabel="Submitting…">
             Submit application
           </Button>
+        </div>
+      </div>
+    ),
+  },
+  // Each variant as a button, and each variant disabled (R1-96).
+  buttons: {
+    render: () => (
+      <div className="rb-stack">
+        <div className="rb-actions">
+          {VARIANTS.map((variant) => (
+            <Button key={variant} variant={variant}>
+              {variant}
+            </Button>
+          ))}
+        </div>
+        <div className="rb-actions">
+          {VARIANTS.map((variant) => (
+            <Button key={variant} variant={variant} disabled>
+              {`${variant} disabled`}
+            </Button>
+          ))}
         </div>
       </div>
     ),

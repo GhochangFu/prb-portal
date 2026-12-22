@@ -11,7 +11,9 @@ const PAGES: readonly { key: string; options: OpenOptions }[] = [
   { key: 'console-shell?signedOut=1@1280', options: { params: { signedOut: '1' } } },
 ];
 
-test('TC-R1-58-10 the console fixtures keep the sizes of main', async ({ page }) => {
+test('TC-R1-58-10 the console fixtures keep the sizes of main, with no wave band', async ({
+  page,
+}) => {
   await page.setViewportSize(V1280);
   const record: Record<string, ShellSizes> = {};
   for (const { key, options } of PAGES) {
@@ -29,7 +31,7 @@ test('TC-R1-58-10 the console fixtures keep the sizes of main', async ({ page })
     expect(sizes.containerMax, key).toBe('1200px');
     expect(sizes.controlH, key).toBe('48px');
     expect(sizes.rootFontSize, key).toBe('16px');
-    expect(sizes.headerPaddingBottom, key).toBe('46px');
+    expect(sizes.headerPaddingBottom, key).toBe('0px');
     expect(sizes.portalCount, key).toBe(0);
     expect(sizes.rootClass, key).toBe('rb-root rb-console');
   }

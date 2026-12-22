@@ -156,7 +156,7 @@ test('TC-R1-38-41 (a) the keyboard order of an open application on step 3', asyn
     'Communication and other details',
   ]);
   for (const item of order.filter((entry) => entry.isLink)) {
-    expect(item.outline, item.name).toBe('solid 3px 2px rgb(179, 92, 0)');
+    expect(item.outline, item.name).toBe('solid 3px 2px rgb(29, 79, 215)');
   }
 });
 
