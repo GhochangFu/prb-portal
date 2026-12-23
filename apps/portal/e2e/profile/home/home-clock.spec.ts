@@ -67,7 +67,7 @@ test('TC-R1-97-32 an advertisement that closes while the page is open', async ({
   await expectLastMinute(page);
   for (const panel of await panels(page).all()) {
     await expect(tile(panel, 'Time left')).toHaveCount(1);
-    await expect(panel.locator('time')).toHaveText(/^\d+ \w+ 2024, \d+:\d\d [ap]m$/);
+    await expect(panel.locator('time')).toHaveText(/^\d+\s\w+ 2024, \d+:\d\d\s[ap]m$/);
   }
 
   // The link, the log-in and the list of the advertisements, which does not have the drive.
