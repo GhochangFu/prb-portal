@@ -4,7 +4,20 @@ import { t, type Lang } from '@prb/ui';
 import type { Page } from '@playwright/test';
 import { cutTexts } from '../drives/layout-world';
 import { A1 } from '../world';
-import { C0, C0U, C1, C1U, C2, C3, expect, NAMES, panels, test, tile } from './home-world';
+import {
+  C0,
+  C0U,
+  C1,
+  C1U,
+  C2,
+  C3,
+  expect,
+  linkName,
+  NAMES,
+  panels,
+  test,
+  tile,
+} from './home-world';
 
 const PAGES: readonly (readonly [Lang, string])[] = [
   ['en', ''],
@@ -143,7 +156,7 @@ test('TC-R1-97-26 2 and 3 open drives', async ({ page, drives }) => {
         await expect(tile(panel, 'Time left')).toHaveText(left);
         await expect(tile(panel, 'Application fee')).toHaveText(fee);
         await expect(panel.getByRole('link')).toHaveAccessibleName(
-          `Log in to see the advertisement: ${name}`,
+          linkName('Log in to see the advertisement', name),
         );
       }
       await expect(page.locator('.rb-home-hero article')).toHaveCount(1);
@@ -213,7 +226,7 @@ test('TC-R1-97-37 the 4 session states', async ({ page, world, drives, home, con
     0,
   );
   await expect(panels(page).getByRole('link')).toHaveAccessibleName(
-    `See the advertisement: ${NAMES.wbp_si_2024}`,
+    linkName('See the advertisement', NAMES.wbp_si_2024),
   );
   const parts = await publicParts(page);
   expect(parts.length).toBeGreaterThan(0);

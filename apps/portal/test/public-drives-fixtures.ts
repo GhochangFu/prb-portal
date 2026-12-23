@@ -1,6 +1,8 @@
 // The answer of GET /candidate/v1/public/drives for the tests of the home page (R1-97): the 4 drives
 // of the repository (D4 of the test cases) at a clock.
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadDriveConfig } from '@prb/drives';
 import {
   publicDrivesAt,
@@ -9,7 +11,8 @@ import {
   type PublicDrivesResponse,
 } from '@prb/eligibility';
 
-const DRIVES_ROOT = new URL('../../../drives/', import.meta.url);
+// A path and not a URL: jsdom has its own URL class, which node:fs does not accept.
+const DRIVES_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../drives');
 
 export const D4 = ['kp_si_2023', 'kp_cons_2024', 'wbp_cons_2024', 'wbp_si_2024'] as const;
 
@@ -22,7 +25,7 @@ export const END = '2024-03-29T18:30:00.000Z';
 export function publicFacts(code: string): PublicDriveFacts {
   const name = `${code}/v1.json`;
   const loaded = loadDriveConfig(
-    new Uint8Array(readFileSync(new URL(name, DRIVES_ROOT))),
+    new Uint8Array(readFileSync(join(DRIVES_ROOT, name))),
     `drives/${name}`,
   );
   if (!loaded.ok) throw new Error(`the drive does not load: ${JSON.stringify(loaded.errors)}`);

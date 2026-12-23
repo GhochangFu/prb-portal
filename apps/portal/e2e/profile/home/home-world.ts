@@ -35,13 +35,15 @@ export const test = base.extend<{ home: Home }>({
           if (keys.length > 0) await connections.redis.del(...keys);
         },
         async withBrokenAccount(fn) {
-          const right = (sql: string): Promise<unknown> =>
-            asAdmin('prb_central', (c) => c.query(sql));
-          await right('revoke select on public.candidate_account from prb_app');
+          await asAdmin('prb_central', (c) =>
+            c.query('revoke select on public.candidate_account from prb_app'),
+          );
           try {
             await fn();
           } finally {
-            await right('grant select on public.candidate_account to prb_app');
+            await asAdmin('prb_central', (c) =>
+              c.query('grant select on public.candidate_account to prb_app'),
+            );
           }
         },
       };
@@ -62,6 +64,11 @@ export function panels(page: Page): Locator {
 /** The value of the tile with this label. */
 export function tile(panel: Locator, label: string): Locator {
   return panel.locator('.rb-home-tile').filter({ hasText: label }).locator('dd');
+}
+
+/** The accessible name of the link of a panel. Chromium puts a space before the hidden part. */
+export function linkName(words: string, name: string): RegExp {
+  return new RegExp(`^${words} ?: ${name}$`);
 }
 
 export { expect } from '@playwright/test';
