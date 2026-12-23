@@ -55,7 +55,7 @@ console.
 | `pnpm typecheck`                                                                 | TypeScript checks.                                                                                         |
 | `pnpm test`                                                                      | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
 | `pnpm format:check`                                                              | Check the formatting.                                                                                      |
-| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 5 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 6 roles and `prb_central`. Needs a superuser URL.                                                 |
 | `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>`  | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 12).                |
@@ -127,7 +127,7 @@ browser test and, for the session warning tests of the console, the calls and pa
    ```
 
 3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
-   `prb_read` and `prb_otp_dir` (the login of the OTP service to the recipient directory), and the databases `prb_central` and `prb_drive_dev`. A developer with an old
+   `prb_admin` (the login of the admin group of the API), `prb_read` and `prb_otp_dir` (the login of the OTP service to the recipient directory), and the databases `prb_central` and `prb_drive_dev`. A developer with an old
    volume runs `docker compose -f infra/dev/docker-compose.yml down --volumes` first.
 
    ```sh
@@ -144,7 +144,7 @@ browser test and, for the session warning tests of the console, the calls and pa
    pnpm --filter @prb/staff cli create-super-admin --email sa1@prb.example.test --name "Dev Admin"
    ```
 
-4. Start the API (group `candidate`; set `API_GROUP=admin` for the admin group) and check it.
+4. Start the API (group `candidate`; the admin group is below) and check it.
 
    ```sh
    pnpm --filter api dev
@@ -242,7 +242,9 @@ browser test and, for the session warning tests of the console, the calls and pa
    port. The values of the environment have priority over the values of `.env`:
 
    ```sh
-   API_GROUP=admin PORT=3001 pnpm --filter api dev
+   API_GROUP=admin PORT=3001 \
+     CENTRAL_DATABASE_URL=postgres://prb_admin:prb_admin_dev_only@127.0.0.1:5432/prb_central \
+     pnpm --filter api dev
    ADMIN_API_URL=http://localhost:3001 pnpm --filter console dev:origin
    ```
 
@@ -271,15 +273,31 @@ browser test and, for the session warning tests of the console, the calls and pa
 | `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.                              |
 | `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                                               |
 | `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.                                  |
-| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (3 roles).                              |
+| `PRB_ADMIN_PASSWORD`                        | Password for `prb_admin`. Only `cli bootstrap`. Required.                                          |
+| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (4 roles).                              |
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
 settings of the staff accounts are in [Staff accounts](#staff-accounts). The settings of the console
 are in [The admin console](#the-admin-console). The telemetry settings are in
 [Telemetry](#telemetry).
 
-`CENTRAL_DATABASE_URL` is the login `prb_app`. Its user and password are also the login of each
-drive database.
+`CENTRAL_DATABASE_URL` is the login `prb_app` for the candidate group and the worker, and the login
+`prb_admin` for the admin group (R1-117). Its user and password are also the login of each drive
+database. The API stops at the start when the URL has the login of the other group (the message
+names `CENTRAL_DATABASE_URL`).
+
+### The database login of the admin group (R1-117)
+
+- `prb_admin` is a member of `prb_app`: it has each right of `prb_app` in each database, also from
+  later migrations. `prb_app` is not a member of `prb_admin`. To give a right to the admin group
+  only, a migration grants it to `prb_admin` and not to `prb_app`.
+- The audit triggers have the same rules for the 2 logins: no write without the actor context, no
+  delete without it, and no change of the audit tables. The column `db_user` of the audit log shows
+  which login made a change.
+- A function that tests `session_user` must name the 2 logins. A test finds a function that names
+  only `prb_app`.
+- `prb_admin` cannot use a drive database that does not have the migration `0032_admin_drive_login`
+  (the drive is "not ready"). The audit functions of such a drive do not know this login.
 
 Since R1-45 (the staff password reset) the admin group (`API_GROUP=admin`) also needs
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY`, with the same values as the OTP service, the candidate group
@@ -325,9 +343,9 @@ The tables accept `INSERT` only. A trigger refuses `UPDATE`, `DELETE` and `TRUNC
 exception is the function `audit_link`, which sets the 4 link columns of a new row (`seq`,
 `prev_hash`, `hash`, `linked_at`).
 
-Each write to a data table as `prb_app` must run inside `withAudit(db, context, fn)`. The function
+Each write to a data table as `prb_app` or `prb_admin` must run inside `withAudit(db, context, fn)`. The function
 sets the actor context for the transaction, runs `fn`, and writes one `audit_event` row in the same
-transaction. When `prb_app` changes a data table without this context, the trigger refuses the
+transaction. When one of these logins changes a data table without this context, the trigger refuses the
 change. Do not set the `prb.*` settings by hand, except for an approved manual delete (see below).
 In the code, only 2 places of `@prb/db` set them: `releaseClaim` (the role `system` and a fixed
 reason) and the migration runner (it clears them before each file).
@@ -339,7 +357,7 @@ commands of "Run locally").
 ### Approved manual delete
 
 Each `DELETE` and each `TRUNCATE` on a data table needs the actor context in the same transaction
-(trigger `audit_delete_guard`, item R1-42). This rule is for each login: `prb_app`, `prb_migrator`,
+(trigger `audit_delete_guard`, item R1-42). This rule is for each login: `prb_app`, `prb_admin`, `prb_migrator`,
 a superuser and a person with SQL. Without the context, the database refuses the statement with
 SQLSTATE `42501` and the message `audit_delete_context_missing`. The data tables are all tables of
 schema `public` except `audit_event` and `audit_change`, in `prb_central` and in each drive
@@ -348,7 +366,7 @@ database. The audit tables stay `INSERT` only, also with the context.
 The rule for the context:
 
 - `prb.actor_role` must have a value, for each login.
-- For a login other than `prb_app` (a superuser, a person with SQL), `prb.reason` and
+- For a login other than `prb_app` and `prb_admin` (a superuser, a person with SQL), `prb.reason` and
   `prb.actor_id` must also have a value.
 - Only `prb_migrator` (the migration runner and `releaseClaim`) can use the role `system` without
   `prb.actor_id`.
@@ -4547,19 +4565,21 @@ search all outputs for these values, and `packages/repo-tests` checks the source
      `RELEASE` in a file. A function body in `BEGIN ATOMIC` form is refused too: use a `$$` body.
    - No `CREATE INDEX CONCURRENTLY` in release 1.
    - No grant to `prb_app` for data changes. The default privileges give them.
+   - `prb_admin` gets each right of `prb_app`. A right for the admin group only is a grant to
+     `prb_admin`.
    - A new view also gets `INSERT`, `UPDATE` and `DELETE` for `prb_app` from the default
      privileges. Revoke them in the same file.
    - No flat view in a file. The tool makes `v_application`.
-4. Roles are per server. Run `cli bootstrap` with the same 3 passwords on each server that holds a
+4. Roles are per server. Run `cli bootstrap` with the same 4 passwords on each server that holds a
    drive database: before `create-drive --host` on that server, and again on each password
-   change. A new password for `prb_app`, `prb_migrator` or `prb_otp_dir`: run `cli bootstrap` with the new values
+   change. A new password for `prb_app`, `prb_admin`, `prb_migrator` or `prb_otp_dir`: run `cli bootstrap` with the new values
    on each server, then start the services again with the new URL.
 5. The SQL team (R1-33) uses `v_application` through the role `prb_read`.
 6. A registry row (`drive_database`) can stay in the state `creating` if a process stops between
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
    R1-10 and R1-32. Do not change the row by hand without the project owner.
-7. `cli bootstrap` sends the 3 passwords as bound parameters of `set_config`; the server builds
+7. `cli bootstrap` sends the 4 passwords as bound parameters of `set_config`; the server builds
    the `ALTER ROLE` statement. In that transaction it turns off `log_statement` and
    `log_min_duration_statement`. When `ALTER ROLE` fails with an error or is cancelled (a password
    policy such as `passwordcheck`, a `statement_timeout`, a wait on another `ALTER ROLE`,
@@ -4775,6 +4795,25 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
     A drive gets an edit window only when a PRB admin publishes a version with
     `editWindow.fields`.
+
+27. **The deployment of R1-117.** The admin group gets the database login `prb_admin`. Do the steps
+    in this order. Until step 4, the running release continues with `prb_app`.
+    1. Put a new password for `prb_admin` in the secret manager. If the server has a list of
+       permitted logins (`pg_hba.conf`, a connection pooler, a connection limit), add `prb_admin`.
+    2. Run `cli bootstrap` with `PRB_ADMIN_PASSWORD` on **each** server that holds `prb_central` or a
+       drive database. Give the present passwords for the other logins.
+    3. Run `pnpm --filter @prb/db migrate`: central `0032_admin_login` and drive
+       `0032_admin_drive_login`. It must end with exit code 0 and `applied` for each drive.
+       **Do not do step 4 before the central migration is applied:** the old audit functions do not
+       know `prb_admin`, so a write with no actor would not be refused. A drive with no new
+       migration stays closed for the admin group.
+    4. Deploy the admin group of this release with the URL of `prb_admin` in `CENTRAL_DATABASE_URL`,
+       both at the same time. The new release does not start with `prb_app`. The candidate group and
+       the worker keep `prb_app`.
+
+    To go back: start the old release of the admin group with the URL of `prb_app`. The migrations
+    can stay. On a new server, do the steps of "Run locally" with real passwords; no more step is
+    necessary.
 
 ## Source control
 

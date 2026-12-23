@@ -22,7 +22,7 @@ then give a right to the admin group only (R1-107: the master data).
 
 ## Tasks
 
-- [ ] **Task 1:** role, migrations, audit lists, drive guard (`packages/db`). TC-01 to TC-17.
-- [ ] **Task 2:** start check, test support and end-to-end tests with `prb_admin`. TC-20 to TC-22.
-- [ ] **Task 3:** `.env.example`, README, CI. TC-23.
+- [x] **Task 1:** role, migrations, audit lists, drive guard (`packages/db`). TC-01 to TC-17.
+- [x] **Task 2:** start check, test support and end-to-end tests with `prb_admin`. TC-20 to TC-22.
+- [x] **Task 3:** `.env.example`, README, CI. TC-23.
 - [ ] **Task 4:** the item gate, the roadmap rows, the pull request.
