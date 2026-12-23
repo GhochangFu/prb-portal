@@ -444,7 +444,7 @@ describe('the screen rules of R1-62 (CSS)', () => {
     }
   });
 
-  it('TC-R1-62-02 (css) the drive grid has 1 column (R1-97, Q13 a)', () => {
+  it('TC-R1-62-02 (css) TC-R1-97-76 the drive grid has 1 column (R1-97, Q13 a)', () => {
     const rules = parseRules(readText(PORTAL_CSS));
     const at = (media: string[]): CssRule[] =>
       rules.filter((rule) => rule.media.join(' ') === media.join(' '));

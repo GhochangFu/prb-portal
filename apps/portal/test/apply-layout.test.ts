@@ -417,7 +417,7 @@ describe('the read-only view', () => {
 });
 
 describe('the side column of the page', () => {
-  it('TC-R1-59-29 (unit) a view with 0 rules has no Eligibility check card and keeps the Help card', () => {
+  it('TC-R1-59-29 TC-R1-97-76 (unit) a view with 0 rules has no Eligibility check card and keeps the Help card', () => {
     const base = draftView(CODE);
     let page = screen({ ...base, eligibility: { ...base.eligibility, rules: [] } });
     const headings = () => [...page.container.querySelectorAll('h2')].map((h) => textOf(h));

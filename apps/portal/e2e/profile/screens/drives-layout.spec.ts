@@ -114,7 +114,7 @@ test.describe('the Advertisements list in layout A', () => {
     expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(38);
   });
 
-  test('TC-R1-62-01 1 card of the full width for each drive at 1280 px', async ({
+  test('TC-R1-62-01 TC-R1-97-76 1 card of the full width for each drive at 1280 px', async ({
     page,
     drives,
   }) => {
@@ -156,7 +156,10 @@ test.describe('the Advertisements list in layout A', () => {
     expect(await scrollWidth(page)).toBe(1280);
   });
 
-  test('TC-R1-62-02 1 column on a phone; the boundary 767 and 768 px', async ({ page, drives }) => {
+  test('TC-R1-62-02 TC-R1-97-76 1 column on a phone; the boundary 767 and 768 px', async ({
+    page,
+    drives,
+  }) => {
     await drives.cand(page, P1);
     await page.setViewportSize(V768);
     await open(page, '/drives');
@@ -215,7 +218,7 @@ test.describe('the Advertisements list in layout A', () => {
     }
   });
 
-  test('TC-R1-62-05 a candidate who cannot apply', async ({ page, drives }) => {
+  test('TC-R1-62-05 TC-R1-97-76 a candidate who cannot apply', async ({ page, drives }) => {
     await page.setViewportSize(V1280);
     await drives.cand(page, P2);
     await open(page, '/drives');
@@ -242,7 +245,7 @@ test.describe('the Advertisements list in layout A', () => {
     }
   });
 
-  test('TC-R1-62-06 a profile that is not complete', async ({ page, drives }) => {
+  test('TC-R1-62-06 TC-R1-97-76 a profile that is not complete', async ({ page, drives }) => {
     await page.setViewportSize(V1280);
     await drives.cand(page, { ...P1, sections: ['personal'] });
     await open(page, '/drives');
@@ -268,7 +271,10 @@ test.describe('the Advertisements list in layout A', () => {
     await expect(page.getByRole('link', { name: /Start application/ })).toHaveCount(0);
   });
 
-  test('TC-R1-62-08 no drive: the empty state in the frame', async ({ page, drives }) => {
+  test('TC-R1-62-08 TC-R1-97-76 no drive: the empty state in the frame', async ({
+    page,
+    drives,
+  }) => {
     await drives.setClock(T3);
     await page.setViewportSize(V1280);
     await drives.cand(page, P1);
@@ -331,7 +337,7 @@ test.describe('the Advertisements list in layout A', () => {
     }
   });
 
-  test('TC-R1-62-10 with A+ the grid does not cut a text', async ({ page, drives }) => {
+  test('TC-R1-62-10 TC-R1-97-76 with A+ the grid does not cut a text', async ({ page, drives }) => {
     await drives.cand(page, P1);
     await setDisplayCookies(page.context(), { size: '120' }, ORIGIN);
     for (const viewport of [V1280, V1024, V768]) {
@@ -351,7 +357,7 @@ test.describe('the Advertisements list in layout A', () => {
   // the card padding between the last rule row and the band "Last date", and 14 px between that
   // band and the foot. R1-97: the last date is in the facts above the rules, thus the last rule row
   // is directly above the foot, and the facts are directly above the rules.
-  test('TC-R1-62-47 no empty band below the facts or below the last rule row', async ({
+  test('TC-R1-62-47 TC-R1-97-76 no empty band below the facts or below the last rule row', async ({
     page,
     drives,
   }) => {

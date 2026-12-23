@@ -152,7 +152,7 @@ test.describe('the read view of the profile in layout A', () => {
     }
   });
 
-  test('TC-R1-78-05 the values are in 2 columns from 768 px and in 3 from 1200 px', async ({
+  test('TC-R1-78-05 TC-R1-97-76 the values are in 2 columns from 768 px and in 3 from 1200 px', async ({
     page,
     world,
   }) => {

@@ -1193,6 +1193,8 @@ right of the foot.
       `TC-R1-97-68` (the 4 start states; 2 fast clicks make 1 draft).
 - [ ] Present tests TC-R1-59-11, 15, 16, 19, 29, 30, 42 must pass with no changed assertion. If
       one fails, stop and report.
+      Exception (screen check): TC-R1-59-29 (unit) compared the rule with `ruleRowText`; now it
+      compares it with `ruleText(ruleRowText)`, the same words with no-break spaces in a date.
 - [ ] Commit `test(red): TC-R1-97-65 to 68`, then `feat(portal): condensed application steps
 (R1-97)`.
 
@@ -1462,6 +1464,10 @@ request.
   at the end of the page is 1 line of the smaller hint text high (15 to 16 px).
 - **L6.** TC-R1-97-56 has no new test: its evidence is the present tests TC-R1-62-11, 17, 18, 20, 22,
   25 and 34 with their changed assertions. Their names have both IDs.
+- **L7.** TC-R1-97-76 has no new test: its evidence is the present tests of the pages of package C.
+  Those with a changed layout assertion or baseline have both IDs in their names: TC-R1-78-05,
+  TC-R1-62-01, 02, 05, 06, 08, 10 and 47, TC-R1-59-13, 20, 29 and 41. The list old -> new is in the
+  text of pull request 3.
 
 ## Owner questions
 

@@ -91,7 +91,11 @@ test.describe('the step card of layout A', () => {
     await page.setViewportSize(V1280);
   });
 
-  test('TC-R1-59-13 step card head and foot; no "Save draft"', async ({ page, drives, apply }) => {
+  test('TC-R1-59-13 TC-R1-97-76 step card head and foot; no "Save draft"', async ({
+    page,
+    drives,
+    apply,
+  }) => {
     const cases = [
       { make: started, title: 'Personal details', step: 'Step 1 of 5', saved: '' },
       { make: draftD1, title: 'Service', step: 'Step 2 of 5', saved: SAVED },
@@ -174,7 +178,11 @@ test.describe('the step card of layout A', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 
-  test('TC-R1-59-20 step 1: the group "From your profile"', async ({ page, drives, apply }) => {
+  test('TC-R1-59-20 TC-R1-97-76 step 1: the group "From your profile"', async ({
+    page,
+    drives,
+    apply,
+  }) => {
     await started(page, drives, apply);
     await page.goto(W);
     const body = stepCard(page).locator('.rb-stepcard-body');
