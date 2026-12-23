@@ -1,0 +1,32 @@
+// The texts of the home page that have a value (R1-97): the time left, the fee and the notices.
+import type { PublicFee, PublicNotice, TimeLeft } from '@prb/eligibility';
+import { formatDateTime, formatNumber, formatPaise, type Lang, t } from '@prb/ui';
+
+const UNIT_KEYS = {
+  days: ['timeLeft.day', 'timeLeft.days'],
+  hours: ['timeLeft.hour', 'timeLeft.hours'],
+  minutes: ['timeLeft.minute', 'timeLeft.minutes'],
+} as const;
+
+/** `19 days`, `1 hour`, `less than 1 minute`. */
+export function timeLeftText(lang: Lang, left: TimeLeft): string {
+  if (left.unit === 'under_minute') return t(lang, 'timeLeft.underMinute');
+  const [one, many] = UNIT_KEYS[left.unit];
+  return left.count === 1 ? t(lang, one) : t(lang, many, { n: formatNumber(left.count, lang) });
+}
+
+/** `No fee`, `₹170`, or the lowest and the highest online fee: `₹20 to ₹170, by category`. */
+export function feeText(lang: Lang, fee: PublicFee): string {
+  if (fee.maxPaise === 0) return t(lang, 'home.fee.none');
+  const max = formatPaise(fee.maxPaise, lang);
+  if (fee.minPaise === fee.maxPaise) return max;
+  return t(lang, 'home.fee.range', { min: formatPaise(fee.minPaise, lang), max });
+}
+
+/** 1 neutral line with the name of the drive. `near` also has the exact last date and time. */
+export function noticeText(lang: Lang, notice: PublicNotice): string {
+  return t(lang, `home.notice.${notice.type}`, {
+    name: notice.names[lang],
+    date: formatDateTime(notice.closesAt, lang),
+  });
+}
