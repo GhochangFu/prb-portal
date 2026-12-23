@@ -1,4 +1,4 @@
-// The ZeptoMail email adapter (R1-110, design 18), on the built-in fetch. Provider 'zeptomail'.
+// The ZeptoMail email adapter (R1-110, design 18), on http-post.ts. Provider 'zeptomail'.
 // The rules are from the ZeptoMail API document ("Email sending" and "Error codes", read on
 // 2026-12-23). The adapter tries 1 time and follows no redirect: the key goes only to the address
 // of the settings. A connection error, a timeout, or an answer 429 or 5xx throws
@@ -9,12 +9,13 @@
 // the message again. No error has the key, the address, the text or the answer, and no error has a
 // cause. The adapter never logs.
 import { PermanentSendError, TransientSendError } from '../errors.js';
+import { HTTP_ANSWER_MAX_BYTES, HTTP_TIMEOUT_MS, postJson } from './http-post.js';
 import type { EmailAdapter, EmailMessage } from './types.js';
 
 // The time limit of the full call: the connection, the headers and the body.
-export const ZEPTOMAIL_TIMEOUT_MS = 10_000;
+export const ZEPTOMAIL_TIMEOUT_MS = HTTP_TIMEOUT_MS;
 // The adapter reads at most this count of bytes of an answer.
-export const ZEPTOMAIL_ANSWER_MAX_BYTES = 65_536;
+export const ZEPTOMAIL_ANSWER_MAX_BYTES = HTTP_ANSWER_MAX_BYTES;
 
 const EMAIL_PATH = '/v1.1/email';
 // The code of an accepted message.
@@ -51,29 +52,6 @@ function requestBody(message: EmailMessage): string {
   });
 }
 
-// The text of the answer. An answer that is too large closes the connection.
-async function readAnswer(response: Response, controller: AbortController): Promise<string> {
-  if (response.body === null) return '';
-  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    let chunk: Uint8Array | undefined;
-    try {
-      chunk = (await reader.read()).value;
-    } catch {
-      throw transientError();
-    }
-    if (chunk === undefined) return Buffer.concat(chunks).toString('utf8');
-    size += chunk.length;
-    if (size > ZEPTOMAIL_ANSWER_MAX_BYTES) {
-      controller.abort();
-      throw unexpectedAnswer();
-    }
-    chunks.push(chunk);
-  }
-}
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -105,28 +83,22 @@ export function createZeptomailEmailAdapter(options: {
     provider: 'zeptomail',
     timeoutMs,
     async send(message) {
-      const controller = new AbortController();
-      let response: Response;
-      try {
-        response = await fetch(url, {
-          method: 'POST',
-          redirect: 'manual',
-          signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), controller.signal]),
-          headers: {
-            authorization: `Zoho-enczapikey ${options.apiKey}`,
-            'content-type': 'application/json',
-            accept: 'application/json',
-          },
-          body: requestBody(message),
-        });
-      } catch {
-        throw transientError();
+      const result = await postJson({
+        url,
+        body: requestBody(message),
+        timeoutMs,
+        headers: { authorization: `Zoho-enczapikey ${options.apiKey}` },
+      });
+      switch (result.kind) {
+        case 'no_answer':
+          throw transientError();
+        case 'status':
+          throw statusError(result.status);
+        case 'too_large':
+          throw unexpectedAnswer();
+        case 'answer':
+          return { providerMessageId: acceptedId(result.text) };
       }
-      if (response.status < 200 || response.status > 299) {
-        await response.body?.cancel().catch(() => undefined);
-        throw statusError(response.status);
-      }
-      return { providerMessageId: acceptedId(await readAnswer(response, controller)) };
     },
   };
 }
