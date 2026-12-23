@@ -143,6 +143,15 @@ describe('the data of the dashboard', () => {
   const timeouts: number[] = [];
   let load: (token: string | undefined, lang: Lang) => Promise<DashboardData | 'unauthorized'>;
 
+  /** The lines of the log since the last call, each without its time. */
+  let lines: string[];
+  const logged = () =>
+    lines.splice(0).map((line) => {
+      const { time, ...rest } = JSON.parse(line) as Record<string, unknown>;
+      expect(time).toEqual(expect.any(String));
+      return rest;
+    });
+
   const calls = () => fetchMock.mock.calls.map(([url]) => (url as string).slice(ORIGIN.length));
 
   /** The result, with the timers moved on by `ms`. */
@@ -193,7 +202,11 @@ describe('the data of the dashboard', () => {
       }, ms);
       return controller.signal;
     });
-    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    lines = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      lines.push(String(chunk));
+      return true;
+    });
     fetchMock.mockImplementation((url, init) => {
       const reply = replies.get((url as string).slice(ORIGIN.length));
       return reply === undefined
@@ -344,6 +357,57 @@ describe('the data of the dashboard', () => {
     expect(nextActionOf(data)).toStrictEqual({ kind: 'none' });
   });
 
+  it.each([
+    ['profile', PROFILE],
+    ['applications', APPLICATIONS],
+    ['drives', DRIVES],
+    ['draft', draftPath(SI)],
+    ['edit', `${draftPath(WC)}/edit`],
+  ] as const)(
+    'TC-R1-97-54 (log) a failed request of the part %s writes 1 line with a code and no value',
+    async (part, path) => {
+      if (part === 'edit') {
+        replies.set(APPLICATIONS, ok({ applications: [complete(WC, editHref(WC))] }));
+        replies.set(editPath(WC), ok(editAnswer(1)));
+      }
+      await dataOf();
+      expect(logged()).toStrictEqual([]);
+      const failures: [Reply, string][] = [
+        [ok({ error: 'ANANYA MONDAL' }, 500), 'candidate_api_500'],
+        [ok({ other: 'ANANYA MONDAL' }), 'candidate_api_bad_answer'],
+        [
+          () => Promise.resolve(new Response('<b>ANANYA MONDAL</b>', { status: 200 })),
+          'candidate_api_bad_answer',
+        ],
+        [() => Promise.reject(new TypeError('fetch failed')), 'candidate_api_network'],
+        [never, 'candidate_api_timeout'],
+      ];
+      for (const [failure, code] of failures) {
+        replies.set(path, failure);
+        await dataOf(4000);
+        expect(logged(), code).toStrictEqual([{ event: 'dashboard_part_failed', part, code }]);
+      }
+    },
+  );
+
+  it('TC-R1-97-54 (log) an answer with no draft or no edit writes its status; a 401 writes nothing', async () => {
+    replies.set(draftPath(SI), ok({ error: 'drive_unavailable' }, 503));
+    await dataOf();
+    expect(logged()).toStrictEqual([
+      { event: 'dashboard_part_failed', part: 'draft', code: 'unavailable' },
+    ]);
+    replies.set(draftPath(SI), ok({ error: 'unauthorized' }, 401));
+    expect(await run()).toBe('unauthorized');
+    expect(logged()).toStrictEqual([]);
+
+    replies.set(APPLICATIONS, ok({ applications: [complete(WC, editHref(WC))] }));
+    replies.set(editPath(WC), ok({ error: 'drive_unavailable' }, 503));
+    await dataOf();
+    expect(logged()).toStrictEqual([
+      { event: 'dashboard_part_failed', part: 'edit', code: 'unavailable' },
+    ]);
+  });
+
   it('TC-R1-97-54 (data) each session request stops after 4 s', async () => {
     await dataOf();
     expect(timeouts).toStrictEqual([4000, 4000, 4000, 4000]);
@@ -385,6 +449,21 @@ describe('the data of the dashboard', () => {
     const none = await dataOf();
     expect(nextActionOf(none)).toStrictEqual({ kind: 'start', driveCode: KP });
     expect(JSON.stringify(none.applications)).not.toContain('section=edit');
+  });
+
+  it('TC-R1-97-53 (data) the edit requests stop at the first application with an edit left', async () => {
+    replies.set(
+      APPLICATIONS,
+      ok({ applications: [WC, SI, KP].map((code) => complete(code, editHref(code))) }),
+    );
+    replies.set(editPath(WC), ok(editAnswer(0)));
+    replies.set(editPath(SI), ok(editAnswer(1)));
+    expect(nextActionOf(await dataOf())).toStrictEqual({ kind: 'edit', href: editHref(SI) });
+    // Each request reads a drive database, and the page needs only the link of the next action.
+    expect(calls().filter((path) => path.endsWith('/edit'))).toStrictEqual([
+      editPath(WC),
+      editPath(SI),
+    ]);
   });
 
   it('TC-R1-97-53 (data) a failed edit request keeps the link; a 401 ends the page', async () => {
