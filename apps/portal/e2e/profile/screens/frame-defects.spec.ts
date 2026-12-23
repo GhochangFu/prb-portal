@@ -53,7 +53,7 @@ async function firstScreen(page: Page, size: Size, label: string): Promise<void>
   const h1 = await boxOf(page.locator('h1'));
   expect.soft(h1.bottom, `${label} h1 bottom`).toBeLessThanOrEqual(844 + 0.5);
   expect.soft(h1.top, `${label} h1 top`).toBeLessThanOrEqual(422 + 0.5);
-  const first = page.locator('main .rb-account-card, main article, main ul.rb-dash a').first();
+  const first = page.locator('main .rb-account-card, main article, main .rb-dash-next').first();
   expect.soft((await boxOf(first)).top, `${label} first content top`).toBeLessThan(844);
 }
 
@@ -78,7 +78,7 @@ test.describe('W7 and W8 on the changed screens', () => {
     await drives.setClock(T1);
   });
 
-  test('TC-R1-62-25 W7: the content starts in the first screen on a phone', async ({
+  test('TC-R1-62-25 TC-R1-97-56 W7: the content starts in the first screen on a phone', async ({
     page,
     context,
     browser,

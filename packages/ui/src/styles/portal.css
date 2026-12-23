@@ -1982,6 +1982,75 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   min-height: var(--target-min);
 }
 
+/* The buttons at the end of a contact change form (R1-105), and the banner of an open request on the
+ * dashboard and the profile: the size of the heading, and the space around the button. */
+.rb-portal .rb-account-actions {
+  margin: var(--space-4) 0;
+}
+.rb-portal .rb-contact-banner {
+  margin-bottom: var(--space-4);
+}
+.rb-portal .rb-contact-banner h2 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+html[lang='bn'] .rb-portal .rb-contact-banner h2 {
+  line-height: 1.5;
+}
+.rb-portal .rb-contact-banner .rb-actions {
+  margin-top: var(--space-3);
+}
+
+/* The live password rule at sign-up (R1-97): 1 line under its box, with an icon, the rule and a word
+ * for the state. The space of the field goes below the line. */
+.rb-portal .rb-field:has(+ .rb-pwrule) {
+  margin-bottom: 0.375rem;
+}
+.rb-portal .rb-pwrule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  margin: 0 0 var(--space-6);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+html[lang='bn'] .rb-portal .rb-pwrule {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-pwrule > .rb-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+}
+html[lang='bn'] .rb-portal .rb-pwrule > .rb-icon {
+  margin-top: 0.25rem;
+}
+.rb-portal .rb-pwrule-met {
+  color: var(--success-text);
+  font-weight: 600;
+}
+html[lang='bn'] .rb-portal .rb-pwrule-met {
+  font-weight: 700;
+}
+/* The word of the state, in a small frame after the rule. */
+.rb-portal .rb-pwrule-state {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.5rem;
+  border: var(--border-card) solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+html[lang='bn'] .rb-portal .rb-pwrule-state {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
 /* Dashboard frame: the destinations as links in compact cards. */
 .rb-portal .rb-dash {
   display: grid;
@@ -2337,5 +2406,953 @@ html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
     > li[aria-current='step']
     .rb-hstep-name {
     text-decoration: underline;
+  }
+}
+
+/* R1-97: home page */
+/* ---------- Home page (owner answer Q8: the banner of the approved sample) ----------
+ * The root .rb-home is the only child of the main. The banner has the full width of the window, and
+ * each inner box .rb-home-in has the width and the padding of a normal page. A browser with no :has
+ * shows the banner inside the container. Each part first has a flat rule with a border (High
+ * contrast); the raised look of Light and Dark is at the end of this block. */
+.rb-portal > .rb-page:has(> .rb-home) {
+  max-width: none;
+  padding: 0;
+}
+.rb-portal .rb-home {
+  --home-small: 0.8125rem; /* 13 px */
+  --home-small-lh: 1.1875rem;
+}
+html[lang='bn'] .rb-portal .rb-home {
+  --home-small: 0.875rem;
+  --home-small-lh: 1.375rem;
+}
+.rb-portal .rb-home :is(h1, h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+.rb-portal .rb-home :is(ul, ol) {
+  list-style: none;
+}
+.rb-portal .rb-home-in {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 1.375rem var(--page-pad);
+}
+
+/* The banner: the headline, then the board with the advertisement that closes first. */
+.rb-portal .rb-home-hero {
+  border-bottom: var(--border-card) solid var(--brand-deep-line);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-home-hero > .rb-home-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.125rem;
+  align-items: center;
+}
+.rb-portal .rb-home-hero h1 {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+html[lang='bn'] .rb-portal .rb-home-hero h1 {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.rb-portal .rb-home .rb-home-lead {
+  max-width: 50ch;
+  margin: 0.625rem 0 1.125rem;
+  color: var(--on-brand-deep-muted);
+}
+.rb-portal .rb-home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.rb-portal .rb-home-hero :focus-visible,
+.rb-portal .rb-home-slab :focus-visible,
+.rb-portal .rb-home-tile :focus-visible {
+  outline-color: var(--focus-ring-inverse);
+}
+@media (width < 768px) {
+  .rb-portal .rb-home-hero-actions .rb-btn {
+    flex: 1;
+  }
+}
+@media (width >= 768px) {
+  .rb-portal .rb-home-hero h1 {
+    font-size: 2rem;
+  }
+}
+/* To 1199 px the board is wider: the link of the advertisement has 1 line. */
+@media (width >= 1024px) {
+  .rb-portal .rb-home-hero > .rb-home-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 2.5rem;
+    padding-top: 1.625rem;
+    padding-bottom: 1.75rem;
+  }
+}
+@media (width >= 1200px) {
+  .rb-portal .rb-home-hero > .rb-home-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+  .rb-portal .rb-home-hero h1 {
+    font-size: 2.375rem;
+  }
+  html[lang='bn'] .rb-portal .rb-home-hero h1 {
+    font-size: 2rem;
+  }
+}
+
+/* 1 advertisement: the slab, and its 3 tiles below it (beside it from 768 px). High contrast has a
+ * black slab: its focus ring does not show on the yellow --primary. */
+.rb-portal .rb-home-drive {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.rb-portal .rb-home-slab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1rem 1.25rem 1.25rem;
+  border: var(--border-card) solid var(--primary);
+  border-radius: var(--radius-lg);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-home .rb-home-pill {
+  padding: 0.125rem 0.6875rem;
+  border: var(--border-card) solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: var(--home-small);
+  line-height: var(--home-small-lh);
+  font-weight: 700;
+}
+.rb-portal .rb-home .rb-home-slab :is(h2, h3) {
+  margin: 0.625rem 0 0.125rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-home .rb-home-slab :is(h2, h3) {
+  line-height: 1.4;
+}
+.rb-portal .rb-home .rb-home-last {
+  margin: 0.625rem 0 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+html[lang='bn'] .rb-portal .rb-home .rb-home-last {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-home-last time {
+  display: block;
+  font-size: 1.1875rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+}
+.rb-portal .rb-home-slab .rb-btn {
+  max-width: 100%;
+  margin-top: auto;
+  padding-block: 0.375rem;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+/* A tile with a long text takes the full line when 3 tiles do not fit (320 px, A+). */
+.rb-portal .rb-home-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-home-tile {
+  display: flex;
+  flex: 1 1 6.5rem;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
+  border: var(--border-card) solid var(--brand-deep-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-deep-raised);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-home-tile dt {
+  color: var(--on-brand-deep-muted);
+  font-size: var(--home-small);
+  line-height: var(--home-small-lh);
+}
+.rb-portal .rb-home-tile dd {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* The board with no open advertisement, or with no data: 1 box with a text. */
+.rb-portal .rb-home-board > .rb-home-tile {
+  padding: 1.25rem;
+  font-weight: 600;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-home-drive {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+  .rb-portal .rb-home-tiles {
+    display: grid;
+    grid-auto-rows: 1fr;
+  }
+  .rb-portal .rb-home-tile {
+    justify-content: center;
+    padding: 0.5rem 0.875rem;
+  }
+  .rb-portal .rb-home-tile dd {
+    font-size: 1.0625rem;
+  }
+}
+
+/* The sections below the banner. */
+.rb-portal .rb-home-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.375rem;
+}
+.rb-portal .rb-home .rb-home-sec > h2 {
+  margin-bottom: 0.625rem;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-weight: 800;
+}
+html[lang='bn'] .rb-portal .rb-home .rb-home-sec > h2 {
+  line-height: 1.875rem;
+}
+/* The second open advertisement and each later one. 1 alone has the full width. */
+.rb-portal .rb-home-drives {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (width >= 1200px) {
+  .rb-portal .rb-home-drives:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The cards: opens soon, the steps, the notices and the files to keep ready. */
+.rb-portal .rb-home-soon,
+.rb-portal .rb-home-steps,
+.rb-portal .rb-home-notices,
+.rb-portal .rb-home-ready {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.rb-portal .rb-home-soon > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem 1rem;
+  align-items: baseline;
+  padding: 0.625rem 1rem;
+}
+.rb-portal .rb-home-soon > li + li {
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-home-soon h3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-home-soon p {
+  color: var(--ink-muted);
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+}
+@media (width >= 768px) {
+  .rb-portal .rb-home-soon > li {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* The 4 steps: 1 card. The top and the left line of a step are under the edge of the card when the
+ * step is in the first row or the first column. */
+.rb-portal .rb-home-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-home-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 1200px) {
+  .rb-portal .rb-home-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.rb-portal .rb-home-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  margin: -1px 0 0 -1px;
+  padding: 0.8125rem 1rem;
+  border: 0 solid var(--line-soft);
+  border-width: 1px 0 0 1px;
+}
+.rb-portal .rb-home-step-no {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border: var(--border-card) solid var(--primary-line);
+  border-radius: var(--radius-lg);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font-size: 1.1875rem;
+  line-height: 1;
+  font-weight: 800;
+}
+.rb-portal .rb-home-step h3 {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+}
+html[lang='bn'] .rb-portal .rb-home-step h3 {
+  line-height: 1.625rem;
+}
+.rb-portal .rb-home-step p {
+  color: var(--ink-muted);
+  font-size: var(--density-body);
+  line-height: var(--density-body-lh);
+}
+html[lang='bn'] .rb-portal .rb-home :is(.rb-home-step, .rb-home-soon) p {
+  line-height: 1.5rem;
+}
+
+/* The notices beside the files to keep ready; the 2 cards have the same height. */
+.rb-portal .rb-home-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.375rem 1.25rem;
+}
+@media (width >= 1024px) {
+  .rb-portal .rb-home-cols {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+.rb-portal .rb-home-cols > .rb-home-sec {
+  display: flex;
+  flex-direction: column;
+}
+.rb-portal .rb-home-cols > .rb-home-sec > div {
+  flex: 1;
+}
+.rb-portal .rb-home .rb-home-empty {
+  padding: 0.875rem 1rem;
+}
+.rb-portal .rb-home-notice {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 1rem;
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-home-notice:first-child {
+  border-top: 0;
+}
+.rb-portal .rb-home-notice[hidden] {
+  display: none;
+}
+.rb-portal .rb-home-notice time {
+  color: var(--ink-muted);
+  font-size: var(--home-small);
+  line-height: var(--home-small-lh);
+}
+.rb-portal .rb-home-notice a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-home-notice {
+    flex-direction: row;
+    gap: 0.875rem;
+    align-items: baseline;
+    padding: 0.5rem 1rem;
+  }
+  .rb-portal .rb-home-notice time {
+    flex: none;
+    min-width: 7rem;
+  }
+  .rb-portal .rb-home-notice a {
+    align-self: baseline;
+  }
+}
+
+/* The search: the label, then the box and the clear button on 1 line; then the live text. */
+.rb-portal .rb-home-search {
+  padding: 0.625rem 1rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-home-search .rb-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+html[lang='bn'] .rb-portal .rb-home-search .rb-label {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-home-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-home-search-row > .rb-ctl {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.rb-portal .rb-home-search .rb-input {
+  height: var(--control-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.rb-portal .rb-home-search .rb-home-clear {
+  min-height: max(var(--control-h), var(--target-min));
+}
+.rb-portal .rb-home .rb-home-search [role='status']:not(:empty) {
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  overflow-wrap: anywhere;
+}
+
+/* No notice has the text: the search part is the full card, with no line and no empty row below. */
+.rb-portal .rb-home-notices:has(> .rb-home-search):not(:has(.rb-home-notice:not([hidden]))) {
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-home-notices:not(:has(.rb-home-notice:not([hidden]))) > .rb-home-search {
+  border-bottom: 0;
+  border-radius: inherit;
+}
+
+/* The files to keep ready: 1 list, or 1 list for each advertisement with other file rules. */
+.rb-portal .rb-home .rb-home-ready h3 {
+  padding: 0.625rem 1rem 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-home-ready * + h3 {
+  border-top: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-home-ready li {
+  display: flex;
+  gap: 0.6875rem;
+  align-items: center;
+  padding: 0.4375rem 1rem;
+}
+.rb-portal .rb-home-ready li + li {
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-home-ready-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: var(--border-card) solid var(--primary-line);
+  border-radius: var(--radius-lg);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+.rb-portal .rb-home-ready-icon > .rb-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.rb-portal .rb-home .rb-home-ready-rule {
+  color: var(--ink-muted);
+  font-size: var(--home-small);
+  line-height: var(--home-small-lh);
+}
+
+/* A number and its unit stay on 1 line. */
+.rb-portal .rb-home-keep {
+  white-space: nowrap;
+}
+
+/* The raised look of the home page: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-hero {
+  border-bottom-color: var(--brand-deep);
+  background: linear-gradient(160deg, var(--brand-deep-raised), var(--brand-deep) 60%)
+    var(--brand-deep);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-hero-actions .rb-btn-primary {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+  box-shadow: 0 2px 0 var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-hero-actions .rb-btn-primary:hover {
+  background: var(--bright-hi);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-hero-actions .rb-btn-secondary {
+  border-color: var(--on-brand-deep-muted);
+  background: var(--brand-deep-raised);
+  color: var(--on-brand-deep);
+  box-shadow: 0 2px 0 var(--brand-deep-line);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-hero-actions .rb-btn-secondary:hover {
+  background: var(--brand-deep-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-slab {
+  border-radius: var(--radius-card);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home .rb-home-pill {
+  border-color: var(--on-primary);
+  background: var(--on-primary);
+  color: var(--brand-deep);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-slab .rb-btn {
+  border-color: var(--primary-hover);
+  background: var(--on-primary);
+  color: var(--brand-deep);
+  box-shadow: 0 2px 0 var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-slab .rb-btn:hover {
+  background: var(--on-brand-deep-muted);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-tile {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  :is(.rb-home-soon, .rb-home-steps, .rb-home-notices, .rb-home-ready) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-search {
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-step-no {
+  border-color: var(--primary-hover);
+  border-radius: var(--radius-card);
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-button-primary);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-home-ready-icon {
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-raised);
+}
+/* The colours of the user: no gradient behind a text. */
+@media (forced-colors: active) {
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    :is(.rb-home-hero, .rb-home-step-no, .rb-home-hero-actions .rb-btn) {
+    background-image: none;
+  }
+}
+
+/* R1-97: dashboard */
+/* ---------- Dashboard: next action, tiles, applications, dates ----------
+ * The root .rb-dash-page has the page header, the navy band with the next action, the 4 tiles (the
+ * list .rb-dash of R1-62) and 2 cards. Each part first has a flat rule with a border (High
+ * contrast); the raised look of Light and Dark is at the end of this block. */
+.rb-portal .rb-dash-page {
+  --dash-small: 0.8125rem; /* 13 px */
+  --dash-small-lh: 1.1875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+html[lang='bn'] .rb-portal .rb-dash-page {
+  --dash-small: 0.875rem;
+  --dash-small-lh: 1.375rem;
+}
+.rb-portal .rb-dash-page > .rb-pagehead {
+  margin: 0;
+  padding-bottom: 0.625rem;
+}
+.rb-portal .rb-dash-page :is(h2, p, dl, dt, dd) {
+  margin: 0;
+}
+/* The banner of a contact change request (R1-105): the grid gives the space below it. */
+.rb-portal .rb-dash-page > .rb-contact-banner {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.rb-portal .rb-dash-page .rb-contact-banner p {
+  margin-top: var(--space-1);
+}
+
+/* The band: what to do, the progress, and 1 main button (at the right side from 768 px). */
+.rb-portal .rb-dash-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem 1.5rem;
+  align-items: center;
+  padding: 0.875rem 1.25rem 1rem;
+  border: var(--border-card) solid var(--brand-deep-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+/* Balanced lines put the force and the post of a drive name on 2 lines. */
+.rb-portal .rb-dash-next h2 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+html[lang='bn'] .rb-portal .rb-dash-next h2 {
+  line-height: 1.5;
+}
+.rb-portal .rb-dash-next p {
+  color: var(--on-brand-deep-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-dash-next p {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-dash-next :focus-visible {
+  outline-color: var(--focus-ring-inverse);
+}
+/* The name of a drive is in the link for a screen reader; a long text of the button wraps. */
+.rb-portal .rb-dash-next .rb-btn {
+  max-width: 100%;
+  padding-block: 0.375rem;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-dash-next {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* The progress: the bar is for the eye, the text beside it says the same. */
+.rb-portal .rb-dash-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+.rb-portal .rb-dash-progress progress {
+  flex: 1 1 10rem;
+  max-width: 20rem;
+  height: 0.75rem;
+  border: var(--border-card) solid var(--on-brand-deep-muted);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--brand-deep);
+  appearance: none;
+}
+.rb-portal .rb-dash-progress progress::-webkit-progress-bar {
+  background: var(--brand-deep);
+}
+.rb-portal .rb-dash-progress progress::-webkit-progress-value {
+  background: var(--on-brand-deep);
+}
+.rb-portal .rb-dash-progress progress::-moz-progress-bar {
+  background: var(--on-brand-deep);
+}
+.rb-portal .rb-dash-progress span {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+}
+@media (forced-colors: active) {
+  .rb-portal .rb-dash-progress progress {
+    appearance: auto;
+  }
+}
+
+/* A tile: the label, the value (or a sentence) and 1 small line; the icon at the top right. */
+.rb-portal .rb-dash > li {
+  display: grid;
+}
+.rb-portal .rb-dash-card {
+  gap: 0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.rb-portal .rb-dash-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: flex-start;
+  min-width: 0;
+}
+.rb-portal .rb-dash-card-label {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+.rb-portal .rb-dash-card-value {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-dash-card-text {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-dash-card-note {
+  color: var(--ink-muted);
+  font-size: var(--dash-small);
+  line-height: var(--dash-small-lh);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-dash-card-label {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-dash-card-value {
+  line-height: 2rem;
+}
+.rb-portal .rb-dash-card:hover .rb-dash-card-label {
+  text-decoration: underline;
+}
+.rb-portal .rb-dash-card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: flex-start;
+  width: 2rem;
+  height: 2rem;
+  border: var(--border-card) solid var(--primary-line);
+  border-radius: var(--radius-lg);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+/* The profile is complete: the colour is only an addition to the text. */
+.rb-portal .rb-dash-card-icon[data-done] {
+  border-color: var(--success-line);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+.rb-portal .rb-dash-card-icon > .rb-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The applications beside the dates. */
+.rb-portal .rb-dash-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem 1rem;
+  align-items: start;
+}
+/* Below 1200 px the table needs the full width: its dates and states have 1 line each. */
+@media (width >= 1200px) {
+  .rb-portal .rb-dash-cols {
+    grid-template-columns: minmax(0, 1fr) 18.75rem;
+  }
+}
+.rb-portal .rb-dash-sec {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.rb-portal .rb-dash-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.625rem;
+  padding: 0.25rem 1rem;
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-dash-sec-head h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+html[lang='bn'] .rb-portal .rb-dash-sec-head h2 {
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+}
+.rb-portal .rb-dash-sec a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
+.rb-portal .rb-dash-page .rb-dash-empty {
+  padding: 0.75rem 1rem;
+}
+
+/* The table of the applications: 3 columns from 768 px, 1 block for each application on a phone. */
+.rb-portal .rb-dash-apps {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-dash-apps :is(th, td) {
+  padding: 0.5rem 1rem;
+  text-align: left;
+  vertical-align: middle;
+}
+.rb-portal .rb-dash-apps thead th {
+  color: var(--ink-muted);
+  font-size: var(--dash-small);
+  line-height: var(--dash-small-lh);
+  font-weight: 700;
+}
+.rb-portal .rb-dash-apps tbody tr {
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-dash-apps .rb-dash-app-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* The reason below the state of a fee that is due. */
+.rb-portal .rb-dash-app-note {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--dash-small);
+  line-height: var(--dash-small-lh);
+}
+@media (width < 768px) {
+  .rb-portal .rb-dash-apps .rb-badge {
+    white-space: normal;
+  }
+  .rb-portal .rb-dash-apps,
+  .rb-portal .rb-dash-apps :is(tbody, tr, td) {
+    display: block;
+  }
+  .rb-portal .rb-dash-apps thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* The cells too: else they are over the first row and pass the edge of the page. */
+  .rb-portal .rb-dash-apps thead :is(tr, th) {
+    display: block;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .rb-portal .rb-dash-apps tbody tr {
+    padding: 0.625rem 1rem;
+  }
+  .rb-portal .rb-dash-apps tbody tr:first-child {
+    border-top: 0;
+  }
+  .rb-portal .rb-dash-apps td {
+    padding: 0.125rem 0;
+  }
+  /* The link has 44 px, but its row has the same space as a row with no link. */
+  .rb-portal .rb-dash-apps a {
+    padding-block: 0.75rem 0.5rem;
+    margin-block: -0.75rem -0.5rem;
+  }
+}
+
+/* The dates: 1 block for each date, with the date first. */
+.rb-portal .rb-dash-dates > div {
+  padding: 0.5rem 1rem;
+}
+.rb-portal .rb-dash-dates > div + div {
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-dash-dates dt {
+  color: var(--ink-muted);
+  font-size: var(--dash-small);
+  line-height: var(--dash-small-lh);
+}
+.rb-portal .rb-dash-dates dd {
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-dash-dates dd {
+  line-height: 1.625rem;
+}
+/* A date with its time stays on 1 line. */
+.rb-portal .rb-dash-page time {
+  white-space: nowrap;
+}
+
+/* The raised look of the dashboard: Light and Dark only (.rb-dash-card is with the R1-96 parts). */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-next {
+  /* In Dark, --brand-deep is almost the colour of the page. */
+  border-color: var(--brand-deep-hover);
+  border-radius: var(--radius-card);
+  background: linear-gradient(160deg, var(--brand-deep-raised), var(--brand-deep) 70%)
+    var(--brand-deep);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-next .rb-btn {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+  box-shadow: 0 2px 0 var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-next .rb-btn:hover {
+  background: var(--bright-hi);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-dash-progress
+  progress::-webkit-progress-value {
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-progress progress::-moz-progress-bar {
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-card-icon {
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-raised);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-sec {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-dash-sec-head {
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+  background: var(--surface-sunken);
+}
+/* The colours of the user: no gradient behind a text. */
+@media (forced-colors: active) {
+  :where(html:not([data-theme='contrast'])) .rb-portal :is(.rb-dash-next, .rb-dash-next .rb-btn) {
+    background-image: none;
   }
 }

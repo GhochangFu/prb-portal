@@ -1,12 +1,16 @@
 // The calls of the server pages to the candidate group C (planner decision P16). This file and
 // lib/candidate-api.client.ts are the only files of the portal that call C. Each call sends only
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
+// The public read of R1-97 (fetchPublicDrives) is different: it sends no cookie, and
+// lib/public-drives.server.ts keeps a copy of its answer, which has only public facts.
 import 'server-only';
 import { parseDraftView, type DraftView } from '@prb/application/form';
 import {
   parseDriveListResponse,
+  parsePublicDrivesResponse,
   type DriveListResponse,
   type ProfileSection,
+  type PublicDrivesResponse,
 } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import {
@@ -14,6 +18,7 @@ import {
   type ApplicationsResponse,
 } from '@prb/summary/applications-response';
 import { cache } from 'react';
+import { parseContactRequest, type ContactRequestState } from './contact-request-view';
 import { parseEditView, type EditView } from './edit-view';
 import { candidateApiUrl } from './portal-env';
 import { missingSectionsOf } from './profile-sections';
@@ -23,31 +28,45 @@ export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
 /** The session cookie of R1-06. The page reads it, and each call to C sends it. */
 export const SESSION_COOKIE = '__Host-prb_session';
 
-/** Each call to C stops after this time; the portal then shows its error page. */
+/**
+ * Each call to C stops after this time; the portal then shows its error page. A page with parts (the
+ * dashboard, R1-97) gives its own shorter time to the reads that it uses.
+ */
 export const CANDIDATE_API_TIMEOUT_MS = 10_000;
 
 // GET of a path of C with the session cookie.
-function get(path: string, sessionToken: string): Promise<Response> {
+function get(
+  path: string,
+  sessionToken: string,
+  timeoutMs = CANDIDATE_API_TIMEOUT_MS,
+): Promise<Response> {
   return fetch(`${candidateApiUrl()}${path}`, {
     headers: { cookie: `${SESSION_COOKIE}=${sessionToken}` },
     cache: 'no-store',
-    signal: AbortSignal.timeout(CANDIDATE_API_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 
 // GET of a path of C with the session. No token, or 401: unauthorized. Each other status that is
 // not 200, and a timeout, throws: the portal shows its error page.
-async function load(path: string, sessionToken: string | undefined): Promise<Loaded<unknown>> {
+async function load(
+  path: string,
+  sessionToken: string | undefined,
+  timeoutMs?: number,
+): Promise<Loaded<unknown>> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
-  const res = await get(path, sessionToken);
+  const res = await get(path, sessionToken, timeoutMs);
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
   return { status: 'ok', value: (await res.json()) as unknown };
 }
 
 /** GET /candidate/v1/profile. */
-export async function loadProfile(sessionToken: string | undefined): Promise<Loaded<ProfileView>> {
-  const loaded = await load('/candidate/v1/profile', sessionToken);
+export async function loadProfile(
+  sessionToken: string | undefined,
+  timeoutMs?: number,
+): Promise<Loaded<ProfileView>> {
+  const loaded = await load('/candidate/v1/profile', sessionToken, timeoutMs);
   return loaded.status === 'ok' ? { status: 'ok', value: loaded.value as ProfileView } : loaded;
 }
 
@@ -68,11 +87,25 @@ export async function loadAccount(
   return { status: 'ok', value: { registrationNumber } };
 }
 
+/** GET /candidate/v1/account/contact-request (R1-105): the open contact change request, if any. */
+export async function loadContactRequest(
+  sessionToken: string | undefined,
+  timeoutMs?: number,
+): Promise<Loaded<ContactRequestState>> {
+  const loaded = await load('/candidate/v1/account/contact-request', sessionToken, timeoutMs);
+  if (loaded.status !== 'ok') return loaded;
+  // An answer of another shape is not cast: the portal shows its error page.
+  const value = parseContactRequest(loaded.value);
+  if (value === null) throw new Error('candidate_api_bad_answer');
+  return { status: 'ok', value };
+}
+
 /** GET /candidate/v1/drives (R1-13): the drives with the eligibility of the profile. */
 export async function loadDrives(
   sessionToken: string | undefined,
+  timeoutMs?: number,
 ): Promise<Loaded<DriveListResponse>> {
-  const loaded = await load('/candidate/v1/drives', sessionToken);
+  const loaded = await load('/candidate/v1/drives', sessionToken, timeoutMs);
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseDriveListResponse(loaded.value);
@@ -80,11 +113,48 @@ export async function loadDrives(
   return { status: 'ok', value };
 }
 
+/** The public read stops after this time: the home page must not wait for a slow API (R1-97). */
+export const PUBLIC_DRIVES_TIMEOUT_MS = 2000;
+
+/**
+ * GET /candidate/v1/public/drives (R1-97) with no cookie and no value of a visitor. A status that is
+ * not 200, a time-out (the body included) and an answer of another shape throw.
+ */
+export async function fetchPublicDrives(): Promise<PublicDrivesResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new Error('candidate_api_timeout'));
+  }, PUBLIC_DRIVES_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${candidateApiUrl()}/candidate/v1/public/drives`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
+    const value = parsePublicDrivesResponse(await jsonOf(res));
+    if (value === null) throw new Error('candidate_api_bad_answer');
+    return value;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The JSON body, or null for a text that is not JSON. A time-out still throws.
+async function jsonOf(res: Response): Promise<unknown> {
+  try {
+    return (await res.json()) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 /** GET /candidate/v1/applications (R1-23): the applications of the candidate summary. */
 export async function loadApplications(
   sessionToken: string | undefined,
+  timeoutMs?: number,
 ): Promise<Loaded<ApplicationsResponse>> {
-  const loaded = await load('/candidate/v1/applications', sessionToken);
+  const loaded = await load('/candidate/v1/applications', sessionToken, timeoutMs);
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseApplicationsResponse(loaded.value);
@@ -123,11 +193,13 @@ async function errorBodyOf(res: Response): Promise<Record<string, unknown> | und
 export async function loadDraft(
   sessionToken: string | undefined,
   driveCode: string,
+  timeoutMs?: number,
 ): Promise<LoadedDraft> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
   const res = await get(
     `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application`,
     sessionToken,
+    timeoutMs,
   );
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status === 404 || res.status === 409 || res.status === 503) {
@@ -165,11 +237,13 @@ export type LoadedEdit =
 export async function loadApplicationEdit(
   sessionToken: string | undefined,
   driveCode: string,
+  timeoutMs?: number,
 ): Promise<LoadedEdit> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
   const res = await get(
     `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/edit`,
     sessionToken,
+    timeoutMs,
   );
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status === 404 || res.status === 409 || res.status === 503) {

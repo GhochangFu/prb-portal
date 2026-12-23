@@ -14,7 +14,7 @@ import {
   createSmtpEmailAdapter,
   loadNotifyConfig,
 } from '../src/index.js';
-import { mailpitMessages } from './support/mailpit-api.js';
+import { mailpitMessages, mailpitRaw } from './support/mailpit-api.js';
 
 const SUBJECT = 'পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ: আপনার OTP';
 const TEXT = 'আপনার OTP হল 482913।';
@@ -167,6 +167,20 @@ describe('createSmtpEmailAdapter', () => {
     const url = new URL(mailpit.smtpUrl);
     expectNoDetail(error, [mailpit.smtpUrl, url.host, url.port, '482913']);
     expect(await mailpitMessages(mailpit.apiUrl)).toHaveLength(before);
+  });
+
+  it('TC-R1-110-26 the SMTP adapter does not send the reference', async () => {
+    const reference = '11111111-1111-4111-8111-111111111111';
+    const before = (await mailpitMessages(mailpit.apiUrl)).map((message) => message.ID);
+    await adapter(mailpit.smtpUrl).send({ ...MESSAGE, reference });
+
+    const after = await mailpitMessages(mailpit.apiUrl);
+    expect(after).toHaveLength(before.length + 1);
+    const [message] = after.filter(({ ID }) => !before.includes(ID));
+    if (message === undefined) throw new Error('no new message');
+    expect(message.Subject).toBe(SUBJECT);
+    expect(message.Text.trim()).toBe(TEXT);
+    expect(await mailpitRaw(mailpit.apiUrl, message.ID)).not.toContain(reference);
   });
 });
 

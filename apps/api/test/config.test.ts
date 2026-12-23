@@ -100,6 +100,8 @@ describe('loadApiConfig, candidate accounts', () => {
       registrationDraftTtlSeconds: 1800,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
       portalOrigin: 'https://portal.prb.example.test',
+      publicDrivesIpLimit: 120,
+      publicDrivesCacheSeconds: 60,
       aadhaarKeys: expect.any(AadhaarKeyRing) as unknown,
     });
     expect(config.apiGroup).toBe('candidate');
@@ -281,6 +283,28 @@ describe('loadApiConfig, candidate accounts', () => {
       '../../../packages/notify/src/config.ts',
     ]) {
       expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toContain('AADHAAR');
+    }
+  });
+
+  it('TC-R1-97-92 the 2 settings', () => {
+    const env = s1();
+    expect(loadApiConfig(env).candidate).toMatchObject({
+      publicDrivesIpLimit: 120,
+      publicDrivesCacheSeconds: 60,
+    });
+    const settings = [
+      ['PUBLIC_DRIVES_IP_LIMIT', 'publicDrivesIpLimit', ['1', '100000'], ['0', '100001', '1.5']],
+      ['PUBLIC_DRIVES_CACHE_SECONDS', 'publicDrivesCacheSeconds', ['0', '300'], ['-1', '301']],
+    ] as const;
+    for (const [name, key, good, bad] of settings) {
+      for (const value of good) {
+        const { candidate } = loadApiConfig({ ...env, [name]: value });
+        expect(candidate?.[key as keyof typeof candidate], `${name} ${value}`).toBe(Number(value));
+      }
+      for (const value of [...bad, 'x']) {
+        const error = failure(() => loadApiConfig({ ...env, [name]: value }));
+        expect(error.variables, `${name} ${value}`).toEqual([name]);
+      }
     }
   });
 

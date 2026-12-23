@@ -35,6 +35,8 @@ export interface TextFieldProps {
   success?: string | undefined;
   /** Only for `type="password"`: a button that shows and hides the password. */
   showPassword?: boolean | undefined;
+  /** The ID of 1 more element that describes the box, for example a rule below it (R1-97). */
+  describedBy?: string | undefined;
 }
 
 /** Order: label, hint, input, error. The error is directly under the input that it is about. */
@@ -62,7 +64,7 @@ export function TextField(props: TextFieldProps): ReactElement {
     defaultValue: props.defaultValue,
     readOnly: props.readOnly,
     'aria-invalid': error === undefined ? undefined : ('true' as const),
-    'aria-describedby': describedBy(hintId, errorId, successId),
+    'aria-describedby': describedBy(hintId, props.describedBy, errorId, successId),
   };
   const input = withButton ? (
     <PasswordInput lang={lang} box={box} />

@@ -13,6 +13,7 @@ import { searchHelpdesk } from '../../../lib/admin-api.server';
 import { consoleTrustProxyHops } from '../../../lib/console-env';
 import { helpdeskTokenOk } from '../../../lib/form-token.server';
 import { validateSearch } from '../../../lib/helpdesk-view';
+import { boundedText, isObject, parsedJson, textOf } from '../../../lib/json-body';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from '../../../lib/request-info';
 import { requestIdOfRequest } from '../../../lib/staff-context';
 
@@ -20,53 +21,8 @@ function answer(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-// The text of a member ('' when it is not a text).
-function text(body: Record<string, unknown>, name: string): string {
-  const value = body[name];
-  return typeof value === 'string' ? value : '';
-}
-
 // The largest body (bytes), as HELPDESK_BODY_MAX_BYTES of the admin group.
 const BODY_MAX_BYTES = 1024;
-
-// The text of the body, or null when it has more than BODY_MAX_BYTES bytes (the read stops there).
-async function boundedText(request: NextRequest): Promise<string | null> {
-  const declared = Number(request.headers.get('content-length') ?? '0');
-  if (declared > BODY_MAX_BYTES) return null;
-  const reader = request.body?.getReader();
-  if (reader === undefined) return '';
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > BODY_MAX_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
-}
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-}
 
 // The default code of each status that the browser gets as it is from the admin group.
 const PASSED: Readonly<Record<number, string>> = {
@@ -83,16 +39,16 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (token === undefined || !TOKEN_PATTERN.test(token)) {
     return answer(401, { error: 'unauthorized' });
   }
-  const raw = await boundedText(request);
+  const raw = await boundedText(request, BODY_MAX_BYTES);
   if (raw === null) return answer(413, { error: 'payload_too_large' });
-  const body = parsed(raw);
+  const body = parsedJson(raw);
   if (!isObject(body) || !helpdeskTokenOk(token, body.token)) {
     return answer(403, { error: 'forbidden' });
   }
   const checked = validateSearch({
-    kind: text(body, 'kind'),
-    value: text(body, 'value'),
-    dateOfBirth: text(body, 'dateOfBirth'),
+    kind: textOf(body, 'kind'),
+    value: textOf(body, 'value'),
+    dateOfBirth: textOf(body, 'dateOfBirth'),
   });
   if (!checked.ok) return answer(400, { error: 'bad_request' });
 

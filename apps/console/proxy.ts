@@ -148,12 +148,13 @@ function cookieToken(request: NextRequest, name: string): string | undefined {
   return value !== undefined && TOKEN_PATTERN.test(value) ? value : undefined;
 }
 
-// The key of a built function whose page holds the path, or undefined.
+// The key of a built function whose page holds the path, or undefined. The longest path wins:
+// /contact-changes/requests has its own permission (R1-105), not the one of /contact-changes.
 function functionOf(pathname: string): string | undefined {
-  return CONSOLE_FUNCTIONS.find(
+  return CONSOLE_FUNCTIONS.filter(
     (f) =>
       BUILT_FUNCTIONS.includes(f.key) && (pathname === f.href || pathname.startsWith(`${f.href}/`)),
-  )?.key;
+  ).sort((a, b) => b.href.length - a.href.length)[0]?.key;
 }
 
 // A session page: the session cookie, then the staff member from the admin group.

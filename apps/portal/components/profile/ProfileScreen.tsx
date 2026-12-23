@@ -11,6 +11,7 @@ import {
   PageHeader,
   formatDate,
   languageHref,
+  loadSiteSettings,
   t,
   toBengaliDigits,
   type Lang,
@@ -20,8 +21,15 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { ACCOUNT_ROUTES } from '../../lib/account-paths';
-import { SESSION_COOKIE, loadAccount, loadProfile } from '../../lib/candidate-api.server';
+import {
+  SESSION_COOKIE,
+  loadAccount,
+  loadContactRequest,
+  loadProfile,
+} from '../../lib/candidate-api.server';
+import type { OpenContactRequest } from '../../lib/contact-request-view';
 import { logInHref } from '../../lib/profile-paths';
+import { ContactRequestBanner } from '../account/ContactRequestBanner';
 import { at } from '../account/messages';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
@@ -100,8 +108,14 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
   const edit = EDIT_FORMS.find((form) => form === editParam);
   const remove = edit === 'aadhaar' && one(params.remove) === '1';
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const [profile, account] = await Promise.all([loadProfile(token), loadAccount(token)]);
-  if (profile.status !== 'ok' || account.status !== 'ok') redirect(logInHref(lang));
+  const [profile, account, request] = await Promise.all([
+    loadProfile(token),
+    loadAccount(token),
+    loadContactRequest(token),
+  ]);
+  if (profile.status !== 'ok' || account.status !== 'ok' || request.status !== 'ok') {
+    redirect(logInHref(lang));
+  }
   return (
     <ProfileScreen
       lang={lang}
@@ -110,6 +124,8 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       edit={edit}
       removeAadhaar={remove}
       savedKey={savedKeyOf(one(params.saved))}
+      contactRequest={request.value.open ? request.value : undefined}
+      helpline={request.value.open ? loadSiteSettings().helpline : undefined}
     />
   );
 }
@@ -124,6 +140,9 @@ export interface ProfileScreenProps {
   removeAadhaar?: boolean | undefined;
   /** The key of the saved text after a save. */
   savedKey?: MessageKey | undefined;
+  /** The open contact change request (R1-105): its banner shows above the profile. */
+  contactRequest?: OpenContactRequest | undefined;
+  helpline?: string | undefined;
 }
 
 export function ProfileScreen({
@@ -133,6 +152,8 @@ export function ProfileScreen({
   edit,
   removeAadhaar = false,
   savedKey,
+  contactRequest,
+  helpline = '',
 }: ProfileScreenProps): ReactElement {
   // A pending section has no tick and does not count (R1-61 P19).
   const pending = new Set<SectionName>(profile.pendingSections);
@@ -276,6 +297,14 @@ export function ProfileScreen({
   return (
     <>
       <PageHeader title={t(lang, 'profile.title')} lead={t(lang, 'profile.intro')} />
+      {contactRequest === undefined ? null : (
+        <ContactRequestBanner
+          lang={lang}
+          request={contactRequest}
+          returnTo={languageHref('/profile', lang)}
+          helpline={helpline}
+        />
+      )}
       <ProfileSummary
         lang={lang}
         name={personal.name}

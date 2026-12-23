@@ -77,7 +77,15 @@ const AUDIT_FUNCTIONS = [
   'audit_trigger_problems()',
 ];
 // The functions that prb_app can execute.
-const APP_FUNCTIONS: string[] = ['audit_link(text)', 'audit_trigger_problems()'];
+const APP_FUNCTIONS: string[] = [
+  'audit_link(text)',
+  'audit_trigger_problems()',
+  // R1-105 (0031_contact_request): the 4 state functions. Not the trigger function.
+  'contact_request_open(uuid,uuid,text,text,text,text,text,text,uuid,uuid,integer,timestamp with time zone)',
+  'contact_request_warned(uuid,timestamp with time zone)',
+  'contact_request_complete(uuid,timestamp with time zone)',
+  'contact_request_end(uuid,text,text,uuid,text,timestamp with time zone)',
+];
 
 type Statement = readonly [label: string, run: Run];
 

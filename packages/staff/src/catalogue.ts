@@ -42,6 +42,10 @@ export const PERMISSIONS = {
   'config.publish': { scopes: ['drive'], roles: ['super_admin'] },
   'config.read': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
   'corrigendum.approve': { scopes: ['drive'], roles: ['prb_admin'] },
+  // R1-105: the staff change of a lost mobile number or e-mail address. A candidate account is
+  // valid for all drives: the scope is `all` and no grant can give one of the 2 codes.
+  'candidate.contact_change': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+  'candidate.contact_change_review': { scopes: ['all'], roles: ['super_admin'] },
 } as const satisfies Record<string, PermissionRule>;
 
 export type PermissionCode = keyof typeof PERMISSIONS;
@@ -56,6 +60,7 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'config.read',
   'corrigendum.approve',
   'hold.decide',
+  'candidate.contact_change',
 ];
 
 // A code of this map has no grant of its own. A role of GRANT_ROLES has it when an active grant of

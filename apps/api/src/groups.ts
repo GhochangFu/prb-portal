@@ -9,9 +9,12 @@ import { PasswordResetModule } from './account/password-reset/password-reset.mod
 import { PasswordModule } from './account/password/password.module.js';
 import { RegistrationModule } from './account/registration/registration.module.js';
 import { AuditViewModule } from './audit-view/audit-view.module.js';
+import { ContactRequestAdminModule } from './contact-request/admin/contact-request-admin.module.js';
+import { ContactRequestModule } from './contact-request/candidate/contact-request.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DrivePublishModule } from './drive-publish/drive-publish.module.js';
 import { DriveListModule } from './drives/drive-list.module.js';
+import { PublicDrivesModule } from './drives/public-drives.module.js';
 import { DuplicateModule } from './duplicate/duplicate.module.js';
 import { HoldModule } from './hold/hold.module.js';
 import { MastersModule } from './masters/masters.module.js';
@@ -30,9 +33,11 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     PasswordResetModule,
     PasswordModule,
     ContactChangeModule,
+    ContactRequestModule,
     MastersModule,
     ProfileModule,
     DriveListModule,
+    PublicDrivesModule,
     ApplicationDraftModule,
     ApplicationFilesModule,
     ApplicationPdfModule,
@@ -45,5 +50,6 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     DrivePublishModule,
     AuditViewModule,
     HoldModule,
+    ContactRequestAdminModule,
   ],
 };

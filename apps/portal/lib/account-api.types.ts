@@ -18,7 +18,9 @@ export type AccountErrorCode =
   | 'too_many_requests'
   | 'bad_request'
   | 'unauthorized'
-  | 'forbidden';
+  | 'forbidden'
+  // R1-105: the contact change request ended before "This was not me".
+  | 'request_not_open';
 
 export type ApiFailure =
   | { ok: false; kind: 'code'; status: number; code: AccountErrorCode; retryAfter: string | null }

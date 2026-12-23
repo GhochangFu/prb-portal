@@ -274,6 +274,7 @@ describe('the delete guard in the source files (R1-42)', () => {
       '0006_audit_redaction',
       '0008_candidate_profile',
       '0009_staff_account',
+      '0031_contact_request',
     ]);
     for (const list of REDACTION_LISTS) {
       const text = readFileSync(join(repoRoot, listFile(list.migration)), 'utf8');

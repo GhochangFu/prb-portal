@@ -18,32 +18,33 @@ console.
 
 ## Layout
 
-| Path                    | Content                                                                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`              | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                       |
-| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                               |
-| `apps/worker`           | BullMQ worker for the queue jobs.                                                                                                       |
-| `apps/portal`           | Next.js candidate portal.                                                                                                               |
-| `apps/console`          | Next.js admin console.                                                                                                                  |
-| `apps/ui-gallery`       | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                               |
-| `packages/config`       | `loadConfig()`: typed and validated settings.                                                                                           |
-| `packages/db`           | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                   |
-| `packages/summary`      | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                 |
-| `packages/notify`       | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                            |
-| `packages/rules`        | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                            |
-| `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                |
-| `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions and the publish of the versions. |
-| `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                             |
-| `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
-| `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
-| `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
-| `packages/holds`        | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job. |
-| `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
-| `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
-| `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
-| `packages/repo-tests`   | Checks of the repository files, the images and the dev stack.                                                                           |
-| `infra/dev`             | Local development stack (Docker Compose).                                                                                               |
-| `drives/`               | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").           |
+| Path                        | Content                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                  | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                       |
+| `apps/otp`                  | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                               |
+| `apps/worker`               | BullMQ worker for the queue jobs.                                                                                                       |
+| `apps/portal`               | Next.js candidate portal.                                                                                                               |
+| `apps/console`              | Next.js admin console.                                                                                                                  |
+| `apps/ui-gallery`           | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                               |
+| `packages/config`           | `loadConfig()`: typed and validated settings.                                                                                           |
+| `packages/db`               | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                   |
+| `packages/summary`          | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                 |
+| `packages/notify`           | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                            |
+| `packages/rules`            | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                            |
+| `packages/drives`           | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                |
+| `packages/drive-config`     | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions and the publish of the versions. |
+| `packages/http`             | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                             |
+| `packages/telemetry`        | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
+| `packages/accounts`         | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
+| `packages/duplicates`       | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
+| `packages/holds`            | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job. |
+| `packages/contact-requests` | `@prb/contact-requests`: the staff change of lost contact details (R1-105): the time rules, the body parser, the masks, the store.      |
+| `packages/bot-check`        | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
+| `packages/ui`               | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
+| `packages/testing`          | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
+| `packages/repo-tests`       | Checks of the repository files, the images and the dev stack.                                                                           |
+| `infra/dev`                 | Local development stack (Docker Compose).                                                                                               |
+| `drives/`                   | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").           |
 
 ## Commands
 
@@ -1129,8 +1130,8 @@ and no limit, and adds no job. `GET /health` needs no `Origin`.
 
 ### Settings
 
-`OTP_HMAC_KEY` and `NOTIFY_JOB_KEY` are secrets. They come from the secret manager into the
-environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
+`OTP_HMAC_KEY`, `NOTIFY_JOB_KEY` and `ZEPTOMAIL_API_KEY` are secrets. They come from the secret
+manager into the environment (R1-32, R1-33). Never put a real key in a file. The OTP service reads `OTP_PORT`,
 `NODE_ENV`, `REDIS_URL`, `REDIS_QUEUE_URL`, `LOG_LEVEL`, `TRUST_PROXY_HOPS` and `PORTAL_ORIGIN`; its only database setting is
 `OTP_DIRECTORY_DATABASE_URL` (see [Candidate accounts](#candidate-accounts)). The OTP service, the
 candidate group, the admin group and the worker must have the same `REDIS_QUEUE_URL` (or all 4
@@ -1142,30 +1143,33 @@ admin group reads the same settings for the staff password reset: it needs `OTP_
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
 [Adapters](#adapters)).
 
-| Variable                       | Values                                                                                                                               |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                   |
-| `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                  |
-| `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                  |
-| `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                              |
-| `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                             |
-| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                       |
-| `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                  |
-| `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                                                          |
-| `OTP_IP_LIMIT`                 | 1 to 10000. Default 120. Accepted requests from 1 IP address in 1 window.                                                            |
-| `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                                                            |
-| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                                                     |
-| `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                                                            |
-| `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                                                               |
-| `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                                                               |
-| `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                                                 |
-| `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                                                                |
-| `SMS_ADAPTER`                  | `fake`. Worker only. Not set together with `EMAIL_ADAPTER`: no notification worker.                                                  |
-| `EMAIL_ADAPTER`                | `memory` or `smtp`. Worker only. Not set together with `SMS_ADAPTER`: no notification worker.                                        |
-| `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host, with no query (`?`) and no fragment (`#`). Required with `EMAIL_ADAPTER=smtp`. Worker only. |
-| `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                                                             |
-| `SMS_DLT_ENTITY_ID`            | Required. 19 digits. The DLT entity ID. Worker only.                                                                                 |
-| `NOTIFY_ALLOW_FAKE_SENDERS`    | `true` or `false`. Default `false`. `true` allows `fake` and `memory` outside development and test.                                  |
+| Variable                       | Values                                                                                                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                                                                                                                  |
+| `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                                                                                                                 |
+| `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                                                                                                                 |
+| `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                                                                                                                             |
+| `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                                                                                                                            |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                                                                                                                      |
+| `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                                                                                                                 |
+| `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                                                                                                                                                         |
+| `OTP_IP_LIMIT`                 | 1 to 10000. Default 120. Accepted requests from 1 IP address in 1 window.                                                                                                                                                           |
+| `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                                                                                                                                                           |
+| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                                                                                                                                                    |
+| `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                                                                                                                                                           |
+| `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                                                                                                                                                              |
+| `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                                                                                                                                                              |
+| `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                                                                                                                                                |
+| `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                                                                                                                                                               |
+| `SMS_ADAPTER`                  | `fake` or `relay`. Worker only. Not set together with `EMAIL_ADAPTER`: no notification worker.                                                                                                                                      |
+| `SMS_RELAY_URL`                | Required with `SMS_ADAPTER=relay`, ignored with `fake`. No default. An `https://` origin: a host name and an optional port, with no path, user, query or fragment. The code adds `/api/Notification/send-smsserv-php`. Worker only. |
+| `EMAIL_ADAPTER`                | `memory`, `smtp` or `zeptomail`. Worker only. Not set together with `SMS_ADAPTER`: no notification worker.                                                                                                                          |
+| `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host, with no query (`?`) and no fragment (`#`). Required with `EMAIL_ADAPTER=smtp`. Worker only.                                                                                                |
+| `ZEPTOMAIL_API_KEY`            | Required with `EMAIL_ADAPTER=zeptomail`, ignored with another adapter. A secret. 16 to 1024 visible ASCII characters with no space: only the key, without `Zoho-enczapikey`. Worker only.                                           |
+| `ZEPTOMAIL_API_URL`            | Required with `EMAIL_ADAPTER=zeptomail`, ignored with another adapter. No default. An `https://` origin: a host name and an optional port, with no path, user, query or fragment. The code adds `/v1.1/email`. Worker only.         |
+| `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                                                                                                                                                            |
+| `SMS_DLT_ENTITY_ID`            | 19 digits. The DLT entity ID. Required with `SMS_ADAPTER=fake`. Optional with `relay`, which does not use it: do not set it, or set 19 digits (an empty value is refused). Worker only.                                             |
+| `NOTIFY_ALLOW_FAKE_SENDERS`    | `true` or `false`. Default `false`. `true` allows `fake` and `memory` outside development and test.                                                                                                                                 |
 
 A bad or missing setting stops the service with exit code 1. The message names the variables and
 never shows a value.
@@ -1220,26 +1224,28 @@ The OTP service adds 1 job `send` to the queue `notification` for each accepted 
 `{ v: 1, enc }`: the payload is encrypted with `NOTIFY_JOB_KEY` (AES-256-GCM, bound to the job ID).
 Only the OTP service and the worker can read it. An OTP job has the priority 1, another message 10.
 
-| Result of a send                                                                                                                                                                      | What the worker does                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sent                                                                                                                                                                                  | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
-| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx), or `send_error` (an adapter error of another class)                             | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
-| Permanent error: `permanent_send_error` (also an SMTP answer 5xx), `smtp_tls_required` (the server has no TLS, see [Adapters](#adapters)), or a template error (a `NotifyError` code) | No retry. 1 row `failed` with the code as `error_code`. Log `notification_failed`.                                                                                              |
-| The OTP expired before the send                                                                                                                                                       | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
-| The job data cannot be read (`invalid_job_payload`)                                                                                                                                   | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
-| A row for the job exists already                                                                                                                                                      | No send. Log `notification_duplicate`.                                                                                                                                          |
-| The log row cannot be written (`log_store_error`)                                                                                                                                     | Retry as a transient error.                                                                                                                                                     |
+| Result of a send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What the worker does                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
+| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx; also a ZeptoMail connection error, time-out (10 s), answer 429 or 5xx; also an SMS relay connection error, time-out (10 s), answer 429 or 5xx), or `send_error` (an adapter error of another class)                                                                                                                                                                                                                                                                                                                                                                 | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
+| Permanent error: `permanent_send_error` (also an SMTP answer 5xx; also each other ZeptoMail answer 3xx or 4xx; also each other SMS relay answer 3xx or 4xx), `smtp_tls_required` (the server has no TLS, see [Adapters](#adapters)), `zeptomail_key_refused` (answer 401), `zeptomail_unexpected_answer` (a 2xx answer without the code `EM_104`), `sms_relay_ip_refused` (answer 403), `sms_relay_not_accepted` (a 2xx answer without the status `OK`), `sms_relay_number_failed` (the status `OK`, but a state of the number that is not `success`), `sms_template_not_registered` (the template has no registered header), or a template error (a `NotifyError` code) | No retry. 1 row `failed` with the code as `error_code`. Log `notification_failed`.                                                                                              |
+| The OTP expired before the send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
+| The job data cannot be read (`invalid_job_payload`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
+| A row for the job exists already                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | No send. Log `notification_duplicate`.                                                                                                                                          |
+| The log row cannot be written (`log_store_error`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Retry as a transient error.                                                                                                                                                     |
 
 A send is "1 time or more": if the row insert fails after a send, the retry sends the same code
 again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
 
 ### Adapters
 
-| Channel | Adapter  | Provider | Use                                                                                      |
-| ------- | -------- | -------- | ---------------------------------------------------------------------------------------- |
-| `sms`   | `fake`   | `fake`   | Development and tests. Keeps the messages in the memory of the worker and sends nothing. |
-| `email` | `memory` | `memory` | Development and tests. Keeps the messages in the memory of the worker and sends nothing. |
-| `email` | `smtp`   | `smtp`   | An SMTP server (`SMTP_URL`). Outside development and test, TLS is required (see below).  |
+| Channel | Adapter     | Provider    | Use                                                                                        |
+| ------- | ----------- | ----------- | ------------------------------------------------------------------------------------------ |
+| `sms`   | `fake`      | `fake`      | Development and tests. Keeps the messages in the memory of the worker and sends nothing.   |
+| `sms`   | `relay`     | `relay`     | The SMS relay (`SMS_RELAY_URL`). See [SMS relay](#sms-relay).                              |
+| `email` | `memory`    | `memory`    | Development and tests. Keeps the messages in the memory of the worker and sends nothing.   |
+| `email` | `smtp`      | `smtp`      | An SMTP server (`SMTP_URL`). Outside development and test, TLS is required (see below).    |
+| `email` | `zeptomail` | `zeptomail` | The ZeptoMail API (`ZEPTOMAIL_API_URL`, `ZEPTOMAIL_API_KEY`). See [ZeptoMail](#zeptomail). |
 
 TLS for the email connection (owner decision O15): with a `NODE_ENV` that is not `development` or
 `test`, the SMTP adapter requires TLS. A `smtps://` URL uses TLS from the start. A `smtp://` URL
@@ -1252,16 +1258,136 @@ example `ignoreTLS`), and they would win over the TLS rule.
 With a `NODE_ENV` that is not `development` or `test`, the worker refuses `fake` and `memory`.
 Owner decision O7: `NOTIFY_ALLOW_FAKE_SENDERS=true` allows them, for example on a staging system
 or for a load test. Then the worker writes 1 log line `notification_fake_senders_enabled` (`warn`,
-with `smsAdapter` and `emailAdapter`) at each start of the notification worker: no real message
-goes out. The value must be exactly `true` or `false`; another value stops the start. The OTP service
-does not read this setting.
-There is no real SMS adapter yet (the provider is not chosen). Thus a production worker sets
-neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty) until a later item adds one. Then the
-worker starts without the notification worker and reads no other notify setting (the 2 keys are
-not necessary). The audit and summary jobs run. At the start, the worker writes 1 log line
+with `smsAdapter` and `emailAdapter`) at each start of the notification worker: an adapter `fake`
+or `memory` sends no real message. The value must be exactly `true` or `false`; another value stops
+the start. The OTP service does not read this setting.
+
+A production worker sets `SMS_ADAPTER=relay`, and `EMAIL_ADAPTER` to `zeptomail` or `smtp`. It
+starts without `NOTIFY_ALLOW_FAKE_SENDERS`. Until package 2 of R1-110, the relay adapter sends no
+portal SMS (see [SMS relay](#sms-relay)).
+
+A worker can also have neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty). Then the
+worker starts without the notification worker and reads no other notify setting (the 2 keys are not
+necessary). The audit and summary jobs run. At the start, the worker writes 1 log line
 `notification_worker_disabled` (`warn`). The jobs of the queue `notification` wait until a worker
 with adapters starts. When only 1 of the 2 adapter settings is set, the start stops and the
 message names the other.
+
+#### ZeptoMail
+
+The adapter sends `POST <ZEPTOMAIL_API_URL>/v1.1/email` with the header
+`Authorization: Zoho-enczapikey <key>`. The body has only the plain text, and click and open
+tracking are off. The adapter follows no redirect. The time limit of a call is 10 s, and the adapter
+reads at most 64 KiB of the answer.
+
+- **Accepted is not delivered.** `sent` in `notification_log` means that ZeptoMail accepted the
+  message (code `EM_104`). `provider_message_id` is the `request_id` of ZeptoMail, or `unknown`.
+  The delivery is visible only in the ZeptoMail console.
+- **A second message.** After a time-out the worker tries again, and ZeptoMail has no duplicate
+  protection. Thus 1 person can get the same message 2 times. Both messages have the same
+  `client_reference`: the `job_id` of `notification_log`.
+- **To change the ZeptoMail key:**
+  1. Make a new key in the ZeptoMail console.
+  2. Put it in the secret manager as `ZEPTOMAIL_API_KEY`.
+  3. Start the worker again.
+  4. Send 1 test message (see below).
+  5. Delete the old key in the console.
+
+  Waiting jobs stay in the queue and go out with the new key.
+
+- **When ZeptoMail does not answer:** each job tries again (`notification_retry` with
+  `transient_send_error`), and after the last attempt it gets 1 row `failed`. A failed OTP is not
+  sent later: the person asks again. Check the status page of the provider and the outgoing HTTPS of
+  the worker.
+- **`zeptomail_key_refused`:** the key is wrong, deleted or of another agent. There is no retry.
+  Change the key.
+- **`zeptomail_unexpected_answer`:** ZeptoMail answered 2xx without `EM_104`. There is no retry,
+  because ZeptoMail could have accepted the message. Find the `client_reference` in the ZeptoMail
+  console.
+
+The command for 1 test message (after `pnpm build`):
+
+```bash
+pnpm --filter @prb/notify cli send-test-email --to <address> --reason <text>
+```
+
+In the worker container, use
+`node node_modules/@prb/notify/dist/cli.js send-test-email --to <address> --reason <text>`. The
+command uses the settings of the worker and `CENTRAL_DATABASE_URL`, and refuses
+`EMAIL_ADAPTER=memory`. It first writes 1 `audit_event` row (`notification.test_email`, with the
+reason, the provider and the masked address). Without the row, nothing is sent. The reason must not have the address or a key. It tries 1 time and
+writes no `notification_log` row. Its lines have only the masked address, but `pnpm` prints the full
+command line with the address and the reason. The result is 1 JSON line:
+
+| Result                 | Line                                                                                          | Exit code |
+| ---------------------- | --------------------------------------------------------------------------------------------- | --------- |
+| Accepted               | `test_email_accepted` with `provider`, `recipient` (masked), `providerMessageId`, `reference` | 0         |
+| Not accepted           | `test_email_failed` with the code in `error`, and `reference`                                 | 1         |
+| No audit row, not sent | `test_email_failed` with `error` `audit_log_error`, and `cause`                               | 1         |
+
+`reference` is the `client_reference` of the message and the `request_id` of the audit row. A bad
+argument or setting gives 1 text line and exit code 1.
+
+#### SMS relay
+
+The adapter sends `POST <SMS_RELAY_URL>/api/Notification/send-smsserv-php` as JSON, with no login.
+`senderId` is `<header>#<DLT template ID>#implicit`, and the number has 10 digits. The adapter
+follows no redirect. The time limit of a call is 10 s, and the adapter reads at most 64 KiB of the
+answer.
+
+- **The guard.** The adapter sends only a message with the header `WBPRBR`. The present templates
+  have a test header, so each portal SMS gets 1 row `failed` with `sms_template_not_registered`,
+  with no request and no retry. The e-mail goes out, and the action of the candidate does not fail.
+  Do not use the relay for candidates before package 2 of R1-110: package 2 puts the approved texts
+  in the templates.
+- **The IP list.** The relay permits only the IP addresses on its list. The worker needs a
+  fixed outgoing IP address (R1-32), and the company team puts it on the list.
+- **`sms_relay_ip_refused`:** the relay answered 403: the IP address of the worker is not on the
+  list. There is no retry. Tell the company team.
+- **Accepted is not delivered.** `sent` in `notification_log` means that the relay answered 2xx with
+  the status `OK`, and with no other state of the number than `success`. `provider_message_id` is the `msgid` of the relay, or `unknown`. The portal does
+  not get a delivery report.
+- **A second message.** After a time-out the worker tries again, and the relay has no request ID.
+  Thus 1 person can get the same SMS 2 times.
+- **When the relay does not answer:** each job tries again (`notification_retry` with
+  `transient_send_error`), and after the last attempt it gets 1 row `failed`. A failed OTP is not
+  sent later: the person asks again. Check the outgoing HTTPS of the worker, then tell the company
+  team.
+- **`sms_relay_not_accepted`:** the relay answered 2xx without the status `OK`. There is no retry,
+  because the relay could have accepted the message.
+- **`sms_relay_number_failed`:** the relay answered with the status `OK`, but the state of the number
+  is not `success`. There is no retry. The log does not have the state. Tell the company team the
+  time and the template ID.
+- **The speed.** `NOTIFY_CONCURRENCY` is the only control of the number of requests at the same
+  time in 1 worker process. The relay has no speed limit: it passes each message to the SMS gateway
+  at once. The worker has no limit of SMS for each second. This is a
+  risk that the owner accepted (2026-12-23): if the gateway refuses many SMS at one time, some can
+  be lost.
+
+The command for 1 test SMS (after `pnpm build`):
+
+```bash
+pnpm --filter @prb/notify cli send-test-sms --to <10 digit mobile number> --reason <text>
+```
+
+In the worker container, use
+`node node_modules/@prb/notify/dist/cli.js send-test-sms --to <10 digit mobile number> --reason <text>`.
+Use this command on staging to check the number format and the answer of the relay. It uses the
+settings of the worker and `CENTRAL_DATABASE_URL`, and refuses `SMS_ADAPTER=fake`. It first writes 1
+`audit_event` row (`notification.test_sms`, with the reason, the provider and the masked number).
+Without the row, nothing is sent. The reason must not have the number or a key. The command sends 1
+fixed approved text with the word `TEST` in place of the code and the time. It tries 1 time and
+writes no `notification_log` row. Its lines have only the masked number, but `pnpm` prints the full
+command line with the number and the reason. The result is 1 JSON line:
+
+| Result                 | Line                                                                                        | Exit code |
+| ---------------------- | ------------------------------------------------------------------------------------------- | --------- |
+| Accepted               | `test_sms_accepted` with `provider`, `recipient` (masked), `providerMessageId`, `reference` | 0         |
+| Not accepted           | `test_sms_failed` with the code in `error`, and `reference`                                 | 1         |
+| No audit row, not sent | `test_sms_failed` with `error` `audit_log_error`, and `cause`                               | 1         |
+
+`reference` is the `request_id` of the audit row. The relay does not get it. A bad argument or
+setting gives 1 text line and exit code 1.
 
 ### The table `notification_log`
 
@@ -1285,18 +1411,18 @@ column holds a text, a code or a full recipient.
 No line holds a code, a token, a full recipient, a message text, a key or the message of an
 error.
 
-| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                              |
-| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                |
-| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                        |
-| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                     |
-| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                          |
-| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                   |
-| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                    |
-| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                      |
-| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                           |
-| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).   |
-| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. No real message goes out. Expected on a staging system only. |
+| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                                                         |
+| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                                           |
+| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                                   |
+| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                                                |
+| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                                                     |
+| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                                              |
+| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                                               |
+| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                                                 |
+| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                                                      |
+| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).                              |
+| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. An adapter `fake` or `memory` sends no real message. Expected on a staging system only. |
 
 ### DLT values
 
@@ -1499,34 +1625,36 @@ The login also has the
 bot check (action `login`, with the same free limits as the OTP request and the registration):
 above a limit, a login without a solution gets `428` before any account is read.
 
-| Variable                          | Values                                                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                                                                                     |
-| `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                                                                        |
-| `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                                                                                      |
-| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Wrong logins of 1 subject from 1 IP address in 1 window that set the first delay (also a login text with no account).                                         |
-| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. The cap of the delay of 1 IP address. A delayed login gets `429` with `Retry-After` after 1 verify of the dummy hash.                                    |
-| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window of each counter, from the last try. A right login deletes the delay of its IP address and the account count.                                 |
-| `LOGIN_DELAY_BASE_SECONDS`        | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong try doubles it up to `LOGIN_LOCK_SECONDS`. Not more than `LOGIN_LOCK_SECONDS`.                             |
-| `LOGIN_ACCOUNT_MAX_FAILURES`      | 10 to 40. Default 20. Wrong logins of 1 subject from all IP addresses in 1 window that lock the subject.                                                                          |
-| `LOGIN_ACCOUNT_LOCK_SECONDS`      | 60 to 300. Default 60. Time of the lock of a subject for all IP addresses.                                                                                                        |
-| `LOGIN_TRUST_SECONDS`             | 86400 to 7776000. Default 2592000 (30 days). The life of the trust of a device (R1-70), from the login that made it, and the `Max-Age` of `__Host-prb_trust`.                     |
-| `LOGIN_TRUST_MAX_DEVICES`         | 1 to 20. Default 5. Trusts of 1 account; a new trust above the cap ends the oldest.                                                                                               |
-| `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                                                                          |
-| `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                                                                                  |
-| `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                                                                              |
-| `ARGON2_PARALLELISM`              | 1 to 8. Default 1. Argon2id lanes.                                                                                                                                                |
-| `PORTAL_ORIGIN`                   | Required (the candidate group and the OTP service). The origin of the portal: `https://host`, or `http://host` in development and test. No path, query or fragment.               |
-| `BOT_CHECK_ADAPTER`               | Required. `pow` or `fake`. `fake` lets each robot through: refused when `NODE_ENV` is not `development` or `test`.                                                                |
-| `BOT_CHECK_HMAC_KEY`              | Required with `pow`. 32 characters or more. The key of the challenge signature and of the keyed hashes.                                                                           |
-| `BOT_CHECK_DIFFICULTY_BITS`       | 8 to 28. Default 18. Leading zero bits that the solution needs.                                                                                                                   |
-| `BOT_CHECK_CHALLENGE_TTL_SECONDS` | 60 to 900. Default 300. Life of a challenge.                                                                                                                                      |
-| `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                                      |
-| `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                                           |
-| `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                                       |
-| `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                  |
-| `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.  |
-| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`. |
+| Variable                          | Values                                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_HMAC_KEY`                | Required. 32 characters or more. The key of the keyed hash of the session ID.                                                                                                                                                                                                            |
+| `SESSION_IDLE_SECONDS`            | 300 to 7200. Default 1800. A session ends after this time with no request.                                                                                                                                                                                                               |
+| `SESSION_ABSOLUTE_SECONDS`        | 3600 to 86400. Default 28800. A session ends after this time from the login.                                                                                                                                                                                                             |
+| `LOGIN_MAX_FAILURES`              | 3 to 10. Default 5. Wrong logins of 1 subject from 1 IP address in 1 window that set the first delay (also a login text with no account).                                                                                                                                                |
+| `LOGIN_LOCK_SECONDS`              | 60 to 3600. Default 900. The cap of the delay of 1 IP address. A delayed login gets `429` with `Retry-After` after 1 verify of the dummy hash.                                                                                                                                           |
+| `LOGIN_FAILURE_WINDOW_SECONDS`    | 60 to 86400. Default 900. The window of each counter, from the last try. A right login deletes the delay of its IP address and the account count.                                                                                                                                        |
+| `LOGIN_DELAY_BASE_SECONDS`        | 1 to 900. Default 60. The first delay of 1 IP address; each next wrong try doubles it up to `LOGIN_LOCK_SECONDS`. Not more than `LOGIN_LOCK_SECONDS`.                                                                                                                                    |
+| `LOGIN_ACCOUNT_MAX_FAILURES`      | 10 to 40. Default 20. Wrong logins of 1 subject from all IP addresses in 1 window that lock the subject.                                                                                                                                                                                 |
+| `LOGIN_ACCOUNT_LOCK_SECONDS`      | 60 to 300. Default 60. Time of the lock of a subject for all IP addresses.                                                                                                                                                                                                               |
+| `LOGIN_TRUST_SECONDS`             | 86400 to 7776000. Default 2592000 (30 days). The life of the trust of a device (R1-70), from the login that made it, and the `Max-Age` of `__Host-prb_trust`.                                                                                                                            |
+| `LOGIN_TRUST_MAX_DEVICES`         | 1 to 20. Default 5. Trusts of 1 account; a new trust above the cap ends the oldest.                                                                                                                                                                                                      |
+| `REGISTRATION_DRAFT_TTL_SECONDS`  | 600 to 3600. Default 1800. Life of a registration draft.                                                                                                                                                                                                                                 |
+| `ARGON2_MEMORY_KIB`               | 19456 to 1048576. Default 19456. Argon2id memory for a new hash.                                                                                                                                                                                                                         |
+| `ARGON2_TIME_COST`                | 2 to 10. Default 2. Argon2id passes.                                                                                                                                                                                                                                                     |
+| `ARGON2_PARALLELISM`              | 1 to 8. Default 1. Argon2id lanes.                                                                                                                                                                                                                                                       |
+| `PORTAL_ORIGIN`                   | Required (the 2 groups of the API and the OTP service). The origin of the portal: `https://host`, or `http://host` in development and test. No path, query or fragment. The admin group writes it in the e-mail that tells a candidate how to confirm a contact change request (R1-105). |
+| `BOT_CHECK_ADAPTER`               | Required. `pow` or `fake`. `fake` lets each robot through: refused when `NODE_ENV` is not `development` or `test`.                                                                                                                                                                       |
+| `BOT_CHECK_HMAC_KEY`              | Required with `pow`. 32 characters or more. The key of the challenge signature and of the keyed hashes.                                                                                                                                                                                  |
+| `BOT_CHECK_DIFFICULTY_BITS`       | 8 to 28. Default 18. Leading zero bits that the solution needs.                                                                                                                                                                                                                          |
+| `BOT_CHECK_CHALLENGE_TTL_SECONDS` | 60 to 900. Default 300. Life of a challenge.                                                                                                                                                                                                                                             |
+| `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                                                                                                                                             |
+| `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                                                                                                                                                  |
+| `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                                                                                                                                              |
+| `PUBLIC_DRIVES_IP_LIMIT`          | 1 to 100000. Default 120. Requests of 1 IP address to the public list of the drives (R1-97) in 60 seconds.                                                                                                                                                                               |
+| `PUBLIC_DRIVES_CACHE_SECONDS`     | 0 to 300. Default 60. The life of the facts of the public list in the memory of 1 API process. 0: no cache.                                                                                                                                                                              |
+| `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                                                                                                                         |
+| `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.                                                                                                         |
+| `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`.                                                                                                        |
 
 `OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
 texts give its whole minutes (see [DLT values](#dlt-values)).
@@ -1559,11 +1687,13 @@ To change the key (rotation):
 ### Routes
 
 All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
-route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health` and
-`GET /candidate/v1/meta` are public. Each other route needs a session (deny by default): with no
-valid session cookie it gives `401`. A request that changes data with a wrong `Origin` gets `403`
-before this check (see [Sessions](#sessions)). No route takes an account ID or a registration
-number of another account: the account is always the account of the session.
+route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health`,
+`GET /candidate/v1/meta` and `GET /candidate/v1/public/drives`
+(see [The public list of the drives](#the-public-list-of-the-drives)) are public. Each other route
+needs a session (deny by default): with no valid session cookie it gives `401`. A request that
+changes data with a wrong `Origin` gets `403` before this check (see [Sessions](#sessions)). No
+route takes an account ID or a registration number of another account: the account is always the
+account of the session.
 
 Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
 `bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
@@ -1773,6 +1903,7 @@ its clear by a password reset write 1 audit event each (R1-46), with no `audit_c
 | `account.password_change` | `candidate`, the account | A password change.                                                                                                                                                                                                                                                                |
 | `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                                                                                                                                                                                              |
 | `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value.                                                                                                                                                                  |
+| `account.contact_change`  | `anonymous`, no actor ID | A completed staff request (R1-105). Masked values: see [the contact change requests](#audit-actions-of-the-contact-change-requests).                                                                                                                                              |
 | `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit, at most 1 row for each account (or login text with no account) and scope in a window. With no account: `anonymous`, no actor ID, no object ID. |
 | `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                                                                                                         |
 
@@ -2128,10 +2259,11 @@ decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, a
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
 
-| Variable            | Values                                                                                                                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
-| `OTP_MAX_TRIES`     | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                   |
+| Variable                     | Values                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE_API_URL`          | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
+| `OTP_MAX_TRIES`              | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
+| `PUBLIC_DRIVES_COPY_SECONDS` | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
 
 The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
 the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,
@@ -2759,6 +2891,7 @@ cannot be read.
 | `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                                                                                          |
 | `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                                                                    |
 | `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin` and the create) expires after this time. The command reads it too.                                                            |
+| `CONTACT_CHANGE_DAILY_LIMIT`         | 1 to 100. Default 10. The requests for a change of a lost mobile number or e-mail address that 1 staff member can open in 1 day (R1-105).                                                                               |
 
 ### Routes of the login
 
@@ -3028,6 +3161,7 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 | `staff.password_reset_requested` | A request of a reset code that the limit allowed (R1-45). Actor `anonymous`; `object_id` the account or null; `new_value` `{ "result": "sent" \| "limited" \| "not_allowed" \| "no_account" }` (`limited`: an OTP limit of R1-05 sent no code). Never the e-mail                                                              |
 | `staff.password_reset`           | The complete of a reset wrote the new password (R1-45). Actor `anonymous`; `object_id` the account; the hash only as the redacted marker                                                                                                                                                                                      |
 | `staff.session_extended`         | "Stay signed in": the idle end moved (R1-52). The actor is the account; `new_value` `{ "expiresInSeconds" }`                                                                                                                                                                                                                  |
+| `staff.second_factor_renewed`    | A new TOTP code renewed the second factor of the session (R1-105). The actor is the account                                                                                                                                                                                                                                   |
 
 ### Redis keys of the staff login
 
@@ -3093,7 +3227,7 @@ session. The browser never names the role, the permission or the scope.
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage` and `config.publish`.                                                                                                                             |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                         |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read`, `corrigendum.approve` and `candidate.contact_change` in all drives. No grant.                                             |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -3101,28 +3235,30 @@ The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/ca
 grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a grant of
 `duplicate.check` has no drive.
 
-| Code                  | Scopes of a grant                                                                | Roles                                  |
-| --------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
-| `staff.manage`        | all (no grant)                                                                   | `super_admin`                          |
-| `audit.read`          | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
-| `audit.export`        | all (no grant)                                                                   | `super_admin`                          |
-| `dashboard.read`      | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
-| `results.confirm`     | drive                                                                            | `super_admin`, `prb_admin`             |
-| `helpdesk.search`     | drive                                                                            | `super_admin`, `prb_user`              |
-| `verification.work`   | drive, board, venue                                                              | `super_admin`, `prb_user`              |
-| `document.check`      | drive, board, venue                                                              | `super_admin`, `prb_user`              |
-| `interview.marks`     | drive, venue                                                                     | `super_admin`, `prb_user`              |
-| `payment.reconcile`   | drive                                                                            | `super_admin`, `prb_user`              |
-| `caste_change.review` | drive                                                                            | `super_admin`, `prb_user`              |
-| `duplicate.review`    | drive                                                                            | `super_admin`, `prb_user`              |
-| `duplicate.check`     | all (a grant with no drive)                                                      | `super_admin`, `prb_user`              |
-| `duplicate.unlink`    | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
-| `duplicate.read`      | all (no grant; a `prb_user` has it through an active grant of `duplicate.check`) | `super_admin`, `prb_admin`, `prb_user` |
-| `hold.decide`         | all, drive (built-in; no grant)                                                  | `super_admin`, `prb_admin`             |
-| `esahaj.kiosk`        | drive                                                                            | `super_admin`, `vle_operator`          |
-| `config.publish`      | drive (no grant)                                                                 | `super_admin`                          |
-| `config.read`         | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
-| `corrigendum.approve` | drive (no grant)                                                                 | `prb_admin`                            |
+| Code                              | Scopes of a grant                                                                | Roles                                  |
+| --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
+| `staff.manage`                    | all (no grant)                                                                   | `super_admin`                          |
+| `audit.read`                      | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `audit.export`                    | all (no grant)                                                                   | `super_admin`                          |
+| `dashboard.read`                  | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `results.confirm`                 | drive                                                                            | `super_admin`, `prb_admin`             |
+| `helpdesk.search`                 | drive                                                                            | `super_admin`, `prb_user`              |
+| `verification.work`               | drive, board, venue                                                              | `super_admin`, `prb_user`              |
+| `document.check`                  | drive, board, venue                                                              | `super_admin`, `prb_user`              |
+| `interview.marks`                 | drive, venue                                                                     | `super_admin`, `prb_user`              |
+| `payment.reconcile`               | drive                                                                            | `super_admin`, `prb_user`              |
+| `caste_change.review`             | drive                                                                            | `super_admin`, `prb_user`              |
+| `duplicate.review`                | drive                                                                            | `super_admin`, `prb_user`              |
+| `duplicate.check`                 | all (a grant with no drive)                                                      | `super_admin`, `prb_user`              |
+| `duplicate.unlink`                | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `duplicate.read`                  | all (no grant; a `prb_user` has it through an active grant of `duplicate.check`) | `super_admin`, `prb_admin`, `prb_user` |
+| `hold.decide`                     | all, drive (built-in; no grant)                                                  | `super_admin`, `prb_admin`             |
+| `esahaj.kiosk`                    | drive                                                                            | `super_admin`, `vle_operator`          |
+| `config.publish`                  | drive (no grant)                                                                 | `super_admin`                          |
+| `config.read`                     | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
+| `corrigendum.approve`             | drive (no grant)                                                                 | `prb_admin`                            |
+| `candidate.contact_change`        | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `candidate.contact_change_review` | all (no grant)                                                                   | `super_admin`                          |
 
 No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29),
 `audit.export` (R1-28) or `duplicate.read` (R1-26): only the built-in rules of the roles apply.
@@ -3682,6 +3818,208 @@ No log line has a candidate value, a search text, a file key, a signed link or a
 The console e2e (`pnpm --filter console test:e2e`) needs the API built first:
 `pnpm --filter api... build`.
 
+## Staff change of a lost mobile number or e-mail address
+
+R1-105 (design §7, §10; owner decisions of 2026-12-23). A candidate who lost the mobile number, the
+e-mail address or both cannot use the self-service change. A PRB admin checks a proof and opens a
+request. The candidate confirms it with 1 code to the mobile number and 1 code to the e-mail
+address: the new value for a lost value, the present value for the other. Staff never see or enter a
+code.
+
+The portal pages of the candidate step are `/contact-request` and `/bn/contact-request`; the log-in
+page links to them ("I have a contact change request"). The candidate enters the registration number
+and the date of birth, then the 2 codes. The page is the same with and without an account or a
+request. The values are only in the memory of the page: not in a URL, a cookie or a browser storage.
+While a request is open, `/profile` and `/dashboard` show a banner with the kind of the change, its
+first possible time and the button "This was not me", which ends the request after a question. The
+SMS and the e-mail are English only and name these 2 labels, so the Bengali pages show the English
+label in brackets after the Bengali label.
+
+The risk: when both values are lost, each code goes to a value that 1 staff member entered. The
+limits of this risk are the warnings to the old values, the wait of 24 hours, the cancel by a super
+admin, the daily limit of each staff member, the audit log, and the refusal for a hold or a link.
+
+### The states of a request
+
+1 table holds the requests: `contact_request` (central migration `0031_contact_request.sql`). The
+state changes only through the 4 functions of the migration and 1 trigger on `candidate_account`.
+The API login has only `SELECT` on the table. An account has at most 1 open request.
+
+| State       | How a request gets it                                                             |
+| ----------- | --------------------------------------------------------------------------------- |
+| `waiting`   | A create. It is open until 72 hours after the create.                             |
+| `completed` | The candidate gave the 2 right codes.                                             |
+| `cancelled` | A super admin cancelled it, with a reason.                                        |
+| `refused`   | The candidate logged in and selected "This was not me".                           |
+| `expired`   | 72 hours passed. No job runs: a read shows `expired`, and a later create saves it |
+| `invalid`   | It ended for the reason of `end_reason`.                                          |
+
+The values of `end_reason` are `replaced` (a new request of staff took its place), `value_changed`
+(the number or the address of the account changed), `value_taken` (another account has the new
+value), `on_hold`, `linked` (the 2 are found at the completion) and `notice_failed` (a warning did
+not go into the queue). A warning goes to the old mobile number and to the old e-mail address. The
+wait starts when the warnings are in the queue: 24 hours when both values are lost, else no wait.
+Before that, no code goes out and nothing completes. There is no exception when a drive closes
+during the wait: the console tells the PRB admin.
+
+### Routes of the contact change requests
+
+Admin group (`/admin/v1`):
+
+| Route                                           | Permission                        | Body and answers                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /contact-requests/find`                   | `candidate.contact_change`        | `{ "kind", "value", "dateOfBirth"? }`; `kind` is `registration_no`, `mobile`, `email` or `name_dob`. `200` `{ "items", "more" }` with masked values.                                                                                                                                                                                                                                                                              |
+| `GET /contact-requests/candidates/:candidateId` | `candidate.contact_change`        | `200`: the candidate, masked values, the earlier requests and the drives of the candidate that close in the next 24 hours. `404` `candidate_not_found`.                                                                                                                                                                                                                                                                           |
+| `POST /contact-requests`                        | `candidate.contact_change`        | `{ "candidateId", "lost", "newMobile"?, "newEmail"?, "proofKind", "proofReference", "reason", "replaces"? }`; `lost` is `mobile`, `email` or `both`; `proofKind` is `madhyamik_admit`, `aadhaar`, `voter_id`, `pan`, `driving_licence` or `passport`; `proofReference` is only the last 4 characters of the number for each kind except `madhyamik_admit`, else `400`. `201` `{ "id", "state", "completableFrom", "expiresAt" }`. |
+| `GET /contact-requests?state=open&cursor=`      | `candidate.contact_change_review` | `200` `{ "items", "nextCursor" }`: 50 requests, newest first, masked values, `bothLost`. With no `state`, all requests.                                                                                                                                                                                                                                                                                                           |
+| `GET /contact-requests/:id`                     | `candidate.contact_change_review` | `200`: also the proof, the reason and the name of the staff member who ended it. `404` `request_not_found`.                                                                                                                                                                                                                                                                                                                       |
+| `POST /contact-requests/:id/cancel`             | `candidate.contact_change_review` | `{ "reason" }`. `204`. `403` `second_factor_required`, `404` `request_not_found`, `409` `request_not_open`. No message goes out.                                                                                                                                                                                                                                                                                                  |
+| `POST /session/second-factor/renew`             | a staff session                   | `{ "code" }` of the authenticator app. `204`. `401` `second_factor_invalid`, `409` `enrolment_required`, `429` `too_many_requests`.                                                                                                                                                                                                                                                                                               |
+
+The create and the cancel need a second factor of the same session that is less than 300 s old
+(the login or the renew), else `403` `second_factor_required`. Redis holds the time in
+`staff:2f:recent:<h>`, a keyed hash of the session token. A wrong code of the renew counts with the
+wrong codes of the login.
+
+The other answers of the create are `400`, `404` `candidate_not_found`, `409` `account_exists` (with
+`field`), `account_on_hold`, `account_linked`, `request_open`, `request_not_open` (`replaces` is not
+the open request) and `email_required` (a lost mobile number of an account with no e-mail address:
+select `both`), `429` `daily_limit_reached` (with `Retry-After` to 00:00 IST) and `503`
+`notice_failed`. The limit is `CONTACT_CHANGE_DAILY_LIMIT` requests of 1 staff member in 1 IST day;
+a request that ended as `notice_failed` does not count.
+
+The list of proofs is only in `packages/contact-requests/src/proofs.ts`: the API and the console read
+it. The Board confirms the list before the go-live. To change it, change that file.
+
+The console pages are `/contact-changes` and `/contact-changes/candidates/<id>`
+(`candidate.contact_change`), and `/contact-changes/requests` (`?view=all`) and
+`/contact-changes/requests/<id>` (`candidate.contact_change_review`). The detail of the helpdesk also
+shows the requests of the candidate, with no contact value.
+
+Candidate group (`/candidate/v1`):
+
+| Route                                  | Session | Body and answers                                                                                                                                       |
+| -------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /contact-request/codes`          | public  | `{ registrationNo, dateOfBirth, botCheck? }`. `202` `{ "status": "accepted", "expiresInSeconds", "resendAfterSeconds": 60 }`. Bot check `otp_request`. |
+| `POST /contact-request/complete`       | public  | `{ registrationNo, dateOfBirth, mobileCode, emailCode }`. `204`, no cookie. `422` `otp_invalid` for each refusal.                                      |
+| `GET /account/contact-request`         | yes     | `200` `{ "open": false }` or `{ "open": true, "lost", "createdAt", "completableFrom", "expiresAt" }`.                                                  |
+| `POST /account/contact-request/refuse` | yes     | `{}`. "This was not me": `204`, the request is `refused`. `409` `request_not_open`.                                                                    |
+
+The answers of the 2 public routes do not show if an account or a request exists. They also give
+`400`, `415`, `403` (another `Origin`) and `429`. A completion changes the value or values in 1
+transaction, ends each session and each device trust of the account, and sends the notices to the
+old and the present values. It does not change the password: the candidate sets a new one with the
+password reset.
+
+### Limits of the public steps
+
+| Limit                                            | Value                                                    |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| Requests of 1 IP address, the 2 public routes    | 30 in 600 s (`429`)                                      |
+| Life of a set of 2 codes                         | `OTP_TTL_SECONDS`; 5 tries; a right pair is valid 1 time |
+| New set of 1 request                             | after 60 s; at most 10 sets                              |
+| Sets for 1 registration number and date of birth | 5 in 1 hour                                              |
+| Completions for 1 registration number and date   | 10 in 1 hour                                             |
+| Completions of 1 request                         | 20                                                       |
+
+A limit of a set or of an account does not change the answer: `202` with no code, or `422`. The
+Redis keys are `cr:ip:<h>:<window>`, `cr:pair:<h>`, `cr:cool:<h>`, `cr:sets:<h>`, `cr:tries:<h>` and
+`cr:acct:<codes|complete>:<h>:<window>`, with keyed hashes only.
+
+### Audit actions of the contact change requests
+
+The object is `contact_request` with the request ID, or `candidate` for `candidate_read`.
+The values of an event are masked, and have no proof reference. The reason of a create or a cancel
+is in the `reason` column: do not write a contact value in it. In `audit_change`, the 4 contact
+values and the proof reference of `contact_request` are redacted markers; the row of
+`candidate_account` has the old and the new value, as for each contact change.
+
+| Action                           | When                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| `contact_request.find`           | A search of the finder (the kind and the candidate IDs, no search text)           |
+| `contact_request.candidate_read` | A read of the page of 1 candidate                                                 |
+| `contact_request.create`         | A new request                                                                     |
+| `contact_request.warn`           | The warnings are in the queue: the wait starts                                    |
+| `contact_request.invalidate`     | A request ended as `invalid` at the create or at the completion                   |
+| `contact_request.list`           | A read of the list                                                                |
+| `contact_request.read`           | A read of 1 request                                                               |
+| `contact_request.cancel`         | A super admin cancelled                                                           |
+| `contact_request.refuse`         | The candidate selected "This was not me"                                          |
+| `account.contact_change`         | The completion (actor `anonymous`; `new_value` has `requestId` and `requestedBy`) |
+
+The trigger writes no `audit_event` when it ends a request as `value_changed`: `audit_change` has
+the change of the row.
+
+### Log events of the contact change requests
+
+No line has a contact value, a code, a registration number, a date of birth, a proof reference or a
+reason. An error line has `errorName` and `errorCode`. In `contact_review_error`,
+`contact_request_admin_error` and `contact_finder_error`, `accountId` is the staff member.
+
+| Event                                 | Level | Fields                                                               |
+| ------------------------------------- | ----- | -------------------------------------------------------------------- |
+| `contact_request_created`             | info  | `contactRequestId`, `candidateId`, `staffId`, `lost`, `requestId`    |
+| `contact_request_completed`           | info  | `contactRequestId`, `accountId`, `requestId`                         |
+| `contact_request_cancelled`           | info  | `contactRequestId`, `staffId`, `requestId`                           |
+| `contact_request_refused`             | warn  | `contactRequestId`, `accountId`, `staffId` (who opened), `requestId` |
+| `contact_request_notice_failed`       | error | `contactRequestId`, `requestId` (the create gave `503`)              |
+| `contact_request_invalidate_failed`   | error | `contactRequestId`, `requestId` (the row cannot complete)            |
+| `contact_request_code_enqueue_failed` | error | `requestId` (the codes did not go out; the candidate asks again)     |
+| `contact_request_end_sessions_failed` | error | `accountId`, `requestId` (the second end of the sessions failed)     |
+| `contact_request_code_refused`        | info  | `ip`, `requestId` (a completion gave `422` for its codes)            |
+| `contact_request_limited`             | info  | `ip`, `requestId` (the limit of the address gave `429`)              |
+| `contact_request_failed`              | error | `requestId` (a public route gave `500`)                              |
+| `contact_request_account_error`       | error | `requestId` (a session route gave `500`)                             |
+| `contact_request_admin_error`         | error | `accountId`, `requestId` (the create gave `500`)                     |
+| `contact_review_error`                | error | `accountId`, `requestId` (the list, the read or the cancel: `500`)   |
+| `contact_finder_error`                | error | `accountId`, `requestId` (the finder gave `500`)                     |
+| `staff_second_factor_renew_error`     | error | `accountId`, `requestId` (the renew gave `500`)                      |
+| `staff_recent_factor_failed`          | error | `accountId`, `requestId` (the login succeeds; renew the factor)      |
+
+### Messages of the contact change requests
+
+The SMS and e-mail texts of this flow are in English only (owner decision of 2026-12-23). The DLT
+template IDs and the header are **placeholders** (see [DLT values](#dlt-values)). The message that
+tells how to confirm has the portal address (`PORTAL_ORIGIN` of the admin group), so it goes only by
+e-mail: to the present address when only the mobile number is lost, else to the new address. No SMS
+has the address (owner answer of 2026-12-23). Before production, the Board must register a DLT
+text for each SMS, above all for the warning to the old number.
+
+| Template                             | Channel | DLT template ID       | When                                                                                                  |
+| ------------------------------------ | ------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `otp_contact_request_sms`            | sms     | `1007000000000000021` | The code to the mobile number                                                                         |
+| `otp_contact_request_email`          | email   | —                     | The code to the e-mail address                                                                        |
+| `contact_request_warning_sms_en`     | sms     | `1007000000000000022` | The create, to the old number                                                                         |
+| `contact_request_warning_email`      | email   | —                     | The create, to the old address                                                                        |
+| `contact_request_message_email`      | email   | —                     | The create of `mobile` (to the present address) or `email` (to the new address), with `portalAddress` |
+| `contact_request_message_wait_email` | email   | —                     | The create of `both`, to the new address, with `portalAddress` and `completableFrom`                  |
+| `contact_request_done_sms_en`        | sms     | `1007000000000000028` | The completion, to the old and the present value                                                      |
+| `contact_request_done_email`         | email   | —                     | The completion, to the old and the present value                                                      |
+
+### Runbook: cancel a request ("this was not me")
+
+The owner of an old number or address calls the helpdesk and says "this was not me".
+
+1. The helpdesk finds the candidate. The detail shows the requests and their states. It gives the
+   case to a super admin at once: a request with 1 lost value can complete without a wait.
+2. The super admin checks that the caller is the candidate, then finds the request on
+   `/contact-changes` (the page of the candidate) or on `/contact-changes/requests`.
+3. **State `waiting`:** open the request, enter the reason and cancel it. Enter the authenticator
+   code when the console asks. Nothing on the account changed, and no message goes out.
+4. **State `completed`:** nobody can cancel it. Read the request (the staff member, the proof, the
+   reason) and the audit log.
+5. If you suspect the staff member, disable the account
+   (`POST /admin/v1/staff/:id/disable`). Then cancel each open request of that staff member: a
+   disable does not end them.
+6. To give the account back, check the proof of the candidate. A PRB admin or a super admin opens a
+   new request with the values of the candidate as the new values. The same rules apply: the
+   warnings go to the values that are now on the account, both values wait 24 hours, a hold or a
+   link refuses it, and the daily limit counts it. After the completion, the candidate resets the
+   password.
+7. The person who holds the account now can select "This was not me" for that new request, and it
+   ends. This release has no function that locks a candidate account or changes the values without
+   the codes. Then send the case to the project lead and the Board.
+
 ## Held applications
 
 R1-68 (design §7): in each drive, only the first complete application of 1 person stays valid.
@@ -4118,9 +4456,11 @@ with the migration login writes it.
 `@prb/drive-config/read` gives the read functions for the `prb_app` login:
 `readConfigVersion(db, driveCode, version)` (the configuration of a version, after a check of the
 hash and a new load; codes `drive_not_found`, `version_not_found`, `content_hash_mismatch`,
-`invalid_content`), `latestConfigVersion(db, driveCode)` (the highest version, or `null`) and
+`invalid_content`), `latestConfigVersion(db, driveCode)` (the highest version, or `null`),
 `listReadyDrives(db)` (the drives in the state `ready` that have a published version, with that
-version).
+version), `listPublicDrives(db)` (the same drives, also with the live date and whether the
+version replaced an earlier one) and `withStatementLimit(db, limitMs, read)` (reads in 1
+transaction; the database stops each statement after `limitMs`).
 
 The central table `drive_config_test_set` (R1-29) holds the test candidate file
 (`v<n>.candidates.json`) of each recorded version, and the text of `drives/open-points.json`. It
@@ -4190,6 +4530,35 @@ that nobody published changes nothing for the candidates.
 
 The compare view (`/drives/<code>/compare`) shows the readable changes from 1 version to another
 version of the same drive, in 5 sections. The same version 2 times gives `422` `same_version`.
+
+### The public list of the drives
+
+`GET /candidate/v1/public/drives` (R1-97) gives the public facts of the published drives to a
+visitor: the names, the advertisement number, the dates, the lowest and the highest online fee, the
+edit window, the upload rules and the date of a new version. It needs no session, reads no cookie
+and writes nothing. The rule for a drive is the same as above (`listPublicDrives`). A drive is in the
+answer when its applications are open or open soon, or after its last date until its edit window
+ends.
+
+- The facts stay in the memory of the API process for `PUBLIC_DRIVES_CACHE_SECONDS`, so a new
+  version shows after that time. The state of a drive (`open`, `upcoming`, `closed`) comes from the
+  clock at each request.
+- When the database does not answer, the old facts serve until they are 600 seconds old. Then the
+  answer is `500`. The log line is `public_drives_load_failed`.
+- A version that is not readable is left out, with the log line `public_drive_unreadable`.
+- 1 IP address can send `PUBLIC_DRIVES_IP_LIMIT` requests in 60 seconds. Then the answer is `429`
+  with `Retry-After`. Redis holds only a keyed hash of the address (`public:drives:ip:*`). When Redis
+  does not answer, the request goes on, with the log line `public_drives_limit_failed`.
+- For the hosting (R1-32): while the requests succeed, a portal process with a copy of 5 seconds sends
+  12 requests or less in 60 seconds. Thus about 10 portal processes behind 1 address reach the default
+  limit of 120. After a failed request there is no wait, so a process can send more. Over the limit the
+  old copy serves; a new process has no copy and says that the list is not available. Set a higher
+  limit for more processes.
+- The portal server reads this list for the home page with no cookie, waits 2 seconds at most, and
+  keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
+  time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
+- The dashboard shows a part that does not load as not available and still answers `200`. It then
+  writes the log line `dashboard_part_failed` with the part and a code, and with no personal value.
 
 ### The corrigendum re-check
 
@@ -4597,6 +4966,7 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     `CONSOLE_ORIGIN`, `STAFF_SESSION_HMAC_KEY` and `STAFF_TOTP_KEY` from the secret manager. An
     admin group without them does not start. (c) Run `create-super-admin` 1 time (point 12). The
     candidate group needs none of the new settings.
+    R1-105: the admin group also needs `PORTAL_ORIGIN`, with the same value as the candidate group.
 
 16. **The Redis of the queues (R1-39).** `REDIS_QUEUE_URL` gives the Redis of the BullMQ queues.
     It must run without cluster mode (or with 1 shard) and with `maxmemory-policy noeviction`: with

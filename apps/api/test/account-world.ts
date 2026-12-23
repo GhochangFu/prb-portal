@@ -343,16 +343,7 @@ export function expectError(res: request.Response, status: number, error: string
   expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
 }
 
-// The text does not contain a secret, also not in the escaped form of JSON. The message of a
-// failure gives the index of the secret, never the secret.
-export function expectNoSecret(text: string, secrets: readonly string[]): void {
-  secrets.forEach((secret, index) => {
-    expect(secret.length, `secret ${String(index)} is empty`).toBeGreaterThan(0);
-    const escaped = JSON.stringify(secret).slice(1, -1);
-    const found = text.includes(secret) || text.includes(escaped);
-    expect(found, `secret ${String(index)} is in the text`).toBe(false);
-  });
-}
+export { expectNoSecret } from './helpers.js';
 
 // A hasher that counts the calls of hash and verify.
 export function countingHasher(calls: { hash: number; verify: number }) {
@@ -469,6 +460,8 @@ export function useAccountWorld(
     await audit.guardOff(CENTRAL, async (c) => {
       // The profile rows refer to the accounts (R1-12).
       await c.query('delete from public.candidate_profile');
+      // R1-105: a request has a foreign key to its account.
+      await c.query('delete from public.contact_request');
       await c.query('delete from public.candidate_account');
       await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
     });
@@ -689,8 +682,11 @@ export function useAccountWorld(
       },
       async tok(purpose, channel, recipient, tokOptions = {}) {
         const normal = normalizeRecipient(channel, recipient);
-        const before = (channel === 'sms' ? fs.sent : fe.sent).length;
+        // The worker sends the jobs in parallel. First it sends the jobs of the earlier requests, so
+        // that a late message with an old code is not the newest message.
         await w.startW();
+        await w.idle();
+        const before = (channel === 'sms' ? fs.sent : fe.sent).length;
         const target = { purpose, channel, recipient };
         if (tokOptions.direct === true) {
           const result = await w.otpService().requestOtp({ ...target, ip: IPC });

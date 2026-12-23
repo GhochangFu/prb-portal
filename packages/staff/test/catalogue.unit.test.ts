@@ -259,9 +259,12 @@ describe('the decision function', () => {
       'corrigendum.approve',
       // R1-68
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
     ]);
-    // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th.
-    expect(Object.keys(PERMISSIONS)).toHaveLength(20);
+    // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th. R1-105 adds
+    // candidate.contact_change and candidate.contact_change_review.
+    expect(Object.keys(PERMISSIONS)).toHaveLength(22);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -338,6 +341,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'corrigendum.approve',
       // R1-68
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
     ]);
     // (a) to (e)
     expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);
@@ -460,6 +465,8 @@ describe('the permission hold.decide (R1-68)', () => {
       'config.read',
       'corrigendum.approve',
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
     ]);
     const target: Target = { kind: 'drive', driveCode: 't_nofee_2024' };
     const noDrive: GrantView = {
