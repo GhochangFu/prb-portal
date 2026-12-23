@@ -389,7 +389,7 @@ describe('R1-117 databases that are there now', () => {
     await withLogin(world, APP, DRIVE, (c) => withTestActor(c, () => insertApplication(c, 'A-1')));
   });
 
-  it('TC-R1-117-17 and -16 a drive is closed for prb_admin until migrate, then all is protected', async () => {
+  it('TC-R1-117-16 TC-R1-117-17 a drive is closed for prb_admin until migrate, then all is protected', async () => {
     const admin = connections(NEW.user, NEW.password);
     const app = connections(APP.user, APP.password);
     try {

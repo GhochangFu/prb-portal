@@ -2,7 +2,8 @@ import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { testPassword } from '@prb/testing';
-import { bootstrapRoles } from '../src/index.js';
+import { bootstrapRoles, runCli } from '../src/index.js';
+import { recordIo } from './support/cli-io.js';
 import { withUrl } from './support/clients.js';
 import { startConfiguredServer, type ConfiguredServer } from './support/configured-server.js';
 import { ROLE_ATTRIBUTES } from './support/roles.js';
@@ -222,6 +223,12 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe('bootstrap_failed (SQLSTATE 22023)');
+    // The command: exit code 1, and no password in its output.
+    const io = recordIo();
+    const env = { BOOTSTRAP_DATABASE_URL: server.adminUrl, ...passwords };
+    expect(await runCli(['bootstrap'], env, io)).toBe(1);
+    for (const secret of Object.values(passwords))
+      expect(io.lines.join('\n')).not.toContain(secret);
     const log = await server.logs();
     // The refusal is in the log, so the log is the right one.
     expect(log).toContain('ERROR:');
