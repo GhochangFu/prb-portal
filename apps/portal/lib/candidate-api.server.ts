@@ -223,11 +223,13 @@ export type LoadedEdit =
 export async function loadApplicationEdit(
   sessionToken: string | undefined,
   driveCode: string,
+  timeoutMs?: number,
 ): Promise<LoadedEdit> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
   const res = await get(
     `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/edit`,
     sessionToken,
+    timeoutMs,
   );
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status === 404 || res.status === 409 || res.status === 503) {

@@ -1,7 +1,8 @@
 // The data of the dashboard (R1-97 D-11): the profile, the applications, the drives and the public
-// drives start together, then 1 draft read for the draft of the next action. A failed request makes
-// only its part fail. The screen gets counts, names of drives, dates and states: never a value of
-// the profile or an answer of the draft.
+// drives start together. Then 1 draft read for the draft of the next action or, when the next action
+// is an edit, the count of the edits that are left. A failed request makes only its part fail. The
+// screen gets counts, names of drives, dates and states: never a value of the profile or an answer
+// of the draft.
 import {
   missingSectionsOf,
   type DriveListItem,
@@ -12,6 +13,7 @@ import type { ProfileView } from '@prb/profile';
 import type { ApplicationsResponse } from '@prb/summary/applications-response';
 import type { Lang } from '@prb/ui';
 import {
+  loadApplicationEdit,
   loadApplications,
   loadDraft,
   loadDrives,
@@ -100,6 +102,39 @@ function draftPartOf(loaded: LoadedDraft, lang: Lang): DashboardData['draft'] {
   };
 }
 
+/** true when the candidate has used all the edits. A failed request does not take the link away. */
+async function noEditLeft(token: string, driveCode: string): Promise<boolean | 'unauthorized'> {
+  try {
+    const loaded = await loadApplicationEdit(token, driveCode, DASHBOARD_TIMEOUT_MS);
+    if (loaded.status === 'unauthorized') return 'unauthorized';
+    return loaded.status === 'ok' && loaded.value.editsLeft === 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The applications without the edit link of an application that has no edit left. The list of the
+ * API gives the link while the edit window is open, because the summary has no count of the edits.
+ */
+async function withEditsLeft(
+  token: string,
+  items: ApplicationsResponse['applications'],
+): Promise<ApplicationsResponse['applications'] | 'unauthorized'> {
+  const checked = await Promise.all(
+    items.map(async (item) => {
+      const { nextAction } = item;
+      if (nextAction.kind !== 'download' || nextAction.edit === undefined) return item;
+      const used = await noEditLeft(token, item.driveCode);
+      if (used === 'unauthorized') return used;
+      if (!used) return item;
+      return { ...item, nextAction: { kind: nextAction.kind, href: nextAction.href } };
+    }),
+  );
+  const valid = checked.filter((item) => item !== 'unauthorized');
+  return valid.length < checked.length ? 'unauthorized' : valid;
+}
+
 async function clockPart(): Promise<DashboardData['clock']> {
   const view = await loadPublicDrives();
   if (view.status !== 'ok') return FAILED;
@@ -123,6 +158,11 @@ export async function loadDashboard(
   }
   const parts = { profile, applications, drives, clock };
   const action = nextActionOf(parts);
+  if (action.kind === 'edit' && applications.status === 'ok') {
+    const value = await withEditsLeft(token, applications.value);
+    if (value === 'unauthorized') return value;
+    return { ...parts, applications: { status: 'ok', value }, draft: null };
+  }
   if (action.kind !== 'draft') return { ...parts, draft: null };
   try {
     const loaded = await loadDraft(token, action.driveCode, DASHBOARD_TIMEOUT_MS);
