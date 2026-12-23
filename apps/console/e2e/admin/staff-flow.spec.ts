@@ -50,6 +50,21 @@ test('TC-R1-106-31 unlock, second factor, role, disable and enable, each with 1 
     const urls = recordUrls(page);
     const main = page.getByRole('main');
 
+    await test.step('TC-R1-106-11 the search box filters the rows, and its text is in no URL', async () => {
+      await page.goto('/staff');
+      const box = main.getByRole('searchbox', { name: 'Search by name or e-mail', exact: true });
+      const rows = main.locator('tbody tr');
+      await expect(box).toBeVisible();
+      await expect(rows).toHaveCount(4);
+      await box.fill('  PU4@prb ');
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(world.seeded('PU4').email);
+      await expect(main.getByRole('status')).toHaveText('1 of 4 accounts shown.');
+      await box.press('Enter');
+      expect(new URL(page.url()).search).toBe('');
+      expect(urls.some((url) => /pu4(@|%40)/i.test(url))).toBe(false);
+    });
+
     // 1 change from the account page: the notice has the focus, and the action has 1 audit row.
     const change = async (
       action: 'login-unlock' | 'totp-reset' | 'role' | 'disable' | 'enable',

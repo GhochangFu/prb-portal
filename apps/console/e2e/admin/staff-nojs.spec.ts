@@ -132,8 +132,10 @@ test('TC-R1-106-32 the grant, the revoke and the filters work with no JavaScript
     await test.step('/staff/new says that it needs JavaScript', async () => {
       await openPage(page, '/staff/new');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('New staff account');
-      // The text engine of Playwright skips a noscript element, so the test reads the element.
-      await expect(page.locator('main noscript')).toContainText(
+      // The text engine of Playwright skips a noscript element, so the test reads its text itself.
+      const notice = page.locator('main noscript');
+      await expect(notice).toBeVisible();
+      expect(await notice.evaluate((element) => element.textContent)).toContain(
         'This page needs JavaScript. Switch it on and load the page again.',
       );
       await expect(page.locator('main form')).toHaveCount(0);
