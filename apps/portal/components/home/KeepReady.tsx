@@ -1,6 +1,7 @@
 // The files to keep ready, with the file rules of the open drives (R1-97 P9): 1 list when the rules
 // are equal, else 1 list for each set of rules with the names of its drives. With no open drive the
-// page has no size: it shows the names only.
+// page has no size: it shows the names only. A drive that asks for no document has no row for the
+// certificates.
 import type { PublicDrive } from '@prb/eligibility';
 import { Icon, type IconName, type Lang, type MessageKey, t } from '@prb/ui';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
@@ -28,7 +29,7 @@ function fill(text: string, values: Readonly<Record<string, ReactNode>>): ReactN
     .map((part, index) => <Fragment key={index}>{index % 2 === 1 ? values[part] : part}</Fragment>);
 }
 
-function Rule({ lang, rule }: { lang: Lang; rule: Uploads[Slot] }): ReactElement {
+function Rule({ lang, rule }: { lang: Lang; rule: NonNullable<Uploads[Slot]> }): ReactElement {
   const size = (bytes: number): ReactNode => (
     <span className="rb-home-keep">
       {kbText(bytes, lang)} {latin('KB')}
@@ -62,19 +63,22 @@ function Rule({ lang, rule }: { lang: Lang; rule: Uploads[Slot] }): ReactElement
 }
 
 function Files({ lang, uploads }: { lang: Lang; uploads?: Uploads }): ReactElement {
+  const slots = SLOTS.map((item) => ({ ...item, rule: uploads?.[item.slot] }));
   return (
     <ul>
-      {SLOTS.map(({ slot, icon, label }) => (
-        <li key={slot}>
-          <span className="rb-home-ready-icon">
-            <Icon name={icon} />
-          </span>
-          <div>
-            <p>{t(lang, label)}</p>
-            {uploads === undefined ? null : <Rule lang={lang} rule={uploads[slot]} />}
-          </div>
-        </li>
-      ))}
+      {slots
+        .filter(({ rule }) => rule !== null)
+        .map(({ slot, icon, label, rule }) => (
+          <li key={slot}>
+            <span className="rb-home-ready-icon">
+              <Icon name={icon} />
+            </span>
+            <div>
+              <p>{t(lang, label)}</p>
+              {rule ? <Rule lang={lang} rule={rule} /> : null}
+            </div>
+          </li>
+        ))}
     </ul>
   );
 }

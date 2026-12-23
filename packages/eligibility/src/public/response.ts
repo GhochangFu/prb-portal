@@ -25,7 +25,7 @@ const publicDrive = dates.extend({
   window: z.enum(['open', 'upcoming', 'closed']),
   fee: z.object({ minPaise: count, maxPaise: count }).nullable(),
   editWindow: dates.extend({ state: z.enum(['not_open', 'open']) }).nullable(),
-  uploads: z.object({ photo: imageRule, signature: imageRule, documents: documentRule }),
+  uploads: z.object({ photo: imageRule, signature: imageRule, documents: documentRule.nullable() }),
   newVersionAt: dateTime.nullable(),
 });
 

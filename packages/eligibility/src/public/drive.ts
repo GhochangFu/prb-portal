@@ -32,7 +32,7 @@ function imageRuleOf(rule: ImageUploadRule): ImageUploadRule {
 /** `newVersionAt`: the live date of the version when it replaced an earlier one, else `null`. */
 export function publicFactsOf(
   facts: DriveFacts,
-  rules: Pick<RuleConfig, 'fee'>,
+  rules: Pick<RuleConfig, 'fee' | 'documents'>,
   newVersionAt: string | null,
 ): PublicDriveFacts {
   const edit = facts.editWindow;
@@ -50,7 +50,7 @@ export function publicFactsOf(
     uploads: {
       photo: imageRuleOf(facts.uploads.photo),
       signature: imageRuleOf(facts.uploads.signature),
-      documents: documentRuleOf(facts.uploads.documents),
+      documents: rules.documents.length === 0 ? null : documentRuleOf(facts.uploads.documents),
     },
     newVersionAt,
   };

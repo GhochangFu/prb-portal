@@ -65,7 +65,7 @@ This part replaces D-6 for the home page, and the related lines of Tasks A7 and 
 - **Right column of the banner (`.rb-home-board`):**
   - 1 or more open drives: the first drive of the answer (it closes first): an `article` with an
     `h2` name, "Open now", advertisement number, last date with time and the link in the orange slab
-    (`.rb-home-slab`), and 3 tiles: time left, fee, edit window.
+    (`.rb-home-slab`), and 3 tiles: time left, fee, edit window (no edit tile when the public data has no edit window).
   - No open drive: 1 flat box (`.rb-home-tile`) with the text `drives.empty`. No tile and no link.
   - No drive data: the same box with `home.open.unavailable`.
 - **Section "Open advertisements" (`h2`):** only with 2 or more open drives. It has the second drive
@@ -189,7 +189,8 @@ interface PublicDrive {
       widthPx: number;
       heightPx: number;
     };
-    documents: { contentTypes: string[]; minBytes: number; maxBytes: number };
+    // null: rules.documents is empty, so the drive asks for no document
+    documents: { contentTypes: string[]; minBytes: number; maxBytes: number } | null;
   };
   newVersionAt: string | null; // UTC; see D-4
 }
@@ -244,7 +245,7 @@ Bengali drafts and lists them in the pull request.
 | `home.open.unavailable`                                                                                                           | "The list of advertisements is not available now. Try again in a few minutes."                                                                                                   |
 | `home.soon.heading`                                                                                                               | "Opens soon"                                                                                                                                                                     |
 | `home.fee.none`, `home.fee.range`                                                                                                 | "No fee"; "{min} to {max}, by category"                                                                                                                                          |
-| `home.edit.range`, `home.edit.none`                                                                                               | "{from} to {to}"; "No edit window"                                                                                                                                               |
+| `home.edit.range`, `home.soon.opens`                                                                                              | "{from} to {to}"; "Opens on {date}"                                                                                                                                              |
 | `timeLeft.day`, `timeLeft.days`, `timeLeft.hour`, `timeLeft.hours`, `timeLeft.minute`, `timeLeft.minutes`, `timeLeft.underMinute` | "1 day"; "{n} days"; "1 hour"; "{n} hours"; "1 minute"; "{n} minutes"; "less than 1 minute"                                                                                      |
 | `home.steps.heading`, `home.steps.1.title` to `home.steps.4.title`, `home.steps.1.body` to `home.steps.4.body`                    | sample: sign up, fill your profile, fill the application, submit and download                                                                                                    |
 | `home.ready.heading`, `home.ready.photo`, `home.ready.signature`, `home.ready.documents`                                          | "Keep these ready"; "Photograph"; "Signature"; "Certificates"                                                                                                                    |
@@ -727,7 +728,7 @@ and 2025, so the rule of TC-R1-97-98 makes no `version` notice from it.
 
 - [ ] Red, unit (`home-screen.test.ts`, render to static markup):
   - `TC-R1-97-28 the edit window of the panel`: `t_edit` open: `8 April 2024` and
-    `14 April 2024`; D4: "No edit window" and no date; `t_edit` in its edit window: no panel and
+    `14 April 2024`; D4: no edit tile (the files have edit dates and no editable field, so the page says nothing); `t_edit` in its edit window: no panel and
     no "Open now" for it; `en` and `bn`.
   - `TC-R1-97-29 the fee of the panel`: `t_free`, `t_one`, `kp_cons_2024` in `en` and `bn`.
   - `TC-R1-97-30 keep these ready`: D4 only: 1 set with JPEG, 10 to 50 KB, 138 x 177 px; JPEG,
@@ -782,7 +783,7 @@ export function matches(row: NoticeRow, query: string): boolean; // NFC, lower c
 
 The server renders all rows (Task A8). `Notices` adds `NoticeSearch` from `MANY` rows. It gets only
 `NoticeRow[]` (public values). It shows after hydration (`useHydrated`). It has a visible `label`, 1
-text box, 1 clear button, `Escape` clears, and 1 `role="status"` paragraph that is in the page from
+text box, 1 clear button (only while the box has text), `Escape` clears, and 1 `role="status"` paragraph that is in the page from
 the first render. A no-match text and a count come 400 ms after the last key.
 
 - [ ] Red:

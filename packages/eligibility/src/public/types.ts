@@ -36,7 +36,8 @@ export interface PublicDriveFacts {
   uploads: {
     photo: ImageUploadRule;
     signature: ImageUploadRule;
-    documents: DocumentUploadRule;
+    /** null: the drive asks for no document. */
+    documents: DocumentUploadRule | null;
   };
   /** UTC: the live date of the published version when it replaced an earlier one, else null. */
   newVersionAt: string | null;
