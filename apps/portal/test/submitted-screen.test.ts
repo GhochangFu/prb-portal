@@ -221,7 +221,7 @@ describe('the band of the submitted application (R1-97)', () => {
     const { band } = bandOf(submitted());
     const line = band.querySelector('.rb-dateline');
     expect(line?.textContent).toBe('Submitted on 10 March 2024, 12:00 pm');
-    expect(line?.innerHTML).toBe('Submitted on 10 March 2024, <wbr>12:00 pm');
+    expect(line?.innerHTML).toBe('Submitted on <wbr>10 March 2024, <wbr>12:00 pm');
   });
 });
 
