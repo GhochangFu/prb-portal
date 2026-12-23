@@ -266,7 +266,9 @@ test.describe('the look of the condensed inner pages', () => {
   }) => {
     await drives.setClock(T3);
     await emptyA2(page, world);
-    await look(context, A2, 'drives none', '/drives', { bordered: BOXES.empty, morePaintsThan: 1 });
+    // The page has only the h1 and the h2. In High contrast the 2 texts have the same colours, which
+    // is 1 entry of the check.
+    await look(context, A2, 'drives none', '/drives', { bordered: BOXES.empty, morePaintsThan: 0 });
   });
 
   test('TC-R1-97-77 LOOK(advertisements, start page), names of 100 letters', async ({
