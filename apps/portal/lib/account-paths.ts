@@ -11,6 +11,8 @@ export const ACCOUNT_ROUTES = {
   resetPassword: '/reset-password',
   changeMobile: '/account/change-mobile',
   changeEmail: '/account/change-email',
+  // R1-105: the public page of a contact change that a staff member opened.
+  contactRequest: '/contact-request',
 } as const;
 
 const ACCOUNT_PAGES: ReadonlySet<string> = new Set(Object.values(ACCOUNT_ROUTES));
@@ -22,6 +24,7 @@ export const NO_RETURN_PAGES: readonly string[] = [
   ACCOUNT_ROUTES.logOut,
   ACCOUNT_ROUTES.signUp,
   ACCOUNT_ROUTES.resetPassword,
+  ACCOUNT_ROUTES.contactRequest,
 ];
 
 // The pages with only the brand in the header (planner decision P3, ux §7).
@@ -29,20 +32,22 @@ const FLOW_PAGES: ReadonlySet<string> = new Set([
   ACCOUNT_ROUTES.signUp,
   ACCOUNT_ROUTES.logIn,
   ACCOUNT_ROUTES.resetPassword,
+  ACCOUNT_ROUTES.contactRequest,
 ]);
 
 function pathnameOf(path: string): string {
   return path.split(/[?#]/, 1)[0] ?? '';
 }
 
-/** True for the 7 pages of ACCOUNT_ROUTES and the same paths under /bn. No browser and no CDN
+/** True for the 8 pages of ACCOUNT_ROUTES and the same paths under /bn. No browser and no CDN
  *  keeps their answers (design §7: shared computers; TC-R1-44-77). */
 export function isAccountPath(pathname: string): boolean {
   const rest = pathname.startsWith('/bn/') ? pathname.slice('/bn'.length) : pathname;
   return ACCOUNT_PAGES.has(rest);
 }
 
-/** True for /sign-up, /log-in, /reset-password and the same under /bn (with or without a query). */
+/** True for /sign-up, /log-in, /reset-password, /contact-request and the same under /bn (with or
+ *  without a query). */
 export function isFlowPath(path: string): boolean {
   const pathname = pathnameOf(path);
   const rest = pathname.startsWith('/bn/') ? pathname.slice('/bn'.length) : pathname;

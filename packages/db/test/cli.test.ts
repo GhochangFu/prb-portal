@@ -11,6 +11,7 @@ import { testFolder } from './support/folders.js';
 import { failingDriveState, PROBE } from './support/probe-drives.js';
 import {
   APP_PASSWORD,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   startWorld,
@@ -71,6 +72,7 @@ async function driveRowCount(): Promise<number> {
 function expectNoSecret(text: string): void {
   expect(text).not.toContain(MIGRATOR_PASSWORD);
   expect(text).not.toContain(APP_PASSWORD);
+  expect(text).not.toContain(ADMIN_PASSWORD);
   expect(text).not.toContain(OTP_DIR_PASSWORD);
   expect(text).not.toContain('postgres://');
   expect(text).not.toContain('postgresql://');
@@ -229,6 +231,7 @@ describe('command line tool', () => {
     const env = {
       MIGRATION_DATABASE_URL: world.migratorUrl,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       OTP_DIRECTORY_DATABASE_URL: `postgres://prb_otp_dir:${directoryPassword}@127.0.0.1:5432/prb_central`,
     };
@@ -238,6 +241,7 @@ describe('command line tool', () => {
     expect(text).toContain('leak *** *** postgres://*** *** [***]');
     expect(text).not.toContain(MIGRATOR_PASSWORD);
     expect(text).not.toContain(APP_PASSWORD);
+    expect(text).not.toContain(ADMIN_PASSWORD);
     expect(text).not.toContain(OTP_DIR_PASSWORD);
     expect(text).not.toContain('u:pw@h');
   });
@@ -291,6 +295,7 @@ describe('command line tool', () => {
       BOOTSTRAP_DATABASE_URL: odd,
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
     };
     expect(await runCli(['bootstrap'], env, boot)).toBe(1);
@@ -321,12 +326,13 @@ describe('command line tool', () => {
     expect(migrate.lines).toContain('central: applied 0');
   });
 
-  it('TC-R1-02-39 bootstrap makes the roles from 4 settings and needs all of them', async () => {
+  it('TC-R1-02-39 bootstrap makes the roles from 5 settings and needs all of them', async () => {
     await world.reset();
     const env = {
       BOOTSTRAP_DATABASE_URL: world.adminUrl,
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
     };
     const io = recordIo();

@@ -378,6 +378,25 @@ describe('disable and enable', () => {
     expect((await m.send('get', ME, { cookie })).status).toBe(200);
   });
 
+  it('TC-R1-117-22 a staff change has the database login prb_admin in the 2 audit tables', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const res = await m.send('post', `${STAFF}/${pu1.account.id}/disable`, {
+      cookie,
+      body: { reason: 'Left the board' },
+    });
+    expect(res.status).toBe(200);
+    expect((await w.auditEvents('staff.disable')).map((row) => row.db_user)).toEqual(['prb_admin']);
+    expect((await w.auditChanges('staff_account')).at(-1)).toMatchObject({
+      db_user: 'prb_admin',
+      actor_id: sa1.account.id,
+      new_row: { id: pu1.account.id, status: 'disabled' },
+    });
+  });
+
   it('TC-R1-07-70 (retry) when the end of the sessions fails, a retry of the disable ends them', async () => {
     const w = world();
     const sa1 = await w.seed('SA1');

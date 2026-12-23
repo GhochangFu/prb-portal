@@ -3,6 +3,7 @@
 // is the only browser file that calls the admin group: the load balancer serves /admin/v1/* on the
 // console origin, so the browser sends the cookies of R1-07 itself (same origin), and nothing is
 // kept in a cache. No URL has a token, a code or a password: each value goes in the JSON body.
+import { OUTCOME_KINDS, type ContactOutcome } from './contact-view';
 import type { MeView } from './admin-api.server';
 
 export type { MeView };
@@ -336,6 +337,34 @@ export async function postHelpdeskSearch(
   const requestId =
     isObject(parsed) && typeof parsed.requestId === 'string' ? parsed.requestId : undefined;
   return { status: 'failed', requestId };
+}
+
+// The contact changes (R1-105). The forms send their JSON body to the route handlers of the
+// console: each entry is only in the body, never in a URL.
+function isOutcome(body: unknown): body is ContactOutcome {
+  return isObject(body) && OUTCOME_KINDS.some((kind) => kind === body.kind);
+}
+
+/** 1 POST to a route handler of /contact-changes. No answer of the known form: `unavailable`. */
+export async function postContact(
+  path: string,
+  body: Record<string, string>,
+): Promise<ContactOutcome> {
+  const unavailable: ContactOutcome = { kind: 'error', code: 'unavailable' };
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return unavailable;
+  }
+  const parsed = await bodyOf(res);
+  return isOutcome(parsed) ? parsed : unavailable;
 }
 
 // The new staff account (R1-106). The first password is only in the body of the 201 answer.

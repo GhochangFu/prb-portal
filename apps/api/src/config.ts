@@ -6,6 +6,7 @@
 // the staff password reset); it reads also the settings of the staff accounts (R1-07). A bad setting gives 1 ConfigError that
 // names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
+import { parseConnectionUrl } from '@prb/audit';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import {
   type AppConfig,
@@ -43,6 +44,10 @@ export interface CandidateConfig {
   // 1 to 10, parallelism 1 to 16).
   argon2: Argon2Params;
   portalOrigin: string; // PORTAL_ORIGIN
+  // The public read route of the published drives (R1-97): the requests of 1 IP address in 60 s,
+  // and the life of the facts in the memory of the process (0: no cache).
+  publicDrivesIpLimit: number; // 1 to 100000, default 120
+  publicDrivesCacheSeconds: number; // 0 to 300, default 60
   // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key
   // IDs.
   aadhaarKeys: AadhaarKeyRing;
@@ -57,6 +62,24 @@ function keyRingNames(env: NodeJS.ProcessEnv): string[] {
   const missing = KEY_RING_SETTINGS.filter((name) => env[name] === undefined);
   if (missing.length > 0) return missing;
   return namesOf(() => loadAadhaarKeyRing(env));
+}
+
+// R1-117: each group has its own database login (owner answer Q9 of 2026-12-23). The process does
+// not start with the login of the other group. The user name comes from the same parser as the
+// connections. No query: the start does not wait for PostgreSQL. A URL with no user name is refused:
+// the driver would take the login from PGUSER.
+const LOGIN_OF_OTHER_GROUP = { candidate: 'prb_admin', admin: 'prb_app' } as const;
+
+function requireOwnLogin({ apiGroup, centralDatabaseUrl }: AppConfig): void {
+  let user: string | undefined;
+  try {
+    user = parseConnectionUrl(centralDatabaseUrl).user;
+  } catch {
+    // The driver cannot read the URL. Its message can hold a part of the URL: only the name.
+  }
+  if (user === undefined || user === '' || user === LOGIN_OF_OTHER_GROUP[apiGroup]) {
+    throw new ConfigError(['CENTRAL_DATABASE_URL']);
+  }
 }
 
 // candidate is null in the admin group. staff is there only in the admin group: the candidate
@@ -102,11 +125,15 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
     ARGON2_PARALLELISM: wholeNumber(1, 8, 1),
     // https, or http in development and test; no path, no query and no fragment (@prb/config).
     PORTAL_ORIGIN: portalOriginSchema(env),
+    PUBLIC_DRIVES_IP_LIMIT: wholeNumber(1, 100000, 120),
+    PUBLIC_DRIVES_CACHE_SECONDS: wholeNumber(0, 300, 60),
   });
 }
 
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
-  const names = namesOf(() => loadConfig(env));
+  const names = namesOf(() => {
+    requireOwnLogin(loadConfig(env));
+  });
   // The API reads the client address: TRUST_PROXY_HOPS has no default in production (R1-46).
   names.push(
     ...namesOf(() => {
@@ -171,6 +198,8 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
         parallelism: s.ARGON2_PARALLELISM,
       },
       portalOrigin: s.PORTAL_ORIGIN,
+      publicDrivesIpLimit: s.PUBLIC_DRIVES_IP_LIMIT,
+      publicDrivesCacheSeconds: s.PUBLIC_DRIVES_CACHE_SECONDS,
       aadhaarKeys: loadAadhaarKeyRing(env),
     },
     telemetry: loadTelemetryConfig(env),

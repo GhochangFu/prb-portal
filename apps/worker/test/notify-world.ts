@@ -16,10 +16,18 @@ import {
   decryptJobPayload,
   openNotificationQueue,
 } from '@prb/notify';
-import type { JobPayload, Notifier, NotifyConfig, OtpService, TemplateRegistry } from '@prb/notify';
+import type {
+  EmailAdapter,
+  JobPayload,
+  Notifier,
+  NotifyConfig,
+  OtpService,
+  SmsAdapter,
+  TemplateRegistry,
+} from '@prb/notify';
 import { startAuditWorld, withAdmin } from '@prb/test-world';
 import type { AuditWorld } from '@prb/test-world';
-import { notifyTestEnv, startOwnRedis } from '@prb/testing';
+import { dumpRedis, notifyTestEnv, startOwnRedis } from '@prb/testing';
 import type { OwnRedis } from '@prb/testing';
 import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -47,6 +55,10 @@ export interface WorkerChanges {
   // Default true: the option emailAdapter is FE. False: no option, so the worker uses the email
   // adapter of the settings (createAdapters).
   memoryEmail?: boolean;
+  // The option emailAdapter. It wins over memoryEmail.
+  emailAdapter?: EmailAdapter;
+  // The option smsAdapter. Default: FS.
+  smsAdapter?: SmsAdapter;
 }
 
 export interface NotifyWorld {
@@ -77,6 +89,10 @@ export interface NotifyWorld {
   logRows(): Promise<LogRow[]>;
   // The decrypted payloads of the jobs of the queue, by job ID.
   payloads(): Promise<Map<string, JobPayload>>;
+  // The count of the rows of audit_event and of audit_change of prb_central (read as admin).
+  auditCounts(): Promise<{ event: number; change: number }>;
+  // All keys and values of the Redis as 1 text.
+  dump(): Promise<string>;
 }
 
 async function until(check: () => boolean | Promise<boolean>): Promise<void> {
@@ -93,6 +109,17 @@ async function lastLogId(audit: AuditWorld): Promise<string> {
       'select coalesce(max(id), 0)::text as id from notification_log',
     );
     return result.rows[0]?.id ?? '0';
+  });
+}
+
+async function auditCounts(audit: AuditWorld): Promise<{ event: number; change: number }> {
+  return withAdmin(audit, CENTRAL, async (c) => {
+    const result = await c.query<{ event: number; change: number }>(
+      'select (select count(*)::int from audit_event) as event, (select count(*)::int from audit_change) as change',
+    );
+    const [row] = result.rows;
+    if (row === undefined) throw new Error('no audit counts');
+    return row;
   });
 }
 
@@ -130,8 +157,9 @@ export function useNotifyWorld(): () => NotifyWorld {
       throw new Error('no Redis or no PostgreSQL');
     }
     const url = own.url;
+    const adminRedis = admin;
     const audit = pgWorld;
-    await admin.flushall();
+    await adminRedis.flushall();
     const baseline = await lastLogId(audit);
     const prefix = `test-${randomUUID()}`;
     const redis = new Redis(url);
@@ -194,13 +222,15 @@ export function useNotifyWorld(): () => NotifyWorld {
         Object.assign(w, settings(changes, templates));
       },
       workerOptions(changes = {}) {
+        const emailAdapter =
+          changes.emailAdapter ?? (changes.memoryEmail === false ? undefined : fe);
         return {
           prefix,
           schedule: false,
           logStream: log,
           now,
-          smsAdapter: fs,
-          ...(changes.memoryEmail === false ? {} : { emailAdapter: fe }),
+          smsAdapter: changes.smsAdapter ?? fs,
+          ...(emailAdapter === undefined ? {} : { emailAdapter }),
           ...(changes.templates === undefined ? {} : { templates: changes.templates }),
         };
       },
@@ -233,6 +263,8 @@ export function useNotifyWorld(): () => NotifyWorld {
         }
         return result;
       },
+      auditCounts: () => auditCounts(audit),
+      dump: () => dumpRedis(adminRedis),
     };
     world = w;
   });

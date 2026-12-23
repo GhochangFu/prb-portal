@@ -2,7 +2,7 @@ import type { DriveFacts } from '@prb/drives';
 import type { DriveListItem, DriveWindow, Overall } from './types.js';
 
 /** The last second of a window is open up to its end (closesAt has whole seconds). */
-const LAST_SECOND_MS = 1000;
+export const LAST_SECOND_MS = 1000;
 
 /** open: opensAtInstant <= now < closesAtInstant + 1 s. upcoming: now < opensAtInstant. */
 export function windowOf(

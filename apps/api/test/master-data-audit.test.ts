@@ -142,7 +142,7 @@ describe('the audit of a change of the master data', () => {
         actor_role: 'super_admin',
         reason: REASON,
         request_id: requests[index],
-        db_user: 'prb_app',
+        db_user: 'prb_admin',
       });
       expect(change?.old_row, key).toEqual(before.get(key) ?? null);
       expect(change?.new_row, key).toEqual(after.get(key));

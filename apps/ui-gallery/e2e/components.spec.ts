@@ -166,7 +166,8 @@ test('TC-R1-38-71 the console side navigation goes behind Menu under 960 px', as
   await menu.click();
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
   const links = side.getByRole('link');
-  await expect(links).toHaveCount(11); // R1-68: + Held applications; R1-107: + Master data
+  // R1-68: + Held applications; R1-105: + 2 of the contact changes; R1-107: + Master data
+  await expect(links).toHaveCount(13);
   for (const link of await links.all()) await expect(link).toBeVisible();
 });
 

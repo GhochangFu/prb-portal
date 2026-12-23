@@ -1,4 +1,4 @@
-// R1-107 central migration 0031_master_manage: the rights of the application login on the 5 master
+// R1-107 central migration 0034_master_manage: the rights of the application login on the 5 master
 // tables (TC-R1-107-57). A right to write is a column right: no right to remove a row, and none to
 // change a code, a parent or the time of the first write. packages/db has no API: the rows are
 // made by SQL with the test actor.

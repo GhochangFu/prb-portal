@@ -62,8 +62,9 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   await expect(header.getByRole('link', { name: 'Sign out' })).toBeVisible();
   // R1-29: PA1 has config.read, so the side navigation also has "Drive configuration". R1-28:
   // PA1 has audit.read, so it also has "Audit log". R1-26: PA1 has duplicate.read, so it also has
-  // "Duplicate check". R1-68: PA1 has hold.decide, so it also has "Held applications". R1-107:
-  // PA1 has master.read, so it also has "Master data".
+  // "Duplicate check". R1-68: PA1 has hold.decide, so it also has "Held applications".
+  // R1-105: PA1 has candidate.contact_change, so it also has "Contact changes".
+  // R1-107: PA1 has master.read, so it also has "Master data".
   const links = page.getByRole('navigation', { name: 'Console' }).getByRole('link');
   await expect(links).toHaveCount(6);
   await expect(links).toHaveText([
@@ -71,6 +72,7 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
     'Drive configuration',
     'Duplicate check',
     'Held applications',
+    'Contact changes',
     'Master data',
     'Audit log',
   ]);

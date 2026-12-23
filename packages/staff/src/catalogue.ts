@@ -42,6 +42,10 @@ export const PERMISSIONS = {
   'config.publish': { scopes: ['drive'], roles: ['super_admin'] },
   'config.read': { scopes: ['drive'], roles: ['super_admin', 'prb_admin'] },
   'corrigendum.approve': { scopes: ['drive'], roles: ['prb_admin'] },
+  // R1-105: the staff change of a lost mobile number or e-mail address. A candidate account is
+  // valid for all drives: the scope is `all` and no grant can give one of the 2 codes.
+  'candidate.contact_change': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
+  'candidate.contact_change_review': { scopes: ['all'], roles: ['super_admin'] },
   // R1-107: the read of the master data (the 5 area lists) and the export. Built-in for prb_admin.
   // No grant can give it.
   'master.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -61,6 +65,7 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'config.read',
   'corrigendum.approve',
   'hold.decide',
+  'candidate.contact_change',
   'master.read',
 ];
 

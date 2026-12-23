@@ -2,7 +2,8 @@
 // through the adapter of the channel and writes 1 row of notification_log. A transient error gives
 // a retry (BullMQ), a permanent error or a bad job stops the job, and an expired OTP is not sent.
 // No log line and no job error holds a recipient, a text, a code or the message of an adapter
-// error: a job error is a clean error whose message is a code.
+// error: a job error is a clean error whose message is a code. The e-mail adapter gets the job ID as
+// `reference`: a retry sends the same reference.
 import { errorFields } from '@prb/audit';
 import { UnrecoverableError } from 'bullmq';
 import type { EmailAdapter, SendResult, SmsAdapter } from './adapters/types.js';
@@ -90,13 +91,18 @@ export function createNotificationProcessor(
     );
   }
 
-  async function send(payload: JobPayload): Promise<SendResult> {
+  async function send(payload: JobPayload, jobId: string): Promise<SendResult> {
     if (payload.channel === 'sms') {
       const rendered = renderer.renderSms(payload.templateCode, payload.variables);
       return deps.sms.send({ to: smsAddress(payload.recipient), ...rendered });
     }
     const rendered = renderer.renderEmail(payload.templateCode, payload.variables);
-    return deps.email.send({ to: payload.recipient, from: config.emailFrom, ...rendered });
+    return deps.email.send({
+      to: payload.recipient,
+      from: config.emailFrom,
+      ...rendered,
+      reference: jobId,
+    });
   }
 
   return async (job) => {
@@ -179,7 +185,7 @@ export function createNotificationProcessor(
       return { status: 'expired' };
     }
 
-    const outcome = await settle(() => send(payload));
+    const outcome = await settle(() => send(payload, jobId));
     if (!outcome.ok) {
       const error = outcome.error;
       if (error instanceof NotifyError || error instanceof PermanentSendError) {

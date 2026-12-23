@@ -163,7 +163,7 @@ describe('the queues documents and documents-sweep', () => {
     });
     expect(w.email.sent).toHaveLength(1);
     const email = w.email.sent[0];
-    expect(Object.keys(email ?? {}).sort()).toEqual(['from', 'subject', 'text', 'to']);
+    expect(Object.keys(email ?? {}).sort()).toEqual(['from', 'reference', 'subject', 'text', 'to']);
     expect(email?.to).toBe('ananya@example.test');
     expect(email?.subject).toBe('WBPRB: application WC24000001 is complete');
     // The exact text of the plan: no candidate name, no link.

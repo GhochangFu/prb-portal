@@ -24,11 +24,11 @@ import { eventsOf } from './staff-world.js';
 
 const world = useMasterWorld();
 
-// The locks of prb_app on the 5 tables (a row lock also has a table lock in a ROW mode).
+// The locks of the 2 application logins on the 5 tables (a row lock also has a table lock in a ROW mode).
 function tableLocks(w: HoldWorld): Promise<number> {
   return w.central(async (c) => {
     const result = await c.query<{ n: number }>(
-      "select count(*)::int as n from pg_locks l join pg_class t on t.oid = l.relation join pg_stat_activity a on a.pid = l.pid where a.usename = 'prb_app' and t.relname in ('state', 'commissionerate', 'district', 'subdivision', 'police_station')",
+      "select count(*)::int as n from pg_locks l join pg_class t on t.oid = l.relation join pg_stat_activity a on a.pid = l.pid where a.usename in ('prb_app', 'prb_admin') and t.relname in ('state', 'commissionerate', 'district', 'subdivision', 'police_station')",
     );
     return result.rows[0]?.n ?? -1;
   });

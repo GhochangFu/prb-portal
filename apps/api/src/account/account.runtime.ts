@@ -3,7 +3,8 @@
 // REDIS_QUEUE_URL, R1-39), the notifier and the OTP services of @prb/notify on the same Redis and
 // keys as apps/otp (owner answer Q1), the gate of the bot check, the password hasher,
 // the session store, the login limit and its metrics (R1-46), the trusted devices (R1-70), the
-// registration drafts, the limit of new contact values and the day limit of the password change.
+// registration drafts, the limit of new contact values, the day limit of the password change and the
+// limit of the public list of the drives (R1-97).
 // The group never sends a message: the worker sends (owner decision O2).
 import { randomBytes } from 'node:crypto';
 import type { OnModuleDestroy } from '@nestjs/common';
@@ -27,6 +28,7 @@ import {
 import { traceRedis, type BullmqTelemetry, type Telemetry } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
+import { createIpWindowLimit, type IpWindowLimit } from '../common/ip-window-limit.js';
 import { createLoginLimit, type LoginLimit } from '../common/login-limit/login-limit.store.js';
 import { createLoginMetrics, type LoginMetrics } from '../common/login-limit/login-metrics.js';
 import { createLoginTrust, type LoginTrust } from '../common/login-trust/login-trust.store.js';
@@ -81,6 +83,7 @@ export interface AccountRuntime {
   drafts: DraftStore; // the registration drafts
   contactValues: ContactValueLimit; // the new values of a contact change (owner answer Q18)
   passwordChanges: PasswordChangeLimit; // the password changes of a day (owner review 2 I1)
+  publicDrivesLimit: IpWindowLimit; // the public list of the drives (R1-97, prefix public:drives:ip:)
 }
 
 // The connections of the group (the settings of all services).
@@ -93,6 +96,8 @@ export interface AccountConnections {
 // A Redis command that does not get an answer fails after 2 seconds (as in apps/otp).
 const COMMAND_TIMEOUT_MS = 2000;
 const DUMMY_PASSWORD_BYTES = 32;
+// The fixed window of PUBLIC_DRIVES_IP_LIMIT (R1-97).
+const PUBLIC_DRIVES_WINDOW_SECONDS = 60;
 
 // BullMQ waits without a time limit for a client that is not ready (for example with a wrong
 // password of the queue Redis). The add fails after the command time limit (as in apps/otp).
@@ -224,6 +229,15 @@ export async function openAccountRuntime(
     }),
     contactValues: createContactValueLimit({ redis, hmacKey: config.sessionHmacKey, now }),
     passwordChanges: createPasswordChangeLimit({ redis, hmacKey: config.sessionHmacKey, now }),
+    publicDrivesLimit: createIpWindowLimit({
+      redis,
+      hmacKey: config.sessionHmacKey,
+      prefix: 'public:drives:ip:',
+      command: 'publicDrivesIpTake',
+      limit: config.publicDrivesIpLimit,
+      windowSeconds: PUBLIC_DRIVES_WINDOW_SECONDS,
+      now,
+    }),
     async onModuleDestroy() {
       try {
         await queue.close();

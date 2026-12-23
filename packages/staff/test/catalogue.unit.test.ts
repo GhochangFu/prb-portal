@@ -259,12 +259,15 @@ describe('the decision function', () => {
       'corrigendum.approve',
       // R1-68
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
       // R1-107
       'master.read',
     ]);
-    // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th.
-    // R1-107: master.read and master.manage are the 21st and the 22nd.
-    expect(Object.keys(PERMISSIONS)).toHaveLength(22);
+    // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th. R1-105 adds
+    // candidate.contact_change and candidate.contact_change_review.
+    // R1-107 adds master.read and master.manage.
+    expect(Object.keys(PERMISSIONS)).toHaveLength(24);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -341,6 +344,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'corrigendum.approve',
       // R1-68
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
       // R1-107
       'master.read',
     ]);
@@ -465,6 +470,8 @@ describe('the permission hold.decide (R1-68)', () => {
       'config.read',
       'corrigendum.approve',
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
       // R1-107
       'master.read',
     ]);

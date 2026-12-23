@@ -37,6 +37,13 @@ export class EnrolVerifyDto {
   code!: string;
 }
 
+// The new code of the renew of the second factor (R1-105).
+export class RenewSecondFactorDto {
+  @IsString()
+  @Matches(/^[0-9]{6}$/)
+  code!: string;
+}
+
 // The body of the extend of the session (R1-52): no field. The ValidationPipe refuses a body with
 // a key (400).
 export class ExtendSessionDto {}

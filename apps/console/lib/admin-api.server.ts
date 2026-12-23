@@ -3,6 +3,7 @@
 // and the client address of the browser (D8), with no cache and a time limit. The console decides
 // no permission: the admin group checks each call.
 import 'server-only';
+import type { CandidateRequestView } from './contact-view';
 import { consoleEnv, consoleFilesOrigin } from './console-env';
 import {
   ENTRY_ID,
@@ -102,7 +103,7 @@ function callHeaders(token: string, forward: Forward): Record<string, string> {
 
 // 1 GET of the admin group, or undefined after a time-out, a network error or a bad ADMIN_API_URL
 // (1 log line). The log line has the path only: the query (the filter values) is not in it.
-async function get(
+export async function get(
   path: string,
   query: string,
   token: string,
@@ -130,7 +131,7 @@ async function get(
 
 // The Loaded value of an answer. A 200 body that is not JSON throws (the error page). Each other
 // status gives unavailable and 1 log line (the path only).
-async function loadedOf<T>(
+export async function loadedOf<T>(
   res: Response | undefined,
   path: string,
   forward: Forward,
@@ -145,7 +146,7 @@ async function loadedOf<T>(
 }
 
 // 1 GET of the admin group with no query.
-async function load<T>(path: string, token: string, forward: Forward): Promise<Loaded<T>> {
+export async function load<T>(path: string, token: string, forward: Forward): Promise<Loaded<T>> {
   return loadedOf<T>(await get(path, '', token, forward), path, forward);
 }
 
@@ -441,26 +442,31 @@ export async function act(
   return post(`${base}/versions/${version}/${ACTION_ROUTE[action]}`, token, forward, body);
 }
 
+/** The answer of a POST: the status, the body and the wait of a 429, or no answer. */
+export type PostAnswer =
+  { status: number; body: unknown; retryAfterSeconds?: number } | { network: true };
+
 // 1 POST of the admin group with send().
-function post(
+export function post(
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
   body: Record<string, string | boolean | null>,
-): Promise<ActAnswer> {
+): Promise<PostAnswer> {
   return send('POST', path, token, forward, body);
 }
 
 // 1 change of the admin group. The body is the JSON of the given keys. The Origin header is the one
 // of the browser request (never a made value; none when the browser sent none). A network error
 // or a time-out gives { network: true } and 1 log line; a body that is not JSON gives a null body.
+// retryAfterSeconds: only when the answer has the header Retry-After in seconds.
 async function send(
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
   body: Record<string, string | boolean | null>,
-): Promise<ActAnswer> {
+): Promise<PostAnswer> {
   try {
     const headers = { ...callHeaders(token, forward), 'content-type': 'application/json' };
     const withOrigin: Record<string, string> =
@@ -473,7 +479,12 @@ async function send(
       signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
     });
     const parsed: unknown = await res.json().catch(() => null);
-    return { status: res.status, body: parsed };
+    const wait = res.headers.get('retry-after');
+    return {
+      status: res.status,
+      body: parsed,
+      ...(wait !== null && /^[0-9]{1,9}$/.test(wait) ? { retryAfterSeconds: Number(wait) } : {}),
+    };
   } catch (error) {
     log({
       event: 'admin_api_unavailable',
@@ -601,6 +612,7 @@ export interface HelpdeskCandidateAnswer {
   registeredAt: string;
   profile: unknown; // the ProfileView of the admin group, shown with profileGroups()
   applications: HelpdeskApplication[];
+  contactRequests: CandidateRequestView[]; // R1-105: newest first, with no contact value
 }
 
 /** GET /admin/v1/helpdesk/candidates/:id. An id that fails CANDIDATE_ID makes no call: not_found. */

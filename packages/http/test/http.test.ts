@@ -593,6 +593,44 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('TC-R1-105-16 (filter) the codes of the contact change, and the field of account_exists', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const sentOf = (exception: CodedHttpException) => {
+      const { host, sent } = hostOf('req-105');
+      filter.catch(exception, host);
+      return sent;
+    };
+    const codes: [number, HttpErrorCode][] = [
+      [409, 'account_on_hold'],
+      [409, 'account_linked'],
+      [409, 'request_open'],
+      [409, 'request_not_open'],
+      [429, 'daily_limit_reached'],
+      [503, 'notice_failed'],
+    ];
+    for (const [status, code] of codes) {
+      // A field of another code is not written.
+      const sent = sentOf(new CodedHttpException(status, code, { details: { field: 'mobile' } }));
+      expect(sent.status).toBe(status);
+      expect(sent.body).toStrictEqual({ error: code, requestId: 'req-105' });
+    }
+    expect(
+      sentOf(new CodedHttpException(429, 'daily_limit_reached', { retryAfterSeconds: 1 })).headers,
+    ).toEqual({ 'Retry-After': '1' });
+    for (const field of ['mobile', 'email'] as const) {
+      expect(
+        sentOf(new CodedHttpException(409, 'account_exists', { details: { field } })).body,
+      ).toStrictEqual({ error: 'account_exists', field, requestId: 'req-105' });
+    }
+    // Each other text is not written: it could be a value.
+    const bad = { field: '9876500002' } as unknown as { field: 'mobile' };
+    expect(
+      sentOf(new CodedHttpException(409, 'account_exists', { details: bad })).body,
+    ).toStrictEqual({ error: 'account_exists', requestId: 'req-105' });
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-05-67 (unit) clientIpOf takes req.ip only, and requestIdOf the ID of the HTTP logger', () => {
     const req = (fields: Record<string, unknown>) => fields as unknown as Request;
     expect(clientIpOf(req({ ip: '203.0.113.7' }))).toBe('203.0.113.7');

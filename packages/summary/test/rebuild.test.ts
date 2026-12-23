@@ -18,6 +18,7 @@ import {
   F1,
   F2,
   GROUPS,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   addUnreadyDrives,
@@ -1069,6 +1070,7 @@ describe('runSummaryRebuild', () => {
       await bootstrapRoles(s2.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await sw.stateB1();
@@ -1392,7 +1394,9 @@ describe('runSummaryRebuild', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
-        '0031_master_manage',
+        '0031_contact_request',
+        '0032_admin_login',
+        '0034_master_manage',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

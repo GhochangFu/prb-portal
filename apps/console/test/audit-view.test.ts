@@ -66,9 +66,18 @@ describe('the functions of the audit log pages', () => {
   });
 
   it('TC-R1-28-63: the navigation and the export control follow the catalogue', () => {
-    // R1-26 adds the duplicate check (duplicate.read), R1-68 the held applications (hold.decide),
-    // R1-107 the master data (master.read).
-    const all = ['dashboard', 'drives', 'duplicates', 'holds', 'masters', 'audit'];
+    // R1-26 adds the duplicate check (duplicate.read), R1-68 the held applications (hold.decide).
+    // R1-105 adds the contact changes (candidate.contact_change) and, only for a super admin, the
+    // review of the requests (candidate.contact_change_review). R1-107 adds the master data (master.read).
+    const all = [
+      'dashboard',
+      'drives',
+      'duplicates',
+      'holds',
+      'contact-changes',
+      'masters',
+      'audit',
+    ];
     // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant),
     // R1-106 the staff accounts (staff.manage: super_admin only).
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
@@ -77,6 +86,8 @@ describe('the functions of the audit log pages', () => {
       'helpdesk',
       'duplicates',
       'holds',
+      'contact-changes',
+      'contact-requests',
       'masters',
       'staff',
       'audit',

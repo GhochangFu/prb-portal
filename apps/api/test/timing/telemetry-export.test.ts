@@ -44,7 +44,7 @@ async function start(group: 'candidate' | 'admin', r: OtlpReceiver): Promise<str
     NODE_ENV: 'test',
     API_GROUP: group,
     PORT: String(port),
-    CENTRAL_DATABASE_URL: w.pg.appUrl,
+    CENTRAL_DATABASE_URL: group === 'admin' ? w.pg.adminGroupUrl : w.pg.appUrl,
     REDIS_URL: w.ra.url,
     LOG_LEVEL: 'info',
     TRUST_PROXY_HOPS: '1',

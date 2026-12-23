@@ -85,8 +85,12 @@ test('TC-R1-106-34 only a super admin gets the staff pages and the changes', asy
     try {
       await openPage(page, '/staff');
       const items = (await navLinks(page).allInnerTexts()).map((text) => text.trim());
-      expect(items.slice(-4)).toEqual([
+      // R1-105 adds the 2 menu items of the contact changes after the held applications, and
+      // R1-107 the master data.
+      expect(items.slice(-6)).toEqual([
         'Held applications',
+        'Contact changes',
+        'Contact change requests',
         'Master data',
         'Staff accounts',
         'Audit log',

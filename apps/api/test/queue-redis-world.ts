@@ -125,7 +125,7 @@ export async function startStaffApp(w: AccountWorld): Promise<StaffApp> {
     NODE_ENV: 'test',
     API_GROUP: 'admin',
     PORT: '3000',
-    CENTRAL_DATABASE_URL: w.pg.appUrl,
+    CENTRAL_DATABASE_URL: w.pg.adminGroupUrl,
     REDIS_URL: w.ra.url,
     ...(w.rq === w.ra ? {} : { REDIS_QUEUE_URL: w.rq.url }),
     LOG_LEVEL: 'info',

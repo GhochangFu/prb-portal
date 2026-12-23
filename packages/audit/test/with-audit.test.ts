@@ -186,6 +186,8 @@ describe('withAudit', () => {
         // R1-107: INSERT and UPDATE only on some columns of the 5 master tables, not on the table
         // (TC-R1-107-57 in @prb/db).
         commissionerate: ['SELECT'],
+        // R1-105: each change goes through a state function (TC-R1-105-70 in @prb/db).
+        contact_request: ['SELECT'],
         district: ['SELECT'],
         // R1-29: UPDATE only on the state columns of the publish and the re-check (TC-R1-29-60 in
         // @prb/db). No write on the test set.
@@ -226,6 +228,8 @@ describe('withAudit', () => {
         candidate_profile: [],
         candidate_summary: [],
         commissionerate: ['SELECT'],
+        // R1-105: column rights only: no contact value, no proof reference and no free text.
+        contact_request: [],
         district: ['SELECT'],
         drive_config_publish: [],
         drive_config_recheck: [],

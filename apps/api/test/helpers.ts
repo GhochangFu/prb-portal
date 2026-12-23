@@ -45,6 +45,79 @@ function hasWholeWord(text: string, word: string): boolean {
   return false;
 }
 
+const CODE = /^[0-9]{6}$/;
+// The random numbers of a log line or of a dump: a UUID, a hexadecimal hash of 16 or more
+// characters with a letter, and a time in ms (13 digits, the years 2017 to 2033).
+const RANDOM_TEXT = [
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+  /(?=[0-9]*[a-f])[0-9a-f]{16,}/gi,
+  /(?<![0-9])1[5-9][0-9]{11}(?![0-9])/g,
+];
+
+// True when the text has the secret, also in the escaped form of JSON. A code of 6 digits can be a
+// part of a random number by chance (about 30 different runs of 6 digits are in the times and the
+// IDs of the log of 1 test), so these numbers do not count for a code. Each other place counts,
+// also when a letter or a digit is next to the code.
+export function hasSecret(text: string, secret: string): boolean {
+  if (CODE.test(secret)) {
+    return RANDOM_TEXT.reduce((rest, pattern) => rest.replace(pattern, '<n>'), text).includes(
+      secret,
+    );
+  }
+  return text.includes(secret) || text.includes(JSON.stringify(secret).slice(1, -1));
+}
+
+// The path of the first key of the value that has the secret, or undefined. A key name that has 1
+// of the secrets is shown as <key>.
+function keyWith(
+  value: unknown,
+  secret: string,
+  secrets: readonly string[],
+  path: string,
+): string | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return hasSecret(String(value), secret) ? path : undefined;
+  }
+  for (const [key, item] of Object.entries(value)) {
+    const name = secrets.some((one) => hasSecret(key, one)) ? '<key>' : key;
+    const next = path === '' ? name : `${path}.${name}`;
+    const found = hasSecret(key, secret) ? next : keyWith(item, secret, secrets, next);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+// Where a secret is: the event name and the key of the log line, or the number of a line that is
+// no JSON object. Never a value.
+function placeOf(text: string, secret: string, secrets: readonly string[]): string {
+  const lines = text.split('\n');
+  const index = lines.findIndex((line) => hasSecret(line, secret));
+  const line = `line ${String(index + 1)}`;
+  let record: unknown;
+  try {
+    record = JSON.parse(lines[index] ?? '');
+  } catch {
+    return line;
+  }
+  const key = keyWith(record, secret, secrets, '');
+  if (key === undefined || key === '') return line;
+  const event = (record as { event?: unknown }).event;
+  const shown = typeof event === 'string' && !secrets.some((one) => hasSecret(event, one));
+  const name = shown ? event : 'none';
+  return `event ${name}, key ${key}`;
+}
+
+// The text does not contain a secret (hasSecret). The message of a failure gives the index of the
+// secret, the event name and the key of the log line, never the secret and never a value.
+export function expectNoSecret(text: string, secrets: readonly string[]): void {
+  secrets.forEach((secret, index) => {
+    expect(secret.length, `secret ${String(index)} is empty`).toBeGreaterThan(0);
+    const found = hasSecret(text, secret);
+    const place = found ? ` (${placeOf(text, secret, secrets)})` : '';
+    expect(found, `secret ${String(index)} is in the text${place}`).toBe(false);
+  });
+}
+
 // The settings of an app of the group. The candidate group gets the settings of the candidate
 // accounts (S1: accountTestEnv and notifyTestEnv, with new keys at each call). The admin group gets
 // the settings of the staff accounts (staffTestEnv, with new keys at each call) and the Aadhaar key

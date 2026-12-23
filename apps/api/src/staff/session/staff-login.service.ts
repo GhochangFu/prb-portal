@@ -401,7 +401,7 @@ export class StaffLoginService {
     const subject = staffAccountSubject(account.id);
     enforce(await secondFactorTries.take(subject));
     if ('code' in input.factor) {
-      if (!(await this.checkCode(account.id, secretEnc, input.factor.code))) {
+      if (!(await this.verifyTotp(account.id, secretEnc, input.factor.code))) {
         return this.refuseSecondFactor(account, input);
       }
       await secondFactorTries.succeed(subject);
@@ -487,8 +487,8 @@ export class StaffLoginService {
   }
 
   // The code is a code of the steps s-1 to s+1 of the secret of the account, and its step is
-  // later than the last accepted step (each code 1 time).
-  private async checkCode(accountId: string, secretEnc: string, code: string): Promise<boolean> {
+  // later than the last accepted step (each code 1 time). The caller takes and counts the try.
+  async verifyTotp(accountId: string, secretEnc: string, code: string): Promise<boolean> {
     const { config, now, totpSteps } = this.runtime;
     const secret = decryptTotpSecret(config.totpKey, secretEnc, accountId);
     const step = matchTotpStep(secret, code, now().getTime());
@@ -500,7 +500,7 @@ export class StaffLoginService {
   // account ended its sessions after step 1. (2) 1 withAudit with the login event and the write of
   // the change. When it fails, the new session ends and the pending state stays open. (3) After the
   // commit, the end of the pending state and of the previous session (best effort: an error gives
-  // 1 log line staff_login_cleanup_failed).
+  // 1 log line staff_login_cleanup_failed). The new session has a recent second factor (R1-105).
   private async complete(
     account: StaffAccount,
     input: {
@@ -528,6 +528,7 @@ export class StaffLoginService {
       await sessions.end(created.token);
       throw error;
     }
+    await this.markFactor(created.token, account.id, input.requestId);
     // The login is in the database and the code is used: an error of the clean-up gives 1 log line,
     // and the answer still gives the new session.
     try {
@@ -556,6 +557,24 @@ export class StaffLoginService {
       'staff login',
     );
     return { token: created.token, ...(trustValue === undefined ? {} : { trustValue }) };
+  }
+
+  // The second factor of the login is recent for the new session (R1-105). An error gives 1 log
+  // line and the login still succeeds: the session then has no mark, so an action that needs a
+  // recent second factor asks for a new code.
+  private async markFactor(
+    token: string,
+    accountId: string,
+    requestId: string | null,
+  ): Promise<void> {
+    try {
+      await this.runtime.recentFactor.mark(token);
+    } catch (error) {
+      this.logger.error(
+        { event: 'staff_recent_factor_failed', ...errorFields(error), accountId, requestId },
+        'staff recent factor failed',
+      );
+    }
   }
 
   // 1 wrong password with a valid trust. The trust ends at the maxFailures-th call in the window.

@@ -326,16 +326,7 @@ export function expectError(res: request.Response, status: number, error: string
   expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
 }
 
-// The text does not contain a secret, also not in the escaped form of JSON. The message of a
-// failure gives the index of the secret, never the secret.
-export function expectNoSecret(text: string, secrets: readonly string[]): void {
-  secrets.forEach((secret, index) => {
-    expect(secret.length, `secret ${String(index)} is empty`).toBeGreaterThan(0);
-    const escaped = JSON.stringify(secret).slice(1, -1);
-    const found = text.includes(secret) || text.includes(escaped);
-    expect(found, `secret ${String(index)} is in the text`).toBe(false);
-  });
-}
+export { expectNoSecret } from './helpers.js';
 
 // The row of staff_account with the id (all columns), read as the superuser.
 export async function staffRow(w: StaffWorld, id: string): Promise<Row | undefined> {
@@ -587,7 +578,7 @@ export function useStaffWorld(options: { drives?: string[] } = {}): () => StaffW
       ...w.env,
       API_GROUP: 'admin',
       PORT: '3000',
-      CENTRAL_DATABASE_URL: audit.appUrl,
+      CENTRAL_DATABASE_URL: audit.adminGroupUrl,
       REDIS_URL: ownRedis.url,
       LOG_LEVEL: 'info',
     });

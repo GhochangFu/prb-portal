@@ -17,11 +17,13 @@ import { CONSOLE9, S } from '../src/fixtures/sample.js';
 const DISPLAY = { theme: 'light', textSize: 100 } as const;
 
 // The labels of the side navigation: the 9 functions of CONSOLE9 (design §11.2) and, after the
-// duplicate check, the held applications of R1-68 (design §7, owner answer OQ10); after the
-// templates, the master data of R1-107.
+// duplicate check, the held applications of R1-68 (design §7, owner answer OQ10) and the 2
+// functions of the contact changes of R1-105; after the templates, the master data of R1-107.
 const LABELS = [
   ...CONSOLE9.slice(0, 6),
   'Held applications',
+  'Contact changes',
+  'Contact change requests',
   ...CONSOLE9.slice(6, 7),
   'Master data',
   ...CONSOLE9.slice(7),
@@ -84,7 +86,7 @@ function signedOut(): ReactElement {
 }
 
 describe('CONSOLE_FUNCTIONS', () => {
-  it('TC-R1-38-68 has the 9 functions of CONSOLE9, Held applications and Master data in order, with their paths', () => {
+  it('TC-R1-38-68 has the 9 functions of CONSOLE9, Held applications, the contact changes and Master data in order, with their paths', () => {
     expect(CONSOLE_FUNCTIONS.map((f) => f.label)).toEqual(LABELS);
     expect(CONSOLE_FUNCTIONS.map((f) => f.key)).toEqual([
       'dashboard',
@@ -94,6 +96,8 @@ describe('CONSOLE_FUNCTIONS', () => {
       'payments',
       'duplicates',
       'holds',
+      'contact-changes',
+      'contact-requests',
       'templates',
       'masters',
       'staff',
@@ -107,6 +111,8 @@ describe('CONSOLE_FUNCTIONS', () => {
       '/payments',
       '/duplicates',
       '/holds',
+      '/contact-changes',
+      '/contact-changes/requests',
       '/templates',
       '/master-data',
       '/staff',
