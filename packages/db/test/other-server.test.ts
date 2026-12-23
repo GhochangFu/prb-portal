@@ -17,6 +17,7 @@ import { dropPrbDatabases } from './support/sql.js';
 import { startSecondServer, type SecondServer } from './support/second-server.js';
 import {
   APP_PASSWORD,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   startWorld,
@@ -63,6 +64,7 @@ beforeEach(async () => {
   await bootstrapRoles(s2.adminUrl, {
     PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
     PRB_APP_PASSWORD: APP_PASSWORD,
+    PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
     PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
   });
 });

@@ -150,9 +150,15 @@ describe('R1-117 the role prb_admin', () => {
 
   it('TC-R1-117-02 (options) bootstrap repairs a membership that permits SET ROLE', async () => {
     await world.stateR();
-    await withAdmin(world, 'postgres', (c) =>
-      c.query('grant prb_app to prb_admin with admin true, inherit false, set true'),
-    );
+    await withAdmin(world, 'postgres', async (c) => {
+      await c.query('grant prb_app to prb_admin with admin true, inherit false, set true');
+      // The same membership from a second grantor.
+      await c.query('grant prb_app to prb_migrator with admin true');
+      await c.query('set role prb_migrator');
+      await c.query('grant prb_app to prb_admin with set true');
+      await c.query('reset role');
+    });
+    expect((await memberships()).filter((m) => m.member === 'prb_admin')).toHaveLength(2);
     await bootstrapRoles(world.adminUrl, PASSWORDS);
     const members = await memberships();
     expect(members.filter((m) => m.member === 'prb_admin')).toEqual([ADMIN_IN_APP]);
@@ -189,30 +195,8 @@ describe('R1-117 the role prb_admin', () => {
     for (const database of [CENTRAL, DRIVE]) {
       await withAdmin(world, database, async (c) => {
         const differences = await c.query<{ kind: string; name: string; right: string }>(
-          `with login(l) as (values ('prb_app'), ('prb_admin')), r as (
-             select 'table' as kind, c.oid::regclass::text as name, p.p as right, l, has_table_privilege(l, c.oid, p.p) as ok
-               from pg_class c cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(p)
-              where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
-             union all
-             select 'column', c.oid::regclass::text || '.' || a.attname, p.p, l, has_column_privilege(l, c.oid, a.attnum, p.p)
-               from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-              cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) p(p)
-              where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
-             union all
-             select 'sequence', c.oid::regclass::text, p.p, l, has_sequence_privilege(l, c.oid, p.p)
-               from pg_class c cross join login cross join (values ('USAGE'), ('SELECT'), ('UPDATE')) p(p)
-              where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
-             union all
-             select 'function', f.oid::regprocedure::text, 'EXECUTE', l, has_function_privilege(l, f.oid, 'EXECUTE')
-               from pg_proc f cross join login where f.pronamespace = 'public'::regnamespace
-             union all
-             select 'schema', 'public', p.p, l, has_schema_privilege(l, 'public', p.p)
-               from login cross join (values ('USAGE'), ('CREATE')) p(p)
-             union all
-             select 'database', current_database(), p.p, l, has_database_privilege(l, current_database(), p.p)
-               from login cross join (values ('CONNECT'), ('CREATE'), ('TEMPORARY')) p(p)
-           )
-           select kind, name, "right" from r group by 1, 2, 3 having count(distinct ok) > 1`,
+          // The rows are the objects and rights where the 2 logins differ.
+          "with login(l) as (values ('prb_app'), ('prb_admin')), r as ( select 'table' as kind, c.oid::regclass::text as name, p.p as right, l, has_table_privilege(l, c.oid, p.p) as ok from pg_class c cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') union all select 'column', c.oid::regclass::text || '.' || a.attname, p.p, l, has_column_privilege(l, c.oid, a.attnum, p.p) from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') union all select 'sequence', c.oid::regclass::text, p.p, l, has_sequence_privilege(l, c.oid, p.p) from pg_class c cross join login cross join (values ('USAGE'), ('SELECT'), ('UPDATE')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind = 'S' union all select 'function', f.oid::regprocedure::text, 'EXECUTE', l, has_function_privilege(l, f.oid, 'EXECUTE') from pg_proc f cross join login where f.pronamespace = 'public'::regnamespace union all select 'schema', 'public', p.p, l, has_schema_privilege(l, 'public', p.p) from login cross join (values ('USAGE'), ('CREATE')) p(p) union all select 'database', current_database(), p.p, l, has_database_privilege(l, current_database(), p.p) from login cross join (values ('CONNECT'), ('CREATE'), ('TEMPORARY')) p(p) ) select kind, name, r.right from r group by 1, 2, 3 having count(distinct ok) > 1",
         );
         expect(differences.rows, database).toEqual([]);
         // The comparison is not empty: prb_admin can read and add rows here.
@@ -268,7 +252,7 @@ interface Change {
 async function changes(database: string): Promise<Change[]> {
   return withAdmin(world, database, async (c) => {
     const r = await c.query<Change>(
-      "select db_user, actor_id, actor_role, table_name, operation from audit_change where table_name <> 'drive_database' order by id",
+      "select db_user, actor_id, actor_role, table_name, operation from audit_change where table_name not in ('drive_database', 'schema_migration') order by id",
     );
     return r.rows;
   });

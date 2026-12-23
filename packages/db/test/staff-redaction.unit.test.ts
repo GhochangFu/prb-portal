@@ -52,7 +52,8 @@ function hexTexts(text: string): string[] {
 describe('the redaction list of the staff file', () => {
   it('TC-R1-07-08 (source) the list, the function text of the staff file and its digest are the same', () => {
     expect(STAFF_ACCOUNT_MIGRATION).toBe('0009_staff_account');
-    const staff = REDACTION_LISTS.at(-1);
+    // R1-117: the list of the login prb_admin comes after it, with the same columns.
+    const staff = REDACTION_LISTS.find((list) => list.migration === STAFF_ACCOUNT_MIGRATION);
     expect(staff?.migration).toBe(STAFF_ACCOUNT_MIGRATION);
     expect(staff?.columns).toEqual(STAFF_COLUMNS);
     expect(AUDIT_REDACTED_COLUMNS).toEqual(STAFF_COLUMNS);

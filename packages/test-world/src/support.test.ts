@@ -105,6 +105,7 @@ describe('the support of the test world', () => {
       '0026_summary_application_no_index',
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
+      '0032_admin_login',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -123,6 +124,7 @@ describe('the support of the test world', () => {
       '0015_application_document',
       '0016_application_hold',
       '0018_application_edit',
+      '0032_admin_drive_login',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,

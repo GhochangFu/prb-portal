@@ -20,6 +20,7 @@ import { testFolder } from './support/folders.js';
 import { createLogin } from './support/sql.js';
 import {
   APP_PASSWORD,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   SQL_USER_1,
@@ -143,6 +144,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0032_admin_login',
       ],
     });
 
@@ -422,6 +424,7 @@ describe('R1-06 the central table candidate_account', () => {
     await bootstrapRoles(world.adminUrl, {
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: newPassword,
     });
     await withLogin(world, { user: 'prb_otp_dir', password: newPassword }, CENTRAL, async (c) => {

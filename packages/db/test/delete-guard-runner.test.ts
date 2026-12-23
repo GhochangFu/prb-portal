@@ -342,6 +342,7 @@ describe('R1-42 the migration runner', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0032_admin_login',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -363,6 +364,7 @@ describe('R1-42 the migration runner', () => {
             '0015_application_document',
             '0016_application_hold',
             '0018_application_edit',
+            '0032_admin_drive_login',
           ],
         },
         {
@@ -380,6 +382,7 @@ describe('R1-42 the migration runner', () => {
             '0015_application_document',
             '0016_application_hold',
             '0018_application_edit',
+            '0032_admin_drive_login',
           ],
         },
       ],

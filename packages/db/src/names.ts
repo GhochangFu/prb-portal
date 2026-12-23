@@ -11,3 +11,7 @@ export function driveDatabaseName(code: string): string {
   if (!DRIVE_CODE_PATTERN.test(code)) throw new InvalidDriveCodeError();
   return `prb_drive_${code}`;
 }
+
+// The drive migration file of the login prb_admin (R1-117, audit-triggers.ts). It is here because
+// the drive connections of the API use it, and that entry has no migration code.
+export const ADMIN_LOGIN_DRIVE_MIGRATION = '0032_admin_drive_login';

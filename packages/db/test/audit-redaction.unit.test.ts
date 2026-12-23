@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  ADMIN_LOGIN_DRIVE_MIGRATION,
+  ADMIN_LOGIN_MIGRATION,
   AUDIT_REDACTED_COLUMNS,
   auditFunctionDigest,
   auditRecordChangeSource,
@@ -67,9 +69,11 @@ describe('the redaction list of the audit trigger', () => {
       REDACTION_MIGRATION,
       CANDIDATE_PROFILE_MIGRATION,
       STAFF_ACCOUNT_MIGRATION,
+      ADMIN_LOGIN_DRIVE_MIGRATION,
+      ADMIN_LOGIN_MIGRATION,
     ]);
     expect(REDACTION_LISTS[0]?.columns).toEqual([PASSWORD_PAIR]);
-    // R1-07: the newest list is the staff list; it starts with the 2 pairs of R1-12.
+    // R1-07 and R1-117: the newest central list has the staff columns; it starts with the 2 pairs of R1-12.
     expect(AUDIT_REDACTED_COLUMNS).toEqual(REDACTION_LISTS.at(-1)?.columns);
     expect(AUDIT_REDACTED_COLUMNS.slice(0, 2)).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
 
@@ -143,9 +147,10 @@ describe('the redaction list of the audit trigger', () => {
       ['candidate_profile', 'aadhaar_ciphertext'],
     ]);
     for (const list of REDACTION_LISTS) {
-      expect(auditFunctionDigest(auditRecordChangeSource(list.columns)), list.migration).toBe(
-        list.digest,
-      );
+      expect(
+        auditFunctionDigest(auditRecordChangeSource(list.columns, list.logins)),
+        list.migration,
+      ).toBe(list.digest);
     }
     expect(REDACTION_LISTS[0]?.digest).toBe(DIGEST_0006);
     expect(last?.digest).toBe(auditFunctionDigest(auditRecordChangeSource(last?.columns ?? [])));

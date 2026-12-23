@@ -129,6 +129,7 @@ describe('migration 0006_audit_anchor', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0032_admin_login',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -156,6 +157,7 @@ describe('migration 0006_audit_anchor', () => {
       '0026_summary_application_no_index',
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
+      '0032_admin_login',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,
