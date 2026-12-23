@@ -27,8 +27,11 @@ export interface OtpConfig {
 export interface NotifyConfig extends OtpConfig {
   concurrency: number;
   smsAdapter: 'fake';
-  emailAdapter: 'memory' | 'smtp';
+  emailAdapter: 'memory' | 'smtp' | 'zeptomail';
   smtpUrl?: string;
+  // Only with emailAdapter 'zeptomail'. The key is a secret: never log it.
+  zeptomailApiKey?: string;
+  zeptomailApiUrl?: string; // an https: origin, with no `/` at the end
   emailFrom: string;
   smsDltEntityId: string;
   // Owner decision O7: true lets a NODE_ENV that is not development or test load the fake SMS and
@@ -60,6 +63,17 @@ function urlWithScheme(schemes: readonly string[]) {
   });
 }
 
+// The key alone, without the scheme `Zoho-enczapikey`: visible ASCII characters with no space.
+const ZEPTOMAIL_KEY = /^[\x21-\x7e]{16,1024}$/;
+// An https: origin: a host name and an optional port. No user, path, query or fragment.
+const ZEPTOMAIL_URL = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?\/?$/;
+
+// The origin of a good ZEPTOMAIL_API_URL. Else null.
+function zeptomailOrigin(value: string | undefined): string | null {
+  if (value === undefined || !ZEPTOMAIL_URL.test(value) || !URL.canParse(value)) return null;
+  return new URL(value).origin;
+}
+
 const otpSchema = z.object({
   OTP_TTL_SECONDS: wholeNumber(60, 900, 600),
   OTP_MAX_TRIES: wholeNumber(1, 10, 5),
@@ -87,8 +101,11 @@ const otpSchema = z.object({
 const notifySchema = otpSchema.extend({
   NOTIFY_CONCURRENCY: wholeNumber(1, 100, 20),
   SMS_ADAPTER: z.enum(['fake']),
-  EMAIL_ADAPTER: z.enum(['memory', 'smtp']),
+  EMAIL_ADAPTER: z.enum(['memory', 'smtp', 'zeptomail']),
   SMTP_URL: urlWithScheme(['smtp:', 'smtps:']).optional(),
+  // loadNotifyConfig checks these 2 values, only with EMAIL_ADAPTER=zeptomail.
+  ZEPTOMAIL_API_KEY: z.string().optional(),
+  ZEPTOMAIL_API_URL: z.string().optional(),
   EMAIL_FROM: z
     .string()
     .refine((value) => normalEmail(value) !== null)
@@ -104,6 +121,21 @@ const notifySchema = otpSchema.extend({
 // The names of the bad variables, in the order of the schema.
 function configError(names: string[], bad: Set<string>): ConfigError {
   return new ConfigError(names.filter((name) => bad.has(name)));
+}
+
+// The 2 ZeptoMail settings. With another email adapter they are ignored: the result is empty. A
+// bad value adds the name of its variable to `bad`.
+function zeptomailValues(
+  env: NodeJS.ProcessEnv,
+  bad: Set<string>,
+): Pick<NotifyConfig, 'zeptomailApiKey' | 'zeptomailApiUrl'> {
+  if (env.EMAIL_ADAPTER !== 'zeptomail') return {};
+  const key = env.ZEPTOMAIL_API_KEY;
+  const origin = zeptomailOrigin(env.ZEPTOMAIL_API_URL);
+  const goodKey = key !== undefined && ZEPTOMAIL_KEY.test(key);
+  if (!goodKey) bad.add('ZEPTOMAIL_API_KEY');
+  if (origin === null) bad.add('ZEPTOMAIL_API_URL');
+  return goodKey && origin !== null ? { zeptomailApiKey: key, zeptomailApiUrl: origin } : {};
 }
 
 // Only the paths of the issues: an issue can hold the received value.
@@ -150,6 +182,7 @@ export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
   if (!fakeAllowed && env.SMS_ADAPTER === 'fake') bad.add('SMS_ADAPTER');
   if (!fakeAllowed && env.EMAIL_ADAPTER === 'memory') bad.add('EMAIL_ADAPTER');
   if (env.EMAIL_ADAPTER === 'smtp' && env.SMTP_URL === undefined) bad.add('SMTP_URL');
+  const zeptomail = zeptomailValues(env, bad);
   if (!result.success || bad.size > 0) throw configError(Object.keys(notifySchema.shape), bad);
   const s = result.data;
   return {
@@ -158,6 +191,7 @@ export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
     smsAdapter: s.SMS_ADAPTER,
     emailAdapter: s.EMAIL_ADAPTER,
     ...(s.EMAIL_ADAPTER === 'smtp' && s.SMTP_URL !== undefined ? { smtpUrl: s.SMTP_URL } : {}),
+    ...zeptomail,
     emailFrom: s.EMAIL_FROM,
     smsDltEntityId: s.SMS_DLT_ENTITY_ID,
     allowFakeSenders: s.NOTIFY_ALLOW_FAKE_SENDERS,
