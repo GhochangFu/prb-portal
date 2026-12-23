@@ -66,7 +66,7 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   // R1-105: PA1 has candidate.contact_change, so it also has "Contact changes".
   // R1-107: PA1 has master.read, so it also has "Master data".
   const links = page.getByRole('navigation', { name: 'Console' }).getByRole('link');
-  await expect(links).toHaveCount(6);
+  await expect(links).toHaveCount(7);
   await expect(links).toHaveText([
     'Dashboard',
     'Drive configuration',
