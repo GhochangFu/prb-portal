@@ -81,6 +81,7 @@ R1-110. This file is written in ASD-STE100 Simplified Technical English.
 | TC-R1-110-59 | S5 "2xx", "`data[].status` is not checked" | unit | The stub gives (a) 201 with the body of GOOD; (b) 200 and GOOD with `data[0].status` `FAILED`; (c) GOOD without `data` and without `message` | Send MESSAGE. | Accepted, `providerMessageId` `msg-1.A_b`, for each one. (b) pins the present rule: see "Open points". |
 | TC-R1-110-60 | S6 "The adapter never logs"; Legacy 5.5 | unit | A spy on `process.stdout.write`, `process.stderr.write` and each `console` function | Send MESSAGE with the answers GOOD, 403, 500, and `{` with 200, and 1 message with the header `WBPRBT`. | The adapter writes nothing. |
 | TC-R1-110-74 | Brief Sec "The provider answer is untrusted text"; no number in a row or a line (lead decision R13) | unit | The stub gives GOOD with `msgid`: (a) `9876500001`; (b) `919876500001`; (c) the number 9876500001; (d) `id-9876500001-1` | Send MESSAGE. | Accepted. `providerMessageId` is `unknown` for each one. |
+| TC-R1-110-75 | The sample of the company team (2026-12-23) | unit | The stub gives 200 and the shape of the sample, with an invented number and invented IDs: `data` with `id`, `mobile` (`+91` and 10 digits) and `status` `success`; `status` `OK`; `msgid`; `message`; `retText` | Send MESSAGE. | Accepted. `providerMessageId` is the `msgid`. |
 
 ## Test cases: the worker
 
@@ -134,11 +135,11 @@ the e-mail command. The 2 commands use the same code, so there is no second case
 
 ## Open points (the operator checks them on staging with `send-test-sms`)
 
-No test can show these points, because the team did not confirm them:
+The company team confirmed the number format (10 digits) and gave a sample of a success answer
+(TC-R1-110-75) on 2026-12-23. The relay has no speed limit. No test can show these points, because
+they are open:
 
-- the number format, 10 digits or `91` and 10 digits (S3);
-- the shape of the answer, and that `status` `OK` means accepted (S5). An answer that is a JSON text in a
-  JSON text is "not accepted" today;
-- the meaning of `data[].status`: with `OK` at the top and an error in `data[]`, the row says `sent` (S5);
+- the shape of an error answer;
+- the meaning of a `data[].status` that is not `success`: with `OK` at the top, the row says `sent` (S5);
 - the status of the relay for an IP address that is not on its list: 403 is an assumption (S6);
-- the speed limit of the relay (S10), and the production base address.
+- the production base address.

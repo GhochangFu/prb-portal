@@ -327,16 +327,15 @@ export function relayEcho(request: StubRequest): string;
      worker is not on its list), `sms_relay_not_accepted` (a 2xx answer that is not `OK`: a retry
      could send the message again), `sms_template_not_registered` (the header of the template is
      not the registered header).
-  2. `sms-relay.ts`. The head comment says: the request format is that of the brief; the answer
-     shape is from legacy classes and is not confirmed; 1 try; no redirect; no error has a cause,
+  2. `sms-relay.ts`. The head comment says: the request format is that of the brief; the
+     success answer is that of the sample of the company team, and the error answer is not confirmed; 1 try; no redirect; no error has a cause,
      the number, the text, the address or the answer; the adapter never logs. Rules of
      `send(message)`, in this order:
      - `message.header !== SMS_RELAY_HEADER`:
        `new PermanentSendError('sms_template_not_registered', 'sms_template_not_registered')`.
        No request.
      - `relayNumber(message.to)`: the match of `/^\+91([0-9]{10})$/`. Its comment says: the
-       example of the company team has 10 digits; the legacy code sent `91` and 10 digits; the
-       format is not confirmed; this function is the only place to change.
+       company team confirmed 10 digits; the legacy code sent `91` and 10 digits; this function is the only place to change.
      - URL: `options.baseUrl` without the `/` characters at its end, then
        `/api/Notification/send-smsserv-php`.
      - Body: `JSON.stringify({ Data: { senderId, template_id: null, message: message.text, mobileNumbers } })`
@@ -815,7 +814,7 @@ The usage messages are those of package 1.
          action of the candidate does not fail. "Do not use the relay for candidates before
          package 2 of R1-110." Package 2 puts the approved texts in the templates;
        - the speed: `NOTIFY_CONCURRENCY` is the only control of the count of requests at the same
-         time. The limit of the relay is not known;
+         time in 1 worker process. The relay has no speed limit;
        - the test command: `pnpm --filter @prb/notify cli send-test-sms --to <10 digit mobile number> --reason <text>`
          (in the worker container: `node node_modules/@prb/notify/dist/cli.js send-test-sms ...`).
          It uses the settings of the worker and `CENTRAL_DATABASE_URL`, and refuses
@@ -852,26 +851,28 @@ The usage messages are those of package 1.
 | 3 | TC-R1-110-66 to TC-R1-110-70 |
 | 4 | TC-R1-110-71 to TC-R1-110-73 |
 
-All 32 test cases have a task.
+All 32 test cases have a task. TC-R1-110-75 came later, with the answers of the company team.
 
 ## Open points
 
-These points go into the text of the pull request. Points 1 to 7 are questions for the company
-team or risks for the owner. The operator checks points 1 to 4 on staging with `send-test-sms`. No
-task waits for them.
+These points go into the text of the pull request. The company team answered some of them on
+2026-12-23. The operator checks points 1 and 2 on staging with `send-test-sms`. No task waits for
+them.
 
-1. **The production address.** The brief has only the address of the legacy code, not confirmed.
-   `SMS_RELAY_URL` has no default, and no file of `packages/` and `apps/` has a hostname.
-2. **Examples of the answers.** The answer shape is from legacy classes. Not confirmed: that
-   `status` `OK` means accepted; the meaning of `data[].status` (with `OK` at the top and an error
-   in `data[]`, the row says `sent`, TC-R1-110-59 (b)); the status for an IP address that is not
-   on the list (403 is an assumption). An answer that is a JSON text in a JSON text is "not
-   accepted" today. `acceptedId` is the only place to change.
-3. **The number format.** The adapter sends 10 digits (the example of the team). The legacy code
-   sent `91` and 10 digits. `relayNumber` is the only place to change.
-4. **The speed limit** of the relay is not known. `NOTIFY_CONCURRENCY` is the only control (S10).
-5. **Does the relay keep the texts?** Each text of an OTP message has the code. Ask the team what
-   the relay stores and writes to its logs, and for how long.
+1. **The production address.** Open. The brief has only the address of the legacy code, not
+   confirmed. `SMS_RELAY_URL` has no default, and no file of `packages/` and `apps/` has a hostname.
+2. **Examples of the answers.** Answered for the success answer: the team gave a sample, and
+   `acceptedId` accepts it (TC-R1-110-75). Open: a sample of an error answer; if `status` can be
+   `OK` when `data[].status` is not `success` (then the row says `sent`, TC-R1-110-59 (b)); the
+   status for an IP address that is not on the list (403 is an assumption). `acceptedId` is the only
+   place to change.
+3. **The number format.** Answered: 10 digits, as built.
+4. **The speed limit.** Answered: the relay has no limit and passes each message to the SMS gateway
+   at once. A limit must be in the portal. The worker has none for SMS: `NOTIFY_CONCURRENCY`
+   (default 20, for SMS and e-mail together, for each worker process) limits only the jobs at the
+   same time. A limit is an owner question, not a part of package 3.
+5. **Does the relay keep the texts?** Answered by the team: the relay does not store the text. The
+   answer does not include the SMS gateway behind the relay.
 6. **The IP list is the only protection of the relay.** There is no login and no key. Each system
    that has an address of the list can send an SMS with the header of the Board.
 7. **The relay sees each OTP**, and each mobile number, in clear text.

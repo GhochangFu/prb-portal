@@ -1355,7 +1355,8 @@ answer.
 - **`sms_relay_not_accepted`:** the relay answered 2xx without the status `OK`. There is no retry,
   because the relay could have accepted the message.
 - **The speed.** `NOTIFY_CONCURRENCY` is the only control of the number of requests at the same
-  time. The limit of the relay is not known.
+  time in 1 worker process. The relay has no speed limit: it passes each message to the SMS gateway
+  at once. The worker has no limit of SMS for each second.
 
 The command for 1 test SMS (after `pnpm build`):
 

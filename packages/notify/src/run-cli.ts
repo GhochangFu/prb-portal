@@ -4,8 +4,8 @@
 // tries exactly 1 time. It writes no notification_log row. No line has the key, the full address or
 // number, the answer of the provider or the value of an argument: every line goes through redact()
 // before it reaches the output (design 16; a notify copy of redact() of @prb/staff). The SMS command
-// is the staging check of the points that the company team did not confirm: the number format and
-// the answer of the relay.
+// is the staging check of the points that the company team did not confirm: the address of the
+// relay and its error answers.
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { errorFields, openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';

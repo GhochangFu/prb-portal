@@ -1,7 +1,7 @@
 // The SMS relay adapter (R1-110, design 18), on http-post.ts. Provider 'relay'. The relay belongs
 // to the owner's company. It has no login: it permits only the IP addresses on its list. The
-// request format is that of the brief. The answer shape is from legacy classes and is not
-// confirmed. The adapter tries 1 time and follows no redirect. A connection error, a timeout, or
+// request format is that of the brief. The company team gave a sample of a success answer
+// (2026-12-23). The shape of an error answer is not confirmed. The adapter tries 1 time and follows no redirect. A connection error, a timeout, or
 // an answer 429 or 5xx throws TransientSendError with the message 'sms_relay_transient'. An answer
 // 403 throws PermanentSendError with the code 'sms_relay_ip_refused'. Each other answer that is
 // not 2xx throws PermanentSendError with the message 'sms_relay_permanent'. A 2xx answer without
@@ -42,9 +42,8 @@ function statusError(status: number): Error {
   return permanentError();
 }
 
-// The number in the form of the relay: '+91' and 10 digits give the 10 digits. The example of the
-// company team has 10 digits; the legacy code sent 91 and 10 digits. The format is not confirmed.
-// This function is the only place to change.
+// The number in the form of the relay: '+91' and 10 digits give the 10 digits. The company
+// team confirmed 10 digits (2026-12-23); the legacy code sent 91 and 10 digits. This function is the only place to change.
 export function relayNumber(to: string): string {
   const digits = /^\+91([0-9]{10})$/.exec(to)?.[1];
   if (digits === undefined) throw permanentError();
@@ -71,7 +70,8 @@ function simpleId(msgid: unknown): string | null {
 
 // The msgid of an accepted answer, or null when the relay did not accept the message. The ID is
 // 'unknown' when it is not simple, or when it has the number: the ID goes to the notification_log
-// row. This function is the only place that reads the answer shape. It does not read `data`.
+// row. This function is the only place that reads the answer shape. It does not read `data`,
+// which has the mobile number.
 function acceptedId(text: string, number: string): string | null {
   let answer: unknown;
   try {

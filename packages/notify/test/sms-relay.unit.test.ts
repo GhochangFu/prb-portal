@@ -373,7 +373,8 @@ describe('createSmsRelayAdapter: the answer', () => {
 
   it.each<[string, StubAnswer]>([
     ['(a) 201', answerWith(201, JSON.stringify(goodBody()))],
-    // This pins the present rule: the meaning of data[].status is not confirmed ("Open points").
+    // This pins the present rule: the meaning of a data[].status that is not
+    // 'success' is not confirmed ("Open points").
     [
       '(b) data[0].status FAILED',
       answerWith(200, goodWith({ data: [{ id: '1', mobile: NUMBER, status: 'FAILED' }] })),
@@ -382,6 +383,19 @@ describe('createSmsRelayAdapter: the answer', () => {
   ])('TC-R1-110-59 the answer with %s is accepted', async (_case, answer) => {
     const stub = await start(answer);
     expect(await adapter(stub.url).send(MESSAGE)).toEqual(ACCEPTED);
+  });
+
+  it('TC-R1-110-75 the sample answer of the company team is accepted', async () => {
+    // The shape is that of the sample of 2026-12-23. The number and the IDs are invented.
+    const stub = await start(
+      answerWith(
+        200,
+        `{"data":[{"id":"100001","mobile":"+91${NUMBER}","status":"success"}],"status":"OK","msgid":"100001_0_aB1CdEfGh2Ij3KlMnOpQ4","message":"Success","retText":"SUCCESS"}`,
+      ),
+    );
+    expect(await adapter(stub.url).send(MESSAGE)).toEqual({
+      providerMessageId: '100001_0_aB1CdEfGh2Ij3KlMnOpQ4',
+    });
   });
 
   it('TC-R1-110-60 the adapter writes no log', async () => {

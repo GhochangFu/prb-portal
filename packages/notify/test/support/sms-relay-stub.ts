@@ -8,14 +8,16 @@ export type { StubAnswer, StubRequest, ZeptomailStub as Stub } from './zeptomail
 
 export const GOOD_MSGID = 'msg-1.A_b';
 
-// The body of an accepted message. With `undefined` given as the value, it has no `msgid`.
+// The body of an accepted message, in the shape of the sample of the company team (2026-12-23),
+// with an invented number. With `undefined` given as the value, it has no `msgid`.
 export function goodBody(...msgid: [unknown?]): Record<string, unknown> {
   const value = msgid.length === 0 ? GOOD_MSGID : msgid[0];
   return {
     status: 'OK',
     ...(value === undefined ? {} : { msgid: value }),
-    message: 'Accepted',
-    data: [{ id: '1', mobile: '9876500001', status: 'SENT' }],
+    message: 'Success',
+    retText: 'SUCCESS',
+    data: [{ id: '100001', mobile: '+919876500001', status: 'success' }],
   };
 }
 
