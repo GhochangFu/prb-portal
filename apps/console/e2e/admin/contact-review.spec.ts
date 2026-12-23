@@ -20,6 +20,7 @@ import {
 import { expect, test } from './fixtures';
 import { session, signedIn, transitionsDone } from './helpdesk-pages';
 import { navLinks, tableOf, tableTexts } from './pages';
+import { E2E_ORIGIN } from './ports';
 
 const LIST = '/contact-changes/requests';
 const CANCEL_REASON = 'The candidate has the phone again';
@@ -55,7 +56,7 @@ test('TC-R1-105-84 a super admin sees the open requests and cancels 1 of them', 
     const link = navLinks(page).filter({ hasText: 'Contact change requests' });
     await expect(async () => {
       if (new URL(page.url()).pathname !== LIST) await link.click();
-      await expect(page).toHaveURL(new RegExp(`${LIST}$`), { timeout: 1000 });
+      await expect(page).toHaveURL(`${E2E_ORIGIN}${LIST}`, { timeout: 1000 });
     }).toPass();
     await expect(link).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contact change requests');
@@ -71,7 +72,7 @@ test('TC-R1-105-84 a super admin sees the open requests and cancels 1 of them', 
       .filter({ hasText: 'Both lost' })
       .getByRole('link', { name: 'View the request of WBPRB26R0000001', exact: true });
     await view.click();
-    await expect(page).toHaveURL(new RegExp(`${LIST}/${both}$`));
+    await expect(page).toHaveURL(`${E2E_ORIGIN}${LIST}/${both}`);
     await expect(valueOf(page, 'State')).toHaveText('Waiting');
     await expect(valueOf(page, 'Lost')).toHaveText('Both lost');
     await expect(valueOf(page, 'Can be confirmed from')).toHaveText('29 Dec 2026, 12:00 IST');
@@ -105,7 +106,7 @@ test('TC-R1-105-84 a super admin sees the open requests and cancels 1 of them', 
     await expect(confirm).toBeChecked();
     await press(page, 'Cancel this request');
 
-    await expect(page).toHaveURL(new RegExp(`${LIST}/${both}\\?notice=cancelled$`));
+    await expect(page).toHaveURL(`${E2E_ORIGIN}${LIST}/${both}?notice=cancelled`);
     await expect(valueOf(page, 'State')).toHaveText('Cancelled');
     await expect(valueOf(page, 'Reason of the cancel')).toHaveText(CANCEL_REASON);
     await expect(page.locator('main form')).toHaveCount(0);

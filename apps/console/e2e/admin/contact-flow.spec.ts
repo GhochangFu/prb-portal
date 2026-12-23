@@ -21,6 +21,7 @@ import {
 import { expect, test } from './fixtures';
 import { signedIn, transitionsDone } from './helpdesk-pages';
 import { navLinks } from './pages';
+import { E2E_ORIGIN } from './ports';
 
 test.afterEach(async ({ world }) => {
   await contactWorld(world).reset();
@@ -64,7 +65,7 @@ test('TC-R1-105-80 a PRB admin finds the candidate and opens a request for the m
     await expectNoAxeViolations(page);
     await page.getByRole('link', { name: 'Change contact details of WBPRB26R0000001' }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/contact-changes/candidates/${ids.A1}$`));
+    await expect(page).toHaveURL(`${E2E_ORIGIN}/contact-changes/candidates/${ids.A1}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Change contact details');
     await expect(valueOf(page, 'Name')).toHaveText('ANANYA MONDAL');
     await expect(valueOf(page, 'Date of birth')).toHaveText('14 Aug 2003');
