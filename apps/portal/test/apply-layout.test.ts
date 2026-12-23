@@ -311,6 +311,20 @@ describe('the head and the stepper of the condensed application steps', () => {
     expect(card?.querySelector('input, select, textarea')).toBeNull();
     expect(container.querySelectorAll('.rb-rofield')).toHaveLength(4);
     cleanup();
+    // A line does not end before the slash of the drive name. The text is the same.
+    for (const [lang, together] of [
+      ['en', /Constable \/$/],
+      ['bn', /কনস্টেবল \/$/],
+    ] as const) {
+      const page = screen(view, lang, 'personal').container;
+      const names = page.querySelectorAll('h1, .rb-breadcrumb [aria-current]');
+      expect(names).toHaveLength(2);
+      for (const name of names) {
+        expect(name.querySelector('.rb-namepart')?.textContent).toMatch(together);
+        expect(name.textContent).toBe(view.names[lang]);
+      }
+      cleanup();
+    }
     // A step with no value of the profile has no read card.
     expect(screen(view, 'en', 'service').container.querySelector('.rb-readcard')).toBeNull();
   });
@@ -520,6 +534,7 @@ describe('the start page', () => {
     const { eligibility } = driveItem();
     const open = show({ canStart: true });
     expect(open.card?.querySelector('.rb-start-body table')).not.toBeNull();
+    expect(open.card?.querySelector('tbody')?.textContent).toContain('1\u00a0January\u00a02024');
     expect(textOf(open.foot)).toBe('Start application');
     expect(open.card?.lastElementChild).toBe(open.foot);
 

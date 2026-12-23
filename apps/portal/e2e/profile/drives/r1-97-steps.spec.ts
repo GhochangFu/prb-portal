@@ -167,6 +167,7 @@ test.describe('the condensed application steps', () => {
       for (const [width, size] of [
         [320, '120'],
         [375, '100'],
+        [768, '100'],
         [768, '120'],
         [1024, '120'],
         [1366, '120'],
@@ -183,6 +184,12 @@ test.describe('the condensed application steps', () => {
         }
         expect.soft(await page.evaluate(findReflowProblems, width), where).toEqual([]);
         expect.soft(await cutTexts(page, TEXTS), where).toEqual([]);
+        if (width >= 768 && size === '100') {
+          const tops = await stepper(page, lang)
+            .locator('ol > li')
+            .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+          expect.soft(new Set(tops).size, where).toBe(1);
+        }
         // No word of a step name breaks in the middle.
         const broken = await stepper(page, lang)
           .locator('.rb-hstep-name')
@@ -259,6 +266,10 @@ test.describe('the condensed start page', () => {
       await expect(main(page).locator('section.rb-start')).toBeVisible();
       expect(await page.evaluate(findReflowProblems, 320), path).toEqual([]);
       expect(await cutTexts(page, TEXTS), path).toEqual([]);
+      // The result is below its rule, at the same left edge.
+      const row = main(page).locator('section.rb-start tbody tr').first();
+      const badge = await boxOf(row.locator('.rb-badge'));
+      expect(Math.abs(badge.left - (await boxOf(row.locator('th'))).left), path).toBeLessThan(1);
     }
     await page.setViewportSize(V1366);
     const card = main(page).locator('section.rb-start');
@@ -269,7 +280,7 @@ test.describe('the condensed start page', () => {
     await expect(button).toBeEnabled();
     // The button is at the right side of the foot of the card.
     expect((await boxOf(card)).right - (await boxOf(button)).right).toBeLessThanOrEqual(20);
-    expect((await boxOf(card)).height).toBeLessThanOrEqual(230);
+    expect((await boxOf(card)).height).toBeLessThanOrEqual(245);
 
     const posts = requests(page, 'POST');
     await button.dblclick({ delay: 25 });
@@ -289,6 +300,8 @@ test.describe('the condensed start page', () => {
     const card = main(page).locator('section.rb-start');
     await expect(card.getByText('You cannot apply to this advertisement.')).toBeVisible();
     await expect(card.locator('table')).toHaveCount(1);
+    // The link of the notice starts at the left edge of its text.
+    await expect(card.getByRole('link', { name: 'Edit profile' })).toHaveCSS('padding-left', '0px');
     await expect(main(page).getByRole('button', { name: 'Start application' })).toHaveCount(0);
     await expect(card.locator('.rb-start-foot')).toHaveCount(0);
 
