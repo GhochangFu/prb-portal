@@ -7,6 +7,8 @@ import {
   formTokenOk,
   holdTokenOf,
   holdTokenOk,
+  masterTokenOf,
+  masterTokenOk,
 } from '../lib/form-token.server.js';
 
 const SESSION = 'A'.repeat(43);
@@ -131,5 +133,37 @@ describe('the form token of the hold decision', () => {
     }
     // Not the token of a duplicate action of the same ID.
     expect(token).not.toBe(duplicateTokenOf(SESSION, hold, 'confirm'));
+  });
+});
+
+describe('the form token of the master data', () => {
+  it('TC-R1-107-63 (token) the token is bound to the session, the list, the row and the action', () => {
+    const token = masterTokenOf(SESSION, 'districts', 'TD1', 'names');
+    expect(token).toBe(
+      createHmac('sha256', SESSION).update('master-act:districts:TD1:names').digest('base64url'),
+    );
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(masterTokenOk(SESSION, 'districts', 'TD1', 'names', token)).toBe(true);
+    // Another session, list, row or action.
+    expect(masterTokenOk(OTHER_SESSION, 'districts', 'TD1', 'names', token)).toBe(false);
+    expect(masterTokenOk(SESSION, 'subdivisions', 'TD1', 'names', token)).toBe(false);
+    expect(masterTokenOk(SESSION, 'districts', 'TD2', 'names', token)).toBe(false);
+    expect(masterTokenOk(SESSION, 'districts', 'TD1', 'active', token)).toBe(false);
+    // The add form has no code.
+    const add = masterTokenOf(SESSION, 'districts', null, 'add');
+    expect(add).toBe(
+      createHmac('sha256', SESSION).update('master-act:districts::add').digest('base64url'),
+    );
+    expect(masterTokenOk(SESSION, 'districts', null, 'add', add)).toBe(true);
+    expect(masterTokenOk(SESSION, 'states', null, 'add', add)).toBe(false);
+    expect(masterTokenOk(SESSION, 'districts', 'TD1', 'names', add)).toBe(false);
+    // A changed, empty or non-text value.
+    const changed = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+    for (const given of [changed, '', token.toUpperCase(), 42, null, undefined, {}]) {
+      expect(
+        masterTokenOk(SESSION, 'districts', 'TD1', 'names', given),
+        JSON.stringify(given),
+      ).toBe(false);
+    }
   });
 });
