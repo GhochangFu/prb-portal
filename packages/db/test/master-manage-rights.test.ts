@@ -77,31 +77,60 @@ async function seedMasters(): Promise<void> {
 async function snapshot(): Promise<unknown> {
   return withAdmin(world, CENTRAL, async (client) => {
     const result = await client.query<{ rows: unknown }>(
-      `select jsonb_build_object(
-         'state', (select jsonb_agg(to_jsonb(t) order by t.code) from state t),
-         'commissionerate', (select jsonb_agg(to_jsonb(t) order by t.code) from commissionerate t),
-         'district', (select jsonb_agg(to_jsonb(t) order by t.code) from district t),
-         'subdivision', (select jsonb_agg(to_jsonb(t) order by t.code) from subdivision t),
-         'police_station', (select jsonb_agg(to_jsonb(t) order by t.code) from police_station t),
-         'audit_change', (select count(*) from audit_change)) as rows`,
+      "select jsonb_build_object( 'state', (select jsonb_agg(to_jsonb(t) order by t.code) from state t), 'commissionerate', (select jsonb_agg(to_jsonb(t) order by t.code) from commissionerate t), 'district', (select jsonb_agg(to_jsonb(t) order by t.code) from district t), 'subdivision', (select jsonb_agg(to_jsonb(t) order by t.code) from subdivision t), 'police_station', (select jsonb_agg(to_jsonb(t) order by t.code) from police_station t), 'audit_change', (select count(*) from audit_change)) as rows",
     );
     return result.rows[0]?.rows;
   });
 }
 
-const REFUSED: [Table, string][] = [
-  ...TABLES.flatMap((table): [Table, string][] => [
-    [table, `delete from ${table}`],
-    [table, `truncate ${table} cascade`],
-    [table, `update ${table} set code = 'X1'`],
-    [table, `update ${table} set created_at = now()`],
-  ]),
-  ['subdivision', "update subdivision set district_code = 'TD2'"],
-  ['police_station', "update police_station set subdivision_code = 'TS11'"],
+// The table of the right, and the statement.
+const REFUSED: [Table, string, (client: pg.Client) => Promise<unknown>][] = [
+  ['state', 'delete', (c) => c.query('delete from state')],
+  ['state', 'truncate', (c) => c.query('truncate state cascade')],
+  ['state', 'update code', (c) => c.query("update state set code = 'X1'")],
+  ['state', 'update created_at', (c) => c.query('update state set created_at = now()')],
+  ['commissionerate', 'delete', (c) => c.query('delete from commissionerate')],
+  ['commissionerate', 'truncate', (c) => c.query('truncate commissionerate cascade')],
+  ['commissionerate', 'update code', (c) => c.query("update commissionerate set code = 'X1'")],
+  [
+    'commissionerate',
+    'update created_at',
+    (c) => c.query('update commissionerate set created_at = now()'),
+  ],
+  ['district', 'delete', (c) => c.query('delete from district')],
+  ['district', 'truncate', (c) => c.query('truncate district cascade')],
+  ['district', 'update code', (c) => c.query("update district set code = 'X1'")],
+  ['district', 'update created_at', (c) => c.query('update district set created_at = now()')],
+  ['subdivision', 'delete', (c) => c.query('delete from subdivision')],
+  ['subdivision', 'truncate', (c) => c.query('truncate subdivision cascade')],
+  ['subdivision', 'update code', (c) => c.query("update subdivision set code = 'X1'")],
+  ['subdivision', 'update created_at', (c) => c.query('update subdivision set created_at = now()')],
+  ['police_station', 'delete', (c) => c.query('delete from police_station')],
+  ['police_station', 'truncate', (c) => c.query('truncate police_station cascade')],
+  ['police_station', 'update code', (c) => c.query("update police_station set code = 'X1'")],
+  [
+    'police_station',
+    'update created_at',
+    (c) => c.query('update police_station set created_at = now()'),
+  ],
+  [
+    'subdivision',
+    'update district_code',
+    (c) => c.query("update subdivision set district_code = 'TD2'"),
+  ],
+  [
+    'police_station',
+    'update subdivision_code',
+    (c) => c.query("update police_station set subdivision_code = 'TS11'"),
+  ],
 ];
 
-const ADD_TD3 =
-  "insert into district (code, name_en, name_bn, active) values ('TD3', 'Test Three', 'পরীক্ষা তিন', true)";
+const renameTd2 = (client: pg.Client): Promise<unknown> =>
+  client.query("update district set name_en = 'x' where code = 'TD2'");
+const addTd3 = (client: pg.Client): Promise<unknown> =>
+  client.query(
+    "insert into district (code, name_en, name_bn, active) values ('TD3', 'Test Three', 'পরীক্ষা তিন', true)",
+  );
 
 // The columns of a table on which a role has a right, in the order of the alphabet.
 async function columnsWith(
@@ -111,9 +140,7 @@ async function columnsWith(
   right: 'INSERT' | 'UPDATE' | 'SELECT',
 ): Promise<string[]> {
   const result = await client.query<{ name: string }>(
-    `select a.attname::text as name from pg_attribute a
-      where a.attrelid = ('public.' || $2)::regclass and a.attnum > 0 and not a.attisdropped
-        and has_column_privilege($1, a.attrelid, a.attnum, $3)`,
+    "select a.attname::text as name from pg_attribute a where a.attrelid = ('public.' || $2)::regclass and a.attnum > 0 and not a.attisdropped and has_column_privilege($1, a.attrelid, a.attnum, $3)",
     [role, table, right],
   );
   return result.rows.map((row) => row.name).sort();
@@ -121,9 +148,7 @@ async function columnsWith(
 
 async function tableRights(client: pg.Client, role: string, table: Table): Promise<string[]> {
   const result = await client.query<{ name: string }>(
-    `select r.name from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
-       'REFERENCES', 'TRIGGER']) with ordinality as r (name, n)
-      where has_table_privilege($1, 'public.' || $2, r.name) order by r.n`,
+    "select r.name from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) with ordinality as r (name, n) where has_table_privilege($1, 'public.' || $2, r.name) order by r.n",
     [role, table],
   );
   return result.rows.map((row) => row.name);
@@ -137,17 +162,17 @@ describe('rights on the master tables', () => {
 
     await withLogin(world, APP, CENTRAL, async (app) => {
       // A good audit context: the right refuses the statement, not the audit trigger.
-      for (const [table, statement] of REFUSED) {
-        const error = await rejection(withTestActor(app, () => app.query(statement)));
-        expect(error, statement).toMatchObject({
+      for (const [table, label, statement] of REFUSED) {
+        const error = await rejection(withTestActor(app, () => statement(app)));
+        expect(error, `${table} ${label}`).toMatchObject({
           code: '42501',
           message: `permission denied for table ${table}`,
         });
       }
       // No audit context: the right permits the statement, and the audit trigger refuses it.
-      for (const statement of ["update district set name_en = 'x' where code = 'TD2'", ADD_TD3]) {
-        const error = await rejection(app.query(statement));
-        expect(error, statement).toMatchObject({
+      for (const statement of [renameTd2, addTd3]) {
+        const error = await rejection(statement(app));
+        expect(error, statement === addTd3 ? 'insert TD3' : 'update TD2').toMatchObject({
           code: '42501',
           message: 'audit_context_missing',
         });
@@ -158,8 +183,8 @@ describe('rights on the master tables', () => {
     // The positive control: the same 2 writes with a good audit context, and the read.
     await withLogin(world, APP, CENTRAL, async (app) => {
       await withTestActor(app, async () => {
-        await app.query(ADD_TD3);
-        await app.query("update district set name_en = 'x' where code = 'TD2'");
+        await addTd3(app);
+        await renameTd2(app);
       });
       expect((await app.query('select code, name_en from district order by code')).rows).toEqual([
         { code: 'TD1', name_en: 'Paschim Bardhaman' },
