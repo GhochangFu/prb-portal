@@ -38,3 +38,14 @@ describe('the styles of the submitted page', () => {
     for (const rule of band) expect(rule.selector).not.toMatch(/rb-dash|rb-drive-|rb-account/);
   });
 });
+
+describe('the styles of My applications', () => {
+  it('TC-R1-97-74 (rules) the head has the sunken ground; the bar has the date and the actions', () => {
+    const head = rulesOf('.rb-portal .rb-appcard-head');
+    expect(valueOf(head, 'background')).toBe('var(--surface-sunken)');
+    expect(valueOf(head, 'border-bottom')).toBe('var(--border-card) solid var(--line)');
+    const bar = rulesOf('.rb-portal .rb-appcard-bar');
+    expect(valueOf(bar, 'display')).toBe('flex');
+    expect(valueOf(bar, 'flex-wrap')).toBe('wrap');
+  });
+});
