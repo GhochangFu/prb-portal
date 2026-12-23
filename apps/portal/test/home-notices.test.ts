@@ -27,7 +27,7 @@ function show(lang: Lang, rows: NoticeRow[]) {
   const view = render(createElement(Notices, { lang, rows }));
   return {
     ...view,
-    box: () => view.getByLabelText<HTMLInputElement>(t(lang, 'home.search.label')),
+    box: () => view.getByLabelText(t(lang, 'home.search.label')) as HTMLInputElement,
     status: () => view.getByRole('status').textContent,
     shown: () =>
       Array.from(view.container.querySelectorAll('.rb-home-notice:not([hidden]) a')).map(
