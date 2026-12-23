@@ -72,6 +72,10 @@ describe('the banner of an open contact change request', () => {
         expect(text).toContain(t(lang, 'contactRequest.refuse'));
         cleanup();
       }
+      // Seconds: up to the next full minute, as in the SMS. Before the shown time no code goes out.
+      const early = open(lang, { lost: 'both', completableFrom: '2026-12-29T06:30:00.001Z' });
+      expect(early.textContent).toContain(formatDateTime('2026-12-29T06:31:00.000Z', lang));
+      cleanup();
       const container = open(lang, { lost: 'mobile', completableFrom: null });
       expect(container.textContent).toContain(t(lang, 'contactRequest.banner.notYet'));
       cleanup();

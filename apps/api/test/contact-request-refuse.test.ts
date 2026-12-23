@@ -39,7 +39,7 @@ const world = useContactAdminWorld();
 
 const OPEN = '/candidate/v1/account/contact-request';
 const REFUSE = `${OPEN}/refuse`;
-const RUNS = 20;
+const RUNS = 22;
 // Each run is in its own hour: the limits of the account count for 1 hour.
 const STEP_SECONDS = 3600;
 
@@ -156,7 +156,16 @@ async function race(
     const made = await openFor(w, a1, 'mobile', { newMobile });
     const pair = await sendCodes(w, c, PERSON_1);
     const send = await other(c, made.id);
-    const [complete, ended] = await Promise.all([postComplete(c, PERSON_1, pair), send()]);
+    // Runs 1 and 2 send the 2 one after the other, so that each side wins at least 1 time.
+    let complete: request.Response;
+    let ended: request.Response;
+    if (run === 1) {
+      complete = await postComplete(c, PERSON_1, pair);
+      ended = await send();
+    } else if (run === 2) {
+      ended = await send();
+      complete = await postComplete(c, PERSON_1, pair);
+    } else [complete, ended] = await Promise.all([postComplete(c, PERSON_1, pair), send()]);
     const label = `run ${String(run)}: ${complete.text} ${ended.text}`;
     const { state } = await requestState(w, made.id);
     if (complete.status === 204) {
@@ -178,6 +187,8 @@ async function race(
     end === 'cancelled' ? 'contact_request.cancel' : 'contact_request.refuse',
   );
   expect(changes.length + ends.length).toBe(RUNS);
+  expect(changes.length).toBeGreaterThan(0);
+  expect(ends.length).toBeGreaterThan(0);
 }
 
 describe('the races of the completion against the end of the request', () => {

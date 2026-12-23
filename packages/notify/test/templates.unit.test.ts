@@ -346,7 +346,7 @@ describe('the template registry', () => {
       // text (application-edit.unit.test.ts).
       if (template.code.startsWith('application_complete_')) continue;
       if (template.code.startsWith('application_edited_')) continue;
-      // R1-105: 1 e-mail holds the English and the Bengali text (contact-request-templates).
+      // R1-105: the messages have their own text (contact-request-templates).
       if (template.code.startsWith('contact_request_')) continue;
       // R1-45: the staff reset e-mail has no SMS template of the same purpose (TC-R1-45-01).
       if (template.code === 'otp_staff_password_reset_email') continue;

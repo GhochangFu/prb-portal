@@ -524,7 +524,8 @@ describe('R1-105 the state functions of contact_request', () => {
     await refused(() => open({ replaces: first, now: at(2 * HOUR) }), 'contact_request_open');
 
     await refused(() => open({ now: at(73 * HOUR - 1) }), 'contact_request_open');
-    const third = await open({ now: at(73 * HOUR) });
+    const third = await open({ now: at(80 * HOUR) });
+    // It ended at its own end time, not at the time of the new request.
     const old = await rowOf(second);
     expect(old).toMatchObject({ state: 'expired', end_reason: null, ended_by: null });
     expect(time(old.ended_at)).toBe(73 * HOUR);
@@ -748,6 +749,24 @@ describe('R1-105 the state functions of contact_request', () => {
       );
     });
     expect((await rowOf(third)).state).toBe('completed');
+  });
+
+  it('TC-R1-105-71 a change of the account after the 72 hours leaves the request expired', async () => {
+    const first = await open();
+    await asApp((client) => setContact(client, 'mobile', '9876500009', at(72 * HOUR - 1)));
+    expect(await rowOf(first)).toMatchObject({ state: 'invalid', end_reason: 'value_changed' });
+
+    const second = await open({ now: at(100 * HOUR) });
+    await asApp((client) => setContact(client, 'mobile', A1.mobile, at(172 * HOUR)));
+    const row = await rowOf(second);
+    expect(row).toMatchObject({ state: 'expired', end_reason: null, ended_by: null });
+    expect(time(row.ended_at)).toBe(172 * HOUR);
+
+    const third = await open({ now: at(200 * HOUR) });
+    await asApp((client) => setContact(client, 'mobile', '9876500009', at(500 * HOUR)));
+    const late = await rowOf(third);
+    expect(late).toMatchObject({ state: 'expired', end_reason: null, ended_by: null });
+    expect(time(late.ended_at)).toBe(272 * HOUR);
   });
 
   it('TC-R1-105-71 complete compares the old values with the account, also when the trigger is off', async () => {
