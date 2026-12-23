@@ -16,6 +16,7 @@ import {
   type Notifier,
 } from '@prb/notify';
 import { createStaffPasswordHasher, loadArgon2Params, type StaffPasswordHasher } from '@prb/staff';
+import type { TelemetryMemory } from '@prb/telemetry';
 import { adminTestEnv, testPassword } from '@prb/testing';
 import { Redis } from 'ioredis';
 import type { Kysely } from 'kysely';
@@ -212,13 +213,17 @@ export function closingDrive(w: ProfileWorld, code: string, closesAt: string): P
 }
 
 // Registers the hooks of the test file. The returned function gives the world of the running test.
-export function useContactAdminWorld(): () => ContactAdminWorld {
+// telemetry: M and C write their spans and metrics to this memory (see useAccountWorld).
+export function useContactAdminWorld(
+  worldOptions: { telemetry?: { memory: TelemetryMemory } } = {},
+): () => ContactAdminWorld {
   let pool: Kysely<unknown> | undefined;
   let hasher: StaffPasswordHasher | undefined;
   const closers: (() => Promise<unknown>)[] = [];
   let world: ContactAdminWorld | undefined;
 
   const drives = useDriveListWorld({
+    ...(worldOptions.telemetry === undefined ? {} : { telemetry: worldOptions.telemetry }),
     async beforeTest(pg) {
       pool ??= openDatabase<unknown>(parseConnectionUrl(pg.appUrl), 4);
       hasher ??= await createStaffPasswordHasher(loadArgon2Params({}));
@@ -317,8 +322,10 @@ export function useContactAdminWorld(): () => ContactAdminWorld {
           ...staffEnv,
         });
         const logs = new LogCapture();
+        const telemetry = base.handle('prb-api-admin');
         const app = await createApp(config, {
           logStream: logs,
+          ...(telemetry === undefined ? {} : { telemetry }),
           staff: {
             now: () => base.now(),
             notifier: () => options.notifier?.(worldNotifier) ?? worldNotifier,

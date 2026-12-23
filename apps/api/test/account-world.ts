@@ -343,16 +343,7 @@ export function expectError(res: request.Response, status: number, error: string
   expect((res.body as { requestId: string }).requestId).toMatch(UUID_V4);
 }
 
-// The text does not contain a secret, also not in the escaped form of JSON. The message of a
-// failure gives the index of the secret, never the secret.
-export function expectNoSecret(text: string, secrets: readonly string[]): void {
-  secrets.forEach((secret, index) => {
-    expect(secret.length, `secret ${String(index)} is empty`).toBeGreaterThan(0);
-    const escaped = JSON.stringify(secret).slice(1, -1);
-    const found = text.includes(secret) || text.includes(escaped);
-    expect(found, `secret ${String(index)} is in the text`).toBe(false);
-  });
-}
+export { expectNoSecret } from './helpers.js';
 
 // A hasher that counts the calls of hash and verify.
 export function countingHasher(calls: { hash: number; verify: number }) {
