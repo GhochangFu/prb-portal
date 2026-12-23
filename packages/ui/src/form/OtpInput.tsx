@@ -32,6 +32,13 @@ export interface OtpInputProps {
   /** The name of each of the 6 inputs; the server joins the 6 values. */
   name?: string | undefined;
   error?: string | undefined;
+  /**
+   * The id of an error text of the host, for a page with 1 message for 2 OTP fields: the boxes are
+   * invalid and box 1 names the text. The field shows no text of its own.
+   */
+  errorId?: string | undefined;
+  /** false: no button for a new code (a page with 2 codes has 1 button for both). Default: true. */
+  resend?: boolean | undefined;
   /** Seconds until the candidate can ask for a new code. */
   resendAfter?: number | undefined;
   /** The host changes it after each new code: the count starts again. */
@@ -56,7 +63,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const id = useId();
   const firstBoxId = props.id ?? `${id}-1`;
   const hintId = `${id}-hint`;
-  const errorId = error === undefined ? undefined : `${id}-error`;
+  const errorId = error === undefined ? props.errorId : `${id}-error`;
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const [remaining, setRemaining] = useState(resendAfter);
   const [busy, setBusy] = useState(false);
@@ -180,7 +187,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             inputMode="numeric"
             autoComplete={index === 0 ? 'one-time-code' : undefined}
             maxLength={index === 0 ? LENGTH : 1}
-            aria-invalid={error === undefined ? undefined : 'true'}
+            aria-invalid={errorId === undefined ? undefined : 'true'}
             aria-describedby={index === 0 ? describedBy(hintId, errorId) : undefined}
             onInput={(event) => {
               handleInput(index, event);
@@ -197,19 +204,21 @@ export function OtpInput(props: OtpInputProps): ReactElement {
           {error}
         </ErrorMessage>
       )}
-      <div className="rb-otp-meta">
-        <button
-          type="button"
-          className="rb-btn rb-btn-tertiary"
-          disabled={remaining > 0}
-          aria-busy={busy ? 'true' : undefined}
-          onClick={handleResend}
-        >
-          {remaining > 0
-            ? t(lang, 'otp.resendIn', { time: clock(remaining, lang) })
-            : t(lang, 'otp.resend')}
-        </button>
-      </div>
+      {props.resend === false ? null : (
+        <div className="rb-otp-meta">
+          <button
+            type="button"
+            className="rb-btn rb-btn-tertiary"
+            disabled={remaining > 0}
+            aria-busy={busy ? 'true' : undefined}
+            onClick={handleResend}
+          >
+            {remaining > 0
+              ? t(lang, 'otp.resendIn', { time: clock(remaining, lang) })
+              : t(lang, 'otp.resend')}
+          </button>
+        </div>
+      )}
     </fieldset>
   );
 }

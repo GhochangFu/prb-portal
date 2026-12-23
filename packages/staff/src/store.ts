@@ -185,6 +185,16 @@ export async function findStaffById(db: Db, id: string): Promise<StaffAccount | 
   return findAccount(db, sql`id = ${id}::uuid`);
 }
 
+// The name of each account of the list, by its ID (lower case), also of a disabled account. An ID
+// with no account, or a text that is not a UUID, has no entry.
+export async function findStaffNames(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))];
+  if (valid.length === 0) return new Map();
+  const result = await sql<{ id: string; name: string }>`select id::text as id, name
+    from public.staff_account where id = any(${valid}::uuid[])`.execute(db);
+  return new Map(result.rows.map((row) => [row.id, row.name]));
+}
+
 // email is the normal form (normalizeStaffEmail): lower case. Only 1 active account has the
 // e-mail, but disabled accounts can have it too: the active account comes first, then the newest
 // disabled account.

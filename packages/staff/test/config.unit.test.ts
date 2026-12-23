@@ -58,6 +58,7 @@ describe('loadStaffConfig', () => {
     const config = loadStaffConfig(env);
     expect(config).toStrictEqual({
       consoleOrigin: 'https://console.prb.example.test',
+      portalOrigin: 'https://portal.prb.example.test',
       sessionHmacKey: env.STAFF_SESSION_HMAC_KEY,
       totpKey: Buffer.from(env.STAFF_TOTP_KEY ?? '', 'base64'),
       sessionIdleSeconds: 900,
@@ -74,6 +75,7 @@ describe('loadStaffConfig', () => {
       loginIpLimit: 20,
       loginIpWindowSeconds: 600,
       firstPasswordTtlSeconds: 259200,
+      contactChangeDailyLimit: 10,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
     });
     // The values of the settings.
@@ -164,7 +166,12 @@ describe('loadStaffConfig', () => {
   it('TC-R1-07-01 (order) 1 ConfigError names all bad settings in the order of the plan', () => {
     const env = s7();
     const empty = failure(() => loadStaffConfig({ NODE_ENV: 'test' }));
-    expect(empty.variables).toEqual(['CONSOLE_ORIGIN', 'STAFF_SESSION_HMAC_KEY', 'STAFF_TOTP_KEY']);
+    expect(empty.variables).toEqual([
+      'CONSOLE_ORIGIN',
+      'PORTAL_ORIGIN',
+      'STAFF_SESSION_HMAC_KEY',
+      'STAFF_TOTP_KEY',
+    ]);
     const bad: Record<string, string> = {};
     for (const [name] of NUMERIC) bad[name] = 'x';
     const all = failure(() =>
@@ -172,6 +179,7 @@ describe('loadStaffConfig', () => {
         ...env,
         ...bad,
         CONSOLE_ORIGIN: 'x',
+        PORTAL_ORIGIN: 'x',
         STAFF_SESSION_HMAC_KEY: 'x',
         STAFF_TOTP_KEY: 'x',
         ARGON2_MEMORY_KIB: 'x',
@@ -181,6 +189,7 @@ describe('loadStaffConfig', () => {
     );
     expect(all.variables).toEqual([
       'CONSOLE_ORIGIN',
+      'PORTAL_ORIGIN',
       'STAFF_SESSION_HMAC_KEY',
       'STAFF_TOTP_KEY',
       ...NUMERIC.map(([name]) => name),
@@ -189,6 +198,18 @@ describe('loadStaffConfig', () => {
       'ARGON2_PARALLELISM',
     ]);
     expectNoValue(all, secretsOf(env));
+  });
+
+  it('TC-R1-105-92 PORTAL_ORIGIN is required: an origin, https outside development and test', () => {
+    const env = s7();
+    for (const bad of [
+      without(env, 'PORTAL_ORIGIN'),
+      { ...env, PORTAL_ORIGIN: 'https://portal.prb.example.test/log-in' },
+      { ...env, PORTAL_ORIGIN: 'portal.prb.example.test' },
+      { ...env, NODE_ENV: 'production', PORTAL_ORIGIN: 'http://portal.prb.example.test' },
+    ]) {
+      expect(failure(() => loadStaffConfig(bad)).variables).toEqual(['PORTAL_ORIGIN']);
+    }
   });
 
   it('TC-R1-07-01 (argon2) loadArgon2Params reads only the 3 Argon2 settings', () => {

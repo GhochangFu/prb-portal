@@ -76,6 +76,7 @@ export {
   findGrant,
   findStaffByEmail,
   findStaffById,
+  findStaffNames,
   hasUnusedRecoveryCode,
   insertGrant,
   insertRecoveryCodes,

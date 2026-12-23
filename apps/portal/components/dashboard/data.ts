@@ -15,11 +15,13 @@ import type { Lang } from '@prb/ui';
 import {
   loadApplicationEdit,
   loadApplications,
+  loadContactRequest,
   loadDraft,
   loadDrives,
   loadProfile,
   type LoadedDraft,
 } from '../../lib/candidate-api.server';
+import type { ContactRequestState } from '../../lib/contact-request-view';
 import { sectionHref } from '../../lib/drive-paths';
 import { logFailure, logFailureCode } from '../../lib/failure-log.server';
 import { loadPublicDrives } from '../../lib/public-drives.server';
@@ -163,6 +165,17 @@ async function clockPart(): Promise<DashboardData['clock']> {
   const view = await loadPublicDrives();
   if (view.status !== 'ok') return FAILED;
   return { status: 'ok', value: { nowMs: view.nowMs, drives: view.drives } };
+}
+
+/** The open contact change request for the banner (R1-105). Never throws. */
+export function loadContactRequestPart(
+  token: string | undefined,
+): Promise<Part<ContactRequestState> | 'unauthorized'> {
+  return partOf(
+    'contact_request',
+    loadContactRequest(token, DASHBOARD_TIMEOUT_MS),
+    (value) => value,
+  );
 }
 
 /** 'unauthorized' when there is no session or 1 session request gives 401. Never throws. */

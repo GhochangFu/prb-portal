@@ -32,6 +32,7 @@
     "@prb/audit": "workspace:*",
     "@prb/bot-check": "workspace:*",
     "@prb/config": "workspace:*",
+    "@prb/contact-requests": "workspace:*",
     "@prb/db": "workspace:*",
     "@prb/documents": "workspace:*",
     "@prb/drive-config": "workspace:*",

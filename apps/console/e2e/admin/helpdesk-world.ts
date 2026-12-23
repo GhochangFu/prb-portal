@@ -352,7 +352,7 @@ export interface HelpdeskE2e {
    */
   files(ids: HIds): Promise<SeededFile[]>;
   /** Version 1 of kpsi26, published, with the document madhyamik_admit (P8). */
-  kpsi26Config(): Promise<void>;
+  kpsi26Config(times?: { opensAt: string; closesAt: string }): Promise<void>;
   /** kpc26 ready with its port closed, and the summary row of H2 in it (KC26000001). */
   closedDrive(ids: HIds): Promise<void>;
   /** LONG with a submitted application in kpsi26 (TC-R1-25-82). */
@@ -453,11 +453,20 @@ async function writeProfile(accountId: string, aadhaar: string): Promise<void> {
 
 // The configuration of kpsi26: the drive file of wbp_cons_2024 with the code and the document of
 // the test-case file. readConfigVersion checks the SHA-256 of the stored text and loads it.
-async function kpsi26Version(): Promise<{ content: string; hash: string }> {
+// times: other application times, with no edit window (R1-105: a drive that closes soon).
+async function kpsi26Version(times?: {
+  opensAt: string;
+  closesAt: string;
+}): Promise<{ content: string; hash: string }> {
   const text = await readFile(join(DEFAULT_DRIVES_ROOT, 'wbp_cons_2024', 'v1.json'), 'utf8');
   const config = JSON.parse(text) as Record<string, unknown>;
   config.driveCode = KPSI26;
   config.version = 1;
+  if (times !== undefined) {
+    config.opensAt = times.opensAt;
+    config.closesAt = times.closesAt;
+    delete config.editWindow;
+  }
   const rules = config.rules as Record<string, unknown>;
   rules.version = `${KPSI26}.v1`;
   rules.documents = [{ id: 'madhyamik_admit', label: MADHYAMIK }];
@@ -591,8 +600,8 @@ export function helpdeskWorld(world: World): HelpdeskE2e {
       }
       return checked;
     },
-    async kpsi26Config() {
-      const { content, hash } = await kpsi26Version();
+    async kpsi26Config(times) {
+      const { content, hash } = await kpsi26Version(times);
       await guardOff(async (c) => {
         await c.query(
           'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 1, $2, $3, $4)',

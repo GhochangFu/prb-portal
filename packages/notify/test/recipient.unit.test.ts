@@ -67,12 +67,14 @@ describe('the recipient rules', () => {
     expect(CHANNELS).toEqual(['sms', 'email']);
     // R1-22 adds application_edit (the OTP before an edit; not public).
     // R1-45 adds staff_password_reset; it is not a public (candidate) purpose.
+    // R1-105 adds contact_request (the paired codes of a staff change of contact details; not public).
     expect(PURPOSES).toEqual([
       'registration',
       'password_reset',
       'contact_change',
       'application_edit',
       'staff_password_reset',
+      'contact_request',
     ]);
     expect(PUBLIC_PURPOSES).toEqual(['registration', 'password_reset']);
   });

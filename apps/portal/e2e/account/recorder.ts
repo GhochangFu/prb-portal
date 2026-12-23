@@ -6,6 +6,7 @@
 import { expect, type BrowserContext, type Request, type Response } from '@playwright/test';
 
 const API_PREFIX = '/candidate/v1/';
+const CONTACT_COMPLETE = `${API_PREFIX}contact-request/complete`;
 const SESSION_COOKIE = '__Host-prb_session';
 // The resource types whose answer body the recorder keeps (not the scripts, styles and fonts).
 const BODY_TYPES = new Set(['document', 'fetch', 'xhr']);
@@ -39,7 +40,8 @@ export interface Recorder {
   expectNoLeak(logs: string): Promise<void>;
 }
 
-// otp: an OTP code (only in the body of a verify request). token: a verification token or a
+// otp: an OTP code (only in the body of a verify request, or of the completion of a contact change
+// request). token: a verification token or a
 // registration ID (only in the JSON bodies to and from /candidate/v1/). password: a typed password
 // (only in the request bodies to /candidate/v1/). session: the value of the session cookie (only
 // in the cookie headers).
@@ -75,7 +77,9 @@ function isDigit(char: string | undefined): boolean {
 // The places where the secret can be: the request bodies and the answer bodies of some routes.
 function allowedInRequestBody(secret: Secret, url: string): boolean {
   if (secret.kind === 'session') return false;
-  if (secret.kind === 'otp') return isApi(url) && pathOf(url).endsWith('/verify');
+  if (secret.kind === 'otp') {
+    return isApi(url) && (pathOf(url).endsWith('/verify') || pathOf(url) === CONTACT_COMPLETE);
+  }
   return isApi(url);
 }
 

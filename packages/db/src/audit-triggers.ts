@@ -4,7 +4,8 @@
 // migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
 // Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
 // redaction list. Central migration 0008 (R1-12) replaces them again: the redaction list with 2
-// pairs. The staff file (R1-07, central migration 0009) replaces them again: the list with 5 pairs.
+// pairs. The staff file (R1-07, central migration 0009) replaces them again: the list with 5 pairs. The contact request file (R1-105,
+// central migration 0031) replaces them again: the list with 10 pairs.
 import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
@@ -23,6 +24,10 @@ export const CANDIDATE_PROFILE_MIGRATION = '0008_candidate_profile';
 // The central file of R1-07 (staff accounts). It makes the staff tables and sets the redaction list
 // with the staff secrets. Each other source file and each test uses this constant, not the name.
 export const STAFF_ACCOUNT_MIGRATION = '0009_staff_account';
+// The central file of R1-105 (the staff change of a lost mobile number or e-mail address). It makes
+// the table contact_request and sets the redaction list with its contact values and its proof
+// reference. Each other source file uses this constant, not the name.
+export const CONTACT_REQUEST_MIGRATION = '0031_contact_request';
 
 // A redaction list: fixed pairs of table and column. The trigger writes a marker
 // {"redacted": true, "changed": <boolean>} in old_row and new_row in place of the value.
@@ -62,11 +67,28 @@ const STAFF_LIST: RedactionList = {
   ],
   digest: 'd30dd6acafe0a899f9fa7008d8daa10b333f3071c3766b06bc0d515ff2bcd6df',
 };
-export const REDACTION_LISTS: readonly RedactionList[] = [PASSWORD_LIST, PROFILE_LIST, STAFF_LIST];
+const CONTACT_REQUEST_LIST: RedactionList = {
+  migration: CONTACT_REQUEST_MIGRATION,
+  columns: [
+    ...STAFF_LIST.columns,
+    ['contact_request', 'old_mobile'],
+    ['contact_request', 'old_email'],
+    ['contact_request', 'new_mobile'],
+    ['contact_request', 'new_email'],
+    ['contact_request', 'proof_reference'],
+  ],
+  digest: '7ed3e7315233f2d7c3aedaab9d8ccb9fdb2e7c2d6590de477b9231da5ac71d52',
+};
+export const REDACTION_LISTS: readonly RedactionList[] = [
+  PASSWORD_LIST,
+  PROFILE_LIST,
+  STAFF_LIST,
+  CONTACT_REQUEST_LIST,
+];
 
 // The columns of the newest list.
 export const AUDIT_REDACTED_COLUMNS: readonly (readonly [table: string, column: string])[] =
-  STAFF_LIST.columns;
+  CONTACT_REQUEST_LIST.columns;
 
 // The newest list whose migration file is in the set of applied file names, or undefined when no
 // list file is applied (a database before 0006).
