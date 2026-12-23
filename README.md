@@ -3833,6 +3833,8 @@ reason. An error line has `errorName` and `errorCode`. In `contact_review_error`
 | `contact_request_invalidate_failed`   | error | `contactRequestId`, `requestId` (the row cannot complete)            |
 | `contact_request_code_enqueue_failed` | error | `requestId` (the codes did not go out; the candidate asks again)     |
 | `contact_request_end_sessions_failed` | error | `accountId`, `requestId` (the second end of the sessions failed)     |
+| `contact_request_code_refused`        | info  | `ip`, `requestId` (a completion gave `422` for its codes)            |
+| `contact_request_limited`             | info  | `ip`, `requestId` (the limit of the address gave `429`)              |
 | `contact_request_failed`              | error | `requestId` (a public route gave `500`)                              |
 | `contact_request_account_error`       | error | `requestId` (a session route gave `500`)                             |
 | `contact_request_admin_error`         | error | `accountId`, `requestId` (the create gave `500`)                     |

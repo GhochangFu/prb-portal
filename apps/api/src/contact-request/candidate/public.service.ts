@@ -231,7 +231,15 @@ export class ContactRequestPublicService {
         mobileCode: input.mobileCode,
         emailCode: input.emailCode,
       });
-      if (!taken || ready === null) throw otpInvalid();
+      if (!taken || ready === null) {
+        // The same line for a wrong code, a limit and an unknown person: it names no account.
+        const ip = clientIpOf(req);
+        this.logger.info(
+          { event: 'contact_request_code_refused', ip, requestId },
+          'contact request code refused',
+        );
+        throw otpInvalid();
+      }
 
       const request = await this.change(ready, req);
       const { account } = ready;
@@ -337,8 +345,13 @@ export class ContactRequestPublicService {
   // The first checks of each public step: the limit of the address, then the form of the 2 values.
   private async admit(input: PersonInput, req: Request): Promise<Person> {
     const { config, now } = this.runtime;
-    const take = await this.addressLimit.take(clientIpOf(req));
+    const ip = clientIpOf(req);
+    const take = await this.addressLimit.take(ip);
     if (!take.allowed) {
+      this.logger.info(
+        { event: 'contact_request_limited', ip, requestId: requestIdOf(req) },
+        'contact request limited',
+      );
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: take.retryAfterSeconds,
       });

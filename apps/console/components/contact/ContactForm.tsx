@@ -135,7 +135,9 @@ export function ContactForm({
           setProblem({ message: CONTACT_TEXT.replaceEnded });
           return;
         }
-        const { field, message } = contactErrorOf(outcome);
+        // The replace ended the earlier request before the warning failed.
+        if (outcome.code === 'notice_failed') setOpen(null);
+        const { field, message } = contactErrorOf(outcome, replaces !== undefined);
         if (field === null) setProblem({ message, requestId: outcome.requestId });
         else errors.show([{ field, message }]);
         return;

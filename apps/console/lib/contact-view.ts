@@ -366,8 +366,12 @@ export function openRequestOf(
   return { id, lost, requestedAt, expiresAt, requestedByName };
 }
 
-/** The text of an error and the id of its field (null: the error is about the whole form). */
-export function contactErrorOf(error: ContactErrorOutcome): {
+/** The text of an error and the id of its field (null: the error is about the whole form).
+ *  replacing: the create replaced an open request, which stays ended when the warning fails. */
+export function contactErrorOf(
+  error: ContactErrorOutcome,
+  replacing = false,
+): {
   field: string | null;
   message: string;
 } {
@@ -400,7 +404,7 @@ export function contactErrorOf(error: ContactErrorOutcome): {
     case 'daily_limit_reached':
       return whole(CONTACT_TEXT.dailyLimit);
     case 'notice_failed':
-      return whole(CONTACT_TEXT.noticeFailed);
+      return whole(replacing ? CONTACT_TEXT.noticeFailedReplace : CONTACT_TEXT.noticeFailed);
     case 'unavailable':
       return whole(CONTACT_TEXT.unavailable);
   }

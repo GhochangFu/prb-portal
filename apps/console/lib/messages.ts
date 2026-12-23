@@ -945,6 +945,8 @@ export const CONTACT_TEXT = {
   dailyLimit: 'You opened the maximum number of requests for today. Try again tomorrow.',
   noticeFailed:
     'The warning to the present contact details could not be sent. The request is ended and nothing changed. Try again later.',
+  noticeFailedReplace:
+    'The warning to the present contact details could not be sent. The new request is ended and the contact details did not change. The earlier request is also ended. Try again later.',
   unavailable: 'The action cannot be done now. Try again later.',
   forbidden: 'You do not have access to this action. Load the page again.',
   candidateGone: 'This candidate is not found.',
