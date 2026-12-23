@@ -465,6 +465,8 @@ describe('the permission hold.decide (R1-68)', () => {
       'config.read',
       'corrigendum.approve',
       'hold.decide',
+      // R1-105
+      'candidate.contact_change',
     ]);
     const target: Target = { kind: 'drive', driveCode: 't_nofee_2024' };
     const noDrive: GrantView = {

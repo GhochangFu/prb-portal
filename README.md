@@ -2759,6 +2759,7 @@ cannot be read.
 | `STAFF_LOGIN_IP_LIMIT`               | 5 to 1000. Default 20. Login requests of 1 IP limit key in 1 window: an IPv4 address, or the `/64` network of an IPv6 address.                                                                                          |
 | `STAFF_LOGIN_IP_WINDOW_SECONDS`      | 60 to 3600. Default 600. The window of the IP limit.                                                                                                                                                                    |
 | `STAFF_FIRST_PASSWORD_TTL_SECONDS`   | 3600 to 604800. Default 259200 (72 h). A first password (the command `create-super-admin` and the create) expires after this time. The command reads it too.                                                            |
+| `CONTACT_CHANGE_DAILY_LIMIT`         | 1 to 100. Default 10. The requests for a change of a lost mobile number or e-mail address that 1 staff member can open in 1 day (R1-105).                                                                               |
 
 ### Routes of the login
 

@@ -26,6 +26,9 @@ export interface StaffConfig {
   loginIpLimit: number; // 5 to 1000, default 20
   loginIpWindowSeconds: number; // 60 to 3600, default 600
   firstPasswordTtlSeconds: number; // 3600 to 604800, default 259200 (72 h)
+  // R1-105: the requests for a change of a lost mobile number or e-mail address that 1 staff
+  // member can open in 1 day.
+  contactChangeDailyLimit: number; // 1 to 100, default 10
   argon2: Argon2Params;
 }
 
@@ -75,6 +78,7 @@ function staffSchema(env: NodeJS.ProcessEnv) {
     STAFF_LOGIN_IP_LIMIT: wholeNumber(5, 1000, 20),
     STAFF_LOGIN_IP_WINDOW_SECONDS: wholeNumber(60, 3600, 600),
     ...firstPasswordShape,
+    CONTACT_CHANGE_DAILY_LIMIT: wholeNumber(1, 100, 10),
     ...argon2Shape,
   });
 }
@@ -159,6 +163,7 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
     loginIpLimit: s.STAFF_LOGIN_IP_LIMIT,
     loginIpWindowSeconds: s.STAFF_LOGIN_IP_WINDOW_SECONDS,
     firstPasswordTtlSeconds: s.STAFF_FIRST_PASSWORD_TTL_SECONDS,
+    contactChangeDailyLimit: s.CONTACT_CHANGE_DAILY_LIMIT,
     argon2: {
       memoryKib: s.ARGON2_MEMORY_KIB,
       timeCost: s.ARGON2_TIME_COST,
