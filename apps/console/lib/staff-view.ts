@@ -222,11 +222,11 @@ export function staffRequest(
   } else if (action === 'grant') {
     part = grantPart(fields);
   }
-  const reason = reasonError(fields.reason);
-  const errors = reason === null ? part.errors : [...part.errors, reason];
-  return errors.length > 0
-    ? { ok: false, errors }
-    : { ok: true, body: { ...part.body, reason: fields.reason } };
+  // A form POST writes a line end as CRLF, FormData in the browser gives LF: 1 count in the 2 checks.
+  const reason = fields.reason.replace(/\r\n?/g, '\n');
+  const wrong = reasonError(reason);
+  const errors = wrong === null ? part.errors : [...part.errors, wrong];
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, body: { ...part.body, reason } };
 }
 
 // ---- The list. ----
@@ -397,6 +397,14 @@ export function staffActions(
   };
 }
 
+/**
+ * The actions that also end sessions, and that the admin group can do again: a 500 can come after
+ * the change is saved, before the sessions end. A second send ends them (409 no_change).
+ */
+export function endsSessionsAgain(action: StaffAction): action is 'disable' | 'totp-reset' {
+  return action === 'disable' || action === 'totp-reset';
+}
+
 /** The roles of the role select: each role but the present role. */
 export function otherRoles(role: string): StaffRole[] {
   return STAFF_ROLES.filter((known) => known !== role);
@@ -426,6 +434,7 @@ export const STAFF_REFUSALS = [
   'no-second-factor',
   'no-login-lock',
   'grant-exists',
+  'permission-gone',
   'email-taken',
 ] as const;
 export type StaffRefusalKey = (typeof STAFF_REFUSALS)[number];
@@ -498,8 +507,10 @@ export function staffOutcome(action: StaffAction, answer: ActAnswer): StaffOutco
   if (status === success.status) return { kind: 'notice', notice: success.notice };
   if (status === 401) return { kind: 'session-ended' };
   if (status === 403) return { kind: 'no-access' };
-  if (status === 404) return { kind: 'not-found' };
   const code = errorCodeOf(body);
+  // The account is there, but another person removed the permission.
+  if (status === 404 && code === 'grant_not_found') return refused('permission-gone');
+  if (status === 404) return { kind: 'not-found' };
   if (code === undefined) return failed;
   if (status === 409 && code === 'no_change') {
     const refusal = NO_CHANGE[action];

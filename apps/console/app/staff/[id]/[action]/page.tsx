@@ -1,9 +1,10 @@
 // The confirmation page of 1 change of a staff account (R1-106, design §10): whom it concerns, what
-// will happen, a reason and 1 button. A bad ID, an unknown action, or a permission that the account
-// does not have gives 404. A change that the admin group would refuse shows the reason and no form.
-// A new permission has 2 steps: the permission, then its scope. The admin group checks each change
-// again. The form errors come from the query (a closed list).
-import { PageHeader } from '@prb/ui';
+// will happen, a reason and 1 button. A bad ID, an unknown action, or a bad permission ID gives
+// 404. A change that the admin group would refuse shows the reason and no form. A disable or a reset
+// that is already there keeps its form: a second send ends the sessions when the first one failed
+// after the change was saved. A new permission has 2 steps: the permission, then its scope. The
+// admin group checks each change again. The form errors come from the query (a closed list).
+import { Notice, PageHeader } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -16,6 +17,8 @@ import type { SearchParams } from '../../../../lib/search-params';
 import { readStaffAccount, staffIdOf, staffOffers } from '../../../../lib/staff-page.server';
 import { STAFF_TEXT } from '../../../../lib/staff-text';
 import {
+  STAFF_ID,
+  endsSessionsAgain,
   grantableCodes,
   isStaffAction,
   readStaffFormErrors,
@@ -39,6 +42,8 @@ type View =
   | {
       kind: 'form';
       errors: readonly StaffFormError[];
+      /** The change is already there: the text that says so. */
+      already?: string;
       grant?: StaffGrantView;
       code?: string;
       fields?: ScopeFields;
@@ -80,20 +85,27 @@ function viewOf(
 ): View {
   const offers = staffOffers(me, account, Date.now());
   if (action === 'revoke') {
-    const wanted = typeof query.grant === 'string' ? query.grant.toLowerCase() : undefined;
-    const grant = account.permissions.find((one) => one.grantId.toLowerCase() === wanted);
-    if (grant === undefined) notFound();
+    const wanted = typeof query.grant === 'string' ? query.grant.toLowerCase() : '';
+    if (!STAFF_ID.test(wanted)) notFound();
     if (!offers.grant.offered && offers.grant.why === 'own_account') {
       return { kind: 'refused', text: STAFF_TEXT.why.own_account };
+    }
+    const grant = account.permissions.find((one) => one.grantId.toLowerCase() === wanted);
+    if (grant === undefined) {
+      return { kind: 'refused', text: STAFF_TEXT.refusals['permission-gone'] };
     }
     return { kind: 'form', errors: readStaffFormErrors(query), grant };
   }
   const offer = offers[action];
   if (!offer.offered) {
-    if (offer.why !== null) return { kind: 'refused', text: STAFF_TEXT.why[offer.why] };
+    if (endsSessionsAgain(action) && (offer.why === null || offer.why === 'no_second_factor')) {
+      const already = STAFF_TEXT.already[action];
+      return { kind: 'form', errors: readStaffFormErrors(query), already };
+    }
     // Only disable and enable have no reason: the account already has the state.
-    const state = action === 'disable' ? 'already-disabled' : 'already-enabled';
-    return { kind: 'refused', text: STAFF_TEXT.refusals[state] };
+    const text =
+      offer.why === null ? STAFF_TEXT.refusals['already-enabled'] : STAFF_TEXT.why[offer.why];
+    return { kind: 'refused', text };
   }
   if (action === 'grant') return grantView(account.role, query);
   return { kind: 'form', errors: readStaffFormErrors(query) };
@@ -149,7 +161,7 @@ export default async function StaffActionPage({
       </>
     );
   }
-  const { errors, grant, code, fields } = view;
+  const { errors, already, grant, code, fields } = view;
   // The drives only for a permission with a drive. No answer is the error page, not "no drive".
   const drives =
     fields?.drive === true
@@ -160,6 +172,11 @@ export default async function StaffActionPage({
   return (
     <>
       {header}
+      {already === undefined ? null : (
+        <Notice tone="warning">
+          {already} {STAFF_TEXT.sendAgain}
+        </Notice>
+      )}
       <StaffActionForm
         url={`${staffActionHref(id, action)}/act`}
         token={staffTokenOf(call.token, id, action, grant?.grantId)}

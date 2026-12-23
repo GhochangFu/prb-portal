@@ -17,6 +17,7 @@ import { requestIdOfRequest } from '../../../../../lib/staff-context';
 import { STAFF_TEXT } from '../../../../../lib/staff-text';
 import {
   STAFF_ID,
+  endsSessionsAgain,
   isStaffAction,
   scopeFields,
   staffActionHref,
@@ -128,7 +129,7 @@ export async function POST(
       return plain(
         'network' in answer || NO_ANSWER.has(answer.status) ? 503 : 500,
         STAFF_TEXT.actionFailedTitle,
-        STAFF_TEXT.actionFailed,
+        endsSessionsAgain(action) ? STAFF_TEXT.actionFailedAgain : STAFF_TEXT.actionFailed,
         requestId,
       );
   }

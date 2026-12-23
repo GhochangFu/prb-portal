@@ -181,6 +181,13 @@ export const STAFF_TEXT = {
       effect: (who: string, text: string, scope: string) => string;
     }
   >,
+  // The page of a disable or a reset that is already there: a second send ends the sessions again.
+  already: {
+    disable: 'This account is already disabled.',
+    'totp-reset': 'The second factor of this account is already off.',
+  },
+  sendAgain:
+    'If the last try showed an error, send this form again. This ends the sessions of the account.',
   selectRole: 'Select a role',
   selectDrive: 'Select a drive',
   selectPermission: 'Select a permission',
@@ -223,17 +230,20 @@ export const STAFF_TEXT = {
     'last-super-admin': WHY.last_super_admin,
     'grants-exist': WHY.grants_exist,
     'role-takes-no-grants': WHY.role_takes_no_grants,
-    'already-disabled': 'No change: the account is already disabled.',
+    'already-disabled': 'No change: the account is already disabled. Its sessions ended.',
     'already-enabled': 'No change: the account is already enabled.',
     'same-role': 'No change: the account already has this role.',
-    'no-second-factor': WHY.no_second_factor,
+    'no-second-factor': 'No change: the account has no second factor. Its sessions ended.',
     'no-login-lock': WHY.no_login_lock,
     'grant-exists': 'No change: the account already has this permission in this scope.',
+    'permission-gone': 'No change: the account does not have this permission now.',
     'email-taken':
       'Another active account has this e-mail address. You cannot enable this account.',
   } satisfies Record<StaffRefusalKey, string>,
   actionFailedTitle: 'The change may not be saved',
   actionFailed: 'Look at the account before you try again.',
+  actionFailedAgain:
+    'Look at the account before you try again. If the change is already there, go back and send the form again. This ends the sessions of the account.',
   notFoundTitle: 'Staff account not found – WBPRB Admin Console',
   notFound: 'Staff account not found',
   noAccess: 'You do not have access to this page',

@@ -21,6 +21,7 @@ import {
   openAction,
   openPage,
   recordUrls,
+  showsText,
   staffPage,
   staffPath,
 } from './staff-pages';
@@ -184,6 +185,13 @@ test('TC-R1-106-33 2 persons disable at the same time; an old role page after a 
       },
     ]);
     expect((await accountRow(world, pu1))?.status).toBe('disabled');
+    expect(await world.auditCount('staff.disable')).toBe(1);
+
+    // The retry after an error: the form is there, and it makes no second change.
+    await openPage(sa1, actionPath(pu1, 'disable'));
+    await showsText(sa1, 'send this form again');
+    await confirm(sa1, 'disable');
+    expect((await outcomeOf(sa1, pu1)).query).toBe('?refusal=already-disabled');
     expect(await world.auditCount('staff.disable')).toBe(1);
 
     const given = await sa2.request.post(`${STAFF_API}/${pu6}/permissions`, {

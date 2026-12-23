@@ -258,10 +258,8 @@ test('TC-R1-106-27 (page) a refused create shows its text, and an ended session 
     }
     status = 401;
     await submitNew(page);
-    await page.waitForURL(
-      (url) =>
-        url.pathname === '/sign-in/ended' && url.searchParams.get('returnTo') === '/staff/new',
-    );
+    // /sign-in/ended sends the person to the sign-in page, with a notice.
+    await page.waitForURL('/sign-in?returnTo=%2Fstaff%2Fnew&notice=session-ended');
     expect(await rowsOfEmail(world)).toHaveLength(0);
   } finally {
     await page.context().close();
