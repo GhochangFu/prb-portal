@@ -37,12 +37,10 @@ async function load(): Promise<typeof import('../lib/admin-api.server.js')> {
   return import('../lib/admin-api.server.js');
 }
 
-function stub(answer: () => Response): MockInstance<(url: URL, init: RequestInit) => unknown> {
-  const mock = vi.fn((url: URL, init: RequestInit) => {
-    void url;
-    void init;
-    return Promise.resolve(answer());
-  });
+type Fetch = (url: URL, init: RequestInit) => Promise<Response>;
+
+function stub(answer: () => Response): MockInstance<Fetch> {
+  const mock = vi.fn<Fetch>(() => Promise.resolve(answer()));
   vi.stubGlobal('fetch', mock);
   return mock;
 }

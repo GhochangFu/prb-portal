@@ -867,3 +867,58 @@ export const HOLD_TEXT = {
   unknown: 'Unknown',
   requestId: (id: string) => `Request ID: ${id}`,
 } as const;
+
+// The texts of the master data pages (R1-107).
+export const MASTER_TEXT = {
+  title: 'Master data – WBPRB Admin Console',
+  heading: 'Master data',
+  lead: 'The states and the areas that the candidates and the drives use.',
+  listsHeading: 'Lists',
+  lists: {
+    states: 'States',
+    commissionerates: 'Commissionerates',
+    districts: 'Districts',
+    subdivisions: 'Subdivisions',
+    'police-stations': 'Police stations',
+  },
+  rows: {
+    states: 'state',
+    commissionerates: 'commissionerate',
+    districts: 'district',
+    subdivisions: 'subdivision',
+    'police-stations': 'police station',
+  },
+  // The notices after an action or an export.
+  notices: {
+    added: 'The row is added.',
+    renamed: 'The names are changed.',
+    inactive: 'The row is inactive now.',
+    active: 'The row is active now.',
+    unit: 'The commissionerate is changed.',
+    changed: 'This row changed after you opened the page. The page shows the new values.',
+    'no-change': 'The row already has these values. Nothing changed.',
+    'load-first': 'Load the masters file first.',
+    'export-failed': 'The file cannot be made now. Try again later.',
+  },
+  // The errors of the forms.
+  formErrors: {
+    master_code_invalid: 'Enter a code in the form of this list',
+    master_duplicate: 'A row with this code already exists. Enter another code',
+    master_name_invalid: 'Enter the 2 names, each with 1 to 100 characters',
+    name_en_invalid: 'Enter the English name, with 1 to 100 characters',
+    name_bn_invalid: 'Enter the Bengali name, with 1 to 100 characters',
+    master_parent_unknown: 'Give the parent of the row: a row that is in the list',
+    master_commissionerate_unknown: 'Give a commissionerate that is in the list',
+    master_commissionerate_inactive: 'This commissionerate is inactive. Give an active one',
+    reason_required: 'Enter the reason',
+    reason_too_long: 'The reason must be 1000 characters or fewer',
+    master_in_use: 'A police station names this commissionerate, so it must stay active',
+    master_wb_required: 'West Bengal must stay active',
+  },
+  badRequest: 'The form is not valid. Open the page again.',
+  badExport: 'The address of the file is not valid.',
+  noAccess: 'You do not have access to this page',
+  notFound: 'Row not found',
+  actionFailedTitle: 'The action cannot be done now',
+  actionFailed: 'The action cannot be done now. Try again later.',
+} as const;

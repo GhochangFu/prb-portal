@@ -20,6 +20,17 @@ import {
 } from './hold-view';
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
+import {
+  MASTER_LIST_META,
+  masterListOf,
+  masterQueryText,
+  type MasterAction,
+  type MasterDetailAnswer,
+  type MasterListKey,
+  type MasterPageAnswer,
+  type MasterQuery,
+  type MasterRow,
+} from './master-view';
 import { STAFF_COOKIE, type Forward } from './request-info';
 
 export const ADMIN_API_TIMEOUT_MS = 10_000;
@@ -431,7 +442,7 @@ async function post(
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
-  body: Record<string, string>,
+  body: Record<string, string | boolean | null>,
 ): Promise<{ status: number; body: unknown } | { network: true }> {
   try {
     const headers = { ...callHeaders(token, forward), 'content-type': 'application/json' };
@@ -1139,6 +1150,182 @@ export async function openRecheckExport(
   await res.body?.cancel().catch(() => undefined);
   const known = RECHECK_STATUS[res.status];
   if (known !== undefined) return { status: known };
+  logUnavailable(forward, path, { status: res.status });
+  return { status: 'unavailable' };
+}
+
+// ---- The master data (R1-107): the 5 area lists. The console calls only the admin group. ----
+
+const MASTERS_PATH = '/admin/v1/master-data';
+
+/** The session token and the values of the browser request of a read (a PageCall has them). */
+export interface MasterCall {
+  token: string;
+  forward: Forward;
+}
+
+/** The values of a change: also the Origin header of the browser request. */
+export interface MasterActCall {
+  token: string;
+  forward: Forward & { origin: string | null };
+}
+
+// The path of a list, or undefined for a name that is not one of the 5 lists.
+function masterListPath(list: string): string | undefined {
+  const known = masterListOf(list);
+  return known === undefined ? undefined : `${MASTERS_PATH}/${known}`;
+}
+
+// The path of a row, or undefined for a bad list or a code that fails the pattern of the list.
+function masterRowPath(list: string, code: string): string | undefined {
+  const known = masterListOf(list);
+  if (known === undefined || !MASTER_LIST_META[known].codePattern.test(code)) return undefined;
+  return `${MASTERS_PATH}/${known}/${code}`;
+}
+
+/** GET /admin/v1/master-data/:list with the filters that are set. The log line has no query. */
+export async function getMasterRows(
+  list: MasterListKey,
+  query: MasterQuery,
+  call: MasterCall,
+): Promise<Loaded<MasterPageAnswer> | { status: 'bad_request' }> {
+  const path = masterListPath(list);
+  if (path === undefined) return { status: 'not_found' };
+  const res = await get(path, masterQueryText(query), call.token, call.forward);
+  if (res?.status === 400) {
+    await res.body?.cancel().catch(() => undefined);
+    return { status: 'bad_request' };
+  }
+  return loadedOf<MasterPageAnswer>(res, path, call.forward);
+}
+
+/**
+ * The rows of a list for a select (planner decision P15): 1 call with limit=100. null: the list has
+ * more than 100 rows, so the form has a field for the code.
+ */
+export async function getMasterOptions(
+  list: MasterListKey,
+  filter: { active?: true },
+  call: MasterCall,
+): Promise<Loaded<MasterRow[] | null>> {
+  const path = masterListPath(list);
+  if (path === undefined) return { status: 'not_found' };
+  const query = filter.active === true ? 'limit=100&active=true' : 'limit=100';
+  const res = await get(path, query, call.token, call.forward);
+  const loaded = await loadedOf<MasterPageAnswer>(res, path, call.forward);
+  if (loaded.status !== 'ok') return loaded;
+  return { status: 'ok', value: loaded.value.nextCursor === null ? loaded.value.items : null };
+}
+
+/** GET /admin/v1/master-data/:list/:code. A bad list or code makes no call and gives not_found. */
+export function getMasterRow(
+  list: MasterListKey,
+  code: string,
+  call: MasterCall,
+): Promise<Loaded<MasterDetailAnswer>> {
+  const path = masterRowPath(list, code);
+  if (path === undefined) return Promise.resolve({ status: 'not_found' });
+  return load(path, call.token, call.forward);
+}
+
+// The path of a change: the list for an add (no code), else the row and the action. Only a police
+// station has a commissionerate.
+function masterActPath(
+  list: MasterListKey,
+  code: string | null,
+  action: MasterAction,
+): string | undefined {
+  if (code === null) return action === 'add' ? masterListPath(list) : undefined;
+  const row = masterRowPath(list, code);
+  if (row === undefined) return undefined;
+  switch (action) {
+    case 'names':
+    case 'active':
+      return `${row}/${action}`;
+    case 'unit':
+      return MASTER_LIST_META[list].hasUnit ? `${row}/unit` : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * 1 POST of a change. The body is the JSON of the given keys. A bad list, code or action makes no
+ * call and gives { status: 404, body: null }.
+ */
+export function actMaster(
+  target: { list: MasterListKey; code: string | null; action: MasterAction },
+  body: Record<string, string | boolean | null>,
+  call: MasterActCall,
+): Promise<ActAnswer> {
+  const path = masterActPath(target.list, target.code, target.action);
+  if (path === undefined) return Promise.resolve({ status: 404, body: null });
+  return post(path, call.token, call.forward, body);
+}
+
+export type MasterExportOpened =
+  | {
+      status: 'ok';
+      contentType: string;
+      contentDisposition: string;
+      body: ReadableStream<Uint8Array>;
+    }
+  /** 409 master_wb_required: the tables have no active row of West Bengal. */
+  | { status: 'load_first' }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'unavailable' };
+
+const JSON_TYPE = 'application/json; charset=utf-8';
+const MASTERS_FILE = /^masters-\d{8}T\d{6}Z\.json$/;
+const ATTACHMENT = /^attachment; filename="([^"]+)"$/;
+
+/**
+ * GET /admin/v1/master-data/export: the answer headers, then the body as a stream (as
+ * openAuditExport). ok only for 200 with the Content-Type and the file name of the admin group.
+ */
+export async function openMasterExport(
+  call: MasterCall,
+  signal: AbortSignal,
+): Promise<MasterExportOpened> {
+  const path = `${MASTERS_PATH}/export`;
+  const { token, forward } = call;
+  const headersLimit = new AbortController();
+  const timer = setTimeout(() => {
+    headersLimit.abort();
+  }, ADMIN_API_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
+      headers: callHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, headersLimit.signal]),
+    });
+  } catch (error) {
+    logUnavailable(forward, path, { errorName: error instanceof Error ? error.name : 'unknown' });
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+  const contentType = res.headers.get('content-type');
+  const contentDisposition = res.headers.get('content-disposition');
+  const fileName = ATTACHMENT.exec(contentDisposition ?? '')?.[1];
+  if (
+    res.status === 200 &&
+    res.body !== null &&
+    contentType === JSON_TYPE &&
+    contentDisposition !== null &&
+    fileName !== undefined &&
+    MASTERS_FILE.test(fileName)
+  ) {
+    return { status: 'ok', contentType, contentDisposition, body: res.body };
+  }
+  if (res.status === 409 && (await errorBody(res)).code === 'master_wb_required') {
+    return { status: 'load_first' };
+  }
+  await res.body?.cancel().catch(() => undefined);
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 403) return { status: 'forbidden' };
   logUnavailable(forward, path, { status: res.status });
   return { status: 'unavailable' };
 }

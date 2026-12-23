@@ -19,10 +19,11 @@ import {
   readMasterFormErrors,
   readMasterNotice,
   type MasterAction,
+  type MasterQuery,
 } from '../lib/master-view.js';
 
 const NUL = String.fromCharCode(0);
-const NO_QUERY = { q: '', parent: '', active: '', cursor: '' };
+const NO_QUERY: MasterQuery = { q: '', parent: '', active: '', cursor: '' };
 const CURSOR = `${'a'.repeat(20)}.0123456789abcdef`;
 const ACTIONS: readonly MasterAction[] = ['add', 'names', 'active', 'unit'];
 
