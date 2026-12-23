@@ -134,6 +134,20 @@ describe('the public drive', () => {
         { id: 'x_degree', label },
       ]),
     ).toStrictEqual([rule, ownRule]);
+    // The order of the documents does not change the list: the home page groups equal rules.
+    expect(
+      asks([
+        { id: 'x_caste', label, ...own },
+        { id: 'x_mark_sheet', label },
+      ]),
+    ).toStrictEqual([rule, ownRule]);
+    const both = ['image/jpeg', 'application/pdf'];
+    expect(
+      asks([
+        { id: 'x_caste', label, ...own, contentTypes: both },
+        { id: 'x_degree', label, ...own, contentTypes: [...both].reverse() },
+      ]),
+    ).toStrictEqual([{ ...ownRule, contentTypes: ['application/pdf', 'image/jpeg'] }]);
     for (const documents of [[], [rule, ownRule]]) {
       const value = changed((drive) => {
         drive.uploads = { ...(drive.uploads as Json), documents };

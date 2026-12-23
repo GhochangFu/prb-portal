@@ -152,12 +152,21 @@ export async function withoutDriveRights(w: ProfileWorld, fn: () => Promise<void
 }
 
 /** Each read of the list of the drives waits (a table lock) while `fn` runs. */
-export async function withHungDatabase(w: ProfileWorld, fn: () => Promise<void>): Promise<void> {
+export async function withHungDatabase(
+  w: ProfileWorld,
+  fn: (waiting: () => Promise<number>) => Promise<void>,
+): Promise<void> {
   await w.central(async (client) => {
     await client.query('begin');
     try {
       await client.query('lock table drive_database in access exclusive mode');
-      await fn();
+      // The connections of this database that wait for the lock.
+      await fn(async () => {
+        const found = await client.query<{ n: number }>(
+          "select count(*)::int as n from pg_locks where relation = 'drive_database'::regclass and not granted",
+        );
+        return found.rows[0]?.n ?? 0;
+      });
     } finally {
       await client.query('rollback');
     }

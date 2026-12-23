@@ -20,18 +20,21 @@ import {
 } from './public-drives-world.js';
 
 /** The reads of a version since the start of the test. */
-const reads = vi.hoisted(() => ({ count: 0, fail: false, hang: false }));
+const reads = vi.hoisted(() => ({
+  count: 0,
+  fail: false,
+  /** Each read of a version waits for it. */
+  hang: null as Promise<void> | null,
+}));
 
 vi.mock('@prb/drive-config/read', async (importOriginal) => {
   const original = await importOriginal<typeof DriveConfigRead>();
   return {
     ...original,
-    readConfigVersion: (...args: Parameters<typeof original.readConfigVersion>) => {
+    readConfigVersion: async (...args: Parameters<typeof original.readConfigVersion>) => {
       reads.count += 1;
-      if (reads.hang) return new Promise<never>(() => {});
-      if (reads.fail) {
-        return Promise.resolve({ ok: false as const, code: 'content_hash_mismatch' as const });
-      }
+      if (reads.hang !== null) await reads.hang;
+      if (reads.fail) return { ok: false as const, code: 'content_hash_mismatch' as const };
       return original.readConfigVersion(...args);
     },
   };
@@ -47,7 +50,7 @@ const OPEN_ALL = OPEN_C3.map((code) => `open ${code}`);
 beforeEach(() => {
   reads.count = 0;
   reads.fail = false;
-  reads.hang = false;
+  reads.hang = null;
   world().configure({ PUBLIC_DRIVES_IP_LIMIT: '1000' });
 });
 
@@ -199,19 +202,54 @@ describe('the cache of the public list', () => {
     expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
   });
 
-  it('TC-R1-97-13 (e) a load that never ends does not block the later requests', async () => {
+  it('TC-R1-97-13 (e) reads that never end: the next request reads again, with 2 reads at most', async () => {
     const w = world();
     setClock(w, C3);
     const c = await w.c();
-    reads.hang = true;
-    const start = performance.now();
-    expectError(await pub(c), 500, 'internal_error');
-    expect(performance.now() - start).toBeLessThan(15_000);
-    expect(eventsOf(c, 'public_drives_load_failed')).toMatchObject([
-      { level: 50, errorName: 'Error' },
-    ]);
-    reads.hang = false;
+    let release = () => {};
+    reads.hang = new Promise((resolve) => {
+      release = resolve;
+    });
+    try {
+      const start = performance.now();
+      expectError(await pub(c), 500, 'internal_error');
+      expect(performance.now() - start).toBeLessThan(8000);
+      expect(eventsOf(c, 'public_drives_load_failed')).toMatchObject([
+        { level: 50, errorName: 'Error' },
+      ]);
+      expect(reads.count).toBe(1);
+      expectError(await pub(c), 500, 'internal_error');
+      expect(reads.count).toBe(2);
+      // 2 connections are in use. The other connections stay free for the log-in.
+      const third = performance.now();
+      expectError(await pub(c), 500, 'internal_error');
+      expect(performance.now() - third).toBeLessThan(1000);
+      expect(reads.count).toBe(2);
+    } finally {
+      reads.hang = null;
+      release();
+    }
+    await vi.waitFor(async () => {
+      expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+    });
+  }, 40_000);
+
+  it('TC-R1-97-13 (g) a database that hangs: the read ends and gives its connection back', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    await withHungDatabase(w, async (waiting) => {
+      // A request starts only when something waits for it.
+      const answer = Promise.resolve(pub(c));
+      await vi.waitFor(async () => {
+        expect(await waiting()).toBe(1);
+      });
+      expectError(await answer, 500, 'internal_error');
+      expect(await waiting()).toBe(0);
+    });
+    expect(eventsOf(c, 'public_drives_load_failed')).toMatchObject([{ errorCode: '57014' }]);
     expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+    expectSafeLog(c);
   }, 40_000);
 
   it('TC-R1-97-13 (b) no facts and no database give 500 with no detail, then a correct answer', async () => {

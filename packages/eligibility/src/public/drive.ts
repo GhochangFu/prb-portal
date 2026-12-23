@@ -20,7 +20,7 @@ function editDatesOf(window: PublicEditDates): PublicEditDates {
 
 function documentRuleOf(rule: DocumentUploadRule): DocumentUploadRule {
   return {
-    contentTypes: [...rule.contentTypes],
+    contentTypes: [...rule.contentTypes].sort(),
     minBytes: rule.minBytes,
     maxBytes: rule.maxBytes,
   };
@@ -30,14 +30,16 @@ function imageRuleOf(rule: ImageUploadRule): ImageUploadRule {
   return { ...documentRuleOf(rule), widthPx: rule.widthPx, heightPx: rule.heightPx };
 }
 
-/** Each different file rule of the documents, 1 time. The limits of a document win over the file's. */
+/**
+ * Each different file rule of the documents, 1 time. The limits of a document win over the file's.
+ * The order in the drive file does not change the list: equal rules give equal lists.
+ */
 function documentRulesOf(facts: DriveFacts, rules: Pick<RuleConfig, 'documents'>) {
-  const found = new Map<string, DocumentUploadRule>();
+  const found = new Set<string>();
   for (const document of rules.documents) {
-    const rule = documentRuleOf(documentUploadRule(facts.uploads, document));
-    found.set(JSON.stringify(rule), rule);
+    found.add(JSON.stringify(documentRuleOf(documentUploadRule(facts.uploads, document))));
   }
-  return [...found.values()];
+  return [...found].sort().map((key) => JSON.parse(key) as DocumentUploadRule);
 }
 
 /** `newVersionAt`: the live date of the version when it replaced an earlier one, else `null`. */

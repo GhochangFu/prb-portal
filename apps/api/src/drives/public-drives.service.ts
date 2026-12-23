@@ -11,13 +11,16 @@
 // when old facts can serve. A load that does not end in LOAD_MS fails, and the next request starts a
 // new load: 1 dead connection does not stop the list. These waits use the real time.
 //
+// The pool of the database is also the pool of the log-in. Thus the database stops a statement
+// after STATEMENT_MS, and no more than MAX_READS reads run, with those that nobody waits for.
+//
 // The log lines: public_drives_limit_failed (Redis does not answer; the request goes on, lead
 // decision L2), public_drive_unreadable (a version that is not readable; the drive is left out) and
 // public_drives_load_failed. The last 2 come 1 time for each load. No line has an address, a file
 // content or a connection text.
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
-import { listPublicDrives, readConfigVersion } from '@prb/drive-config/read';
+import { listPublicDrives, readConfigVersion, withStatementLimit } from '@prb/drive-config/read';
 import {
   publicDrivesAt,
   publicFactsOf,
@@ -36,7 +39,9 @@ const STALE_MS = 600 * MS;
 
 const LIMIT_WAIT_MS = 500;
 const STALE_WAIT_MS = 1000;
-const LOAD_MS = 10 * MS;
+const LOAD_MS = 5 * MS;
+const STATEMENT_MS = 3 * MS;
+const MAX_READS = 2;
 
 /** The result, or an error when it takes longer. */
 async function within<T>(waitMs: number, result: Promise<T>): Promise<T> {
@@ -63,6 +68,8 @@ interface CachedFacts {
 export class PublicDrivesService {
   private cached: CachedFacts | null = null;
   private loading: Promise<PublicDriveFacts[]> | null = null;
+  /** The reads that did not end. Each has 1 connection. */
+  private reads = 0;
 
   constructor(
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
@@ -141,13 +148,28 @@ export class PublicDrivesService {
     }
   }
 
-  /** The facts of each readable version. Throws when drives are published and none is readable. */
   private async read(requestId: string | null): Promise<PublicDriveFacts[]> {
-    const drives = await listPublicDrives(this.runtime.db);
+    if (this.reads >= MAX_READS) throw new Error('too_many_reads');
+    this.reads += 1;
+    try {
+      return await withStatementLimit(this.runtime.db, STATEMENT_MS, (trx) =>
+        this.readFacts(trx, requestId),
+      );
+    } finally {
+      this.reads -= 1;
+    }
+  }
+
+  /** The facts of each readable version. Throws when drives are published and none is readable. */
+  private async readFacts(
+    db: AccountRuntime['db'],
+    requestId: string | null,
+  ): Promise<PublicDriveFacts[]> {
+    const drives = await listPublicDrives(db);
     const facts: PublicDriveFacts[] = [];
     for (const drive of drives) {
       const { driveCode, version } = drive;
-      const read = await readConfigVersion(this.runtime.db, driveCode, version);
+      const read = await readConfigVersion(db, driveCode, version);
       if (!read.ok) {
         this.logger.warn(
           { event: 'public_drive_unreadable', driveCode, version, code: read.code, requestId },

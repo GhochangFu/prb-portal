@@ -88,7 +88,9 @@ describe('the limit of 1 address of the public list', () => {
     const c = await w.c();
     await w.ra.stopServer();
     try {
+      const start = performance.now();
       const res = await pub(c, { ip: FIRST });
+      expect(performance.now() - start).toBeLessThan(1500);
       expect(res.status).toBe(200);
       expect(windowsOf(res)).toEqual(OPEN_C3.map((code) => `open ${code}`));
       const lines = eventsOf(c, 'public_drives_limit_failed');

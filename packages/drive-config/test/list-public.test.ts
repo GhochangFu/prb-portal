@@ -3,11 +3,11 @@
 // version; `replacesEarlier` is true only when the drive has a superseded version.
 import { readFileSync } from 'node:fs';
 import { encodeUtf8, sha256Hex } from '@prb/drives';
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import type { LogEvent } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listPublicDrives, listReadyDrives } from '../src/read-entry.js';
+import { listPublicDrives, listReadyDrives, withStatementLimit } from '../src/read-entry.js';
 import { publishForTest, seedPublishStaff } from '../src/test-support/index.js';
 import type { PublishStaff } from '../src/test-support/index.js';
 import { corrigendum, record, removeTrees, thirdVersion, tree } from './support/record.js';
@@ -157,5 +157,14 @@ describe('list of the published drives with their live date (prb_app)', () => {
     expect(queries).toHaveLength(2);
     expect(queries[0]?.query.parameters).toStrictEqual([]);
     expect(queries[1]?.query.sql).toBe(queries[0]?.query.sql);
+  });
+  it('TC-R1-97-91 (limit) the database stops a slow statement; the limit does not stay', async () => {
+    expect(await withStatementLimit(app, 5000, (db) => listPublicDrives(db))).toHaveLength(2);
+    const limit = () => sql<{ statement_timeout: string }>`show statement_timeout`.execute(app);
+    const before = await limit();
+    await expect(
+      withStatementLimit(app, 100, (db) => sql`select pg_sleep(20)`.execute(db)),
+    ).rejects.toMatchObject({ code: '57014' });
+    expect((await limit()).rows).toStrictEqual(before.rows);
   });
 });
