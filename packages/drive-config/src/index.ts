@@ -11,6 +11,7 @@ export {
   listPublicDrives,
   listReadyDrives,
   readConfigVersion,
+  withStatementLimit,
 } from './read.js';
 export type {
   LatestVersionResult,

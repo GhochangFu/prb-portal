@@ -20,7 +20,7 @@
 // content or a connection text.
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
-import { listPublicDrives, readConfigVersion } from '@prb/drive-config/read';
+import { listPublicDrives, readConfigVersion, withStatementLimit } from '@prb/drive-config/read';
 import {
   publicDrivesAt,
   publicFactsOf,
@@ -29,7 +29,6 @@ import {
 } from '@prb/eligibility';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
-import { sql, type Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
@@ -153,12 +152,9 @@ export class PublicDrivesService {
     if (this.reads >= MAX_READS) throw new Error('too_many_reads');
     this.reads += 1;
     try {
-      return await this.runtime.db.transaction().execute(async (trx) => {
-        await sql`select pg_catalog.set_config('statement_timeout', ${String(STATEMENT_MS)}, true)`.execute(
-          trx,
-        );
-        return this.readFacts(trx, requestId);
-      });
+      return await withStatementLimit(this.runtime.db, STATEMENT_MS, (trx) =>
+        this.readFacts(trx, requestId),
+      );
     } finally {
       this.reads -= 1;
     }
@@ -166,7 +162,7 @@ export class PublicDrivesService {
 
   /** The facts of each readable version. Throws when drives are published and none is readable. */
   private async readFacts(
-    db: Kysely<unknown>,
+    db: AccountRuntime['db'],
     requestId: string | null,
   ): Promise<PublicDriveFacts[]> {
     const drives = await listPublicDrives(db);

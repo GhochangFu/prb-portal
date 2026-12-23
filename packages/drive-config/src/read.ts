@@ -2,12 +2,13 @@
 // earlier version", §8.4 point 4, §8.6). The stored content is checked against its hash and loaded
 // again: a changed or a wrong content gives no rules. Each query is a fixed `sql` template (with
 // parameters, never sql.raw); a bad drive code or version makes no query. R1-13: the list of the
-// ready drives (R1-29: with their published version). R1-97: the same list with the live date.
+// ready drives (R1-29: with their published version). R1-97: the same list with the live date,
+// and a time limit for the reads of a public route.
 import { DRIVE_CODE_PATTERN, encodeUtf8, loadDriveConfigText, sha256Hex } from '@prb/drives';
 import type { DriveFacts } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
 import { sql } from 'kysely';
-import type { QueryExecutorProvider } from 'kysely';
+import type { Kysely, QueryExecutorProvider, Transaction } from 'kysely';
 
 export type ReadVersionResult =
   | {
@@ -177,4 +178,21 @@ export async function listPublicDrives(db: QueryExecutorProvider): Promise<Publi
     liveAt: row.live_at,
     replacesEarlier: row.replaces_earlier,
   }));
+}
+
+/**
+ * Runs `read` in 1 transaction on 1 connection. The database stops each statement after `limitMs`
+ * (SQL state 57014), so a read that hangs on a lock gives its connection back (R1-97).
+ */
+export async function withStatementLimit<T>(
+  db: Kysely<unknown>,
+  limitMs: number,
+  read: (trx: Transaction<unknown>) => Promise<T>,
+): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await sql`select pg_catalog.set_config('statement_timeout', ${String(limitMs)}, true)`.execute(
+      trx,
+    );
+    return read(trx);
+  });
 }
