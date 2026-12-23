@@ -11,7 +11,7 @@ import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form'
 import type { DriveListItem } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
-import type { Lang } from '@prb/ui';
+import { formatNumber, t, type Lang, type MessageKey } from '@prb/ui';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -432,6 +432,38 @@ const PAGES: Readonly<Record<string, readonly PageState[]>> = {
   ],
 };
 
+/**
+ * The additions that the plan names: 1 new entry of a page, directly after an entry of before. All
+ * other entries are the entries of the fixed list. Task C1: the count of the complete sections in the
+ * head of the profile page (the sample; the summary strip also keeps it).
+ */
+const ADDED: Readonly<
+  Record<string, readonly { after: MessageKey; oneOf: (lang: Lang) => readonly string[] }[]>
+> = {
+  profile: [
+    {
+      after: 'profile.intro',
+      oneOf: (lang) =>
+        [0, 1, 2, 3, 4, 5].map((n) =>
+          t(lang, 'profile.sectionsComplete', { n: formatNumber(n, lang) }),
+        ),
+    },
+  ],
+};
+
+/** The list with no permitted addition. An addition that is not at its place fails. */
+function withoutAdded(page: string, lang: Lang, list: readonly string[]): string[] {
+  const out = [...list];
+  for (const { after, oneOf } of ADDED[page] ?? []) {
+    const index = out.indexOf(`text ${t(lang, after)}`) + 1;
+    expect(index, `${lang} ${after}`).toBeGreaterThan(0);
+    const permitted = oneOf(lang).map((text) => `text ${text}`);
+    expect(permitted, `${lang} addition after ${after}`).toContain(out[index]);
+    out.splice(index, 1);
+  }
+  return out;
+}
+
 type Lists = Record<string, Record<string, string[]>>;
 
 async function listOf(state: PageState, lang: Lang): Promise<string[]> {
@@ -528,7 +560,7 @@ describe('the content of the inner pages', () => {
         for (const { name } of states) {
           const list = now[lang]?.[name] ?? [];
           expect(list.length, `${lang} ${name}`).toBeGreaterThan(0);
-          expect(comparable(list), `${lang} ${name}`).toEqual(
+          expect(comparable(withoutAdded(page, lang, list)), `${lang} ${name}`).toEqual(
             comparable(before[lang]?.[name] ?? []),
           );
         }

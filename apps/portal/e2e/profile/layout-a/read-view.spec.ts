@@ -152,7 +152,10 @@ test.describe('the read view of the profile in layout A', () => {
     }
   });
 
-  test('TC-R1-78-05 the values are in 2 columns from 768 px', async ({ page, world }) => {
+  test('TC-R1-78-05 the values are in 2 columns from 768 px and in 3 from 1200 px', async ({
+    page,
+    world,
+  }) => {
     await fullA1(page, world);
     for (const viewport of [V1280, V1024, V768]) {
       const label = String(viewport.width);
@@ -166,10 +169,20 @@ test.describe('the read view of the profile in layout A', () => {
       const name = await boxOf(row("Candidate's name"));
       const birth = await boxOf(row('Date of birth'));
       const father = await boxOf(row("Father's name"));
+      const mother = await boxOf(row("Mother's name"));
       near(birth.top, name.top, `${label} name and birth`, 1);
       expect(birth.left, label).toBeGreaterThan(name.left);
-      expect(father.top, label).toBeGreaterThanOrEqual(name.bottom - 0.5);
-      near(father.left, name.left, `${label} father left`, 1);
+      // R1-97 (owner answer Q12 a): the third value starts row 2 below 1200 px, and is in row 1
+      // from 1200 px.
+      const wide = viewport.width >= 1200;
+      expect(await columnsOf(personal.locator('dl')), label).toBe(wide ? 3 : 2);
+      if (wide) {
+        near(father.top, name.top, `${label} name and father`, 1);
+        expect(father.left, label).toBeGreaterThan(birth.left);
+      }
+      const second = wide ? mother : father;
+      expect(second.top, label).toBeGreaterThanOrEqual(name.bottom - 0.5);
+      near(second.left, name.left, `${label} row 2 left`, 1);
 
       const rows = await personal.locator('.rb-review-row').all();
       const boxes = await Promise.all(rows.map((item) => boxOf(item)));
