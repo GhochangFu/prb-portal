@@ -238,6 +238,11 @@ describe('the outcomes of the admin group', () => {
       field: null,
       message: CONTACT_TEXT.noticeFailed,
     });
+    // The create that replaces a request ended the earlier one too: the text must say it.
+    const replaced = contactErrorOf({ kind: 'error', code: 'notice_failed' }, true);
+    expect(replaced).toEqual({ field: null, message: CONTACT_TEXT.noticeFailedReplace });
+    expect(CONTACT_TEXT.noticeFailedReplace).toContain('The earlier request is also ended.');
+    expect(CONTACT_TEXT.noticeFailedReplace).not.toContain('nothing changed');
   });
 });
 

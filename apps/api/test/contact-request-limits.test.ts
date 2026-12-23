@@ -6,7 +6,7 @@ import type { CandidateAccount } from '@prb/accounts';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { accountSubjects } from '../src/account/session/login-attempts.store.js';
-import { ACC, type AccountWorld, type ApiApp } from './account-world.js';
+import { ACC, eventsOf, type AccountWorld, type ApiApp } from './account-world.js';
 import {
   A1,
   N1,
@@ -92,6 +92,36 @@ async function expectUnchanged({ w, a1, requestId }: Setup): Promise<void> {
 }
 
 describe('the limits of the public steps', () => {
+  it('TC-R1-105-49 (log) a refused try gives 1 log line, the same for a real and an unknown account', async () => {
+    const { w, c } = await setup();
+    const sent = await sendCodes(w, c, PERSON_1, { ip: ipn(1) });
+    const lines = () => eventsOf(c, 'contact_request_code_refused');
+    const real = await postComplete(c, PERSON_1, wrongPair(sent), { ip: ipn(2) });
+    const unknown = await postComplete(c, NOBODY, WRONG, { ip: ipn(3) });
+    for (const res of [real, unknown]) expectInvalid(res);
+    expect(lines()).toHaveLength(2);
+    expect(lines()[0]).toMatchObject({ ip: ipn(2), requestId: real.headers['x-request-id'] });
+    expect(lines()[1]).toMatchObject({ ip: ipn(3), requestId: unknown.headers['x-request-id'] });
+    // The 2 lines have the same keys: the log does not show which account exists.
+    expect(Object.keys(lines()[0] ?? {}).sort()).toEqual(Object.keys(lines()[1] ?? {}).sort());
+
+    // A right pair gives no such line.
+    expect((await postComplete(c, PERSON_1, sent, { ip: ipn(4) })).status).toBe(204);
+    expect(lines()).toHaveLength(2);
+  });
+
+  it('TC-R1-105-49 (log of the address) the limit of the address gives 1 log line for each 429', async () => {
+    const { c } = await setup();
+    let res = await postComplete(c, NOBODY, WRONG, { ip: ipn(1) });
+    for (let n = 0; n < 200 && res.status !== 429; n += 1) {
+      res = await postComplete(c, NOBODY, WRONG, { ip: ipn(1) });
+    }
+    expect(res.status).toBe(429);
+    const limited = eventsOf(c, 'contact_request_limited');
+    expect(limited).toHaveLength(1);
+    expect(limited[0]).toMatchObject({ ip: ipn(1), requestId: res.headers['x-request-id'] });
+  });
+
   it('TC-R1-105-49 (a) the 6th codes of an account in 1 hour send nothing, and A2 gets its codes', async () => {
     const s = await setup();
     const { w, c } = s;
