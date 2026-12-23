@@ -42,6 +42,8 @@ async function answer(page: Page, path: string, status: number, body?: unknown):
 async function requestStates(page: Page, lang: Lang, check: Check): Promise<void> {
   const path = pagePath(lang, '/contact-request');
   await page.goto(path);
+  // The button is disabled until the page is hydrated: its colours change after that.
+  await expect(mainButton(page, textOf(lang, 'contactRequest.send'))).toBeEnabled();
   await check(`${path} empty`);
   await mainButton(page, textOf(lang, 'contactRequest.send')).click();
   await expect(summary(page)).toBeVisible();
@@ -70,11 +72,11 @@ async function requestStates(page: Page, lang: Lang, check: Check): Promise<void
 // The states of the banner on the dashboard, and the banner on the profile.
 async function bannerStates(page: Page, lang: Lang, check: Check): Promise<void> {
   await page.goto(pagePath(lang, '/profile'));
-  await expect(page.locator('#contact-request-banner-h2')).toBeVisible();
+  await expect(mainButton(page, textOf(lang, 'contactRequest.refuse'))).toBeEnabled();
   await check(`${pagePath(lang, '/profile')} with the banner`);
   const path = pagePath(lang, '/dashboard');
   await page.goto(path);
-  await expect(page.locator('#contact-request-banner-h2')).toBeVisible();
+  await expect(mainButton(page, textOf(lang, 'contactRequest.refuse'))).toBeEnabled();
   await check(`${path} with the banner`);
   await mainButton(page, textOf(lang, 'contactRequest.refuse')).click();
   await expect(page.locator('#contact-request-banner-h2')).toBeFocused();
