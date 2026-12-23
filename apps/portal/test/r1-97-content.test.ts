@@ -461,7 +461,21 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
     expect(permitted, `${lang} addition after ${after}`).toContain(out[index]);
     out.splice(index, 1);
   }
+  if (page === 'advertisements') withoutCategory(lang, out);
   return out;
+}
+
+/**
+ * Task C2: the category of the candidate is directly after the fee for this category, in each drive
+ * that has a category for the profile (`categoryLabel`).
+ */
+function withoutCategory(lang: Lang, out: string[]): void {
+  const label = `text ${t(lang, 'frame.category')}:`;
+  for (let at = out.indexOf(label); at !== -1; at = out.indexOf(label)) {
+    expect(out[at - 1], `${lang} the entry before the category`).toMatch(/^text .*₹[0-9০-৯]+$/);
+    expect(out[at + 1], `${lang} category`).toBe(`text ${lang === 'en' ? 'General' : 'সাধারণ'}`);
+    out.splice(at, 2);
+  }
 }
 
 type Lists = Record<string, Record<string, string[]>>;

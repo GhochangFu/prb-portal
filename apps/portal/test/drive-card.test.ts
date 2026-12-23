@@ -2,7 +2,7 @@
 // The drive card of the Advertisements list in layout A (R1-62, revamp §6.5): 1 overall
 // eligibility badge under the name, the compact card, the grid of the list, and the page title.
 import type { DriveListItem, DriveRuleItem, Overall } from '@prb/eligibility';
-import { formatDateTime, t } from '@prb/ui';
+import { formatDateTime, t, type MessageKey } from '@prb/ui';
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -211,6 +211,148 @@ describe('the drive card in layout A', () => {
     const empty = render(createElement(DrivesScreen, { lang: 'en', drives: [] }));
     expect(empty.container.querySelector('.rb-drive-grid')).toBeNull();
     expect(empty.container.textContent).toContain(t('en', 'drives.empty'));
+  });
+
+  it('TC-R1-97-63 (unit) the facts and the rules of a card', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const article = card(lang, driveItem(CODE));
+      const fee = t(lang, 'drives.fee', { amount: lang === 'en' ? '₹170' : '₹১৭০' });
+      const category = `${t(lang, 'frame.category')}: ${lang === 'en' ? 'General' : 'সাধারণ'}`;
+      expect(
+        Array.from(article.querySelectorAll('.rb-drive-fact'), (fact) => fact.textContent),
+      ).toEqual([fee, category]);
+      // The value of a fact is the strong part.
+      expect(
+        Array.from(article.querySelectorAll('.rb-drive-value'), (value) => value.textContent),
+      ).toEqual([
+        lang === 'en' ? '₹170' : '₹১৭০',
+        lang === 'en' ? 'General' : 'সাধারণ',
+        formatDateTime(driveItem(CODE).closesAt, lang),
+      ]);
+      const head = article.querySelector('.rb-drive-head');
+      expect(head?.querySelectorAll('h2, .rb-badge, .rb-id')).toHaveLength(3);
+      cleanup();
+    }
+  });
+
+  it('TC-R1-97-64 each state of an advertisement', () => {
+    const rules = Array.from({ length: 12 }, (_, index): DriveRuleItem => ({
+      ...AGE,
+      ruleId: `r${String(index)}`,
+      value: index % 2 === 0 ? AGE.value : null,
+    }));
+    const base = driveItem(CODE);
+    const cases: readonly {
+      name: string;
+      item: DriveListItem;
+      facts: number;
+      rows: number;
+      start: boolean;
+      texts: readonly MessageKey[];
+    }[] = [
+      {
+        name: 'upcoming',
+        item: driveItem(CODE, { window: 'upcoming', canStart: false }),
+        facts: 2,
+        rows: 1,
+        start: false,
+        texts: ['drives.badge.eligible'],
+      },
+      {
+        name: 'not eligible',
+        item: itemOf('not_eligible'),
+        facts: 2,
+        rows: 1,
+        start: false,
+        texts: ['drives.cannotApply', 'drives.cannotApplyHelp', 'drives.editProfile'],
+      },
+      {
+        name: 'profile not complete',
+        item: { ...itemOf('profile_incomplete'), categoryLabel: null },
+        facts: 0,
+        rows: 0,
+        start: false,
+        texts: ['drives.badge.profile_incomplete'],
+      },
+      {
+        name: 'sections missing',
+        item: driveItem(CODE, {
+          eligibility: { ...base.eligibility, missingSections: ['education', 'languages'] },
+        }),
+        facts: 2,
+        rows: 1,
+        start: true,
+        texts: [],
+      },
+      {
+        name: 'no fee',
+        item: driveItem(CODE, { fee: { onlinePaise: 0 } }),
+        facts: 2,
+        rows: 1,
+        start: true,
+        texts: ['drives.noFee'],
+      },
+      {
+        name: 'fee null',
+        item: driveItem(CODE, { fee: null }),
+        facts: 1,
+        rows: 1,
+        start: true,
+        texts: [],
+      },
+      {
+        name: 'category null',
+        item: driveItem(CODE, { categoryLabel: null }),
+        facts: 1,
+        rows: 1,
+        start: true,
+        texts: [],
+      },
+      {
+        name: '12 rules',
+        item: driveItem(CODE, { eligibility: { ...base.eligibility, rules } }),
+        facts: 2,
+        rows: 12,
+        start: true,
+        texts: [],
+      },
+    ];
+    for (const lang of ['en', 'bn'] as const) {
+      for (const { name, item, facts, rows, start, texts } of cases) {
+        const label = `${lang} ${name}`;
+        const article = card(lang, item);
+        expect(article.querySelector('.rb-badge')?.textContent, label).toBe(
+          t(lang, `drives.badge.${item.eligibility.overall}`),
+        );
+        for (const key of texts) expect(article.textContent, label).toContain(t(lang, key));
+        const upcoming = item.window === 'upcoming';
+        const dateKey = item.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate';
+        expect(article.querySelector('.rb-deadline')?.textContent, label).toBe(
+          upcoming
+            ? t(lang, 'drives.opensOn', { date: formatDateTime(item.opensAt, lang) })
+            : t(lang, dateKey, { date: formatDateTime(item.closesAt, lang) }),
+        );
+        expect(article.querySelectorAll('.rb-drive-fact'), label).toHaveLength(facts);
+        expect(article.querySelectorAll('.rb-checks > div'), label).toHaveLength(rows);
+        const links = Array.from(article.querySelectorAll('a'), (a) => a.getAttribute('href'));
+        const prefix = lang === 'en' ? '' : '/bn';
+        expect(links, label).toEqual([
+          ...(name === 'not eligible' ? [`${prefix}/profile`] : []),
+          ...(start ? [`${prefix}/drives/${CODE}/apply`] : []),
+        ]);
+        // No empty cell, and no word of the code.
+        const parts = '.rb-drive-label, .rb-drive-value, .rb-drive-fact, .rb-card-body, p, dt, dd';
+        for (const part of article.querySelectorAll(parts)) {
+          expect(part.textContent.trim(), `${label} ${part.className}`).not.toBe('');
+        }
+        expect(article.textContent, label).not.toMatch(/null|undefined|\{/);
+        cleanup();
+      }
+      const empty = render(createElement(DrivesScreen, { lang, drives: [] }));
+      expect(empty.container.textContent, lang).toContain(t(lang, 'drives.empty'));
+      expect(empty.container.querySelectorAll('article'), lang).toHaveLength(0);
+      cleanup();
+    }
   });
 
   it('TC-R1-62-36 (unit) the title of the Advertisements page', () => {

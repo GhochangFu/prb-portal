@@ -1,5 +1,5 @@
-// The Advertisements list in layout A (R1-62, revamp §6.5): the cards in 2 columns from 768 px,
-// the compact sizes, the overall eligibility badge, and the sizes of the profile screen in layout A
+// The Advertisements list in layout A (R1-62, revamp §6.5): 1 card of the full width for
+// each drive (R1-97, owner answer Q13 a; 2 columns before), the facts of a card, the compact sizes, the overall eligibility badge, and the sizes of the profile screen in layout A
 // (TC-R1-62-30, changed by R1-78). Project `profile` (needs the services).
 import { readFile } from 'node:fs/promises';
 import { t } from '@prb/ui';
@@ -76,7 +76,7 @@ async function styleOf(locator: Locator, property: string): Promise<string> {
   );
 }
 
-/** At a width under 768 px: 1 column, each card as wide as the content box of main. */
+/** At each width: 1 column, each card as wide as the content box of main. */
 async function oneColumn(page: Page, label: string): Promise<void> {
   await expect(cards(page)).toHaveCount(3);
   expect(await columnsOf(grid(page)), label).toBe(1);
@@ -114,7 +114,10 @@ test.describe('the Advertisements list in layout A', () => {
     expect(await father.evaluate((element) => element.getBoundingClientRect().height)).toBe(38);
   });
 
-  test('TC-R1-62-01 2 columns of cards at 1280 px', async ({ page, drives }) => {
+  test('TC-R1-62-01 1 card of the full width for each drive at 1280 px', async ({
+    page,
+    drives,
+  }) => {
     await page.setViewportSize(V1280);
     await drives.cand(page, P1);
     await open(page, '/drives');
@@ -123,19 +126,7 @@ test.describe('the Advertisements list in layout A', () => {
     await expect(cards(page)).toHaveCount(3);
     await expect(cards(page).locator('h2')).toHaveText(CARDS.map((card) => card.name));
 
-    const [b1, b2, b3] = [
-      await boxOf(cards(page).nth(0)),
-      await boxOf(cards(page).nth(1)),
-      await boxOf(cards(page).nth(2)),
-    ];
-    near(b2.top, b1.top, 'card 2 top');
-    expect(b2.left, 'card 2 left').toBeGreaterThan(b1.right);
-    expect(b3.top, 'card 3 top').toBeGreaterThanOrEqual(b1.bottom - 0.5);
-    near(b3.left, b1.left, 'card 3 left', 0.5);
-    near(b2.width, b1.width, 'card widths');
-    const gap = parseFloat(await styleOf(grid(page), 'column-gap'));
-    const content = await contentBoxOf(page.locator('main'));
-    near(2 * b1.width + gap, content.width, '2 columns and the gap');
+    await oneColumn(page, '1280 px');
 
     for (const [index, data] of CARDS.entries()) {
       const label = `card ${String(index + 1)}`;
@@ -169,8 +160,7 @@ test.describe('the Advertisements list in layout A', () => {
     await drives.cand(page, P1);
     await page.setViewportSize(V768);
     await open(page, '/drives');
-    await expect(cards(page)).toHaveCount(3);
-    expect(await columnsOf(grid(page)), '768 px').toBe(2);
+    await oneColumn(page, '768 px');
 
     await page.setViewportSize(V767);
     await open(page, '/drives');
@@ -230,7 +220,7 @@ test.describe('the Advertisements list in layout A', () => {
     await drives.cand(page, P2);
     await open(page, '/drives');
     await expect(cards(page)).toHaveCount(3);
-    expect(await columnsOf(grid(page))).toBe(2);
+    expect(await columnsOf(grid(page))).toBe(1);
     for (const card of await cards(page).all()) {
       await expect(card.locator('.rb-badge')).toHaveText('You cannot apply');
       await expect(
@@ -269,7 +259,7 @@ test.describe('the Advertisements list in layout A', () => {
     expect(before).toBe(true);
     const content = await contentBoxOf(page.locator('main'));
     near((await boxOf(notice)).width, content.width, 'notice width');
-    expect(await columnsOf(grid(page))).toBe(2);
+    expect(await columnsOf(grid(page))).toBe(1);
     for (const card of await cards(page).all()) {
       await expect(card.locator('.rb-badge')).toHaveText('Complete your profile');
       await expect(card.locator('.rb-deadline')).toContainText('Last date to apply and pay');
@@ -352,41 +342,199 @@ test.describe('the Advertisements list in layout A', () => {
       expect(await cutTexts(page, CARD_TEXTS), label).toEqual([]);
       expect(await page.evaluate(findReflowProblems, viewport.width), label).toEqual([]);
       expect(await scrollWidth(page), label).toBe(viewport.width);
-      const columns = await columnsOf(grid(page));
-      if (viewport === V1280) expect(columns, label).toBe(2);
-      else expect([1, 2], label).toContain(columns);
+      expect(await columnsOf(grid(page)), label).toBe(1);
     }
   });
 
   // Lead request of 2026-12-17 (nit of PR #99): the card showed an empty band of 38 px more than
   // the card padding between the last rule row and the band "Last date", and 14 px between that
-  // band and the foot. The 3rd card at 1280 px is alone in its
-  // row, and each card at 390 px is alone in its row: no equal-height stretch adds space there.
-  test('TC-R1-62-47 no empty band between the last rule row and the last date', async ({
+  // band and the foot. R1-97: the last date is in the facts above the rules, thus the last rule row
+  // is directly above the foot, and the facts are directly above the rules.
+  test('TC-R1-62-47 no empty band below the facts or below the last rule row', async ({
     page,
     drives,
   }) => {
     await drives.cand(page, P1);
-    for (const [viewport, indexes] of [
-      [V1280, [2]],
-      [V390, [0, 1, 2]],
-    ] as const) {
+    for (const viewport of [V1280, V390]) {
       await page.setViewportSize(viewport);
       await open(page, '/drives');
       await expect(cards(page)).toHaveCount(3);
-      for (const index of indexes) {
+      for (const index of [0, 1, 2]) {
         const label = `${String(viewport.width)} px card ${String(index + 1)}`;
         const card = cards(page).nth(index);
         const body = card.locator('.rb-card-body');
         const last = body.locator(':scope > :last-child');
         await expect(last, label).toHaveClass(/\brb-checks\b/);
         const pad = Number.parseFloat(await styleOf(body, 'padding-bottom'));
-        const gap = (await boxOf(card.locator('.rb-deadline'))).top - (await boxOf(last)).bottom;
-        near(gap, pad, `${label} gap`, 0.5);
-        const deadline = await boxOf(card.locator('.rb-deadline'));
         const foot = await boxOf(card.locator('.rb-card-foot'));
-        near(foot.top - deadline.bottom, 0, `${label} last date to foot`, 0.5);
+        near(foot.top - (await boxOf(last)).bottom, pad, `${label} gap`, 0.5);
+        const facts = await boxOf(card.locator('.rb-drive-fact').last());
+        near((await boxOf(body)).top - facts.bottom, 0, `${label} facts to rules`, 0.5);
       }
+    }
+  });
+});
+
+// R1-97 Task C2 (package C, the sample `#drives`).
+test.describe('the condensed advertisements', () => {
+  const V1366 = { width: 1366, height: 768 };
+  const V375 = { width: 375, height: 812 };
+  const V320 = { width: 320, height: 800 };
+  const FEES = { en: ['₹170', '₹170', '₹270'], bn: ['₹১৭০', '₹১৭০', '₹২৭০'] } as const;
+  const LAST = ['29 March 2024, 11:59 pm', '5 April 2024, 11:59 pm', '7 April 2024, 11:59 pm'];
+
+  test.beforeEach(async ({ drives }) => {
+    await drives.seedD4();
+  });
+
+  test('TC-R1-97-63 the parts of each advertisement', async ({ page, drives }) => {
+    await drives.setClock(T1);
+    await drives.cand(page, P1);
+    for (const lang of ['en', 'bn'] as const) {
+      for (const viewport of [V1366, V375]) {
+        const wide = viewport === V1366;
+        await page.setViewportSize(viewport);
+        await open(page, lang === 'en' ? '/drives' : '/bn/drives');
+        await expect(page.locator('main .rb-inner-head h1')).toHaveText(t(lang, 'drives.title'));
+        await oneColumn(page, `${lang} ${String(viewport.width)}`);
+        for (const [index, data] of CARDS.entries()) {
+          const label = `${lang} ${String(viewport.width)} card ${String(index + 1)}`;
+          const card = cards(page).nth(index);
+          if (lang === 'en') await expect(card.locator('h2'), label).toHaveText(data.name);
+          await expect(card.locator('.rb-id'), label).toHaveText(data.number);
+          const badge = card.locator('.rb-badge');
+          await expect(badge, label).toHaveText(t(lang, 'drives.badge.eligible'));
+          await expect(badge.locator('svg'), label).toHaveCount(1);
+          const last = card.locator('.rb-deadline');
+          if (lang === 'en') {
+            await expect(last, label).toHaveText(
+              t('en', 'drives.lastDate', { date: LAST[index] ?? '' }),
+            );
+          } else {
+            await expect(last, label).toHaveText(/:\s*[০-৯]+ .+ ২০২৪, রাত ১১:৫৯$/);
+          }
+          const facts = card.locator('.rb-drive-fact');
+          await expect(facts, label).toHaveText([
+            t(lang, 'drives.fee', { amount: FEES[lang][index] ?? '' }),
+            `${t(lang, 'frame.category')}: ${lang === 'en' ? 'General' : 'সাধারণ'}`,
+          ]);
+
+          // The facts are 1 strip below the head and above the rules.
+          const [head, date, fee, category, body] = [
+            await boxOf(card.locator('.rb-drive-head')),
+            await boxOf(last),
+            await boxOf(facts.nth(0)),
+            await boxOf(facts.nth(1)),
+            await boxOf(card.locator('.rb-card-body')),
+          ];
+          near(date.top, head.bottom, `${label} the last date is below the head`);
+          near(category.top, fee.top, `${label} fee and category`);
+          expect(category.left, label).toBeGreaterThanOrEqual(fee.right - 0.5);
+          if (wide) {
+            near(fee.top, date.top, `${label} 1 row of facts`);
+            expect(fee.left, label).toBeGreaterThanOrEqual(date.right - 0.5);
+          } else {
+            near(fee.top, date.bottom, `${label} 2 rows of facts`);
+          }
+          near(body.top, fee.bottom, `${label} the rules are below the facts`);
+
+          // Each rule has its result word at the right side.
+          const rows = card.locator('.rb-checks > div');
+          expect(await rows.count(), label).toBeGreaterThan(0);
+          for (const row of await rows.all()) {
+            const word = row.locator('dd > span').first();
+            await expect(word, label).toHaveText(t(lang, 'eligible.meets'));
+            await expect(word.locator('svg'), label).toHaveCount(1);
+            if (!wide) continue;
+            const text = await boxOf(row.locator('dt'));
+            const result = await boxOf(word);
+            expect(result.left, label).toBeGreaterThan(text.right);
+            near(result.right, (await boxOf(row)).right, `${label} result at the right`);
+          }
+          await expect(card.getByRole('link'), label).toHaveCount(1);
+          await expect(card.getByRole('link'), label).toHaveText(
+            `${t(lang, 'drives.start')} ${await card.locator('h2').innerText()}`,
+          );
+        }
+        // No data has the file of "Information to applicants" or an age limit for the candidate.
+        const main = page.locator('main');
+        await expect(main.getByRole('button')).toHaveCount(0);
+        await expect(main).not.toContainText(/Information to applicants|Age limit for you/i);
+        expect(await cutTexts(page, CARD_TEXTS)).toEqual([]);
+      }
+    }
+  });
+
+  test('TC-R1-97-63 (lines) a date, a number with its unit and a slash stay on their line', async ({
+    page,
+    drives,
+  }) => {
+    await drives.setClock(T1);
+    await drives.cand(page, P1);
+    for (const size of ['100', '120'] as const) {
+      await setDisplayCookies(page.context(), { size }, ORIGIN);
+      for (const lang of ['en', 'bn'] as const) {
+        await page.setViewportSize(V320);
+        await open(page, lang === 'en' ? '/drives' : '/bn/drives');
+        const label = `${lang} ${size}`;
+        const broken = await page.locator('main article').evaluateAll((articles) => {
+          const kept =
+            /\d{1,2} (?:January|March|April) \d{4}|[০-৯]{1,2} \p{L}[\p{L}\p{M}]* [০-৯]{4}|\d+:\d+ [ap]m|রাত [০-৯]+:[০-৯]+|[\d০-৯]+ (?:years|months|days|বছর|মাস|দিন)|\S+ \/|₹[\d০-৯]+/gu;
+          const found: string[] = [];
+          for (const article of articles) {
+            const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              const holder = node.parentElement;
+              if (holder === null || holder.closest('.rb-sr, svg') !== null) continue;
+              const text = (node.textContent ?? '').replaceAll('\u00a0', ' ');
+              for (const match of text.matchAll(kept)) {
+                const range = document.createRange();
+                range.setStart(node, match.index);
+                range.setEnd(node, match.index + match[0].length);
+                const tops = new Set(
+                  Array.from(range.getClientRects(), (box) => Math.round(box.top)),
+                );
+                if (tops.size > 1) found.push(match[0]);
+              }
+            }
+          }
+          return found;
+        });
+        expect(broken, label).toEqual([]);
+        expect(await page.evaluate(findReflowProblems, 320), label).toEqual([]);
+        expect(await cutTexts(page, CARD_TEXTS), label).toEqual([]);
+      }
+    }
+  });
+
+  test('TC-R1-97-64 a candidate who cannot apply, and a profile that is not complete', async ({
+    page,
+    drives,
+  }) => {
+    await drives.setClock(T1);
+    await page.setViewportSize(V1366);
+    await drives.cand(page, P2);
+    await open(page, '/drives');
+    await expect(cards(page)).toHaveCount(3);
+    for (const card of await cards(page).all()) {
+      // The warning is below the rules, and the last fact is not an empty cell.
+      const notice = await boxOf(card.locator('.rb-notice'));
+      expect(notice.top).toBeGreaterThanOrEqual((await boxOf(card.locator('.rb-checks'))).bottom);
+      inside(notice, await boxOf(card), 'notice');
+      for (const fact of await card.locator('.rb-drive-fact').all()) {
+        await expect(fact).toHaveText(/\S/);
+      }
+      await expect(card.locator('.rb-card-foot')).toHaveCount(0);
+    }
+    await drives.cand(page, { ...P1, sections: ['personal'] });
+    await open(page, '/drives');
+    await expect(cards(page)).toHaveCount(3);
+    for (const card of await cards(page).all()) {
+      await expect(card.locator('.rb-drive-fact, .rb-card-body, .rb-card-foot')).toHaveCount(0);
+      const box = await boxOf(card);
+      const date = await boxOf(card.locator('.rb-deadline'));
+      near(date.width, box.width, 'the only fact has the width of the card', 2.5);
+      near(date.bottom, box.bottom, 'no empty band below the last date', 2);
     }
   });
 });
