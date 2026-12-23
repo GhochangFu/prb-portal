@@ -18,32 +18,33 @@ console.
 
 ## Layout
 
-| Path                    | Content                                                                                                                                 |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`              | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                       |
-| `apps/otp`              | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                               |
-| `apps/worker`           | BullMQ worker for the queue jobs.                                                                                                       |
-| `apps/portal`           | Next.js candidate portal.                                                                                                               |
-| `apps/console`          | Next.js admin console.                                                                                                                  |
-| `apps/ui-gallery`       | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                               |
-| `packages/config`       | `loadConfig()`: typed and validated settings.                                                                                           |
-| `packages/db`           | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                   |
-| `packages/summary`      | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                 |
-| `packages/notify`       | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                            |
-| `packages/rules`        | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                            |
-| `packages/drives`       | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                |
-| `packages/drive-config` | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions and the publish of the versions. |
-| `packages/http`         | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                             |
-| `packages/telemetry`    | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
-| `packages/accounts`     | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
-| `packages/duplicates`   | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
-| `packages/holds`        | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job. |
-| `packages/bot-check`    | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
-| `packages/ui`           | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
-| `packages/testing`      | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
-| `packages/repo-tests`   | Checks of the repository files, the images and the dev stack.                                                                           |
-| `infra/dev`             | Local development stack (Docker Compose).                                                                                               |
-| `drives/`               | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").           |
+| Path                        | Content                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                  | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                       |
+| `apps/otp`                  | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                               |
+| `apps/worker`               | BullMQ worker for the queue jobs.                                                                                                       |
+| `apps/portal`               | Next.js candidate portal.                                                                                                               |
+| `apps/console`              | Next.js admin console.                                                                                                                  |
+| `apps/ui-gallery`           | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                               |
+| `packages/config`           | `loadConfig()`: typed and validated settings.                                                                                           |
+| `packages/db`               | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                   |
+| `packages/summary`          | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                 |
+| `packages/notify`           | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                            |
+| `packages/rules`            | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                            |
+| `packages/drives`           | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                |
+| `packages/drive-config`     | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions and the publish of the versions. |
+| `packages/http`             | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                             |
+| `packages/telemetry`        | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
+| `packages/accounts`         | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
+| `packages/duplicates`       | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
+| `packages/holds`            | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job. |
+| `packages/contact-requests` | `@prb/contact-requests`: the staff change of lost contact details (R1-105): the time rules, the body parser, the masks, the store.      |
+| `packages/bot-check`        | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
+| `packages/ui`               | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
+| `packages/testing`          | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
+| `packages/repo-tests`       | Checks of the repository files, the images and the dev stack.                                                                           |
+| `infra/dev`                 | Local development stack (Docker Compose).                                                                                               |
+| `drives/`                   | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").           |
 
 ## Commands
 
