@@ -340,6 +340,8 @@ export function createWorld(connections: Connections): World {
       await asAdmin(async (c) => {
         await c.query('set session_replication_role = replica');
         await c.query('delete from public.candidate_profile');
+        // R1-105: the contact change requests refer to the accounts.
+        await c.query('delete from public.contact_request');
         await c.query('delete from public.candidate_account');
         await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
         await c.query('delete from public.police_station');

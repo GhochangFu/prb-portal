@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../lib/candidate-api.server.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadAccount: vi.fn(),
+  loadContactRequest: vi.fn(() => Promise.resolve({ status: 'ok', value: { open: false } })),
 }));
 
 const { DashboardScreen, dashboardMetadata, dashboardPage } =

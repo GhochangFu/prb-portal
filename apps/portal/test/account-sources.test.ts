@@ -18,8 +18,21 @@ function walk(dir: string): string[] {
   return found;
 }
 
-const LIB_FILES = new Set(['pow.ts', 'bot-check.client.ts', 'otp-state.ts', 'return-to.ts']);
-const APP_DIRS = new Set(['sign-up', 'log-in', 'log-out', 'reset-password', 'account']);
+const LIB_FILES = new Set([
+  'pow.ts',
+  'bot-check.client.ts',
+  'otp-state.ts',
+  'return-to.ts',
+  'contact-request-view.ts',
+]);
+const APP_DIRS = new Set([
+  'sign-up',
+  'log-in',
+  'log-out',
+  'reset-password',
+  'account',
+  'contact-request',
+]);
 
 // The files of the account screens, as paths from apps/portal with '/'.
 function accountSources(): string[] {
@@ -81,6 +94,11 @@ describe('the sources of the account screens', () => {
       'lib/pow.ts',
       'lib/bot-check.client.ts',
       'components/account/messages.ts',
+      'components/account/ContactRequestFlow.tsx',
+      'components/account/ContactRequestBanner.tsx',
+      'lib/contact-request-view.ts',
+      'app/contact-request/page.tsx',
+      'app/bn/contact-request/page.tsx',
     ]) {
       expect(files).toContain(name);
     }

@@ -13,6 +13,7 @@ import {
   R1_93_KEYS,
   R1_96_KEYS,
   R1_97_KEYS,
+  R1_105_KEYS,
   R1_68_KEYS,
   R1_69_KEYS,
   R1_22_KEYS,
@@ -87,7 +88,8 @@ describe('the texts of the page My applications', () => {
           !R1_65_KEYS.includes(key) &&
           !R1_93_KEYS.includes(key) &&
           !R1_96_KEYS.includes(key) &&
-          !R1_97_KEYS.includes(key),
+          !R1_97_KEYS.includes(key) &&
+          !R1_105_KEYS.includes(key),
       );
       expect(sha256(JSON.stringify(old)), lang).toBe(MAIN_SHA256[lang]);
     }
