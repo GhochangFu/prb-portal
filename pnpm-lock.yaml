@@ -73,6 +73,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/contact-requests':
+        specifier: workspace:*
+        version: link:../../packages/contact-requests
       '@prb/db':
         specifier: workspace:*
         version: link:../../packages/db
