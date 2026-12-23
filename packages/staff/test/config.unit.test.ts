@@ -74,6 +74,7 @@ describe('loadStaffConfig', () => {
       loginIpLimit: 20,
       loginIpWindowSeconds: 600,
       firstPasswordTtlSeconds: 259200,
+      contactChangeDailyLimit: 10,
       argon2: { memoryKib: 19456, timeCost: 2, parallelism: 1 },
     });
     // The values of the settings.
