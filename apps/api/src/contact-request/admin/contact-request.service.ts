@@ -147,11 +147,13 @@ export class ContactRequestService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
+  // The recent second factor comes first, before any read: 403 second_factor_required.
   // 400, 404 candidate_not_found, 409 account_exists (with the field), account_on_hold,
   // account_linked, request_open, request_not_open and email_required, 429 daily_limit_reached (no
   // row, no audit event and no job), and 503 notice_failed (the request is invalid).
   create(call: ContactCall, input: CreateInput): Promise<CreateAnswer> {
     return this.guarded(call, async () => {
+      await call.requireRecentFactor(this.runtime);
       const opened = await this.open(call, input);
       await this.warn(call, opened);
       const request = await this.markWarned(call, opened.id);

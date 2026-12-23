@@ -138,11 +138,13 @@ export class ContactReviewService {
     );
   }
 
-  // Ends an open request. `id` in lower case. The state function locks the row: of a cancel and
+  // Ends an open request. `id` in lower case. The recent second factor comes first, before any read:
+  // 403 second_factor_required. The state function locks the row: of a cancel and
   // another end at the same time, 1 wins. No request: 404 request_not_found. A request that is not
   // open (also when it ended by time only): 409 request_not_open. No message goes out (ruling R7).
   cancel(call: ContactCall, id: string, reason: string): Promise<void> {
     return this.guarded(call, async () => {
+      await call.requireRecentFactor(this.runtime);
       const context = call.auditOf({
         action: 'contact_request.cancel',
         objectType: CONTACT_REQUEST_OBJECT_TYPE,

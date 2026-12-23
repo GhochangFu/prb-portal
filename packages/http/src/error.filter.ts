@@ -45,6 +45,7 @@ export type HttpErrorCode =
   | 'unsupported_media_type' // 415: a request of the OTP service that changes data has no JSON body
   // The codes of the staff accounts (R1-07).
   | 'password_change_required' // 403: a staff account must change its first password
+  | 'second_factor_required' // 403: no recent second factor of the session (R1-105)
   | 'second_factor_invalid' // 401: the code of the second factor is wrong, used or not in the window
   | 'enrolment_required' // 409
   | 'enrolment_started' // 409
