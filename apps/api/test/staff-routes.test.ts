@@ -8,6 +8,7 @@ import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
 import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
+import { MasterDataService } from '../src/master-data/master-data.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -60,6 +61,9 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/helpdesk/candidates/:candidateId',
   'GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link',
+  'GET /admin/v1/master-data/:list',
+  'GET /admin/v1/master-data/:list/:code',
+  'GET /admin/v1/master-data/export',
   'GET /admin/v1/me',
   'GET /admin/v1/meta',
   'GET /admin/v1/probe/drives/:d/boards/:b/verification',
@@ -192,6 +196,14 @@ function protectedCalls(): [string, Method, string, unknown][] {
       `/admin/v1/helpdesk/candidates/${id}/files/${D1}/photo/link`,
       undefined,
     ],
+    ['GET /admin/v1/master-data/:list', 'get', '/admin/v1/master-data/states', undefined],
+    [
+      'GET /admin/v1/master-data/:list/:code',
+      'get',
+      '/admin/v1/master-data/states/IN-WB',
+      undefined,
+    ],
+    ['GET /admin/v1/master-data/export', 'get', '/admin/v1/master-data/export', undefined],
     ['GET /admin/v1/me', 'get', ME, undefined],
     ['GET /admin/v1/probe/drives/:d/boards/:b/verification', 'get', PV(D1, 'B1'), undefined],
     ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
@@ -327,6 +339,7 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(RecheckExportService)),
       ...spyAll(m.app.get(HelpdeskService)),
+      ...spyAll(m.app.get(MasterDataService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),
