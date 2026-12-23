@@ -1,19 +1,22 @@
-// The command send-test-email (R1-110): an operator sends 1 test message through the e-mail
-// adapter of the settings. It is not a public route, and @prb/notify does not export it. It writes
-// 1 audit row first: without the row, nothing is sent. Then it tries exactly 1 time. It writes no
-// notification_log row. No line has the key, the full address, the answer of the provider or the
-// value of an argument: every line goes through redact() before it reaches the output (design 16;
-// a notify copy of redact() of @prb/staff).
+// The commands send-test-email and send-test-sms (R1-110): an operator sends 1 test message through
+// the e-mail or the SMS adapter of the settings. They are not a public route, and @prb/notify does
+// not export them. A command writes 1 audit row first: without the row, nothing is sent. Then it
+// tries exactly 1 time. It writes no notification_log row. No line has the key, the full address or
+// number, the answer of the provider or the value of an argument: every line goes through redact()
+// before it reaches the output (design 16; a notify copy of redact() of @prb/staff). The SMS command
+// is the staging check of the points that the company team did not confirm: the number format and
+// the answer of the relay.
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { errorFields, openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
 import type { AuditContext } from '@prb/audit';
 import { ConfigError } from '@prb/config';
 import { createAdapters } from './adapters/factory.js';
-import type { EmailAdapter } from './adapters/types.js';
+import type { EmailAdapter, SendResult, SmsAdapter } from './adapters/types.js';
 import { loadNotifyConfig } from './config.js';
-import { PermanentSendError, TransientSendError } from './errors.js';
-import { maskRecipient, normalEmail } from './recipient.js';
+import type { NotifyConfig } from './config.js';
+import { NotifyError, PermanentSendError, TransientSendError } from './errors.js';
+import { maskRecipient, normalEmail, normalizeRecipient, smsAddress } from './recipient.js';
 
 export interface NotifyCliIo {
   out(line: string): void;
@@ -23,24 +26,43 @@ export interface NotifyCliIo {
 export interface NotifyCliDeps {
   // Tests: the adapter with the stub address. Default: the e-mail adapter of the settings.
   emailAdapter?: EmailAdapter;
+  // Tests: the adapter with the stub address. Default: the SMS adapter of the settings.
+  smsAdapter?: SmsAdapter;
   // Tests: a fake. Default: withAudit on prb_central.
   audit?: (context: AuditContext) => Promise<void>;
   newReference?: () => string; // default randomUUID
 }
 
-const COMMAND = 'send-test-email';
+const EMAIL_COMMAND = 'send-test-email';
 const USAGE = 'usage: send-test-email --to <address> --reason <text>';
+const SMS_COMMAND = 'send-test-sms';
+const SMS_USAGE = 'usage: send-test-sms --to <10 digit mobile number> --reason <text>';
 const OPTIONS: readonly string[] = ['to', 'reason'];
 const ACTION = 'notification.test_email';
+const SMS_ACTION = 'notification.test_sms';
 const TEST_SUBJECT = 'WBPRB portal: test message';
 const TEST_TEXT =
   'This is a test message from the WBPRB recruitment portal. It shows that the e-mail sender works. No action is necessary.';
+// The approved text WBPRB_OTP_VALIDATE (vendor template ID 10128) with the value TEST for its 2
+// variables. Never a real code.
+const TEST_SMS_TEXT =
+  'Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is TEST valid upto TEST. Please do not share it with anyone. WBPRBR';
+const TEST_SMS_DLT_ID = '1207166005457296983';
+const TEST_SMS_HEADER = 'WBPRBR';
 const REASON_MAX = 1000;
 const CONTROL = /\p{Cc}/u;
 const MEMORY_LINE = 'the memory adapter sends nothing: set EMAIL_ADAPTER to zeptomail or smtp';
+const FAKE_LINE = 'the fake adapter sends nothing: set SMS_ADAPTER to relay';
 
 // A bad argument. The message is fixed text and never holds the value.
-class UsageError extends Error {}
+class UsageError extends Error {
+  constructor(
+    message: string,
+    readonly usage: string,
+  ) {
+    super(message);
+  }
+}
 
 function urlPassword(value: string | undefined): string[] {
   if (value === undefined || !URL.canParse(value)) return [];
@@ -85,11 +107,37 @@ function normalReason(value: string): string | null {
   return length < 1 || length > REASON_MAX || CONTROL.test(trimmed) ? null : trimmed;
 }
 
-function parse(argv: readonly string[]): { to: string; reason: string } {
+type Command = typeof EMAIL_COMMAND | typeof SMS_COMMAND;
+
+// The parsed command. `to` is the normal form: an address, or the 10 digits.
+interface Parsed {
+  command: Command;
+  to: string;
+  reason: string;
+}
+
+// The normal form of --to: an e-mail address, or the 10 digits of a mobile number. Else null.
+function normalTo(command: Command, value: string): string | null {
+  if (command === EMAIL_COMMAND) return normalEmail(value);
+  try {
+    return normalizeRecipient('sms', value);
+  } catch (error) {
+    if (error instanceof NotifyError) return null;
+    throw error;
+  }
+}
+
+function usageOf(command: string | undefined): string {
+  return command === SMS_COMMAND ? SMS_USAGE : USAGE;
+}
+
+function parse(argv: readonly string[]): Parsed {
   // pnpm can pass a first-level `--`.
   const args = argv[0] === '--' ? argv.slice(1) : argv;
+  // Before a good parse, the first argument selects the usage line.
+  const fallback = usageOf(args[0]);
   const unknown = unknownOption(args);
-  if (unknown !== undefined) throw new UsageError(`unknown option --${unknown}`);
+  if (unknown !== undefined) throw new UsageError(`unknown option --${unknown}`, fallback);
   let parsed;
   try {
     parsed = parseArgs({
@@ -100,18 +148,26 @@ function parse(argv: readonly string[]): { to: string; reason: string } {
     });
   } catch {
     // The text of a parseArgs error can hold a value.
-    throw new UsageError('the arguments are not valid');
+    throw new UsageError('the arguments are not valid', fallback);
   }
-  if (parsed.positionals.length !== 1 || parsed.positionals[0] !== COMMAND) {
-    throw new UsageError('unknown command');
+  const [command] = parsed.positionals;
+  if (parsed.positionals.length !== 1 || (command !== EMAIL_COMMAND && command !== SMS_COMMAND)) {
+    throw new UsageError('unknown command', USAGE);
   }
-  if (parsed.values.to === undefined) throw new UsageError('option --to is missing');
-  const to = normalEmail(parsed.values.to);
-  if (to === null) throw new UsageError('option --to is not valid');
-  if (parsed.values.reason === undefined) throw new UsageError('option --reason is missing');
+  const usage = usageOf(command);
+  if (parsed.values.to === undefined) throw new UsageError('option --to is missing', usage);
+  const to = normalTo(command, parsed.values.to);
+  if (to === null) throw new UsageError('option --to is not valid', usage);
+  if (parsed.values.reason === undefined) throw new UsageError('option --reason is missing', usage);
   const reason = normalReason(parsed.values.reason);
-  if (reason === null) throw new UsageError('option --reason is not valid');
-  return { to, reason };
+  if (reason === null) throw new UsageError('option --reason is not valid', usage);
+  return { command, to, reason };
+}
+
+// True when the text has the number, also with white space or hyphens between the digits: --to
+// accepts these forms too.
+function holdsNumber(text: string, number: string): boolean {
+  return text.replace(/[\s-]/g, '').includes(number);
 }
 
 function centralDatabaseUrl(env: NodeJS.ProcessEnv): string {
@@ -142,60 +198,98 @@ function sendErrorCode(error: unknown): string {
     : 'send_error';
 }
 
-interface TestEmail {
-  to: string;
-  from: string;
+// 1 test message. `kind` gives the event names: test_email_* or test_sms_*.
+interface TestSend {
+  kind: 'test_email' | 'test_sms';
+  action: string;
+  provider: string;
+  recipientMasked: string;
   reason: string;
   reference: string;
+  send(): Promise<SendResult>;
 }
 
+type Audit = (context: AuditContext) => Promise<void>;
+
 // The audit row, then 1 try. Each result is 1 JSON line.
-async function auditAndSend(
-  email: EmailAdapter,
-  message: TestEmail,
-  audit: (context: AuditContext) => Promise<void>,
-  io: NotifyCliIo,
-): Promise<number> {
-  const { to, from, reason, reference } = message;
-  const recipient = maskRecipient('email', to);
+async function auditAndSend(test: TestSend, audit: Audit, io: NotifyCliIo): Promise<number> {
+  const { kind, action, provider, recipientMasked, reason, reference } = test;
   try {
     await audit({
       actorId: null,
       actorRole: 'system',
       ip: null,
-      action: ACTION,
+      action,
       reason,
       requestId: reference,
-      newValue: { provider: email.provider, recipientMasked: recipient },
+      newValue: { provider, recipientMasked },
     });
   } catch (error) {
     const { errorName, errorCode } = errorFields(error);
     const cause = errorCode ?? errorName;
-    io.err(JSON.stringify({ event: 'test_email_failed', error: 'audit_log_error', cause }));
+    io.err(JSON.stringify({ event: `${kind}_failed`, error: 'audit_log_error', cause }));
     return 1;
   }
   try {
-    const { providerMessageId } = await email.send({
-      to,
-      from,
-      subject: TEST_SUBJECT,
-      text: TEST_TEXT,
-      reference,
-    });
+    const { providerMessageId } = await test.send();
     io.out(
       JSON.stringify({
-        event: 'test_email_accepted',
-        provider: email.provider,
-        recipient,
+        event: `${kind}_accepted`,
+        provider,
+        recipient: recipientMasked,
         providerMessageId,
         reference,
       }),
     );
     return 0;
   } catch (error) {
-    io.err(JSON.stringify({ event: 'test_email_failed', error: sendErrorCode(error), reference }));
+    io.err(JSON.stringify({ event: `${kind}_failed`, error: sendErrorCode(error), reference }));
     return 1;
   }
+}
+
+function emailTest(
+  email: EmailAdapter,
+  config: NotifyConfig,
+  { to, reason }: Parsed,
+  reference: string,
+): TestSend {
+  return {
+    kind: 'test_email',
+    action: ACTION,
+    provider: email.provider,
+    recipientMasked: maskRecipient('email', to),
+    reason,
+    reference,
+    send: () =>
+      email.send({ to, from: config.emailFrom, subject: TEST_SUBJECT, text: TEST_TEXT, reference }),
+  };
+}
+
+// The relay has no field for the reference: only the audit row and the line have it.
+function smsTest(
+  sms: SmsAdapter,
+  config: NotifyConfig,
+  { to, reason }: Parsed,
+  reference: string,
+): TestSend {
+  return {
+    kind: 'test_sms',
+    action: SMS_ACTION,
+    provider: sms.provider,
+    recipientMasked: maskRecipient('sms', to),
+    reason,
+    reference,
+    send: () =>
+      sms.send({
+        to: smsAddress(to),
+        text: TEST_SMS_TEXT,
+        dltTemplateId: TEST_SMS_DLT_ID,
+        header: TEST_SMS_HEADER,
+        entityId: config.smsDltEntityId,
+        unicode: false,
+      }),
+  };
 }
 
 // Gives the exit code 0 or 1. It never throws.
@@ -219,30 +313,38 @@ export async function runNotifyCli(
     },
   };
   try {
-    const { to, reason } = parse(argv);
+    const parsed = parse(argv);
+    const { command, to, reason } = parsed;
     secrets.push(to);
-    // The audit row is INSERT-only: a secret or the full address in the reason would stay there.
-    if (holdsSecret(reason, secrets)) throw new UsageError('option --reason is not valid');
+    // The audit row is INSERT-only: a secret, the full address or the number in the reason would
+    // stay there.
+    if (holdsSecret(reason, secrets) || (command === SMS_COMMAND && holdsNumber(reason, to))) {
+      throw new UsageError('option --reason is not valid', usageOf(command));
+    }
     const config = loadNotifyConfig(env);
-    if (config.emailAdapter === 'memory') {
+    if (command === EMAIL_COMMAND && config.emailAdapter === 'memory') {
       safe.err(MEMORY_LINE);
+      return 1;
+    }
+    if (command === SMS_COMMAND && config.smsAdapter === 'fake') {
+      safe.err(FAKE_LINE);
       return 1;
     }
     const url = centralDatabaseUrl(env);
     const audit = deps.audit ?? ((context: AuditContext) => writeAudit(url, context));
     const reference = (deps.newReference ?? randomUUID)();
-    const message = { to, from: config.emailFrom, reason, reference };
-    if (deps.emailAdapter !== undefined) {
-      return await auditAndSend(deps.emailAdapter, message, audit, safe);
-    }
     const adapters = createAdapters(config);
     try {
-      return await auditAndSend(adapters.email, message, audit, safe);
+      const test =
+        command === EMAIL_COMMAND
+          ? emailTest(deps.emailAdapter ?? adapters.email, config, parsed, reference)
+          : smsTest(deps.smsAdapter ?? adapters.sms, config, parsed, reference);
+      return await auditAndSend(test, audit, safe);
     } finally {
       adapters.close();
     }
   } catch (error) {
-    if (error instanceof UsageError) safe.err(`${error.message}. ${USAGE}`);
+    if (error instanceof UsageError) safe.err(`${error.message}. ${error.usage}`);
     else if (error instanceof ConfigError) safe.err(error.message);
     else safe.err(`unexpected error: ${errorFields(error).errorName}`);
     return 1;
