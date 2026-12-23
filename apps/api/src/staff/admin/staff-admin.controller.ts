@@ -60,7 +60,7 @@ export class StaffAdminController {
   create(
     @Body() body: CreateStaffDto,
     @Req() req: Request,
-  ): Promise<{ id: string; initialPassword: string }> {
+  ): Promise<{ id: string; initialPassword: string; firstPasswordExpiresAt: string }> {
     return this.admin.create(callOf(req), body);
   }
 
