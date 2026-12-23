@@ -366,3 +366,36 @@ export async function postContact(
   const parsed = await bodyOf(res);
   return isOutcome(parsed) ? parsed : unavailable;
 }
+
+// The new staff account (R1-106). The first password is only in the body of the 201 answer.
+interface NewStaffAnswer {
+  id: string;
+  initialPassword: string;
+  firstPasswordExpiresAt: string;
+}
+
+function isNewStaff(body: unknown): body is NewStaffAnswer {
+  return (
+    isObject(body) &&
+    typeof body.id === 'string' &&
+    typeof body.initialPassword === 'string' &&
+    typeof body.firstPasswordExpiresAt === 'string'
+  );
+}
+
+/** POST /admin/v1/staff. It gives only the 3 named fields of a 201 answer. */
+export async function createStaff(body: {
+  email: string;
+  name: string;
+  role: string;
+  reason: string;
+}): Promise<Call<NewStaffAnswer>> {
+  const { email, name, role, reason } = body;
+  const result = await call('POST', '/admin/v1/staff', 201, {
+    body: { email, name, role, reason },
+    check: isNewStaff,
+  });
+  if (result.status !== 'ok') return result;
+  const { id, initialPassword, firstPasswordExpiresAt } = result.value;
+  return { status: 'ok', value: { id, initialPassword, firstPasswordExpiresAt } };
+}

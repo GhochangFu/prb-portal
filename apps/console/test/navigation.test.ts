@@ -77,7 +77,7 @@ describe('console navigation', () => {
 
   it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration, the duplicate check and the audit log', () => {
     // R1-28 adds the audit log, R1-26 the duplicate check, R1-25 the helpdesk search, R1-68 the
-    // held applications.
+    // held applications, R1-106 the staff accounts (staff.manage: only the super admin).
     expect(BUILT_FUNCTIONS).toEqual([
       'dashboard',
       'drives',
@@ -86,6 +86,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
@@ -96,6 +97,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
@@ -125,6 +127,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
@@ -163,6 +166,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);
@@ -208,6 +212,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
@@ -218,6 +223,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     // L1: helpdesk.search is not a permission of the role prb_admin (owner Q1).

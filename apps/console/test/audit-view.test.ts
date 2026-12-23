@@ -70,7 +70,8 @@ describe('the functions of the audit log pages', () => {
     // R1-105 adds the contact changes (candidate.contact_change) and, only for a super admin, the
     // review of the requests (candidate.contact_change_review).
     const all = ['dashboard', 'drives', 'duplicates', 'holds', 'contact-changes', 'audit'];
-    // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant).
+    // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant),
+    // R1-106 the staff accounts (staff.manage: super_admin only).
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
@@ -79,6 +80,7 @@ describe('the functions of the audit log pages', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);

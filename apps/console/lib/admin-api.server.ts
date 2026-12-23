@@ -22,6 +22,12 @@ import {
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
 import { STAFF_COOKIE, type Forward } from './request-info';
+import {
+  STAFF_ID,
+  type StaffAccountView,
+  type StaffAction,
+  type StaffDetailAnswer,
+} from './staff-view';
 
 export const ADMIN_API_TIMEOUT_MS = 10_000;
 
@@ -429,11 +435,22 @@ export async function act(
 export type PostAnswer =
   { status: number; body: unknown; retryAfterSeconds?: number } | { network: true };
 
-// 1 POST of the admin group. The body is the JSON of the given keys. The Origin header is the one
+// 1 POST of the admin group with send().
+export function post(
+  path: string,
+  token: string,
+  forward: Forward & { origin: string | null },
+  body: Record<string, string>,
+): Promise<PostAnswer> {
+  return send('POST', path, token, forward, body);
+}
+
+// 1 change of the admin group. The body is the JSON of the given keys. The Origin header is the one
 // of the browser request (never a made value; none when the browser sent none). A network error
 // or a time-out gives { network: true } and 1 log line; a body that is not JSON gives a null body.
 // retryAfterSeconds: only when the answer has the header Retry-After in seconds.
-export async function post(
+async function send(
+  method: 'POST' | 'PUT' | 'DELETE',
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
@@ -444,7 +461,7 @@ export async function post(
     const withOrigin: Record<string, string> =
       forward.origin === null ? headers : { ...headers, origin: forward.origin };
     const res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
-      method: 'POST',
+      method,
       headers: withOrigin,
       body: JSON.stringify(body),
       cache: 'no-store',
@@ -754,6 +771,63 @@ export function actHold(
     decision: body.decision,
     reason: body.reason,
   });
+}
+
+// ---- The staff accounts (R1-106). ----
+
+const STAFF_PATH = '/admin/v1/staff';
+
+/** GET /admin/v1/staff: all accounts. Each read writes 1 audit event. */
+export function getStaffList(token: string, forward: Forward): Promise<Loaded<StaffAccountView[]>> {
+  return load(STAFF_PATH, token, forward);
+}
+
+/** GET /admin/v1/staff/:id. An id that is not a UUID makes no call and gives not_found. */
+export function getStaffAccount(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<StaffDetailAnswer>> {
+  if (!STAFF_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${STAFF_PATH}/${id.toLowerCase()}`, token, forward);
+}
+
+// The closed map of the actions to the method and the end of the route. A revoke also has the ID
+// of the grant at the end.
+const STAFF_ROUTE: Readonly<
+  Record<StaffAction, { method: 'POST' | 'PUT' | 'DELETE'; end: string }>
+> = {
+  disable: { method: 'POST', end: 'disable' },
+  enable: { method: 'POST', end: 'enable' },
+  role: { method: 'PUT', end: 'role' },
+  'totp-reset': { method: 'POST', end: 'totp-reset' },
+  'login-unlock': { method: 'POST', end: 'login-unlock' },
+  grant: { method: 'POST', end: 'permissions' },
+  revoke: { method: 'DELETE', end: 'permissions' },
+};
+
+/**
+ * 1 change of a staff account. The IDs go in lower case: the admin group compares the own ID as a
+ * text. A bad ID, an action that is not known, or a revoke with no good grant ID makes no call and
+ * gives { status: 404, body: null }.
+ */
+export function actStaff(
+  token: string,
+  forward: Forward & { origin: string | null },
+  id: string,
+  action: StaffAction,
+  body: Record<string, string>,
+  grantId?: string,
+): Promise<ActAnswer> {
+  const none = { status: 404, body: null };
+  if (!STAFF_ID.test(id) || !Object.hasOwn(STAFF_ROUTE, action)) return Promise.resolve(none);
+  const { method, end } = STAFF_ROUTE[action];
+  let path = `${STAFF_PATH}/${id.toLowerCase()}/${end}`;
+  if (action === 'revoke') {
+    if (grantId === undefined || !STAFF_ID.test(grantId)) return Promise.resolve(none);
+    path = `${path}/${grantId.toLowerCase()}`;
+  }
+  return send(method, path, token, forward, body);
 }
 
 // ---- The audit log view (R1-28). ----
