@@ -199,7 +199,6 @@ export const STAFF_TEXT = {
   noReadyDrive: 'No drive is ready. You cannot give this permission now.',
   // The errors of a form.
   errorPrefix: 'Error: ',
-  problem: 'There is a problem',
   formErrors: {
     reason_required: 'Enter a reason',
     reason_too_long: 'The reason must be 1000 characters or fewer',
@@ -247,7 +246,6 @@ export const STAFF_TEXT = {
   notFoundTitle: 'Staff account not found – WBPRB Admin Console',
   notFound: 'Staff account not found',
   noAccess: 'You do not have access to this page',
-  requestId: (id: string) => `Request ID: ${id}`,
   // The new account. No text has a place for a value of the form or for the first password.
   new: {
     title: 'New staff account – WBPRB Admin Console',
