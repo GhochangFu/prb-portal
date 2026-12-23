@@ -202,7 +202,7 @@ test.describe('accessibility of the changed screens', () => {
     }
   });
 
-  test('TC-R1-62-34 keyboard order and focus', async ({ page, browser, drives }) => {
+  test('TC-R1-62-34 TC-R1-97-56 keyboard order and focus', async ({ page, browser, drives }) => {
     test.setTimeout(120_000);
 
     interface Stop {

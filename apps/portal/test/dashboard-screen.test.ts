@@ -494,6 +494,14 @@ describe('the important dates', () => {
     expect(dates('en', dataAt(C3, { applications: kp })).text).not.toContain('KP Constable');
   });
 
+  it('TC-R1-97-51 (draft) no edit window for a draft after the last date', () => {
+    // The API refuses an edit of an application that is not submitted.
+    const applications: DashboardData['applications'] = { status: 'ok', value: [row('t_edit')] };
+    const shown = dates('en', dataAt(CE, { applications }, [T_EDIT, ...D4_FACTS]));
+    expect(shown.rows).toEqual([]);
+    expect(shown.empty).toEqual([t('en', 'dashboard.dates.none')]);
+  });
+
   it('TC-R1-97-51 (fee) the last date of a drive while its fee is not paid', () => {
     const due = sent(KP, { paymentState: 'pending', nextAction: { kind: 'pay', inactive: true } });
     const applications: DashboardData['applications'] = { status: 'ok', value: [due, sent(WC)] };

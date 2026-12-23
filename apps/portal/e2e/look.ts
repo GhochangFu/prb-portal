@@ -10,6 +10,8 @@ const PAIR_WIDTHS = [375, 1366] as const;
 const SIZES = ['90', '100', '120'] as const;
 const LANGS = ['en', 'bn'] as const;
 const NOTHING = ':not(*)';
+/** The height of 1 line of the text of a link at the smallest text size (90 %), in px. */
+const TEXT_LINE = 16.9;
 
 export interface LookOptions {
   /** The origin of the page, without a slash at the end. */
@@ -29,7 +31,7 @@ export interface LookOptions {
   readonly known?: {
     /** Titles with a line that is lower than the box of the font: the text is not cut. */
     readonly lowLines?: string;
-    /** Links in a text or in a list: their height is the height of the line. */
+    /** Links in a text or in a list: they are 1 line of text high (`TEXT_LINE`). */
     readonly textLinks?: string;
     /** Marks with a ring that is a `box-shadow`, also in High contrast. */
     readonly rings?: string;
@@ -114,6 +116,7 @@ interface Target {
   width: number;
   height: number;
   mainButton: boolean;
+  textLink: boolean;
 }
 
 /** The texts of findReflowProblems for the elements that end with an ellipsis and have a title. */
@@ -138,13 +141,13 @@ function readTargets(textLinks: string): Target[] {
   );
   for (const element of targets) {
     const box = element.getBoundingClientRect();
-    if (element.matches(textLinks)) continue;
     if (box.width <= 1 || box.height <= 1 || box.bottom + window.scrollY <= 0) continue;
     out.push({
       name: `${element.tagName.toLowerCase()} ${element.id || element.textContent.trim().slice(0, 40)}`,
       width: box.width,
       height: box.height,
       mainButton: element.matches('main .rb-btn'),
+      textLink: element.matches(textLinks),
     });
   }
   return out;
@@ -373,7 +376,9 @@ async function expectLayout(
   const least = width < 768 ? 43.9 : 24;
   for (const target of await page.evaluate(readTargets, known.textLinks ?? NOTHING)) {
     const name = `${label} ${target.name}`;
-    expect.soft(Math.min(target.width, target.height), name).toBeGreaterThanOrEqual(least);
+    expect
+      .soft(Math.min(target.width, target.height), name)
+      .toBeGreaterThanOrEqual(target.textLink ? TEXT_LINE : least);
     if (width >= 768 && size === '100' && target.mainButton) {
       expect.soft(target.height, `${name} height`).toBeCloseTo(38, 0);
     }

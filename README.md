@@ -4216,12 +4216,16 @@ ends.
 - 1 IP address can send `PUBLIC_DRIVES_IP_LIMIT` requests in 60 seconds. Then the answer is `429`
   with `Retry-After`. Redis holds only a keyed hash of the address (`public:drives:ip:*`). When Redis
   does not answer, the request goes on, with the log line `public_drives_limit_failed`.
-- For the hosting (R1-32): a portal process with a copy of 5 seconds sends 12 requests or less in 60
-  seconds. Thus about 10 portal processes behind 1 address reach the default limit of 120. The old
-  copy then serves and the home page works, but set a higher limit for more processes.
+- For the hosting (R1-32): while the requests succeed, a portal process with a copy of 5 seconds sends
+  12 requests or less in 60 seconds. Thus about 10 portal processes behind 1 address reach the default
+  limit of 120. After a failed request there is no wait, so a process can send more. Over the limit the
+  old copy serves; a new process has no copy and says that the list is not available. Set a higher
+  limit for more processes.
 - The portal server reads this list for the home page with no cookie, waits 2 seconds at most, and
   keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
   time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
+- The dashboard shows a part that does not load as not available and still answers `200`. It then
+  writes the log line `dashboard_part_failed` with the part and a code, and with no personal value.
 
 ### The corrigendum re-check
 
