@@ -12,6 +12,7 @@ export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
   'helpdesk',
   'duplicates',
   'holds',
+  'masters',
   'audit',
 ];
 
@@ -38,6 +39,8 @@ const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }
   // R1-68: the queue of the held applications of a drive and the decision (PRB admin, super admin).
   holds: 'hold.decide',
   templates: { role: 'super_admin' },
+  // R1-107: the read of the area lists (PRB admin, super admin); master.manage is for the changes.
+  masters: 'master.read',
   staff: 'staff.manage',
   audit: 'audit.read',
 };
