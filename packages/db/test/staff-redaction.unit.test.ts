@@ -60,7 +60,7 @@ describe('the redaction list of the staff file', () => {
     const profile = REDACTION_LISTS.find((list) => list.migration === CANDIDATE_PROFILE_MIGRATION);
     for (const pair of profile?.columns ?? []) expect(STAFF_COLUMNS).toContainEqual(pair);
 
-    const source = auditRecordChangeSource(STAFF_COLUMNS);
+    const source = auditRecordChangeSource(STAFF_COLUMNS, staff?.logins);
     expect(oneSpace(replacedBody(FILE, 'audit_record_change'))).toBe(oneSpace(source));
     const digest = auditFunctionDigest(source);
     expect(staff?.digest).toBe(digest);

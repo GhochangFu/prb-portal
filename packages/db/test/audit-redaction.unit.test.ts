@@ -80,14 +80,17 @@ describe('the redaction list of the audit trigger', () => {
     expect(AUDIT_REDACTED_COLUMNS).toEqual(REDACTION_LISTS.at(-1)?.columns);
     expect(AUDIT_REDACTED_COLUMNS.slice(0, 2)).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
 
+    // The defaults give the text of the newest list (gate of R1-117).
+    const newest = REDACTION_LISTS.at(-1);
     const source = auditRecordChangeSource();
-    expect(auditRecordChangeSource(AUDIT_REDACTED_COLUMNS)).toBe(source);
+    expect(auditRecordChangeSource(newest?.columns, newest?.logins)).toBe(source);
     const digest = auditFunctionDigest(source);
+    expect(digest).toBe(newest?.digest);
     expect(digest).toMatch(/^[0-9a-f]{64}$/);
     expect(digest).toBe(createHash('sha256').update(oneSpace(source), 'utf8').digest('hex'));
 
     // The 2 files 0006 have the body of list 1 and its digest.
-    const first = auditRecordChangeSource(REDACTION_LISTS[0]?.columns ?? []);
+    const first = auditRecordChangeSource(REDACTION_LISTS[0]?.columns, REDACTION_LISTS[0]?.logins);
     for (const file of FILES) {
       expect(oneSpace(replacedBody(file, 'audit_record_change'))).toBe(oneSpace(first));
       expect(digestsIn(replacedBody(file, 'audit_trigger_problems'))).toEqual([DIGEST_0006]);
@@ -113,7 +116,7 @@ describe('the redaction list of the audit trigger', () => {
 
     // An empty list gives the body of 0005 (no redaction block) and another digest. The 0005 body
     // has line comments; they are removed before the compare (the 0006 body has none).
-    const empty = auditRecordChangeSource([]);
+    const empty = auditRecordChangeSource([], REDACTION_LISTS[0]?.logins);
     const guardBody = replacedBody(GUARD_FILE, 'audit_record_change').replace(/--[^\n]*/g, '');
     expect(oneSpace(empty)).toBe(oneSpace(guardBody));
     expect(auditFunctionDigest(empty)).not.toBe(digest);
@@ -143,7 +146,7 @@ describe('the redaction list of the audit trigger', () => {
     // R1-07: the staff list comes after the list of this file.
     const last = REDACTION_LISTS.find((list) => list.migration === CANDIDATE_PROFILE_MIGRATION);
     expect(oneSpace(replacedBody(file, 'audit_record_change'))).toBe(
-      oneSpace(auditRecordChangeSource(last?.columns ?? [])),
+      oneSpace(auditRecordChangeSource(last?.columns, last?.logins)),
     );
     expect(last?.columns).toEqual([
       ['candidate_account', 'password_hash'],
@@ -156,7 +159,9 @@ describe('the redaction list of the audit trigger', () => {
       ).toBe(list.digest);
     }
     expect(REDACTION_LISTS[0]?.digest).toBe(DIGEST_0006);
-    expect(last?.digest).toBe(auditFunctionDigest(auditRecordChangeSource(last?.columns ?? [])));
+    expect(last?.digest).toBe(
+      auditFunctionDigest(auditRecordChangeSource(last?.columns, last?.logins)),
+    );
     // The check of the file has the digest of its list, and no other digest is in the file.
     expect(digestsIn(replacedBody(file, 'audit_trigger_problems'))).toEqual([last?.digest]);
     expect(digestsIn(file)).toEqual([last?.digest]);
@@ -182,6 +187,8 @@ describe('the redaction list of the audit trigger', () => {
     expect(central).toContain(`${CANDIDATE_PROFILE_MIGRATION}.sql`);
     expect(
       oneSpace(replacedBody(migrationFile('drive', REDACTION_MIGRATION), 'audit_record_change')),
-    ).toBe(oneSpace(auditRecordChangeSource(REDACTION_LISTS[0]?.columns ?? [])));
+    ).toBe(
+      oneSpace(auditRecordChangeSource(REDACTION_LISTS[0]?.columns, REDACTION_LISTS[0]?.logins)),
+    );
   });
 });

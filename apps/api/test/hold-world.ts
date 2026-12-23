@@ -25,7 +25,7 @@ import { loadApiConfig } from '../src/config.js';
 import type { StaffRuntime } from '../src/staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../src/staff/tokens.js';
 import type { ApiApp, LogRecorder, Row } from './account-world.js';
-import { driveDatabases } from './draft-world.js';
+import { driveDatabases, useAdminDriveLogin } from './draft-world.js';
 import {
   CANDIDATE_PASSWORD,
   DUPLICATES,
@@ -347,6 +347,7 @@ export function useHoldWorld(): () => HoldWorld {
       const made = await createApp(config, { logStream: logs, staff: { now: () => w0.now() } });
       try {
         await made.init();
+        useAdminDriveLogin(made, w0.pg.adminGroupUrl);
       } catch (error) {
         await made.close().catch(ignore);
         throw error;

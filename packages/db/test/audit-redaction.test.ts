@@ -37,11 +37,12 @@ function sourceOf(migration: string): string {
 }
 
 // A test migration text: audit_record_change() with the same header as 0006 and the pairs.
+// The logins of the text before R1-117.
 function recordChange(columns: readonly (readonly [string, string])[]): string {
   return `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
-as $$${auditRecordChangeSource(columns)}$$;`;
+as $$${auditRecordChangeSource(columns, REDACTION_LISTS[0]?.logins)}$$;`;
 }
 const DROP_REDACTION = recordChange([]);
 const PASSWORD_PAIR = ['candidate_account', 'password_hash'] as const;
@@ -316,7 +317,7 @@ describe('R1-12 the redaction lists with versions', () => {
       await db.destroy();
     }
     expect(oneSpace(await functionSource(CENTRAL))).toBe(
-      oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
+      oneSpace(auditRecordChangeSource(FIRST_COLUMNS, REDACTION_LISTS[0]?.logins)),
     );
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
       applied: [

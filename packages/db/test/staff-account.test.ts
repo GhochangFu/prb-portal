@@ -337,7 +337,7 @@ describe('R1-07 the central staff tables', () => {
     const old = `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
-as $$${auditRecordChangeSource(REDACTION_LISTS[0]?.columns)}$$;`;
+as $$${auditRecordChangeSource(REDACTION_LISTS[0]?.columns, REDACTION_LISTS[0]?.logins)}$$;`;
     const dir = await testFolder('central', { '9401_test_old_redaction': old });
     const error = await rejection(migrateCentral({ url: world.migratorUrl, migrationsDir: dir }));
     expect(error).toBeInstanceOf(MigrationError);

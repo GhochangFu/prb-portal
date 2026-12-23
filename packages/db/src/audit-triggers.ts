@@ -136,10 +136,11 @@ const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
 // empty list gives the body of 0005 without its comments: no redaction block. Keep it the same as
 // the body in the file of each list (the unit test compares them). The body has no comment: the
 // digest makes each newline 1 space, so code behind a `--` could be moved onto the comment line
-// with the same digest. `logins`: the logins of the list; the default is the text before R1-117.
+// with the same digest. `logins`: the logins of the list. The 2 defaults are those of the newest
+// central list: a list before R1-117 gives its own logins.
 export function auditRecordChangeSource(
   columns: readonly (readonly [string, string])[] = AUDIT_REDACTED_COLUMNS,
-  logins: readonly string[] = BEFORE_ADMIN_LOGIN,
+  logins: readonly string[] = APPLICATION_LOGINS,
 ): string {
   for (const [table, column] of columns) {
     if (!PLAIN_NAME.test(table) || !PLAIN_NAME.test(column)) {

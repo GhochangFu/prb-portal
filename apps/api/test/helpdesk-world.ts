@@ -10,6 +10,7 @@
 // The profiles of HW (the Aadhaar of H1 with k1, of H3 with k9: profiles()) and the files of H1 and
 // H2 (rows of the drive databases and objects of S: files()) are the part of HW that the detail
 // and the link routes read. closedDrive() adds kpc26 (ready, its port closed) with a row of H2.
+import { ADMIN_LOGIN_DRIVE_MIGRATION } from '@prb/db';
 import { randomBytes } from 'node:crypto';
 import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
 import { J, PDF, sha } from '@prb/files/test-support';
@@ -31,7 +32,7 @@ import type { StaffRuntime } from '../src/staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../src/staff/tokens.js';
 import type { Row } from './account-world.js';
 import { seedSummary } from './applications-world.js';
-import { testDrive } from './draft-world.js';
+import { testDrive, useAdminDriveLogin } from './draft-world.js';
 import { rootPut, useFilesWorld } from './files-world.js';
 import { LogCapture } from './helpers.js';
 import { AA3, type ProfileWorld } from './profile-world.js';
@@ -584,8 +585,8 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
       async closedDrive(ids) {
         await base.pg.guardOff(CENTRAL, async (c) => {
           await c.query(
-            "insert into public.drive_database (drive_code, host, port, database_name, state) values ($1, '127.0.0.1', 1, $2, 'ready') on conflict (drive_code) do update set host = excluded.host, port = excluded.port, state = excluded.state",
-            [CLOSED_DRIVE, driveDb(CLOSED_DRIVE)],
+            "insert into public.drive_database (drive_code, host, port, database_name, state, schema_version) values ($1, '127.0.0.1', 1, $2, 'ready', $3) on conflict (drive_code) do update set host = excluded.host, port = excluded.port, state = excluded.state, schema_version = excluded.schema_version",
+            [CLOSED_DRIVE, driveDb(CLOSED_DRIVE), ADMIN_LOGIN_DRIVE_MIGRATION],
           );
         });
         await seedSummary(base, [
@@ -647,6 +648,7 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
         const made = await createApp(config, { logStream: logs, staff: { now: () => base.now() } });
         try {
           await made.init();
+          useAdminDriveLogin(made, base.pg.adminGroupUrl);
         } catch (error) {
           await made.close().catch(ignore);
           throw error;
