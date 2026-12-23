@@ -3,7 +3,7 @@
 // of the application strip, the read-only view of a drive that is not open, and the side column.
 // The 2 API files are mocks, as in apply-page.test.ts.
 import type { DraftView } from '@prb/application/form';
-import { HorizontalStepper, t, type StepperStep } from '@prb/ui';
+import { HorizontalStepper, formatNumber, t, type StepperStep } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -196,6 +196,126 @@ describe('the stepper of the application page', () => {
   });
 });
 
+/** A draft with a form of n sections (the sections of the drive file, then sections of the test). */
+function withSectionCount(n: number, states: readonly State[]): DraftView {
+  const view = draftView(CODE);
+  const all = [
+    ...view.form.sections,
+    { id: 'extra_a', title: { en: 'Extra A', bn: 'অতিরিক্ত ক' } },
+    { id: 'extra_b', title: { en: 'Extra B', bn: 'অতিরিক্ত খ' } },
+  ];
+  const sections = all.slice(0, n);
+  const ids = sections.map((section) => section.id);
+  const extra = ids
+    .filter((id) => id.startsWith('extra_'))
+    .map((id): DraftView['form']['fields'][number] => ({
+      id: `question_${id}`,
+      section: id,
+      type: 'yes_no',
+      required: true,
+      label: { en: 'Question', bn: 'প্রশ্ন' },
+    }));
+  const form = {
+    sections,
+    fields: [...view.form.fields.filter((field) => ids.includes(field.section)), ...extra],
+    crossFieldRules: n === 1 ? [] : view.form.crossFieldRules,
+  };
+  return allChecked(
+    draftView(CODE, {
+      form,
+      sections: form.sections.map((section, index) => ({
+        id: section.id,
+        state: states[index] ?? 'complete',
+      })),
+      declarations: BOTH_DECLARATIONS,
+    }),
+  );
+}
+
+describe('the head and the stepper of the condensed application steps', () => {
+  it('TC-R1-97-65 the stepper has the sections of the file and 2 more steps', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const stateWords = ['completed', 'inProgress', 'notStarted'].map((state) =>
+        t(lang, `frame.${state as 'completed' | 'inProgress' | 'notStarted'}`),
+      );
+      for (const n of [1, 3, 5]) {
+        for (const at of new Set([0, Math.floor(n / 2), n - 1])) {
+          // The sections before the current step are complete, the others are not started.
+          const states = Array.from({ length: n }, (_, index): State =>
+            index < at ? 'complete' : 'not_started',
+          );
+          const view = withSectionCount(n, states);
+          const label = `${lang} ${String(n)} sections, step ${String(at + 1)}`;
+          const { container } = screen(view, lang, view.form.sections[at]?.id);
+          const items = [...container.querySelectorAll('.rb-hstepper-list > li')];
+          expect(
+            items.map((item) => textOf(item.querySelector('.rb-hstep-name'))),
+            label,
+          ).toEqual([
+            ...view.form.sections.map((section) => section.title[lang]),
+            t(lang, 'upload.stepTitle'),
+            t(lang, 'apply.step.preview'),
+          ]);
+          const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
+          expect(current, label).toEqual([items[at]]);
+          for (const [index, item] of items.entries()) {
+            const word = textOf(item.querySelector('.rb-hstep-state'));
+            const link = item.querySelector('a')?.getAttribute('href') ?? undefined;
+            const where = `${label} item ${String(index + 1)}`;
+            // The upload step is complete in this draft (the files and the 2 declarations).
+            const done = index < at || index === n;
+            const id = index === n ? 'uploads' : view.form.sections[index]?.id;
+            const prefix = lang === 'bn' ? '/bn' : '';
+            expect(link, where).toBe(done ? `${prefix}${H(id ?? '')}` : undefined);
+            if (index === n + 1) expect(word, where).toBe(t(lang, 'stepper.locked'));
+            else expect(word, where).toBe(stateWords[done ? 0 : index === at ? 1 : 2]);
+          }
+          const [step, total] = [formatNumber(at + 1, lang), formatNumber(n + 2, lang)];
+          expect(textOf(container.querySelector('.rb-stepcard-step')), label).toBe(
+            t(lang, 'frame.stepOf', { n: step, total }),
+          );
+          expect(textOf(container.querySelector('.rb-hstepper-line > span')), label).toBe(
+            t(lang, 'frame.progress', {
+              n: step,
+              total,
+              step: view.form.sections[at]?.title[lang] ?? '',
+            }),
+          );
+          cleanup();
+        }
+        // Each section is complete: the preview is not locked, and it is not a link as before.
+        const done = withSectionCount(n, []);
+        const last = screen(done, lang, done.form.sections[0]?.id).container.querySelector(
+          '.rb-hstepper-list > li:last-child',
+        );
+        expect(textOf(last?.querySelector('.rb-hstep-state'))).toBe(t(lang, 'frame.notStarted'));
+        expect(last?.querySelector('a')).toBeNull();
+        cleanup();
+      }
+    }
+  });
+
+  it('TC-R1-97-66 (unit) the values of the profile are in 1 read card, the answers are not', () => {
+    const base = draftView(CODE);
+    // The field ews is a question here, so that the step has the 2 groups.
+    const view = draftView(CODE, {
+      fromProfile: base.fromProfile.filter((id) => id !== 'ews'),
+    });
+    const { container } = screen(view, 'en', 'personal');
+    const cards = container.querySelectorAll('.rb-stepcard-body > .rb-readcard');
+    expect(cards).toHaveLength(1);
+    const card = cards[0];
+    expect(textOf(card?.querySelector('h3'))).toBe('From your profile');
+    expect(card?.querySelector('a')?.getAttribute('href')).toBe('/profile');
+    expect(card?.querySelectorAll('.rb-rofield')).toHaveLength(4);
+    expect(card?.querySelector('input, select, textarea')).toBeNull();
+    expect(container.querySelectorAll('.rb-rofield')).toHaveLength(4);
+    cleanup();
+    // A step with no value of the profile has no read card.
+    expect(screen(view, 'en', 'service').container.querySelector('.rb-readcard')).toBeNull();
+  });
+});
+
 describe('the application strip of the page', () => {
   function pairs(container: HTMLElement): [string, string][] {
     const strip = container.querySelector('dl.rb-strip');
@@ -379,6 +499,54 @@ describe('the start page', () => {
     });
     expect(router.push).not.toHaveBeenCalled();
     expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-97-68 (unit) the start card has a head, 1 body and a foot only with the button', () => {
+    const show = (changes: Parameters<typeof driveItem>[1]) => {
+      cleanup();
+      const page = render(
+        createElement(StartPanel, { lang: 'en', item: driveItem(CODE, changes) }),
+      );
+      const card = page.container.querySelector('section.rb-start');
+      expect(card?.classList.contains('rb-compact')).toBe(true);
+      expect([...(card?.children ?? [])].slice(0, 2).map((part) => part.className)).toEqual([
+        '',
+        'rb-start-body',
+      ]);
+      expect(textOf(card?.children[0])).toBe('Start your application');
+      expect(textOf(card?.children[1])).toContain(t('en', 'apply.start.lead'));
+      return { card, foot: card?.querySelector(':scope > .rb-start-foot') ?? null };
+    };
+    const { eligibility } = driveItem();
+    const open = show({ canStart: true });
+    expect(open.card?.querySelector('.rb-start-body table')).not.toBeNull();
+    expect(textOf(open.foot)).toBe('Start application');
+    expect(open.card?.lastElementChild).toBe(open.foot);
+
+    const no = show({ canStart: false, eligibility: { ...eligibility, overall: 'not_eligible' } });
+    expect(textOf(no.card)).toContain('You cannot apply to this advertisement.');
+    expect(no.foot).toBeNull();
+
+    const missing = show({
+      canStart: false,
+      eligibility: {
+        ...eligibility,
+        overall: 'profile_incomplete',
+        missingSections: ['address'],
+      },
+    });
+    expect(textOf(missing.card)).toContain('Your profile is not complete');
+    expect(missing.card?.querySelector('table')).toBeNull();
+    expect(missing.foot).toBeNull();
+    cleanup();
+
+    // The pages with no card have the condensed head of the inner pages.
+    const soon = render(
+      createElement(StartPanel, { lang: 'en', item: driveItem(CODE, { window: 'upcoming' }) }),
+    );
+    expect(soon.container.querySelector('.rb-inner-head h1')).not.toBeNull();
+    expect(soon.container.textContent).toContain(t('en', 'apply.notOpen'));
+    expect(soon.container.querySelector('button')).toBeNull();
   });
 
   it('TC-R1-59-08 (panel) a draft with a profile that is not complete', () => {
