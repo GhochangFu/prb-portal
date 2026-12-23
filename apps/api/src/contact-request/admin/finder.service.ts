@@ -222,7 +222,7 @@ export class ContactFinderService {
       const read = await readConfigVersion(trx, driveCode, version);
       if (!read.ok) {
         this.logger.warn(
-          { event: 'drive_config_unreadable', driveCode, version, code: read.code, requestId },
+          { event: 'drive_config_unreadable', driveCode, version, errorCode: read.code, requestId },
           'drive config unreadable',
         );
         continue;
