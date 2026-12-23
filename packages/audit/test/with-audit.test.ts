@@ -183,8 +183,9 @@ describe('withAudit', () => {
         // R1-12: the same for candidate_profile (TC-R1-12-08 in @prb/db checks the columns).
         candidate_profile: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
-        // R1-12: no right on commissionerate (no code of the API reads it).
-        commissionerate: [],
+        // R1-107: INSERT and UPDATE only on some columns of the 5 master tables, not on the table
+        // (TC-R1-107-57 in @prb/db).
+        commissionerate: ['SELECT'],
         district: ['SELECT'],
         // R1-29: UPDATE only on the state columns of the publish and the re-check (TC-R1-29-60 in
         // @prb/db). No write on the test set.

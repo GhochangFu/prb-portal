@@ -718,7 +718,9 @@ describe('R1-12 the central tables of the candidate profile', () => {
     const before = await rowState(account.id);
 
     await withLogin(world, APP, CENTRAL, async (app) => {
-      const refused: [string, () => Promise<unknown>][] = [
+      // R1-107 gives prb_app column rights for these writes (TC-R1-107-57 checks the columns). A
+      // write with no actor context is still refused: by the audit trigger.
+      const noActor: [string, () => Promise<unknown>][] = [
         [
           'insert state',
           () =>
@@ -759,6 +761,14 @@ describe('R1-12 the central tables of the candidate profile', () => {
         ['update district', () => app.query("update district set name_en = 'X'")],
         ['update subdivision', () => app.query("update subdivision set name_en = 'X'")],
         ['update police_station', () => app.query("update police_station set name_en = 'X'")],
+      ];
+      for (const [label, statement] of noActor) {
+        expect(await rejection(statement()), label).toMatchObject({
+          code: '42501',
+          message: 'audit_context_missing',
+        });
+      }
+      const refused: [string, () => Promise<unknown>][] = [
         ['delete state', () => app.query('delete from state')],
         ['delete commissionerate', () => app.query('delete from commissionerate')],
         ['delete district', () => app.query('delete from district')],
@@ -766,7 +776,6 @@ describe('R1-12 the central tables of the candidate profile', () => {
         ['delete police_station', () => app.query('delete from police_station')],
         ['delete candidate_profile', () => app.query('delete from candidate_profile')],
         ['truncate candidate_profile', () => app.query('truncate candidate_profile')],
-        ['select commissionerate', () => app.query('select * from commissionerate')],
         [
           'update account_id',
           () => app.query('update candidate_profile set account_id = $1', [randomUUID()]),
@@ -777,6 +786,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
       }
       const reads: [string, () => Promise<pg.QueryResult>][] = [
         ['state', () => app.query('select * from state')],
+        ['commissionerate', () => app.query('select * from commissionerate')],
         ['district', () => app.query('select * from district')],
         ['subdivision', () => app.query('select * from subdivision')],
         ['police_station', () => app.query('select * from police_station')],
