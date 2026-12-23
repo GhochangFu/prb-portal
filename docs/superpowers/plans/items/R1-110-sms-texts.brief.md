@@ -47,6 +47,8 @@ build one.
   adapter refuses such a message before a request, with the present code `sms_template_not_registered`, also when the header is
   `WBPRBR`. The check of the header stays. `fake` sends it. The action of the candidate does not fail, the e-mail goes out,
   and `notification_log` has 1 row `failed` with that code.
+  Correction after the item gate: a candidate's own change of the mobile number has no e-mail notice (R1-06), only 2 SMS. With the
+  relay, that change gives no notice on any channel until the text is approved (owner question 1).
 - **T6 The registry check** refuses a template with `registered: true` and an ID with the prefix `1007`, and a template with
   `registered: false` and another prefix. The same DLT ID is permitted for more than 1 code only when the header, the text and
   `registered` are the same.
@@ -66,6 +68,7 @@ build one.
 ## Owner questions for the pull request
 
 1. The ID of WBPRB_ACC_ALERT. Without it, no contact warning goes out by SMS, only by e-mail: risk for R1-105 in production.
+   A candidate's own change of the mobile number sends only SMS, so it gives no notice at all. An e-mail notice for it is new scope.
 2. WBPRB_APPLSUB says "successfully submitted", also after an edit of the application.
 3. WBPRB_ACC_ and WBPRB_newpwd have the word for a password. We send `as chosen by you` and `now active`.
 4. WBPRB_ADMIT_DWNLOAD has no message in the portal. It needs a post name of at most 30 characters and has the date of birth.
