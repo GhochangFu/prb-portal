@@ -348,6 +348,8 @@ export const R1_97_HOME_KEYS: readonly string[] = [
   'home.steps.2.body',
   'home.steps.3.body',
   'home.steps.4.body',
+  'home.steps.4.bodyFee',
+  'home.steps.4.bodyFeeSome',
   'home.ready.heading',
   'home.ready.photo',
   'home.ready.signature',

@@ -86,6 +86,9 @@ const HOME_EN: Messages = {
   'home.steps.2.body': 'Personal details, address, education and language.',
   'home.steps.3.body': 'Answer the questions and upload your documents.',
   'home.steps.4.body': 'Keep the PDF and your application number.',
+  'home.steps.4.bodyFee': 'Pay the fee first. Then keep the PDF and your application number.',
+  'home.steps.4.bodyFeeSome':
+    'Pay the fee first, if there is one for you. Then keep the PDF and your application number.',
   'home.ready.heading': 'Keep these ready',
   'home.ready.photo': 'Photograph',
   'home.ready.signature': 'Signature',
