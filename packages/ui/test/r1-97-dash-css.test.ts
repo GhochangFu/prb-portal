@@ -115,8 +115,15 @@ describe('the styles of the dashboard', () => {
     const cols = rulesOf('.rb-portal .rb-dash-cols');
     expect(valueOf(cols, 'grid-template-columns')).toBe('minmax(0, 1fr)');
     expect(
-      valueOf(rulesOf('.rb-portal .rb-dash-cols', '(width >= 1024px)'), 'grid-template-columns'),
+      valueOf(rulesOf('.rb-portal .rb-dash-cols', '(width >= 1200px)'), 'grid-template-columns'),
     ).toBe('minmax(0, 1fr) 18.75rem');
+  });
+
+  it('TC-R1-97-58 (rules of B) a date does not break, and a state has 1 line in the table', () => {
+    expect(valueOf(rulesOf('.rb-portal .rb-dash-page time'), 'white-space')).toBe('nowrap');
+    const badge = '.rb-portal .rb-dash-apps .rb-badge';
+    expect(rulesOf(badge)).toEqual([]);
+    expect(valueOf(rulesOf(badge, '(width < 768px)'), 'white-space')).toBe('normal');
   });
 
   it('TC-R1-97-58 (rules of B) only the widths 768, 1024 and 1200 px change the layout', () => {
