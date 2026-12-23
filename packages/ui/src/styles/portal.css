@@ -3567,8 +3567,8 @@ html[lang='bn'] .rb-portal .rb-drive-value {
   grid-area: 1 / 1 / span 2;
   align-self: center;
 }
-/* A very narrow screen: the result word is below the rule, as in the order of the page. */
-@media (width < 360px) {
+/* A phone: the result word is below the rule, as in the order of the page. */
+@media (width < 480px) {
   .rb-portal .rb-drive-card .rb-checks > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
@@ -3576,10 +3576,9 @@ html[lang='bn'] .rb-portal .rb-drive-value {
   .rb-portal .rb-drive-card .rb-checks dt:has(+ dd > :last-child:empty),
   .rb-portal .rb-drive-card .rb-checks :is(dt, dd > :first-child, dd > :last-child) {
     grid-area: auto;
-    justify-self: start;
   }
-  .rb-portal .rb-drive-card .rb-checks dt {
-    justify-self: stretch;
+  .rb-portal .rb-drive-card .rb-checks dd > :first-child {
+    justify-self: start;
   }
 }
 .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule-unknown) {
