@@ -121,3 +121,25 @@ test('TC-R1-97-77 (link) the profile link of a card starts at the left edge of t
     if (width === 375) expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test('TC-R1-97-77 (rule) on a phone the result is below its rule, and the rule has the full width', async ({
+  page,
+  drives,
+}) => {
+  await drives.setClock(T1);
+  await drives.seedD4();
+  await drives.cand(page, P1);
+  for (const path of ['/drives', '/bn/drives']) {
+    for (const width of [375, 390, 479]) {
+      const where = `${path} ${String(width)}`;
+      await show(page, path, width, '100');
+      const row = page.locator('main .rb-drive-grid .rb-checks > div').first();
+      const rule = await boxOf(row.locator('dt'));
+      const all = await boxOf(row);
+      expect(Math.abs(rule.right - all.right), where).toBeLessThan(1);
+      const result = await boxOf(row.locator('dd > span').first());
+      expect(result.top, where).toBeGreaterThanOrEqual(rule.bottom);
+      expect(Math.abs(result.left - rule.left), where).toBeLessThan(1);
+    }
+  }
+});
