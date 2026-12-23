@@ -114,6 +114,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
       '0031_contact_request',
+      '0032_admin_login',
       '0033_notification_text',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -138,6 +139,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0015_application_document',
             '0016_application_hold',
             '0018_application_edit',
+            '0032_admin_drive_login',
           ],
         },
       ],
@@ -200,6 +202,7 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0029_audit_anchor_run' &&
           r.name !== '0030_profile_residence_state' &&
           r.name !== '0031_contact_request' &&
+          r.name !== '0032_admin_login' &&
           r.name !== '0033_notification_text',
       ),
     ).toEqual(historyBefore.central);
@@ -219,7 +222,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0014_draft_summary_outbox' &&
           r.name !== '0015_application_document' &&
           r.name !== '0016_application_hold' &&
-          r.name !== '0018_application_edit',
+          r.name !== '0018_application_edit' &&
+          r.name !== '0032_admin_drive_login',
       ),
     ).toEqual(historyBefore.drive);
 

@@ -1,4 +1,4 @@
-// The runtime of the staff accounts (R1-07): 1 pool to prb_central with the login prb_app, 1 Redis
+// The runtime of the staff accounts (R1-07): 1 pool to prb_central with the login prb_admin, 1 Redis
 // client, the password hasher, the HMAC key of the recovery codes, the session store, the pending
 // logins, the login limit of the password (R1-46: a delay per account and IP address and an account
 // lock, prefix staff:lim:) and its metric counters, the trusted devices (R1-70, prefix staff:trust:),
@@ -65,7 +65,7 @@ export interface AuditTimeouts {
 export interface StaffRuntime {
   config: StaffConfig;
   now: () => Date;
-  db: Kysely<unknown>; // prb_central as prb_app
+  db: Kysely<unknown>; // prb_central as prb_admin
   redis: Redis;
   queueRedis: Redis; // the Redis of the queue (REDIS_QUEUE_URL, R1-45)
   hasher: StaffPasswordHasher;

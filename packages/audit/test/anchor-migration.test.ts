@@ -130,6 +130,7 @@ describe('migration 0006_audit_anchor', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0032_admin_login',
         '0033_notification_text',
       ],
     });
@@ -159,6 +160,7 @@ describe('migration 0006_audit_anchor', () => {
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
       '0031_contact_request',
+      '0032_admin_login',
       '0033_notification_text',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(

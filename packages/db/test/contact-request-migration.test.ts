@@ -23,6 +23,7 @@ import { rejection } from './support/errors.js';
 import { testFolder } from './support/folders.js';
 import { createLogin } from './support/sql.js';
 import {
+  ADMIN_PASSWORD,
   APP_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
@@ -33,6 +34,7 @@ import {
 
 const CENTRAL = 'prb_central';
 const APP = { user: 'prb_app', password: APP_PASSWORD };
+const ADMIN = { user: 'prb_admin', password: ADMIN_PASSWORD };
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const OTP_DIR = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
 const CENTRAL_DIR = fileURLToPath(new URL('../migrations/central/', import.meta.url));
@@ -859,7 +861,9 @@ describe('R1-105 the migration of contact_request', () => {
       );
       const oneSpace = (text = ''): string => text.replace(/\s+/g, ' ').trim();
       expect(oneSpace(source.rows[0]?.prosrc)).toBe(
-        oneSpace(auditRecordChangeSource(REDACTION_LISTS.at(-1)?.columns)),
+        oneSpace(
+          auditRecordChangeSource(REDACTION_LISTS.at(-1)?.columns, REDACTION_LISTS.at(-1)?.logins),
+        ),
       );
     });
     const url = new URL(world.adminUrl);
@@ -901,5 +905,35 @@ describe('R1-105 the migration of contact_request', () => {
     }
     const text = JSON.stringify(changes);
     for (const value of [A1.mobile, A1.email, N1, proof]) expect(text).not.toContain(value);
+  });
+
+  // R1-117: a later file replaces the audit function for the login prb_admin. It must keep the
+  // redaction list of this file.
+  it('TC-R1-117-18 after all migrations no contact value of a request is in clear in the change log, for the 2 logins', async () => {
+    for (const login of [APP, ADMIN]) {
+      await world.stateC();
+      await seed();
+      const proof = `REF-${randomBytes(6).toString('hex')}`;
+      await asLogin(login, (client) => openWith(client, { proof }));
+      const changes = await withAdmin(world, CENTRAL, async (client) => {
+        const result = await client.query<{ db_user: string; new_row: Row; text: string }>(
+          "select db_user, new_row, concat(old_row, new_row) as text from audit_change where table_name = 'contact_request'",
+        );
+        return result.rows;
+      });
+      expect(changes, login.user).toHaveLength(1);
+      expect(changes[0]?.db_user).toBe(login.user);
+      const marker = { redacted: true, changed: true };
+      expect(changes[0]?.new_row, login.user).toMatchObject({
+        old_mobile: marker,
+        old_email: marker,
+        new_mobile: marker,
+        new_email: marker,
+        proof_reference: marker,
+      });
+      for (const value of [A1.mobile, A1.email, N1, E1, proof]) {
+        expect(changes[0]?.text, login.user).not.toContain(value);
+      }
+    }
   });
 });

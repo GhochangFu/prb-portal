@@ -125,6 +125,18 @@ describe('the decision of a hold', () => {
     }
   });
 
+  it('TC-R1-117-22 (drive) a decision has the database login prb_admin in the audit tables of the drive', async () => {
+    const w = world();
+    const { h2 } = await w.given();
+    const { m, cookie } = await w.staff('PA1');
+    ok(await hd(m, Z0, h2, { decision: 'release', reason: RD }, { cookie }));
+    const events = await driveEvents(w, Z0, 'application.hold_decided');
+    expect(events.map((event) => event.db_user)).toEqual(['prb_admin']);
+    const changes = (await driveChanges(w, Z0)).filter((c) => c.txid === events[0]?.txid);
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+    for (const change of changes) expect(change.db_user).toBe('prb_admin');
+  });
+
   it('TC-R1-68-57 a cancel sets the application cancelled', async () => {
     const w = world();
     const { a1, a2, h2 } = await w.given();

@@ -261,6 +261,7 @@ describe('the central table notification_log', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0032_admin_login',
         '0033_notification_text',
       ],
     });

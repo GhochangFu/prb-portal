@@ -6,6 +6,7 @@
 // the staff password reset); it reads also the settings of the staff accounts (R1-07). A bad setting gives 1 ConfigError that
 // names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
+import { parseConnectionUrl } from '@prb/audit';
 import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import {
   type AppConfig,
@@ -63,6 +64,24 @@ function keyRingNames(env: NodeJS.ProcessEnv): string[] {
   return namesOf(() => loadAadhaarKeyRing(env));
 }
 
+// R1-117: each group has its own database login (owner answer Q9 of 2026-12-23). The process does
+// not start with the login of the other group. The user name comes from the same parser as the
+// connections. No query: the start does not wait for PostgreSQL. A URL with no user name is refused:
+// the driver would take the login from PGUSER.
+const LOGIN_OF_OTHER_GROUP = { candidate: 'prb_admin', admin: 'prb_app' } as const;
+
+function requireOwnLogin({ apiGroup, centralDatabaseUrl }: AppConfig): void {
+  let user: string | undefined;
+  try {
+    user = parseConnectionUrl(centralDatabaseUrl).user;
+  } catch {
+    // The driver cannot read the URL. Its message can hold a part of the URL: only the name.
+  }
+  if (user === undefined || user === '' || user === LOGIN_OF_OTHER_GROUP[apiGroup]) {
+    throw new ConfigError(['CENTRAL_DATABASE_URL']);
+  }
+}
+
 // candidate is null in the admin group. staff is there only in the admin group: the candidate
 // group has no staff field. telemetry: the settings of R1-40 (both groups).
 export type ApiConfig = AppConfig & {
@@ -112,7 +131,9 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
 }
 
 export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
-  const names = namesOf(() => loadConfig(env));
+  const names = namesOf(() => {
+    requireOwnLogin(loadConfig(env));
+  });
   // The API reads the client address: TRUST_PROXY_HOPS has no default in production (R1-46).
   names.push(
     ...namesOf(() => {

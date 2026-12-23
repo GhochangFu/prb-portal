@@ -154,6 +154,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0032_admin_login',
         '0033_notification_text',
       ],
     });
@@ -180,6 +181,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0015_application_document',
             '0016_application_hold',
             '0018_application_edit',
+            '0032_admin_drive_login',
           ],
         },
       ],

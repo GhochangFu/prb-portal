@@ -254,7 +254,7 @@ describe('the stream of the re-check download', () => {
         const first = await firstChunk(res);
         await w.central((c) =>
           c.query(
-            "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'prb_app' and state <> 'idle' and query like '%drive_config_recheck_item%'",
+            "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'prb_admin' and state <> 'idle' and query like '%drive_config_recheck_item%'",
           ),
         );
         const rest = await readRest(res);

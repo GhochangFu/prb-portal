@@ -29,7 +29,8 @@ function replacedBody(text: string, name: string): string {
 describe('the redaction list of the contact request file', () => {
   it('TC-R1-105-72 (source) the list, the function text of the file and its digest are the same', () => {
     expect(CONTACT_REQUEST_MIGRATION).toBe('0031_contact_request');
-    const list = REDACTION_LISTS.at(-1);
+    // R1-117: the lists of the login prb_admin come after it. The central one has the same columns.
+    const list = REDACTION_LISTS.find((l) => l.migration === CONTACT_REQUEST_MIGRATION);
     const staff = REDACTION_LISTS.find((l) => l.migration === STAFF_ACCOUNT_MIGRATION);
     expect(list?.migration).toBe(CONTACT_REQUEST_MIGRATION);
     expect(list?.columns).toEqual([
@@ -46,14 +47,15 @@ describe('the redaction list of the contact request file', () => {
       new URL(`../migrations/central/${CONTACT_REQUEST_MIGRATION}.sql`, import.meta.url),
       'utf8',
     );
-    const source = auditRecordChangeSource();
+    const source = auditRecordChangeSource(list?.columns, list?.logins);
     const digest = auditFunctionDigest(source);
     expect(list?.digest).toBe(digest);
     expect(oneSpace(replacedBody(file, 'audit_record_change'))).toBe(oneSpace(source));
     expect(file.match(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g)).toEqual([digest]);
     expect(replacedBody(file, 'audit_trigger_problems')).toContain(`'${digest}'`);
 
-    const applied = [...REDACTION_LISTS.map((l) => l.migration)];
+    const names = REDACTION_LISTS.map((l) => l.migration);
+    const applied = names.slice(0, names.indexOf(CONTACT_REQUEST_MIGRATION) + 1);
     expect(redactionListFor(new Set(applied))).toBe(list);
     expect(redactionListFor(new Set(applied.slice(0, -1)))).toBe(staff);
   });

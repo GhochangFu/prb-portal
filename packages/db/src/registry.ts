@@ -11,9 +11,10 @@ export interface DriveRegistryRow {
   port: number;
   databaseName: string;
   state: DriveState;
+  schemaVersion: string | null; // the last drive migration file that `migrate` recorded
 }
 
-export type DriveClaim = Omit<DriveRegistryRow, 'state'>;
+export type DriveClaim = Omit<DriveRegistryRow, 'state' | 'schemaVersion'>;
 
 // Each write of a row runs in a read committed transaction, whatever the default of the server or
 // the role. Under repeatable read, a write that waited for another writer of the same row fails
@@ -116,6 +117,7 @@ interface RegistryTableRow {
   port: number;
   database_name: string;
   state: DriveState;
+  schema_version: string | null;
 }
 
 function toRow(row: RegistryTableRow): DriveRegistryRow {
@@ -125,13 +127,14 @@ function toRow(row: RegistryTableRow): DriveRegistryRow {
     port: row.port,
     databaseName: row.database_name,
     state: row.state,
+    schemaVersion: row.schema_version,
   };
 }
 
 export async function listDrives(db: Kysely<CentralDatabase>): Promise<DriveRegistryRow[]> {
   const rows = await db
     .selectFrom('drive_database')
-    .select(['drive_code', 'host', 'port', 'database_name', 'state'])
+    .select(['drive_code', 'host', 'port', 'database_name', 'state', 'schema_version'])
     .orderBy(
       (eb) => eb.ref('drive_code').$castTo<string>(),
       (ob) => ob.collate('C'),
@@ -146,7 +149,7 @@ export async function findDrive(
 ): Promise<DriveRegistryRow | undefined> {
   const row = await db
     .selectFrom('drive_database')
-    .select(['drive_code', 'host', 'port', 'database_name', 'state'])
+    .select(['drive_code', 'host', 'port', 'database_name', 'state', 'schema_version'])
     .where('drive_code', '=', code)
     .executeTakeFirst();
   return row === undefined ? undefined : toRow(row);

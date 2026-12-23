@@ -22,7 +22,12 @@ function candidate(): Record<string, string> {
   return { ...R1_01, API_GROUP: 'candidate', ...notifyTestEnv(), ...accountTestEnv() };
 }
 function admin(): Record<string, string> {
-  return { ...R1_01, API_GROUP: 'admin', ...adminTestEnv() };
+  return {
+    ...R1_01,
+    API_GROUP: 'admin',
+    CENTRAL_DATABASE_URL: 'postgres://prb_admin@localhost:5432/prb_central',
+    ...adminTestEnv(),
+  };
 }
 
 function failure(run: () => unknown): ConfigError {

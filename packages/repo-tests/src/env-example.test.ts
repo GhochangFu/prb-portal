@@ -109,7 +109,36 @@ const STAFF_ERRORS = [
   ['unknown_drive', 422],
 ] as const;
 
+// The value of the comment line with the URL of the admin group (R1-117).
+function adminUrlOf(text: string): string {
+  const start = '# CENTRAL_DATABASE_URL=';
+  const line = text.split('\n').find((l) => l.startsWith(start));
+  return line?.slice(start.length) ?? '';
+}
+
 describe('.env.example', () => {
+  it('TC-R1-117-23 .env.example and the README tell the login of the admin group and the deploy order', () => {
+    const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const parsed = parseEnv(text);
+    const url = new URL(adminUrlOf(text));
+    expect(url.username).toBe('prb_admin');
+    expect(url.password).toBe(parsed.PRB_ADMIN_PASSWORD);
+    expect(url.password).toMatch(/_dev_only$/);
+    expect(url.password).not.toBe(parsed.PRB_APP_PASSWORD);
+    const app = new URL(parsed.CENTRAL_DATABASE_URL ?? '');
+    expect([app.username, app.host, app.pathname]).toEqual(['prb_app', url.host, url.pathname]);
+
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8').replace(/\s+/g, ' ');
+    const start = readme.indexOf('**The deployment of R1-117.**');
+    expect(start).toBeGreaterThan(0);
+    const steps = readme.slice(start);
+    const order = ['cli bootstrap', '@prb/db migrate', 'CENTRAL_DATABASE_URL'].map((t) =>
+      steps.indexOf(t),
+    );
+    expect(Math.min(...order)).toBeGreaterThan(0);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
   it('TC-R1-01-10 is a valid environment with fake values, and no .env file is in git', () => {
     const parsed = parseEnv(readFileSync(`${repoRoot}.env.example`, 'utf8'));
     expect(loadConfig(parsed).apiGroup).toBe('candidate');
@@ -231,6 +260,7 @@ describe('.env.example', () => {
         'BOOTSTRAP_DATABASE_URL',
         'PRB_MIGRATOR_PASSWORD',
         'PRB_APP_PASSWORD',
+        'PRB_ADMIN_PASSWORD', // R1-117
         'AUDIT_S3_BUCKET',
         'AUDIT_S3_ENDPOINT',
         'AUDIT_S3_REGION',
@@ -322,7 +352,14 @@ describe('.env.example', () => {
       AADHAAR_ENC_KEYS: `k1:${randomBytes(32).toString('base64')}`,
       AADHAAR_ENC_ACTIVE_KEY_ID: 'k1',
     };
-    const staff = load.api({ ...parsed, ...keys, API_GROUP: 'admin' }).staff;
+    // R1-117: the admin group has its own database login (a comment line of the file).
+    const url = adminUrlOf(text);
+    const staff = load.api({
+      ...parsed,
+      ...keys,
+      API_GROUP: 'admin',
+      CENTRAL_DATABASE_URL: url,
+    }).staff;
     expect(staff?.consoleOrigin).toBe(parsed.CONSOLE_ORIGIN);
     // R1-105: the portal address of the e-mail to the candidate.
     expect(staff?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);

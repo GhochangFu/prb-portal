@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
 // The settings of R1-01.
+// R1-117: the admin group has its own login.
+const ADMIN_URL = 'postgres://prb_admin@localhost:5432/prb_central';
 const R1_01 = {
   NODE_ENV: 'test',
   PORT: '3000',
@@ -17,7 +19,7 @@ const R1_01 = {
 
 // S7: the admin group with the staff settings, with new keys at each call.
 function s7(): Record<string, string> {
-  return { ...R1_01, API_GROUP: 'admin', ...adminTestEnv() };
+  return { ...R1_01, API_GROUP: 'admin', CENTRAL_DATABASE_URL: ADMIN_URL, ...adminTestEnv() };
 }
 
 // S1: the candidate group of R1-06.
