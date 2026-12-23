@@ -233,6 +233,41 @@ test('TC-R1-106-29 the first password shows 1 time and stays in the page only', 
   }
 });
 
+test('TC-R1-106-27 (page) a refused create shows its text, and an ended session opens the sign-in', async ({
+  browser,
+  world,
+}) => {
+  await world.seed('SA1');
+  const page = await staffPage(browser, world, 'SA1');
+  let status = 0;
+  try {
+    await page.route(`**${STAFF_API}`, (route) =>
+      route.fulfill({ status, contentType: 'application/json', body: '{"error":"zz_zz"}' }),
+    );
+    await openPage(page, '/staff/new');
+    await fillNew(page, { ...NEW_ONE, reason: REASON });
+    const summary = page.locator('.rb-errsum');
+    for (const [code, text] of [
+      [400, 'Check the name and the e-mail address.'],
+      [403, 'You do not have access to this page'],
+    ] as const) {
+      status = code;
+      await submitNew(page);
+      await expect(summary).toContainText(text);
+      await expect(page.locator('main')).not.toContainText('zz_zz');
+    }
+    status = 401;
+    await submitNew(page);
+    await page.waitForURL(
+      (url) =>
+        url.pathname === '/sign-in/ended' && url.searchParams.get('returnTo') === '/staff/new',
+    );
+    expect(await rowsOfEmail(world)).toHaveLength(0);
+  } finally {
+    await page.context().close();
+  }
+});
+
 test('TC-R1-106-30 after a lost answer the page says that the account may exist', async ({
   browser,
   world,

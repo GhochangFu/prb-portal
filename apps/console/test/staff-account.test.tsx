@@ -428,14 +428,36 @@ describe('the 2 pages of a staff account', () => {
       expect(String(await titleOf(action, { error: 'reason_required' }))).not.toContain('Error: ');
     };
     await why('enable', 'No change: the account is already enabled.');
-    vi.mocked(getStaffAccount).mockResolvedValue({
-      status: 'ok',
-      value: { ...PU1, status: 'disabled' },
-    });
-    await why('disable', 'No change: the account is already disabled.');
     signedIn(ID);
     vi.mocked(getStaffAccount).mockResolvedValue({ status: 'ok', value: PU1 });
     await why('disable', OWN);
+  });
+
+  it('TC-R1-106-19 (retry) a disable or a reset that is already there still has its form', async () => {
+    // A 500 can come after the change is saved, before the sessions end: only a second send of the
+    // form ends them (the admin group ends them again before its 409 no_change).
+    const cases: [StaffAction, Partial<StaffDetailAnswer>, string][] = [
+      ['disable', { status: 'disabled' }, 'This account is already disabled.'],
+      ['totp-reset', { totpEnabled: false }, 'The second factor of this account is already off.'],
+    ];
+    for (const [action, values, already] of cases) {
+      vi.mocked(getStaffAccount).mockResolvedValue({ status: 'ok', value: { ...PU1, ...values } });
+      signedIn(SA1);
+      const html = await confirmation(action, { error: 'reason_required' });
+      expect(html, action).toContain(already);
+      expect(html, action).toContain('send this form again');
+      expect(html, action).toContain(`action="/staff/${ID}/${action}/act"`);
+      expect(html, action).toContain(`value="${staffTokenOf(SESSION, ID, action)}"`);
+      expect(html, action).toContain('Enter a reason');
+      expect(await titleOf(action, { error: 'reason_required' })).toMatch(/^Error: /);
+      signedIn(ID);
+      const own = await confirmation(action);
+      expect(own, action).toContain(OWN);
+      expect(own, action).not.toContain('<form');
+    }
+    signedIn(SA1);
+    vi.mocked(getStaffAccount).mockResolvedValue({ status: 'ok', value: PU1 });
+    expect(await confirmation('disable')).not.toContain('send this form again');
   });
 
   it('TC-R1-106-19 (revoke) the grant must be a permission of the account', async () => {
@@ -445,14 +467,14 @@ describe('the 2 pages of a staff account', () => {
     });
     const html = await confirmation('revoke', { grant: HELPDESK.grantId.toUpperCase() });
     expect(html).toContain(`value="${staffTokenOf(SESSION, ID, 'revoke', HELPDESK.grantId)}"`);
-    const bad: Query[] = [
-      {},
-      { grant: `${G1.slice(0, -1)}9` },
-      { grant: [HELPDESK.grantId, HELPDESK.grantId] },
-    ];
+    const bad: Query[] = [{}, { grant: 'x' }, { grant: [HELPDESK.grantId, HELPDESK.grantId] }];
     for (const query of bad) {
       await expect(confirmation('revoke', query)).rejects.toThrow('notFound');
     }
+    // A permission that another person removed: the account is there, the permission is not.
+    const gone = await confirmation('revoke', { grant: `${G1.slice(0, -1)}9` });
+    expect(gone).toContain('No change: the account does not have this permission now.');
+    expect(gone).not.toContain('<form');
     signedIn(ID);
     const own = await confirmation('revoke', { grant: HELPDESK.grantId });
     expect(own).toContain(OWN);

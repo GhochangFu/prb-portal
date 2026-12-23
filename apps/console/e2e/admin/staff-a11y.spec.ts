@@ -20,6 +20,7 @@ import {
   hasFocus,
   noticeOf,
   openPage,
+  showsText,
   staffPage,
   staffPath,
   submitNew,
@@ -82,8 +83,9 @@ async function tabTo(page: Page, target: { field: string } | { name: string }): 
   throw new Error(`no focus on ${JSON.stringify(target)} after: ${seen.join(' | ')}`);
 }
 
-// The theme of the "created" screen, as the root layout writes it for the cookie prb_theme. A
-// reload cannot show this screen again (the pattern of a11y.spec.ts).
+// The theme of the "created" screen, as the root layout writes it for the cookie prb_theme. The
+// theme button of the shell loads the page again, and a reload cannot show this screen again (the
+// pattern of a11y.spec.ts). The last step of the test selects the real button.
 async function showTheme(page: Page, theme: Theme): Promise<void> {
   await page.evaluate((value) => {
     if (value === 'light') document.documentElement.removeAttribute('data-theme');
@@ -198,6 +200,21 @@ test('TC-R1-106-36 axe finds nothing, and a disable and a create work with the k
       await page.keyboard.press('Enter');
       // The result is in a live region.
       await countOf(noticeOf(page).filter({ hasText: NEW.copied }), 1);
+
+      // The warning says it: a change of the display settings loads the page again, and then the
+      // first password is gone.
+      await showsText(
+        page,
+        'Copy it before you load the page again or change the display settings',
+      );
+      const theme = page.getByRole('button', { name: 'Dark', exact: true });
+      if (!(await theme.isVisible())) {
+        await page.getByRole('button', { name: 'Display', exact: true }).click();
+      }
+      await theme.click();
+      await control(page, 'name').waitFor();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      expect((await page.content()).includes(created.initialPassword)).toBe(false);
     });
   } finally {
     await context.close();

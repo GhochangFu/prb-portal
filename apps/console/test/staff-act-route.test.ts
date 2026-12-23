@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AdminApi from '../lib/admin-api.server.js';
 import { staffTokenOf } from '../lib/form-token.server.js';
 import type { ActAnswer } from '../lib/hold-view.js';
-import { STAFF_NOTICES, type StaffAction } from '../lib/staff-view.js';
+import { STAFF_ACTIONS, STAFF_NOTICES, type StaffAction } from '../lib/staff-view.js';
 
 vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
   ...(await importOriginal<typeof AdminApi>()),
@@ -174,6 +174,7 @@ describe('POST /staff/:id/:action/act', () => {
       ['role', 409, 'grants_exist', `${PAGE}?refusal=grants-exist`],
       ['grant', 409, 'grant_exists', `${PAGE}?refusal=grant-exists`],
       ['enable', 409, 'staff_email_taken', `${PAGE}?refusal=email-taken`],
+      ['revoke', 404, 'grant_not_found', `${PAGE}?refusal=permission-gone`],
       ['revoke', 422, 'reason_required', `${PAGE}/revoke?grant=${GRANT}&error=reason_required`],
       ['role', 422, 'invalid_role', `${PAGE}/role?error=role_invalid`],
       ['grant', 422, 'unknown_permission', `${grantPage}permission_unknown`],
@@ -201,6 +202,15 @@ describe('POST /staff/:id/:action/act', () => {
     expect(actMock).not.toHaveBeenCalled();
   });
 
+  it('TC-R1-106-25 (retry) the failure page of a disable and a reset says how to end the sessions', async () => {
+    const again = 'go back and send the form again. This ends the sessions of the account.';
+    for (const action of STAFF_ACTIONS) {
+      actMock.mockResolvedValueOnce({ status: 500, body: null });
+      const body = await (await post(action, form(action))).text();
+      expect(body.includes(again), action).toBe(action === 'disable' || action === 'totp-reset');
+    }
+  });
+
   it('TC-R1-106-25 the other answers give a plain page with no detail', async () => {
     const notFound = 'Staff account not found';
     const look = 'Look at the account before you try again.';
@@ -208,7 +218,6 @@ describe('POST /staff/:id/:action/act', () => {
       ['disable', { status: 401, body: null }, 303, ENDED],
       ['disable', { status: 403, body: { error: 'forbidden' } }, 403, NO_ACCESS],
       ['disable', { status: 404, body: { error: 'staff_not_found' } }, 404, notFound],
-      ['revoke', { status: 404, body: { error: 'grant_not_found' } }, 404, notFound],
       ['disable', { status: 409, body: { error: 'zz_zz' } }, 500, look],
       ['disable', { status: 500, body: { error: 'zz_zz', stack: 'at db' } }, 500, look],
       ['disable', { status: 502, body: null }, 503, look],

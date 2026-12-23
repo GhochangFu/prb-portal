@@ -241,6 +241,14 @@ describe('the permissions and the scope of a grant', () => {
       errors: ['reason_too_long'],
     });
     expect(staffRequest('disable', { ...FIELDS, reason: 'ক'.repeat(1000) }).ok).toBe(true);
+    // A form POST writes a line end as CRLF, the script reads LF: the 2 checks count the same.
+    const lines = `${'A'.repeat(499)}\n${'B'.repeat(500)}`;
+    for (const reason of [lines, lines.replace('\n', '\r\n')]) {
+      expect(staffRequest('disable', { ...FIELDS, reason })).toEqual({
+        ok: true,
+        body: { reason: lines },
+      });
+    }
     expect(staffRequest('role', { ...FIELDS, role: 'prb_admin' })).toEqual({
       ok: true,
       body: { role: 'prb_admin', reason: REASON },
@@ -463,6 +471,7 @@ describe('the outcome of an answer of the admin group', () => {
       ['role', 409, 'grants_exist', refused('grants-exist')],
       ['grant', 409, 'grant_exists', refused('grant-exists')],
       ['enable', 409, 'staff_email_taken', refused('email-taken')],
+      ['revoke', 404, 'grant_not_found', refused('permission-gone')],
       ['disable', 422, 'reason_required', form('reason_required')],
       ['role', 422, 'invalid_role', form('role_invalid')],
       ['grant', 422, 'unknown_permission', form('permission_unknown')],
@@ -484,7 +493,7 @@ describe('the outcome of an answer of the admin group', () => {
       expect(text.includes(error), error).toBe(false);
       return text;
     });
-    expect(new Set(texts).size).toBe(13);
+    expect(new Set(texts).size).toBe(14);
 
     const unchanged: [StaffAction, string][] = [
       ['disable', 'already-disabled'],
@@ -536,7 +545,7 @@ describe('the outcome of an answer of the admin group', () => {
       ['disable', 401, { error: 'unauthorized' }, 'session-ended'],
       ['disable', 403, { error: 'forbidden' }, 'no-access'],
       ['disable', 404, { error: 'staff_not_found' }, 'not-found'],
-      ['revoke', 404, { error: 'grant_not_found' }, 'not-found'],
+      ['revoke', 404, { error: 'staff_not_found' }, 'not-found'],
       ['disable', 409, { error: 'x' }, 'failed'],
       ['disable', 409, { error: 'toString' }, 'failed'],
       ['disable', 409, null, 'failed'],

@@ -178,7 +178,10 @@ test('TC-R1-106-33 2 persons disable at the same time; an old role page after a 
     const outcomes = [await outcomeOf(sa1, pu1), await outcomeOf(sa2, pu1)];
     expect(outcomes.sort((a, b) => a.query.localeCompare(b.query))).toEqual([
       { query: '?notice=disabled', text: 'The account is disabled. Its sessions ended.' },
-      { query: '?refusal=already-disabled', text: 'No change: the account is already disabled.' },
+      {
+        query: '?refusal=already-disabled',
+        text: 'No change: the account is already disabled. Its sessions ended.',
+      },
     ]);
     expect((await accountRow(world, pu1))?.status).toBe('disabled');
     expect(await world.auditCount('staff.disable')).toBe(1);
