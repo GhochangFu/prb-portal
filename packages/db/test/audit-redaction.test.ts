@@ -328,6 +328,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0033_notification_text',
       ],
     });
   });

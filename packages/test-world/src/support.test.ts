@@ -106,6 +106,7 @@ describe('the support of the test world', () => {
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
       '0031_contact_request',
+      '0033_notification_text',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

@@ -154,6 +154,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0033_notification_text',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });

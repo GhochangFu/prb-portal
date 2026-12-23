@@ -212,6 +212,7 @@ describe('R1-07 the central staff tables', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0033_notification_text',
       ],
     });
 

@@ -1,6 +1,6 @@
 // R1-05 migration 0004, central part: the table notification_log, its grants and its audit
-// triggers. The table holds no message text, no code and no full recipient (lead change L1: no
-// recipient hash). Owner decision O5: a message writes only its notification_log row, so the
+// triggers. The columns of R1-113 (the text and the full recipient) have their own tests in
+// notification-text.test.ts. Owner decision O5: a message writes only its notification_log row, so the
 // table has the trigger audit_truncate and no trigger audit_row (lead change L9).
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
@@ -81,6 +81,11 @@ const COLUMNS: [string, string, boolean][] = [
   ['error_code', 'text', true],
   ['queued_at', 'timestamp with time zone', false],
   ['finished_at', 'timestamp with time zone', false],
+  // R1-113 (owner decision D1): the text of the message. Null in a row from before 0033.
+  ['subject', 'text', true],
+  ['message_text', 'text', true],
+  ['recipient', 'text', true],
+  ['expires_at', 'timestamp with time zone', true],
 ];
 
 // The values of a valid row. A test changes 1 value.
@@ -159,7 +164,7 @@ describe('the central table notification_log', () => {
       );
       expect(columns.rows.map((r) => [r.column_name, r.type, r.nullable])).toEqual(COLUMNS);
       const names = columns.rows.map((r) => r.column_name);
-      for (const forbidden of ['text', 'body', 'code', 'otp', 'recipient', 'mobile']) {
+      for (const forbidden of ['text', 'body', 'code', 'otp', 'mobile']) {
         expect(names, forbidden).not.toContain(forbidden);
       }
 
@@ -179,6 +184,7 @@ describe('the central table notification_log', () => {
         ['notification_log_pkey', 'p'],
         ['notification_log_recipient_masked_check', 'c'],
         ['notification_log_status_check', 'c'],
+        ['notification_log_subject_check', 'c'],
       ]);
       const definitions = Object.fromEntries(constraints.rows.map((r) => [r.name, r.definition]));
       expect(definitions.notification_log_pkey).toBe('PRIMARY KEY (id)');
@@ -191,6 +197,7 @@ describe('the central table notification_log', () => {
       expect(indexes.rows.map((r) => r.name)).toEqual([
         'notification_log_job_id_key',
         'notification_log_pkey',
+        'notification_log_recipient_idx',
       ]);
 
       const owners = await client.query<{ relname: string; owner: string }>(
@@ -254,6 +261,7 @@ describe('the central table notification_log', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0033_notification_text',
       ],
     });
     await withClient(async (client) => {
