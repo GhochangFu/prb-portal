@@ -794,5 +794,9 @@
   "dashboard.dates.lastDateFee": "ফি জমা দেওয়ার শেষ তারিখ: {name}",
   "dashboard.dates.editWindow": "সংশোধনের সময়: {name}",
   "dashboard.dates.none": "এখন কোনো তারিখ নেই।",
-  "dashboard.dates.unavailable": "তারিখগুলি এখন পাওয়া যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।"
+  "dashboard.dates.unavailable": "তারিখগুলি এখন পাওয়া যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।",
+  "preview.lockEdit.one": "জমা দেওয়ার পরে আপনি কিছু উত্তর ১ বার সংশোধন করতে পারবেন, শুধু এই সময়ের মধ্যে: {from} থেকে {to}।",
+  "preview.lockEdit.many": "জমা দেওয়ার পরে আপনি কিছু উত্তর সর্বাধিক {count} বার সংশোধন করতে পারবেন, শুধু এই সময়ের মধ্যে: {from} থেকে {to}।",
+  "preview.lockEdit.fields": "যে উত্তরগুলি সংশোধন করা যাবে: {fields}।",
+  "submit.lockedEdit": "আপনি এই আবেদন জমা দিয়েছেন। কিছু উত্তর শুধু সংশোধনের সময়ের মধ্যে পরিবর্তন করা যাবে।"
 }

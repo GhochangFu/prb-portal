@@ -83,6 +83,8 @@ export interface PictureCardProps {
   driveCode: string;
   /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
   closesAt: string;
+  /** true: the candidate can change some answers after the submit (R1-97). */
+  editLater: boolean;
   file: DraftFile;
   applicantName: string;
   /** The error of "Save and continue" for a missing file. */
@@ -151,6 +153,7 @@ export function PictureCard(props: PictureCardProps): ReactElement {
           lang={lang}
           driveCode={driveCode}
           closesAt={props.closesAt}
+          editLater={props.editLater}
           file={file}
           missing={missing}
           queue={props.queue}

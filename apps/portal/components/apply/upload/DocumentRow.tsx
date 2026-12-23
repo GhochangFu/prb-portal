@@ -30,6 +30,8 @@ export interface DocumentRowProps {
   driveCode: string;
   /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
   closesAt: string;
+  /** true: the candidate can change some answers after the submit (R1-97). */
+  editLater: boolean;
   form: FormModel;
   document: DraftDocument;
   /** The file of `view.files` with the slot of the document, if there is one. */
@@ -144,8 +146,18 @@ function StaticRow(props: DocumentRowProps): ReactElement {
 
 /** A needed row of an open draft: the chooser and the upload. */
 function UploadRow(props: DocumentRowProps): ReactElement {
-  const { lang, driveCode, closesAt, form, document, missing, queue, versionOf, setVersion } =
-    props;
+  const {
+    lang,
+    driveCode,
+    closesAt,
+    editLater,
+    form,
+    document,
+    missing,
+    queue,
+    versionOf,
+    setVersion,
+  } = props;
   const { onChecked, onError, onDownloadFailed } = props;
   const file = props.file ?? missingFileOf(document);
   const title = document.label[lang];
@@ -157,6 +169,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     lang,
     driveCode,
     closesAt,
+    editLater,
     file,
     title,
     savedName: shownFileName(title, file.contentType),

@@ -794,5 +794,9 @@
   "dashboard.dates.lastDateFee": "Last date to pay the fee: {name}",
   "dashboard.dates.editWindow": "Edit window: {name}",
   "dashboard.dates.none": "There is no date now.",
-  "dashboard.dates.unavailable": "The dates are not available now. Try again in a few minutes."
+  "dashboard.dates.unavailable": "The dates are not available now. Try again in a few minutes.",
+  "preview.lockEdit.one": "After you submit, you can change some answers 1 time, only in this period: {from} to {to}.",
+  "preview.lockEdit.many": "After you submit, you can change some answers up to {count} times, only in this period: {from} to {to}.",
+  "preview.lockEdit.fields": "Answers that you can change: {fields}.",
+  "submit.lockedEdit": "You submitted this application. You can change some answers only in the edit window."
 }

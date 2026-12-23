@@ -3983,3 +3983,95 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable-wrap {
   border-radius: var(--radius-control);
 }
+
+/* R1-97: preview */
+/* ---------- Condensed preview: the answers and the confirmation ----------
+ * In a wide card (from 1024 px of window) the checklist and the declaration are at the right of the
+ * answers. A value is below its label, and short values are side by side. */
+.rb-portal .rb-preview {
+  container-type: inline-size;
+}
+.rb-portal .rb-preview-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+.rb-portal .rb-preview-answers {
+  display: grid;
+  gap: 0.625rem;
+}
+@container (width >= 44rem) {
+  .rb-portal .rb-preview-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.rb-portal .rb-preview-group > .rb-preview-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: 0.375rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.625rem;
+}
+.rb-portal .rb-preview-group > .rb-preview-list > div {
+  display: block;
+  min-width: 0;
+}
+.rb-portal .rb-preview-group > .rb-preview-list dd {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-preview-group > .rb-preview-list > .rb-preview-wide {
+  grid-column: 1 / -1;
+}
+.rb-portal .rb-preview-group > .rb-preview-files {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+.rb-portal .rb-preview-files img.rb-file-preview {
+  max-height: 6rem;
+}
+.rb-portal .rb-preview-note {
+  margin: 0;
+  padding: 0 0.75rem 0.625rem;
+  font-size: var(--density-label);
+  color: var(--ink-muted);
+}
+.rb-portal .rb-preview-confirm > .rb-fieldset {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-preview-confirm > .rb-fieldset > .rb-legend {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-preview-confirm > .rb-fieldset > .rb-choices {
+  margin-top: 0.375rem;
+}
+.rb-portal .rb-preview-confirm > h3 {
+  margin: 0 0 0.375rem;
+}
+.rb-portal .rb-preview-confirm > .rb-choices {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-preview-lock {
+  margin-top: 0.75rem;
+}
+.rb-portal .rb-preview-lock .rb-notice p {
+  margin: 0;
+}
+.rb-portal .rb-preview-lock .rb-notice p + p {
+  margin-top: 0.25rem;
+}
+/* A date with its time is on 1 line. In a narrow card with large text the time can be on the next
+ * line: the 2 parts have no-break spaces. */
+.rb-portal .rb-preview-lock time {
+  white-space: nowrap;
+}
+@container (width < 18rem) {
+  .rb-portal .rb-preview-lock time {
+    white-space: normal;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-preview-lock .rb-notice {
+    padding-inline: 0.5rem;
+  }
+}
