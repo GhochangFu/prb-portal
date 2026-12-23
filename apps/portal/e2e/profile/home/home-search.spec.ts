@@ -53,6 +53,12 @@ test('TC-R1-97-33 search, no match, clear', async ({ page, drives }) => {
   await expect(box).toHaveValue('');
   await expect(box).toBeFocused();
 
+  // TC-R1-97-35: a long value causes no side scroll.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await box.fill('z'.repeat(500));
+  await expect(status).toContainText('zzz');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
   expect(requests).toEqual([]);
   expect(page.url()).toBe(`${ORIGIN}/`);
 });

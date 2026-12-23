@@ -104,6 +104,9 @@ describe('the home page', () => {
       expect(texts(editing, '.rb-home-notice a')).toEqual([
         t(lang, 'home.notice.edit', { name: T_EDIT.names[lang] }),
       ]);
+      expect(one(editing, '.rb-home-notice a').getAttribute('href')).toBe(
+        lang === 'en' ? '/applications' : '/bn/applications',
+      );
     }
   });
 
@@ -145,6 +148,21 @@ describe('the home page', () => {
     const up = ready('en', viewAt(C3, [T_UP]));
     expect(texts(up, '.rb-home-ready-rule')).toEqual(UP_RULES);
     expect(texts(up, 'li p:first-child')).toEqual(['Photograph', 'Signature', 'Certificates']);
+
+    // Documents with different rules: 1 row that names no size, because it cannot be correct for each.
+    const mixed = testDrive('t_mixed', {
+      uploads: {
+        ...T_UP.uploads,
+        documents: [
+          ...T_UP.uploads.documents,
+          { contentTypes: ['image/jpeg'], minBytes: 10 * 1024, maxBytes: 100 * 1024 },
+        ],
+      },
+    });
+    expect(texts(ready('en', viewAt(C3, [mixed])), '.rb-home-ready-rule')).toEqual([
+      ...UP_RULES.slice(0, 2),
+      t('en', 'home.ready.noRule'),
+    ]);
 
     // 2 sets, each with the names of its drives; the drive that closes first is first.
     const both = ready('en', viewAt(C3, [...D4_FACTS, T_UP]));
@@ -290,5 +308,15 @@ describe('the home page', () => {
     expect(markup).toBe(markupOf('bn', data, true));
     expect(markup).not.toContain('ANANYA');
     expect(homeSessionUser).toHaveBeenLastCalledWith('token-1');
+
+    // Each request starts while the other one has no answer.
+    const never = new Promise<never>(() => {});
+    loadPublicDrives.mockReset().mockReturnValue(never);
+    homeSessionUser.mockReset().mockReturnValue(never);
+    void homePage('en');
+    await vi.waitFor(() => {
+      expect(loadPublicDrives).toHaveBeenCalledTimes(1);
+      expect(homeSessionUser).toHaveBeenCalledTimes(1);
+    });
   });
 });

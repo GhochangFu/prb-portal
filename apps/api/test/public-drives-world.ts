@@ -151,6 +151,19 @@ export async function withoutDriveRights(w: ProfileWorld, fn: () => Promise<void
   }
 }
 
+/** Each read of the list of the drives waits (a table lock) while `fn` runs. */
+export async function withHungDatabase(w: ProfileWorld, fn: () => Promise<void>): Promise<void> {
+  await w.central(async (client) => {
+    await client.query('begin');
+    try {
+      await client.query('lock table drive_database in access exclusive mode');
+      await fn();
+    } finally {
+      await client.query('rollback');
+    }
+  });
+}
+
 /** The names of the 2 languages in the file of a drive. */
 export async function namesOf(code: string): Promise<unknown> {
   return (await driveJson(code)).names;

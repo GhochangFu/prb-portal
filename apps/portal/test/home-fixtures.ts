@@ -49,7 +49,7 @@ export const T_UP = testDrive('t_up', {
       widthPx: 300,
       heightPx: 80,
     },
-    documents: { contentTypes: ['application/pdf'], minBytes: 50 * 1024, maxBytes: 500 * 1024 },
+    documents: [{ contentTypes: ['application/pdf'], minBytes: 50 * 1024, maxBytes: 500 * 1024 }],
   },
 });
 

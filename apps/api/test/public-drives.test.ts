@@ -46,7 +46,7 @@ const JPEG = ['image/jpeg'];
 const UPLOADS = {
   photo: { contentTypes: JPEG, minBytes: 10240, maxBytes: 51200, widthPx: 138, heightPx: 177 },
   signature: { contentTypes: JPEG, minBytes: 10240, maxBytes: 30720, widthPx: 350, heightPx: 90 },
-  documents: null,
+  documents: [],
 };
 
 /** The fixed key list of the contract (D-1), with the path of each key. */

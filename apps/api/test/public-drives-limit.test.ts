@@ -1,5 +1,6 @@
 // The limit of 1 address of the public read route (R1-97, real Redis). Redis and the log have no
 // address. The test of the stopped Redis is the last test of the file.
+import { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
 import { eventsOf, expectError } from './account-world.js';
 import { setClock, useDriveListWorld } from './drive-list-world.js';
@@ -59,6 +60,26 @@ describe('the limit of 1 address of the public list', () => {
     expectError(await pubForwarded(c, bad), 400, 'bad_request');
     expect(c.logs.lines.join('\n')).not.toContain('1=1');
     expect(await w.keys('public:drives:ip:*')).toHaveLength(2);
+  });
+
+  it('TC-R1-97-09 (Redis hangs) the list answers before the time-out of the portal', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    expect((await pub(c, { ip: FIRST })).status).toBe(200);
+    const redis = new Redis(w.ra.url);
+    try {
+      // Redis takes the commands and gives no answer for this time.
+      await redis.call('CLIENT', 'PAUSE', '4000', 'ALL');
+      const start = performance.now();
+      expect((await pub(c, { ip: FIRST })).status).toBe(200);
+      expect(performance.now() - start).toBeLessThan(1500);
+      expect(eventsOf(c, 'public_drives_limit_failed')).toHaveLength(1);
+      // The next test needs a Redis that answers.
+      await redis.ping();
+    } finally {
+      redis.disconnect();
+    }
   });
 
   it('TC-R1-97-09 (Redis) with no Redis the list stays open, with 1 line for the limit', async () => {

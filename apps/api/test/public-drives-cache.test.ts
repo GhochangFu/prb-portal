@@ -9,16 +9,18 @@ import {
   END,
   LAST,
   OPEN_C3,
+  clearCache,
   driveOf,
   later,
   laterClose,
   pub,
   windowsOf,
+  withHungDatabase,
   withoutDriveRights,
 } from './public-drives-world.js';
 
 /** The reads of a version since the start of the test. */
-const reads = vi.hoisted(() => ({ count: 0 }));
+const reads = vi.hoisted(() => ({ count: 0, fail: false, hang: false }));
 
 vi.mock('@prb/drive-config/read', async (importOriginal) => {
   const original = await importOriginal<typeof DriveConfigRead>();
@@ -26,6 +28,10 @@ vi.mock('@prb/drive-config/read', async (importOriginal) => {
     ...original,
     readConfigVersion: (...args: Parameters<typeof original.readConfigVersion>) => {
       reads.count += 1;
+      if (reads.hang) return new Promise<never>(() => {});
+      if (reads.fail) {
+        return Promise.resolve({ ok: false as const, code: 'content_hash_mismatch' as const });
+      }
       return original.readConfigVersion(...args);
     },
   };
@@ -40,6 +46,8 @@ const OPEN_ALL = OPEN_C3.map((code) => `open ${code}`);
 
 beforeEach(() => {
   reads.count = 0;
+  reads.fail = false;
+  reads.hang = false;
   world().configure({ PUBLIC_DRIVES_IP_LIMIT: '1000' });
 });
 
@@ -158,6 +166,53 @@ describe('the cache of the public list', () => {
     }
     expectSafeLog(c);
   });
+
+  it('TC-R1-97-13 (a, all) with no readable version the old facts serve, else 500', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+    reads.fail = true;
+    setClock(w, later(C3, TTL + 1));
+    expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+    await clearCache(c);
+    expectError(await pub(c), 500, 'internal_error');
+    reads.fail = false;
+    expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+    expectSafeLog(c);
+  });
+
+  it('TC-R1-97-13 (d) a database that hangs: the old facts serve before the time-out of the portal', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+    await withHungDatabase(w, async () => {
+      setClock(w, later(C3, TTL + 1));
+      const start = performance.now();
+      for (const res of await Promise.all([pub(c), pub(c)])) {
+        expect(windowsOf(res)).toEqual(OPEN_ALL);
+      }
+      // The portal stops after 2000 ms.
+      expect(performance.now() - start).toBeLessThan(2000);
+    });
+    expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+  });
+
+  it('TC-R1-97-13 (e) a load that never ends does not block the later requests', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    reads.hang = true;
+    const start = performance.now();
+    expectError(await pub(c), 500, 'internal_error');
+    expect(performance.now() - start).toBeLessThan(15_000);
+    expect(eventsOf(c, 'public_drives_load_failed')).toMatchObject([
+      { level: 50, errorName: 'Error' },
+    ]);
+    reads.hang = false;
+    expect(windowsOf(await pub(c))).toEqual(OPEN_ALL);
+  }, 40_000);
 
   it('TC-R1-97-13 (b) no facts and no database give 500 with no detail, then a correct answer', async () => {
     const w = world();

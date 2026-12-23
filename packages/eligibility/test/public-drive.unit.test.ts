@@ -115,18 +115,26 @@ describe('the public drive', () => {
     ).toBeNull();
   });
 
-  it('TC-R1-97-90 (documents) the file rule only when the drive asks for a document', () => {
-    for (const drive of d4()) expect(drive.uploads.documents, drive.driveCode).toBeNull();
-    const asks = factsOf(
-      testDrive('t_doc', (config) => {
-        rulesOf(config).documents = [
-          { id: 'x_mark_sheet', label: { en: 'Mark sheet', bn: 'মার্কশিট' } },
-        ];
-      }),
-    );
+  it('TC-R1-97-90 (documents) the different file rules of the documents that the drive asks for', () => {
+    for (const drive of d4()) expect(drive.uploads.documents, drive.driveCode).toEqual([]);
+    const label = { en: 'Mark sheet', bn: 'মার্কশিট' };
+    const asks = (documents: Json[]) =>
+      factsOf(testDrive('t_doc', (config) => void (rulesOf(config).documents = documents))).uploads
+        .documents;
     const rule = { contentTypes: ['application/pdf'], minBytes: 102400, maxBytes: 307200 };
-    expect(asks.uploads.documents).toStrictEqual(rule);
-    for (const documents of [null, rule]) {
+    expect(asks([{ id: 'x_mark_sheet', label }])).toStrictEqual([rule]);
+    // The limits of a document win over those of the file; an equal rule is there 1 time.
+    const own = { contentTypes: ['image/jpeg'], minKb: 10, maxKb: 100 };
+    const ownRule = { contentTypes: ['image/jpeg'], minBytes: 10240, maxBytes: 102400 };
+    expect(asks([{ id: 'x_caste', label, ...own }])).toStrictEqual([ownRule]);
+    expect(
+      asks([
+        { id: 'x_mark_sheet', label },
+        { id: 'x_caste', label, ...own },
+        { id: 'x_degree', label },
+      ]),
+    ).toStrictEqual([rule, ownRule]);
+    for (const documents of [[], [rule, ownRule]]) {
       const value = changed((drive) => {
         drive.uploads = { ...(drive.uploads as Json), documents };
       });
