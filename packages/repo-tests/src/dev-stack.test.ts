@@ -94,6 +94,11 @@ describe('dev stack', () => {
       );
       const user = await client.query<{ current_user: string }>('select current_user');
       expect(user.rows[0]?.current_user).toBe('prb_app');
+      // R1-117: bootstrap made the login of the admin group too.
+      const admin = await client.query<{ member: boolean }>(
+        "select pg_has_role('prb_admin', 'prb_app', 'USAGE') as member",
+      );
+      expect(admin.rows).toEqual([{ member: true }]);
       const drive = await client.query<{ state: string }>(
         "select state from drive_database where drive_code = 'dev'",
       );
