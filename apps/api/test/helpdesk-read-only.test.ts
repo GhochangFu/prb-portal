@@ -59,6 +59,14 @@ describe('the helpdesk changes no data', () => {
 
     const sa1Flow = await flowOf(m, sa1.cookie, ids, FLOW_FILES.SA1);
     for (const [label, res] of sa1Flow) expect(res.status, `SA1 ${label}`).toBe(200);
+    // TC-R1-117-22: the helpdesk opens the drives with the login of the admin group.
+    const logins = await w.central(async (c) => {
+      const result = await c.query<{ name: string }>(
+        "select distinct usename::text as name from pg_stat_activity where datname like 'prb\\_drive\\_%' and usename = 'prb_admin'",
+      );
+      return result.rows.map((row) => row.name);
+    });
+    expect(logins).toEqual(['prb_admin']);
     const pu1Flow = statuses(await flowOf(m, pu1.cookie, ids, FLOW_FILES.PU1));
     expect(pu1Flow).toMatchObject({ 'G H1': 200, 'G H2': 404, 'G H3': 200, 'G H4': 404 });
     expect(pu1Flow).toMatchObject({ 'G H5': 404, 'G H6': 200 });

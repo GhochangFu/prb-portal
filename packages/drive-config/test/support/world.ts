@@ -9,6 +9,7 @@ import pg from 'pg';
 // Made at run time for each test process (no password text in the repository).
 export const MIGRATOR_PASSWORD = testPassword('mig');
 export const APP_PASSWORD = testPassword('app');
+export const ADMIN_PASSWORD = testPassword('admin');
 // R1-06: bootstrap also makes the login of the OTP recipient directory.
 export const OTP_DIR_PASSWORD = testPassword('otpdir');
 
@@ -121,7 +122,7 @@ export async function startConfigWorld(): Promise<ConfigWorld> {
       await bootstrapRoles(adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
-        PRB_ADMIN_PASSWORD: testPassword('admin'),
+        PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await migrateCentral({ url: world.migratorUrl });
