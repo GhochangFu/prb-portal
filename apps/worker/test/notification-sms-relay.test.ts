@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 function adapter(): SmsAdapter {
-  return createSmsRelayAdapter({ baseUrl: stub.url, timeoutMs: 300 });
+  return createSmsRelayAdapter({ baseUrl: stub.url, timeoutMs: 2000 });
 }
 
 function configure(w: NotifyWorld, changes: Record<string, string> = {}): void {

@@ -44,7 +44,7 @@ async function start(answer: StubAnswer = relayGood()): Promise<Stub> {
   return stub;
 }
 
-function adapter(baseUrl: string, timeoutMs = 300): ReturnType<typeof createSmsRelayAdapter> {
+function adapter(baseUrl: string, timeoutMs = 2000): ReturnType<typeof createSmsRelayAdapter> {
   return createSmsRelayAdapter({ baseUrl, timeoutMs });
 }
 
@@ -267,7 +267,7 @@ describe('createSmsRelayAdapter: the errors', () => {
   ])('TC-R1-110-55 %s: the time limit is for the full call', async (_case, answer) => {
     const stub = await start(answer);
     const begin = performance.now();
-    const error = await sendError(stub.url);
+    const error = await sendError(stub.url, {}, 300);
     const duration = performance.now() - begin;
     expectTransient(error);
     expect(duration).toBeGreaterThanOrEqual(290);

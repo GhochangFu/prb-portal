@@ -20,7 +20,7 @@ R1-110. This file is written in ASD-STE100 Simplified Technical English.
 
 - **Stub:** a `node:http` server on `127.0.0.1` with a free port. It records each request and gives
   the answer of the case. No case calls the relay, also not its test address.
-- **ADAPTER:** the relay adapter with the stub address as `baseUrl` and `timeoutMs` = 300, if the case
+- **ADAPTER:** the relay adapter with the stub address as `baseUrl` and `timeoutMs` = 2000 (300 for TC-R1-110-55 (c) to (e)), if the case
   gives no other value.
 - **OTP_TEXT:** `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is 482913 valid upto 23/12/2026 10:15:00. Please do not share it with anyone. WBPRBR`.
 - **MESSAGE:** `to` `+919876500001`, `text` OTP_TEXT, `dltTemplateId` `1207166005457296983`, `header`

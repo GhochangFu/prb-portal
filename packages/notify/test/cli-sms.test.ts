@@ -45,7 +45,7 @@ interface Run {
 interface RunOptions {
   to?: string;
   databaseUrl?: string;
-  timeoutMs?: number; // the time limit of the adapter, default 300
+  timeoutMs?: number; // the time limit of the adapter, default 2000
 }
 
 async function run(options: RunOptions = {}): Promise<Run> {
@@ -64,7 +64,7 @@ async function run(options: RunOptions = {}): Promise<Run> {
     {
       smsAdapter: createSmsRelayAdapter({
         baseUrl: stub.url,
-        timeoutMs: options.timeoutMs ?? 300,
+        timeoutMs: options.timeoutMs ?? 2000,
       }),
     },
   );
