@@ -1431,7 +1431,9 @@ request.
   which this item does not change: the title of the step (a line that is lower than the box of its
   font, the text is not cut); the links in a text and in the error summary (1 line of text high, 17
   to 22 px, as WCAG 2.2 SC 2.5.8 permits for a link in a text, not 24 px or 44 px); and the ring of
-  the step marks in High contrast. The rule line and the password box have no exception.
+  the step marks in High contrast. The rule line and the password box have no exception. `LOOK` for
+  the password step of the reset page has the first 2 exceptions also, and the help link in the hint
+  at the end of the page is 1 line of the smaller hint text high (15 to 16 px).
 - **L6.** TC-R1-97-56 has no new test: its evidence is the present tests TC-R1-62-11, 17, 18, 20, 22,
   25 and 34 with their changed assertions. Their names have both IDs.
 

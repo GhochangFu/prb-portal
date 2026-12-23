@@ -380,7 +380,11 @@ test.describe('the live password rule', () => {
         // The card has no navy or orange ground.
         inverse: ':not(*)',
         bordered: '.rb-account-card',
-        known: { textLinks: '.rb-account-card p a, .rb-errsum a' },
+        known: {
+          lowLines: '#reset-password-h2',
+          textLinks: '.rb-account-card p a, .rb-errsum a',
+          hintLinks: '.rb-account-card p.rb-hint a',
+        },
         prepare: async (page, lang) => {
           await quickResetPassword(page, lang);
           await box(page).fill('Abcdefgh1');
