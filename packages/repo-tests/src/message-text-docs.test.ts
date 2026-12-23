@@ -56,4 +56,8 @@ it('TC-R1-113-27 the README, the store header and the design name the saved text
     expect(text).toMatch(/only after it ended/);
     expect(text).toContain('D2');
   }
+  expect(security).toMatch(
+    /No secret in code, in configuration files or in tables \(exception: [^)]*D1/,
+  );
+  expect(security).toMatch(/application login can select the text/);
 });

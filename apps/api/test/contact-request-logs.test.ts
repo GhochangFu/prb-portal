@@ -3,7 +3,12 @@
 // and no date of birth or registration number of a public step. The candidate group C, the admin
 // group M and the real worker W run with recorders.
 import type { Server } from 'node:http';
-import { openNotificationQueue } from '@prb/notify';
+import {
+  TEMPLATES,
+  createTemplateRenderer,
+  decryptJobPayload,
+  openNotificationQueue,
+} from '@prb/notify';
 import { createTelemetryMemory } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type request from 'supertest';
@@ -458,13 +463,23 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
         const found = rows.filter((row) => String(row.message_text).startsWith(`${code} is your`));
         expect(found.length, `the row of the code ${name}`).toBe(1);
       }
+      const jobKey = Buffer.from(w.env.NOTIFY_JOB_KEY ?? '', 'base64');
+      const renderer = createTemplateRenderer({
+        registry: TEMPLATES,
+        entityId: '1100000000000000001',
+      });
       for (const row of rows) {
         // R1-113 (owner decision D1): the row has its own text and recipient, and nothing of a person.
         expectNoSecret(JSON.stringify(row), PERSON_SECRETS);
         expect(row).toMatchObject({ status: 'failed' });
-        const own = payloads.find((payload) => payload.recipient === row.recipient);
-        expect(own !== undefined, 'recipient is the recipient of a job').toBe(true);
-        expect(String(row.message_text).includes('WBPRB'), 'the row has the text').toBe(true);
+        const job = jobs.find((entry) => entry.id === row.job_id);
+        const own = decryptJobPayload(jobKey, String(row.job_id), job?.data);
+        const text =
+          own.channel === 'sms'
+            ? renderer.renderSms(own.templateCode, own.variables).text
+            : renderer.renderEmail(own.templateCode, own.variables).text;
+        expect(row.recipient === own.recipient, 'the recipient of its own job').toBe(true);
+        expect(row.message_text === text, 'the text of its own job').toBe(true);
         expect(/^[a-z_]+$/.test(String(row.error_code)), 'error_code is a code').toBe(true);
         const mask = row.channel === 'sms' ? /^[0-9]{2}\*+[0-9]{2}$/ : /^\S{1,2}\*+@example\.test$/;
         expect(mask.test(String(row.recipient_masked)), 'recipient_masked is masked').toBe(true);
