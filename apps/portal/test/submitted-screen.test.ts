@@ -3,6 +3,7 @@
 // locked preview, and the upload step that goes to the preview. The API files and next/navigation
 // are mocks.
 import type { DraftView } from '@prb/application/form';
+import { t } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,6 +175,53 @@ describe('the confirmation', () => {
     const page = render(createElement(SubmittedScreen, { lang: 'en', view: submitted({ place }) }));
     expect(textOf(page.container)).toContain(place);
     expect(page.container.querySelectorAll('img[src="x"]')).toHaveLength(0);
+  });
+});
+
+describe('the band of the submitted application (R1-97)', () => {
+  function bandOf(view: DraftView, lang: 'en' | 'bn' = 'en') {
+    const page = render(createElement(SubmittedScreen, { lang, view }));
+    const band = page.container.querySelector<HTMLElement>('section.rb-submitted');
+    if (band === null) throw new Error('no band');
+    return { ...page, band };
+  }
+
+  it('TC-R1-97-73 (unit) the band has the tick, the heading, the number and the PDF link', () => {
+    const { container, band } = bandOf(submitted());
+    expect(band.getAttribute('aria-labelledby')).toBe('rb-apply-section-title');
+    expect(textOf(band.querySelector('h2'))).toBe('Application submitted');
+    expect(band.querySelector('.rb-submitted-tick svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(textOf(band.querySelector('dd .rb-id'))).toBe('WC24000001');
+    expect(textOf(band)).toContain('ANANYA MONDAL');
+    // The order of before: the time, the payment with its reason, the link and its note.
+    expect(textOf(band)).toMatch(
+      /Submitted on 10 March 2024, 12:00 pm\s*Pay the fee\s*Payment is not open yet\.\s*Download the application form \(PDF\)\s*The portal makes the form in about a minute after you submit\.$/,
+    );
+    expect(band.querySelector('a')?.getAttribute('href')).toBe(
+      '/candidate/v1/drives/wbp_cons_2024/application/pdf',
+    );
+    // No picture of the PDF, no text on an SMS or on an examination date.
+    expect(band.querySelector('img, iframe, object, embed')).toBeNull();
+    expect(textOf(container)).not.toMatch(/SMS|admit card|date of examination/i);
+    // Q10: the page does not state that no change is possible.
+    expect(textOf(container)).not.toContain('cannot change');
+  });
+
+  it('TC-R1-97-73 (unit) no fee: the completion text and no payment', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const { band } = bandOf(submitted({ paymentState: 'not_required' }), lang);
+      expect(textOf(band)).toContain(t(lang, 'submitted.complete'));
+      expect(textOf(band)).not.toContain(t(lang, 'submitted.pay'));
+      expect(band.querySelector('button')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('TC-R1-97-73 (unit) a line can end between the date and the time, with the same text', () => {
+    const { band } = bandOf(submitted());
+    const line = band.querySelector('.rb-dateline');
+    expect(line?.textContent).toBe('Submitted on 10 March 2024, 12:00 pm');
+    expect(line?.innerHTML).toBe('Submitted on 10 March 2024, <wbr>12:00 pm');
   });
 });
 
