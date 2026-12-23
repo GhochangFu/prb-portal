@@ -3,11 +3,11 @@
 // option smsAdapter is the adapter with the address of the stub: the settings permit only https:,
 // and the stub uses http:. No row, log line, job error or Redis value holds the number, the code
 // or a part of the relay answer.
-import { TEMPLATES, createSmsRelayAdapter } from '@prb/notify';
-import type { SmsAdapter, TemplateRegistry } from '@prb/notify';
+import { createSmsRelayAdapter } from '@prb/notify';
+import type { SmsAdapter } from '@prb/notify';
 import type { Job } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { IPA, useNotifyWorld } from './notify-world.js';
+import { IPA, T0, useNotifyWorld } from './notify-world.js';
 import type { NotifyWorld } from './notify-world.js';
 import { answerWith, dataOf, relayEcho, relayGood, startStub } from './sms-relay-stub.js';
 import type { Stub, StubAnswer } from './sms-relay-stub.js';
@@ -15,15 +15,6 @@ import type { Stub, StubAnswer } from './sms-relay-stub.js';
 const NUMBER = '9876500001';
 const DLT_ID = '1207166005457296983';
 const RELAY = { SMS_ADAPTER: 'relay', SMS_RELAY_URL: 'https://sms-relay.example.test' };
-// The templates with the registered header for the registration OTP.
-const REGISTRY: TemplateRegistry = {
-  ...TEMPLATES,
-  sms: TEMPLATES.sms.map((template) =>
-    template.code === 'otp_registration_sms'
-      ? { ...template, header: 'WBPRBR', dltTemplateId: DLT_ID }
-      : template,
-  ),
-};
 
 const world = useNotifyWorld();
 
@@ -42,11 +33,11 @@ function adapter(): SmsAdapter {
 }
 
 function configure(w: NotifyWorld, changes: Record<string, string> = {}): void {
-  w.configure({ ...RELAY, ...changes }, REGISTRY);
+  w.configure({ ...RELAY, ...changes });
 }
 
 function startW(w: NotifyWorld): Promise<void> {
-  return w.startW({ smsAdapter: adapter(), templates: REGISTRY });
+  return w.startW({ smsAdapter: adapter() });
 }
 
 async function requestSms(w: NotifyWorld): Promise<void> {
@@ -84,7 +75,15 @@ async function jobEnd(w: NotifyWorld, rows = 1): Promise<void> {
 function expectNoLeak(codes: string[], texts: string[]): void {
   const host = stub.url.slice('http://'.length);
   for (const text of texts) {
-    for (const secret of [NUMBER, ...codes, 'is your OTP', 'relay-echo', host]) {
+    for (const secret of [
+      NUMBER,
+      ...codes,
+      'is your OTP',
+      'Your OTP for mobile verification',
+      'valid upto',
+      'relay-echo',
+      host,
+    ]) {
       expect(text).not.toContain(secret);
     }
   }
@@ -150,10 +149,16 @@ describe('the queue notification with the SMS relay adapter', () => {
     );
   });
 
-  it('TC-R1-110-62 the present templates: the SMS fails with 1 row, the email goes out', async () => {
+  it('TC-R1-110-62 a template that is not registered: the SMS fails with 1 row, the email goes out', async () => {
     const w = world();
     w.configure({ ...RELAY, NOTIFY_ATTEMPTS: '4' });
-    await requestSms(w);
+    await w.notifier.enqueue({
+      templateCode: 'account_security_notice_sms',
+      channel: 'sms',
+      recipient: NUMBER,
+      variables: {},
+      purpose: 'account_security_notice',
+    });
     const email = await w.service.requestOtp({
       purpose: 'registration',
       channel: 'email',
@@ -161,8 +166,8 @@ describe('the queue notification with the SMS relay adapter', () => {
       ip: IPA,
     });
     expect(email).toMatchObject({ status: 'accepted' });
-    const codes = [...(await w.payloads()).values()].map((p) => String(p.variables.code));
-    expect(codes).toHaveLength(2);
+    const codes = [...(await w.payloads()).values()].flatMap((p) => p.variables.code ?? []);
+    expect(codes).toHaveLength(1);
     await w.startW({ smsAdapter: adapter() });
     await jobEnd(w, 2);
 
@@ -279,6 +284,7 @@ describe('the queue notification with the SMS relay adapter', () => {
         recipient,
         variables: { code },
         purpose: 'registration',
+        expiresAt: new Date(T0 + 600_000),
       });
     }
     await startW(w);

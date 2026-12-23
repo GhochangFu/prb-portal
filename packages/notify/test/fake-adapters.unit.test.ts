@@ -17,6 +17,7 @@ function sms(to: string): SmsMessage {
     header: 'WBPRBT',
     entityId: '1001000000000000001',
     unicode: false,
+    registered: true,
   };
 }
 

@@ -10,6 +10,8 @@ export interface SmsMessage {
   entityId: string;
   // True when the text has a code point above U+007F.
   unicode: boolean;
+  // False: the DLT text waits for approval. The relay adapter refuses the message.
+  registered: boolean;
 }
 
 export interface EmailMessage {

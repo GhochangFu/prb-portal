@@ -43,9 +43,11 @@ export const B1_DOB = '2003-08-14';
 export const B1_MOBILE = '9876500003';
 export const B1_EMAIL = 'ananya@example.test';
 export const NEW_MOBILE = '9876500004';
-export const REGISTERED_DLT_ID = '1007000000000000014';
+export const REGISTERED_DLT_ID = '1207166005430640863';
 export const REGISTERED_SUBJECT = 'WBPRB: your registration number';
 export const SECURITY_DLT_ID = '1007000000000000015';
+export const OTP_DLT_ID = '1207166005457296983';
+export const PASSWORD_DLT_ID = '1207166005406234130';
 // The resend cooldown of a recipient (60 s) and 1 s more.
 export const COOLDOWN_SECONDS = 61;
 

@@ -27,6 +27,7 @@ const MESSAGE: SmsMessage = {
   header: 'WBPRBR',
   entityId: '',
   unicode: false,
+  registered: true,
 };
 // The text that waits for approval, with its placeholder ID.
 const ALERT = {

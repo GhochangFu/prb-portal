@@ -139,6 +139,7 @@ describe('send-test-sms: arguments and settings', () => {
       header: 'WBPRBR',
       entityId: '1001000000000000001',
       unicode: false,
+      registered: true,
     });
   });
 

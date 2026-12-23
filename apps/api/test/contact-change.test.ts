@@ -42,7 +42,7 @@ const world = useAccountWorld();
 const CONTACT_OTP = '/candidate/v1/account/contact-change/otp';
 const CONTACT_VERIFY = '/candidate/v1/account/contact-change/verify';
 const CONTACT_CHANGE = '/candidate/v1/account/contact-change';
-const CONTACT_OTP_DLT_ID = '1007000000000000013';
+const CONTACT_OTP_DLT_ID = '1207166005457296983';
 const SECURITY_DLT_ID = '1007000000000000015';
 const SECURITY_SUBJECT = 'WBPRB: your account was changed';
 // The resend cooldown of a recipient is 60 s: each OTP request of a test is 61 s after the last.
@@ -69,6 +69,13 @@ function codeAfter(w: AccountWorld, channel: Channel, address: string, before: n
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the recipient');
   return code;
+}
+
+// The template codes of the SMS jobs to the number. The 5 OTP codes have 1 DLT template ID.
+async function codesTo(w: AccountWorld, mobile: string): Promise<string[]> {
+  return (await w.jobPayloads())
+    .filter((p) => p.channel === 'sms' && p.recipient === mobile)
+    .map((p) => p.templateCode);
 }
 
 // The codes of all OTP messages of the test.
@@ -156,6 +163,7 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(w.fs.sent.map((m) => [m.to, m.dltTemplateId])).toEqual([
       ['+919876500001', CONTACT_OTP_DLT_ID],
     ]);
+    expect(await codesTo(w, '9876500001')).toEqual(['otp_contact_change_sms']);
 
     // (b) Target new, with the token of the code of (a) (owner answer Q18): the message goes to
     // the new value. The cooldown is for each recipient, so the new recipient has none.
@@ -182,6 +190,7 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(w.fs.sent.slice(1).map((m) => [m.to, m.dltTemplateId])).toEqual([
       ['+919876500003', CONTACT_OTP_DLT_ID],
     ]);
+    expect(await codesTo(w, '9876500003')).toEqual(['otp_contact_change_sms']);
 
     // (c) No cookie: 401.
     const anonymous = await otpOf(c, undefined, {
@@ -1260,7 +1269,9 @@ describe('the change of the mobile number or the e-mail address', () => {
     expect(await w.redis.exists(stateKey('9876500003'))).toBe(0);
     await w.idle();
     expect(
-      w.fs.sent.filter((m) => m.to === '+919876500003' && m.dltTemplateId === CONTACT_OTP_DLT_ID),
+      (await w.jobPayloads()).filter(
+        (p) => p.templateCode === 'otp_contact_change_sms' && p.recipient === '9876500003',
+      ),
     ).toEqual([]);
 
     // (b) A valid oldToken: 3 different new values give 202.

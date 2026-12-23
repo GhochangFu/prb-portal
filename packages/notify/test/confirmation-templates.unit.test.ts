@@ -10,24 +10,22 @@ import {
   validateTemplates,
 } from '../src/index.js';
 
-const SMS_EN =
-  'Your application {#var#} is complete. Download the application form from the WBPRB portal. - WBPRB';
-const SMS_BN = 'আপনার আবেদন {#var#} সম্পূর্ণ হয়েছে। WBPRB পোর্টাল থেকে আবেদনপত্র ডাউনলোড করুন। - WBPRB';
+const SUB_ID = '1207166005441553170';
+// The approved text WBPRB_APPLSUB (R1-110), copied letter by letter.
+const SUB_TEXT =
+  'Your Application form Sl.No - {#var#} is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB';
 const EMAIL_EN = {
   subject: 'WBPRB: application {{applicationNo}} is complete',
   text: 'Your application {{applicationNo}} for {{driveName}} is complete. Log in to the WBPRB portal to download the application form.',
 };
-const EMAIL_BN = {
-  subject: 'WBPRB: আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে',
-  text: '{{driveName}}-এর জন্য আপনার আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে। আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
-};
 const SMS_CODES = {
-  application_complete_sms_en: { id: '1007000000000000016', text: SMS_EN, unicode: false },
-  application_complete_sms_bn: { id: '1007000000000000017', text: SMS_BN, unicode: true },
+  application_complete_sms_en: { id: SUB_ID, text: SUB_TEXT, unicode: false },
+  application_complete_sms_bn: { id: SUB_ID, text: SUB_TEXT, unicode: false },
 } as const;
+// The _bn code gives the English text (R1-110).
 const EMAIL_CODES = {
   application_complete_email_en: EMAIL_EN,
-  application_complete_email_bn: EMAIL_BN,
+  application_complete_email_bn: EMAIL_EN,
 } as const;
 
 function thrown(call: () => unknown): unknown {
@@ -55,18 +53,19 @@ describe('R1-17 the confirmation templates', () => {
       expect(template, code).toEqual({
         code,
         channel: 'sms',
+        approvedName: 'WBPRB_APPLSUB',
         dltTemplateId: expected.id,
-        header: 'WBPRBT',
+        registered: true,
+        header: 'WBPRBR',
         text: expected.text,
+        places: [{ from: 'variable', name: 'applicationNo' }],
         variables: ['applicationNo'],
       });
       expect(template?.dltTemplateId).toMatch(/^[0-9]{19}$/);
       const others = SMS_TEMPLATES.filter((t) => t.dltTemplateId === expected.id);
-      expect(others, code).toHaveLength(1);
+      // The 2 codes of the confirmation and the 2 codes of the edit notice.
+      expect(others, code).toHaveLength(4);
     }
-    expect(SMS_CODES.application_complete_sms_en.id).not.toBe(
-      SMS_CODES.application_complete_sms_bn.id,
-    );
     for (const [code, expected] of Object.entries(EMAIL_CODES)) {
       const template = EMAIL_TEMPLATES.find((t) => t.code === code);
       expect(template, code).toEqual({
@@ -89,7 +88,7 @@ describe('R1-17 the confirmation templates', () => {
         expect(message.text, code).toBe(text);
         expect(Buffer.from(message.text, 'utf8').equals(Buffer.from(text, 'utf8'))).toBe(true);
         expect(message.dltTemplateId).toBe(expected.id);
-        expect(message.header).toBe('WBPRBT');
+        expect(message.header).toBe('WBPRBR');
       }
       expect(renderer.renderSms(code, { applicationNo: 'WC24000001' }).unicode, code).toBe(
         expected.unicode,
@@ -115,8 +114,8 @@ describe('R1-17 the confirmation templates', () => {
       text: 'Your application WC24000001 for WBP Constable 2024 is complete. Log in to the WBPRB portal to download the application form.',
     });
     expect(renderer.renderEmail('application_complete_email_bn', variables)).toEqual({
-      subject: 'WBPRB: আবেদন WC24000001 সম্পূর্ণ হয়েছে',
-      text: 'WBP Constable 2024-এর জন্য আপনার আবেদন WC24000001 সম্পূর্ণ হয়েছে। আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
+      subject: 'WBPRB: application WC24000001 is complete',
+      text: 'Your application WC24000001 for WBP Constable 2024 is complete. Log in to the WBPRB portal to download the application form.',
     });
     const texts = [
       ...Object.values(SMS_CODES).map((t) => t.text),

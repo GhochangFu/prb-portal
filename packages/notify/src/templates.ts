@@ -1,19 +1,35 @@
-// The message templates and the DLT checks (design 18). Each SMS template has a DLT template ID
-// of 19 digits and a header of 6 capital letters. A rendered text is the registered text with only
-// the variables filled. All IDs and texts are fake until the DLT registration (open point O6). The
-// OTP texts give the minutes of OTP_TTL_SECONDS, so the registered DLT text must give the same
-// minutes as the setting.
+// The message templates and the DLT checks (design 18). Each SMS template points to 1 of the
+// approved texts of the Board: its text, its DLT template ID and its header. The texts are the
+// approved texts: never change a character. A rendered text is the approved text with only the places
+// filled. A text that waits for approval has `registered` false and a placeholder ID.
 import type { SmsMessage } from './adapters/types.js';
 import { NotifyError } from './errors.js';
 import type { Channel } from './recipient.js';
 
+export interface ApprovedSmsText {
+  name: string; // the name of the approved text, for example 'WBPRB_OTP_VALIDATE'
+  dltTemplateId: string; // 19 digits. Prefix '1007': a placeholder, only with registered false
+  registered: boolean;
+  header: string;
+  text: string; // each place is {#var#}
+}
+
+// 1 place of an SMS text, in the order of the {#var#} places.
+export type SmsPlace =
+  | { from: 'variable'; name: string } // a variable of the caller
+  | { from: 'fixed'; value: string } // a fixed value of the template: 1 to 30 characters
+  | { from: 'expiry' }; // the end time of the job
+
 export interface SmsTemplate {
   code: string;
   channel: 'sms';
+  approvedName: string;
   dltTemplateId: string;
+  registered: boolean;
   header: string;
-  // Each variable is {#var#}, in the order of `variables`.
   text: string;
+  places: readonly SmsPlace[];
+  // The list of the caller: the names of the 'variable' places.
   variables: readonly string[];
 }
 
@@ -34,6 +50,8 @@ export interface TemplateRegistry {
 const SMS_VAR = '{#var#}';
 const DLT_TEMPLATE_ID = /^[0-9]{19}$/;
 const DLT_HEADER = /^[A-Z]{6}$/;
+// The prefix of an ID that is not from the DLT registration.
+const PLACEHOLDER_PREFIX = '1007';
 // A {{name}} place of an email template.
 const EMAIL_VAR = /\{\{([^{}]*)\}\}/g;
 const SMS_VALUE_MAX = 30;
@@ -44,26 +62,137 @@ const SMS_FORBIDDEN = '\n\r\v\f\u0085\u2028\u2029{}';
 // The default of OTP_TTL_SECONDS: the life of a code in the texts of TEMPLATES.
 const DEFAULT_CODE_LIFE_SECONDS = 600;
 const SECONDS_PER_MINUTE = 60;
+// Indian time is UTC + 05:30, with no summer time.
+const INDIAN_OFFSET_MS = 330 * SECONDS_PER_MINUTE * 1000;
 
-// The sentences after the OTP text: the life of a code and the warning. The minutes are the whole
-// minutes of OTP_TTL_SECONDS, at least 1, so a text never gives more time than the code has (owner
-// review 2 M6). English is the only language of the OTP templates: "1 minute", else "<n> minutes".
+// The sentences after the text of an OTP e-mail: the life of a code and the warning. The minutes
+// are the whole minutes of OTP_TTL_SECONDS, at least 1, so a text never gives more time than the
+// code has (owner review 2 M6). English is the only language of the OTP templates: "1 minute", else
+// "<n> minutes".
 function validText(otpTtlSeconds: number): string {
   const minutes = Math.max(1, Math.floor(otpTtlSeconds / SECONDS_PER_MINUTE));
   const unit = minutes === 1 ? 'minute' : 'minutes';
   return ` It is valid for ${String(minutes)} ${unit}. Do not share it with anyone.`;
 }
 
-function smsOtp(purpose: string, dltTemplateId: string, about: string, valid: string): SmsTemplate {
+const APPROVED_HEADER = 'WBPRBR';
+
+// The approved texts, letter by letter. Not exported from index.ts.
+export const APPROVED_SMS_TEXTS = {
+  otpValidate: {
+    name: 'WBPRB_OTP_VALIDATE',
+    dltTemplateId: '1207166005457296983',
+    registered: true,
+    header: APPROVED_HEADER,
+    text: 'Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is {#var#} valid upto {#var#}. Please do not share it with anyone. WBPRBR',
+  },
+  accountCreated: {
+    name: 'WBPRB_ACC_',
+    dltTemplateId: '1207166005430640863',
+    registered: true,
+    header: APPROVED_HEADER,
+    text: 'Your account creation is successful. UID: {#var#}, PWD: {#var#} for West Bengal Police Recruitment Board. Thank you.',
+  },
+  applicationSubmitted: {
+    name: 'WBPRB_APPLSUB',
+    dltTemplateId: '1207166005441553170',
+    registered: true,
+    header: APPROVED_HEADER,
+    text: 'Your Application form Sl.No - {#var#} is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB',
+  },
+  newPassword: {
+    name: 'WBPRB_newpwd',
+    dltTemplateId: '1207166005406234130',
+    registered: true,
+    header: APPROVED_HEADER,
+    text: 'Your new password for the UID : {#var#} is {#var#} for West Bengal Police Recruitment Board. Thank you.',
+  },
+  // It waits for approval: the ID is a placeholder.
+  accountAlert: {
+    name: 'WBPRB_ACC_ALERT',
+    dltTemplateId: '1007000000000000015',
+    registered: false,
+    header: APPROVED_HEADER,
+    text: 'A change of your {#var#} for West Bengal Police Recruitment Board was {#var#}. If it was not you, contact the WBPRB helpdesk at once. WBPRB',
+  },
+} satisfies Record<string, ApprovedSmsText>;
+
+function variable(name: string): SmsPlace {
+  return { from: 'variable', name };
+}
+
+function fixed(value: string): SmsPlace {
+  return { from: 'fixed', value };
+}
+
+function smsTemplate(
+  code: string,
+  approved: ApprovedSmsText,
+  places: readonly SmsPlace[],
+): SmsTemplate {
   return {
-    code: `otp_${purpose}_sms`,
+    code,
     channel: 'sms',
-    dltTemplateId,
-    header: 'WBPRBT',
-    text: `${SMS_VAR} is your OTP for ${about}.${valid} - WBPRB`,
-    variables: ['code'],
+    approvedName: approved.name,
+    dltTemplateId: approved.dltTemplateId,
+    registered: approved.registered,
+    header: approved.header,
+    text: approved.text,
+    places,
+    variables: variableNames(places),
   };
 }
+
+// The SMS templates. No text depends on a setting: an OTP has the end time of its job.
+const SMS: readonly SmsTemplate[] = Object.freeze([
+  // R1-22 (item plan P16, owner answer Q5 (b)): application_edit has 1 SMS OTP and 1 e-mail OTP,
+  // both necessary. R1-105: contact_request has the 2 codes of a staff change of contact details.
+  ...[
+    'registration',
+    'password_reset',
+    'contact_change',
+    'application_edit',
+    'contact_request',
+  ].map((purpose) =>
+    smsTemplate(`otp_${purpose}_sms`, APPROVED_SMS_TEXTS.otpValidate, [
+      variable('code'),
+      { from: 'expiry' },
+    ]),
+  ),
+  // No message has a password: the place of the password has a fixed value.
+  smsTemplate('account_registered_sms', APPROVED_SMS_TEXTS.accountCreated, [
+    variable('registrationNumber'),
+    fixed('as chosen by you'),
+  ]),
+  smsTemplate('account_password_changed_sms', APPROVED_SMS_TEXTS.newPassword, [
+    variable('registrationNumber'),
+    fixed('now active'),
+  ]),
+  smsTemplate('account_security_notice_sms', APPROVED_SMS_TEXTS.accountAlert, [
+    fixed('contact details'),
+    fixed('completed'),
+  ]),
+  // R1-17 (lead decision L3) and R1-22 (item plan P19): the confirmation of a complete application
+  // and the notice of a saved edit. The _bn codes give the English text (R1-110): they stay only
+  // for the jobs of the queue.
+  ...[
+    'application_complete_sms_en',
+    'application_complete_sms_bn',
+    'application_edited_sms_en',
+    'application_edited_sms_bn',
+  ].map((code) =>
+    smsTemplate(code, APPROVED_SMS_TEXTS.applicationSubmitted, [variable('applicationNo')]),
+  ),
+  // R1-105: the warning and the final notice of a staff change of contact details.
+  smsTemplate('contact_request_warning_sms_en', APPROVED_SMS_TEXTS.accountAlert, [
+    fixed('contact details'),
+    fixed('requested'),
+  ]),
+  smsTemplate('contact_request_done_sms_en', APPROVED_SMS_TEXTS.accountAlert, [
+    fixed('contact details'),
+    fixed('completed'),
+  ]),
+]);
 
 function emailOtp(purpose: string, subject: string, about: string, valid: string): EmailTemplate {
   return {
@@ -77,12 +206,12 @@ function emailOtp(purpose: string, subject: string, about: string, valid: string
 
 // R1-105: a message of a staff change of a lost mobile number or e-mail address, in English only
 // (owner decision of 2026-12-23). No text has a code, a request ID, a contact value or a link with
-// data. The warning and the final notice go by SMS and by e-mail with the same text. The message to
-// the candidate has the address of the portal, so it goes only by e-mail (owner answer Q13).
+// data. The warning and the final notice go also by SMS, with an approved text. The message to the
+// candidate has the address of the portal, so it goes only by e-mail (owner answer Q13).
 interface ContactRequestText {
   name: string;
   subject: string;
-  text: string; // a variable is {{name}}: only an e-mail has one
+  text: string; // a variable is {{name}}
   variables: readonly string[];
 }
 
@@ -120,17 +249,6 @@ const CONTACT_REQUEST_TEXTS = {
   },
 } satisfies Record<string, ContactRequestText>;
 
-function contactRequestSms(name: 'warning' | 'done', dltTemplateId: string): SmsTemplate {
-  return {
-    code: `contact_request_${name}_sms_en`,
-    channel: 'sms',
-    dltTemplateId,
-    header: 'WBPRBT',
-    text: `${CONTACT_REQUEST_TEXTS[name].text} - WBPRB`,
-    variables: [],
-  };
-}
-
 function contactRequestEmail(text: ContactRequestText): EmailTemplate {
   return {
     code: `contact_request_${text.name}_email`,
@@ -141,63 +259,20 @@ function contactRequestEmail(text: ContactRequestText): EmailTemplate {
   };
 }
 
-// The SMS templates that are not OTP templates. Their text does not depend on a setting.
-const SMS_NOTICES: readonly SmsTemplate[] = [
-  {
-    code: 'account_registered_sms',
-    channel: 'sms',
-    dltTemplateId: '1007000000000000014',
-    header: 'WBPRBT',
-    text: `Your WBPRB registration number is ${SMS_VAR}. Keep it for your login. - WBPRB`,
-    variables: ['registrationNumber'],
-  },
-  {
-    code: 'account_security_notice_sms',
-    channel: 'sms',
-    dltTemplateId: '1007000000000000015',
-    header: 'WBPRBT',
-    text: 'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk. - WBPRB',
-    variables: [],
-  },
-  // R1-17 (lead decision L3): the confirmation of a complete application. The only variable is
-  // the application number (no drive name: the DLT limit of a variable is 30 characters).
-  {
-    code: 'application_complete_sms_en',
-    channel: 'sms',
-    dltTemplateId: '1007000000000000016',
-    header: 'WBPRBT',
-    text: `Your application ${SMS_VAR} is complete. Download the application form from the WBPRB portal. - WBPRB`,
-    variables: ['applicationNo'],
-  },
-  {
-    code: 'application_complete_sms_bn',
-    channel: 'sms',
-    dltTemplateId: '1007000000000000017',
-    header: 'WBPRBT',
-    text: `আপনার আবেদন ${SMS_VAR} সম্পূর্ণ হয়েছে। WBPRB পোর্টাল থেকে আবেদনপত্র ডাউনলোড করুন। - WBPRB`,
-    variables: ['applicationNo'],
-  },
-  // R1-22 (item plan P19): the notice of a saved edit of an application. The only variable is the
-  // application number: the text holds no changed value. The Bengali text is a draft.
-  {
-    code: 'application_edited_sms_en',
-    channel: 'sms',
-    dltTemplateId: '1007000000000000019',
-    header: 'WBPRBT',
-    text: `Your application ${SMS_VAR} was changed. Log in to the WBPRB portal to download the new application form. - WBPRB`,
-    variables: ['applicationNo'],
-  },
-  {
-    code: 'application_edited_sms_bn',
-    channel: 'sms',
-    dltTemplateId: '1007000000000000020',
-    header: 'WBPRBT',
-    text: `আপনার আবেদন ${SMS_VAR} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন। - WBPRB`,
-    variables: ['applicationNo'],
-  },
-  contactRequestSms('warning', '1007000000000000022'),
-  contactRequestSms('done', '1007000000000000028'),
-];
+// The 2 e-mails of an application. The _bn codes have the same English text (R1-110): they stay
+// only for the jobs of the queue.
+const APPLICATION_COMPLETE_EMAIL = {
+  channel: 'email',
+  subject: 'WBPRB: application {{applicationNo}} is complete',
+  text: 'Your application {{applicationNo}} for {{driveName}} is complete. Log in to the WBPRB portal to download the application form.',
+  variables: ['applicationNo', 'driveName'],
+} as const;
+const APPLICATION_EDITED_EMAIL = {
+  channel: 'email',
+  subject: 'WBPRB: application {{applicationNo}} was changed',
+  text: 'Your application {{applicationNo}} was changed. Log in to the WBPRB portal to download the new application form.',
+  variables: ['applicationNo'],
+} as const;
 
 // The e-mail templates that are not OTP templates.
 const EMAIL_NOTICES: readonly EmailTemplate[] = [
@@ -216,68 +291,21 @@ const EMAIL_NOTICES: readonly EmailTemplate[] = [
     variables: [],
   },
   // R1-17 (lead decision L3): the confirmation of a complete application. No candidate name.
-  {
-    code: 'application_complete_email_en',
-    channel: 'email',
-    subject: 'WBPRB: application {{applicationNo}} is complete',
-    text: 'Your application {{applicationNo}} for {{driveName}} is complete. Log in to the WBPRB portal to download the application form.',
-    variables: ['applicationNo', 'driveName'],
-  },
-  {
-    code: 'application_complete_email_bn',
-    channel: 'email',
-    subject: 'WBPRB: আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে',
-    text: '{{driveName}}-এর জন্য আপনার আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে। আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
-    variables: ['applicationNo', 'driveName'],
-  },
-  // R1-22 (item plan P19): the notice of a saved edit. The Bengali text is a draft.
-  {
-    code: 'application_edited_email_en',
-    channel: 'email',
-    subject: 'WBPRB: application {{applicationNo}} was changed',
-    text: 'Your application {{applicationNo}} was changed. Log in to the WBPRB portal to download the new application form.',
-    variables: ['applicationNo'],
-  },
-  {
-    code: 'application_edited_email_bn',
-    channel: 'email',
-    subject: 'WBPRB: আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে',
-    text: 'আপনার আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
-    variables: ['applicationNo'],
-  },
+  { code: 'application_complete_email_en', ...APPLICATION_COMPLETE_EMAIL },
+  { code: 'application_complete_email_bn', ...APPLICATION_COMPLETE_EMAIL },
+  // R1-22 (item plan P19): the notice of a saved edit.
+  { code: 'application_edited_email_en', ...APPLICATION_EDITED_EMAIL },
+  { code: 'application_edited_email_bn', ...APPLICATION_EDITED_EMAIL },
   ...Object.values(CONTACT_REQUEST_TEXTS).map(contactRequestEmail),
 ];
 
-// The registry with the OTP texts for the life of a code OTP_TTL_SECONDS (owner review 2 M6). The
-// notification worker makes its registry with the OTP_TTL_SECONDS of its settings.
+// The registry with the OTP e-mail texts for the life of a code OTP_TTL_SECONDS (owner review 2
+// M6). The SMS templates are the same for each life. The notification worker makes its registry
+// with the OTP_TTL_SECONDS of its settings.
 export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
   const valid = validText(otpTtlSeconds);
   return Object.freeze({
-    sms: Object.freeze([
-      smsOtp('registration', '1007000000000000011', 'WBPRB registration', valid),
-      smsOtp('password_reset', '1007000000000000012', 'WBPRB password reset', valid),
-      smsOtp(
-        'contact_change',
-        '1007000000000000013',
-        'a change of your WBPRB contact details',
-        valid,
-      ),
-      // R1-22 (item plan P16, owner answer Q5 (b)): 1 SMS OTP and 1 e-mail OTP, both necessary.
-      smsOtp(
-        'application_edit',
-        '1007000000000000018',
-        'a change of your WBPRB application',
-        valid,
-      ),
-      // R1-105: the 2 codes of a staff change of contact details, both necessary.
-      smsOtp(
-        'contact_request',
-        '1007000000000000021',
-        'a staff change of your WBPRB contact details',
-        valid,
-      ),
-      ...SMS_NOTICES,
-    ]),
+    sms: SMS,
     email: Object.freeze([
       emailOtp('registration', 'WBPRB: your OTP for registration', 'WBPRB registration', valid),
       emailOtp(
@@ -316,10 +344,20 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
   });
 }
 
-// The registry with the default OTP_TTL_SECONDS (the texts say 10 minutes).
+// The registry with the default OTP_TTL_SECONDS (the e-mail texts say 10 minutes).
 export const TEMPLATES: TemplateRegistry = templatesFor(DEFAULT_CODE_LIFE_SECONDS);
 export const SMS_TEMPLATES: readonly SmsTemplate[] = TEMPLATES.sms;
 export const EMAIL_TEMPLATES: readonly EmailTemplate[] = TEMPLATES.email;
+
+// The codes of the SMS templates with registered false, in the order of the registry.
+export function unregisteredSmsCodes(registry: TemplateRegistry): string[] {
+  return registry.sms.filter((template) => !template.registered).map((template) => template.code);
+}
+
+// The names of the 'variable' places, in order.
+function variableNames(places: readonly SmsPlace[]): string[] {
+  return places.flatMap((place) => (place.from === 'variable' ? [place.name] : []));
+}
 
 function hasDuplicate(names: readonly string[]): boolean {
   return new Set(names).size !== names.length;
@@ -340,9 +378,24 @@ function validateSmsTemplate(template: SmsTemplate): void {
   if (typeof header !== 'string' || !DLT_HEADER.test(header)) {
     throw new NotifyError('invalid_dlt_header', template.code);
   }
-  const places = template.text.split(SMS_VAR).length - 1;
-  if (places !== template.variables.length || hasDuplicate(template.variables)) {
+  const registered: unknown = template.registered;
+  if (typeof registered !== 'boolean' || registered === id.startsWith(PLACEHOLDER_PREFIX)) {
+    throw new NotifyError('dlt_registration_mismatch', template.code);
+  }
+  const count = template.text.split(SMS_VAR).length - 1;
+  const names = variableNames(template.places);
+  if (
+    count !== template.places.length ||
+    names.length !== template.variables.length ||
+    names.some((name) => !template.variables.includes(name)) ||
+    hasDuplicate(names)
+  ) {
     throw new NotifyError('template_variable_mismatch', template.code);
+  }
+  for (const place of template.places) {
+    if (place.from === 'fixed' && !validValue('sms', place.value)) {
+      throw new NotifyError('invalid_template_fixed_value', template.code);
+    }
   }
 }
 
@@ -365,12 +418,19 @@ export function validateTemplates(registry: TemplateRegistry): void {
     if (codes.has(template.code)) throw new NotifyError('duplicate_template', template.code);
     codes.add(template.code);
   }
-  const ids = new Set<string>();
+  // More than 1 code can have the same DLT template ID, but only for the same registered text.
+  const first = new Map<string, SmsTemplate>();
   for (const template of registry.sms) {
-    if (ids.has(template.dltTemplateId)) {
+    const other = first.get(template.dltTemplateId);
+    if (other === undefined) {
+      first.set(template.dltTemplateId, template);
+    } else if (
+      other.header !== template.header ||
+      other.text !== template.text ||
+      other.registered !== template.registered
+    ) {
       throw new NotifyError('duplicate_dlt_template_id', template.code);
     }
-    ids.add(template.dltTemplateId);
   }
 }
 
@@ -446,12 +506,47 @@ function isUnicode(text: string): boolean {
   return false;
 }
 
+// 'dd/MM/yyyy HH:mm:ss' in Indian time, with the part of a second cut off. It uses only UTC fields,
+// so the time zone of the process has no effect.
+function formatIndianTime(date: Date): string {
+  const local = new Date(date.getTime() + INDIAN_OFFSET_MS);
+  const two = (value: number): string => String(value).padStart(2, '0');
+  const day = [two(local.getUTCDate()), two(local.getUTCMonth() + 1), local.getUTCFullYear()];
+  const time = [local.getUTCHours(), local.getUTCMinutes(), local.getUTCSeconds()].map(two);
+  return `${day.join('/')} ${time.join(':')}`;
+}
+
 export interface TemplateRenderer {
-  renderSms(templateCode: string, variables: Record<string, string>): Omit<SmsMessage, 'to'>;
+  // expiresAt: the end time of the job. A template with the place 'expiry' needs it.
+  renderSms(
+    templateCode: string,
+    variables: Record<string, string>,
+    expiresAt?: Date | null,
+  ): Omit<SmsMessage, 'to'>;
   renderEmail(
     templateCode: string,
     variables: Record<string, string>,
   ): { subject: string; text: string };
+}
+
+// The value of 1 place of an SMS text.
+function placeValue(
+  templateCode: string,
+  place: SmsPlace,
+  variables: Record<string, string>,
+  expiresAt: Date | null | undefined,
+): string {
+  switch (place.from) {
+    case 'variable':
+      return variables[place.name] ?? '';
+    case 'fixed':
+      return place.value;
+    case 'expiry':
+      if (expiresAt === undefined || expiresAt === null) {
+        throw new NotifyError('missing_expiry_time', templateCode);
+      }
+      return formatIndianTime(expiresAt);
+  }
 }
 
 // The renderer of a registry. It checks the registry at the start. It replaces only the variable
@@ -469,14 +564,14 @@ export function createTemplateRenderer(options: {
     text.replace(EMAIL_VAR, (_place, name: string) => variables[name] ?? '');
 
   return {
-    renderSms(templateCode, variables) {
+    renderSms(templateCode, variables, expiresAt) {
       checkTemplateUse(registry, templateCode, 'sms', variables);
       const template = sms.get(templateCode);
       if (template === undefined) throw new NotifyError('unknown_template');
       const parts = template.text.split(SMS_VAR);
       let text = parts[0] ?? '';
-      template.variables.forEach((name, i) => {
-        text += `${variables[name] ?? ''}${parts[i + 1] ?? ''}`;
+      template.places.forEach((place, i) => {
+        text += `${placeValue(template.code, place, variables, expiresAt)}${parts[i + 1] ?? ''}`;
       });
       return {
         text,
@@ -484,6 +579,7 @@ export function createTemplateRenderer(options: {
         header: template.header,
         entityId: options.entityId,
         unicode: isUnicode(text),
+        registered: template.registered,
       };
     },
     renderEmail(templateCode, variables) {

@@ -14,6 +14,7 @@ const VERIFY = '/candidate/v1/account/contact-change/verify';
 const CHANGE = '/candidate/v1/account/contact-change';
 const SESSION = '/candidate/v1/session';
 const NOTICE = 'contact details were changed';
+const SMS_NOTICE = 'A change of your contact details';
 
 type Lang = 'en' | 'bn';
 const TEXTS: Record<Lang, Record<string, string>> = {
@@ -202,7 +203,7 @@ test.describe('the change of the mobile number or the email ID', () => {
       .poll(async () =>
         (await world.messages())
           .slice(sentBefore)
-          .filter((m) => m.text.includes(NOTICE))
+          .filter((m) => m.text.includes(m.channel === 'sms' ? SMS_NOTICE : NOTICE))
           .map((m) => m.to)
           .sort(),
       )
@@ -243,7 +244,7 @@ test.describe('the change of the mobile number or the email ID', () => {
       .poll(async () =>
         (await world.messages())
           .slice(sentBefore)
-          .filter((m) => m.text.includes(NOTICE))
+          .filter((m) => m.text.includes(m.channel === 'sms' ? SMS_NOTICE : NOTICE))
           .map((m) => `${m.channel} ${m.to}`)
           .sort(),
       )

@@ -57,7 +57,7 @@ import { jar, lock, loginOn, sendOn, type Jar } from './login-trust-world.js';
 const world = useContactRequestWorld();
 
 const CHANGE = 'account.contact_change';
-const CODE_DLT_ID = '1007000000000000021';
+const CODE_DLT_ID = '1207166005457296983';
 const WAITING = { state: 'waiting', endReason: null };
 const COMPLETED = { state: 'completed', endReason: null };
 
@@ -97,6 +97,10 @@ describe('the completion of a contact change request', () => {
       await w.idle();
       expect(w.fs.sent.map((m) => [m.to, m.dltTemplateId])).toEqual([
         [`+91${mobile}`, CODE_DLT_ID],
+      ]);
+      const payloads = await w.jobPayloads();
+      expect(payloads.filter((p) => p.channel === 'sms').map((p) => p.templateCode)).toEqual([
+        'otp_contact_request_sms',
       ]);
       expect(w.fe.sent.map((m) => m.to)).toEqual([email]);
       const codeIn = (text: string | undefined): string => {

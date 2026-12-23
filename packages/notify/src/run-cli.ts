@@ -17,6 +17,7 @@ import { loadNotifyConfig } from './config.js';
 import type { NotifyConfig } from './config.js';
 import { NotifyError, PermanentSendError, TransientSendError } from './errors.js';
 import { maskRecipient, normalEmail, normalizeRecipient, smsAddress } from './recipient.js';
+import { APPROVED_SMS_TEXTS } from './templates.js';
 
 export interface NotifyCliIo {
   out(line: string): void;
@@ -43,12 +44,8 @@ const SMS_ACTION = 'notification.test_sms';
 const TEST_SUBJECT = 'WBPRB portal: test message';
 const TEST_TEXT =
   'This is a test message from the WBPRB recruitment portal. It shows that the e-mail sender works. No action is necessary.';
-// The approved text WBPRB_OTP_VALIDATE (vendor template ID 10128) with the value TEST for its 2
-// variables. Never a real code.
-const TEST_SMS_TEXT =
-  'Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is TEST valid upto TEST. Please do not share it with anyone. WBPRBR';
-const TEST_SMS_DLT_ID = '1207166005457296983';
-const TEST_SMS_HEADER = 'WBPRBR';
+// The value of each place of the text of the test SMS. Never a real code.
+const TEST_SMS_VALUE = 'TEST';
 const REASON_MAX = 1000;
 const CONTROL = /\p{Cc}/u;
 const MEMORY_LINE = 'the memory adapter sends nothing: set EMAIL_ADAPTER to zeptomail or smtp';
@@ -275,6 +272,7 @@ function smsTest(
   { to, reason }: Parsed,
   reference: string,
 ): TestSend {
+  const approved = APPROVED_SMS_TEXTS.otpValidate;
   return {
     kind: 'test_sms',
     action: SMS_ACTION,
@@ -285,11 +283,12 @@ function smsTest(
     send: () =>
       sms.send({
         to: smsAddress(to),
-        text: TEST_SMS_TEXT,
-        dltTemplateId: TEST_SMS_DLT_ID,
-        header: TEST_SMS_HEADER,
+        text: approved.text.split('{#var#}').join(TEST_SMS_VALUE),
+        dltTemplateId: approved.dltTemplateId,
+        header: approved.header,
         entityId: config.smsDltEntityId,
         unicode: false,
+        registered: approved.registered,
       }),
   };
 }
