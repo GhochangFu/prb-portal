@@ -143,6 +143,7 @@ describe('the messages of a create', () => {
     expect(first.status, first.text).toBe(201);
     const [open] = await w.requests();
     refuse = true;
+    atSeconds(w, 60);
     const res = await create(m, cookie, { ...body, replaces: String(open?.id) });
     expectError(res, 503, 'notice_failed');
     // The replace is done before the warnings, so the earlier request stays ended.
