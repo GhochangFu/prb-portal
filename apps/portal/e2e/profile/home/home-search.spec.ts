@@ -30,6 +30,15 @@ test('TC-R1-97-33 search, no match, clear', async ({ page, drives }) => {
   await box.fill('zzz');
   await expect(notices).toHaveCount(0);
   await expect(status).toHaveText('No notice has "zzz".');
+  // No empty row: the search part has no line below it, and the card has 1 colour.
+  const card = await page.locator('.rb-home-notices').evaluate((notices) => {
+    const search = getComputedStyle(notices.querySelector('.rb-home-search') ?? notices);
+    return {
+      line: search.borderBottomWidth,
+      same: search.backgroundColor === getComputedStyle(notices).backgroundColor,
+    };
+  });
+  expect(card).toEqual({ line: '0px', same: true });
 
   await page.getByRole('button', { name: 'Clear the search' }).click();
   await expect(notices).toHaveCount(4);

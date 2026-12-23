@@ -43,6 +43,8 @@ const loadPublicDrives = vi.mocked(
 const homeSessionUser = vi.mocked((await import('../lib/account-api.server.js')).homeSessionUser);
 
 const C0 = '2025-01-01T06:30:00.000Z';
+/** The no-break space, which keeps a slash, a day or a time on the line of the word before it. */
+const NBSP = '\u00a0';
 const LANGS: readonly Lang[] = ['en', 'bn'];
 
 function markupOf(lang: Lang, data: PublicDrivesView, signedIn = false): string {
@@ -90,7 +92,9 @@ describe('the home page', () => {
       const open = one(show(lang, viewAt(C3, [T_EDIT])), 'article');
       expect(tile(open, t(lang, 'home.open.edit'))).toBe(dates);
       const d4 = one(show(lang, viewAt(C1, D4_FACTS)), 'article');
-      expect(tile(d4, t(lang, 'home.open.edit'))).toBe(t(lang, 'home.edit.none'));
+      // The file of a D4 drive has edit dates, but no editable field: the page says nothing of it.
+      expect(tile(d4, t(lang, 'home.open.edit'))).toBeUndefined();
+      expect(all(d4, '.rb-home-tile')).toHaveLength(2);
 
       // In the edit window the drive is not an open advertisement: only its notice shows.
       const editing = show(lang, viewAt(CE, [...D4_FACTS, T_EDIT]));
@@ -209,11 +213,11 @@ describe('the home page', () => {
   it('TC-R1-97-26 (render) each open drive has 1 panel, and the first is in the banner', () => {
     const root = show('en', viewAt(C3, D4_FACTS));
     expect(texts(root, '.rb-home-board article h2')).toEqual([
-      'KP Constable / Lady Constable 2024',
+      `KP Constable${NBSP}/ Lady Constable 2024`,
     ]);
     expect(texts(root, '.rb-home-drives article h3')).toEqual([
-      'WBP Constable / Lady Constable 2024',
-      'WBP SI / LSI 2024',
+      `WBP Constable${NBSP}/ Lady Constable 2024`,
+      `WBP SI${NBSP}/ LSI 2024`,
     ]);
     expect(texts(root, 'article a')).toEqual([
       'Log in to see the advertisement: KP Constable / Lady Constable 2024',
@@ -224,6 +228,28 @@ describe('the home page', () => {
     const single = show('en', viewAt(C1, D4_FACTS));
     expect(all(single, 'article')).toHaveLength(1);
     expect(texts(single, 'h2')).not.toContain('Open advertisements');
+  });
+
+  it('TC-R1-97-27 (render) the opening date and time of a drive that opens soon', () => {
+    for (const [lang, text] of [
+      ['en', `Opens on 7${NBSP}March 2024, 12:00${NBSP}am`],
+      ['bn', `খুলবে: ৭${NBSP}মার্চ ২০২৪, রাত${NBSP}১২:০০`],
+    ] as const) {
+      const root = show(lang, viewAt(C0U, [publicFacts('wbp_cons_2024')]));
+      expect(texts(root, '.rb-home-soon time')).toEqual([text]);
+      expect(one(root, '.rb-home-soon h3').textContent).toContain(`${NBSP}/ `);
+    }
+  });
+
+  it('TC-R1-97-26 (render) a day, a time and a file size stay on 1 line', () => {
+    const root = show('bn', viewAt(C2, D4_FACTS));
+    expect(texts(root, '.rb-home-last time')[0]).toBe(`৫${NBSP}এপ্রিল ২০২৪, রাত${NBSP}১১:৫৯`);
+    expect(texts(root, '.rb-home-notice a')[0]).toContain(`৭${NBSP}এপ্রিল ২০২৪, রাত${NBSP}১১:৫৯`);
+    expect(texts(root, '.rb-home-ready li:first-child .rb-home-keep')).toEqual([
+      '১০ KB',
+      '৫০ KB',
+      '১৩৮ × ১৭৭ px',
+    ]);
   });
 
   it('TC-R1-97-37 (unit) visitor and candidate', () => {

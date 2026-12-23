@@ -68,3 +68,77 @@ test('TC-R1-97-42 the link of an advertisement has 1 line at 1024 px and wider',
     }
   }
 });
+
+/** The distance in px between the baseline of the date and that of the first line of the link. */
+async function baselineGaps(page: Page): Promise<number[]> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  return page.locator('.rb-home-notice').evaluateAll((notices) =>
+    notices.map((notice) => {
+      const [date, link] = ['time', 'a'].map((selector) => {
+        // An inline box with no height stands on the baseline of the first line.
+        const mark = document.createElement('span');
+        mark.className = 'rb-baseline-mark';
+        const element = notice.querySelector(selector);
+        const text = element?.firstChild;
+        if (!element || !text) return Number.NaN;
+        const wrap = document.createElement('span');
+        element.replaceChild(wrap, text);
+        wrap.append(mark, text);
+        mark.style.display = 'inline-block';
+        const { bottom } = mark.getBoundingClientRect();
+        element.replaceChild(text, wrap);
+        return bottom;
+      });
+      return Math.abs((date ?? Number.NaN) - (link ?? Number.NaN));
+    }),
+  );
+}
+
+test('TC-R1-97-42 the date of a notice is on the text line of its link', async ({
+  page,
+  drives,
+}) => {
+  await drives.setClock(C2);
+  for (const path of ['/', '/bn']) {
+    for (const width of [768, 1024, 1366]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      const gaps = await baselineGaps(page);
+      expect(gaps).toHaveLength(4);
+      for (const gap of gaps) expect.soft(gap, `${path} ${String(width)}`).toBeLessThan(0.6);
+    }
+  }
+});
+
+test('TC-R1-97-42 a link of an advertisement with 2 lines has space above and below', async ({
+  page,
+  drives,
+}) => {
+  await drives.setClock(C2);
+  for (const path of ['/', '/bn']) {
+    for (const [width, height] of [
+      [320, 0],
+      [375, 44],
+      [1366, 38],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      const label = `${path} ${String(width)}`;
+      const lines = Math.max(...(await linkLines(page)));
+      const box = await page
+        .locator('main article .rb-btn')
+        .first()
+        .evaluate((link) => {
+          const style = getComputedStyle(link);
+          return {
+            height: link.getBoundingClientRect().height,
+            top: parseFloat(style.paddingTop),
+            bottom: parseFloat(style.paddingBottom),
+          };
+        });
+      expect.soft(box.top, label).toBeGreaterThanOrEqual(6);
+      expect.soft(box.bottom, label).toBeGreaterThanOrEqual(6);
+      if (height > 0 && lines === 1) expect.soft(box.height, label).toBe(height);
+    }
+  }
+});

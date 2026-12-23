@@ -68,7 +68,14 @@ describe('the search in the notices', () => {
         const label = `${lang} ${String(count)}`;
         expect(view.queryAllByRole('textbox'), label).toHaveLength(found);
         expect(view.queryAllByText(t(lang, 'home.search.label')), label).toHaveLength(found);
-        expect(view.queryAllByRole('button'), label).toHaveLength(found);
+        // The clear button shows only while the box has a text.
+        expect(view.queryAllByRole('button'), label).toHaveLength(0);
+        if (found === 1) {
+          view.type('n');
+          expect(view.queryAllByRole('button'), label).toHaveLength(1);
+          view.type('');
+          expect(view.queryAllByRole('button'), label).toHaveLength(0);
+        }
         expect(view.container.querySelectorAll('.rb-home-notice'), label).toHaveLength(count);
         view.unmount();
       }
@@ -155,6 +162,7 @@ describe('the search in the notices', () => {
       expect(view.shown()).toHaveLength(4);
       expect(view.box().value).toBe('');
       expect(document.activeElement).toBe(view.box());
+      expect(view.queryAllByRole('button')).toHaveLength(0);
       expect(view.status()).toBe('');
       wait(1000);
       expect(view.status()).toBe('');

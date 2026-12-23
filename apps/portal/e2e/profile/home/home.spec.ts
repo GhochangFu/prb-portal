@@ -89,7 +89,7 @@ test('TC-R1-97-24 1 open drive', async ({ page, drives }) => {
   await expect(panel.locator('time')).toHaveAttribute('datetime', '2024-04-07T18:29:59.000Z');
   await expect(tile(panel, 'Time left')).toHaveText('1 day');
   await expect(tile(panel, 'Application fee')).toHaveText('₹20 to ₹270, by category');
-  await expect(tile(panel, 'Edit window')).toHaveText('No edit window');
+  await expect(tile(panel, 'Edit window')).toHaveCount(0);
   await expect(panel.getByRole('link')).toHaveCount(1);
   await expect(panel.getByRole('link')).toHaveAttribute('href', '/drives');
   await expect(page.getByRole('heading', { name: 'Open advertisements' })).toHaveCount(0);

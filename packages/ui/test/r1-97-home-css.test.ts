@@ -127,6 +127,19 @@ describe('the styles of the home page', () => {
     );
   });
 
+  it('TC-R1-97-95 the date and the link of a notice have 1 baseline from 768 px', () => {
+    const wide = '(width >= 768px)';
+    expect(valueOf(rulesOf('.rb-portal .rb-home-notice', wide), 'align-items')).toBe('baseline');
+    // The base rule of the link has its own align-self, which wins over the row.
+    expect(valueOf(rulesOf('.rb-portal .rb-home-notice a', wide), 'align-self')).toBe('baseline');
+  });
+
+  it('TC-R1-97-95 a link of the slab with 2 lines has space above and below the text', () => {
+    const link = '.rb-portal .rb-home-slab .rb-btn';
+    expect(valueOf(rulesOf(link), 'padding-block')).toBe('0.375rem');
+    expect(valueOf(rulesOf(link), 'line-height')).toBe('1.3');
+  });
+
   it('TC-R1-97-95 only the widths 768, 1024 and 1200 px change the layout', () => {
     const media = new Set(home.flatMap((rule) => rule.media));
     for (const condition of media) {
