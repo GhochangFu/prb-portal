@@ -78,7 +78,7 @@
   "account.field.newPassword": "New password",
   "account.field.confirmNew": "Confirm new password",
   "account.field.login": "Mobile number or registration number",
-  "account.password.rules": "At least 10 characters. Do not use your name, mobile number or date of birth. Do not use a password from another website.",
+  "account.password.rules": "Do not use your name, mobile number or date of birth. Do not use a password from another website.",
   "account.signUp.title": "Sign up",
   "account.signUp.h1": "New applicant sign-up",
   "account.signUp.lead": "One account for all advertisements. Already have an account?",
