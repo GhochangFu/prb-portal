@@ -1,10 +1,19 @@
-// The 4 steps of an application. The number is decoration: the list has its own numbers.
+// The 4 steps of an application. The number is decoration: the list has its own numbers. Step 4 names
+// the fee when an open drive has one (owner answer of 2026-12-23).
+import type { PublicDrive } from '@prb/eligibility';
 import { formatNumber, type Lang, t } from '@prb/ui';
 import type { ReactElement } from 'react';
+import { lastStepKeyOf } from './view';
 
 const STEPS = [1, 2, 3, 4] as const;
 
-export function HowToApply({ lang }: { lang: Lang }): ReactElement {
+export function HowToApply({
+  lang,
+  open,
+}: {
+  lang: Lang;
+  open: readonly PublicDrive[];
+}): ReactElement {
   return (
     <section className="rb-home-sec" aria-labelledby="home-steps">
       <h2 id="home-steps">{t(lang, 'home.steps.heading')}</h2>
@@ -16,7 +25,7 @@ export function HowToApply({ lang }: { lang: Lang }): ReactElement {
             </span>
             <div>
               <h3>{t(lang, `home.steps.${step}.title`)}</h3>
-              <p>{t(lang, `home.steps.${step}.body`)}</p>
+              <p>{t(lang, step === 4 ? lastStepKeyOf(open) : `home.steps.${step}.body`)}</p>
             </div>
           </li>
         ))}

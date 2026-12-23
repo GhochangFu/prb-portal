@@ -37,7 +37,7 @@ export function HomeScreen({
       <div className="rb-home-in rb-home-main">
         <OpenDrives {...session} drives={others} now={now} />
         <OpensSoon lang={lang} drives={drives.filter((drive) => drive.window === 'upcoming')} />
-        <HowToApply lang={lang} />
+        <HowToApply lang={lang} open={open} />
         <div className="rb-home-cols">
           <Notices lang={lang} rows={ok ? noticeRowsOf(lang, data.notices) : null} />
           <KeepReady lang={lang} open={open} />

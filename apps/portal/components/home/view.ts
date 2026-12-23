@@ -32,6 +32,14 @@ export function readySetsOf(
   return [...sets.values()];
 }
 
+/** The text of step 4. The page does not know the category: a fee of some categories is not sure. */
+export function lastStepKeyOf(open: readonly PublicDrive[]) {
+  if (!open.some(({ fee }) => fee !== null && fee.maxPaise > 0)) return 'home.steps.4.body';
+  return open.every(({ fee }) => fee !== null && fee.minPaise > 0)
+    ? 'home.steps.4.bodyFee'
+    : 'home.steps.4.bodyFeeSome';
+}
+
 export function noticeRowsOf(lang: Lang, notices: readonly PublicNotice[]): NoticeRow[] {
   return notices.map((notice) => {
     const date = new Date(notice.atMs);
