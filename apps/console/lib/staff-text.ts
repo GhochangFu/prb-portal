@@ -52,9 +52,13 @@ const WHY = {
 
 // The time of a login lock: the seconds below 1 minute, else the minutes, rounded up.
 function durationText(seconds: number): string {
-  if (seconds < 60) return `${String(seconds)} seconds`;
+  if (seconds < 60) return seconds === 1 ? '1 second' : `${String(seconds)} seconds`;
   const minutes = Math.ceil(seconds / 60);
   return minutes === 1 ? '1 minute' : `${String(minutes)} minutes`;
+}
+
+function failedText(failures: number): string {
+  return failures === 1 ? '1 failed try.' : `${String(failures)} failed tries.`;
 }
 
 export const STAFF_TEXT = {
@@ -101,8 +105,8 @@ export const STAFF_TEXT = {
   },
   lock: (lockedSeconds: number, failures: number) =>
     lockedSeconds > 0
-      ? `Login locked for ${durationText(lockedSeconds)}. ${String(failures)} failed tries.`
-      : `Not locked. ${String(failures)} failed tries.`,
+      ? `Login locked for ${durationText(lockedSeconds)}. ${failedText(failures)}`
+      : `Not locked. ${failedText(failures)}`,
   // 1 account.
   accountTitle: 'Staff account – WBPRB Admin Console',
   accountHeading: 'Staff account',
@@ -252,7 +256,7 @@ export const STAFF_TEXT = {
     toList: 'Open the list of staff accounts',
     createdHeading: 'The account is made',
     warning:
-      'The first password shows only now. You cannot see it again. Give it to the staff member in a safe way.',
+      'The first password shows only now. You cannot see it again. Copy it before you load the page again or change the display settings. Give it to the staff member in a safe way.',
     ends: (time: string) =>
       `The first password ends at ${time}. The staff member must sign in and change it before that time.`,
     copy: 'Copy the first password',
