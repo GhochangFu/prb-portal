@@ -1,16 +1,6 @@
 // The staff change of a lost mobile number or e-mail address (R1-105): the time rules, the parser
 // of the create body, the masks and the audit values, and the store of contact_request.
-export {
-  CONTACT_REQUEST_OBJECT_TYPE,
-  PROOF_KINDS,
-  REQUEST_LIFE_SECONDS,
-  REQUEST_WAIT_SECONDS,
-  canComplete,
-  completableFromOf,
-  expiresAtOf,
-  isOpen,
-  stateAt,
-} from './rules.js';
+export { CONTACT_REQUEST_OBJECT_TYPE, PROOF_KINDS, canComplete, isOpen, stateAt } from './rules.js';
 export type { ContactRequest, EndReason, Lost, RequestState } from './rules.js';
 export { REASON_MAX, REFERENCE_MAX, parseCancelBody, parseCreateBody } from './parse.js';
 export type { CreateInput } from './parse.js';

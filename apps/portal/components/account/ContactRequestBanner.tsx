@@ -30,6 +30,14 @@ const TITLE: Readonly<Record<Step, MessageKey>> = {
   gone: 'contactRequest.gone.title',
 };
 
+const MINUTE_MS = 60_000;
+
+// The time goes up to the next full minute, as in the messages to the candidate: before the shown
+// time no code goes out.
+function firstTime(iso: string, lang: Lang): string {
+  return formatDateTime(new Date(Math.ceil(Date.parse(iso) / MINUTE_MS) * MINUTE_MS), lang);
+}
+
 export function ContactRequestBanner(props: {
   lang: Lang;
   request: Pick<OpenContactRequest, 'lost' | 'completableFrom'>;
@@ -96,7 +104,7 @@ export function ContactRequestBanner(props: {
               {request.completableFrom === null
                 ? t(lang, 'contactRequest.banner.notYet')
                 : t(lang, 'contactRequest.banner.from', {
-                    time: formatDateTime(request.completableFrom, lang),
+                    time: firstTime(request.completableFrom, lang),
                   })}
             </p>
             <p>{t(lang, 'contactRequest.banner.ask')}</p>

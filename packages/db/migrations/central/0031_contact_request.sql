@@ -137,7 +137,8 @@ begin
       raise exception 'contact_request_not_open' using errcode = 'P0001';
     end if;
   elsif p_now >= v_open_expires then
-    update public.contact_request set state = 'expired', ended_at = p_now where id = v_open_id;
+    update public.contact_request set state = 'expired', ended_at = v_open_expires
+     where id = v_open_id;
   elsif p_replaces = v_open_id then
     update public.contact_request
        set state = 'invalid', end_reason = 'replaced', ended_at = p_now, ended_by = p_requested_by
@@ -271,7 +272,8 @@ grant execute on function contact_request_complete(uuid, timestamptz) to prb_app
 grant execute on function contact_request_end(uuid, text, text, uuid, text, timestamptz) to prb_app;
 
 -- Each other change of the mobile number or the e-mail address of the account ends its waiting
--- request: the warnings and the old values of the request are no longer right. It needs the rights
+-- request: the warnings and the old values of the request are no longer right. A request that ended
+-- by time before the change becomes expired, with its own end time. The trigger needs the rights
 -- of the owner (prb_app cannot change contact_request). A trigger needs no EXECUTE right of the
 -- login that changes the row, so no login gets one: with it, a login could put the function on a
 -- table of its own.
@@ -280,8 +282,9 @@ create function contact_request_account_changed() returns trigger
 as $$
 begin
   update public.contact_request r
-     set state = 'invalid', end_reason = 'value_changed',
-         ended_at = greatest(new.updated_at, r.requested_at)
+     set state = case when new.updated_at >= r.expires_at then 'expired' else 'invalid' end,
+         end_reason = case when new.updated_at >= r.expires_at then null else 'value_changed' end,
+         ended_at = least(greatest(new.updated_at, r.requested_at), r.expires_at)
    where r.account_id = new.id and r.state = 'waiting';
   return null;
 end $$;

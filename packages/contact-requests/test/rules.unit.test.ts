@@ -1,31 +1,12 @@
 // The time rules of a request (TC-R1-105-03): the wait of 24 hours and the life of 72 hours.
 import { describe, expect, it } from 'vitest';
-import {
-  REQUEST_LIFE_SECONDS,
-  REQUEST_WAIT_SECONDS,
-  canComplete,
-  completableFromOf,
-  expiresAtOf,
-  isOpen,
-  stateAt,
-  type Lost,
-  type RequestState,
-} from '../src/index.js';
+import { canComplete, isOpen, stateAt, type Lost, type RequestState } from '../src/index.js';
 import { DAY_MS, T0, at, requestOf } from './support/samples.js';
 
 const KINDS: readonly Lost[] = ['mobile', 'email', 'both'];
 const LIFE_MS = 3 * DAY_MS;
 
 describe('the time rules', () => {
-  it('TC-R1-105-03 the wait is 24 hours only for both, and the life is 72 hours', () => {
-    expect(REQUEST_WAIT_SECONDS).toBe(86_400);
-    expect(REQUEST_LIFE_SECONDS).toBe(259_200);
-    expect(completableFromOf('mobile', T0)).toStrictEqual(T0);
-    expect(completableFromOf('email', T0)).toStrictEqual(T0);
-    expect(completableFromOf('both', T0)).toStrictEqual(at(DAY_MS));
-    expect(expiresAtOf(T0)).toStrictEqual(at(LIFE_MS));
-  });
-
   it('TC-R1-105-03 mobile and email can complete from T0, both from T0+86400', () => {
     const times = [0, DAY_MS - 1, DAY_MS, LIFE_MS - 1];
     const answers = (lost: Lost): boolean[] =>

@@ -463,7 +463,8 @@ async function kpsi26Version(times?: {
   config.driveCode = KPSI26;
   config.version = 1;
   if (times !== undefined) {
-    Object.assign(config, times);
+    config.opensAt = times.opensAt;
+    config.closesAt = times.closesAt;
     delete config.editWindow;
   }
   const rules = config.rules as Record<string, unknown>;
