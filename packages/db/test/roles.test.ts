@@ -207,6 +207,27 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
     for (const secret of Object.values(passwords)) expect(log).not.toContain(secret);
   });
 
+  it('TC-R1-117-04 (refused) a refused password of prb_admin reaches neither the error nor the server log', async () => {
+    const passwords = {
+      PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+      PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: randomBytes(2).toString('hex') /* too short for passwordcheck */,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+    };
+
+    const failure = await bootstrapRoles(server.adminUrl, passwords).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe('bootstrap_failed (SQLSTATE 22023)');
+    const log = await server.logs();
+    // The refusal is in the log, so the log is the right one.
+    expect(log).toContain('ERROR:');
+    for (const secret of Object.values(passwords)) expect(log).not.toContain(secret);
+  });
+
   it('TC-R1-02-02 a cancelled ALTER ROLE (statement timeout) leaves no password in the log', async () => {
     const passwords = {
       PRB_MIGRATOR_PASSWORD: testPassword('mig-hold'),

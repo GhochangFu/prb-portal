@@ -8,10 +8,10 @@ import {
   auditFunctionDigest,
   auditRecordChangeSource,
   AUDIT_REDACTED_COLUMNS,
+  CONTACT_REQUEST_MIGRATION,
   REDACTION_LISTS,
   REDACTION_MIGRATION,
   redactionListFor,
-  STAFF_ACCOUNT_MIGRATION,
 } from '../src/audit-triggers.js';
 
 function filesOf(kind: 'central' | 'drive'): string[] {
@@ -31,7 +31,7 @@ function bodyOf(text: string, name: string): string {
 }
 
 const BOTH = ['prb_app', 'prb_admin'] as const;
-const CENTRAL = { kind: 'central', name: ADMIN_LOGIN_MIGRATION, old: STAFF_ACCOUNT_MIGRATION };
+const CENTRAL = { kind: 'central', name: ADMIN_LOGIN_MIGRATION, old: CONTACT_REQUEST_MIGRATION };
 const DRIVE = { kind: 'drive', name: ADMIN_LOGIN_DRIVE_MIGRATION, old: REDACTION_MIGRATION };
 
 describe('the migration files of the login prb_admin', () => {
@@ -76,5 +76,22 @@ describe('the migration files of the login prb_admin', () => {
   it('TC-R1-117-15 (logins) a login name that is not a plain name is refused', () => {
     expect(() => auditRecordChangeSource([], ["x' or '1'='1"])).toThrow();
     expect(() => auditRecordChangeSource([], [])).toThrow();
+  });
+
+  it('TC-R1-117-19 a later redaction list of a database keeps each column of the list before it', () => {
+    for (const kind of ['central', 'drive'] as const) {
+      const files = new Set(filesOf(kind));
+      const lists = REDACTION_LISTS.filter((l) => files.has(`${l.migration}.sql`));
+      expect(lists.length, kind).toBeGreaterThan(1);
+      // The order of the lists is the order of the files: the newest applied list is the last one.
+      const names = lists.map((l) => l.migration);
+      expect(names).toEqual([...names].sort());
+      for (const [index, list] of lists.entries()) {
+        const before = lists[index - 1]?.columns ?? [];
+        expect(list.columns, `${kind} ${list.migration}`).toEqual(
+          expect.arrayContaining([...before]),
+        );
+      }
+    }
   });
 });
