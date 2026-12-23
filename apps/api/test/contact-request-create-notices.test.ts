@@ -209,7 +209,8 @@ describe('the messages of a create', () => {
     await w.startW();
     await w.idle();
 
-    const sms = (to: string) => w.fs.sent.filter((sent) => sent.to === to).map((s) => s.text);
+    const sms = (mobile: string) =>
+      w.fs.sent.filter((sent) => sent.to === `+91${mobile}`).map((s) => s.text);
     const mails = (to: string) => w.fe.sent.filter((sent) => sent.to === to).map((s) => s.text);
     const warnings = sms(a3.mobile);
     expect(warnings).toHaveLength(2);
