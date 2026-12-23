@@ -2132,10 +2132,11 @@ decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, a
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
 
-| Variable            | Values                                                                                                                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
-| `OTP_MAX_TRIES`     | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                   |
+| Variable                     | Values                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE_API_URL`          | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
+| `OTP_MAX_TRIES`              | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
+| `PUBLIC_DRIVES_COPY_SECONDS` | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
 
 The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
 the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,
@@ -4195,6 +4196,9 @@ ends.
 - 1 IP address can send `PUBLIC_DRIVES_IP_LIMIT` requests in 60 seconds. Then the answer is `429`
   with `Retry-After`. Redis holds only a keyed hash of the address (`public:drives:ip:*`). When Redis
   does not answer, the request goes on, with the log line `public_drives_limit_failed`.
+- The portal server reads this list for the home page with no cookie, waits 2 seconds at most, and
+  keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
+  time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
 
 ### The corrigendum re-check
 
