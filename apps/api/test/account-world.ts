@@ -469,6 +469,8 @@ export function useAccountWorld(
     await audit.guardOff(CENTRAL, async (c) => {
       // The profile rows refer to the accounts (R1-12).
       await c.query('delete from public.candidate_profile');
+      // R1-105: a request has a foreign key to its account.
+      await c.query('delete from public.contact_request');
       await c.query('delete from public.candidate_account');
       await c.query('alter sequence public.candidate_registration_no_seq restart with 1');
     });
