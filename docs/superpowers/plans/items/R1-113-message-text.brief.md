@@ -49,12 +49,19 @@ relay pull request are merged, and cut or update this branch from main then.
   change: `failed` with the code of the template error, and `expired` stays `expired`. The recipient and the end time are
   in the row in each case.
 - **L4 NUL.** PostgreSQL cannot store the character U+0000. A text with it is sent as today, and the row has a null text.
-  Without this rule the insert fails after the send, and the retry sends the message again.
+  Without this rule the insert fails after the send, and the retry sends the message again. The same rule applies to
+  the subject.
 - **L5 Staff password reset.** Until the owner answers, the row of the purpose `staff_password_reset` has `******` in place
   of the code (the safe side: a hidden code can be shown for later messages, a saved code cannot be taken back). The
   message itself does not change. The subject, the recipient and the end time are saved.
 - **L6 Rights.** As the brief says: `prb_app` SELECT and INSERT, `prb_read` none, no audit row.
 - **L7 `templates.ts`** does not change. The mask of L5 goes through the present renderer.
+
+- **L8 An SMS with an unknown template keeps its row.** Its `dlt_template_id` is null, and the check of 0004 refuses the row
+  (found by the test designer). 0033 changes `notification_log_dlt_template_id_check`: a `sent` SMS row needs the ID, a
+  `failed` or `expired` SMS row can have null, and an ID that is given always has 19 digits.
+- **L9 Server log of PostgreSQL.** The text goes to the database as a bound parameter. The README tells the operator to
+  keep parameter values out of the server log.
 
 ## R1-114: the message page in the admin console (later item, not on this branch)
 
