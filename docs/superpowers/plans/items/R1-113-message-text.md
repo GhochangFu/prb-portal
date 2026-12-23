@@ -47,7 +47,7 @@ No line of the Review Focus of the build plan names R1-113. Focus of this item:
 
 ## Order of work and merge note
 
-- **Order:** Task 1 fully. Then the red steps of Task 2 and Task 3 (steps 1 to 3 of each). Then the
+- **Order:** Task 1 fully. Then the red steps of Task 2 (1 to 5) and Task 3 (1 to 3). Then the
   code step of Task 2. Then the last steps of Task 3. Then Task 4. Thus each `test(red)` commit comes
   before the code commit that makes it pass, and no app test is red after the code commit.
 - **Merge order:** the runner refuses a file that is older than the newest applied file
@@ -178,8 +178,7 @@ Rules of the code:
   present `send_error` path.
 - L4: `value.includes('\u0000') ? null : value`, for the subject and for the text, each on its own.
   The adapter gets the value with no change.
-- L5: when `payload.purpose === 'staff_password_reset'` or `payload.templateCode` starts with
-  `otp_staff_password_reset_`, and the render succeeded, the saved subject and text come from a second
+- L5: when `payload.purpose === 'staff_password_reset'` and the render succeeded, the saved subject and text come from a second
   call of the present renderer with `{ ...payload.variables, code: '******' }`. If that call throws,
   the saved subject and text are null. If the first render failed, there is no second call.
 - SMS: the saved subject is always null.
@@ -336,8 +335,6 @@ Rules of the code:
 
 ## Notes for the lead
 
-- L5 in this plan also hides the code when the template code starts with `otp_staff_password_reset_`
-  and the purpose is a different one. This is the safe side of L5. Remove it if it is not wanted.
 - `create index` runs in the transaction of the runner (not `concurrently`), and the DLT check is
   made again with a scan of the table. The table is locked for that time. This is acceptable before
   the go-live.

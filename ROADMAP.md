@@ -75,8 +75,8 @@ R1-05 follow-ups (owner answers of 2026-12-07 in the review of #19):
   With R1-39 the queue Redis can be down alone; the same change releases the cooldown and the OTP
   state when the add fails, and so a timed-out add cannot send a late SMS (owner answer C(b) of
   2026-12-10, review of #45).
-- A search column (keyed hash of the mobile number or e-mail) for `notification_log` comes with the
-  helpdesk item. It needs a design decision, because of the R1-04 rule "no hash in a new column".
+- The search column of `notification_log` is `recipient` with its index (R1-113, owner decision D1 of
+  2026-12-23). A keyed hash is not necessary. The search page is R1-114.
 - R1-39 moves the queues to their own Redis. The OTP state stays on a Redis with `noeviction`.
 - The apps stay out of the dev compose file; they run with pnpm in development.
 - The real SMS and e-mail providers and the DLT values (the Board has them in the legacy system) come

@@ -1394,8 +1394,35 @@ setting gives 1 text line and exit code 1.
 `prb_central` has 1 row for each message (migration `0004_notification_log.sql`). The columns are
 `job_id` (unique), `purpose`, `channel`, `template_code`, `dlt_template_id` (required for SMS),
 `recipient_masked` (`98******01`, `kn***@example.test`), `status` (`sent`, `failed`, `expired`),
-`provider`, `provider_message_id`, `attempts`, `error_code`, `queued_at` and `finished_at`. No
-column holds a text, a code or a full recipient.
+`provider`, `provider_message_id`, `attempts`, `error_code`, `queued_at` and `finished_at`.
+
+Since R1-113 (owner decision D1 of 2026-12-23, migration `0033_notification_text.sql`) the row also
+has the message, for questions of candidates and for queries:
+
+| Column         | Content                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `subject`      | The subject of an e-mail. Null for an SMS.                                                      |
+| `message_text` | The text that the worker gave to the provider. An OTP is there in clear.                        |
+| `recipient`    | The full recipient in normal form: 10 digits, or the e-mail address in small letters.           |
+| `expires_at`   | The end time of an OTP. Null for the other messages. An OTP row without it counts as not ended. |
+
+- `sent`, `failed` and `expired` rows all have the text. Read `status` to know if it was sent.
+- The staff password reset (purpose `staff_password_reset`) has `******` in place of its code. The
+  message itself has the code.
+- The text is null when it cannot be made (a template error, see `error_code`) or when it has the
+  character U+0000, which PostgreSQL cannot store. The row is there all the same.
+- A row from before this migration has no text and cannot get one later.
+- A `failed` or `expired` SMS whose template is not known has a null `dlt_template_id`.
+- The index `notification_log_recipient_idx` is for a search by recipient and time. The search page
+  is R1-114. It must not show a code that has not ended.
+- Run the migration before the new worker starts.
+- **The table and its backups are personal data, with codes.** A code ends after
+  `OTP_TTL_SECONDS` (10 minutes), so an old backup has no live code. No job deletes a row: the
+  retention period is an open item of the Board (design §19).
+- **Keep the text out of the server log of PostgreSQL.** The worker sends it as a bound parameter.
+  On the central server, keep `log_parameter_max_length = 0` and
+  `log_parameter_max_length_on_error = 0`, and do not run `auto_explain` with parameter logging. A
+  refused insert can still write "Failing row contains" with the text to the server log.
 
 - `prb_app` has only `SELECT` and `INSERT`: it cannot change or delete a row. `prb_read` has no
   right.
@@ -1409,7 +1436,7 @@ column holds a text, a code or a full recipient.
 ### Log events
 
 No line holds a code, a token, a full recipient, a message text, a key or the message of an
-error.
+error. Only the row of `notification_log` has the text and the full recipient.
 
 | Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                                                         |
 | ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

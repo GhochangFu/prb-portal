@@ -913,6 +913,14 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 - Passwords are stored as hashes (Argon2id or bcrypt). The password reset uses OTP.
 - OTPs come from a cryptographic random source. The server never sends an OTP back to the browser.
   An OTP expires, has a limit on tries, and is valid one time.
+- The text of each SMS and email is saved in `notification_log` of the central database, with the
+  full recipient. An OTP is saved with its code in clear, as in the legacy system (owner decision
+  D1 of 2026-12-23, after the risk was given). The code of a staff password reset is not saved. No
+  log line, job error, audit event, metric or API answer has the text, the code or the full
+  recipient, and the job data in Redis is encrypted.
+- Staff search the messages in the admin console. An OTP code shows there only after it ended, and
+  each search goes to the audit log (owner decision D2 of 2026-12-23, R1-114). Only the database
+  operator can read the text of a live OTP.
 - No fixed OTP and no master password.
 - No secret in code, in configuration files or in tables. All secrets are in the secret manager
   of the cloud (Azure Key Vault or AWS Secrets Manager).
@@ -978,6 +986,12 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 SMS and email go through interfaces with one adapter for each provider. The worker service sends
 them from the queue. The SMS templates must meet the DLT rules. (My call. The providers are not
 chosen yet.)
+
+The worker writes one row of `notification_log` for each message: the time, the channel, the
+template, the status, the provider ID, and since R1-113 the subject, the text, the full recipient
+and the end time of an OTP (owner decision D1 of 2026-12-23, §16). The rows are for questions of
+candidates and for queries. Staff search them in the admin console, where an OTP code shows only
+after it ended (owner decision D2, R1-114). The retention period is open item 3 (§19).
 
 ## 19. Open items
 
