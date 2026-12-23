@@ -98,6 +98,12 @@ describe('send-test-sms: arguments and settings', () => {
     ['(o) the database password', withReason('password pw-unit'), BAD_REASON, ['pw-unit']],
     ['(p) the option --text', [...ARGS, '--text', 'abc'], 'unknown option --text', ['abc']],
     [
+      '(r) a reason with no quotes',
+      ['send-test-sms', '--to', NUMBER, '--reason', 'staging', 'check'],
+      'the arguments are not valid',
+      ['staging check', NUMBER],
+    ],
+    [
       '(q) the number with a space',
       withReason('check of 98765 00001'),
       BAD_REASON,
