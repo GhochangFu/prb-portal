@@ -12,7 +12,7 @@ afterEach(async () => {
 });
 
 describe('the read pool of the staff runtime', () => {
-  it('R1-28 support: openPool(null) reads the central database as prb_app', async () => {
+  it('R1-28 support: openPool(null) reads the central database as prb_admin', async () => {
     const m = await world().m();
     const pool = m.runtime().openPool(null, 1);
     pools.push(pool);
@@ -20,7 +20,7 @@ describe('the read pool of the staff runtime', () => {
       database: string;
       login: string;
     }>`select current_database() as database, session_user as login`.execute(pool);
-    expect(result.rows).toEqual([{ database: 'prb_central', login: 'prb_app' }]);
+    expect(result.rows).toEqual([{ database: 'prb_central', login: 'prb_admin' }]);
   });
 
   it('R1-28 support: openPool of a drive target reads that database', async () => {
@@ -42,7 +42,7 @@ describe('the read pool of the staff runtime', () => {
       database: string;
       login: string;
     }>`select current_database() as database, session_user as login`.execute(pool);
-    expect(result.rows).toEqual([{ database: row.database_name, login: 'prb_app' }]);
+    expect(result.rows).toEqual([{ database: row.database_name, login: 'prb_admin' }]);
   });
 
   it('R1-28 support: the runtime shows no URL and no password', async () => {

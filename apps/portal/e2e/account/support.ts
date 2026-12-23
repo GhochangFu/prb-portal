@@ -10,6 +10,7 @@ import { test as base } from '../profile/fixtures';
 import { readState } from '../profile/state';
 import { ORIGIN, type AccountInput, type Connections, type World } from '../profile/world';
 import { PORTAL_LOG } from '../portal-server';
+import { windowWaitMs } from './bot-check-window';
 
 export { expect } from '@playwright/test';
 
@@ -39,6 +40,9 @@ const SESSION = '/candidate/v1/session';
 const REG_START = '/candidate/v1/registration/start';
 // The free requests of a device for each action (BOT_CHECK_DEVICE_FREE of services.ts).
 const DEVICE_FREE = 5;
+// The time that the window of the bot check must have left before the first counted request.
+// It is the time limit of a test (30 s, the default of Playwright), so it covers each step.
+const WINDOW_MARGIN_MS = 30_000;
 // The key of 1 session in Redis (session.store.ts of apps/api).
 const SESSION_KEY = /^sess:[0-9a-f]+$/;
 
@@ -90,9 +94,13 @@ export interface AccountWorld {
   // 5 accepted OTP requests of the purpose registration for the recipient, from a request context
   // of its own (another device); the cooldown key is removed after each request.
   fillOtpSends(channel: 'sms' | 'email', recipient: string): Promise<void>;
+  // Waits for the next window of the bot check when the present one ends soon. A test that uses up
+  // the free requests with its own steps calls it before the first request.
+  waitForBotCheckWindow(): Promise<void>;
   // 5 requests of the action with the cookies of the page (its device cookie): login = 5 log-ins
   // with 5 mobile numbers that have no account; registration = 5 starts with a token that is not
-  // valid; otp_request = 5 OTP requests to 5 new mobile numbers.
+  // valid; otp_request = 5 OTP requests to 5 new mobile numbers. It calls
+  // waitForBotCheckWindow first, so that the next request of the page gets 428.
   useUpBotCheck(
     page: Pick<Page, 'request'>,
     action: 'login' | 'registration' | 'otp_request',
@@ -145,6 +153,20 @@ function spareMobile(index: number): string {
   return `98765009${String(index).padStart(2, '0')}`;
 }
 
+// Waits for the next window of the bot check when the present one ends in less than
+// WINDOW_MARGIN_MS. The time limit of the test becomes longer by the wait only.
+async function waitForBotCheckWindow(): Promise<void> {
+  const windowSeconds = Number(stateValue('PRB_E2E_BOT_CHECK_WINDOW_SECONDS'));
+  const waitMs = (): number => windowWaitMs(Date.now(), windowSeconds, WINDOW_MARGIN_MS);
+  const info = base.info();
+  // A timer can end a little early: the loop reads the clock again.
+  for (let left = waitMs(); left > 0; left = waitMs()) {
+    // 0 is no limit.
+    if (info.timeout > 0) info.setTimeout(info.timeout + left);
+    await new Promise((resolve) => setTimeout(resolve, left));
+  }
+}
+
 export function accountWorld(connections: Connections): AccountWorld {
   const { redis } = connections;
 
@@ -188,7 +210,10 @@ export function accountWorld(connections: Connections): AccountWorld {
       }
     },
 
+    waitForBotCheckWindow,
+
     async useUpBotCheck(page, action) {
+      await waitForBotCheckWindow();
       for (let index = 0; index < DEVICE_FREE; index += 1) {
         const mobile = spareMobile(index + 1);
         if (action === 'login') {

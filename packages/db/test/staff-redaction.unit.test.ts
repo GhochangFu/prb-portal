@@ -52,6 +52,7 @@ describe('the redaction list of the staff file', () => {
   it('TC-R1-07-08 (source) the list, the function text of the staff file and its digest are the same', () => {
     expect(STAFF_ACCOUNT_MIGRATION).toBe('0009_staff_account');
     // R1-105: the contact request list comes after the list of this file.
+    // R1-117: the list of the login prb_admin comes after it, with the same columns.
     const staff = REDACTION_LISTS.find((list) => list.migration === STAFF_ACCOUNT_MIGRATION);
     expect(staff?.migration).toBe(STAFF_ACCOUNT_MIGRATION);
     expect(staff?.columns).toEqual(STAFF_COLUMNS);
@@ -59,7 +60,7 @@ describe('the redaction list of the staff file', () => {
     const profile = REDACTION_LISTS.find((list) => list.migration === CANDIDATE_PROFILE_MIGRATION);
     for (const pair of profile?.columns ?? []) expect(STAFF_COLUMNS).toContainEqual(pair);
 
-    const source = auditRecordChangeSource(STAFF_COLUMNS);
+    const source = auditRecordChangeSource(STAFF_COLUMNS, staff?.logins);
     expect(oneSpace(replacedBody(FILE, 'audit_record_change'))).toBe(oneSpace(source));
     const digest = auditFunctionDigest(source);
     expect(staff?.digest).toBe(digest);

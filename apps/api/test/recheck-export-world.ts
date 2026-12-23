@@ -175,11 +175,11 @@ export function statementsOf(log: string): string[] {
     .map((record) => record.text);
 }
 
-/** The number of the sessions of prb_app in the state. */
+/** The number of the sessions of prb_admin in the state. */
 export async function appSessions(w: PublishWorld, state: string): Promise<number> {
   return w.central(async (c) => {
     const result = await c.query<{ n: number }>(
-      "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and state = $1",
+      "select count(*)::int as n from pg_stat_activity where usename = 'prb_admin' and state = $1",
       [state],
     );
     return result.rows[0]?.n ?? -1;

@@ -7,12 +7,16 @@
 // world sets it to the prb_app URL of prb_central and restores the old value after the file.
 // It also has the values of the conventions of the test-case file and the helpers of the draft
 // routes. After each change of the clock, log in again.
-import { createDriveDatabase } from '@prb/db';
+import { ADMIN_LOGIN_DRIVE_MIGRATION, createDriveDatabase } from '@prb/db';
 import type { TelemetryMemory } from '@prb/telemetry';
 import { driveDb, withAdmin, withLogin, MIGRATOR } from '@prb/test-world';
+import type { INestApplication } from '@nestjs/common';
 import type pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeEach, expect } from 'vitest';
+import type { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
+import { DRIVE_CONNECTIONS } from '../src/application/tokens.js';
+import { HOLD_DRIVES } from '../src/hold/tokens.js';
 import { IPA, ORIGIN, UA, type ApiApp, type Row } from './account-world.js';
 import { cand, seedVersion, useDriveListWorld, type Cand } from './drive-list-world.js';
 import type { ProfileWorld } from './profile-world.js';
@@ -31,6 +35,27 @@ export {
 export type { Cand } from './drive-list-world.js';
 
 const CENTRAL = 'prb_central';
+
+// The admin group and the candidate group are 2 processes with 2 logins (R1-117). The tests have 1
+// process, and its CENTRAL_DATABASE_URL is the login of the candidate group. So each drive holder
+// of an admin app reads its settings (at its get, with no wait before it) with the URL of the admin
+// group in their place.
+export function useAdminDriveLogin(app: INestApplication, adminGroupUrl: string): void {
+  for (const token of [HOLD_DRIVES, DRIVE_CONNECTIONS]) {
+    const holder = app.get<DriveConnectionsHolder>(token, { strict: false });
+    const get = holder.get.bind(holder);
+    holder.get = (driveCode) => {
+      const saved = process.env.CENTRAL_DATABASE_URL;
+      process.env.CENTRAL_DATABASE_URL = adminGroupUrl;
+      try {
+        return get(driveCode);
+      } finally {
+        if (saved === undefined) delete process.env.CENTRAL_DATABASE_URL;
+        else process.env.CENTRAL_DATABASE_URL = saved;
+      }
+    };
+  }
+}
 
 // The route of the draft of a drive (L5).
 export function APP(code: string): string {
@@ -376,8 +401,9 @@ export async function testDrive(
   if (known) {
     await w.pg.guardOff(CENTRAL, async (c) => {
       await c.query(
-        "insert into public.drive_database (drive_code, host, port, database_name, state) values ($1, $2, $3, $4, 'ready') on conflict (drive_code) do nothing",
-        [code, w.pg.host, w.pg.port, driveDb(code)],
+        // The database has all drive files: the row has a schema version (R1-117).
+        "insert into public.drive_database (drive_code, host, port, database_name, state, schema_version) values ($1, $2, $3, $4, 'ready', $5) on conflict (drive_code) do nothing",
+        [code, w.pg.host, w.pg.port, driveDb(code), ADMIN_LOGIN_DRIVE_MIGRATION],
       );
     });
   } else {

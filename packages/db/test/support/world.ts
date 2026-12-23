@@ -8,6 +8,8 @@ import { dropPrbDatabases } from './sql.js';
 // Made at run time for each test process (no password text in the repository).
 export const MIGRATOR_PASSWORD = testPassword('mig');
 export const APP_PASSWORD = testPassword('app');
+// The login prb_admin of the admin group of the API (R1-117), not the superuser of the server.
+export const ADMIN_PASSWORD = testPassword('admin');
 export const OTP_DIR_PASSWORD = testPassword('otpdir');
 export const SQL_USER_1 = { user: 'sql_user_1', password: testPassword('sql') };
 export const SQL_WRITER_1 = { user: 'sql_writer_1', password: testPassword('sqlw') };
@@ -23,7 +25,7 @@ export interface World {
   admin(database: string): Promise<pg.Client>; // superuser client, the caller ends it
   as(user: string, password: string, database: string): Promise<pg.Client>;
   reset(): Promise<void>; // drop each database prb_*; keep the roles
-  stateR(): Promise<void>; // reset() + bootstrapRoles with the 3 test passwords
+  stateR(): Promise<void>; // reset() + bootstrapRoles with the test passwords
   stateC(): Promise<void>; // stateR() + migrateCentral with the migration login
   drives(...codes: string[]): Promise<void>; // stateC() + createDriveDatabase for each code
   stop(): Promise<void>;
@@ -69,6 +71,7 @@ export async function startWorld(): Promise<World> {
       await bootstrapRoles(adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
     },

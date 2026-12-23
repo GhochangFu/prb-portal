@@ -18,6 +18,7 @@ import {
   CTX_S,
   F1,
   F2,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   SQL_WRITER_1,
@@ -836,6 +837,7 @@ describe('runSummaryCopy', () => {
       await bootstrapRoles(s2.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await sw.stateB1('drive_c');

@@ -146,6 +146,8 @@ async function start(
     PUBLIC_DRIVES_IP_LIMIT: '1000',
     PORTAL_ORIGIN: E2E_ORIGIN,
   };
+  // The settings of the bot check of O. C reads the same env.
+  const botCheck = loadBotCheckConfig(env);
 
   // W: the worker of the notifications, with the 2 fake adapters.
   const workerConnection = new Redis(redis.url, { maxRetriesPerRequest: null });
@@ -207,7 +209,7 @@ async function start(
       trustProxyHops: 2,
       portalOrigin: E2E_ORIGIN,
       otp: loadOtpConfig(env),
-      botCheck: loadBotCheckConfig(env),
+      botCheck,
       // No telemetry in the e2e run (R1-40).
       telemetry: { exporter: 'none', endpoint: null, metricIntervalMs: 60000, warnDisabled: false },
     },
@@ -234,6 +236,8 @@ async function start(
     PRB_E2E_KEY1: keys[0] ?? '',
     PRB_E2E_KEY2: keys[1] ?? '',
     PRB_E2E_MESSAGES: messages,
+    // The window of the bot check, for useUpBotCheck of e2e/account/support.ts.
+    PRB_E2E_BOT_CHECK_WINDOW_SECONDS: String(botCheck.windowSeconds),
     PRB_E2E_OTP_URL: `http://127.0.0.1:${String(OTP_PORT)}`,
     // The file store for the helpers of upload-world.ts: the root keys read each stored object.
     PRB_E2E_FILES_ENDPOINT: files.endpoint,
