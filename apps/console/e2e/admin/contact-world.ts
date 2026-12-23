@@ -55,6 +55,10 @@ export interface ContactE2e {
   reset(): Promise<void>;
   /** The accounts A1, A2 and A3, in this order. */
   accounts(): Promise<Record<AName, string>>;
+  /** 1 application of the candidate in kpsi26, so that PU1 can read the candidate. */
+  application(candidateId: string): Promise<void>;
+  /** Makes the request `completed`: 1 day earlier than its create, ended 1 hour after its start. */
+  completeYesterday(requestId: string): Promise<void>;
   /** The rows of contact_request, the oldest first. */
   rows(): Promise<Row[]>;
 }
@@ -80,6 +84,23 @@ export function contactWorld(world: World): ContactE2e {
         return ids;
       });
     },
+    // The 2 seeds write rows with no trigger (replication role), as the seeds of helpdesk-world.ts.
+    application: (candidateId) =>
+      world.central(async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          "insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ('kpsi26', 1, $1, 'KS26000001', 'submitted', 'not_required', null, $2::timestamptz, 1, false)",
+          [candidateId, new Date(T0 - 86_400_000).toISOString()],
+        );
+      }),
+    completeYesterday: (requestId) =>
+      world.central(async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          "update public.contact_request set state = 'completed', requested_at = requested_at - interval '24 hours', warned_at = warned_at - interval '24 hours', completable_from = completable_from - interval '24 hours', expires_at = expires_at - interval '24 hours', ended_at = requested_at - interval '23 hours' where id = $1",
+          [requestId],
+        );
+      }),
     rows: () =>
       world.central(async (c) => {
         const result = await c.query<Row>(

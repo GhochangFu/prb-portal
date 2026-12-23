@@ -90,4 +90,29 @@ describe('the contact change form', () => {
     expect(html).toContain('ANITA ROY');
     expect(renderToStaticMarkup(<HistoryTable requests={[]} />)).toContain(CONTACT_TEXT.noHistory);
   });
+
+  it('TC-R1-105-53 (component) the history has the kind, the state, the times, the staff name and no link', () => {
+    const completed: CandidateRequestView = {
+      ...REFUSED,
+      id: '2d9b5e3a-4f6c-4d7e-8f90-91a2b3c4d5e6',
+      lost: 'mobile',
+      state: 'completed',
+      requestedAt: '2026-12-27T06:30:00.000Z',
+      completableFrom: '2026-12-27T06:30:00.000Z',
+      expiresAt: '2026-12-30T06:30:00.000Z',
+      endedAt: '2026-12-27T07:45:00.000Z',
+    };
+    const waiting: CandidateRequestView = { ...REFUSED, state: 'waiting', endedAt: null };
+    const html = renderToStaticMarkup(<HistoryTable requests={[waiting, completed]} />);
+    expect(html).toContain('Contact change requests of this candidate');
+    expect(html).toContain('Ended at');
+    expect(html).toContain('27 Dec 2026, 13:15 IST');
+    expect(html).toContain('Not ended');
+    // The order of the admin group stays: the newest request first.
+    expect(html.indexOf('Waiting')).toBeLessThan(html.indexOf('Completed'));
+    expect(html).not.toMatch(/<a |<button/);
+    const empty = renderToStaticMarkup(<HistoryTable requests={[]} />);
+    expect(empty).toContain('This candidate has no contact change requests.');
+    expect(empty).not.toContain('<table');
+  });
 });

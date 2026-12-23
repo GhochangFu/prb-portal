@@ -116,13 +116,7 @@ test('TC-R1-105-80 (access) a PRB user has no menu entry, no action and no form'
   await contact.reset();
   const ids = await contact.accounts();
   // PU1 can read A1 in the helpdesk: A1 has an application in kpsi26.
-  await world.central(async (c) => {
-    await c.query('set session_replication_role = replica');
-    await c.query(
-      "insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ('kpsi26', 1, $1, 'KS26000001', 'submitted', 'not_required', null, $2::timestamptz, 1, false)",
-      [ids.A1, new Date(T0 - 86_400_000).toISOString()],
-    );
-  });
+  await contact.application(ids.A1);
   const page = await signedIn(browser, world, 'PU1');
   try {
     await expect(navLinks(page)).toHaveText(['Helpdesk search']);

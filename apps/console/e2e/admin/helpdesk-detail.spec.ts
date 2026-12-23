@@ -349,6 +349,7 @@ test('TC-R1-25-81 the results and the detail have 1 h1, ordered headings and lan
       'Applications',
       'Files of wbpc26',
       'Files of kpsi26',
+      'Contact change requests of this candidate',
     ]);
   } finally {
     await page.context().close();
