@@ -66,7 +66,8 @@ function keyRingNames(env: NodeJS.ProcessEnv): string[] {
 
 // R1-117: each group has its own database login (owner answer Q9 of 2026-12-23). The process does
 // not start with the login of the other group. The user name comes from the same parser as the
-// connections. No query: the start does not wait for PostgreSQL.
+// connections. No query: the start does not wait for PostgreSQL. A URL with no user name is refused:
+// the driver would take the login from PGUSER.
 const LOGIN_OF_OTHER_GROUP = { candidate: 'prb_admin', admin: 'prb_app' } as const;
 
 function requireOwnLogin({ apiGroup, centralDatabaseUrl }: AppConfig): void {
@@ -76,7 +77,7 @@ function requireOwnLogin({ apiGroup, centralDatabaseUrl }: AppConfig): void {
   } catch {
     // The driver cannot read the URL. Its message can hold a part of the URL: only the name.
   }
-  if (user === undefined || user === LOGIN_OF_OTHER_GROUP[apiGroup]) {
+  if (user === undefined || user === '' || user === LOGIN_OF_OTHER_GROUP[apiGroup]) {
     throw new ConfigError(['CENTRAL_DATABASE_URL']);
   }
 }
