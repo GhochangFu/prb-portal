@@ -54,8 +54,10 @@ function statementOf(query: unknown, values: unknown): string {
   return `${text} [${String(count)}]`;
 }
 
-// The end of the answer cuts the 2 lists. The mark of the Redis list is an ECHO on the client of
-// the service: Redis gets it after each command that the service sent before the answer.
+// The end of the answer cuts the 2 lists. The marks of the Redis list are 2 ECHO commands on the
+// client of the service. Redis runs the first one after the commands of the step before (MONITOR
+// can give those late), and the second one after each command that the service sent before the
+// answer.
 export async function recordWork(w: AccountWorld, c: ApiApp): Promise<WorkRecorder> {
   const { redis } = runtimeOf(c);
   const monitor: Redis = await w.redis.monitor();
@@ -64,10 +66,26 @@ export async function recordWork(w: AccountWorld, c: ApiApp): Promise<WorkRecord
   let sources: string[] = [];
   let cut = -1; // the count of the statements before the answer
   let marker = '';
+  let markedAt = 0; // the count of the commands before the last marker
   let marked: () => void = () => undefined;
+  // The next ECHO with a new marker. An error when MONITOR does not give it.
+  const nextMark = (): Promise<void> => {
+    marker = `marker-${randomUUID()}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('no marker'));
+      }, MARKER_LIMIT_MS);
+      marked = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  };
 
   monitor.on('monitor', (_time: string, args: string[], source: string) => {
     if (args[1] === marker) {
+      // At once, not after the promise: 1 read can give more commands after the marker.
+      markedAt = commands.length;
       marked();
       return;
     }
@@ -100,29 +118,20 @@ export async function recordWork(w: AccountWorld, c: ApiApp): Promise<WorkRecord
 
   return {
     async of(send) {
+      const started = nextMark();
+      await Promise.all([redis.echo(marker), started]);
       sql = [];
       commands = [];
       sources = [];
       cut = -1;
-      marker = `marker-${randomUUID()}`;
-      let redisBefore = 0;
-      const seen = new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error('no marker of the answer'));
-        }, MARKER_LIMIT_MS);
-        marked = () => {
-          clearTimeout(timer);
-          redisBefore = commands.length;
-          resolve();
-        };
-      });
-      const [res] = await Promise.all([send(), seen]);
+      const answered = nextMark();
+      const [res] = await Promise.all([send(), answered]);
       return {
         res,
         before: {
           sql: sql.slice(0, cut),
           redis: commands
-            .slice(0, redisBefore)
+            .slice(0, markedAt)
             .map((args, index) => commandOf(args, sources[index] ?? '')),
         },
       };
