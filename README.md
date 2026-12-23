@@ -1310,7 +1310,7 @@ In the worker container, use
 `node node_modules/@prb/notify/dist/cli.js send-test-email --to <address> --reason <text>`. The
 command uses the settings of the worker and `CENTRAL_DATABASE_URL`, and refuses
 `EMAIL_ADAPTER=memory`. It first writes 1 `audit_event` row (`notification.test_email`, with the
-reason, the provider and the masked address). Without the row, nothing is sent. It tries 1 time and
+reason, the provider and the masked address). Without the row, nothing is sent. The reason must not have the address or a key. It tries 1 time and
 writes no `notification_log` row. Its lines have only the masked address, but `pnpm` prints the full
 command line with the address and the reason. The result is 1 JSON line:
 
