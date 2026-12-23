@@ -4,6 +4,7 @@
 // these functions only decide what the page shows and when it calls the admin group. No
 // 'server-only': the client forms use these functions. It imports no .server module as a value.
 import { allows } from '@prb/staff/catalogue';
+import { formatNumber } from '@prb/ui';
 import { reasonError } from './drive-view';
 import type { ActAnswer } from './hold-view';
 import { MASTER_TEXT } from './messages';
@@ -183,6 +184,45 @@ export function masterListHref(list: MasterListKey, query: MasterQuery): string 
 /** The link of 1 row: `/master-data/<list>/<code>`. */
 export function masterRowHref(list: MasterListKey, code: string): string {
   return `/master-data/${list}/${code}`;
+}
+
+// ---- The words of a row. ----
+
+/** A parent, a district or a commissionerate: "name (code)" (planner decision P20). */
+export function masterRefText(ref: MasterRef): string {
+  return `${ref.nameEn} (${ref.code})`;
+}
+
+/** The word for 1 row of the list as a label: 'Police station'. */
+export function masterWordOf(list: MasterListKey): string {
+  const word = MASTER_TEXT.rows[list];
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+}
+
+/** The status of a row as a word. */
+export function masterStatusText(active: boolean): string {
+  return active ? MASTER_TEXT.active : MASTER_TEXT.inactive;
+}
+
+/** "3 police stations", "1 state": a count with the word of the list. */
+export function masterCountText(list: MasterListKey, total: number): string {
+  const words = total === 1 ? MASTER_TEXT.rows[list] : MASTER_TEXT.lists[list].toLowerCase();
+  return `${formatNumber(total)} ${words}`;
+}
+
+export interface MasterOption {
+  value: string;
+  label: string;
+}
+
+/** The options of a select (planner decision P15): "name (code)", and "(inactive)" when it is. */
+export function masterOptionsOf(rows: readonly MasterRow[]): MasterOption[] {
+  return rows.map((row) => ({
+    value: row.code,
+    label: row.active
+      ? masterRefText(row)
+      : `${masterRefText(row)} (${MASTER_TEXT.inactive.toLowerCase()})`,
+  }));
 }
 
 // ---- The change controls and the forms. ----

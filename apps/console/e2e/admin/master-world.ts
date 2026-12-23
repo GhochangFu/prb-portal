@@ -116,14 +116,7 @@ async function insertProfile(c: pg.Client, seed: ProfileSeed): Promise<void> {
   const text = perm && seed.permArea === null;
   const comm = seed.comm !== null;
   await c.query(
-    `insert into public.candidate_profile (account_id, version, residence_state_code,
-       perm_state_code, perm_line, perm_post_office, perm_pin_code, perm_railway_station,
-       perm_district_code, perm_subdivision_code, perm_police_station_code,
-       perm_district_name, perm_police_station_name, comm_same_as_perm,
-       comm_state_code, comm_line, comm_post_office, comm_pin_code, comm_railway_station,
-       comm_district_code, comm_subdivision_code, comm_police_station_code)
-     values ($1, 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-       $19, $20, $21)`,
+    'insert into public.candidate_profile (account_id, version, residence_state_code, perm_state_code, perm_line, perm_post_office, perm_pin_code, perm_railway_station, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_district_name, perm_police_station_name, comm_same_as_perm, comm_state_code, comm_line, comm_post_office, comm_pin_code, comm_railway_station, comm_district_code, comm_subdivision_code, comm_police_station_code) values ($1, 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)',
     [
       randomUUID(),
       seed.residence,

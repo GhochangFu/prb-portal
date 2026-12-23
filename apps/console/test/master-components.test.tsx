@@ -269,21 +269,20 @@ describe('the components of the master data pages', () => {
   });
 
   it('TC-R1-107-59 (components) the use of a row: the counts, the drive versions and "does not apply"', () => {
-    const area = html(<MasterUse list="subdivisions" use={USE} />);
+    const area = html(<MasterUse use={USE} />);
     for (const text of [
       'Profiles that name this row: 2',
       '3 police stations, 2 active',
       'efr_test version 1, published',
       'efr_test version 2, recorded',
     ]) {
-      expect(plain(area.replace(/<\/(?:li|p)>/g, '\n')).split('\n')).toContain(text);
+      expect(plain(area.replace(/<\/(?:li|p|h\d)>/g, '\n')).split('\n')).toContain(text);
     }
     expect(area).not.toContain('state of residence');
 
     const state = plain(
       html(
         <MasterUse
-          list="states"
           use={{ ...USE, profiles: 3, residents: 2, policeStations: null, driveVersions: null }}
         />,
       ),
@@ -297,7 +296,6 @@ describe('the components of the master data pages', () => {
     const commissionerate = plain(
       html(
         <MasterUse
-          list="commissionerates"
           use={{
             ...USE,
             profiles: null,
@@ -312,10 +310,7 @@ describe('the components of the master data pages', () => {
 
     const district = plain(
       html(
-        <MasterUse
-          list="districts"
-          use={{ ...USE, subdivisions: { total: 1, active: 0 }, driveVersions: [] }}
-        />,
+        <MasterUse use={{ ...USE, subdivisions: { total: 1, active: 0 }, driveVersions: [] }} />,
       ),
     );
     expect(district).toContain('1 subdivision, 0 active');
