@@ -9,6 +9,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DriveAction } from './admin-api.server';
 import type { DuplicateAction } from './duplicate-view';
+import type { StaffAction } from './staff-view';
 
 // The constant-time compare of a given value with the expected token (a value that is not a text:
 // false).
@@ -99,4 +100,38 @@ export function holdTokenOk(
   given: unknown,
 ): boolean {
   return tokenOk(holdTokenOf(sessionToken, drive, holdId), given);
+}
+
+// The form token of the changes of a staff account (R1-106, decision L3): bound to the session, the
+// account, the action and, for a revoke, the grant. The IDs are read in lower case.
+
+/**
+ * base64url(HMAC-SHA256(key = session token,
+ * 'staff-act:<account id in lower case>:<action>[:<grant id in lower case>]')).
+ */
+export function staffTokenOf(
+  sessionToken: string,
+  accountId: string,
+  action: StaffAction,
+  grantId?: string,
+): string {
+  const grant = grantId === undefined ? '' : `:${grantId.toLowerCase()}`;
+  return createHmac('sha256', sessionToken)
+    .update(`staff-act:${accountId.toLowerCase()}:${action}${grant}`)
+    .digest('base64url');
+}
+
+/**
+ * true only for a text that is the token of the session, the account, the action and the grant. A
+ * revoke with no grant and a grant with another action: false.
+ */
+export function staffTokenOk(
+  sessionToken: string,
+  accountId: string,
+  action: StaffAction,
+  grantId: string | undefined,
+  given: unknown,
+): boolean {
+  if ((action === 'revoke') !== (grantId !== undefined)) return false;
+  return tokenOk(staffTokenOf(sessionToken, accountId, action, grantId), given);
 }
