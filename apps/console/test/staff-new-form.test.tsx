@@ -9,7 +9,7 @@ import { CreatedPanel, NewStaffFields, NewStaffForm } from '../components/staff/
 import type { FormErrors } from '../components/sign-in/useFormErrors.js';
 import { STAFF_TEXT } from '../lib/staff-text.js';
 
-const PASSWORD = 'Zz9-SYNTHETIC-PASS-01';
+const PASSWORD = 'fake-first-password-01';
 const ID = '0b7f3c1e-2d4a-4b5c-8d6e-7f8091a2b3c4';
 const SOURCE = readFileSync(
   new URL('../components/staff/NewStaffForm.tsx', import.meta.url),
