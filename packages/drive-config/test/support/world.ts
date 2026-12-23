@@ -43,7 +43,7 @@ export interface ConfigWorld {
   /** A superuser client; the caller ends it. */
   admin(database: string): Promise<pg.Client>;
   as(user: string, password: string, database: string): Promise<pg.Client>;
-  /** Drops each database prb_*, bootstrapRoles with the 2 test passwords, migrateCentral. */
+  /** Drops each database prb_*, bootstrapRoles with test passwords, migrateCentral. */
   stateC(): Promise<void>;
   /** audit_link for the 2 audit tables of prb_central, as prb_app. */
   link(): Promise<void>;
@@ -121,6 +121,7 @@ export async function startConfigWorld(): Promise<ConfigWorld> {
       await bootstrapRoles(adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_ADMIN_PASSWORD: testPassword('admin'),
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await migrateCentral({ url: world.migratorUrl });
