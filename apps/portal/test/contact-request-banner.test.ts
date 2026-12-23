@@ -17,6 +17,7 @@ const { contactRequestMetadata, contactRequestPage } =
   await import('../components/account/contact-request-page.js');
 const { ContactRequestFlow } = await import('../components/account/ContactRequestFlow.js');
 const { dashboardPage } = await import('../components/dashboard/DashboardScreen.js');
+const { profilePage } = await import('../components/profile/ProfileScreen.js');
 const { loadContactRequest } = await import('../lib/candidate-api.server.js');
 
 const FROM = '2026-12-29T06:30:00.000Z';
@@ -251,6 +252,107 @@ describe('the read of the own contact change request', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     dashboard(() => new Response('{}', { status: 401 }));
     await expect(dashboardPage('en')).rejects.toThrow('NEXT_REDIRECT');
+  });
+});
+
+describe('the contact request on the profile page', () => {
+  const PROFILE = {
+    version: 1,
+    personal: {
+      name: 'ANANYA MONDAL',
+      dateOfBirth: '2003-08-14',
+      fatherName: null,
+      motherName: null,
+      gender: null,
+      category: null,
+      maritalStatus: null,
+      husbandName: null,
+      religion: null,
+      religionOther: null,
+      community: null,
+    },
+    contact: { mobile: '9876500001', email: 'ananya@example.test' },
+    aadhaar: null,
+    address: null,
+    permanentState: null,
+    education: [],
+    languages: [],
+    completeSections: ['contact'],
+    pendingSections: [],
+  };
+
+  // The answer of each request of the profile page: only the contact request changes.
+  function profile(contact: () => Response | Promise<Response>): string[] {
+    vi.stubEnv('CANDIDATE_API_URL', 'http://127.0.0.1:3104');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('/contact-request')) return Promise.resolve(contact());
+        const body = url.endsWith('/profile') ? PROFILE : { registrationNumber: 'WBPRB26R0000001' };
+        return Promise.resolve(new Response(JSON.stringify(body)));
+      }),
+    );
+    const lines: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+      lines.push(String(line));
+      return true;
+    });
+    return lines;
+  }
+
+  const page = async (lang: 'en' | 'bn'): Promise<HTMLElement> =>
+    render(await profilePage(lang, Promise.resolve({}))).container;
+
+  for (const [name, contact, code] of [
+    ['a 500', () => new Response('{}', { status: 500 }), 'candidate_api_500'],
+    [
+      'an answer of another shape',
+      () => new Response(JSON.stringify({ ...BODY, lost: 'x' })),
+      'candidate_api_bad_answer',
+    ],
+    [
+      'no answer in time',
+      () => Promise.reject(new DOMException('late', 'TimeoutError')),
+      'candidate_api_timeout',
+    ],
+  ] as const) {
+    it(`TC-R1-105-93 (profile) ${name} makes only the banner fail, and the page says it`, async () => {
+      for (const lang of ['en', 'bn'] as const) {
+        const lines = profile(contact);
+        const container = await page(lang);
+        const notice = container.querySelector('.rb-contact-banner');
+        expect(notice?.textContent).toContain(t(lang, 'contactRequest.banner.unavailable'));
+        expect(container.textContent).not.toContain(t(lang, 'contactRequest.banner.title'));
+        expect(container.querySelector('h1')?.textContent).toBe(t(lang, 'profile.title'));
+        // The place of the banner: before the summary strip.
+        const strip = container.querySelector('.rb-profile-layout');
+        expect((notice as Element).compareDocumentPosition(strip as Element) & 4).toBeTruthy();
+        expect(container.textContent).toContain('ANANYA MONDAL');
+        expect(lines).toHaveLength(1);
+        const { time, ...line } = JSON.parse(lines[0] ?? '{}') as Record<string, string>;
+        expect(time).toMatch(/Z$/);
+        expect(line).toStrictEqual({
+          event: 'profile_part_failed',
+          part: 'contact_request',
+          code,
+        });
+        cleanup();
+      }
+    });
+  }
+
+  it('TC-R1-105-93 (profile) an open request shows the banner, and no request shows nothing', async () => {
+    const lines = profile(() => new Response(JSON.stringify(BODY)));
+    expect((await page('en')).textContent).toContain(t('en', 'contactRequest.banner.title'));
+    cleanup();
+    profile(() => new Response(JSON.stringify({ open: false })));
+    expect((await page('en')).querySelector('.rb-contact-banner')).toBeNull();
+    expect(lines).toEqual([]);
+  });
+
+  it('TC-R1-105-93 (profile) a 401 of the read goes to the log-in page', async () => {
+    profile(() => new Response('{}', { status: 401 }));
+    await expect(profilePage('en', Promise.resolve({}))).rejects.toThrow('NEXT_REDIRECT');
   });
 });
 
