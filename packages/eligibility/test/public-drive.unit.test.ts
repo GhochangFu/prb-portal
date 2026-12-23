@@ -141,6 +141,13 @@ describe('the public drive', () => {
         { id: 'x_mark_sheet', label },
       ]),
     ).toStrictEqual([rule, ownRule]);
+    const both = ['image/jpeg', 'application/pdf'];
+    expect(
+      asks([
+        { id: 'x_caste', label, ...own, contentTypes: both },
+        { id: 'x_degree', label, ...own, contentTypes: [...both].reverse() },
+      ]),
+    ).toStrictEqual([{ ...ownRule, contentTypes: ['application/pdf', 'image/jpeg'] }]);
     for (const documents of [[], [rule, ownRule]]) {
       const value = changed((drive) => {
         drive.uploads = { ...(drive.uploads as Json), documents };
