@@ -470,7 +470,7 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
       });
       for (const row of rows) {
         // R1-113 (owner decision D1): the row has its own text and recipient, and nothing of a person.
-        expectNoSecret(JSON.stringify(row), PERSON_SECRETS);
+        expectNoSecret(JSON.stringify(row), [...PERSON_SECRETS, PROOF]);
         expect(row).toMatchObject({ status: 'failed' });
         const job = jobs.find((entry) => entry.id === row.job_id);
         const own = decryptJobPayload(jobKey, String(row.job_id), job?.data);

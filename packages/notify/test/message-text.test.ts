@@ -337,7 +337,9 @@ describe('the saved text of a message', () => {
       JSON.stringify([job.data, job.failedReason, job.stacktrace]),
     ];
     for (const place of places) {
-      for (const secret of [code, MOBILE, 'is your OTP for']) {
+      // The code as a separate value: a time stamp can have the same 6 digits in it.
+      expect(place.split(/[^0-9A-Za-z]+/).includes(code)).toBe(false);
+      for (const secret of [MOBILE, 'is your OTP for']) {
         expect(place.includes(secret)).toBe(false);
       }
     }
