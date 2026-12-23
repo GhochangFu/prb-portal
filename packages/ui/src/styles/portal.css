@@ -3221,6 +3221,15 @@ html[lang='bn'] .rb-portal .rb-dash-sec-head h2 {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* The cells too: else they are over the first row and pass the edge of the page. */
+  .rb-portal .rb-dash-apps thead :is(tr, th) {
+    display: block;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
   .rb-portal .rb-dash-apps tbody tr {
     padding: 0.625rem 1rem;
   }
