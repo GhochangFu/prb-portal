@@ -287,7 +287,8 @@ test.describe('the condensed documents step', () => {
         expect(low, `${label} targets`).toEqual([]);
         if (size !== '100') continue;
         const { height } = await boxOf(main(page).locator('.rb-doctable tbody tr').nth(2));
-        expect(height, `${label} a document that is not needed`).toBeLessThan(170);
+        // Before R1-97 it was 200 px. A label can have 2 lines (the fonts of the CI are wider).
+        expect(height, `${label} a document that is not needed`).toBeLessThan(190);
         expect(await axeViolations(page), label).toEqual([]);
       }
     }

@@ -69,7 +69,9 @@ const STORED = [
 const KNOWN: NonNullable<LookOptions['known']> = {
   textButtons: '.rb-btn-tertiary',
   arrows: '.rb-select',
-  textLinks: '.rb-errsum a, .rb-breadcrumb a',
+  textLinks: '.rb-breadcrumb a',
+  // The text of the error summary is smaller on a computer (older than R1-97).
+  hintLinks: '.rb-errsum a',
   ellipsis: '.rb-header-user-name',
   separators: '.rb-strip [aria-hidden="true"]',
   files: FILES_ORIGIN,

@@ -12,7 +12,7 @@ const LANGS = ['en', 'bn'] as const;
 const NOTHING = ':not(*)';
 /** The height of 1 line of the text of a link at the smallest text size (90 %), in px. */
 const TEXT_LINE = 16.9;
-/** The same for a link in a hint: the text of a hint is smaller. */
+/** The same for a link in a hint or in the error summary: their text is smaller. */
 const HINT_LINE = 14.9;
 
 export interface LookOptions {
@@ -35,7 +35,7 @@ export interface LookOptions {
     readonly lowLines?: string;
     /** Links in a text or in a list: they are 1 line of text high (`TEXT_LINE`). */
     readonly textLinks?: string;
-    /** Links in a hint: they are 1 line of the smaller text of a hint high (`HINT_LINE`). */
+    /** Links in the smaller text of a hint or of the error summary: 1 line high (`HINT_LINE`). */
     readonly hintLinks?: string;
     /** Marks with a ring that is a `box-shadow`, also in High contrast. */
     readonly rings?: string;
