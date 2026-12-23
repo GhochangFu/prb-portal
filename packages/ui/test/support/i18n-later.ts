@@ -373,4 +373,9 @@ export const R1_97_HOME_KEYS: readonly string[] = [
 export const R1_97_KEYS: readonly string[] = [...R1_97_HOME_KEYS];
 
 /** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
-export const R1_97_ACCOUNT_KEYS: readonly string[] = [];
+export const R1_97_ACCOUNT_KEYS: readonly string[] = [
+  'account.password.rule.length',
+  'account.password.rule.met',
+  'account.password.rule.notMet',
+  'account.password.rule.announce',
+];

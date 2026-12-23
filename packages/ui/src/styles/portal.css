@@ -1982,6 +1982,52 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   min-height: var(--target-min);
 }
 
+/* The live password rule at sign-up (R1-97): 1 line under its box, with an icon, the rule and a word
+ * for the state. The space of the field goes below the line. */
+.rb-portal .rb-field:has(+ .rb-pwrule) {
+  margin-bottom: 0.375rem;
+}
+.rb-portal .rb-pwrule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  margin: 0 0 var(--space-6);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+html[lang='bn'] .rb-portal .rb-pwrule {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-pwrule > .rb-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+}
+.rb-portal .rb-pwrule-met {
+  color: var(--success-text);
+  font-weight: 600;
+}
+html[lang='bn'] .rb-portal .rb-pwrule-met {
+  font-weight: 700;
+}
+/* The word of the state, in a small frame after the rule. */
+.rb-portal .rb-pwrule-state {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.5rem;
+  border: var(--border-card) solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+html[lang='bn'] .rb-portal .rb-pwrule-state {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
 /* Dashboard frame: the destinations as links in compact cards. */
 .rb-portal .rb-dash {
   display: grid;
