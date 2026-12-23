@@ -67,7 +67,7 @@ test('TC-R1-97-36 no JavaScript', async ({ browser, drives }) => {
     await expect(page.locator('.rb-home-hero-actions a')).toHaveCount(2);
     await expect(panels(page)).toHaveCount(2);
     await expect(page.locator('ol.rb-home-steps > li:visible')).toHaveCount(4);
-    await expect(page.locator('.rb-home-ready li:visible')).toHaveCount(3);
+    await expect(page.locator('.rb-home-ready li:visible')).toHaveCount(2);
     const links = page.locator('.rb-home-notice:visible a');
     await expect(links).toHaveCount(4);
     for (const link of await links.all())

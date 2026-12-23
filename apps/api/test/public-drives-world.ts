@@ -62,7 +62,7 @@ export async function clearCache(c: ApiApp): Promise<void> {
   c.app.get(PublicDrivesService, { strict: false }).clearCache();
 }
 
-/** `t_edit`: published, with an edit window that has fields. */
+/** `t_edit`: published, with an edit window that has fields and 1 document. */
 export function seedEdit(w: ProfileWorld): Promise<void> {
   return seedVersion(w, {
     code: 't_edit',
@@ -74,6 +74,9 @@ export function seedEdit(w: ProfileWorld): Promise<void> {
         maxEdits: 1,
         fields: ['nco', 'class_x_year'],
       };
+      (config.rules as Record<string, unknown>).documents = [
+        { id: 'x_mark_sheet', label: { en: 'Mark sheet', bn: 'মার্কশিট' } },
+      ];
     },
   });
 }

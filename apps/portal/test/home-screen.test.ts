@@ -127,11 +127,7 @@ describe('the home page', () => {
   });
 
   it('TC-R1-97-30 keep these ready', () => {
-    const D4_RULES = [
-      'JPEG, 10 KB to 50 KB, 138 x 177 px',
-      'JPEG, 10 KB to 30 KB, 350 x 90 px',
-      'PDF, 100 KB to 300 KB',
-    ];
+    const D4_RULES = ['JPEG, 10 KB to 50 KB, 138 x 177 px', 'JPEG, 10 KB to 30 KB, 350 x 90 px'];
     const UP_RULES = [
       'JPEG, 20 KB to 100 KB, 200 x 230 px',
       'JPEG, 10 KB to 40 KB, 300 x 80 px',
@@ -142,10 +138,13 @@ describe('the home page', () => {
 
     const d4 = ready('en', viewAt(C3, D4_FACTS));
     expect(texts(d4, '.rb-home-ready-rule')).toEqual(D4_RULES);
-    expect(texts(d4, 'li p:first-child')).toEqual(['Photograph', 'Signature', 'Certificates']);
+    expect(texts(d4, 'li p:first-child')).toEqual(['Photograph', 'Signature']);
     expect(all(d4, 'h3')).toHaveLength(0);
 
-    expect(texts(ready('en', viewAt(C3, [T_UP])), '.rb-home-ready-rule')).toEqual(UP_RULES);
+    // Certificates only for a drive that asks for a document.
+    const up = ready('en', viewAt(C3, [T_UP]));
+    expect(texts(up, '.rb-home-ready-rule')).toEqual(UP_RULES);
+    expect(texts(up, 'li p:first-child')).toEqual(['Photograph', 'Signature', 'Certificates']);
 
     // 2 sets, each with the names of its drives; the drive that closes first is first.
     const both = ready('en', viewAt(C3, [...D4_FACTS, T_UP]));

@@ -3,8 +3,8 @@ import { editWindowStateOf } from '@prb/drives';
 import { describe, expect, it } from 'vitest';
 import { publicDriveAt, publicDrivesAt, publicFactsOf } from '../src/public/drive.js';
 import { parsePublicDrivesResponse } from '../src/public/response.js';
-import { repoDrive } from './support/drives.js';
-import { C3, CE, END, LAST, d4, factsOf, tEdit } from './support/public.js';
+import { repoDrive, rulesOf } from './support/drives.js';
+import { C3, CE, END, LAST, d4, factsOf, tEdit, testDrive } from './support/public.js';
 
 /** The instants of TC-R1-97-03, 04 and 15. */
 const INSTANTS = [
@@ -113,6 +113,25 @@ describe('the public drive', () => {
     expect(
       publicFactsOf({ ...none.facts, editWindow: null }, none.rules, null).editWindow,
     ).toBeNull();
+  });
+
+  it('TC-R1-97-90 (documents) the file rule only when the drive asks for a document', () => {
+    for (const drive of d4()) expect(drive.uploads.documents, drive.driveCode).toBeNull();
+    const asks = factsOf(
+      testDrive('t_doc', (config) => {
+        rulesOf(config).documents = [
+          { id: 'x_mark_sheet', label: { en: 'Mark sheet', bn: 'মার্কশিট' } },
+        ];
+      }),
+    );
+    const rule = { contentTypes: ['application/pdf'], minBytes: 102400, maxBytes: 307200 };
+    expect(asks.uploads.documents).toStrictEqual(rule);
+    for (const documents of [null, rule]) {
+      const value = changed((drive) => {
+        drive.uploads = { ...(drive.uploads as Json), documents };
+      });
+      expect(parsePublicDrivesResponse(value)).toStrictEqual(value);
+    }
   });
 
   it('TC-R1-97-90 (order) open, then upcoming, then closed; then the last date, then the code', () => {

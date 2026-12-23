@@ -42,11 +42,11 @@ import { B0, P1, cand, draftD4, draftD4s, submit, useSubmitWorld } from './submi
 const world = useSubmitWorld();
 
 const JPEG = ['image/jpeg'];
-/** The upload rules of a D4 file (no key `uploads`). */
+/** The upload rules of a D4 file (no key `uploads`, and no document in `rules.documents`). */
 const UPLOADS = {
   photo: { contentTypes: JPEG, minBytes: 10240, maxBytes: 51200, widthPx: 138, heightPx: 177 },
   signature: { contentTypes: JPEG, minBytes: 10240, maxBytes: 30720, widthPx: 350, heightPx: 90 },
-  documents: { contentTypes: ['application/pdf'], minBytes: 102400, maxBytes: 307200 },
+  documents: null,
 };
 
 /** The fixed key list of the contract (D-1), with the path of each key. */
