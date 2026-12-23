@@ -17,6 +17,6 @@ Redis keys, the audit events and the log lines are the same for each letter form
 
 ## Tasks
 
-- [ ] **Task 1 (red):** TC-R1-112-01 to TC-R1-112-10 in `apps/api/test/staff-id-letter-case.test.ts`.
-- [ ] **Task 2 (green):** the pipe of P1.
+- [x] **Task 1 (red):** TC-R1-112-01 to TC-R1-112-10 in `apps/api/test/staff-id-letter-case.test.ts`.
+- [x] **Task 2 (green):** the pipe of P1.
 - [ ] **Task 3:** the item gate, the roadmap row, the pull request.
