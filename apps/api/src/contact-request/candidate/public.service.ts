@@ -25,9 +25,11 @@ import {
 } from '@prb/accounts';
 import { errorFields, withAudit } from '@prb/audit';
 import {
+  CONTACT_REQUEST_OBJECT_TYPE,
   ContactRequestError,
   canComplete,
   completeRequest,
+  endRequest,
   findWaitingOf,
   requestAuditValue,
   type ContactRequest,
@@ -96,8 +98,9 @@ interface Found {
   blocked: boolean; // a hold or a link
 }
 
-// The reason that stops a completion with 2 right codes. It never goes to the browser.
-type RefusedReason = 'on_hold' | 'linked' | 'value_changed';
+// The reason that stops a completion with 2 right codes and ends the request (ruling R6). It never
+// goes to the browser.
+type RefusedReason = 'on_hold' | 'linked' | 'value_changed' | 'value_taken';
 
 // Thrown in the transaction of a completion: it rolls back all its changes and the audit row.
 class CompletionRefused extends Error {
@@ -136,6 +139,15 @@ function pairTargetOf({ account, request }: Ready): PairTarget {
     mobile: request.newMobile ?? account.mobile,
     email: request.newEmail ?? account.email,
   };
+}
+
+// The reason that an error of the transaction of a completion gives, or undefined. Another
+// ContactRequestError than value_changed gives none: the request is not open, or not ready.
+function refusedReasonOf(error: unknown): RefusedReason | undefined {
+  if (error instanceof CompletionRefused) return error.reason;
+  if (error instanceof AccountConflictError) return 'value_taken';
+  if (error instanceof ContactRequestError && error.code === 'value_changed') return error.code;
+  return undefined;
 }
 
 // The 1 refusal of a completion: the same for each cause.
@@ -277,14 +289,29 @@ export class ContactRequestPublicService {
         return completed;
       });
     } catch (error) {
-      if (
-        error instanceof ContactRequestError ||
-        error instanceof CompletionRefused ||
-        error instanceof AccountConflictError
-      ) {
-        throw otpInvalid();
-      }
-      throw error;
+      const reason = refusedReasonOf(error);
+      if (reason !== undefined) await this.invalidate(request.id, reason, req);
+      else if (!(error instanceof ContactRequestError)) throw error;
+      throw otpInvalid();
+    }
+  }
+
+  // Ends the request as invalid in a transaction of its own, with 1 audit event: the transaction of
+  // the completion is rolled back. When another step ended the request first, nothing changes.
+  private async invalidate(id: string, reason: RefusedReason, req: Request): Promise<void> {
+    const { db, now } = this.runtime;
+    const context = anonymousAuditContextOf(req, {
+      action: 'contact_request.invalidate',
+      objectType: CONTACT_REQUEST_OBJECT_TYPE,
+      objectId: id,
+      newValue: { reason },
+    });
+    try {
+      await withAudit(db, context, (trx) =>
+        endRequest(trx, { id, state: 'invalid', endReason: reason, now: now() }),
+      );
+    } catch (error) {
+      if (!(error instanceof ContactRequestError && error.code === 'not_open')) throw error;
     }
   }
 
