@@ -943,6 +943,8 @@ export const MASTER_TEXT = {
   inactiveLead:
     'Candidates cannot select an inactive row in an address. The rows below it do not change. You can make the row active again.',
   activeLead: 'Candidates can select the row in an address again.',
+  activeParentLead:
+    'A parent of this row is inactive. Candidates cannot select this row in an address until the parent is active too.',
   notPossibleTitle: 'This row must stay active',
   // A row and its use.
   parentInactive:

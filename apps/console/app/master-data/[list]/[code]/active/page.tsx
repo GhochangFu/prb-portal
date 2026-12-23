@@ -76,7 +76,8 @@ export default async function MasterActivePage({
       </>
     );
   }
-  const { row, use, inactiveBlock } = detail;
+  const { row, use, inactiveBlock, parentInactive } = detail;
+  const activeLead = parentInactive ? MASTER_TEXT.activeParentLead : MASTER_TEXT.activeLead;
   const inVersions = (use.driveVersions ?? []).length > 0;
   return (
     <>
@@ -84,7 +85,7 @@ export default async function MasterActivePage({
         title={MASTER_TEXT.statusTitle(actionOf(row.active), masterRefText(row))}
         meta={masterWordOf(list)}
         {...(inactiveBlock === null
-          ? { lead: row.active ? MASTER_TEXT.inactiveLead : MASTER_TEXT.activeLead }
+          ? { lead: row.active ? MASTER_TEXT.inactiveLead : activeLead }
           : {})}
       />
       {back}
