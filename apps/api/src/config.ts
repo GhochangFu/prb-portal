@@ -43,6 +43,10 @@ export interface CandidateConfig {
   // 1 to 10, parallelism 1 to 16).
   argon2: Argon2Params;
   portalOrigin: string; // PORTAL_ORIGIN
+  // The public read route of the published drives (R1-97): the requests of 1 IP address in 60 s,
+  // and the life of the facts in the memory of the process (0: no cache).
+  publicDrivesIpLimit: number; // 1 to 100000, default 120
+  publicDrivesCacheSeconds: number; // 0 to 300, default 60
   // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key
   // IDs.
   aadhaarKeys: AadhaarKeyRing;
@@ -102,6 +106,8 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
     ARGON2_PARALLELISM: wholeNumber(1, 8, 1),
     // https, or http in development and test; no path, no query and no fragment (@prb/config).
     PORTAL_ORIGIN: portalOriginSchema(env),
+    PUBLIC_DRIVES_IP_LIMIT: wholeNumber(1, 100000, 120),
+    PUBLIC_DRIVES_CACHE_SECONDS: wholeNumber(0, 300, 60),
   });
 }
 
@@ -171,6 +177,8 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
         parallelism: s.ARGON2_PARALLELISM,
       },
       portalOrigin: s.PORTAL_ORIGIN,
+      publicDrivesIpLimit: s.PUBLIC_DRIVES_IP_LIMIT,
+      publicDrivesCacheSeconds: s.PUBLIC_DRIVES_CACHE_SECONDS,
       aadhaarKeys: loadAadhaarKeyRing(env),
     },
     telemetry: loadTelemetryConfig(env),

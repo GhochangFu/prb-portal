@@ -53,7 +53,10 @@ describe('security headers', () => {
       );
     }
     const home = proxy(new NextRequest('http://localhost/'));
-    expect(home.headers.get('Cache-Control')).toBeNull();
+    // R1-97 D-9: the header of the home page has the name of the session. /drives stays as before.
+    expect(home.headers.get('Cache-Control')).toBe('no-store');
+    const drives = proxy(new NextRequest('http://localhost/drives'));
+    expect(drives.headers.get('Cache-Control')).toBeNull();
     // The solver of the bot check runs on the main thread: the policy needs no change for it.
     const csp = home.headers.get('Content-Security-Policy') ?? '';
     expect(csp).not.toContain('worker-src');
