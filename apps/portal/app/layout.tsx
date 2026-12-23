@@ -15,7 +15,7 @@ import { currentNavMatchOf, currentNavOf } from '../lib/shell-context';
 export const dynamic = 'force-dynamic';
 
 // The date of the last change of the content (GIGW), in the footer.
-const LAST_UPDATED = '2026-12-07';
+const LAST_UPDATED = '2026-12-23';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lang } = await requestShellContext();
