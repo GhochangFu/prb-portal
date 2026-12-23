@@ -39,6 +39,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<AccountErrorCode>([
   'bad_request',
   'unauthorized',
   'forbidden',
+  'request_not_open',
 ]);
 
 const UNAVAILABLE = { ok: false, kind: 'unavailable' } as const;
@@ -325,6 +326,41 @@ export function changeContact(input: {
     newToken: input.newToken,
   };
   return send('POST', '/candidate/v1/account/contact-change', body, 204, NO_BODY);
+}
+
+/** POST /candidate/v1/contact-request/codes (R1-105). The same answer with and without a request. */
+export function requestContactCodes(input: {
+  registrationNo: string;
+  dateOfBirth: string;
+  botCheck?: BotCheckSolution;
+}): Promise<ApiResult<OtpSent>> {
+  const body = {
+    registrationNo: input.registrationNo,
+    dateOfBirth: input.dateOfBirth,
+    ...botCheckOf(input.botCheck),
+  };
+  return send('POST', '/candidate/v1/contact-request/codes', body, 202, readOtpSent);
+}
+
+/** POST /candidate/v1/contact-request/complete (R1-105). */
+export function completeContactRequest(input: {
+  registrationNo: string;
+  dateOfBirth: string;
+  mobileCode: string;
+  emailCode: string;
+}): Promise<ApiResult<null>> {
+  const body = {
+    registrationNo: input.registrationNo,
+    dateOfBirth: input.dateOfBirth,
+    mobileCode: input.mobileCode,
+    emailCode: input.emailCode,
+  };
+  return send('POST', '/candidate/v1/contact-request/complete', body, 204, NO_BODY);
+}
+
+/** POST /candidate/v1/account/contact-request/refuse (R1-105): "This was not me". */
+export function refuseContactRequest(): Promise<ApiResult<null>> {
+  return send('POST', '/candidate/v1/account/contact-request/refuse', {}, 204, NO_BODY);
 }
 
 /** POST /candidate/v1/bot-check/challenge. */

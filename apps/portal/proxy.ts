@@ -44,6 +44,7 @@ const NO_STORE_PAGES = [
   '/reset-password',
   '/account/change-mobile',
   '/account/change-email',
+  '/contact-request',
 ];
 const NO_STORE_PATHS = new Set([
   // The home page (R1-97): its header has the name of the session.

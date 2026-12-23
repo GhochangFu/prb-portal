@@ -182,12 +182,12 @@ test('TC-R1-105-87 the flow and "This was not me" work with the keyboard only', 
   await world.logIn(page, A1);
   await page.goto('/dashboard');
   await expect(mainButton(page, 'This was not me')).toBeEnabled();
-  await tabTo('#contact-request-refuse');
+  await tabTo('button[name=contact-request-refuse]');
   await keyboard.press('Enter');
   await expect(page.locator('#contact-request-banner-h2')).toBeFocused();
-  await tabTo('#contact-request-keep');
+  await tabTo('button[name=contact-request-keep]');
   await keyboard.press('Space');
-  await expect(page.locator('#contact-request-refuse')).toBeFocused();
+  await expect(page.locator('button[name=contact-request-refuse]')).toBeFocused();
 
   // The flow: the 2 errors with the links of the summary, then the 2 codes.
   await page.goto('/log-in');

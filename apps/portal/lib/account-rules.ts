@@ -137,6 +137,23 @@ export function checkLogin(value: string): Checked<string> {
   return REGISTRATION_NO_PATTERN.test(registrationNo) ? { ok: true, value } : refused;
 }
 
+/**
+ * The registration number of a contact change request, with capital letters. Its routes take no
+ * mobile number (R1-105).
+ */
+export function checkRegistrationNo(typed: string):
+  | { ok: true; value: string }
+  | {
+      ok: false;
+      key: 'contactRequest.error.registrationNoRequired' | 'contactRequest.error.registrationNo';
+    } {
+  const value = typed.trim().replace(/[a-z]/g, (letter) => letter.toUpperCase());
+  if (value === '') return { ok: false, key: 'contactRequest.error.registrationNoRequired' };
+  return REGISTRATION_NO_PATTERN.test(value)
+    ? { ok: true, value }
+    : { ok: false, key: 'contactRequest.error.registrationNo' };
+}
+
 const PASSWORD_KEYS: Readonly<Record<string, AccountMessageKey>> = {
   password_too_short: 'account.error.passwordTooShort',
   password_too_long: 'account.error.passwordTooLong',

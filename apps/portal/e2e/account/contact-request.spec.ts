@@ -31,6 +31,7 @@ import { codeFor, expect, NEWPW, wrongCode } from './support';
 const LINK = 'I have a contact change request';
 const LINK_BN = 'আমার যোগাযোগ পরিবর্তনের অনুরোধ আছে (I have a contact change request)';
 const NOT_ME_BN = 'এটি আমি করিনি (This was not me)';
+const BRAND = 'West Bengal Police Recruitment Board';
 const WAIT_END = '29 December 2026, 12:00 pm';
 const WAIT_END_BN = '২৯ ডিসেম্বর ২০২৬, দুপুর ১২:০০';
 const DAY_MS = 86_400_000;
@@ -176,7 +177,7 @@ test('TC-R1-105-83 the Bengali page has no English text', async ({ page, world, 
     const text = await page.locator('body').innerText();
     // The brand, the language link of the header, the example number and the 2 labels that the
     // English messages name.
-    const rest = [LINK_BN, 'WBPRB26R0412887', 'WBPRB', 'English'].reduce(
+    const rest = [LINK_BN, BRAND, 'WBPRB26R0412887', 'WBPRB', 'English'].reduce(
       (value, allowed) => value.replaceAll(allowed, ''),
       text,
     );
