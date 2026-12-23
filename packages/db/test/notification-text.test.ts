@@ -13,7 +13,6 @@ import { SQL_USER_1, startWorld, type World } from './support/world.js';
 
 const CENTRAL = 'prb_central';
 const MIGRATION = '0033_notification_text';
-const NEW_COLUMNS = ['subject', 'message_text', 'recipient', 'expires_at'];
 const SMS_TEXT =
   '482913 is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB';
 
@@ -66,13 +65,18 @@ function newRow(change: Row = {}): Row {
   });
 }
 
-// The column names are constants of this file.
-function insert(client: pg.Client, row: Row): Promise<pg.QueryResult> {
-  const names = Object.keys(row);
-  const places = names.map((_name, i) => `$${String(i + 1)}`);
+// The insert of the code before R1-113: only the 13 columns.
+function insertOld(client: pg.Client, row: Row): Promise<pg.QueryResult> {
   return client.query(
-    `insert into notification_log (${names.join(', ')}) values (${places.join(', ')})`,
-    Object.values(row),
+    'insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) select job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at from jsonb_populate_record(null::notification_log, $1)',
+    [JSON.stringify(row)],
+  );
+}
+
+function insert(client: pg.Client, row: Row): Promise<pg.QueryResult> {
+  return client.query(
+    'insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at, subject, message_text, recipient, expires_at) select job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at, subject, message_text, recipient, expires_at from jsonb_populate_record(null::notification_log, $1)',
+    [JSON.stringify(row)],
   );
 }
 
@@ -155,7 +159,7 @@ describe('migration 0033: the text of a message in notification_log', () => {
         return found;
       });
     await asApp(async (client) => {
-      for (const row of rows) await insert(client, row);
+      for (const row of rows) await insertOld(client, row);
     });
     const old = await read();
 
@@ -165,7 +169,7 @@ describe('migration 0033: the text of a message in notification_log', () => {
     expect(await read()).toEqual(old.map((row) => ({ ...row, ...empty })));
 
     const later = oldRow();
-    await asApp((client) => insert(client, later));
+    await asApp((client) => insertOld(client, later));
     expect(await withAdmin(world, CENTRAL, (c) => rowOf(c, later.job_id))).toMatchObject(empty);
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
   });
@@ -211,13 +215,17 @@ describe('migration 0033: the text of a message in notification_log', () => {
     const before = await asApp(async (client) => {
       await insert(client, row);
       const saved = await rowOf(client, row.job_id);
-      for (const statement of [
-        "update notification_log set message_text = 'x' where job_id = $1",
-        "update notification_log set recipient = 'x' where job_id = $1",
-        'delete from notification_log where job_id = $1',
-      ]) {
-        expect(await sqlState(client.query(statement, [row.job_id])), statement).toBe('42501');
-      }
+      const id = [row.job_id];
+      const states = [
+        await sqlState(
+          client.query("update notification_log set message_text = 'x' where job_id = $1", id),
+        ),
+        await sqlState(
+          client.query("update notification_log set recipient = 'x' where job_id = $1", id),
+        ),
+        await sqlState(client.query('delete from notification_log where job_id = $1', id)),
+      ];
+      expect(states).toEqual(['42501', '42501', '42501']);
       return saved;
     });
     expect(before).toMatchObject({
@@ -227,10 +235,13 @@ describe('migration 0033: the text of a message in notification_log', () => {
       expires_at: new Date('2026-12-07T10:10:00.000Z'),
     });
     await withLogin(world, SQL_USER_1, CENTRAL, async (client) => {
-      for (const column of NEW_COLUMNS) {
-        const state = await sqlState(client.query(`select ${column} from notification_log`));
-        expect(state, column).toBe('42501');
-      }
+      const states = [
+        await sqlState(client.query('select subject from notification_log')),
+        await sqlState(client.query('select message_text from notification_log')),
+        await sqlState(client.query('select recipient from notification_log')),
+        await sqlState(client.query('select expires_at from notification_log')),
+      ];
+      expect(states).toEqual(['42501', '42501', '42501', '42501']);
     });
     await withAdmin(world, CENTRAL, async (client) => {
       expect(await rowOf(client, row.job_id)).toEqual(before);
