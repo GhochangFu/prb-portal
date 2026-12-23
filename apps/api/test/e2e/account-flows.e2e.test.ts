@@ -31,6 +31,7 @@ import {
   B1_DOB,
   B1_EMAIL,
   B1_MOBILE,
+  PASSWORD_DLT_ID,
   REGISTERED_DLT_ID,
   REGISTERED_SUBJECT,
   SECURITY_DLT_ID,
@@ -161,14 +162,16 @@ describe('the account flows over HTTP', () => {
         'account.password_reset',
         'account.contact_change',
       ]);
-      // The security notices: the reset, and the old and the new number of the change.
+      // The password notice of the reset, and the security notices to the old and the new number of
+      // the change.
       await w.idle();
-      const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
-      expect(notices.map((m) => m.to).sort()).toEqual([
-        '+919876500003',
-        '+919876500003',
-        '+919876500004',
-      ]);
+      const noticesOf = (dltTemplateId: string) =>
+        w.fs.sent
+          .filter((m) => m.dltTemplateId === dltTemplateId)
+          .map((m) => m.to)
+          .sort();
+      expect(noticesOf(PASSWORD_DLT_ID)).toEqual(['+919876500003']);
+      expect(noticesOf(SECURITY_DLT_ID)).toEqual(['+919876500003', '+919876500004']);
     },
     FLOW_TIMEOUT_MS,
   );

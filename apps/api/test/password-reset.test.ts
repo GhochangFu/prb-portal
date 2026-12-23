@@ -2,7 +2,7 @@
 // Q9 and Q12): the OTP request (with the bot check), the verify and the complete. The login text is
 // the mobile number or the registration number; the OTP goes only to the mobile number of the
 // account. No answer shows whether an account exists. The complete changes the hash 1 time for 1
-// token, writes the audit rows, ends all sessions, removes the lock and sends the security notice.
+// token, writes the audit rows, ends all sessions, removes the lock and sends the password notice.
 import { createHmac } from 'node:crypto';
 import { DEVICE_COOKIE, solveChallenge } from '@prb/bot-check';
 import { verifyPassword } from '@prb/accounts';
@@ -33,7 +33,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
-import { CODE_PATTERN, PASSWORD_DLT_ID } from './account-flows.js';
+import { CODE_PATTERN, OTP_DLT_ID, PASSWORD_DLT_ID } from './account-flows.js';
 import { runtimeOf } from './login-lock-world.js';
 import { withoutRequestId } from './registration-helpers.js';
 
@@ -52,7 +52,6 @@ const BOT_CHECK_DEFAULTS = {
   BOT_CHECK_DEVICE_FREE: '5',
 };
 const REDACTED_CHANGED = { redacted: true, changed: true };
-const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
 // The approved text WBPRB_newpwd (R1-110) for A1. It has no password.
 const PWD_TEXT =
@@ -88,7 +87,7 @@ async function codeAfter(w: AccountWorld, before: number, to = A1_TO): Promise<s
   await w.idle();
   const message = w.fs.sent
     .slice(before)
-    .filter((m) => m.to === to && m.dltTemplateId !== SECURITY_DLT_ID)
+    .filter((m) => m.to === to && m.dltTemplateId === OTP_DLT_ID)
     .at(-1);
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the recipient');
@@ -252,9 +251,9 @@ describe('the password reset', () => {
     expect(change.old_row.password_hash).toEqual(REDACTED_CHANGED);
     expect(change.new_row.password_hash).toEqual(REDACTED_CHANGED);
 
-    // The security notice to the mobile number of A1.
+    // The password notice to the mobile number of A1.
     await w.idle();
-    const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
+    const notices = w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID);
     expect(notices).toHaveLength(1);
     expect(notices[0]?.to).toBe(A1_TO);
 
@@ -471,7 +470,7 @@ describe('the password reset', () => {
     });
     expect(await w.auditEvents('account.login_unlock')).toHaveLength(1);
     await w.idle();
-    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID)).toHaveLength(1);
     expect(eventsOf(c, 'password_reset_completed')).toHaveLength(1);
     const failed = eventsOf(c, 'password_reset_failed');
     expect(failed).toHaveLength(1);

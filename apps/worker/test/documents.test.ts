@@ -194,6 +194,8 @@ describe('the queues documents and documents-sweep', () => {
     const expected = subText('WC24000002');
     expect(Buffer.from(sms?.text ?? '', 'utf8').equals(Buffer.from(expected, 'utf8'))).toBe(true);
     expect(w.email.sent[0]?.subject).toBe('WBPRB: application WC24000002 is complete');
+    expect(w.email.sent[0]?.text).toContain(DRIVE_NAME_EN);
+    expect(w.email.sent[0]?.text).not.toMatch(/[\u0980-\u09FF]/);
   });
 
   it('TC-R1-17-45 a transient send error retries and sends 1 time', async () => {

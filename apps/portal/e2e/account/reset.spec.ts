@@ -19,7 +19,6 @@ const SESSION = '/candidate/v1/session';
 const SESSION_COOKIE = '__Host-prb_session';
 const A1_SMS = `+91${A1.mobile}`;
 const A1_NUMBER = 'WBPRB26R0000001';
-const NOTICE = 'A change of your contact details';
 const ALERT_DONE =
   'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB';
 const MESSAGE_LIMIT_MS = 15_000;
@@ -168,7 +167,8 @@ test('TC-R1-44-55 a candidate resets the password with an OTP', async ({
     .poll(
       async () => {
         const sms = (await world.messages()).filter((m) => m.to === A1_SMS);
-        return sms.some((m) => m.text.includes(NOTICE));
+        const notice = `Your new password for the UID : ${account.registrationNo} is now active`;
+        return sms.some((m) => m.text.includes(notice));
       },
       { timeout: MESSAGE_LIMIT_MS },
     )

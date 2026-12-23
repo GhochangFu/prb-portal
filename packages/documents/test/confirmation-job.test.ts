@@ -370,20 +370,20 @@ describe('runConfirmation', () => {
     expect(await todo()).toEqual([]);
   });
 
-  it('TC-R1-17-48 the messages are in the language of the candidate', async () => {
+  it('TC-R1-17-48 the messages of a Bengali candidate are in English', async () => {
     const w = world();
     const { applicationId } = await w.seed({ candidate: A10, paymentState: 'not_required' });
     const { deps, notifier } = setup(w);
     await runConfirmation(deps, job(applicationId), run());
     expect(notifier.inputs.map((input) => input.templateCode)).toEqual([
-      'application_complete_sms_bn',
-      'application_complete_email_bn',
+      'application_complete_sms_en',
+      'application_complete_email_en',
     ]);
     const driveName = notifier.inputs[1]?.variables.driveName ?? '';
-    expect(Buffer.from(driveName, 'utf8').equals(Buffer.from(driveNames().bn, 'utf8'))).toBe(true);
+    expect(Buffer.from(driveName, 'utf8').equals(Buffer.from(driveNames().en, 'utf8'))).toBe(true);
     expect((await w.messages(applicationId)).map((row) => row.template_code)).toEqual([
-      'application_complete_sms_bn',
-      'application_complete_email_bn',
+      'application_complete_sms_en',
+      'application_complete_email_en',
     ]);
   });
 

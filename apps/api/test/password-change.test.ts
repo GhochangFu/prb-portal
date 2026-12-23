@@ -2,7 +2,7 @@
 // PUT /candidate/v1/account/password with { currentPassword, newPassword }. The route needs the
 // session cookie and the Origin of the portal. A wrong current password uses the counter of the
 // login limit (R1-46). The change writes the audit rows with the marker, never the hash, ends the other
-// sessions, gives the current session a new token and sends the security notice.
+// sessions, gives the current session a new token and sends the password notice.
 import { createHmac } from 'node:crypto';
 import { hashPassword, verifyPassword } from '@prb/accounts';
 import type request from 'supertest';
@@ -42,7 +42,6 @@ const world = useAccountWorld();
 const PASSWORD = '/candidate/v1/account/password';
 const EVIL = 'https://evil.example';
 const REDACTED_CHANGED = { redacted: true, changed: true };
-const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
 // The approved text WBPRB_newpwd (R1-110) for A1. It has no password.
 const PWD_TEXT =
@@ -82,9 +81,9 @@ async function storedHash(w: AccountWorld, id: string): Promise<string> {
   });
 }
 
-// The notice jobs account_security_notice_sms of the test.
+// The notice jobs account_password_changed_sms of the test.
 async function securityJobs(w: AccountWorld): Promise<unknown[]> {
-  return (await w.jobPayloads()).filter((p) => p.templateCode === 'account_security_notice_sms');
+  return (await w.jobPayloads()).filter((p) => p.templateCode === 'account_password_changed_sms');
 }
 
 // A hasher that writes the hash `next` to the row of the account after the check of the current
@@ -240,9 +239,9 @@ describe('the password change', () => {
     expect(row.old_row.password_hash).toEqual(REDACTED_CHANGED);
     expect(row.new_row.password_hash).toEqual(REDACTED_CHANGED);
 
-    // The security notice to the mobile number of A1.
+    // The password notice to the mobile number of A1.
     await w.idle();
-    const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
+    const notices = w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID);
     expect(notices).toHaveLength(1);
     expect(notices[0]?.to).toBe(A1_TO);
 
@@ -403,7 +402,7 @@ describe('the password change', () => {
     expect(await verifyPassword(await storedHash(w, a1.id), P3)).toBe(true);
     expect(await w.auditEvents('account.password_change')).toHaveLength(1);
     await w.idle();
-    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID)).toHaveLength(1);
     expect(eventsOf(c, 'password_changed')).toHaveLength(1);
     const failed = eventsOf(c, 'password_change_failed');
     expect(failed).toHaveLength(1);
@@ -435,7 +434,7 @@ describe('the password change', () => {
     expectError(await c.send('get', ACCOUNT, { cookie: k2 }), 401, 'unauthorized');
     expect(await sessionKeys(w)).toEqual([]);
     await w.idle();
-    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID)).toHaveLength(1);
     const failed = eventsOf(c, 'password_change_failed');
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({ changeCommitted: true, errorName: 'Error' });
