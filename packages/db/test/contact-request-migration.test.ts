@@ -64,6 +64,7 @@ function at(ms: number): string {
 }
 
 type Row = Record<string, unknown>;
+type Run = (client: pg.Client) => Promise<unknown>;
 
 interface OpenInput {
   id: string | null;
@@ -237,6 +238,25 @@ async function seed(): Promise<void> {
   });
 }
 
+// The self-service change of 1 contact value of A1.
+function setContact(
+  client: pg.Client,
+  column: 'mobile' | 'email',
+  value: string,
+  updatedAt: string,
+): Promise<unknown> {
+  const values = [A1.id, value, updatedAt];
+  return column === 'mobile'
+    ? client.query(
+        'update candidate_account set mobile = $2, updated_at = $3 where id = $1',
+        values,
+      )
+    : client.query(
+        'update candidate_account set email = $2, updated_at = $3 where id = $1',
+        values,
+      );
+}
+
 // The row of the request RB as the owner writes it, with changes.
 function insertAsOwner(change: Row = {}): Promise<unknown> {
   const row: Row = {
@@ -293,33 +313,28 @@ describe('R1-105 the rights of contact_request', () => {
 
   it('TC-R1-105-70 prb_app changes the table only through the functions, in an audit context', async () => {
     const id = await open();
-    for (const statement of [
-      'insert into contact_request select * from contact_request',
-      "update contact_request set state = 'completed'",
-      'update contact_request set completable_from = requested_at',
-      'delete from contact_request',
-      'truncate contact_request',
-    ]) {
-      await refused(() => asApp((client) => client.query(statement)), null, '42501');
-    }
+    const writes: Run[] = [
+      (c) => c.query('insert into contact_request select * from contact_request'),
+      (c) => c.query("update contact_request set state = 'completed'"),
+      (c) => c.query('update contact_request set completable_from = requested_at'),
+      (c) => c.query('delete from contact_request'),
+      (c) => c.query('truncate contact_request'),
+    ];
+    for (const write of writes) await refused(() => asApp(write), null, '42501');
     const seen = await asApp((client) =>
       client.query<{ old_mobile: string }>('select old_mobile from contact_request'),
     );
     expect(seen.rows).toEqual([{ old_mobile: A1.mobile }]);
 
     // Each function outside the audit context, on a row where it works inside the context.
-    const outside = (text: string, values: unknown[]) => () =>
-      withLogin(world, APP, CENTRAL, (client) => client.query(text, values));
-    const noContext = async (call: () => Promise<unknown>): Promise<void> =>
-      refused(call, 'audit_context_missing', '42501');
-    await noContext(() =>
-      withLogin(world, APP, CENTRAL, (client) => openWith(client, { account: A2.id })),
-    );
-    await noContext(outside('select contact_request_warned($1, $2)', [id, at(0)]));
+    const noContext = (run: Run): Promise<void> =>
+      refused(() => withLogin(world, APP, CENTRAL, run), 'audit_context_missing', '42501');
+    await noContext((c) => openWith(c, { account: A2.id }));
+    await noContext((c) => c.query('select contact_request_warned($1, $2)', [id, at(0)]));
     await warned(id, at(0));
-    await noContext(outside('select contact_request_complete($1, $2)', [id, at(24 * HOUR)]));
-    await noContext(
-      outside("select contact_request_end($1, 'refused', null, null, null, $2)", [id, at(HOUR)]),
+    await noContext((c) => c.query('select contact_request_complete($1, $2)', [id, at(24 * HOUR)]));
+    await noContext((c) =>
+      c.query("select contact_request_end($1, 'refused', null, null, null, $2)", [id, at(HOUR)]),
     );
     await complete(id, at(24 * HOUR));
     const other = await open({ account: A2.id });
@@ -335,22 +350,24 @@ describe('R1-105 the rights of contact_request', () => {
       if (found.rows.length === 0) await createLogin(admin, SQL_USER_1, 'prb_read');
       await admin.query('grant connect on database prb_central to sql_user_1');
     });
+    const runs: Run[] = [
+      (c) => c.query('select old_mobile from contact_request'),
+      (c) => c.query('select old_email from contact_request'),
+      (c) => c.query('select new_mobile from contact_request'),
+      (c) => c.query('select new_email from contact_request'),
+      (c) => c.query('select proof_reference from contact_request'),
+      (c) => c.query('select reason from contact_request'),
+      (c) => c.query('select end_text from contact_request'),
+      (c) => c.query("update contact_request set state = 'completed'"),
+      (c) => c.query('delete from contact_request'),
+      (c) => openWith(c),
+      (c) => c.query('select contact_request_warned($1, $2)', [id, at(0)]),
+      (c) => c.query('select contact_request_complete($1, $2)', [id, at(0)]),
+      (c) =>
+        c.query("select contact_request_end($1, 'refused', null, null, null, $2)", [id, at(0)]),
+    ];
     for (const login of [SQL_USER_1, OTP_DIR]) {
-      const query = (text: string, values: unknown[] = []) =>
-        refused(() => asLogin(login, (client) => client.query(text, values)), null, '42501');
-      await query('select old_mobile from contact_request');
-      await query('select old_email from contact_request');
-      await query('select new_mobile from contact_request');
-      await query('select new_email from contact_request');
-      await query('select proof_reference from contact_request');
-      await query('select reason from contact_request');
-      await query('select end_text from contact_request');
-      await query("update contact_request set state = 'completed'");
-      await query('delete from contact_request');
-      await refused(() => asLogin(login, (client) => openWith(client)), null, '42501');
-      await query('select contact_request_warned($1, $2)', [id, at(0)]);
-      await query('select contact_request_complete($1, $2)', [id, at(0)]);
-      await query("select contact_request_end($1, 'refused', null, null, null, $2)", [id, at(0)]);
+      for (const run of runs) await refused(() => asLogin(login, run), null, '42501');
     }
     const seen = await asLogin(SQL_USER_1, (client) =>
       client.query(
@@ -693,14 +710,7 @@ describe('R1-105 the state functions of contact_request', () => {
 
   it('TC-R1-105-71 a change of the account ends the open request as value_changed', async () => {
     const change = (column: 'mobile' | 'email', value: string, ms: number) =>
-      asApp((client) =>
-        client.query(
-          column === 'mobile'
-            ? 'update candidate_account set mobile = $2, updated_at = $3 where id = $1'
-            : 'update candidate_account set email = $2, updated_at = $3 where id = $1',
-          [A1.id, value, at(ms)],
-        ),
-      );
+      asApp((client) => setContact(client, column, value, at(ms)));
     const first = await open();
     const other = await open({ account: A2.id });
     // The same value and another column change nothing.
@@ -751,12 +761,7 @@ describe('R1-105 the state functions of contact_request', () => {
         await client.query(
           'alter table candidate_account disable trigger contact_request_account_changed',
         );
-        await client.query(
-          column === 'mobile'
-            ? 'update candidate_account set mobile = $2 where id = $1'
-            : 'update candidate_account set email = $2 where id = $1',
-          [A1.id, value],
-        );
+        await setContact(client, column, value, at(0));
         await client.query(
           'alter table candidate_account enable trigger contact_request_account_changed',
         );
