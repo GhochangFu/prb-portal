@@ -16,7 +16,7 @@ import {
 const WAIT_TIME = '29 Dec 2026, 12:00 IST';
 const BENGALI = /[\u0980-\u09FF]/;
 const CODE_TEMPLATES = ['otp_contact_request_sms', 'otp_contact_request_email'];
-// The messages that have an _en and a _bn SMS and 1 e-mail with both languages.
+// The messages that have 1 SMS and 1 e-mail, in English only (owner decision of 2026-12-23).
 const MESSAGES = [
   'contact_request_warning',
   'contact_request_message',
@@ -38,13 +38,12 @@ function variablesOf(message: string): Record<string, string> {
   return message.endsWith('_wait') ? { completableFrom: WAIT_TIME } : {};
 }
 
-// The 3 rendered texts of a message.
-function rendered(message: string): { en: string; bn: string; email: string } {
+// The 2 rendered texts of a message.
+function rendered(message: string): { sms: string; email: string } {
   const variables = variablesOf(message);
   const email = renderer.renderEmail(`${message}_email`, variables);
   return {
-    en: renderer.renderSms(`${message}_sms_en`, variables).text,
-    bn: renderer.renderSms(`${message}_sms_bn`, variables).text,
+    sms: renderer.renderSms(`${message}_sms_en`, variables).text,
     email: `${email.subject}\n${email.text}`,
   };
 }
@@ -54,10 +53,7 @@ describe('R1-105 the templates of a contact change request', () => {
     expect(() => {
       validateTemplates(TEMPLATES);
     }).not.toThrow();
-    const codes = [
-      'otp_contact_request_sms',
-      ...MESSAGES.flatMap((message) => [`${message}_sms_en`, `${message}_sms_bn`]),
-    ];
+    const codes = ['otp_contact_request_sms', ...MESSAGES.map((message) => `${message}_sms_en`)];
     for (const code of codes) {
       const template = SMS_TEMPLATES.find((t) => t.code === code);
       expect(template, code).toBeDefined();
@@ -84,24 +80,21 @@ describe('R1-105 the templates of a contact change request', () => {
     expect(email.subject).not.toContain('482913');
   });
 
-  it('TC-R1-105-05 each message has an English and a Bengali text and no secret', () => {
+  it('TC-R1-105-05 each message is in English only and has no secret', () => {
     for (const message of MESSAGES) {
-      const { en, bn, email } = rendered(message);
-      expect(en, message).not.toMatch(BENGALI);
-      expect(bn, message).toMatch(BENGALI);
-      expect(email, message).toMatch(BENGALI);
-      expect(email, message).toMatch(/contact details/);
-      for (const text of [en, bn, email]) {
+      for (const text of Object.values(rendered(message))) {
+        expect(text, message).not.toMatch(BENGALI);
+        expect(text, message).toMatch(/contact details/);
         for (const pattern of FORBIDDEN) expect(text, message).not.toMatch(pattern);
       }
     }
   });
 
   it('TC-R1-105-05 the warning says what to do', () => {
-    const { en, bn, email } = rendered('contact_request_warning');
-    for (const text of [en, bn, email]) expect(text).toContain('This was not me');
-    for (const text of [en, email]) expect(text).toContain('contact the WBPRB helpdesk');
-    for (const text of [bn, email]) expect(text).toContain('হেল্পডেস্ক');
+    for (const text of Object.values(rendered('contact_request_warning'))) {
+      expect(text).toContain('select "This was not me"');
+      expect(text).toContain('contact the WBPRB helpdesk');
+    }
   });
 
   it('TC-R1-105-05 the message has the portal address, and the wait form has the time', () => {
@@ -112,7 +105,5 @@ describe('R1-105 the templates of a contact change request', () => {
         expect(text.includes(WAIT_TIME)).toBe(message.endsWith('_wait'));
       }
     }
-    // The e-mail gives the time in each of its 2 languages.
-    expect(rendered('contact_request_message_wait').email.split(WAIT_TIME)).toHaveLength(3);
   });
 });

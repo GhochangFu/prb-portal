@@ -120,20 +120,12 @@ const SMS_TEXTS: Record<string, string> = {
     '{#var#} is your OTP for a staff change of your WBPRB contact details. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
   contact_request_warning_sms_en:
     'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk. - WBPRB',
-  contact_request_warning_sms_bn:
-    'আপনার WBPRB যোগাযোগের তথ্য পরিবর্তনের অনুরোধ করা হয়েছে। আপনি এটি না করে থাকলে, লগ ইন করে "এটি আমি করিনি" (This was not me) নির্বাচন করুন, অথবা WBPRB হেল্পডেস্কে যোগাযোগ করুন। - WBPRB',
   contact_request_message_sms_en:
     'To confirm the change of your WBPRB contact details, open prb.wb.gov.in and select "I have a contact change request". - WBPRB',
-  contact_request_message_sms_bn:
-    'আপনার WBPRB যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করতে prb.wb.gov.in খুলুন এবং "আমার যোগাযোগ পরিবর্তনের অনুরোধ আছে" (I have a contact change request) নির্বাচন করুন। - WBPRB',
   contact_request_message_wait_sms_en:
     'To confirm the change of your WBPRB contact details, open prb.wb.gov.in from {#var#} and select "I have a contact change request". - WBPRB',
-  contact_request_message_wait_sms_bn:
-    'আপনার WBPRB যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করতে {#var#} থেকে prb.wb.gov.in খুলুন এবং "আমার যোগাযোগ পরিবর্তনের অনুরোধ আছে" (I have a contact change request) নির্বাচন করুন। - WBPRB',
   contact_request_done_sms_en:
     'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk. - WBPRB',
-  contact_request_done_sms_bn:
-    'আপনার WBPRB যোগাযোগের তথ্য পরিবর্তন করা হয়েছে। আপনি এটি না করে থাকলে, WBPRB হেল্পডেস্কে যোগাযোগ করুন। - WBPRB',
 };
 const SMS_IDS: Record<string, string> = {
   otp_registration_sms: '1007000000000000011',
@@ -148,13 +140,9 @@ const SMS_IDS: Record<string, string> = {
   application_edited_sms_bn: '1007000000000000020',
   otp_contact_request_sms: '1007000000000000021',
   contact_request_warning_sms_en: '1007000000000000022',
-  contact_request_warning_sms_bn: '1007000000000000023',
   contact_request_message_sms_en: '1007000000000000024',
-  contact_request_message_sms_bn: '1007000000000000025',
   contact_request_message_wait_sms_en: '1007000000000000026',
-  contact_request_message_wait_sms_bn: '1007000000000000027',
   contact_request_done_sms_en: '1007000000000000028',
-  contact_request_done_sms_bn: '1007000000000000029',
 };
 const EMAIL_SUBJECTS: Record<string, string> = {
   otp_registration_email: 'WBPRB: your OTP for registration',
@@ -169,14 +157,10 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   application_edited_email_bn: 'WBPRB: আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে',
   // R1-105: the staff change of contact details.
   otp_contact_request_email: 'WBPRB: your OTP for a staff change of contact details',
-  contact_request_warning_email:
-    'WBPRB: a change of your contact details was requested / যোগাযোগের তথ্য পরিবর্তনের অনুরোধ',
-  contact_request_message_email:
-    'WBPRB: confirm the change of your contact details / যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করুন',
-  contact_request_message_wait_email:
-    'WBPRB: confirm the change of your contact details / যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করুন',
-  contact_request_done_email:
-    'WBPRB: your contact details were changed / যোগাযোগের তথ্য পরিবর্তন করা হয়েছে',
+  contact_request_warning_email: 'WBPRB: a change of your contact details was requested',
+  contact_request_message_email: 'WBPRB: confirm the change of your contact details',
+  contact_request_message_wait_email: 'WBPRB: confirm the change of your contact details',
+  contact_request_done_email: 'WBPRB: your contact details were changed',
   // R1-45: the staff password reset (its own test is TC-R1-45-01 below).
   otp_staff_password_reset_email: 'WBPRB Console: your code for password reset',
 };

@@ -439,16 +439,13 @@ describe('the completion of a contact change request', () => {
       const notices = await otherJobs(w);
       expect(notices.map((job) => [job.templateCode, job.recipient]).sort()).toEqual(
         [
-          ...mobiles.flatMap((to) => [
-            ['contact_request_done_sms_en', to],
-            ['contact_request_done_sms_bn', to],
-          ]),
+          ...mobiles.map((to) => ['contact_request_done_sms_en', to]),
           ...emails.map((to) => ['contact_request_done_email', to]),
         ].sort(),
       );
       const sms = w.fs.sent.slice(before.sms);
       const mail = w.fe.sent.slice(before.email);
-      expect(sms).toHaveLength(2 * mobiles.length);
+      expect(sms).toHaveLength(mobiles.length);
       expect(mail).toHaveLength(emails.length);
       expectNoSecret([...sms, ...mail].map((m) => m.text).join('\n'), [
         N1,

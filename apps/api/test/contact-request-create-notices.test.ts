@@ -31,7 +31,6 @@ function targetsOf(jobs: readonly JobPayload[]): string[][] {
 
 const WARNINGS = (mobile: string, email: string) => [
   ['contact_request_warning_email', email],
-  ['contact_request_warning_sms_bn', mobile],
   ['contact_request_warning_sms_en', mobile],
 ];
 
@@ -73,12 +72,7 @@ describe('the messages of a create', () => {
       const message = lost === 'both' ? 'contact_request_message_wait' : 'contact_request_message';
       const expected = [
         ...WARNINGS(OLD_MOBILE, OLD_EMAIL),
-        ...(lost === 'email'
-          ? []
-          : [
-              [`${message}_sms_bn`, N1],
-              [`${message}_sms_en`, N1],
-            ]),
+        ...(lost === 'email' ? [] : [[`${message}_sms_en`, N1]]),
         ...(lost === 'mobile' ? [] : [[`${message}_email`, E1]]),
       ];
       expect(targetsOf(jobs)).toEqual(expected.sort());
@@ -193,13 +187,12 @@ describe('the messages of a create', () => {
     expect((res.body as { completableFrom: string }).completableFrom).toBe(iso(86400));
     const jobs = await w.jobPayloads();
     expect(targetsOf(jobs.filter((job) => job.templateCode.includes('_warning_')))).toEqual([
-      ['contact_request_warning_sms_bn', a4.mobile],
       ['contact_request_warning_sms_en', a4.mobile],
     ]);
     expect(jobs.filter((job) => job.recipient === '')).toEqual([]);
   });
 
-  it('TC-R1-105-23 the worker sends each message in English and in Bengali, and the log has masked recipients', async () => {
+  it('TC-R1-105-23 the worker sends each message 1 time in English only, and the log has masked recipients', async () => {
     const w = world();
     const a3 = await w.candidate('A3');
     const m = await w.admin();
@@ -212,24 +205,14 @@ describe('the messages of a create', () => {
     const sms = (mobile: string) =>
       w.fs.sent.filter((sent) => sent.to === `+91${mobile}`).map((s) => s.text);
     const mails = (to: string) => w.fe.sent.filter((sent) => sent.to === to).map((s) => s.text);
-    const warnings = sms(a3.mobile);
-    expect(warnings).toHaveLength(2);
-    expect(warnings.filter((text) => BENGALI.test(text))).toHaveLength(1);
+    expect(sms(a3.mobile)).toHaveLength(1);
     expect(mails('a3@example.test')).toHaveLength(1);
-    expect(mails('a3@example.test')[0]).toMatch(BENGALI);
-    expect(mails('a3@example.test')[0]).toMatch(/[A-Za-z]{4}/);
-
-    const messages = sms(N1);
+    const messages = [...sms(N1), ...mails(E1)];
     expect(messages).toHaveLength(2);
-    expect(messages.filter((text) => BENGALI.test(text))).toHaveLength(1);
     for (const text of messages) expect(text).toContain(WAIT_TEXT);
-    const [mail, ...more] = mails(E1);
-    expect(more).toEqual([]);
-    expect(mail).toMatch(BENGALI);
-    // The time is in the English text and in the Bengali text.
-    expect(mail?.split(WAIT_TEXT)).toHaveLength(3);
-    expect(w.fs.sent).toHaveLength(4);
+    expect(w.fs.sent).toHaveLength(2);
     expect(w.fe.sent).toHaveLength(2);
+    for (const { text } of [...w.fs.sent, ...w.fe.sent]) expect(text).not.toMatch(BENGALI);
 
     const log = await w.central(
       async (c) =>
@@ -239,7 +222,7 @@ describe('the messages of a create', () => {
           )
         ).rows,
     );
-    expect(log.length).toBeGreaterThanOrEqual(6);
+    expect(log.length).toBeGreaterThanOrEqual(4);
     for (const row of log) expect(row.recipient_masked).toContain('*');
     expectNoSecret(JSON.stringify(log), [a3.mobile, 'a3@example.test', N1, E1]);
   });
