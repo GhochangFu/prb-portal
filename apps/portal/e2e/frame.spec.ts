@@ -22,6 +22,9 @@ interface Frame {
   scrollWidth: number;
   main: { left: number; width: number; paddingLeft: string; paddingRight: string };
   inner: { name: string; left: number; width: number }[];
+  /** The home page: the banner, and its inner box and the box of the sections. */
+  banner: { left: number; width: number } | null;
+  home: { left: number; width: number; paddingLeft: string; paddingRight: string }[];
 }
 
 async function frameOf(page: Page): Promise<Frame> {
@@ -29,8 +32,12 @@ async function frameOf(page: Page): Promise<Frame> {
     const root = document.querySelector('.rb-portal');
     const main = document.querySelector('main.rb-page');
     if (root === null || main === null) throw new Error('no .rb-portal or main.rb-page');
-    const box = main.getBoundingClientRect();
-    const style = getComputedStyle(main);
+    const boxOf = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const { paddingLeft, paddingRight } = getComputedStyle(element);
+      return { left: box.left, width: box.width, paddingLeft, paddingRight };
+    };
+    const banner = document.querySelector('.rb-home-hero');
     const inner = [...document.querySelectorAll('.rb-bar-in, .rb-footer-row')].map((element) => {
       const r = element.getBoundingClientRect();
       return { name: element.className, left: r.left, width: r.width };
@@ -39,13 +46,10 @@ async function frameOf(page: Page): Promise<Frame> {
       containerMax: getComputedStyle(root).getPropertyValue('--container-max').trim(),
       clientWidth: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
-      main: {
-        left: box.left,
-        width: box.width,
-        paddingLeft: style.paddingLeft,
-        paddingRight: style.paddingRight,
-      },
+      main: boxOf(main),
       inner,
+      banner: banner === null ? null : boxOf(banner),
+      home: [...document.querySelectorAll('.rb-home-in')].map(boxOf),
     };
   });
 }
@@ -54,28 +58,41 @@ function near(actual: number, expected: number, label: string): void {
   expect(Math.abs(actual - expected), `${label}: ${String(actual)}`).toBeLessThanOrEqual(0.5);
 }
 
+// R1-97 (owner answer Q8): the banner of the home page has the full width of the window. The page
+// width is measured on the main of a page with the normal frame (the page of a path with no page),
+// and on the home page on the inner boxes of the banner and of the sections, with the same values.
 test('TC-R1-58-08 page width 1320 px and page padding 28 px and 16 px', async ({ page }) => {
-  for (const viewport of [V1600, V1280, V768, V767, V390]) {
-    const label = `${String(viewport.width)} px`;
-    await page.setViewportSize(viewport);
-    await page.goto(`${BASE_URL}/`);
-    const frame = await frameOf(page);
-    expect(frame.containerMax, label).toBe('1320px');
-    expect(frame.scrollWidth, label).toBe(frame.clientWidth);
-    const pad = viewport.width >= 768 ? '28px' : '16px';
-    expect(frame.main.paddingLeft, label).toBe(pad);
-    expect(frame.main.paddingRight, label).toBe(pad);
-    if (viewport === V1600) {
-      near(frame.main.width, 1320, `${label} main width`);
-      near(frame.main.left, (frame.clientWidth - 1320) / 2, `${label} main left`);
-      const centre = frame.main.left + frame.main.width / 2;
-      expect(frame.inner.length, label).toBe(3);
-      for (const box of frame.inner) {
-        expect(box.width, `${label} ${box.name}`).toBeLessThanOrEqual(1320.5);
-        near(box.left + box.width / 2, centre, `${label} ${box.name} centre`);
+  for (const path of ['/no-such-page', '/']) {
+    for (const viewport of [V1600, V1280, V768, V767, V390]) {
+      const label = `${path} ${String(viewport.width)} px`;
+      await page.setViewportSize(viewport);
+      await page.goto(`${BASE_URL}${path}`);
+      const frame = await frameOf(page);
+      expect(frame.containerMax, label).toBe('1320px');
+      expect(frame.scrollWidth, label).toBe(frame.clientWidth);
+      const boxes = path === '/' ? frame.home : [frame.main];
+      expect(boxes.length, label).toBe(path === '/' ? 2 : 1);
+      if (path === '/') {
+        near(frame.banner?.left ?? -1, 0, `${label} banner left`);
+        near(frame.banner?.width ?? 0, frame.clientWidth, `${label} banner width`);
       }
-    } else {
-      near(frame.main.width, frame.clientWidth, `${label} main width`);
+      const pad = viewport.width >= 768 ? '28px' : '16px';
+      for (const main of boxes) {
+        expect(main.paddingLeft, label).toBe(pad);
+        expect(main.paddingRight, label).toBe(pad);
+        if (viewport === V1600) {
+          near(main.width, 1320, `${label} main width`);
+          near(main.left, (frame.clientWidth - 1320) / 2, `${label} main left`);
+          const centre = main.left + main.width / 2;
+          expect(frame.inner.length, label).toBe(3);
+          for (const box of frame.inner) {
+            expect(box.width, `${label} ${box.name}`).toBeLessThanOrEqual(1320.5);
+            near(box.left + box.width / 2, centre, `${label} ${box.name} centre`);
+          }
+        } else {
+          near(main.width, frame.clientWidth, `${label} main width`);
+        }
+      }
     }
   }
 });
