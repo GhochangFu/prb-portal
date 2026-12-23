@@ -1,7 +1,7 @@
 // The time rules of a request (TC-R1-105-03): the wait of 24 hours and the life of 72 hours.
 import { describe, expect, it } from 'vitest';
 import { canComplete, isOpen, stateAt, type Lost, type RequestState } from '../src/index.js';
-import { DAY_MS, T0, at, requestOf } from './support/samples.js';
+import { DAY_MS, at, requestOf } from './support/samples.js';
 
 const KINDS: readonly Lost[] = ['mobile', 'email', 'both'];
 const LIFE_MS = 3 * DAY_MS;

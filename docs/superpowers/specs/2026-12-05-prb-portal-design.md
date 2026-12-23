@@ -350,8 +350,9 @@ Rules:
      wait.
 - A request is `waiting`, `completed`, `cancelled` (super admin), `refused` (the candidate selects
   "This was not me"), `expired` (72 hours after the create) or `invalid` (a new request replaced it,
-  a value of the account changed, or a check failed). An account has at most 1 open request. A request for an account that is on hold or linked as a duplicate is refused until
-  that case is decided.
+  a value of the account changed, or a check failed). An account has at most 1 open request. A
+  request for an account that is on hold or linked as a duplicate is refused until that case is
+  decided.
 - The risk of these decisions: when both are lost, all codes go to values that 1 staff member
   entered. So 1 dishonest staff member, or 1 who accepts false documents, can move an account to
   another person. The system cannot remove this risk. It makes it visible and limits it: the
