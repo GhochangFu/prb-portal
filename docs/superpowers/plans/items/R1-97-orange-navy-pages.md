@@ -75,6 +75,10 @@ pull request 3):
   live rule says it. The 2 other sentences stay. Only the sign-up and the reset page use this text.
 - **Fee texts of the dashboard.** The 2 texts stay as built.
 
+Addition of the lead session (2026-12-23, built in pull request 3): when the contact change request
+(R1-105) is not readable, the profile page shows the same notice as the dashboard and the profile, not
+the error page. The log line is `profile_part_failed`. The tests are the profile cases of TC-R1-105-93.
+
 Pull requests: 1 = package A, 2 = packages B and D, 3 = package C, in this order.
 
 ### The banner in detail (lead session of the build, 2026-12-22; from answer Q8)

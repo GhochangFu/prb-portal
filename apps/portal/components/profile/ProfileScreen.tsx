@@ -27,9 +27,9 @@ import {
   loadContactRequest,
   loadProfile,
 } from '../../lib/candidate-api.server';
-import type { OpenContactRequest } from '../../lib/contact-request-view';
+import { logFailure } from '../../lib/failure-log.server';
 import { logInHref } from '../../lib/profile-paths';
-import { ContactRequestBanner } from '../account/ContactRequestBanner';
+import { ContactRequestPart, type ContactRequestShown } from '../account/ContactRequestPart';
 import { at } from '../account/messages';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
@@ -97,6 +97,23 @@ function one(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+// The profile shows without this part, so the part does not get the full time of a page.
+const CONTACT_REQUEST_TIMEOUT_MS = 4000;
+
+/** The open contact change request. A failed read is a notice on the page and 1 log line. */
+async function contactRequestOf(
+  token: string | undefined,
+): Promise<ContactRequestShown | 'unauthorized'> {
+  try {
+    const loaded = await loadContactRequest(token, CONTACT_REQUEST_TIMEOUT_MS);
+    if (loaded.status !== 'ok') return 'unauthorized';
+    return loaded.value.open ? loaded.value : undefined;
+  } catch (error) {
+    logFailure('profile_part_failed', error, { part: 'contact_request' });
+    return 'failed';
+  }
+}
+
 /**
  * The page /profile or /bn/profile: it reads the session cookie and loads the profile and the
  * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
@@ -111,9 +128,9 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
   const [profile, account, request] = await Promise.all([
     loadProfile(token),
     loadAccount(token),
-    loadContactRequest(token),
+    contactRequestOf(token),
   ]);
-  if (profile.status !== 'ok' || account.status !== 'ok' || request.status !== 'ok') {
+  if (profile.status !== 'ok' || account.status !== 'ok' || request === 'unauthorized') {
     redirect(logInHref(lang));
   }
   return (
@@ -124,8 +141,8 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       edit={edit}
       removeAadhaar={remove}
       savedKey={savedKeyOf(one(params.saved))}
-      contactRequest={request.value.open ? request.value : undefined}
-      helpline={request.value.open ? loadSiteSettings().helpline : undefined}
+      contactRequest={request}
+      helpline={request === undefined ? undefined : loadSiteSettings().helpline}
     />
   );
 }
@@ -140,8 +157,8 @@ export interface ProfileScreenProps {
   removeAadhaar?: boolean | undefined;
   /** The key of the saved text after a save. */
   savedKey?: MessageKey | undefined;
-  /** The open contact change request (R1-105): its banner shows above the profile. */
-  contactRequest?: OpenContactRequest | undefined;
+  /** The open contact change request (R1-105): its banner, or the notice, shows above the profile. */
+  contactRequest?: ContactRequestShown;
   helpline?: string | undefined;
 }
 
@@ -297,14 +314,12 @@ export function ProfileScreen({
   return (
     <>
       <PageHeader title={t(lang, 'profile.title')} lead={t(lang, 'profile.intro')} />
-      {contactRequest === undefined ? null : (
-        <ContactRequestBanner
-          lang={lang}
-          request={contactRequest}
-          returnTo={languageHref('/profile', lang)}
-          helpline={helpline}
-        />
-      )}
+      <ContactRequestPart
+        lang={lang}
+        request={contactRequest}
+        returnTo={languageHref('/profile', lang)}
+        helpline={helpline}
+      />
       <ProfileSummary
         lang={lang}
         name={personal.name}

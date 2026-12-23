@@ -94,7 +94,7 @@ export async function loadContactRequest(
 ): Promise<Loaded<ContactRequestState>> {
   const loaded = await load('/candidate/v1/account/contact-request', sessionToken, timeoutMs);
   if (loaded.status !== 'ok') return loaded;
-  // An answer of another shape is not cast: the portal shows its error page.
+  // An answer of another shape is not cast: the page shows a notice in place of the banner.
   const value = parseContactRequest(loaded.value);
   if (value === null) throw new Error('candidate_api_bad_answer');
   return { status: 'ok', value };
