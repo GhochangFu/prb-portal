@@ -67,6 +67,9 @@ const ALL_ROUTES = [
   'POST /candidate/v1/account/contact-change/otp',
   'POST /candidate/v1/account/contact-change/verify',
   'POST /candidate/v1/account/contact-change',
+  // R1-105: the open contact change request of the account, and "This was not me".
+  'GET /candidate/v1/account/contact-request',
+  'POST /candidate/v1/account/contact-request/refuse',
   'GET /candidate/v1/masters/states',
   'GET /candidate/v1/masters/districts',
   'GET /candidate/v1/masters/districts/:code/police-stations',
@@ -238,7 +241,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(82);
+    expect(routes).toHaveLength(84);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

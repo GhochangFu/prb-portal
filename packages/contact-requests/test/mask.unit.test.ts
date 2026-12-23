@@ -29,6 +29,14 @@ describe('the audit values', () => {
     );
   });
 
+  it('TC-R1-105-06 an account with no e-mail address has an empty old value, and no mask', () => {
+    for (const lost of ['email', 'both'] as const) {
+      const value = requestAuditValue(requestOf(lost, { oldEmail: '' }));
+      expect(value.old.email).toBe('');
+      expect(value.new.email).toBe('ne***@example.test');
+    }
+  });
+
   it('TC-R1-105-06 the audit values have no secret and no proof reference', () => {
     const kinds: readonly Lost[] = ['mobile', 'email', 'both'];
     for (const lost of kinds) {

@@ -64,6 +64,11 @@ vi.mock('@prb/summary', async (original) => ({
   ),
   readCandidateApplications: vi.fn(() => Promise.resolve([])),
 }));
+// The account has no contact change request (R1-105).
+vi.mock('@prb/contact-requests', async (original) => ({
+  ...(await original<typeof import('@prb/contact-requests')>()),
+  requestsOf: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock('@prb/accounts', async (original) => ({
   ...(await original<typeof import('@prb/accounts')>()),
   findAccountContacts: vi.fn(() =>
@@ -108,7 +113,7 @@ function serviceWith(
   view: ProfileView,
   get: (driveCode: string) => Promise<unknown> = () => Promise.resolve({}),
 ): { service: HelpdeskService; warn: ReturnType<typeof vi.fn> } {
-  const runtime = { db: {} } as unknown as StaffRuntime;
+  const runtime = { db: {}, now: () => REGISTERED_AT } as unknown as StaffRuntime;
   const warn = vi.fn();
   const logger = { error: vi.fn(), warn, info: vi.fn() } as unknown as Logger;
   const profiles = { read: vi.fn(() => Promise.resolve(view)) } as unknown as HelpdeskProfileReader;
@@ -173,6 +178,7 @@ describe('the profile of the helpdesk detail', () => {
       registeredAt: REGISTERED_AT.toISOString(),
       profile: view,
       applications: [],
+      contactRequests: [],
     });
     // The module copies no profile key by name.
     const names = (await readdir(MODULE)).filter((name) => name.endsWith('.ts'));

@@ -46,6 +46,8 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/audit/events',
   'GET /admin/v1/audit/events/:id',
   'GET /admin/v1/audit/export',
+  'GET /admin/v1/contact-requests',
+  'GET /admin/v1/contact-requests/:id',
   'GET /admin/v1/contact-requests/candidates/:candidateId',
   'GET /admin/v1/dashboard/drives',
   'GET /admin/v1/dashboard/drives/:driveCode/statistics',
@@ -72,6 +74,7 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/staff/:id',
   'GET /health',
   'POST /admin/v1/contact-requests',
+  'POST /admin/v1/contact-requests/:id/cancel',
   'POST /admin/v1/contact-requests/find',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
@@ -131,6 +134,8 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['GET /admin/v1/audit/events', 'get', '/admin/v1/audit/events', undefined],
     ['GET /admin/v1/audit/events/:id', 'get', '/admin/v1/audit/events/1', undefined],
     ['GET /admin/v1/audit/export', 'get', '/admin/v1/audit/export', undefined],
+    ['GET /admin/v1/contact-requests', 'get', '/admin/v1/contact-requests', undefined],
+    ['GET /admin/v1/contact-requests/:id', 'get', `/admin/v1/contact-requests/${id}`, undefined],
     [
       'GET /admin/v1/contact-requests/candidates/:candidateId',
       'get',
@@ -221,6 +226,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
         proofReference: 'REF-1',
         reason,
       },
+    ],
+    [
+      'POST /admin/v1/contact-requests/:id/cancel',
+      'post',
+      `/admin/v1/contact-requests/${id}/cancel`,
+      { reason },
     ],
     [
       'POST /admin/v1/contact-requests/find',

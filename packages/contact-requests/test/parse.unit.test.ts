@@ -5,6 +5,7 @@ import {
   PROOF_KINDS,
   REFERENCE_MAX,
   REASON_MAX,
+  parseCancelBody,
   parseCreateBody,
 } from '../src/index.js';
 import { BODIES, CANDIDATE_ID, E1, N1, REQUEST_ID, SECRETS } from './support/samples.js';
@@ -135,5 +136,31 @@ describe('parseCreateBody', () => {
       ]);
     }
     for (const body of [undefined, null, '', 'text', 7, [], [BODIES.mobile]]) refused(body);
+  });
+});
+
+describe('parseCancelBody', () => {
+  it('TC-R1-105-51 the reason has 1 to 1000 code points after the trim, and no other key goes in', () => {
+    expect(parseCancelBody({ reason: ' Proof is not real\n' })).toStrictEqual({
+      reason: 'Proof is not real',
+    });
+    for (const reason of ['x', 'x'.repeat(1000), '𝒳'.repeat(1000)]) {
+      expect(parseCancelBody({ reason })).toStrictEqual({ reason });
+    }
+    for (const body of [
+      { reason: '' },
+      { reason: ' \n\t ' },
+      { reason: 'x'.repeat(1001) },
+      { reason: 'a\0b' },
+      { reason: 'a\ud800b' },
+      { reason: 7 },
+      { reason: 'x', mobileCode: '482913' },
+      {},
+      [],
+      null,
+      undefined,
+    ]) {
+      expect(() => parseCancelBody(body)).toThrow(ContactRequestInputError);
+    }
   });
 });
