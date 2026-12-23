@@ -112,6 +112,11 @@ describe('the styles of the dashboard', () => {
     const head = rulesOf('.rb-portal .rb-dash-apps thead', phone);
     expect(valueOf(head, 'position')).toBe('absolute');
     expect(valueOf(head, 'display')).toBeUndefined();
+    // Its cells are as small as the head: else they are over the first row and pass the edge.
+    const headCells = rulesOf('.rb-portal .rb-dash-apps thead :is(tr, th)', phone);
+    expect(valuesOf(headCells[0])).toBe(
+      'display: block; width: 1px; height: 1px; padding: 0; overflow: hidden; white-space: nowrap',
+    );
     const cols = rulesOf('.rb-portal .rb-dash-cols');
     expect(valueOf(cols, 'grid-template-columns')).toBe('minmax(0, 1fr)');
     expect(
