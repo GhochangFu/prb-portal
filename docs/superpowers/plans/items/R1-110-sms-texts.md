@@ -442,7 +442,7 @@ approved.header`, `registered: approved.registered`. The other fields stay.
 | same | line 1263 | `(await w.jobPayloads()).filter((p) => p.templateCode === 'otp_contact_change_sms' && p.recipient === '9876500003')` equals `[]`. |
 | `apps/api/test/contact-request-complete.test.ts` | lines 60 and 98 | `CODE_DLT_ID` is `OTP_ID`. Add: `(await w.jobPayloads()).filter((p) => p.channel === 'sms').map((p) => p.templateCode)` equals `['otp_contact_request_sms']`. |
 | `apps/api/test/e2e/account-flows.e2e.test.ts` | TC-R1-06-88, lines 48 and 135 | `REGISTRATION_OTP_DLT_ID` is `OTP_ID`. The sorted pairs are `['+919876500003', '1207166005430640863']`, then `['+919876500003', '1207166005457296983']` (the ACC_ID sorts first). |
-| `apps/portal/e2e/account/contact-change.spec.ts` | `NOTICE`, lines 205 and 246 | `SMS_NOTICE = 'A change of your contact details'` for a message of the channel `sms`, `NOTICE` (the old words) for a message of the channel `email`. The lists of recipients stay. |
+| `apps/portal/e2e/account/contact-change.spec.ts` | `NOTICE`, lines 205 and 246 | `SMS_NOTICE` = the full text ALERT_DONE for a message of the channel `sms`, `NOTICE` (the old words) for a message of the channel `email`. The lists of recipients stay. |
 | `apps/portal/e2e/account/reset.spec.ts` | `NOTICE`, line 22 | `'A change of your contact details'` (Task 3 changes it again, X12). |
 
 - [ ] **Step 8: Run the tests and see them pass**

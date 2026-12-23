@@ -14,7 +14,8 @@ const VERIFY = '/candidate/v1/account/contact-change/verify';
 const CHANGE = '/candidate/v1/account/contact-change';
 const SESSION = '/candidate/v1/session';
 const NOTICE = 'contact details were changed';
-const SMS_NOTICE = 'A change of your contact details';
+const SMS_NOTICE =
+  'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB';
 
 type Lang = 'en' | 'bn';
 const TEXTS: Record<Lang, Record<string, string>> = {
