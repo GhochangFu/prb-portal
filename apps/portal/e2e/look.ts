@@ -9,6 +9,7 @@ export const LOOK_WIDTHS = [320, 375, 768, 1024, 1366] as const;
 const PAIR_WIDTHS = [375, 1366] as const;
 const SIZES = ['90', '100', '120'] as const;
 const LANGS = ['en', 'bn'] as const;
+const NOTHING = ':not(*)';
 
 export interface LookOptions {
   /** The origin of the page, without a slash at the end. */
@@ -19,6 +20,20 @@ export interface LookOptions {
   readonly inverse: string;
   /** The bands, panels and tiles that must have a visible border in High contrast. */
   readonly bordered: string;
+  /**
+   * The parts of an earlier item that do not follow a rule of LOOK. The page has all other checks for
+   * them. With no value, each part of the page follows each rule.
+   */
+  readonly known?: {
+    /** Titles with a line that is lower than the box of the font: the text is not cut. */
+    readonly lowLines?: string;
+    /** Links in a text or in a list: their height is the height of the line. */
+    readonly textLinks?: string;
+    /** Marks with a ring that is a `box-shadow`, also in High contrast. */
+    readonly rings?: string;
+  };
+  /** The steps to the state of the page, after each load (for a state that has no path). */
+  readonly prepare?: (page: Page, lang: 'en' | 'bn') => Promise<void>;
   /** The checks that only this page has. */
   readonly also?: (page: Page, lang: 'en' | 'bn', label: string) => Promise<void>;
 }
@@ -32,7 +47,7 @@ async function settled(page: Page): Promise<void> {
 }
 
 /** The texts of `main` that are cut, and the pairs of texts that are on top of each other. */
-function findTextProblems(): string[] {
+function findTextProblems(lowLines: string): string[] {
   const problems: string[] = [];
   const lines: { text: string; element: Element; box: DOMRect }[] = [];
   const main = document.querySelector('main');
@@ -47,7 +62,8 @@ function findTextProblems(): string[] {
     const text = element.textContent.trim().slice(0, 50);
     if (getComputedStyle(element).display !== 'inline') {
       if (element.scrollWidth > element.clientWidth + 1) problems.push(`cut width: ${text}`);
-      if (element.scrollHeight > element.clientHeight + 1) problems.push(`cut height: ${text}`);
+      if (element.scrollHeight > element.clientHeight + 1 && !element.matches(lowLines))
+        problems.push(`cut height: ${text}`);
     }
     for (const node of own) {
       const range = document.createRange();
@@ -78,11 +94,12 @@ interface Target {
 }
 
 /** Each visible link, button and field of the page, except the skip link that has no focus. */
-function readTargets(): Target[] {
+function readTargets(textLinks: string): Target[] {
   const out: Target[] = [];
   const all = document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea');
   for (const element of Array.from(all)) {
     const box = element.getBoundingClientRect();
+    if (element.matches(textLinks)) continue;
     if (box.width <= 1 || box.height <= 1 || box.bottom + window.scrollY <= 0) continue;
     out.push({
       name: `${element.tagName.toLowerCase()} ${element.id || element.textContent.trim().slice(0, 40)}`,
@@ -149,13 +166,16 @@ function readPaints(): Paint[] {
 }
 
 /** What `main` must not have in High contrast, and the bands, panels and tiles with no visible border. */
-function findContrastProblems(bordered: string): { effects: string[]; borders: Paint[] } {
+function findContrastProblems([bordered, rings]: readonly [string, string]): {
+  effects: string[];
+  borders: Paint[];
+} {
   const effects: string[] = [];
   for (const element of Array.from(document.querySelectorAll('main, main *'))) {
     const style = getComputedStyle(element);
     const name = `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`;
     if (style.backgroundImage.includes('gradient')) effects.push(`${name}: gradient`);
-    if (style.boxShadow !== 'none') effects.push(`${name}: box-shadow`);
+    if (style.boxShadow !== 'none' && !element.matches(rings)) effects.push(`${name}: box-shadow`);
     if (style.textShadow !== 'none') effects.push(`${name}: text-shadow`);
   }
   const borders = Array.from(document.querySelectorAll(bordered), (element) => {
@@ -190,7 +210,9 @@ function findLatin(): string[] {
   const found: string[] = [];
   // A-, A and A+ are the signs of the buttons of the text size; their names are in Bengali. The name
   // of the candidate in the header stays as the candidate typed it.
-  const outside = '[lang="en"], .rb-id, script, style, button[name="size"], .rb-header-user-name';
+  // The page with JavaScript does not show the text of a noscript.
+  const outside =
+    '[lang="en"], .rb-id, script, style, noscript, button[name="size"], .rb-header-user-name';
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     const text = (node.textContent ?? '').trim();
@@ -273,11 +295,19 @@ async function expectShell(page: Page, label: string): Promise<void> {
 }
 
 /** The checks that the size, the width and the language can change. */
-async function expectLayout(page: Page, width: number, size: string, label: string): Promise<void> {
+async function expectLayout(
+  page: Page,
+  width: number,
+  size: string,
+  label: string,
+  known: NonNullable<LookOptions['known']>,
+): Promise<void> {
   expect.soft(await page.evaluate(findReflowProblems, width), `${label} reflow`).toEqual([]);
-  expect.soft(await page.evaluate(findTextProblems), `${label} texts`).toEqual([]);
+  expect
+    .soft(await page.evaluate(findTextProblems, known.lowLines ?? NOTHING), `${label} texts`)
+    .toEqual([]);
   const least = width < 768 ? 43.9 : 24;
-  for (const target of await page.evaluate(readTargets)) {
+  for (const target of await page.evaluate(readTargets, known.textLinks ?? NOTHING)) {
     const name = `${label} ${target.name}`;
     expect.soft(Math.min(target.width, target.height), name).toBeGreaterThanOrEqual(least);
     if (width >= 768 && size === '100' && target.mainButton) {
@@ -292,7 +322,8 @@ export async function expectLook(
   options: LookOptions,
   name: string,
 ): Promise<void> {
-  const { origin, path, inverse, bordered } = options;
+  const { origin, path, inverse, bordered, known = {} } = options;
+  const rings = known.rings ?? NOTHING;
   const page = await context.newPage();
   const csp = collectCspMessages(page);
   const foreign: string[] = [];
@@ -304,6 +335,10 @@ export async function expectLook(
     const res = await page.goto(`${origin}${path(lang)}`);
     expect(res?.status(), label).toBe(200);
     await settled(page);
+    if (options.prepare !== undefined) {
+      await options.prepare(page, lang);
+      await settled(page);
+    }
   };
 
   // Each (theme, language) at 375 and 1366 px.
@@ -315,14 +350,17 @@ export async function expectLook(
         await page.setViewportSize({ width, height: 800 });
         await load(lang, label);
         expect.soft(await axeViolations(page), `${label} axe`).toEqual([]);
-        await expectLayout(page, width, '100', label);
+        await expectLayout(page, width, '100', label, known);
         await expectHeadings(page, label);
         await expectShell(page, label);
         const paints = await page.evaluate(readPaints);
         expect(paints.length, label).toBeGreaterThan(3);
         expectContrast(paints, theme === 'contrast' ? 7 : 4.5, label);
         if (theme === 'contrast') {
-          const { effects, borders } = await page.evaluate(findContrastProblems, bordered);
+          const { effects, borders } = await page.evaluate(findContrastProblems, [
+            bordered,
+            rings,
+          ] as const);
           expect.soft(effects, `${label} effects`).toEqual([]);
           expect(borders.length, label).toBeGreaterThan(0);
           expectContrast(borders, 7, `${label} border`);
@@ -351,7 +389,7 @@ export async function expectLook(
       for (const width of LOOK_WIDTHS) {
         const label = `${name} light ${lang} ${size} ${String(width)}`;
         await page.setViewportSize({ width, height: 800 });
-        await expectLayout(page, width, size, label);
+        await expectLayout(page, width, size, label, known);
         await expectHeadings(page, label);
         // The smallest page with the largest text.
         if (width === 320 && size === '120') {
@@ -368,7 +406,7 @@ export async function expectLook(
     const label = `${name} forced colours ${String(width)}`;
     await page.setViewportSize({ width, height: 800 });
     await load('en', label);
-    await expectLayout(page, width, '100', label);
+    await expectLayout(page, width, '100', label, known);
     const moving = await page.locator('main, main *').evaluateAll((all) =>
       all
         .filter((element) => {
@@ -379,10 +417,10 @@ export async function expectLook(
         .map((element) => element.outerHTML.slice(0, 80)),
     );
     expect.soft(moving, `${label} motion`).toEqual([]);
-    const { borders, effects } = await page.evaluate(
-      findContrastProblems,
+    const { borders, effects } = await page.evaluate(findContrastProblems, [
       `main .rb-btn, ${bordered}`,
-    );
+      rings,
+    ] as const);
     expect
       .soft(
         effects.filter((one) => /gradient/.test(one)),
