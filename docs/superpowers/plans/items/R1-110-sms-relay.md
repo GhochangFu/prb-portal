@@ -92,6 +92,7 @@ these test steps:
 | R12 | **The test message** has `entityId` = `config.smsDltEntityId` (can be `''`) and `unicode` `false`. The vendor ID 10128 is in a comment only: the relay does not use it. |
 | R13 | **Lead decision of 2026-12-23 (adds to S5):** a `msgid` that has the 10 digits of the mobile number gives `unknown`, because `providerMessageId` goes into `notification_log` and the line of the command. TC-R1-110-74, in Task 1. |
 | R14 | **Lead decision of 2026-12-23 (changes S11):** the ROADMAP row keeps the state `review`, so that the table keeps its width. Its item text says "SMS through the relay of the owner's company" in place of "a direct connection to the SMS provider", with the same cell width. The links stay in the cell; add the links of this package only if the cell keeps its width. |
+| R15 | **Owner answer of 2026-12-23 (changes S5):** after `status` `OK`, the adapter reads `data[0].status`. `success` (upper or lower case) is accepted. Another value gives `PermanentSendError` with the code `sms_relay_number_failed`, with no retry and no value of the answer. When `data`, `data[0]` or its `status` is missing or `null`, the message is accepted. TC-R1-110-59 and TC-R1-110-76. |
 
 ## File structure
 
@@ -285,6 +286,7 @@ export function relayEcho(request: StubRequest): string;
     (e) `'a'.repeat(201)`; (f) `''`; (g) `undefined`; (h) `null`; (i) `-1`; (j) `1.5`;
     (k) `9007199254740992`; (l) `'a b'`; (m) `'m-1\n'`; (n) `'<script>'`; (o) `'+919876500001'`:
     `providerMessageId` is `'unknown'`, and the send does not throw.
+  - Changed by R15: `TC-R1-110-59` (b) and `TC-R1-110-76`. The next text is the first rule.
   - `TC-R1-110-59` (`it.each`): (a) 201 with `JSON.stringify(goodBody())`; (b) 200 and GOOD with
     `data[0].status` `'FAILED'`; (c) 200 and `{"status":"OK","msgid":"msg-1.A_b"}`. Each one:
     `{ providerMessageId: 'msg-1.A_b' }`. The comment of (b) says: this pins the present rule, the
@@ -352,7 +354,7 @@ export function relayEcho(request: StubRequest): string;
        object, is an array, or `status !== 'OK'`. Else the ID: `msgid` when it is a string that
        matches `/^[A-Za-z0-9._-]{1,200}$/`; `String(msgid)` when
        `typeof msgid === 'number' && Number.isSafeInteger(msgid) && msgid >= 0`; else `'unknown'`.
-       It does not read `data`. `null` gives the not-accepted error.
+       It does not read `data` (changed by R15). `null` gives the not-accepted error.
 
 - [ ] **Step 6: Run the tests and see them pass.**
 
@@ -852,7 +854,8 @@ valid` with the usage line of the command. Each later error uses the usage line 
 | 3 | TC-R1-110-66 to TC-R1-110-70 |
 | 4 | TC-R1-110-71 to TC-R1-110-73 |
 
-All 32 test cases have a task. TC-R1-110-75 came later, with the answers of the company team.
+All 32 test cases have a task. TC-R1-110-75 and TC-R1-110-76 came later, with the
+answers of the company team and of the owner.
 
 ## Open points
 
@@ -863,19 +866,20 @@ them.
 1. **The production address.** Open. The brief has only the address of the legacy code, not
    confirmed. `SMS_RELAY_URL` has no default, and no file of `packages/` and `apps/` has a hostname.
 2. **Examples of the answers.** Answered for the success answer: the team gave a sample, and
-   `acceptedId` accepts it (TC-R1-110-75). Open: a sample of an error answer; if `status` can be
-   `OK` when `data[].status` is not `success` (then the row says `sent`, TC-R1-110-59 (b)); the
+   `acceptedId` accepts it (TC-R1-110-75). Open: a sample of an error answer; the
    status for an IP address that is not on the list (403 is an assumption). `acceptedId` is the only
    place to change.
 3. **The number format.** Answered: 10 digits, as built.
 4. **The speed limit.** Answered: the relay has no limit and passes each message to the SMS gateway
    at once. A limit must be in the portal. The worker has none for SMS: `NOTIFY_CONCURRENCY`
    (default 20, for SMS and e-mail together, for each worker process) limits only the jobs at the
-   same time. A limit is an owner question, not a part of package 3.
+   same time. The owner chose no limit, also not later. Accepted risk: if the gateway refuses
+   many SMS at one time, some can be lost.
 5. **Does the relay keep the texts?** Answered by the team: the relay does not store the text. The
    answer does not include the SMS gateway behind the relay.
 6. **The IP list is the only protection of the relay.** There is no login and no key. Each system
    that has an address of the list can send an SMS with the header of the Board.
+   The owner accepted this for the EFR drive. A key for each caller comes after the go-live.
 7. **The relay sees each OTP**, and each mobile number, in clear text.
 8. **`msgid` is untrusted.** S5 accepts a string of the permitted characters. If the relay gives
    the mobile number as `msgid`, the number goes into `notification_log.provider_message_id` and

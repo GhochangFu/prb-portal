@@ -48,8 +48,8 @@ export class TransientSendError extends Error {
 // zeptomail_unexpected_answer: a 2xx answer without the success code. A retry could send the
 // message again. sms_relay_ip_refused: the relay answered 403, because the IP address of the worker
 // is not on its list. sms_relay_not_accepted: a 2xx answer that is not OK. A retry could send the
-// message again. sms_template_not_registered: the header of the template is not the registered
-// header.
+// message again. sms_relay_number_failed: the status is OK, but the state of the number is not
+// success. sms_template_not_registered: the header of the template is not the registered header.
 export type PermanentSendCode =
   | 'permanent_send_error'
   | 'smtp_tls_required'
@@ -57,6 +57,7 @@ export type PermanentSendCode =
   | 'zeptomail_unexpected_answer'
   | 'sms_relay_ip_refused'
   | 'sms_relay_not_accepted'
+  | 'sms_relay_number_failed'
   | 'sms_template_not_registered';
 
 // An adapter error that a later try cannot correct (for example, a refused address). The job

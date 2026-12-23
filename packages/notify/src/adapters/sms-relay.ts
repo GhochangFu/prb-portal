@@ -7,8 +7,9 @@
 // PermanentSendError with the code 'sms_relay_ip_refused'. Each other answer that is not 2xx throws
 // PermanentSendError with the message 'sms_relay_permanent'. A 2xx answer without the status OK
 // throws PermanentSendError with the code 'sms_relay_not_accepted': a retry could send the message
-// again. No error has a cause, the number, the text, the address or the answer.
-// The adapter never logs.
+// again. With the status OK and a state of the number that is not success, it throws
+// PermanentSendError with the code 'sms_relay_number_failed' (owner answer of 2026-12-23).
+// No error has a cause, the number, the text, the address or the answer. The adapter never logs.
 import { PermanentSendError, TransientSendError } from '../errors.js';
 import { HTTP_TIMEOUT_MS, postJson } from './http-post.js';
 import type { SmsAdapter, SmsMessage } from './types.js';
@@ -20,6 +21,8 @@ export const SMS_RELAY_HEADER = 'WBPRBR';
 const SMS_PATH = '/api/Notification/send-smsserv-php';
 // The status of an accepted message.
 const ACCEPTED = 'OK';
+// The state of the number in an accepted message, in small letters.
+const NUMBER_ACCEPTED = 'success';
 // The answer is untrusted text: another msgid does not go to the notification_log row.
 const MSGID = /^[A-Za-z0-9._-]{1,200}$/;
 const UNKNOWN_ID = 'unknown';
@@ -34,6 +37,10 @@ function permanentError(): PermanentSendError {
 
 function notAccepted(): PermanentSendError {
   return new PermanentSendError('sms_relay_not_accepted', 'sms_relay_not_accepted');
+}
+
+function numberFailed(): PermanentSendError {
+  return new PermanentSendError('sms_relay_number_failed', 'sms_relay_number_failed');
 }
 
 // The error of an answer that is not 2xx. The status is sufficient.
@@ -70,21 +77,43 @@ function simpleId(msgid: unknown): string | null {
   return String(msgid);
 }
 
-// The msgid of an accepted answer, or null when the relay did not accept the message. The ID is
-// 'unknown' when it is not simple, or when it has the number: the ID goes to the notification_log
-// row. This function is the only place that reads the answer shape. It does not read `data`,
-// which has the mobile number.
-function acceptedId(text: string, number: string): string | null {
-  let answer: unknown;
+// The JSON object of a text. Else null.
+function jsonObject(text: string): Record<string, unknown> | null {
+  let value: unknown;
   try {
-    answer = JSON.parse(text);
+    value = JSON.parse(text);
   } catch {
     return null;
   }
-  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return null;
-  const { status, msgid } = answer as Record<string, unknown>;
-  if (status !== ACCEPTED) return null;
-  const id = simpleId(msgid);
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+// data[0].status, or undefined when a part is missing. A send has 1 number, thus 1 element.
+function numberState(data: unknown): unknown {
+  const first: unknown = Array.isArray(data) ? data[0] : undefined;
+  if (typeof first !== 'object' || first === null) return undefined;
+  return (first as Record<string, unknown>).status ?? undefined;
+}
+
+// The msgid of an accepted answer. It throws when the relay did not accept the message. The ID is
+// 'unknown' when it is not simple, or when it has the number: the ID goes to the notification_log
+// row. This function is the only place that reads the answer shape. Of `data`, which has the mobile
+// number, it compares only the state of the number, and no error has a value of it. An answer with
+// no state (missing or null) is accepted: the status is OK, and the company team did not confirm
+// the shape of an error answer.
+function acceptedId(text: string, number: string): string {
+  const answer = jsonObject(text);
+  if (answer?.status !== ACCEPTED) throw notAccepted();
+  const state = numberState(answer.data);
+  if (
+    state !== undefined &&
+    (typeof state !== 'string' || state.toLowerCase() !== NUMBER_ACCEPTED)
+  ) {
+    throw numberFailed();
+  }
+  const id = simpleId(answer.msgid);
   return id === null || id.includes(number) ? UNKNOWN_ID : id;
 }
 
@@ -111,11 +140,8 @@ export function createSmsRelayAdapter(options: {
           throw statusError(result.status);
         case 'too_large':
           throw notAccepted();
-        case 'answer': {
-          const providerMessageId = acceptedId(result.text, number);
-          if (providerMessageId === null) throw notAccepted();
-          return { providerMessageId };
-        }
+        case 'answer':
+          return { providerMessageId: acceptedId(result.text, number) };
       }
     },
   };
