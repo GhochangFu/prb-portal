@@ -1,22 +1,13 @@
 // The reads of the master data in the admin group (R1-107, design §7, §10, §14): a page of a list,
 // 1 row with its use, and the export in the format of the loader file. Each read is 1 withAudit
 // with no data change. The SQL is in the packages of the masters and of the drive
-// configuration; an answer has only counts of profiles, never a value of a candidate. An error
-// that is not expected gives 1 log line and 500 with no detail.
+// configuration; an answer has only counts of profiles, never a value of a candidate.
 import { createHash } from 'node:crypto';
-import {
-  BadRequestException,
-  HttpException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
-import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { withAudit } from '@prb/audit';
 import { listVersionsOfArea, type AreaVersionUse } from '@prb/drive-config/read';
 import { LOGGER } from '@prb/http';
 import {
-  MasterChangeError,
-  MasterStateRefused,
   exportMastersText,
   listMasterRows,
   parentListOf,
@@ -26,25 +17,18 @@ import {
   type MasterList,
   type MasterRow,
 } from '@prb/profile';
-import type { StaffAccount } from '@prb/staff';
 import type { Response } from 'express';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
-import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { cursorOf, isCodeOf, readCursor, type MasterFilter } from './cursor.js';
-import { httpErrorOf, masterNotFound } from './errors.js';
+import { masterNotFound } from './errors.js';
+import { guarded, type MasterDataCall } from './guarded.js';
 import type { MasterListQueryDto } from './master-data.dto.js';
 
 const OBJECT_TYPE = 'master';
 const DEFAULT_LIMIT = 50;
-
-export interface MasterDataCall {
-  actor: StaffAccount;
-  auditOf: (action: AuditAction) => AuditContext;
-  requestId: string | null;
-}
 
 export interface MasterPageAnswer {
   items: MasterRow[];
@@ -101,7 +85,7 @@ export class MasterDataService {
     list: MasterList,
     query: MasterListQueryDto,
   ): Promise<MasterPageAnswer> {
-    return this.guarded(call, async () => {
+    return guarded(this.logger, call, async () => {
       const filter: MasterFilter = {
         q: query.q === undefined || query.q === '' ? null : query.q,
         parent: query.parent ?? null,
@@ -146,7 +130,7 @@ export class MasterDataService {
   // 404 master_not_found (no audit row). A code with a wrong form makes no database call. The
   // numbers are from 1 state of the tables.
   get(call: MasterDataCall, list: MasterList, code: string): Promise<MasterDetailAnswer> {
-    return this.guarded(call, async () => {
+    return guarded(this.logger, call, async () => {
       if (!isCodeOf(list, code)) throw masterNotFound();
       return withAudit(
         this.runtime.db,
@@ -170,7 +154,7 @@ export class MasterDataService {
   // 409 master_wb_required, or 500 and 1 log line, when the loader refuses the state of the tables
   // (no audit row). The audit event is committed before the first byte goes out.
   async export(call: MasterDataCall, res: Response): Promise<void> {
-    const bytes = await this.guarded(call, async () => {
+    const bytes = await guarded(this.logger, call, async () => {
       const text = await withAudit(
         this.runtime.db,
         call.auditOf({ action: 'master.export', objectType: OBJECT_TYPE }),
@@ -195,28 +179,5 @@ export class MasterDataService {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.end(bytes);
-  }
-
-  // An HttpException goes to the caller, and a refusal of @prb/profile gives its status and code.
-  // Each other error gives 1 log line (no value of a row) and 500.
-  private async guarded<T>(call: MasterDataCall, run: () => Promise<T>): Promise<T> {
-    try {
-      return await run();
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
-      if (error instanceof MasterChangeError) throw httpErrorOf(error);
-      this.logger.error(
-        {
-          event: 'master_data_admin_error',
-          ...errorFields(error),
-          // The message of MasterStateRefused is only the code of the loader.
-          ...(error instanceof MasterStateRefused ? { loaderCode: error.message } : {}),
-          accountId: call.actor.id,
-          requestId: call.requestId,
-        },
-        'master data admin error',
-      );
-      throw new InternalServerErrorException();
-    }
   }
 }

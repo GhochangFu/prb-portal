@@ -77,13 +77,14 @@ export function mget(
 export const REASON = 'Order 12/2026: correction';
 
 // POST <base>/<path>. The body gets REASON when it has no own key reason (undefined: no reason).
-export function mpost(
+// The request starts at once (a supertest request alone starts only at its await).
+export async function mpost(
   m: StaffApiApp,
   path: string,
   body: JsonObject,
   options: SendOptions = {},
 ): Promise<request.Response> {
-  return m.send('post', `${MASTER_DATA}/${path}`, {
+  return await m.send('post', `${MASTER_DATA}/${path}`, {
     ...options,
     body: { reason: REASON, ...body },
   });
@@ -225,7 +226,7 @@ export async function noWrite<T>(w: HoldWorld, fn: () => Promise<T>): Promise<T>
 export async function goodCalls(
   staff: Reader,
 ): Promise<{ path: string; body: JsonObject; status: number }[]> {
-  const version = staff.version;
+  const version = (path: string): Promise<string> => staff.version(path);
   return [
     { path: 'districts', body: { code: 'TD3', ...NAMES }, status: 201 },
     {

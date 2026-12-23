@@ -41,6 +41,7 @@ export {
   MASTER_LISTS,
   MASTER_VERSION_PATTERN,
   isMasterList,
+  isMasterVersion,
   parentListOf,
   tableOfList,
 } from './masters/lists.js';

@@ -36,6 +36,11 @@ export function parentListOf(list: MasterList): MasterList | null {
 // The version of a row (planner decision P6): updated_at in UTC with microseconds.
 export const MASTER_VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
+// True when the text has the form of a version (MASTER_VERSION_PATTERN).
+export function isMasterVersion(value: string): boolean {
+  return MASTER_VERSION_PATTERN.test(value);
+}
+
 // A row that another row names, with its English name (planner decision P20).
 export interface MasterRef {
   code: string;

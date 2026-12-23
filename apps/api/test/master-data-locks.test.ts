@@ -24,8 +24,6 @@ import { eventsOf } from './staff-world.js';
 
 const world = useMasterWorld();
 
-const SHARED = 'select pg_catalog.pg_advisory_xact_lock_shared(7266, 1)';
-
 // The locks of prb_app on the 5 tables (a row lock also has a table lock in a ROW mode).
 function tableLocks(w: HoldWorld): Promise<number> {
   return w.central(async (c) => {
@@ -55,7 +53,7 @@ describe('the lock of the masters', () => {
     const calls = await goodCalls(sa1);
     const answers = await withMigrator(w, async (holder) => {
       await holder.query('begin');
-      await holder.query(SHARED);
+      await holder.query('select pg_catalog.pg_advisory_xact_lock_shared(7266, 1)');
       const sent = Promise.all(calls.map(({ path, body }) => sa1.post(path, body)));
       await untilAdvisoryWait(w, 'ExclusiveLock', 4);
       expect(await tableLocks(w)).toBe(0);
@@ -75,7 +73,7 @@ describe('the lock of the masters', () => {
     const res = await noWrite(w, () =>
       withMigrator(w, async (holder) => {
         await holder.query('begin');
-        await holder.query(SHARED);
+        await holder.query('select pg_catalog.pg_advisory_xact_lock_shared(7266, 1)');
         const start = performance.now();
         const answer = await sa1.post('districts', { code: 'TD3', ...NAMES });
         const time = performance.now() - start;
