@@ -5,9 +5,8 @@
 -- prb_app. The drive file 0032_admin_drive_login does the same.
 -- Run this file before the admin group uses the new login.
 
--- The trigger function of each data table, as in 0009_staff_account, with 1 change:
--- the 2 tests of the login. The redaction list keeps the 5 columns of 0009
--- (packages/db/src/audit-triggers.ts,
+-- The trigger function of each data table, as in 0031_contact_request, with 1 change: the 2 tests
+-- of the login. The redaction list keeps the 10 columns of 0031 (packages/db/src/audit-triggers.ts,
 -- REDACTION_LISTS, makes the same text). No comment in the body (see 0006). The rights stay as
 -- 0002 set them.
 create or replace function audit_record_change() returns trigger
@@ -51,7 +50,10 @@ begin
       from (values ('candidate_account', 'password_hash'),
           ('candidate_profile', 'aadhaar_ciphertext'), ('staff_account', 'password_hash'),
           ('staff_account', 'totp_secret_enc'),
-          ('staff_recovery_code', 'code_hash')) as r(table_name, column_name)
+          ('staff_recovery_code', 'code_hash'),
+          ('contact_request', 'old_mobile'), ('contact_request', 'old_email'),
+          ('contact_request', 'new_mobile'), ('contact_request', 'new_email'),
+          ('contact_request', 'proof_reference')) as r(table_name, column_name)
      where r.table_name = TG_TABLE_NAME::text
   loop
     v_changed := TG_OP <> 'UPDATE' or (v_old -> v_column) is distinct from (v_new -> v_column);
@@ -94,7 +96,7 @@ begin
   return null;
 end $$;
 
--- The check, as in 0009_staff_account, with the digest of the new body of audit_record_change().
+-- The check, as in 0031_contact_request, with the digest of the new body of audit_record_change().
 create or replace function audit_trigger_problems() returns table (table_name text, problem text)
   language sql stable set search_path = pg_catalog, pg_temp
 as $$
@@ -168,7 +170,7 @@ as $$
             'extra_float_digits=1']::text[]
           and pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.btrim(
                 pg_catalog.regexp_replace(p.prosrc, '[[:space:]]+', ' ', 'g')), 'UTF8')), 'hex')
-              = 'ae4675c2e550bc40f474adeecea6bf5d8b9fbed631ebc743edfcd6b13ac98c40')
+              = '2aa694875a977c4d3ce33383dc6168156a75a3b23f805949439dfd49219bc39f')
   ) as r
   order by r.table_name collate "C", r.problem collate "C"
 $$;

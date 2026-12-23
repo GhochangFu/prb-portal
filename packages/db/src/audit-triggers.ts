@@ -106,9 +106,9 @@ const ADMIN_LOGIN_DRIVE_LIST: RedactionList = {
 };
 const ADMIN_LOGIN_LIST: RedactionList = {
   migration: ADMIN_LOGIN_MIGRATION,
-  columns: STAFF_LIST.columns,
+  columns: CONTACT_REQUEST_LIST.columns,
   logins: APPLICATION_LOGINS,
-  digest: 'ae4675c2e550bc40f474adeecea6bf5d8b9fbed631ebc743edfcd6b13ac98c40',
+  digest: '2aa694875a977c4d3ce33383dc6168156a75a3b23f805949439dfd49219bc39f',
 };
 export const REDACTION_LISTS: readonly RedactionList[] = [
   PASSWORD_LIST,

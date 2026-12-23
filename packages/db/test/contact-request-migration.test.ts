@@ -861,7 +861,9 @@ describe('R1-105 the migration of contact_request', () => {
       );
       const oneSpace = (text = ''): string => text.replace(/\s+/g, ' ').trim();
       expect(oneSpace(source.rows[0]?.prosrc)).toBe(
-        oneSpace(auditRecordChangeSource(REDACTION_LISTS.at(-1)?.columns)),
+        oneSpace(
+          auditRecordChangeSource(REDACTION_LISTS.at(-1)?.columns, REDACTION_LISTS.at(-1)?.logins),
+        ),
       );
     });
     const url = new URL(world.adminUrl);

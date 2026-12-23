@@ -23,9 +23,9 @@ export const ADMIN_PASSWORD = testPassword('admin');
 export const OTP_DIR_PASSWORD = testPassword('otpdir');
 export const APP: Login = { user: 'prb_app', password: APP_PASSWORD };
 export const MIGRATOR: Login = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
-// The login of the recipient directory of apps/otp (R1-06): EXECUTE on candidate_has_mobile only.
 // The login of the admin group of the API (R1-117), not the superuser of the server.
 export const ADMIN: Login = { user: 'prb_admin', password: ADMIN_PASSWORD };
+// The login of the recipient directory of apps/otp (R1-06): EXECUTE on candidate_has_mobile only.
 export const OTP_DIR: Login = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
 // The logins of the test-case file.
 export const SQL_USER_1: Login = { user: 'sql_user_1', password: testPassword('sql') };

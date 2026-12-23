@@ -5,9 +5,8 @@
 -- prb_app. The central file 0032_admin_login does the same.
 -- Run this file before the admin group uses the new login.
 
--- The trigger function of each data table, as in 0006_audit_redaction, with 1 change:
--- the 2 tests of the login. The redaction list keeps the 1 column of 0006
--- (packages/db/src/audit-triggers.ts,
+-- The trigger function of each data table, as in 0006_audit_redaction, with 1 change: the 2 tests
+-- of the login. The redaction list keeps the 1 column of 0006 (packages/db/src/audit-triggers.ts,
 -- REDACTION_LISTS, makes the same text). No comment in the body (see 0006). The rights stay as
 -- 0002 set them.
 create or replace function audit_record_change() returns trigger

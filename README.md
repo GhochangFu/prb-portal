@@ -287,19 +287,6 @@ are in [The admin console](#the-admin-console). The telemetry settings are in
 database. The API stops at the start when the URL has the login of the other group (the message
 names `CENTRAL_DATABASE_URL`).
 
-### The database login of the admin group (R1-117)
-
-- `prb_admin` is a member of `prb_app`: it has each right of `prb_app` in each database, also from
-  later migrations. `prb_app` is not a member of `prb_admin`. To give a right to the admin group
-  only, a migration grants it to `prb_admin` and not to `prb_app`.
-- The audit triggers have the same rules for the 2 logins: no write without the actor context, no
-  delete without it, and no change of the audit tables. The column `db_user` of the audit log shows
-  which login made a change.
-- A function that tests `session_user` must name the 2 logins. A test finds a function that names
-  only `prb_app`.
-- `prb_admin` cannot use a drive database that does not have the migration `0032_admin_drive_login`
-  (the drive is "not ready"). The audit functions of such a drive do not know this login.
-
 Since R1-45 (the staff password reset) the admin group (`API_GROUP=admin`) also needs
 `OTP_HMAC_KEY` and `NOTIFY_JOB_KEY`, with the same values as the OTP service, the candidate group
 and the worker. It reads the `OTP_*` settings and `REDIS_QUEUE_URL` too (see
@@ -314,6 +301,20 @@ that log line after you change the setting.
 
 A bad or missing setting of the start stops the service with exit code 1. The message names the
 variables and never shows a value.
+
+### The database login of the admin group (R1-117)
+
+- `prb_admin` is a member of `prb_app`: it has each right of `prb_app` in each database, also from
+  later migrations. `prb_app` is not a member of `prb_admin`. To give a right to the admin group
+  only, a migration grants it to `prb_admin` and not to `prb_app`.
+- The audit triggers have the same rules for the 2 logins: no write without the actor context, no
+  delete without it, and no change of the audit tables. The column `db_user` of the audit log shows
+  which login made a change.
+- A function that tests `session_user` must name the 2 logins. A test finds a function that names
+  only `prb_app`.
+- The admin group cannot change a drive database that does not have the migration
+  `0032_admin_drive_login` (the drive is "not ready"). The audit functions of such a drive do not
+  know this login. The audit log view only reads, so it opens such a drive.
 
 ### Display and site settings of the portal and the console
 
@@ -5080,7 +5081,7 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
        `0032_admin_drive_login`. It must end with exit code 0 and `applied` for each drive.
        **Do not do step 4 before the central migration is applied:** the old audit functions do not
        know `prb_admin`, so a write with no actor would not be refused. A drive with no new
-       migration stays closed for the admin group.
+       migration stays closed for the admin group (only the audit log view reads it).
     4. Deploy the admin group of this release with the URL of `prb_admin` in `CENTRAL_DATABASE_URL`,
        both at the same time. The new release does not start with `prb_app`. The candidate group and
        the worker keep `prb_app`.
