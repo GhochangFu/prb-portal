@@ -38,6 +38,7 @@ vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
 const { stepperStepsOf, stepPositionOf } = await import('../components/apply/steps.js');
 const { ApplyScreen } = await import('../components/apply/ApplyScreen.js');
 const { rowsOf } = await import('../components/drives/rows.js');
+const { ruleText } = await import('../components/home/texts.js');
 const { ruleRowText } = await import('../components/apply/messages.js');
 const { StartPanel, ProfileNeededPanel } = await import('../components/apply/StartPanel.js');
 const client = await import('../lib/candidate-api.client.js');
@@ -444,9 +445,11 @@ describe('the side column of the page', () => {
         .filter((node) => node.nodeType === Node.TEXT_NODE)
         .map((node) => node.textContent)
         .join('');
-      expect(own).toBe(expected[index]);
+      // R1-97: a date and a number with its unit have a no-break space.
+      expect(own).toBe(ruleText(expected[index] ?? ''));
     });
     expect(expected[1]).toContain('3');
+    expect(rows[0]?.querySelector('th')?.textContent).toContain('1\u00a0January\u00a02024');
     expect(page.container.querySelector('#rb-apply-eligibility')).toBeNull();
   });
 });

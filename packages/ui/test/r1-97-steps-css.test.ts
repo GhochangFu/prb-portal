@@ -42,3 +42,9 @@ describe('the styles of the condensed application steps', () => {
     );
   });
 });
+
+describe('R1-97: repairs of the look check', () => {
+  it('TC-R1-97-77 (css) the steps button keeps its width and its text on 1 line', () => {
+    expect(valueOf(rulesOf('.rb-portal .rb-hstepper-toggle'), 'flex')).toBe('none');
+  });
+});
