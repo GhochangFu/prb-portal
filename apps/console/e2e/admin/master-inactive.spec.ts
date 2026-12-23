@@ -75,3 +75,37 @@ test('TC-R1-107-61 the use of a row shows before it becomes inactive, and a row 
     await page.context().close();
   }
 });
+
+test('TC-R1-107-61 (parent) the page "make active again" tells that a parent is inactive', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await masters.m0();
+  const page = await staffPage(browser, world, 'SA1');
+  const main = page.getByRole('main');
+  // TS91 is in the inactive district TD9.
+  const row = '/master-data/subdivisions/TS91';
+  try {
+    await page.goto(`${row}/active`);
+    await main.getByRole('textbox', { name: 'Reason for the change' }).fill(REASON);
+    await main.getByRole('button', { name: 'Make inactive', exact: true }).click();
+    await expect(page).toHaveURL(`${row}?notice=inactive`);
+
+    await page.goto(`${row}/active`);
+    await expect(
+      main.getByRole('button', { name: 'Make active again', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'A parent of this row is inactive. Candidates cannot select this row in an address until the parent is active too.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Candidates can select the row in an address again.')).toHaveCount(
+      0,
+    );
+  } finally {
+    await page.context().close();
+  }
+});
