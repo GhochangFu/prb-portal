@@ -170,6 +170,19 @@ export function checkNewPassword(
   return { ok: true, value: password };
 }
 
+/**
+ * True when the password is not too short for normalizePassword, the check of the server (the live
+ * rule at sign-up). A password that is too long is not too short: that error comes at the submit.
+ */
+export function passwordLengthMet(value: string): boolean {
+  try {
+    normalizePassword(value);
+    return true;
+  } catch (error) {
+    return ruleCode(error) !== 'password_too_short';
+  }
+}
+
 /** True when the password has more than 128 code points in NFC (the log-in sends no request). */
 export function loginPasswordTooLong(password: string): boolean {
   try {
