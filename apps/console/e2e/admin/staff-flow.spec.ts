@@ -65,7 +65,7 @@ test('TC-R1-106-31 unlock, second factor, role, disable and enable, each with 1 
     };
 
     await openPage(page, staffPath(id));
-    await expect(main).toContainText('1 failed tries.');
+    await expect(main).toContainText('1 failed try.');
     await expect(main).toContainText('This account has no permissions.');
 
     const unlock = await change('login-unlock', {

@@ -37,6 +37,8 @@ describe('the texts of the staff pages', () => {
     expect(STAFF_TEXT.lock(60, 5)).toBe('Login locked for 1 minute. 5 failed tries.');
     expect(STAFF_TEXT.lock(59, 5)).toBe('Login locked for 59 seconds. 5 failed tries.');
     expect(STAFF_TEXT.lock(0, 0)).toBe('Not locked. 0 failed tries.');
+    expect(STAFF_TEXT.lock(0, 1)).toBe('Not locked. 1 failed try.');
+    expect(STAFF_TEXT.lock(1, 1)).toBe('Login locked for 1 second. 1 failed try.');
   });
 
   it('TC-R1-106-19 (text) the effect of an action names the account, the permission and the scope', () => {
@@ -62,6 +64,16 @@ describe('the texts of the staff pages', () => {
     );
     expect(actions.revoke.effect(who, 'Check documents', 'Drive kpc26')).toBe(
       `${who} loses this permission: Check documents (Drive kpc26).`,
+    );
+  });
+});
+
+describe('the warning of the first password', () => {
+  it('TC-R1-106-28 (text) the warning says that a load of the page and a display change remove it', () => {
+    expect(STAFF_TEXT.new.warning).toContain('The first password shows only now');
+    expect(STAFF_TEXT.new.warning).toContain('in a safe way');
+    expect(STAFF_TEXT.new.warning).toContain(
+      'Copy it before you load the page again or change the display settings.',
     );
   });
 });
