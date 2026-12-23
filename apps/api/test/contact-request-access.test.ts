@@ -165,11 +165,13 @@ describe('the access to the contact change requests', () => {
       expectError(cancel, 400, 'bad_request');
     }
     expect(await stateOf(w)).toEqual(before);
-    // No path of the group has a code (the name of a path parameter is not a part of the path).
+    // No path of the group has a code of a candidate (the name of a path parameter is not a part of
+    // the path). The 2 paths below are for the own password and the authenticator app of the staff.
     const paths = routesOf(m.app).map((route) => route.replace(/:[A-Za-z]+/g, ':'));
     expect(paths).toContain('POST /admin/v1/contact-requests/:/cancel');
     expect(paths.filter((path) => /code|otp/i.test(path))).toEqual([
       'POST /admin/v1/password-reset/otp',
+      'POST /admin/v1/staff/:/totp-reset',
     ]);
   });
 });

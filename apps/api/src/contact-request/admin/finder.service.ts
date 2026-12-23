@@ -11,16 +11,7 @@ import {
   type AccountContact,
 } from '@prb/accounts';
 import { errorFields, withAudit } from '@prb/audit';
-import {
-  maskEmail,
-  maskMobile,
-  requestsOf,
-  stateAt,
-  type ContactRequest,
-  type EndReason,
-  type Lost,
-  type RequestState,
-} from '@prb/contact-requests';
+import { maskEmail, maskMobile, requestsOf } from '@prb/contact-requests';
 import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
 import { FIELD_THRESHOLD, nameLevel } from '@prb/duplicates';
 import { CodedHttpException, LOGGER } from '@prb/http';
@@ -38,6 +29,7 @@ import {
 import type { StaffRuntime } from '../../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../../staff/tokens.js';
 import type { ContactCall } from './contact-call.js';
+import { candidateRequestOf, type CandidateRequest } from './request-view.js';
 
 const OBJECT_TYPE = 'candidate';
 // A drive that closes before now plus this time is a closing drive.
@@ -60,18 +52,6 @@ export interface FindItem {
 export interface FindAnswer {
   items: FindItem[];
   more: boolean;
-}
-
-export interface CandidateRequest {
-  id: string;
-  lost: Lost;
-  state: RequestState; // the state at the time of the read
-  endReason: EndReason | null;
-  requestedAt: string; // ISO 8601, as each time of the answer
-  completableFrom: string | null;
-  expiresAt: string;
-  endedAt: string | null;
-  requestedByName: string;
 }
 
 export interface ClosingDrive {
@@ -123,27 +103,7 @@ function itemOf(account: AccountContact): FindItem {
     name: account.name,
     dateOfBirth: account.dateOfBirth,
     mobile: maskMobile(account.mobile),
-    email: account.email === '' ? '' : maskEmail(account.email),
-  };
-}
-
-function requestOf(
-  request: ContactRequest,
-  names: ReadonlyMap<string, string>,
-  now: Date,
-): CandidateRequest {
-  const requestedByName = names.get(request.requestedBy);
-  if (requestedByName === undefined) throw new Error('contact_request_staff_missing');
-  return {
-    id: request.id,
-    lost: request.lost,
-    state: stateAt(request, now),
-    endReason: request.endReason,
-    requestedAt: request.requestedAt.toISOString(),
-    completableFrom: request.completableFrom?.toISOString() ?? null,
-    expiresAt: request.expiresAt.toISOString(),
-    endedAt: request.endedAt?.toISOString() ?? null,
-    requestedByName,
+    email: maskEmail(account.email),
   };
 }
 
@@ -235,7 +195,7 @@ export class ContactFinderService {
           return {
             ...itemOf(account),
             hasEmail: account.email !== '',
-            requests: requests.map((request) => requestOf(request, names, now)),
+            requests: requests.map((request) => candidateRequestOf(request, names, now)),
             closingDrives: await this.closingDrives(trx, account.id, now, call.requestId),
           };
         },

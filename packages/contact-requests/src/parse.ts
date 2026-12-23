@@ -1,4 +1,4 @@
-// The parser of the create body (R1-105). A body that is not valid throws
+// The parsers of the create body and of the cancel body (R1-105). A body that is not valid throws
 // ContactRequestInputError: it has no value of the body, and no Zod error leaves this file.
 import { normalizeRecipient, type Channel } from '@prb/notify';
 import { z } from 'zod';
@@ -69,6 +69,15 @@ const CREATE_BODY = z.discriminatedUnion('lost', [
     newEmail: recipient('email'),
   }),
 ]);
+
+const CANCEL_BODY = z.strictObject({ reason: trimmedText(REASON_MAX) });
+
+// Throws ContactRequestInputError (message 'bad_request').
+export function parseCancelBody(body: unknown): { reason: string } {
+  const parsed = CANCEL_BODY.safeParse(body);
+  if (!parsed.success) throw new ContactRequestInputError();
+  return parsed.data;
+}
 
 // Throws ContactRequestInputError (message 'bad_request').
 export function parseCreateBody(body: unknown): CreateInput {

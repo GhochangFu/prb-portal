@@ -157,6 +157,7 @@ export type HttpErrorCode =
   | 'account_on_hold' // 409: an application of the candidate has an open hold
   | 'account_linked' // 409: the account has an active duplicate link
   | 'request_open' // 409: the account has an open request
+  | 'request_not_found' // 404: no request with the ID
   | 'request_not_open' // 409: the request of the ID is not open
   | 'daily_limit_reached' // 429: with Retry-After
   | 'notice_failed'; // 503: a warning did not come into the queue; the request is invalid

@@ -99,12 +99,7 @@ async function seedRows(w: ContactAdminWorld, seeds: readonly RowSeed[]): Promis
       const wait = lost === 'both' ? DAY_SECONDS : 0;
       const warned = seed.warned !== false;
       await c.query(
-        `insert into public.contact_request (id, account_id, lost, old_mobile, old_email,
-           new_mobile, new_email, proof_kind, proof_reference, reason, state, end_reason,
-           requested_by, requested_at, warned_at, completable_from, expires_at, ended_at, ended_by,
-           end_text)
-         values ($1, $2, $3, '9876500001', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-           $16, $17, $18, $19)`,
+        "insert into public.contact_request (id, account_id, lost, old_mobile, old_email, new_mobile, new_email, proof_kind, proof_reference, reason, state, end_reason, requested_by, requested_at, warned_at, completable_from, expires_at, ended_at, ended_by, end_text) values ($1, $2, $3, '9876500001', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
         [
           ids[i],
           seed.accountId,

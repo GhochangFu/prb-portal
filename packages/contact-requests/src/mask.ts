@@ -8,9 +8,9 @@ export function maskMobile(mobile: string): string {
 }
 
 // 'a1@example.test' gives 'a1***@example.test': the first 2 code points of the local part (1 when
-// it has 1), '***@', the domain.
+// it has 1), '***@', the domain. '' (a legacy account with no e-mail address) gives ''.
 export function maskEmail(email: string): string {
-  return maskStaffEmail(email);
+  return email === '' ? '' : maskStaffEmail(email);
 }
 
 // The old and the new value of an audit event: only the values that the request changes, masked,

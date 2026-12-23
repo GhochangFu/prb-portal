@@ -12,7 +12,7 @@ export {
   stateAt,
 } from './rules.js';
 export type { ContactRequest, EndReason, Lost, RequestState } from './rules.js';
-export { REASON_MAX, REFERENCE_MAX, parseCreateBody } from './parse.js';
+export { REASON_MAX, REFERENCE_MAX, parseCancelBody, parseCreateBody } from './parse.js';
 export type { CreateInput } from './parse.js';
 export { maskEmail, maskMobile, requestAuditValue } from './mask.js';
 export { ContactRequestError, ContactRequestInputError } from './errors.js';
