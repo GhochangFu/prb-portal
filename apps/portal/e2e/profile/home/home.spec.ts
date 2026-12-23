@@ -52,6 +52,8 @@ test('TC-R1-97-23 banner and the 4 steps', async ({ page, drives }) => {
       t(lang, 'home.steps.3.title'),
       t(lang, 'home.steps.4.title'),
     ]);
+    // The open drives have a fee for each category (TC-R1-97-100).
+    await expect(main.locator('ol > li p').last()).toHaveText(t(lang, 'home.steps.4.bodyFee'));
     const hrefs = await main
       .getByRole('link')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));

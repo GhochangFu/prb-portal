@@ -129,6 +129,46 @@ describe('the home page', () => {
     expect(unknown.textContent).not.toContain('No fee');
   });
 
+  it('TC-R1-97-100 step 4 asks for the fee first when an open drive has a fee', () => {
+    const KEEP = {
+      en: 'Keep the PDF and your application number.',
+      bn: 'পিডিএফ ও আবেদন নম্বর রেখে দিন।',
+    };
+    const PAY = {
+      en: 'Pay the fee first. Then keep the PDF and your application number.',
+      bn: 'প্রথমে ফি জমা দিন। তারপর পিডিএফ ও আবেদন নম্বর রেখে দিন।',
+    };
+    const PAY_SOME = {
+      en: 'Pay the fee first, if there is one for you. Then keep the PDF and your application number.',
+      bn: 'আপনার জন্য ফি থাকলে প্রথমে তা জমা দিন। তারপর পিডিএফ ও আবেদন নম্বর রেখে দিন।',
+    };
+    const noOnline = testDrive('t_offline', { fee: null });
+    const someCategories = testDrive('t_some', { fee: { minPaise: 0, maxPaise: 17000 } });
+    const soon = viewAt(C0U, D4_FACTS);
+    const windows = soon.status === 'ok' ? soon.drives.map((drive) => drive.window) : [];
+    expect(windows).toContain('upcoming');
+    expect(windows).not.toContain('open');
+    const cases: [string, PublicDrivesView, Record<Lang, string>][] = [
+      ['no open drive', viewAt(CE, D4_FACTS), KEEP],
+      ['no data', { status: 'unavailable' }, KEEP],
+      ['a drive with no fee', viewAt(C3, [T_FREE]), KEEP],
+      ['no online fee and no fee', viewAt(C3, [noOnline, T_FREE]), KEEP],
+      ['1 drive, a fee for each category', viewAt(C3, [T_ONE]), PAY],
+      ['each open drive has a fee', viewAt(C3, D4_FACTS), PAY],
+      ['a fee only for some categories', viewAt(C3, [someCategories]), PAY_SOME],
+      ['a fee only in some drives', viewAt(C3, [T_ONE, T_FREE]), PAY_SOME],
+      ['a fee in 1 drive, not known in 1', viewAt(C3, [T_ONE, noOnline]), PAY_SOME],
+      ['drives with a fee that open soon', soon, KEEP],
+    ];
+    for (const [name, data, expected] of cases) {
+      for (const lang of LANGS) {
+        const steps = texts(show(lang, data), '.rb-home-step p');
+        expect(steps, `${name} ${lang}`).toHaveLength(4);
+        expect(steps[3], `${name} ${lang}`).toBe(expected[lang]);
+      }
+    }
+  });
+
   it('TC-R1-97-30 keep these ready', () => {
     const D4_RULES = ['JPEG, 10 KB to 50 KB, 138 x 177 px', 'JPEG, 10 KB to 30 KB, 350 x 90 px'];
     const UP_RULES = [
