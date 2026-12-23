@@ -9,3 +9,7 @@ eb638c294585a2c1dd828f6a170944781aa468c5:packages/db/test/audit-tables.test.ts:g
 # a065b6c (R1-07, branch claude/r1-07-staff-accounts): FIRST_PASSWORD_ALPHABET is the list of the
 # characters of a first password, not a secret. R1-07 puts an inline gitleaks:allow on the line.
 a065b6cca6cc46fe8c76f592f244bccd33732707:packages/staff/src/first-password.ts:generic-api-key:5
+#
+# a21b1f6 (R1-106): an invented first password of a unit test of the page that shows it. It was
+# never a password of an account. The test now uses a value that starts with "fake-".
+a21b1f6634f429572aca38f58b1f878d7fbe577a:apps/console/test/staff-new-form.test.tsx:generic-api-key:12
