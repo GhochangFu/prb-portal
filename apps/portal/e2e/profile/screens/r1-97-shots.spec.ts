@@ -145,6 +145,8 @@ test.describe('the screenshots of the page layouts', () => {
     await apps.copy();
     await take(browser, world, { name: 'dashboard-draft', path: '/dashboard', input: draft });
     const { input } = await withRows(page, drives, apps, P1);
+    // The draft of the row wbp_si_2024: the dashboard reads its steps.
+    expect((await apply.draft(page, 'wbp_si_2024')).status()).toBe(201);
     await take(browser, world, { name: 'dashboard-applications', path: '/dashboard', input });
   });
 

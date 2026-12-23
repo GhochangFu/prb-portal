@@ -456,6 +456,20 @@ describe('the registration complete', () => {
     expectNoSecret(c.logs.text, ['ananyamondal', P1]);
   });
 
+  it('TC-R1-97-83 the server refuses 9 letters and accepts 10 letters', async () => {
+    const w = world();
+    const c = await w.c();
+    const r = await readyDraft(w, c);
+    const refused = await completeDraft(c, r, 'Abcdefgh1');
+    expectError(refused, 422, 'password_too_short');
+    expect(refused.text).not.toContain('Abcdefgh1');
+    expect(await accountCount(w)).toBe(0);
+    const res = await completeDraft(c, r, 'Abcdefgh12');
+    expect(res.status).toBe(201);
+    expect(await accountCount(w)).toBe(1);
+    expectNoSecret(c.logs.text, ['Abcdefgh1', 'Abcdefgh12']);
+  });
+
   it('TC-R1-06-47 a password in NFD and in NFC is the same password', async () => {
     const w = world();
     const c = await w.c();

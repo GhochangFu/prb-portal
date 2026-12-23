@@ -144,5 +144,9 @@
   "account.session.title": "২ মিনিট পরে আপনার সেশন শেষ হবে",
   "account.session.body": "চালিয়ে যেতে লগ ইন থাকুন।",
   "account.session.stay": "লগ ইন থাকুন",
-  "account.session.logOut": "লগ আউট"
+  "account.session.logOut": "লগ আউট",
+  "account.password.rule.length": "অন্তত {min}টি অক্ষর",
+  "account.password.rule.met": "পূরণ হয়েছে",
+  "account.password.rule.notMet": "এখনও পূরণ হয়নি",
+  "account.password.rule.announce": "পাসওয়ার্ডে {min}টি বা তার বেশি অক্ষর আছে।"
 }

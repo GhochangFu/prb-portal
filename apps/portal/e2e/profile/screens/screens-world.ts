@@ -25,12 +25,12 @@ export const CARDS = [
   { name: 'WBP SI / LSI 2024', number: 'SUBINSP2024', last: undefined },
 ] as const;
 
-/** The 4 destinations of the dashboard, in order: the text key and the path. */
+/** The 4 tiles of the dashboard, in order (R1-97): the key of the label and the path. */
 export const DESTS = [
-  { key: 'nav.adverts', path: '/drives' },
-  { key: 'nav.applications', path: '/applications' },
-  { key: 'nav.admit', path: '/admit-cards' },
-  { key: 'nav.profile', path: '/profile' },
+  { key: 'dashboard.tile.lastDate', path: '/drives' },
+  { key: 'dashboard.tile.profile', path: '/profile' },
+  { key: 'dashboard.tile.applications', path: '/applications' },
+  { key: 'dashboard.tile.admit', path: '/admit-cards' },
 ] as const;
 
 /**

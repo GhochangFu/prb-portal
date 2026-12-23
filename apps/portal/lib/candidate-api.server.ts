@@ -28,31 +28,45 @@ export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
 /** The session cookie of R1-06. The page reads it, and each call to C sends it. */
 export const SESSION_COOKIE = '__Host-prb_session';
 
-/** Each call to C stops after this time; the portal then shows its error page. */
+/**
+ * Each call to C stops after this time; the portal then shows its error page. A page with parts (the
+ * dashboard, R1-97) gives its own shorter time to the reads that it uses.
+ */
 export const CANDIDATE_API_TIMEOUT_MS = 10_000;
 
 // GET of a path of C with the session cookie.
-function get(path: string, sessionToken: string): Promise<Response> {
+function get(
+  path: string,
+  sessionToken: string,
+  timeoutMs = CANDIDATE_API_TIMEOUT_MS,
+): Promise<Response> {
   return fetch(`${candidateApiUrl()}${path}`, {
     headers: { cookie: `${SESSION_COOKIE}=${sessionToken}` },
     cache: 'no-store',
-    signal: AbortSignal.timeout(CANDIDATE_API_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 
 // GET of a path of C with the session. No token, or 401: unauthorized. Each other status that is
 // not 200, and a timeout, throws: the portal shows its error page.
-async function load(path: string, sessionToken: string | undefined): Promise<Loaded<unknown>> {
+async function load(
+  path: string,
+  sessionToken: string | undefined,
+  timeoutMs?: number,
+): Promise<Loaded<unknown>> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
-  const res = await get(path, sessionToken);
+  const res = await get(path, sessionToken, timeoutMs);
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
   return { status: 'ok', value: (await res.json()) as unknown };
 }
 
 /** GET /candidate/v1/profile. */
-export async function loadProfile(sessionToken: string | undefined): Promise<Loaded<ProfileView>> {
-  const loaded = await load('/candidate/v1/profile', sessionToken);
+export async function loadProfile(
+  sessionToken: string | undefined,
+  timeoutMs?: number,
+): Promise<Loaded<ProfileView>> {
+  const loaded = await load('/candidate/v1/profile', sessionToken, timeoutMs);
   return loaded.status === 'ok' ? { status: 'ok', value: loaded.value as ProfileView } : loaded;
 }
 
@@ -88,8 +102,9 @@ export async function loadContactRequest(
 /** GET /candidate/v1/drives (R1-13): the drives with the eligibility of the profile. */
 export async function loadDrives(
   sessionToken: string | undefined,
+  timeoutMs?: number,
 ): Promise<Loaded<DriveListResponse>> {
-  const loaded = await load('/candidate/v1/drives', sessionToken);
+  const loaded = await load('/candidate/v1/drives', sessionToken, timeoutMs);
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseDriveListResponse(loaded.value);
@@ -136,8 +151,9 @@ async function jsonOf(res: Response): Promise<unknown> {
 /** GET /candidate/v1/applications (R1-23): the applications of the candidate summary. */
 export async function loadApplications(
   sessionToken: string | undefined,
+  timeoutMs?: number,
 ): Promise<Loaded<ApplicationsResponse>> {
-  const loaded = await load('/candidate/v1/applications', sessionToken);
+  const loaded = await load('/candidate/v1/applications', sessionToken, timeoutMs);
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseApplicationsResponse(loaded.value);
@@ -176,11 +192,13 @@ async function errorBodyOf(res: Response): Promise<Record<string, unknown> | und
 export async function loadDraft(
   sessionToken: string | undefined,
   driveCode: string,
+  timeoutMs?: number,
 ): Promise<LoadedDraft> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
   const res = await get(
     `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application`,
     sessionToken,
+    timeoutMs,
   );
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status === 404 || res.status === 409 || res.status === 503) {
@@ -218,11 +236,13 @@ export type LoadedEdit =
 export async function loadApplicationEdit(
   sessionToken: string | undefined,
   driveCode: string,
+  timeoutMs?: number,
 ): Promise<LoadedEdit> {
   if (sessionToken === undefined || sessionToken === '') return { status: 'unauthorized' };
   const res = await get(
     `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/edit`,
     sessionToken,
+    timeoutMs,
   );
   if (res.status === 401) return { status: 'unauthorized' };
   if (res.status === 404 || res.status === 409 || res.status === 503) {
