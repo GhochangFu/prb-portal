@@ -12,7 +12,7 @@ import {
   t,
 } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { feeText, timeLeftText } from './texts';
+import { feeText, keepTogether, timeLeftText } from './texts';
 
 function AdvertisementNo({ lang, drive }: { lang: Lang; drive: PublicDrive }): ReactElement {
   // The number is in the mono font, so the text of the line is split at its placeholder.
@@ -57,11 +57,13 @@ export function DrivePanel({
     <article className="rb-home-drive">
       <div className="rb-home-slab">
         <p className="rb-home-pill">{t(lang, 'home.open.pill')}</p>
-        <Heading>{name}</Heading>
+        <Heading>{keepTogether(name)}</Heading>
         <AdvertisementNo lang={lang} drive={drive} />
         <p className="rb-home-last">
           {t(lang, 'home.open.lastDate')}
-          <time dateTime={drive.closesAtInstant}>{formatDateTime(drive.closesAt, lang)}</time>
+          <time dateTime={drive.closesAtInstant}>
+            {keepTogether(formatDateTime(drive.closesAt, lang))}
+          </time>
         </p>
         <Button variant="secondary" href={languageHref(PORTAL_ROUTES.adverts, lang)}>
           <span>
@@ -77,17 +79,17 @@ export function DrivePanel({
         {drive.fee === null ? null : (
           <Tile label={t(lang, 'home.open.fee')} value={feeText(lang, drive.fee)} />
         )}
-        <Tile
-          label={t(lang, 'home.open.edit')}
-          value={
-            edit === null
-              ? t(lang, 'home.edit.none')
-              : t(lang, 'home.edit.range', {
-                  from: formatDate(edit.opensAt, lang),
-                  to: formatDate(edit.closesAt, lang),
-                })
-          }
-        />
+        {/* null: the public data has no window. The advertisement can have one that the portal does
+            not open, so the page does not say that there is none. */}
+        {edit === null ? null : (
+          <Tile
+            label={t(lang, 'home.open.edit')}
+            value={t(lang, 'home.edit.range', {
+              from: formatDate(edit.opensAt, lang),
+              to: formatDate(edit.closesAt, lang),
+            })}
+          />
+        )}
       </dl>
     </article>
   );
@@ -139,11 +141,13 @@ export function OpensSoon({
       <ul className="rb-home-soon">
         {drives.map((drive) => (
           <li key={drive.driveCode}>
-            <h3>{drive.names[lang]}</h3>
+            <h3>{keepTogether(drive.names[lang])}</h3>
             <AdvertisementNo lang={lang} drive={drive} />
             <p>
               <time dateTime={drive.opensAtInstant}>
-                {t(lang, 'drives.opensOn', { date: formatDateTime(drive.opensAt, lang) })}
+                {keepTogether(
+                  t(lang, 'home.soon.opens', { date: formatDateTime(drive.opensAt, lang) }),
+                )}
               </time>
             </p>
           </li>

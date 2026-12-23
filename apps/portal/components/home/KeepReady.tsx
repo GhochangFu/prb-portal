@@ -30,9 +30,9 @@ function fill(text: string, values: Readonly<Record<string, ReactNode>>): ReactN
 
 function Rule({ lang, rule }: { lang: Lang; rule: Uploads[Slot] }): ReactElement {
   const size = (bytes: number): ReactNode => (
-    <>
+    <span className="rb-home-keep">
       {kbText(bytes, lang)} {latin('KB')}
-    </>
+    </span>
   );
   // image/jpeg gives JPEG, application/pdf gives PDF.
   const format = rule.contentTypes.map((type) => type.replace(/^.*\//, '').toUpperCase());
@@ -41,16 +41,22 @@ function Rule({ lang, rule }: { lang: Lang; rule: Uploads[Slot] }): ReactElement
     min: size(rule.minBytes),
     max: size(rule.maxBytes),
   };
+  if (!('widthPx' in rule)) {
+    return <p className="rb-home-ready-rule">{fill(t(lang, 'home.ready.file'), values)}</p>;
+  }
+  // The picture size is the last part of the text.
+  const text = t(lang, 'home.ready.image');
+  const at = text.indexOf('{width}');
   return (
     <p className="rb-home-ready-rule">
-      {'widthPx' in rule
-        ? fill(t(lang, 'home.ready.image'), {
-            ...values,
-            width: digits(String(rule.widthPx), lang),
-            height: digits(String(rule.heightPx), lang),
-            unit: latin('px'),
-          })
-        : fill(t(lang, 'home.ready.file'), values)}
+      {fill(text.slice(0, at), values)}
+      <span className="rb-home-keep">
+        {fill(text.slice(at), {
+          width: digits(String(rule.widthPx), lang),
+          height: digits(String(rule.heightPx), lang),
+          unit: latin('px'),
+        })}
+      </span>
     </p>
   );
 }

@@ -76,13 +76,15 @@ export function NoticeSearch({ lang, rows }: { lang: Lang; rows: NoticeRow[] }):
                   }}
                 />
               </div>
-              <button
-                type="button"
-                className="rb-btn rb-btn-secondary rb-home-clear"
-                onClick={clear}
-              >
-                {t(lang, 'home.search.clear')}
-              </button>
+              {query === '' ? null : (
+                <button
+                  type="button"
+                  className="rb-btn rb-btn-secondary rb-home-clear"
+                  onClick={clear}
+                >
+                  {t(lang, 'home.search.clear')}
+                </button>
+              )}
             </div>
           </>
         ) : null}

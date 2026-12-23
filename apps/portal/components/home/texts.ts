@@ -2,6 +2,20 @@
 import type { PublicFee, PublicNotice, TimeLeft } from '@prb/eligibility';
 import { formatDateTime, formatNumber, formatPaise, type Lang, t } from '@prb/ui';
 
+const NBSP = '\u00a0';
+
+/**
+ * The text for the page, with a no-break space where a line must not end: before a slash
+ * (`Constable / Lady`), after a day or before am and pm (`7 April`, `11:59 pm`), and between the
+ * Bengali part of the day and the time (`রাত ১১:৫৯`).
+ */
+export function keepTogether(text: string): string {
+  return text
+    .replaceAll(' / ', `${NBSP}/ `)
+    .replace(/(^|[^0-9০-৯])([0-9০-৯]{1,2}) (?=\p{L})/gu, `$1$2${NBSP}`)
+    .replace(/([\p{L}\p{M}]) (?=[0-9০-৯]{1,2}:[0-9০-৯]{2})/gu, `$1${NBSP}`);
+}
+
 const UNIT_KEYS = {
   days: ['timeLeft.day', 'timeLeft.days'],
   hours: ['timeLeft.hour', 'timeLeft.hours'],
