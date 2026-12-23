@@ -14,6 +14,7 @@ import {
   R1_97_EDIT_KEYS,
   R1_97_HOME_KEYS,
   R1_97_KEYS,
+  beforeR197,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -181,9 +182,9 @@ describe('the texts of R1-97', () => {
         ['bn', bn],
       ] as const) {
         // R1-105 came later.
-        const old = Object.entries(messages).filter(
-          ([key]) => !pair.keys.includes(key) && !R1_105_KEYS.includes(key),
-        );
+        const old = Object.entries(messages)
+          .filter(([key]) => !pair.keys.includes(key) && !R1_105_KEYS.includes(key))
+          .map(beforeR197);
         expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
           pair.sha256[lang],
         );
