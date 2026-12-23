@@ -21,7 +21,7 @@ import {
 } from '@prb/ui';
 import { Fragment, type ReactElement } from 'react';
 import { startHref } from '../../lib/drive-paths';
-import { keepTogether } from '../home/texts';
+import { keepTogether, ruleText } from '../home/texts';
 import { rowsOf } from './rows';
 
 // The title of each profile section. "Language" and the key of the language switch have the same
@@ -75,11 +75,6 @@ function Fact({ text, value }: { text: string; value: string }): ReactElement {
       </strong>
     </>
   );
-}
-
-/** The text of a rule on the page: a date in it also keeps its year on the same line. */
-function ruleText(text: string): string {
-  return keepTogether(text).replace(/([0-9০-৯]\u00a0[\p{L}\p{M}]+) (?=[0-9০-৯]{4})/gu, '$1\u00a0');
 }
 
 export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem }): ReactElement {

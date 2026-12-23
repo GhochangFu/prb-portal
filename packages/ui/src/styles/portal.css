@@ -3644,3 +3644,168 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
   :is(.rb-rule-ok, .rb-rule-no, .rb-rule-unknown) {
   border-radius: 1rem;
 }
+
+/* R1-97: application steps */
+/* ---------- Condensed application pages: title line, step bar, read card, start card ---------- */
+.rb-portal .rb-la-title {
+  padding-bottom: 0.25rem;
+  border-bottom: var(--border-card) solid var(--line);
+}
+/* The 2 parts of a drive name with a slash: a line ends after the slash. */
+.rb-portal .rb-namepart {
+  display: inline-block;
+  vertical-align: top;
+}
+/* Each step is as wide as its name, so that the names are on 1 line. On a tablet a name can have 2
+ * lines. No word breaks in the middle: with no space (A+) a step goes to the next row. */
+@media (width >= 768px) {
+  .rb-portal .rb-hstepper-list {
+    flex-wrap: wrap;
+  }
+  .rb-portal .rb-hstepper-list > li {
+    flex: 1 1 auto;
+  }
+  .rb-portal .rb-hstep {
+    padding: 0.25rem 0.625rem;
+  }
+  .rb-portal .rb-hstep-state {
+    line-height: 1rem;
+  }
+  html[lang='bn'] .rb-portal .rb-hstep-state {
+    line-height: 1.125rem;
+  }
+  /* The foot of a step: the button at the right side, the note at the left side. */
+  .rb-portal .rb-hstepper ~ .rb-workspace .rb-stepcard-foot {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+  .rb-portal .rb-hstepper ~ .rb-workspace .rb-stepcard-note {
+    margin-left: 0;
+  }
+}
+
+@media (768px <= width < 1200px) {
+  .rb-portal .rb-hstepper-list > li {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  .rb-portal .rb-hstep-name {
+    overflow-wrap: break-word;
+  }
+}
+
+/* The heads of the side cards. */
+.rb-portal .rb-workspace .rb-sidecard > h2 {
+  margin: calc(-1 * var(--density-card-pad)) calc(-1 * var(--density-card-pad)) 0.25rem;
+  padding: 0.375rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-workspace .rb-sidetable tbody tr:first-child,
+.rb-portal :is(.rb-workspace, .rb-start) .rb-sidetable thead th {
+  border-top: 0;
+}
+
+/* The values of the profile: a card with a head, and a text for each value. */
+.rb-portal .rb-readcard {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+}
+.rb-portal .rb-readcard > .rb-grouphead {
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-readcard > .rb-fieldgrid {
+  padding: 0.5rem 0.75rem 0.625rem;
+  row-gap: 0.5rem;
+}
+.rb-portal .rb-readcard .rb-rofield {
+  gap: 0;
+}
+.rb-portal .rb-readcard .rb-rofield > .rb-label {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.rb-portal .rb-readcard .rb-rofield-value {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+.rb-portal .rb-readcard .rb-rofield-value > :is(.rb-ctl-icon, .rb-ctl-mark) {
+  display: none;
+}
+@media (width < 768px) {
+  .rb-portal .rb-readcard > .rb-grouphead {
+    padding-block: 0;
+  }
+  /* 2 columns on a phone; 1 column when the text is large. */
+  .rb-portal .rb-readcard > .rb-fieldgrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  }
+}
+
+/* The start page: the card has a head, a body and a foot. */
+.rb-portal .rb-la-card.rb-start {
+  padding: 0;
+}
+.rb-portal .rb-start > h2 {
+  padding: 0.5rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-start-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem var(--density-card-pad);
+}
+.rb-portal .rb-start-body > :is(p, .rb-notice) {
+  margin: 0;
+}
+/* The link of the notice starts at the left edge of its text. */
+.rb-portal .rb-start-body .rb-notice p > .rb-btn-tertiary {
+  padding-left: 0;
+}
+.rb-portal .rb-start-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem var(--density-card-pad);
+  border-top: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.rb-portal .rb-start-foot > :is(p, .rb-notice) {
+  margin: 0;
+}
+.rb-portal .rb-start-foot > .rb-notice {
+  flex: 1 0 100%;
+}
+@media (width < 768px) {
+  /* The result is below its rule. */
+  .rb-portal .rb-start-body .rb-sidetable tbody td {
+    padding-left: 0;
+  }
+  .rb-portal .rb-start-foot > p,
+  .rb-portal .rb-start-foot .rb-btn {
+    width: 100%;
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-workspace .rb-sidecard > h2,
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-start > h2 {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-start-foot {
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-readcard {
+  border-radius: var(--radius-control);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-readcard > .rb-grouphead {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0 0;
+}
