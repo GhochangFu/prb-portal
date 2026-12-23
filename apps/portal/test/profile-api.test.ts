@@ -111,6 +111,10 @@ describe('the server calls to C', () => {
       const res = proxy(new NextRequest(`http://localhost${path}`));
       expect(res.headers.get('cache-control'), path).toBe('no-store');
     }
-    expect(proxy(new NextRequest('http://localhost/')).headers.get('cache-control')).toBeNull();
+    // R1-97 D-9: the home page has no-store also, so the page with no such rule is /drives.
+    const cacheOf = (path: string): string | null =>
+      proxy(new NextRequest(`http://localhost${path}`)).headers.get('cache-control');
+    expect(cacheOf('/')).toBe('no-store');
+    expect(cacheOf('/drives')).toBeNull();
   });
 });

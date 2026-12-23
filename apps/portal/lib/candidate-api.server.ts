@@ -1,12 +1,16 @@
 // The calls of the server pages to the candidate group C (planner decision P16). This file and
 // lib/candidate-api.client.ts are the only files of the portal that call C. Each call sends only
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
+// The public read of R1-97 (fetchPublicDrives) is different: it sends no cookie, and
+// lib/public-drives.server.ts keeps a copy of its answer, which has only public facts.
 import 'server-only';
 import { parseDraftView, type DraftView } from '@prb/application/form';
 import {
   parseDriveListResponse,
+  parsePublicDrivesResponse,
   type DriveListResponse,
   type ProfileSection,
+  type PublicDrivesResponse,
 } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import {
@@ -78,6 +82,42 @@ export async function loadDrives(
   const value = parseDriveListResponse(loaded.value);
   if (value === null) throw new Error('candidate_api_bad_answer');
   return { status: 'ok', value };
+}
+
+/** The public read stops after this time: the home page must not wait for a slow API (R1-97). */
+export const PUBLIC_DRIVES_TIMEOUT_MS = 2000;
+
+/**
+ * GET /candidate/v1/public/drives (R1-97) with no cookie and no value of a visitor. A status that is
+ * not 200, a time-out (the body included) and an answer of another shape throw.
+ */
+export async function fetchPublicDrives(): Promise<PublicDrivesResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new Error('candidate_api_timeout'));
+  }, PUBLIC_DRIVES_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${candidateApiUrl()}/candidate/v1/public/drives`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
+    const value = parsePublicDrivesResponse(await jsonOf(res));
+    if (value === null) throw new Error('candidate_api_bad_answer');
+    return value;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The JSON body, or null for a text that is not JSON. A time-out still throws.
+async function jsonOf(res: Response): Promise<unknown> {
+  try {
+    return (await res.json()) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
 }
 
 /** GET /candidate/v1/applications (R1-23): the applications of the candidate summary. */

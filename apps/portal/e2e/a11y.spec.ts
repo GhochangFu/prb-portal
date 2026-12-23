@@ -185,9 +185,10 @@ for (const theme of THEMES) {
           name: `${e.tagName.toLowerCase()} ${e.textContent.trim().slice(0, 40)}`,
           field: e.matches('input, select, textarea, .rb-otp input'),
           // R1-96: the current link of the menu bar is a light tab: the ring of the page.
+          // R1-97: the banner of the home page is navy and its panel is orange.
           inverse:
-            e.closest('.rb-utility, .rb-banner, .rb-footer') !== null &&
-            !e.matches('.rb-bar-nav a[aria-current]'),
+            e.closest('.rb-utility, .rb-banner, .rb-footer, .rb-home-hero, .rb-home-slab') !==
+              null && !e.matches('.rb-bar-nav a[aria-current]'),
           // R1-96: a link fills the height of the orange menu bar, so its ring is inside.
           inBar: e.matches('.rb-bar-nav a'),
           style: s.outlineStyle,

@@ -13,6 +13,7 @@ import {
   R1_65_KEYS,
   R1_93_KEYS,
   R1_96_KEYS,
+  R1_97_KEYS,
   R1_68_KEYS,
   R1_69_KEYS,
   R1_22_KEYS,
@@ -55,6 +56,7 @@ const LATER = [
   ...R1_65_KEYS,
   ...R1_93_KEYS,
   ...R1_96_KEYS,
+  ...R1_97_KEYS,
 ];
 
 /** The existing keys that the new components use. */

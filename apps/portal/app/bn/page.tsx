@@ -1,5 +1,5 @@
-import { HomeContent } from '../home-content';
+import { homePage } from '../home-content';
 
 export default function BengaliHomePage() {
-  return <HomeContent lang="bn" />;
+  return homePage('bn');
 }

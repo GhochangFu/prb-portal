@@ -12,6 +12,7 @@ import { AuditViewModule } from './audit-view/audit-view.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DrivePublishModule } from './drive-publish/drive-publish.module.js';
 import { DriveListModule } from './drives/drive-list.module.js';
+import { PublicDrivesModule } from './drives/public-drives.module.js';
 import { DuplicateModule } from './duplicate/duplicate.module.js';
 import { HoldModule } from './hold/hold.module.js';
 import { MastersModule } from './masters/masters.module.js';
@@ -33,6 +34,7 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     MastersModule,
     ProfileModule,
     DriveListModule,
+    PublicDrivesModule,
     ApplicationDraftModule,
     ApplicationFilesModule,
     ApplicationPdfModule,

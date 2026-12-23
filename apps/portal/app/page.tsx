@@ -1,5 +1,5 @@
-import { HomeContent } from './home-content';
+import { homePage } from './home-content';
 
 export default function HomePage() {
-  return <HomeContent lang="en" />;
+  return homePage('en');
 }
