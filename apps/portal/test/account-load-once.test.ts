@@ -17,7 +17,8 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
-const { loadAccountView, loadSessionUser } = await import('../lib/account-api.server.js');
+const { homeSessionUser, loadAccountView, loadSessionUser } =
+  await import('../lib/account-api.server.js');
 const { loadAccount } = await import('../lib/candidate-api.server.js');
 
 const TOKEN = 'b'.repeat(43);
@@ -64,5 +65,48 @@ describe('the account of the session in 1 request', () => {
     expect(view).toStrictEqual({ status: 'ok', value: VIEW });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:3104/candidate/v1/account');
+  });
+
+  it('TC-R1-97-94 homeSessionUser', async () => {
+    const token = (n: number): string => String(n).repeat(43);
+    const ok = (): Response => new Response(JSON.stringify(VIEW), { status: 200 });
+    // No cookie: no call.
+    expect(await homeSessionUser(undefined)).toBeUndefined();
+    expect(await homeSessionUser('')).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }));
+    expect(await homeSessionUser(token(1))).toBeUndefined();
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    expect(await homeSessionUser(token(2))).toBeUndefined();
+
+    // The header and the page of 1 request: 1 call.
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValueOnce(ok());
+    const users = await Promise.all([homeSessionUser(token(3)), homeSessionUser(token(3))]);
+    const user = { name: 'ANANYA MONDAL', registrationNo: 'WBPRB26R0000001' };
+    expect(users).toStrictEqual([user, user]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // An account request of 5 s: the page waits 2 s and shows the view of a visitor.
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => {
+              resolve(ok());
+            }, 5000);
+          }),
+      );
+      const settled = vi.fn<(value: unknown) => void>();
+      void homeSessionUser(token(4)).then(settled);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledExactlyOnceWith(undefined);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

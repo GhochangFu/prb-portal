@@ -61,6 +61,17 @@ describe('the proxy and the account pages', () => {
     expect(gallery).toBe(portal);
   });
 
+  it('TC-R1-97-38 (proxy) the home page has no-store', () => {
+    // The header of the home page has the name of the session.
+    expect(cacheOf('/')).toBe('no-store');
+    expect(cacheOf('/bn')).toBe('no-store');
+    expect(cacheOf('/drives')).toBeNull();
+    expect(cacheOf('/applications')).toBeNull();
+    const portal = readFileSync(new URL('../proxy.ts', import.meta.url), 'utf8');
+    const gallery = readFileSync(new URL('../../ui-gallery/proxy.ts', import.meta.url), 'utf8');
+    expect(gallery).toBe(portal);
+  });
+
   // A client sets these headers as it likes: they must not skip the proxy (the CSP and no-store).
   it('TC-R1-44-77 (prefetch) a prefetch request of an account page runs the proxy', () => {
     const prefetch: Record<string, string>[] = [
