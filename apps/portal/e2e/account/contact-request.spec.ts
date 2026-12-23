@@ -22,6 +22,7 @@ import {
   test,
   textOf,
   typeCodes,
+  UNKNOWN_NUMBER,
   type Lang,
 } from './contact-request-world';
 import { logInOnPage, otpBoxes, summary, typeOtp } from './flows';
@@ -85,10 +86,17 @@ test('TC-R1-105-83 a candidate confirms the new mobile number, then sets a new p
   ).toBeFocused();
   expect((await requests.rows()).map((row) => row.state)).toEqual(['completed']);
 
-  // TC-R1-105-88: "Back" 2 times shows no code, no contact value and no proof reference.
-  for (let index = 0; index < 2; index += 1) {
+  // TC-R1-105-88: "Back" to the page of the codes, then to the log-in page, shows no code, no contact
+  // value and no proof reference. The page after the end page makes "Back" go to the flow.
+  await page.goto('/reset-password');
+  for (const path of ['/contact-request', '/log-in']) {
     await page.goBack();
-    const html = await page.content();
+    await expect(page).toHaveURL(`${ORIGIN}${path}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const typed = await page
+      .locator('input')
+      .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    const html = `${await page.content()} ${typed.join('')} ${typed.join(' ')}`;
     for (const secret of [...codes, N1, E1, A1.mobile, A1.email, PROOF]) {
       expect(html, 'after Back').not.toContain(secret);
     }
@@ -143,14 +151,18 @@ test('TC-R1-105-83 the page is the same for a wrong date of birth and an unknown
   const start = (await world.messages()).length;
   const htmls: string[] = [];
   const refusals: string[] = [];
-  for (const dateOfBirth of [A1.dateOfBirth, '2002-08-14']) {
+  for (const [number, dateOfBirth] of [
+    [A1_NUMBER, A1.dateOfBirth],
+    [A1_NUMBER, '2002-08-14'],
+    [UNKNOWN_NUMBER, A1.dateOfBirth],
+  ] as const) {
     const context = await browser.newContext({ baseURL: ORIGIN });
     const p = await context.newPage();
     // The countdown stays at 1:00 while the test reads the page.
     await p.clock.install();
     await p.goto('/contact-request');
     await p.clock.pauseAt(Date.now() + 1_000);
-    await sendCodes(p, 'en', dateOfBirth);
+    await sendCodes(p, 'en', dateOfBirth, number);
     htmls.push(await mainHtml(p));
     await typeCodes(p, '000000', '000000');
     expect(await confirm(p)).toBe(422);
@@ -158,8 +170,9 @@ test('TC-R1-105-83 the page is the same for a wrong date of birth and an unknown
     refusals.push(await mainHtml(p));
     await context.close();
   }
-  expect(htmls[1]).toBe(htmls[0]);
-  expect(refusals[1]).toBe(refusals[0]);
+  expect(htmls).toHaveLength(3);
+  expect(new Set(htmls).size).toBe(1);
+  expect(new Set(refusals).size).toBe(1);
 
   // Only the right pair of values sends messages.
   await expect.poll(async () => (await world.messages()).slice(start).length).toBe(2);

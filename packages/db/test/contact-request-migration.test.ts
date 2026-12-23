@@ -415,6 +415,20 @@ describe('R1-105 the rights of contact_request', () => {
       }
     });
   });
+
+  it('TC-R1-105-70 (index) the requests of 1 account have an index in the order of the list', async () => {
+    const defs = await asOwner(
+      async (client) =>
+        (
+          await client.query<{ indexdef: string }>(
+            "select indexdef from pg_indexes where tablename = 'contact_request'",
+          )
+        ).rows,
+    );
+    expect(
+      defs.filter(({ indexdef }) => indexdef.endsWith('(account_id, requested_at DESC, id)')),
+    ).toHaveLength(1);
+  });
 });
 
 describe('R1-105 the state functions of contact_request', () => {

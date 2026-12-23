@@ -458,6 +458,7 @@ export const R1_105_KEYS: readonly string[] = [
   'contactRequest.banner.from',
   'contactRequest.banner.notYet',
   'contactRequest.banner.ask',
+  'contactRequest.banner.unavailable',
   'contactRequest.refuse',
   'contactRequest.confirm.title',
   'contactRequest.confirm.text',

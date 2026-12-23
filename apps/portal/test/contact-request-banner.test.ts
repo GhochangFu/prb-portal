@@ -195,6 +195,63 @@ describe('the read of the own contact change request', () => {
     const hidden = render(await dashboardPage('en')).container;
     expect(hidden.textContent).not.toContain(t('en', 'contactRequest.banner.title'));
   });
+
+  // The answer of each request of the dashboard: only the contact request changes.
+  function dashboard(contact: () => Response): void {
+    vi.stubEnv('CANDIDATE_API_URL', 'http://127.0.0.1:3104');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.endsWith('/contact-request')
+            ? contact()
+            : new Response(JSON.stringify({ applications: [] })),
+        ),
+      ),
+    );
+  }
+
+  it('TC-R1-105-93 the banner is directly after the h1 and before the next action', async () => {
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    dashboard(() => new Response(JSON.stringify(BODY)));
+    const { container } = render(await dashboardPage('en'));
+    const parts = [...(container.querySelector('.rb-dash-page')?.children ?? [])];
+    expect(parts[0]?.querySelector('h1')).not.toBeNull();
+    expect(parts[1]?.classList.contains('rb-contact-banner')).toBe(true);
+    expect(parts[2]?.classList.contains('rb-dash-next')).toBe(true);
+  });
+
+  it('TC-R1-105-93 a failed read makes only the banner fail, and the page says it', async () => {
+    const lines: string[] = [];
+    vi.spyOn(process.stderr, 'write').mockImplementation((line) => {
+      lines.push(String(line));
+      return true;
+    });
+    for (const contact of [
+      () => new Response('{}', { status: 500 }),
+      () => new Response(JSON.stringify({ ...BODY, lost: 'x' })),
+    ]) {
+      for (const lang of ['en', 'bn'] as const) {
+        lines.length = 0;
+        dashboard(contact);
+        const { container } = render(await dashboardPage(lang));
+        expect(container.textContent).toContain(t(lang, 'contactRequest.banner.unavailable'));
+        expect(container.textContent).not.toContain(t(lang, 'contactRequest.banner.title'));
+        expect(container.querySelector('.rb-dash-next')).not.toBeNull();
+        expect(container.querySelector('ul.rb-dash')).not.toBeNull();
+        const own = lines.filter((line) => line.includes('"part":"contact_request"'));
+        expect(own).toHaveLength(1);
+        expect(own[0]).toContain('dashboard_part_failed');
+        cleanup();
+      }
+    }
+  });
+
+  it('TC-R1-105-93 a 401 of the read goes to the log-in page', async () => {
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    dashboard(() => new Response('{}', { status: 401 }));
+    await expect(dashboardPage('en')).rejects.toThrow('NEXT_REDIRECT');
+  });
 });
 
 describe('the server page /contact-request', () => {

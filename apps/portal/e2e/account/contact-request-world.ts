@@ -15,6 +15,8 @@ import { codeFor, expect, test as base, type AccountWorld } from './support';
 
 export const T0 = Date.parse('2026-12-28T06:30:00.000Z');
 export const A1_NUMBER = 'WBPRB26R0000001';
+/** A right form with no account. */
+export const UNKNOWN_NUMBER = 'WBPRB26R0999999';
 export const N1 = '9876511111';
 export const E1 = 'new.a1@example.test';
 export const PROOF = 'WB-REF-77812';
@@ -158,8 +160,9 @@ export async function sendCodes(
   page: Page,
   lang: Lang = 'en',
   dateOfBirth: string = A1.dateOfBirth,
+  registrationNo: string = A1_NUMBER,
 ): Promise<void> {
-  await fillPerson(page, A1_NUMBER, dateOfBirth);
+  await fillPerson(page, registrationNo, dateOfBirth);
   const answer = answerOf(page, CODES);
   await mainButton(page, textOf(lang, 'contactRequest.send')).click();
   expect((await answer).status()).toBe(202);
