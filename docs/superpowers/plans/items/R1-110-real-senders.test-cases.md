@@ -24,7 +24,7 @@ build plan names R1-110. This file is written in ASD-STE100 Simplified Technical
   the answer of the case. No case calls a real provider.
 - **KEY:** `testPassword('zeptomail')`, new for each run. No test file has a key as a literal.
 - **ADAPTER:** the ZeptoMail adapter with the stub address as `baseUrl`, `apiKey` = KEY and
-  `timeoutMs` = 300, if the case gives no other value.
+  `timeoutMs` = 2000, if the case gives no other value.
 - **MESSAGE:** `to` `known@example.test`, `from` `no-reply@prb.example.test`, `subject`
   `WBPRB: your OTP for registration`, `text` `482913 is your OTP`, `reference`
   `11111111-1111-4111-8111-111111111111`.

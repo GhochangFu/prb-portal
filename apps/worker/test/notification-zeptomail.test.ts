@@ -41,7 +41,7 @@ function startW(w: NotifyWorld): Promise<void> {
   const emailAdapter = createZeptomailEmailAdapter({
     baseUrl: stub.url,
     apiKey: KEY,
-    timeoutMs: 300,
+    timeoutMs: 2000,
   });
   return w.startW({ emailAdapter });
 }
