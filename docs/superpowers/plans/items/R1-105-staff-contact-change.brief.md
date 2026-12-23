@@ -71,7 +71,8 @@ this risk. It must make it visible and limit it:
 - No mobile number, e-mail address, code or proof reference in a log line or a URL. The audit log shows the
   values masked. Copies of documents are **not** uploaded to this tool: only the kind and the reference.
 - New central migration for the request table, with the state changes only through its functions, and a grant only for the API role.
-- Messages in English and Bengali; the SMS texts need DLT templates from the Board.
+- Messages in English only (owner decision of 2026-12-23; before: English and Bengali). The portal pages stay in both
+  languages. The SMS texts need DLT templates from the Board.
 - A submitted application keeps its snapshot. Admit cards and later messages must use the new number: check each
   reader of the number.
 
