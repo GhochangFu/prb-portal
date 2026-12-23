@@ -95,6 +95,7 @@ test('TC-R1-97-38 no candidate value in a public page', async ({
 
 test('TC-R1-97-40 the limit of 1 address does not stop the home page', async ({
   page,
+  request,
   browser,
   drives,
   home,
@@ -111,13 +112,13 @@ test('TC-R1-97-40 the limit of 1 address does not stop the home page', async ({
     let sent = 0;
     let status = 200;
     while (status === 200 && sent < 1001) {
-      const answers = await Promise.all(Array.from({ length: 20 }, () => fetch(PUB)));
-      for (const answer of answers) await answer.arrayBuffer();
+      const answers = await Promise.all(Array.from({ length: 20 }, () => request.get(PUB)));
+      for (const answer of answers) await answer.dispose();
       sent += answers.length;
-      status = Math.max(...answers.map((answer) => answer.status));
+      status = Math.max(...answers.map((answer) => answer.status()));
     }
     expect(status, `${String(sent)} requests`).toBe(429);
-    expect((await fetch(PUB)).status).toBe(429);
+    expect((await request.get(PUB)).status()).toBe(429);
 
     for (let visit = 1; visit <= 3; visit += 1) {
       const context = await browser.newContext({ baseURL: ORIGIN });
@@ -127,10 +128,10 @@ test('TC-R1-97-40 the limit of 1 address does not stop the home page', async ({
       await expect(panels(visitor).getByRole('heading')).toHaveText(NAMES.wbp_si_2024);
       await context.close();
     }
-    expect((await fetch(PUB)).status, 'the limit is still full').toBe(429);
+    expect((await request.get(PUB)).status(), 'the limit is still full').toBe(429);
     expect(performance.now() - start).toBeLessThan(120_000);
   } finally {
     await home.clearLimit();
   }
-  expect((await fetch(PUB)).status).toBe(200);
+  expect((await request.get(PUB)).status()).toBe(200);
 });

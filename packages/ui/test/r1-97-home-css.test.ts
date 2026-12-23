@@ -112,7 +112,11 @@ describe('the styles of the home page', () => {
     expect(valueOf(inner, 'padding')).toMatch(/ var\(--page-pad\)$/);
     const banner = '.rb-portal .rb-home-hero > .rb-home-in';
     expect(valueOf(rulesOf(banner), 'grid-template-columns')).toBe('minmax(0, 1fr)');
+    // To 1199 px the board is wider, so that the link of the advertisement has 1 line.
     expect(valueOf(rulesOf(banner, '(width >= 1024px)'), 'grid-template-columns')).toBe(
+      'minmax(0, 1fr) minmax(0, 1.3fr)',
+    );
+    expect(valueOf(rulesOf(banner, '(width >= 1200px)'), 'grid-template-columns')).toBe(
       'minmax(0, 1fr) minmax(0, 1.1fr)',
     );
   });
