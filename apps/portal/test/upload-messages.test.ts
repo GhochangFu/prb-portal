@@ -64,6 +64,16 @@ describe('the upload error texts', () => {
     );
   });
 
+  it('TC-R1-97-71 (submitted) a file after the submit: the lock of the drive, with or without an edit', () => {
+    const context = { title: 'photo', limits: PHOTO };
+    expect(uploadErrorText('en', 'application_submitted', context)).toBe(
+      'You submitted this application. You cannot change it.',
+    );
+    expect(uploadErrorText('en', 'application_submitted', { ...context, editLater: true })).toBe(
+      'You submitted this application. You can change some answers only in the edit window.',
+    );
+  });
+
   it('TC-R1-15-59 (portal) an unknown code gives the text of failed', () => {
     const context = { title: 'photo', limits: PHOTO };
     const failed = uploadErrorText('en', 'failed', context);

@@ -408,8 +408,20 @@ export const R1_97_DASH_KEYS: readonly string[] = [
   'dashboard.dates.unavailable',
 ];
 
+/** The keys of package C of R1-97 (owner answer Q10: a drive with an edit window). */
+export const R1_97_EDIT_KEYS: readonly string[] = [
+  'preview.lockEdit.one',
+  'preview.lockEdit.many',
+  'preview.lockEdit.fields',
+  'submit.lockedEdit',
+];
+
 /** The keys of R1-97 in `packages/ui/i18n`: the page layouts of the orange and navy look. */
-export const R1_97_KEYS: readonly string[] = [...R1_97_HOME_KEYS, ...R1_97_DASH_KEYS];
+export const R1_97_KEYS: readonly string[] = [
+  ...R1_97_HOME_KEYS,
+  ...R1_97_DASH_KEYS,
+  ...R1_97_EDIT_KEYS,
+];
 
 /** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
 export const R1_97_ACCOUNT_KEYS: readonly string[] = [
