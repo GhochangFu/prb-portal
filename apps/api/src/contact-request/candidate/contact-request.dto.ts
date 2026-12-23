@@ -20,3 +20,23 @@ export class ContactRequestCodesDto {
   @IsObject()
   botCheck?: unknown;
 }
+
+export class ContactRequestCompleteDto {
+  // The same form as in ContactRequestCodesDto.
+  @IsString()
+  @Matches(/^[\s\S]{1,30}$/)
+  registrationNo!: string;
+
+  @IsString()
+  @Matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)
+  dateOfBirth!: string;
+
+  // The code of the SMS and the code of the e-mail.
+  @IsString()
+  @Matches(/^[0-9]{6}$/)
+  mobileCode!: string;
+
+  @IsString()
+  @Matches(/^[0-9]{6}$/)
+  emailCode!: string;
+}

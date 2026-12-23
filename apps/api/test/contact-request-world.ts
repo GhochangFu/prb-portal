@@ -269,7 +269,9 @@ export function postComplete(
   pair: CodePair,
   options: { ip?: string } = {},
 ): Promise<request.Response> {
-  return c.send('post', COMPLETE, { body: { ...person, ...pair }, ...options });
+  // Only the 2 codes: the body is strict, and SentCodes also has the recipients.
+  const { mobileCode, emailCode } = pair;
+  return c.send('post', COMPLETE, { body: { ...person, mobileCode, emailCode }, ...options });
 }
 
 // The refusal of a complete: the same for each cause.
@@ -278,7 +280,7 @@ export function expectInvalid(res: request.Response): void {
   expect(res.headers['set-cookie']).toBeUndefined();
 }
 
-// The code jobs of the contact requests, the oldest set first (2 sets are at least 60 s apart).
+// The code jobs of the contact requests, the oldest first.
 export async function codeJobs(w: AccountWorld): Promise<JobPayload[]> {
   return (await w.jobPayloads())
     .filter((job) => CODE_TEMPLATES.includes(job.templateCode))
@@ -315,20 +317,22 @@ export async function sendCodes(
   person: Person,
   options: { ip?: string } = {},
 ): Promise<SentCodes> {
-  const before = (await codeJobs(w)).length;
+  // The new jobs are the jobs that were not there before: 2 sets can have the same time.
+  const before = new Set((await codeJobs(w)).map((job) => JSON.stringify(job)));
+  const added = async (): Promise<JobPayload[]> =>
+    (await codeJobs(w)).filter((job) => !before.has(JSON.stringify(job)));
   const res = await postCodes(c, person, options);
   expect(res.status, res.text).toBe(202);
   const end = Date.now() + WAIT_LIMIT_MS;
-  let jobs = await codeJobs(w);
-  while (jobs.length < before + 2) {
+  let jobs = await added();
+  while (jobs.length < 2) {
     if (Date.now() > end) throw new Error('no code jobs');
     await pause(WAIT_STEP_MS);
-    jobs = await codeJobs(w);
+    jobs = await added();
   }
-  const added = jobs.slice(before);
-  expect(added).toHaveLength(2);
-  const sms = added.find((job) => job.channel === 'sms');
-  const email = added.find((job) => job.channel === 'email');
+  expect(jobs).toHaveLength(2);
+  const sms = jobs.find((job) => job.channel === 'sms');
+  const email = jobs.find((job) => job.channel === 'email');
   return {
     mobileCode: codeOf(sms),
     emailCode: codeOf(email),

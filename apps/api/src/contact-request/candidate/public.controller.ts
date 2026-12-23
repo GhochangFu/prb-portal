@@ -5,7 +5,7 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from '../../common/public.decorator.js';
-import { ContactRequestCodesDto } from './contact-request.dto.js';
+import { ContactRequestCodesDto, ContactRequestCompleteDto } from './contact-request.dto.js';
 import { ContactRequestPublicService, type CodesAccepted } from './public.service.js';
 
 @Controller('candidate/v1/contact-request')
@@ -23,5 +23,13 @@ export class ContactRequestPublicController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<CodesAccepted> {
     return this.requests.codes(body, req, res);
+  }
+
+  // No session starts here: the answer has no cookie. The candidate then logs in.
+  @Public()
+  @Post('complete')
+  @HttpCode(204)
+  complete(@Body() body: ContactRequestCompleteDto, @Req() req: Request): Promise<void> {
+    return this.requests.complete(body, req);
   }
 }

@@ -3,6 +3,8 @@
 // the same Redis commands in the same order, with a decoy account ID and a decoy code set when
 // there is no account, a wrong date of birth, no open request, a wait, a hold or a link. The code
 // jobs go into the queue after the answer, so the time of the queue does not show a real request.
+// The completion changes the account in 1 transaction, with all checks again under the locks, and
+// ends all sessions and all trusted devices before the commit: an error of Redis changes nothing.
 // The log lines have only IDs, the event name and the name and the code of an error: never a
 // contact value, a code, a registration number or a date of birth.
 import {
@@ -13,13 +15,23 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  ACCOUNT_OBJECT_TYPE,
+  AccountConflictError,
   AccountRuleError,
   checkDateOfBirth,
   findAccountByLogin,
+  updateContact,
   type CandidateAccount,
 } from '@prb/accounts';
-import { errorFields } from '@prb/audit';
-import { canComplete, findWaitingOf, type ContactRequest } from '@prb/contact-requests';
+import { errorFields, withAudit } from '@prb/audit';
+import {
+  ContactRequestError,
+  canComplete,
+  completeRequest,
+  findWaitingOf,
+  requestAuditValue,
+  type ContactRequest,
+} from '@prb/contact-requests';
 import { linkedAccountsOf } from '@prb/duplicates';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import {
@@ -35,7 +47,9 @@ import type { Logger } from 'pino';
 import type { AccountRuntime } from '../../account/account.runtime.js';
 import { enforceBotCheck } from '../../account/bot-check.gate.js';
 import { parseLoginInput } from '../../account/login-input.js';
+import { sendNotices, type Notice } from '../../account/notices.js';
 import { ACCOUNT_RUNTIME } from '../../account/tokens.js';
+import { anonymousAuditContextOf } from '../../audit/request-audit.js';
 import type { AddressLimit } from './address-limit.store.js';
 import { CONTACT_ADDRESS_LIMIT, CONTACT_PAIR_CODES } from './tokens.js';
 
@@ -43,6 +57,11 @@ import { CONTACT_ADDRESS_LIMIT, CONTACT_PAIR_CODES } from './tokens.js';
 export interface PersonInput {
   registrationNo: string;
   dateOfBirth: string;
+}
+
+export interface CompleteInput extends PersonInput {
+  mobileCode: string;
+  emailCode: string;
 }
 
 // The answer of each codes request.
@@ -57,6 +76,7 @@ export interface CodesAccepted {
 export const DECOY_UUID = '00000000-0000-4000-8000-000000000000';
 
 const HELD = 'held';
+const DONE_PURPOSE = 'contact_request_done';
 
 // The checked values of a person.
 interface Person {
@@ -74,6 +94,17 @@ interface Ready {
 interface Found {
   ready: Ready | null;
   blocked: boolean; // a hold or a link
+}
+
+// The reason that stops a completion with 2 right codes. It never goes to the browser.
+type RefusedReason = 'on_hold' | 'linked' | 'value_changed';
+
+// Thrown in the transaction of a completion: it rolls back all its changes and the audit row.
+class CompletionRefused extends Error {
+  override readonly name = 'CompletionRefused';
+  constructor(readonly reason: RefusedReason) {
+    super(reason);
+  }
 }
 
 type JobList = Awaited<ReturnType<PairedCodeService['issue']>>['jobs'];
@@ -105,6 +136,34 @@ function pairTargetOf({ account, request }: Ready): PairTarget {
     mobile: request.newMobile ?? account.mobile,
     email: request.newEmail ?? account.email,
   };
+}
+
+// The 1 refusal of a completion: the same for each cause.
+function otpInvalid(): CodedHttpException {
+  return new CodedHttpException(422, 'otp_invalid');
+}
+
+// The notices of a completed request: to each old and each present value, 1 time. An account can
+// have no e-mail address (''). The texts have no contact value.
+function doneNotices(request: ContactRequest): Notice[] {
+  const { oldMobile, newMobile, oldEmail, newEmail } = request;
+  const mobiles = new Set([oldMobile, newMobile ?? oldMobile]);
+  const emails = new Set([oldEmail, newEmail ?? oldEmail]);
+  emails.delete('');
+  const notice = (channel: Notice['channel'], templateCode: string, recipient: string): Notice => ({
+    templateCode,
+    channel,
+    recipient,
+    variables: {},
+    purpose: DONE_PURPOSE,
+  });
+  return [
+    ...[...mobiles].flatMap((to) => [
+      notice('sms', 'contact_request_done_sms_en', to),
+      notice('sms', 'contact_request_done_sms_bn', to),
+    ]),
+    ...[...emails].map((to) => notice('email', 'contact_request_done_email', to)),
+  ];
 }
 
 @Injectable()
@@ -144,6 +203,111 @@ export class ContactRequestPublicService {
         resendAfterSeconds: PAIR_COOLDOWN_SECONDS,
       };
     });
+  }
+
+  // The completion with the 2 codes. A hold or a link does not make the target a decoy here: it
+  // can come after the codes, and only a person with the 2 right codes reaches the check in the
+  // transaction. Throws CodedHttpException (429 too_many_requests for the address, 422 otp_invalid
+  // for each other refusal) and BadRequestException (400).
+  complete(input: CompleteInput, req: Request): Promise<void> {
+    const requestId = requestIdOf(req);
+    return this.guarded(requestId, async () => {
+      const person = await this.admit(input, req);
+      const { ready } = await this.find(person);
+      const target = ready === null ? null : pairTargetOf(ready);
+      const taken = await this.pairs.take({
+        key: this.keyOf(target, person),
+        accountKey: person.accountKey,
+        target,
+        mobileCode: input.mobileCode,
+        emailCode: input.emailCode,
+      });
+      if (!taken || ready === null) throw otpInvalid();
+
+      const request = await this.change(ready, req);
+      const { account } = ready;
+      await this.endAccessAgain(account.id, requestId);
+      await sendNotices(this.runtime, this.logger, doneNotices(request), requestId);
+      this.logger.info(
+        {
+          event: 'contact_request_completed',
+          contactRequestId: request.id,
+          accountId: account.id,
+          requestId,
+        },
+        'contact request completed',
+      );
+    });
+  }
+
+  // The change of the account in 1 transaction, with 1 audit event. Gives the completed request.
+  // completeRequest locks the account and then the request, and checks the state, the warnings, the
+  // wait and the end again: of 2 completions at the same time, 1 wins.
+  private async change({ account, request }: Ready, req: Request): Promise<ContactRequest> {
+    const { db, now, sessions, loginTrust } = this.runtime;
+    const masked = requestAuditValue(request);
+    const context = anonymousAuditContextOf(req, {
+      action: 'account.contact_change',
+      objectType: ACCOUNT_OBJECT_TYPE,
+      objectId: account.id,
+      oldValue: masked.old,
+      newValue: { ...masked.new, requestId: request.id, requestedBy: request.requestedBy },
+    });
+    try {
+      return await withAudit(db, context, async (trx) => {
+        const time = now();
+        const completed = await completeRequest(trx, request.id, time);
+        const block = await this.blockOf(trx, account.id);
+        if (block !== null) throw new CompletionRefused(block);
+        const { oldMobile, newMobile, oldEmail, newEmail } = completed;
+        const update = async (
+          channel: 'sms' | 'email',
+          oldValue: string,
+          newValue: string | null,
+        ): Promise<void> => {
+          if (newValue === null) return;
+          const input = { id: account.id, channel, oldValue, newValue, now: time };
+          if (!(await updateContact(trx, input))) throw new CompletionRefused('value_changed');
+        };
+        await update('sms', oldMobile, newMobile);
+        await update('email', oldEmail, newEmail);
+        // Before the commit (fail closed): no change of the account keeps an old session.
+        await sessions.endAll(account.id);
+        await loginTrust.revokeAll(account.id);
+        return completed;
+      });
+    } catch (error) {
+      if (
+        error instanceof ContactRequestError ||
+        error instanceof CompletionRefused ||
+        error instanceof AccountConflictError
+      ) {
+        throw otpInvalid();
+      }
+      throw error;
+    }
+  }
+
+  // Ends the sessions and the trusted devices again after the commit: a log-in with an old value
+  // can start between the first end and the commit. The 2 steps always run. The change is done, so
+  // a failure gives only 1 log line (the error of the first failed step).
+  private async endAccessAgain(accountId: string, requestId: string | null): Promise<void> {
+    const { sessions, loginTrust } = this.runtime;
+    const results = await Promise.allSettled([
+      sessions.endAll(accountId),
+      loginTrust.revokeAll(accountId),
+    ]);
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed === undefined) return;
+    this.logger.error(
+      {
+        event: 'contact_request_end_sessions_failed',
+        ...errorFields(failed.reason),
+        accountId,
+        requestId,
+      },
+      'contact request end sessions failed',
+    );
   }
 
   // The first checks of each public step: the limit of the address, then the form of the 2 values.

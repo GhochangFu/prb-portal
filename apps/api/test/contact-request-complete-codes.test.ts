@@ -177,6 +177,8 @@ describe('the codes of the completion', () => {
 
     const one = await sendCodes(w, c, PERSON_1);
     const two = await sendCodes(w, c, PERSON_2);
+    expect([one.mobile, one.email]).toEqual([N1, A1.email]);
+    expect([two.mobile, two.email]).toEqual(['9876522222', A2.email]);
     const before = await tables(w);
     for (const pair of [
       two,
