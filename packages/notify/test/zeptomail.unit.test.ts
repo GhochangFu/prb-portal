@@ -44,7 +44,10 @@ async function startStub(answer?: StubAnswer): Promise<ZeptomailStub> {
   return stub;
 }
 
-function adapter(baseUrl: string, timeoutMs = 2000): ReturnType<typeof createZeptomailEmailAdapter> {
+function adapter(
+  baseUrl: string,
+  timeoutMs = 2000,
+): ReturnType<typeof createZeptomailEmailAdapter> {
   return createZeptomailEmailAdapter({ baseUrl, apiKey: KEY, timeoutMs });
 }
 
