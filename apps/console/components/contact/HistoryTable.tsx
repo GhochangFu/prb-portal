@@ -3,7 +3,7 @@
 // it. It has no contact value, and no link: a helpdesk user cannot open a request.
 import { DataTable } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { formatFrom, lostWord, type CandidateRequestView } from '../../lib/contact-view';
+import { endedText, formatFrom, lostWord, type CandidateRequestView } from '../../lib/contact-view';
 import { formatTime } from '../../lib/helpdesk-view';
 import { CONTACT_TEXT } from '../../lib/messages';
 import { StateText } from './StateText';
@@ -37,7 +37,7 @@ export function HistoryTable({
             requestedBy: request.requestedByName,
             completableFrom: formatFrom(request.completableFrom),
             expiresAt: formatTime(request.expiresAt),
-            endedAt: request.endedAt === null ? CONTACT_TEXT.notEnded : formatTime(request.endedAt),
+            endedAt: endedText(request),
           }))}
         />
       )}

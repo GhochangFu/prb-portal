@@ -436,6 +436,14 @@ export function formatFrom(iso: string | null): string {
   return formatTime(new Date(Math.ceil(ms / MINUTE_MS) * MINUTE_MS).toISOString());
 }
 
+/** The end time of a request. A request that ended by time has no stored end time (`expiresAt`). */
+export function endedText(
+  request: Pick<CandidateRequestView, 'state' | 'expiresAt' | 'endedAt'>,
+): string {
+  if (request.endedAt !== null) return formatTime(request.endedAt);
+  return request.state === 'expired' ? formatTime(request.expiresAt) : CONTACT_TEXT.notEnded;
+}
+
 export const FIND_PATH = '/contact-changes';
 export const REQUESTS_PATH = '/contact-changes/requests';
 
