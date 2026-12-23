@@ -21,6 +21,7 @@ export type { FakeControls } from './adapters/fake.js';
 export { createAdapters } from './adapters/factory.js';
 export { createSmtpEmailAdapter } from './adapters/smtp.js';
 export { createZeptomailEmailAdapter } from './adapters/zeptomail.js';
+export { createSmsRelayAdapter } from './adapters/sms-relay.js';
 export type {
   EmailAdapter,
   EmailMessage,

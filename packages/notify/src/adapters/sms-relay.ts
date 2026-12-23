@@ -1,0 +1,120 @@
+// The SMS relay adapter (R1-110, design 18), on http-post.ts. Provider 'relay'. The relay belongs
+// to the owner's company. It has no login: it permits only the IP addresses on its list. The
+// request format is that of the brief. The answer shape is from legacy classes and is not
+// confirmed. The adapter tries 1 time and follows no redirect. A connection error, a timeout, or
+// an answer 429 or 5xx throws TransientSendError with the message 'sms_relay_transient'. An answer
+// 403 throws PermanentSendError with the code 'sms_relay_ip_refused'. Each other answer that is
+// not 2xx throws PermanentSendError with the message 'sms_relay_permanent'. A 2xx answer without
+// the status OK throws PermanentSendError with the code 'sms_relay_not_accepted': a retry could
+// send the message again. No error has a cause, the number, the text, the address or the answer.
+// The adapter never logs.
+import { PermanentSendError, TransientSendError } from '../errors.js';
+import { HTTP_TIMEOUT_MS, postJson } from './http-post.js';
+import type { SmsAdapter, SmsMessage } from './types.js';
+
+export const SMS_RELAY_TIMEOUT_MS = HTTP_TIMEOUT_MS;
+// The only header that the adapter sends: the registered header of the Board.
+export const SMS_RELAY_HEADER = 'WBPRBR';
+
+const SMS_PATH = '/api/Notification/send-smsserv-php';
+// The status of an accepted message.
+const ACCEPTED = 'OK';
+// The answer is untrusted text: another msgid does not go to the notification_log row.
+const MSGID = /^[A-Za-z0-9._-]{1,200}$/;
+const UNKNOWN_ID = 'unknown';
+
+function transientError(): TransientSendError {
+  return new TransientSendError('sms_relay_transient');
+}
+
+function permanentError(): PermanentSendError {
+  return new PermanentSendError('sms_relay_permanent');
+}
+
+function notAccepted(): PermanentSendError {
+  return new PermanentSendError('sms_relay_not_accepted', 'sms_relay_not_accepted');
+}
+
+// The error of an answer that is not 2xx. The status is sufficient.
+function statusError(status: number): Error {
+  if (status === 403) return new PermanentSendError('sms_relay_ip_refused', 'sms_relay_ip_refused');
+  if (status === 429 || status >= 500) return transientError();
+  return permanentError();
+}
+
+// The number in the form of the relay: '+91' and 10 digits give the 10 digits. The example of the
+// company team has 10 digits; the legacy code sent 91 and 10 digits. The format is not confirmed.
+// This function is the only place to change.
+export function relayNumber(to: string): string {
+  const digits = /^\+91([0-9]{10})$/.exec(to)?.[1];
+  if (digits === undefined) throw permanentError();
+  return digits;
+}
+
+function requestBody(message: SmsMessage, mobileNumbers: string): string {
+  return JSON.stringify({
+    Data: {
+      senderId: `${message.header}#${message.dltTemplateId}#implicit`,
+      template_id: null,
+      message: message.text,
+      mobileNumbers,
+    },
+  });
+}
+
+// A simple msgid as text. Else null.
+function simpleId(msgid: unknown): string | null {
+  if (typeof msgid === 'string') return MSGID.test(msgid) ? msgid : null;
+  if (typeof msgid !== 'number' || !Number.isSafeInteger(msgid) || msgid < 0) return null;
+  return String(msgid);
+}
+
+// The msgid of an accepted answer, or null when the relay did not accept the message. The ID is
+// 'unknown' when it is not simple, or when it has the number: the ID goes to the notification_log
+// row. This function is the only place that reads the answer shape. It does not read `data`.
+function acceptedId(text: string, number: string): string | null {
+  let answer: unknown;
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return null;
+  const { status, msgid } = answer as Record<string, unknown>;
+  if (status !== ACCEPTED) return null;
+  const id = simpleId(msgid);
+  return id === null || id.includes(number) ? UNKNOWN_ID : id;
+}
+
+// baseUrl is an origin, with or without a `/` at the end. loadNotifyConfig checks its scheme.
+export function createSmsRelayAdapter(options: {
+  baseUrl: string;
+  timeoutMs?: number;
+}): SmsAdapter & { readonly timeoutMs: number } {
+  const url = `${options.baseUrl.replace(/\/+$/, '')}${SMS_PATH}`;
+  const timeoutMs = options.timeoutMs ?? SMS_RELAY_TIMEOUT_MS;
+  return {
+    provider: 'relay',
+    timeoutMs,
+    async send(message) {
+      if (message.header !== SMS_RELAY_HEADER) {
+        throw new PermanentSendError('sms_template_not_registered', 'sms_template_not_registered');
+      }
+      const number = relayNumber(message.to);
+      const result = await postJson({ url, body: requestBody(message, number), timeoutMs });
+      switch (result.kind) {
+        case 'no_answer':
+          throw transientError();
+        case 'status':
+          throw statusError(result.status);
+        case 'too_large':
+          throw notAccepted();
+        case 'answer': {
+          const providerMessageId = acceptedId(result.text, number);
+          if (providerMessageId === null) throw notAccepted();
+          return { providerMessageId };
+        }
+      }
+    },
+  };
+}
