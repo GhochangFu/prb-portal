@@ -33,7 +33,7 @@ const assign = vi.fn();
 
 beforeEach(() => {
   api.refuseContactRequest.mockResolvedValue({ ok: true, value: null });
-  vi.stubGlobal('location', { ...window.location, assign });
+  vi.stubGlobal('location', { assign });
 });
 
 afterEach(() => {

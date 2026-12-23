@@ -39,7 +39,7 @@ export function ContactRequestBanner(props: {
 }): ReactElement {
   const { lang, request, returnTo, helpline } = props;
   const hydrated = useHydrated();
-  const { busy, run } = useBusy();
+  const submit = useBusy();
   const [step, setStep] = useState<Step>('banner');
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +64,7 @@ export function ContactRequestBanner(props: {
   }
 
   function refuse(): void {
-    run(async () => {
+    submit.run(async () => {
       const result = await refuseContactRequest();
       if (result.ok) {
         show('ended');
@@ -125,7 +125,7 @@ export function ContactRequestBanner(props: {
             <div className="rb-actions">
               <Button
                 variant="danger"
-                busy={busy}
+                busy={submit.busy}
                 busyLabel={t(lang, 'contactRequest.confirm.busy')}
                 onClick={refuse}
               >
@@ -134,7 +134,7 @@ export function ContactRequestBanner(props: {
               <Button
                 variant="secondary"
                 name="contact-request-keep"
-                inactive={busy}
+                inactive={submit.busy}
                 onClick={() => {
                   show('banner');
                 }}
