@@ -459,6 +459,14 @@ describe('loadApiConfig, Aadhaar key ring', () => {
       expect(error.variables).toEqual(['CENTRAL_DATABASE_URL']);
       expectNoValue(error, ['pw-r1-117', 'prb_admin', 'localhost']);
     }
+    // A URL that the driver cannot read.
+    const unread = failure(() =>
+      loadApiConfig(
+        adminEnv('postgres://prb_admin@localhost:5432/prb_central?sslrootcert=/no-file-r1-117'),
+      ),
+    );
+    expect(unread.variables).toEqual(['CENTRAL_DATABASE_URL']);
+    expectNoValue(unread, ['r1-117']);
     // A bad URL is named 1 time, with the other bad settings.
     const both = failure(() => loadApiConfig({ ...adminEnv('no url'), PORT: '0' }));
     expect([...both.variables].sort()).toEqual(['CENTRAL_DATABASE_URL', 'PORT']);
