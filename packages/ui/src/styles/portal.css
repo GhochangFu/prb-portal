@@ -3328,3 +3328,121 @@ html[lang='bn'] .rb-portal .rb-dash-dates dd {
     background-image: none;
   }
 }
+
+/* R1-97: inner pages */
+/* ---------- Condensed page head of the inner pages ----------
+ * .rb-inner-head has the PageHeader and, at its right side, 1 badge of the page. */
+.rb-portal .rb-inner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1.5rem;
+  padding-bottom: 0.625rem;
+  margin: 0 0 0.875rem;
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-inner-head > .rb-pagehead {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-portal .rb-inner-head > .rb-badge {
+  max-width: 100%;
+  white-space: normal;
+}
+.rb-portal .rb-inner-head .rb-badge svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.rb-portal .rb-inner-head h1 {
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-inner-head h1 {
+  line-height: 2.25rem;
+}
+.rb-portal .rb-inner-head .rb-pagehead-lead {
+  max-width: 110ch;
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+html[lang='bn'] .rb-portal .rb-inner-head .rb-pagehead-lead {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+
+/* R1-97: profile */
+/* ---------- Condensed profile: section list, card heads, 3 columns of values ---------- */
+.rb-portal .rb-profile-layout .rb-secnav {
+  padding: 0.375rem;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.rb-portal .rb-profile-layout .rb-secnav a[aria-current='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.rb-portal .rb-profile-layout .rb-secnav a[aria-current='true'] svg {
+  color: var(--on-primary);
+}
+.rb-portal .rb-profile-layout .rb-secnav a[aria-current='true']:focus-visible {
+  outline-color: var(--focus-ring-inverse);
+  outline-offset: -4px;
+}
+/* The Edit button goes 6 px into the space above and below the title. The head is as high with a
+ * button as with no button. */
+.rb-portal .rb-profile-sec-head {
+  min-height: calc(var(--control-h-sm) + 2 * var(--density-card-pad) - 0.75rem);
+  row-gap: 0.625rem; /* the button on its own line does not touch the title */
+}
+.rb-portal .rb-profile-sec-head > .rb-btn {
+  margin-block: -0.375rem;
+}
+.rb-portal .rb-profile-sec-foot {
+  padding-block: 0.5rem;
+}
+@media (width >= 1200px) {
+  .rb-portal .rb-profile-values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rb-portal .rb-profile-values dd {
+  font-weight: 600;
+}
+.rb-portal .rb-profile-values dd .rb-dd-sub {
+  font-weight: 400;
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-profile-layout .rb-secnav {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-profile-layout
+  .rb-secnav
+  a[aria-current='true'] {
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+  box-shadow: var(--shadow-raised);
+}
+/* The colours of the user: no gradient behind a text, and a border marks the current section. */
+@media (forced-colors: active) {
+  .rb-portal .rb-profile-layout .rb-secnav a[aria-current='true'] {
+    border: 2px solid;
+  }
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    .rb-profile-layout
+    .rb-secnav
+    a[aria-current='true'] {
+    background-image: none;
+  }
+}

@@ -1,5 +1,6 @@
-// The profile page p08 (ux §5.2) in layout A (R1-78, revamp §6.5): the summary strip, the list of
-// the 5 sections with a tick for each complete section, and next to it the notices of the sections
+// The profile page p08 (ux §5.2) in layout A (R1-78, revamp §6.5): the page head with the count of
+// complete sections (R1-97), the summary strip, the list of the 5 sections with a tick for each
+// complete section and with the current section, and next to it the notices of the sections
 // that miss a value of the final submit (R1-61 D5) and the card of each section. After a save, the
 // saved text is 1 small status in the head of the card of the section (planner decision P6).
 // React writes each value as text.
@@ -10,6 +11,7 @@ import {
   Identifier,
   PageHeader,
   formatDate,
+  formatNumber,
   languageHref,
   t,
   toBengaliDigits,
@@ -44,6 +46,7 @@ import { PersonalForm } from './PersonalForm';
 import { religionRead } from './religionRead';
 import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
 import { savedAnchorOf } from './savedAnchor';
+import { SectionNav } from './SectionNav';
 import { SectionRead, type EditableSection } from './SectionRead';
 
 const SECTIONS: readonly SectionName[] = [
@@ -137,6 +140,7 @@ export function ProfileScreen({
   // A pending section has no tick and does not count (R1-61 P19).
   const pending = new Set<SectionName>(profile.pendingSections);
   const complete = new Set(profile.completeSections.filter((section) => !pending.has(section)));
+  const allComplete = complete.size === SECTION_COUNT;
   const notGiven = t(lang, 'profile.notGiven');
   const text = (value: string | null): string => value ?? notGiven;
   const address = (value: AddressView | null): string =>
@@ -275,7 +279,13 @@ export function ProfileScreen({
 
   return (
     <>
-      <PageHeader title={t(lang, 'profile.title')} lead={t(lang, 'profile.intro')} />
+      <div className="rb-inner-head">
+        <PageHeader title={t(lang, 'profile.title')} lead={t(lang, 'profile.intro')} />
+        <span className={`rb-badge rb-badge-${allComplete ? 'success' : 'neutral'}`}>
+          {allComplete ? <Icon name="check" /> : null}
+          {t(lang, 'profile.sectionsComplete', { n: formatNumber(complete.size, lang) })}
+        </span>
+      </div>
       <ProfileSummary
         lang={lang}
         name={personal.name}
@@ -284,21 +294,16 @@ export function ProfileScreen({
         canApply={profile.completeSections.length === SECTION_COUNT}
       />
       <div className="rb-profile-layout">
-        <nav className="rb-secnav rb-compact" aria-label={t(lang, 'profile.sectionsNav')}>
-          <ul>
-            {SECTIONS.map((section) => (
-              <li key={section}>
-                <a href={`#${section}`}>
-                  {complete.has(section) ? <Icon name="check" /> : null}
-                  {t(lang, SECTION_KEYS[section])}
-                  {complete.has(section) ? (
-                    <span className="rb-sr"> ({t(lang, 'profile.complete')})</span>
-                  ) : null}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SectionNav
+          label={t(lang, 'profile.sectionsNav')}
+          completeText={t(lang, 'profile.complete')}
+          current={edit === 'aadhaar' ? 'personal' : (edit ?? savedAt ?? 'personal')}
+          sections={SECTIONS.map((section) => ({
+            id: section,
+            title: t(lang, SECTION_KEYS[section]),
+            complete: complete.has(section),
+          }))}
+        />
         <div className="rb-profile-main">
           <PendingNotices lang={lang} pendingSections={profile.pendingSections} />
           {edit === 'personal' ? (

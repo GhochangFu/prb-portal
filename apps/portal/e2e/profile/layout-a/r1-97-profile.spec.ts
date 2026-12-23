@@ -73,7 +73,10 @@ test('TC-R1-97-60 the condensed profile with 5 complete sections', async ({ page
         await expect(card.getByRole('heading', { level: 2 })).toHaveText(t(lang, key));
         const edit = card.locator('.rb-profile-sec-head a');
         await expect(edit, `${label} ${id}`).toHaveCount(id === 'contact' ? 0 : 1);
-        expect(await columnsOf(card.locator('dl')), `${label} ${id}`).toBe(wide ? 3 : 1);
+        // A card with 2 values has 2 of the 3 columns.
+        const values = await card.locator('.rb-review-row').count();
+        const columns = wide ? Math.min(3, values) : 1;
+        expect(await columnsOf(card.locator('dl')), `${label} ${id}`).toBe(columns);
       }
       const aadhaar = rowValue(page, 'personal', t(lang, 'profile.field.aadhaar'));
       await expect(aadhaar).toContainText('2346');
