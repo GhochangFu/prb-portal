@@ -65,21 +65,23 @@ function joinedSql(text: string): string[] {
     .map((match) => match[0].slice(0, 40));
 }
 
+// The text from the start to the bracket that closes the open one before the start.
+function insideOf(text: string, start: number): string {
+  let depth = 1;
+  let at = start;
+  while (depth > 0 && at < text.length) {
+    if ('({['.includes(text.charAt(at))) depth += 1;
+    if (')}]'.includes(text.charAt(at))) depth -= 1;
+    at += 1;
+  }
+  return text.slice(start, at - 1);
+}
+
 // The arguments of each logger call: the text between its 2 round brackets.
 function loggerCalls(text: string): string[] {
-  const calls: string[] = [];
-  for (const match of text.matchAll(/\blogger\s*\??\.\s*[a-z]+\(/g)) {
-    const start = match.index + match[0].length;
-    let depth = 1;
-    let at = start;
-    while (depth > 0 && at < text.length) {
-      if ('({['.includes(text.charAt(at))) depth += 1;
-      if (')}]'.includes(text.charAt(at))) depth -= 1;
-      at += 1;
-    }
-    calls.push(text.slice(start, at - 1).trim());
-  }
-  return calls;
+  return [...text.matchAll(/\blogger\s*\??\.\s*[a-z]+\(/g)].map((match) =>
+    insideOf(text, match.index + match[0].length).trim(),
+  );
 }
 
 // The parts of a text at depth 0, split at each comma.
@@ -101,23 +103,40 @@ function partsOf(text: string): string[] {
   return parts;
 }
 
-// The problems of the logger calls: an argument that is not an object and a fixed text, a key that
-// must not be there, a value that reads such a key, and another spread.
+// The problems of the members of an object literal: a key that must not be there, a value that reads
+// such a key, and another spread. The members of the spread of a constant object of the same file
+// (`const name = { ... }`) are checked too.
+function memberProblems(text: string, members: string): string[] {
+  return partsOf(members).flatMap((member) => {
+    if (member.startsWith('...')) {
+      if (SPREAD.test(member)) return [];
+      const name = member.slice(3);
+      const objects = [...text.matchAll(/\bconst (\w+) = \{/g)].filter(
+        (match) => match[1] === name,
+      );
+      if (objects.length === 0) return [`the spread ${member}`];
+      return objects.flatMap((match) =>
+        memberProblems(text, insideOf(text, match.index + match[0].length)),
+      );
+    }
+    const [key = '', ...value] = member.split(':');
+    // errorCode is the code of an error (a fixed name), not a code of a message.
+    const read = key.trim() === 'errorCode' ? '' : /\.(\w+)$/.exec(value.join(':').trim())?.[1];
+    return [key.trim(), read ?? '']
+      .filter((name) => NOT_LOGGED.has(name))
+      .map((name) => `the key ${name}`);
+  });
+}
+
+// The problems of the logger calls: another form than ({ fields }, 'a fixed text'), and the problems
+// of the fields.
 function logProblems(text: string): string[] {
   return loggerCalls(text).flatMap((call) => {
     const [fields = '', message = '', ...rest] = partsOf(call);
     if (!fields.startsWith('{') || !/^'[^']*'$/.test(message) || rest.length > 0) {
       return ['a logger call with another form than ({ fields }, text)'];
     }
-    return partsOf(fields.slice(1, -1)).flatMap((member) => {
-      if (member.startsWith('...')) return SPREAD.test(member) ? [] : [`the spread ${member}`];
-      const [key = '', ...value] = member.split(':');
-      // errorCode is the code of an error (a fixed name), not a code of a message.
-      const read = key.trim() === 'errorCode' ? '' : /\.(\w+)$/.exec(value.join(':').trim())?.[1];
-      return [key.trim(), read ?? '']
-        .filter((name) => NOT_LOGGED.has(name))
-        .map((name) => `the key ${name}`);
-    });
+    return memberProblems(text, fields.slice(1, -1));
   });
 }
 
@@ -153,6 +172,7 @@ describe('the source files of the contact change by staff', () => {
       "logger.info({ event: 'x', mobile }, 'x')",
       "logger.info({ event: 'x', to: account.mobile }, 'x')",
       "logger.warn({ event: 'x', ...input }, 'x')",
+      "const f = { id, email: account.id }; logger.warn({ event: 'x', ...f }, 'x')",
       "logger.error(error, 'x')",
       "logger.info({ event: 'x' }, `x ${code}`)",
       "logger.info({ event: 'x', code: 1 }, 'x')",
@@ -161,5 +181,7 @@ describe('the source files of the contact change by staff', () => {
     }
     const good = "this.logger.error({ event: 'x', ...errorFields(error), requestId }, 'x')";
     expect(logProblems(good)).toEqual([]);
+    const local = "const f = { accountId: account.id }; logger.info({ event: 'x', ...f }, 'x')";
+    expect(logProblems(local)).toEqual([]);
   });
 });
