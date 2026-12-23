@@ -341,6 +341,19 @@ describe('the contact request on the profile page', () => {
     });
   }
 
+  it('TC-R1-105-93 (profile) the read of the request stops after 4 s, each other read after 10 s', async () => {
+    const limits = vi.spyOn(AbortSignal, 'timeout');
+    profile(() => new Response(JSON.stringify({ open: false })));
+    await page('en');
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => url as string);
+    const at = urls.findIndex((url) => url.endsWith('/contact-request'));
+    expect(at).toBeGreaterThanOrEqual(0);
+    const signal = vi.mocked(fetch).mock.calls[at]?.[1]?.signal;
+    const made = limits.mock.results.findIndex((result) => result.value === signal);
+    expect(limits.mock.calls[made]).toEqual([4000]);
+    expect(limits.mock.calls.filter(([ms]) => ms === 4000)).toHaveLength(1);
+  });
+
   it('TC-R1-105-93 (profile) an open request shows the banner, and no request shows nothing', async () => {
     const lines = profile(() => new Response(JSON.stringify(BODY)));
     expect((await page('en')).textContent).toContain(t('en', 'contactRequest.banner.title'));

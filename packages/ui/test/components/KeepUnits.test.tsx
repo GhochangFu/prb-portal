@@ -20,6 +20,10 @@ describe('KeepUnits', () => {
       ],
       ['অথবা ৩.৫ সেমি × ৪.৫ সেমি।', ['৩.৫ সেমি × ৪.৫ সেমি।']],
       ['It fits inside the white box. If it does not, scan it again.', []],
+      // The name of a file of the candidate can break; only the size stays on 1 line.
+      ['Class 10 MadhyamikAdmitCardScannedCopy.pdf, 120 KB', ['120 KB']],
+      ['ক্লাস ১০ মাধ্যমিকপ্রবেশপত্র.pdf, আকার ১২০ কেবি', ['১২০ কেবি']],
+      ['Scan 3 cmyk.pdf, 1.5 MB', ['1.5 MB']],
       ['Choose a JPEG or PNG image.', []],
       ['', []],
     ];

@@ -48,4 +48,12 @@ describe('the styles of My applications', () => {
     expect(valueOf(bar, 'display')).toBe('flex');
     expect(valueOf(bar, 'flex-wrap')).toBe('wrap');
   });
+
+  it('TC-R1-97-74 (rules) the empty status line of a download stays in the accessibility tree', () => {
+    // With display: none, a screen reader can miss the text that comes later.
+    const empty = rulesOf('.rb-portal .rb-appcard-bar .rb-small:empty');
+    expect(valueOf(empty, 'display')).toBeUndefined();
+    expect(valueOf(empty, 'visibility')).toBeUndefined();
+    expect(valueOf(empty, 'position')).toBe('absolute');
+  });
 });
