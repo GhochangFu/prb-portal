@@ -1846,11 +1846,13 @@ only the routes of R1-06 change them. The Aadhaar number is stored encrypted wit
 
 The masters are 5 tables: the states, the commissionerates, the districts, the subdivisions and the
 police stations. A police station can have a commissionerate. The commissionerate is a master of
-its own: no route shows it and no address holds it. The subdivision is only a link between the
-district and the police station: an address does not hold it.
+its own: only the master data routes of the admin group show it, no route of a candidate shows it
+and no address holds it. The subdivision is only a link between the district and the police station:
+an address does not hold it.
 
 The real masters are in `masters/v1.json`. Load them with the masters loader (see
-[The masters loader](#the-masters-loader)). The file has:
+[The masters loader](#the-masters-loader)). After the first load, a super admin can also change them
+in the console (see [Master data in the console](#master-data-in-the-console)). The file has:
 
 - the 36 states and union territories (28 states, 8 union territories), with the ISO 3166-2:IN
   codes after the change of 2023-11-23 (for example `IN-OD` for Odisha, `IN-TS` for Telangana);
@@ -2017,6 +2019,8 @@ pnpm --filter @prb/profile cli masters load --file <path> --reason <text>
 ```
 
 The loader uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`, as `cli migrate` of `@prb/db`).
+The loader refuses a login that is not the migration login (not a member of `prb_owner`), for
+example `prb_app`, with `master_load_failed`.
 The file is JSON with 5 lists: `states`, `commissionerates`, `districts`, `subdivisions` and
 `policeStations`. The format is in [The masters file](#the-masters-file). The loader checks the
 lists and writes them in this order: states, commissionerates, districts, subdivisions, police
@@ -3092,8 +3096,8 @@ session. The browser never names the role, the permission or the scope.
 
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage` and `config.publish`.                                                                                                                             |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                         |
+| `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage`, `config.publish` and `master.manage`.                                                                                                            |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read` and `corrigendum.approve` in all drives, and `master.read`. No grant.                                                      |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -3123,9 +3127,11 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `config.publish`      | drive (no grant)                                                                 | `super_admin`                          |
 | `config.read`         | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
 | `corrigendum.approve` | drive (no grant)                                                                 | `prb_admin`                            |
+| `master.read`         | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `master.manage`       | all (no grant)                                                                   | `super_admin`                          |
 
 No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29),
-`audit.export` (R1-28) or `duplicate.read` (R1-26): only the built-in rules of the roles apply.
+`audit.export` (R1-28), `duplicate.read` (R1-26), `master.read` or `master.manage` (R1-107): only the built-in rules of the roles apply.
 `duplicate.read` is the read of the duplicate queue (the list and 1 pair): a `prb_user` has it
 only while the account has an active grant of `duplicate.check`; a stored grant row with the code
 `duplicate.read` gives nothing. A grant to a `prb_user` gives `422` `permission_not_allowed`.
@@ -3299,6 +3305,12 @@ against the table above.
 | `/duplicates/<id>`                               | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason.                                                   |
 | `/holds`                                         | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                             |
 | `/holds/<code>/<id>`                             | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                                                                        |
+| `/master-data`                                   | The master data (`master.read`, R1-107): the links to the 5 lists, and the export of the masters file.                                                                                                                                                                                                                                                            |
+| `/master-data/<list>`                            | 1 list (`states`, `commissionerates`, `districts`, `subdivisions` or `police-stations`): the filter form, the rows by code, with "Next page" and "First page".                                                                                                                                                                                                    |
+| `/master-data/<list>/new`                        | The form to add a row (`master.manage`, super admin only).                                                                                                                                                                                                                                                                                                        |
+| `/master-data/<list>/<code>`                     | 1 row and its use. A super admin also has the forms for the names and, for a police station, for the commissionerate.                                                                                                                                                                                                                                             |
+| `/master-data/<list>/<code>/active`              | The form that makes a row inactive or active again (`master.manage`, super admin only).                                                                                                                                                                                                                                                                           |
+| `/master-data/export`                            | The masters file (JSON). Not a page: a route that gives the file of the admin group with no change.                                                                                                                                                                                                                                                               |
 | `/helpdesk`                                      | The helpdesk search form (`helpdesk.search`, R1-25). Read only.                                                                                                                                                                                                                                                                                                   |
 | `/helpdesk/search`                               | Not a page: the `POST` route of the form. It calls the search of the admin group and shows the results (at most 20, with the mobile number and the e-mail address masked).                                                                                                                                                                                        |
 | `/helpdesk/candidates/<id>`                      | The profile (each field of the profile view) and the applications of 1 candidate, with the staff links to the files.                                                                                                                                                                                                                                              |
@@ -3398,6 +3410,94 @@ point 1). A refused read writes no audit event. The drive comes only from the pa
   `notice=export-too-large`; an error gives `notice=export-failed`.
 - "Back to the list" of the detail uses the `Referer` only when it is the list page of the same
   host, and keeps only the known parameters.
+
+## Master data in the console
+
+R1-107 (design §10): staff see the 5 area lists (the masters of
+[Candidate profile](#candidate-profile)) in the console, and a super admin changes them. The pages
+start at `/master-data` (see [The pages of the console](#the-pages-of-the-console)). The code is
+`packages/profile/src/masters/` (the rules and the SQL, also of the loader) and
+`apps/api/src/master-data/` (the routes).
+
+### Rules of the master data
+
+- Only a super admin changes master data. Each change needs a reason (1 to 1000 characters, not
+  only white space) and writes to the audit log.
+- A parent never changes. To repair a wrong parent, make the row inactive and add a new row with a
+  new code.
+- A code never changes, and no row is deleted. A row is made inactive.
+- The console never makes a state of the tables that the loader refuses. The state `IN-WB` stays
+  active. A commissionerate stays active while a police station (active or not) names it. The
+  commissionerate of a police station can change.
+- An inactive row does not change the rows below it. The detail page tells when a parent is
+  inactive.
+- Each row has a version (the time of its last change). A change with an old version gives `409`
+  `master_changed` and writes nothing.
+- A change takes the lock of the masters, as the loader does. It waits at most 5 s, then it gives
+  `503` `masters_busy` and writes nothing.
+
+### Routes of the master data
+
+The 7 routes are in the admin group. `:list` is `states`, `commissionerates`, `districts`,
+`subdivisions` or `police-stations`. No grant gives the 2 permissions: `master.read` is for
+`super_admin` and `prb_admin`, `master.manage` only for `super_admin`.
+
+| Route                                                   | Permission      | Audit action        | Answer                                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/master-data/export`                      | `master.read`   | `master.export`     | `200` the JSON file of the loader with the 5 lists, `masters-<YYYYMMDD>T<HHMMSS>Z.json` (UTC).                                                                                                                                                  |
+| `GET /admin/v1/master-data/:list`                       | `master.read`   | `master.list_read`  | `200` `{ items, nextCursor, total }`, by code. Query: `q` (a part of the code or of a name, at most 100 code points), `parent` (only subdivisions and police stations), `active` (`true` or `false`), `limit` (1 to 100, default 50), `cursor`. |
+| `GET /admin/v1/master-data/:list/:code`                 | `master.read`   | `master.read`       | `200` `{ row, parentInactive, use, inactiveBlock }`. `use` has the number of profiles, the rows below and the drive versions that name the row; `null` means "does not apply".                                                                  |
+| `POST /admin/v1/master-data/:list`                      | `master.manage` | `master.add`        | `201` `{ row }`. Body `{ code, parent, commissionerate, nameEn, nameBn, reason }`: `parent` only for a subdivision or a police station, `commissionerate` only for a police station (optional).                                                 |
+| `POST /admin/v1/master-data/:list/:code/names`          | `master.manage` | `master.rename`     | `200` `{ row }`. Body `{ nameEn, nameBn, version, reason }`.                                                                                                                                                                                    |
+| `POST /admin/v1/master-data/:list/:code/active`         | `master.manage` | `master.set_active` | `200` `{ row }`. Body `{ active, version, reason }`.                                                                                                                                                                                            |
+| `POST /admin/v1/master-data/police-stations/:code/unit` | `master.manage` | `master.set_unit`   | `200` `{ row }`. Body `{ commissionerate, version, reason }`; `null` clears the commissionerate.                                                                                                                                                |
+
+Error codes, with the common codes of the admin group (`400` `bad_request` for a wrong form of a
+query or a body):
+
+- `404`: `master_not_found` (no list or no row with this name or code).
+- `409`: `master_duplicate` (the code is in the list), `master_changed`, `no_change`,
+  `master_in_use` (a police station names the commissionerate), `master_wb_required` (`IN-WB` must
+  stay active; also the answer of the export and of a change when the tables have no active `IN-WB`
+  row).
+- `422`: `master_code_invalid`, `master_name_invalid`, `master_parent_unknown`,
+  `master_commissionerate_unknown`, `master_commissionerate_inactive`, `reason_required`,
+  `reason_too_long`.
+- `503`: `masters_busy`. Try again later.
+
+### Audit and log events of the master data
+
+The object type is `master`; the object ID of a row is `<list>/<code>`. A change has the old and the
+new value of the changed fields and the reason; `master.add` has the full new row. The trigger of
+the table also writes the change to `audit_change`. A read has no data change. `master.export` has
+the number of rows of each list and the SHA-256 of the file. A refused call writes no audit event.
+Some pages also read the options of a form. So 1 open of a page can write more than 1 event
+`master.list_read`.
+
+The log lines are `master_data_changed` (info: `action`, `list`, `code`, `accountId`, `requestId`),
+`master_data_busy` (warn: a change gave `masters_busy`) and `master_data_admin_error` (error: the
+answer is `500`; `loaderCode` is there when the loader refuses the state of the tables). No line has
+a name or a reason.
+
+### The migration `0031_master_manage`
+
+The central migration `0031_master_manage` gives `prb_app` column rights on the 5 master tables: the
+insert, and the update of the names, of `active` and `updated_at`, and of the commissionerate of a
+police station. There is no right to change a code or a parent, and no delete. No table changes.
+
+### Runbook of the master data
+
+- On a new system, run `masters load` first. Until the tables have an active `IN-WB` row, the export
+  gives `409` `master_wb_required`.
+- To change many rows, use the loader (see [The masters loader](#the-masters-loader)). Export first,
+  then change the file, then load. A load of an old file puts old names back, and it fails with
+  `master_row_missing` when a row is not in the file. It also puts back the old value of `active` and
+  the old commissionerates.
+- After a district or a subdivision is added in the console, update `masters/v1.json` from the
+  export. The drive command `check` reads this file. `packages/repo-tests/src/masters-file.test.ts`
+  has the number of rows of each list: change it in the same commit.
+- Before you make a district or a subdivision inactive, read its drive versions on the detail page. A
+  new row with a new code is not in these versions: record a new version of the drive.
 
 ## Duplicate check
 
@@ -4069,8 +4169,10 @@ The file must be `<root>/<driveCode>/v<n>.json`. `--root <dir>` sets another dri
 default is `drives/`).
 
 `check` reads the district and subdivision codes of `rules.profileAreas` from the masters file
-`masters/v1.json` of the repository (the same rows as the master tables of `prb_central`). It
-makes no database call. A code that is not in the file gives `unknown_code` in `errors`.
+`masters/v1.json` of the repository. It makes no database call. A code that is not in the file
+gives `unknown_code` in `errors`. The file must have the same rows as the master tables of
+`prb_central`: update it after a change in the console (see
+[Master data in the console](#master-data-in-the-console)).
 
 ### Make a new version
 
