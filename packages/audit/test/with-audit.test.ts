@@ -183,9 +183,9 @@ describe('withAudit', () => {
         // R1-12: the same for candidate_profile (TC-R1-12-08 in @prb/db checks the columns).
         candidate_profile: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
-        // R1-107: INSERT and UPDATE only on some columns of the 5 master tables, not on the table
-        // (TC-R1-107-57 in @prb/db).
-        commissionerate: ['SELECT'],
+        // R1-12: no right on commissionerate. R1-107: only prb_admin has the rights of the master data
+        // screens (TC-R1-107-57 and TC-R1-107-67 in @prb/db).
+        commissionerate: [],
         // R1-105: each change goes through a state function (TC-R1-105-70 in @prb/db).
         contact_request: ['SELECT'],
         district: ['SELECT'],

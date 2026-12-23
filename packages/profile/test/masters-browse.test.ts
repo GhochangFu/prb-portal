@@ -1,4 +1,4 @@
-// The lists and the detail of the master data for the console (R1-107), as prb_app on a real
+// The lists and the detail of the master data for the console (R1-107), as prb_admin on a real
 // PostgreSQL server with the rows of M0.
 import type { Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ afterAll(async () => {
 const ALL: MasterListQuery = { q: null, parent: null, active: null, after: null, limit: 50 };
 
 function list(name: MasterList, query: Partial<MasterListQuery> = {}) {
-  return listMasterRows(w.appDb, name, { ...ALL, ...query });
+  return listMasterRows(w.adminDb, name, { ...ALL, ...query });
 }
 
 async function codes(name: MasterList, query: Partial<MasterListQuery> = {}): Promise<string[]> {
@@ -45,7 +45,7 @@ async function codes(name: MasterList, query: Partial<MasterListQuery> = {}): Pr
 }
 
 function inSnapshot<T>(fn: (trx: Transaction<unknown>) => Promise<T>): Promise<T> {
-  return w.appDb.transaction().setIsolationLevel('repeatable read').execute(fn);
+  return w.adminDb.transaction().setIsolationLevel('repeatable read').execute(fn);
 }
 
 function detail(name: MasterList, code: string): Promise<MasterDetail | undefined> {
@@ -215,7 +215,7 @@ describe('the detail of a row', () => {
       await w.seedAccount(),
     ];
     const address = (id: string, permanent: AddressValues, communication: AddressValues | null) =>
-      w.asApp((trx) =>
+      w.asAdmin((trx) =>
         writeSection(trx, id, 0, {
           section: 'address',
           values: {
@@ -353,7 +353,7 @@ describe('the pages of a list', () => {
     expect(last).toMatchObject({ total: 120, more: false });
     expect(last.items).toHaveLength(100);
     // An add goes into its place in byte order.
-    await w.asApp((trx) =>
+    await w.asAdmin((trx) =>
       addMasterRow(trx, 'police-stations', {
         code: 'ZP0015',
         parent: 'TS21',

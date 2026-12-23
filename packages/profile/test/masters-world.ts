@@ -1,5 +1,5 @@
 // The test world of the masters loader: 1 PostgreSQL server with all files (state A of
-// @prb/test-world), a pool for prb_migrator and a pool for prb_app on prb_central, and the helper
+// @prb/test-world), a pool for prb_migrator, prb_app and prb_admin on prb_central, and the helper
 // run(args), which calls the CLI function with a recorder for stdout and stderr, and the helper
 // seedAccount(), which adds a candidate account for the tests of the profile row.
 import { randomBytes } from 'node:crypto';
@@ -90,7 +90,8 @@ export function withP127(file: MasterFile): MasterFile {
 export interface MastersWorld {
   world: AuditWorld;
   migratorDb: Kysely<unknown>;
-  appDb: Kysely<unknown>;
+  appDb: Kysely<unknown>; // prb_app: the candidate group and the worker
+  adminDb: Kysely<unknown>; // prb_admin: the admin group (the master data screens of R1-107)
   m0Text: string;
   m0(): MasterFile; // a new copy of M0 for each call
   file(content: MasterFile | string): Promise<string>; // the path of a new file
@@ -103,8 +104,8 @@ export interface MastersWorld {
   updatedAt(): Promise<Record<string, string>>;
   counts(): Promise<AuditCount>;
   state(): Promise<MastersState>;
-  // 1 transaction of prb_app with the actor context of STAFF_ACTOR and no audit_event row.
-  asApp<T>(fn: (trx: Transaction<unknown>) => Promise<T>): Promise<T>;
+  // 1 transaction of prb_admin with the actor context of STAFF_ACTOR and no audit_event row.
+  asAdmin<T>(fn: (trx: Transaction<unknown>) => Promise<T>): Promise<T>;
   // Waits until exactly n sessions wait for the advisory lock of the masters (7266, 1).
   untilLockWaiters(n: number): Promise<void>;
   stop(): Promise<void>;
@@ -165,6 +166,7 @@ export async function startMastersWorld(): Promise<MastersWorld> {
   await world.stateA();
   const migratorDb = openDatabase<unknown>(parseConnectionUrl(world.migratorUrl), 4);
   const appDb = world.appDb(CENTRAL);
+  const adminDb = openDatabase<unknown>(parseConnectionUrl(world.adminGroupUrl), 4);
   const dir = await mkdtemp(join(tmpdir(), 'prb-masters-'));
   const m0Text = await readFile(FIXTURE, 'utf8');
   let files = 0;
@@ -174,6 +176,7 @@ export async function startMastersWorld(): Promise<MastersWorld> {
     world,
     migratorDb,
     appDb,
+    adminDb,
     m0Text,
     m0: () => JSON.parse(m0Text) as MasterFile,
     async file(content) {
@@ -263,7 +266,8 @@ export async function startMastersWorld(): Promise<MastersWorld> {
       updatedAt: await self.updatedAt(),
       counts: await self.counts(),
     }),
-    asApp: (fn) => withAuditContext(appDb, STAFF_ACTOR, fn, { isolationLevel: 'read committed' }),
+    asAdmin: (fn) =>
+      withAuditContext(adminDb, STAFF_ACTOR, fn, { isolationLevel: 'read committed' }),
     untilLockWaiters: (n) =>
       withAdmin(world, CENTRAL, async (admin) => {
         const end = Date.now() + 10_000;
@@ -278,6 +282,7 @@ export async function startMastersWorld(): Promise<MastersWorld> {
       }),
     async stop() {
       await migratorDb.destroy();
+      await adminDb.destroy();
       await world.stop();
       await rm(dir, { recursive: true, force: true });
     },

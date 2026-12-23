@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 
 function exported(): Promise<string> {
-  return w.appDb.transaction().setIsolationLevel('repeatable read').execute(exportMastersText);
+  return w.adminDb.transaction().setIsolationLevel('repeatable read').execute(exportMastersText);
 }
 
 describe('the export of the master data', () => {
@@ -60,19 +60,19 @@ describe('the export of the master data', () => {
   it('TC-R1-107-56 the export is 1 state of the tables', async () => {
     const names = { nameEn: 'New Area', nameBn: 'নতুন এলাকা', commissionerate: null };
     const added = ['TD3', 'TS31', 'TP311'];
-    const text = await w.appDb
+    const text = await w.adminDb
       .transaction()
       .setIsolationLevel('repeatable read')
       .execute(async (trx) => {
         // The first statement fixes the snapshot of the transaction.
         await sql`select code from district limit 1`.execute(trx);
-        await w.asApp((other) =>
+        await w.asAdmin((other) =>
           addMasterRow(other, 'districts', { code: 'TD3', parent: null, ...names }),
         );
-        await w.asApp((other) =>
+        await w.asAdmin((other) =>
           addMasterRow(other, 'subdivisions', { code: 'TS31', parent: 'TD3', ...names }),
         );
-        await w.asApp((other) =>
+        await w.asAdmin((other) =>
           addMasterRow(other, 'police-stations', { code: 'TP311', parent: 'TS31', ...names }),
         );
         return exportMastersText(trx);
@@ -100,7 +100,7 @@ describe('the export of the master data', () => {
     expect((error as Error).cause).toBeUndefined();
 
     const change: unknown = await w
-      .asApp(async (trx) => {
+      .asAdmin(async (trx) => {
         const row = await sql<{ version: string }>`
           select to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version
             from district where code = 'TD2'`.execute(trx);

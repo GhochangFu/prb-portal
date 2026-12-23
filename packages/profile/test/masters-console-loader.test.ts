@@ -39,7 +39,10 @@ beforeEach(async () => {
 const V1 = new URL('../../../masters/v1.json', import.meta.url);
 
 function exported(world: MastersWorld): Promise<string> {
-  return world.appDb.transaction().setIsolationLevel('repeatable read').execute(exportMastersText);
+  return world.adminDb
+    .transaction()
+    .setIsolationLevel('repeatable read')
+    .execute(exportMastersText);
 }
 
 function loaded(inserted: number, updated: number, unchanged: number) {
@@ -69,7 +72,7 @@ async function loadEvents(): Promise<number> {
 }
 
 async function versionOf(list: MasterList, code: string): Promise<string> {
-  const detail = await w.asApp((trx) => readMasterDetail(trx, list, code));
+  const detail = await w.asAdmin((trx) => readMasterDetail(trx, list, code));
   if (detail === undefined) throw new Error(`no row ${code}`);
   return detail.row.version;
 }
@@ -77,7 +80,9 @@ async function versionOf(list: MasterList, code: string): Promise<string> {
 const NAMES = { nameEn: 'New Area', nameBn: 'নতুন এলাকা', commissionerate: null };
 
 function addTd3() {
-  return w.asApp((trx) => addMasterRow(trx, 'districts', { code: 'TD3', parent: null, ...NAMES }));
+  return w.asAdmin((trx) =>
+    addMasterRow(trx, 'districts', { code: 'TD3', parent: null, ...NAMES }),
+  );
 }
 
 function withTd2(nameEn: string): MasterFile {
@@ -115,10 +120,12 @@ describe('the console and the loader', () => {
       ['police-stations', 'TP311', 'TS31', '21'],
     ];
     for (const [list, code, parent, commissionerate] of adds) {
-      await w.asApp((trx) => addMasterRow(trx, list, { ...NAMES, code, parent, commissionerate }));
+      await w.asAdmin((trx) =>
+        addMasterRow(trx, list, { ...NAMES, code, parent, commissionerate }),
+      );
     }
     const td1 = await versionOf('districts', 'TD1');
-    await w.asApp((trx) =>
+    await w.asAdmin((trx) =>
       renameMasterRow(trx, 'districts', 'TD1', {
         nameEn: 'Paschim Bardhaman',
         nameBn: 'পশ্চিম বর্ধমান জেলা',
@@ -130,10 +137,10 @@ describe('the console and the loader', () => {
       ['police-stations', 'TP112'],
     ] as const) {
       const version = await versionOf(list, code);
-      await w.asApp((trx) => setMasterActive(trx, list, code, { active: false, version }));
+      await w.asAdmin((trx) => setMasterActive(trx, list, code, { active: false, version }));
     }
     const tp121 = await versionOf('police-stations', 'TP121');
-    await w.asApp((trx) =>
+    await w.asAdmin((trx) =>
       setPoliceStationUnit(trx, 'TP121', { commissionerate: '17', version: tp121 }),
     );
 
@@ -155,7 +162,7 @@ describe('the console and the loader', () => {
     // (b) The old file has the old name: the load overwrites the work of the console.
     await w.seed();
     const version = await versionOf('districts', 'TD2');
-    await w.asApp((trx) =>
+    await w.asAdmin((trx) =>
       renameMasterRow(trx, 'districts', 'TD2', { nameEn: 'Nadia A', nameBn: 'নদিয়া', version }),
     );
     expect(await w.load(w.m0Text)).toEqual(loaded(0, 1, 20));
@@ -185,7 +192,7 @@ describe('the console and the loader', () => {
       first.catch(() => undefined);
       await w.untilLockWaiters(1);
       const next = w
-        .asApp((trx) =>
+        .asAdmin((trx) =>
           renameMasterRow(trx, 'districts', 'TD2', {
             nameEn: 'Nadia A',
             nameBn: 'নদিয়া',
@@ -205,7 +212,7 @@ describe('the console and the loader', () => {
     // (b) An add in an open transaction holds the lock; the loader with the old file waits.
     await w.seed();
     const events = await loadEvents();
-    const { result } = await w.asApp(async (trx) => {
+    const { result } = await w.asAdmin(async (trx) => {
       await addMasterRow(trx, 'districts', { code: 'TD3', parent: null, ...NAMES });
       // Not awaited here: the load ends only after this transaction.
       const waiting = w.load(w.m0Text);

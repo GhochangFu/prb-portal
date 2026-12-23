@@ -1,4 +1,4 @@
-// The change functions of the master data (R1-107), as prb_app on a real PostgreSQL server. Each
+// The change functions of the master data (R1-107), as prb_admin on a real PostgreSQL server. Each
 // error is a MasterChangeError with no write; the rules of the loader (L4) stay true.
 import { MIGRATOR, withAdmin, withLogin } from '@prb/test-world';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ beforeEach(async () => {
 });
 
 async function read(list: MasterList, code: string): Promise<MasterRow> {
-  const detail = await w.appDb
+  const detail = await w.adminDb
     .transaction()
     .setIsolationLevel('repeatable read')
     .execute((trx) => readMasterDetail(trx, list, code));
@@ -51,7 +51,7 @@ interface AddInput {
 }
 
 function add(list: MasterList, input: AddInput): Promise<MasterChange> {
-  return w.asApp((trx) =>
+  return w.asAdmin((trx) =>
     addMasterRow(trx, list, {
       parent: null,
       commissionerate: null,
@@ -68,17 +68,17 @@ function rename(
   names: { nameEn: string; nameBn: string },
   version: string,
 ): Promise<MasterChange> {
-  return w.asApp((trx) => renameMasterRow(trx, list, code, { ...names, version }));
+  return w.asAdmin((trx) => renameMasterRow(trx, list, code, { ...names, version }));
 }
 
 async function setActive(list: MasterList, code: string, active: boolean): Promise<MasterChange> {
   const { version } = await read(list, code);
-  return w.asApp((trx) => setMasterActive(trx, list, code, { active, version }));
+  return w.asAdmin((trx) => setMasterActive(trx, list, code, { active, version }));
 }
 
 async function setUnit(code: string, commissionerate: string | null): Promise<MasterChange> {
   const { version } = await read('police-stations', code);
-  return w.asApp((trx) => setPoliceStationUnit(trx, code, { commissionerate, version }));
+  return w.asAdmin((trx) => setPoliceStationUnit(trx, code, { commissionerate, version }));
 }
 
 // Expects the error with the code and no write.
@@ -170,7 +170,7 @@ describe('add a row', () => {
   it('TC-R1-107-21 (store) an active row below an inactive parent', async () => {
     const { after } = await add('police-stations', { code: 'TP912', parent: 'TS91' });
     expect(after.active).toBe(true);
-    const detail = await w.asApp((trx) => readMasterDetail(trx, 'police-stations', 'TP912'));
+    const detail = await w.asAdmin((trx) => readMasterDetail(trx, 'police-stations', 'TP912'));
     expect(detail?.parentInactive).toBe(true);
     expect(await listPoliceStationsOfDistrict(w.appDb, 'TD9')).toBeUndefined();
   });
@@ -188,8 +188,8 @@ describe('add a row', () => {
   it('TC-R1-107-66 (store) empty tables take West Bengal first', async () => {
     await w.reset();
     const exported = () =>
-      w.appDb.transaction().setIsolationLevel('repeatable read').execute(exportMastersText);
-    const states = await listMasterRows(w.appDb, 'states', {
+      w.adminDb.transaction().setIsolationLevel('repeatable read').execute(exportMastersText);
+    const states = await listMasterRows(w.adminDb, 'states', {
       q: null,
       parent: null,
       active: null,
@@ -300,12 +300,12 @@ describe('the rules of the loader', () => {
   it('TC-R1-107-35 (store) a repeated change of the state of a row', async () => {
     const { version } = await read('districts', 'TD2');
     const inactive = () =>
-      w.asApp((trx) => setMasterActive(trx, 'districts', 'TD2', { active: false, version }));
+      w.asAdmin((trx) => setMasterActive(trx, 'districts', 'TD2', { active: false, version }));
     expect((await inactive()).after.active).toBe(false);
     await refused('master_changed', inactive);
     await refused('no_change', () => setActive('districts', 'TD9', false));
     await refused('master_not_found', () =>
-      w.asApp((trx) => setMasterActive(trx, 'districts', 'TD8', { active: false, version })),
+      w.asAdmin((trx) => setMasterActive(trx, 'districts', 'TD8', { active: false, version })),
     );
   });
 
@@ -317,7 +317,7 @@ describe('the rules of the loader', () => {
     await refused('master_commissionerate_inactive', () => setUnit('TP119', '19'));
     const { version } = await read('subdivisions', 'TS11');
     await refused('master_not_found', () =>
-      w.asApp((trx) => setPoliceStationUnit(trx, 'TS11', { commissionerate: '17', version })),
+      w.asAdmin((trx) => setPoliceStationUnit(trx, 'TS11', { commissionerate: '17', version })),
     );
     const stale = await read('police-stations', 'TP121');
     const { before, after } = await setUnit('TP121', '17');
@@ -327,7 +327,7 @@ describe('the rules of the loader', () => {
       version: after.version,
     });
     await refused('master_changed', () =>
-      w.asApp((trx) =>
+      w.asAdmin((trx) =>
         setPoliceStationUnit(trx, 'TP121', { commissionerate: null, version: stale.version }),
       ),
     );
@@ -363,7 +363,7 @@ describe('the lock and the audit log', () => {
       actor_role: STAFF_ACTOR.actorRole,
       reason: STAFF_ACTOR.reason,
       request_id: STAFF_ACTOR.requestId,
-      db_user: 'prb_app',
+      db_user: 'prb_admin',
     };
     expect(changes).toMatchObject([
       { ...actor, table_name: 'district', operation: 'INSERT', code: 'TD3', old_row: null },
