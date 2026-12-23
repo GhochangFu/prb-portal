@@ -109,3 +109,44 @@ test('TC-R1-107-61 (parent) the page "make active again" tells that a parent is 
     await page.context().close();
   }
 });
+
+test('TC-R1-107-61 (commissionerate) the page tells the effect on the police stations, not on the candidates', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await masters.m0();
+  const page = await staffPage(browser, world, 'SA1');
+  const main = page.getByRole('main');
+  const row = '/master-data/commissionerates/TC9';
+  try {
+    // A new commissionerate: no police station names it.
+    await page.goto('/master-data/commissionerates/new');
+    await main.getByRole('textbox', { name: 'Code' }).fill('TC9');
+    await main.getByRole('textbox', { name: 'English name' }).fill('Test Commissionerate Nine');
+    await main.getByRole('textbox', { name: 'Bengali name' }).fill('পরীক্ষা');
+    await main.getByRole('textbox', { name: 'Reason for the change' }).fill(REASON);
+    await main.getByRole('button', { name: 'Add commissionerate', exact: true }).click();
+    await expect(page).toHaveURL(/commissionerates\/TC9/);
+
+    await page.goto(`${row}/active`);
+    await expect(
+      page.getByText(
+        'A police station cannot name an inactive commissionerate. You can make the row active again.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Candidates')).toHaveCount(0);
+    await main.getByRole('textbox', { name: 'Reason for the change' }).fill(REASON);
+    await main.getByRole('button', { name: 'Make inactive', exact: true }).click();
+    await expect(page).toHaveURL(`${row}?notice=inactive`);
+
+    await page.goto(`${row}/active`);
+    await expect(
+      page.getByText('A police station can name the commissionerate again.', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Candidates')).toHaveCount(0);
+  } finally {
+    await page.context().close();
+  }
+});
