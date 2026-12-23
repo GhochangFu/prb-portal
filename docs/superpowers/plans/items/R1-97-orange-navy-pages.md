@@ -26,7 +26,7 @@ Playwright, axe.
 **Spec:** `R1-97-orange-navy-pages.brief.md` (owner decisions of 2026-12-22 and 2026-12-23),
 `docs/design-system/samples/orange-navy/sample.html` (visual reference only),
 `docs/design-system/OWNER-DECISIONS.md`, design §6.4, §8.4, §8.6, §11.1, §14, §15, §16,
-`docs/process/delivery.md`, `R1-97-orange-navy-pages.test-cases.md` (86 test cases).
+`docs/process/delivery.md`, `R1-97-orange-navy-pages.test-cases.md` (87 test cases).
 
 ## Decisions of 2026-12-23 (they win over the rest of this plan)
 
@@ -1358,8 +1358,8 @@ the lead splits the row.
 | C7   | 74                                     |                      |
 | C8   | 75, 76, 77                             |                      |
 
-Total: 86 of the test-case file (01 to 86), each with 1 owner task, and 10 of this plan (90 to 99).
-No test case is without a task.
+Total: 87 of the test-case file (01 to 86, and 100 of the owner answer on step 4, in Task A8), each with
+1 owner task, and 10 of this plan (90 to 99). No test case is without a task.
 
 Gates: the item changes no data, so there is no audit row (TC-R1-97-08 shows that the route writes
 none). Permission: TC-R1-97-01 to 08 (public route and its other methods), TC-R1-97-43, 57 and 75.
