@@ -7,7 +7,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { repoDir } from './support/css.js';
-import { R1_97_ACCOUNT_KEYS, R1_97_HOME_KEYS, R1_97_KEYS } from './support/i18n-later.js';
+import {
+  R1_97_ACCOUNT_KEYS,
+  R1_97_DASH_KEYS,
+  R1_97_HOME_KEYS,
+  R1_97_KEYS,
+} from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -102,6 +107,42 @@ const HOME_EN: Messages = {
   'home.search.count': '{n} notices',
 };
 
+/** The English texts of the dashboard (plan Task B2), in the order of the file. */
+const DASH_EN: Messages = {
+  'dashboard.next.heading': 'Finish your {name} application',
+  'dashboard.next.continue': 'Continue application',
+  'dashboard.next.progress': '{done} of {total} steps',
+  'dashboard.next.nextStep': 'Next: {step}',
+  'dashboard.next.profile': 'Your profile is not complete',
+  'dashboard.next.profileAction': 'Complete your profile',
+  'dashboard.next.edit': 'The edit window of your application is open',
+  'dashboard.next.start': 'Start an application: {name}',
+  'dashboard.next.adverts': 'See the advertisements of the Board',
+  'dashboard.next.unavailable': 'Your next step is not available now. Try again in a few minutes.',
+  'dashboard.tile.lastDate': 'Last date to apply',
+  'dashboard.tile.timeLeft': '{time} left',
+  'dashboard.tile.profile': 'Profile',
+  'dashboard.tile.profileCount': '{done} of {total}',
+  'dashboard.tile.profileNote': 'sections complete',
+  'dashboard.tile.applications': 'My applications',
+  'dashboard.tile.applicationsCount': '{drafts} draft, {submitted} submitted',
+  'dashboard.tile.admit': 'Admit cards',
+  'dashboard.tile.noDate': 'No date now',
+  'dashboard.tile.unavailable': 'Not available now',
+  'dashboard.apps.heading': 'Applications',
+  'dashboard.apps.seeAll': 'See all',
+  'dashboard.apps.advertisement': 'Advertisement',
+  'dashboard.apps.date': 'Date',
+  'dashboard.apps.status': 'Status',
+  'dashboard.apps.unavailable':
+    'Your applications are not available now. Try again in a few minutes.',
+  'dashboard.dates.heading': 'Important dates',
+  'dashboard.dates.lastDate': 'Last date to apply: {name}',
+  'dashboard.dates.editWindow': 'Edit window: {name}',
+  'dashboard.dates.none': 'There is no date now.',
+  'dashboard.dates.unavailable': 'The dates are not available now.',
+};
+
 /** The texts of the live password rule at sign-up (plan Task D0), in the order of the file. */
 const ACCOUNT_EN: Messages = {
   'account.password.rule.length': 'At least {min} characters',
@@ -148,6 +189,24 @@ describe('the texts of R1-97', () => {
     expect(Object.fromEntries(Object.entries(en).filter(([key]) => isHome(key)))).toEqual(HOME_EN);
     expect(Object.keys(en).filter(isHome)).toEqual(R1_97_HOME_KEYS);
     expect(Object.keys(bn).filter(isHome)).toEqual(R1_97_HOME_KEYS);
+  });
+
+  it('TC-R1-97-58 (keys of B) the dashboard has each key of the plan, in order, in the 2 files', () => {
+    expect(R1_97_DASH_KEYS).toEqual(Object.keys(DASH_EN));
+    // In R1_97_KEYS: TC-R1-97-41 checks the languages, the placeholders and the forbidden words.
+    expect(R1_97_KEYS).toEqual([...R1_97_HOME_KEYS, ...R1_97_DASH_KEYS]);
+    const en = readMessages('packages/ui/i18n/en.json');
+    const bn = readMessages('packages/ui/i18n/bn.json');
+    const isDash = (key: string): boolean => R1_97_DASH_KEYS.includes(key);
+    expect(Object.fromEntries(Object.entries(en).filter(([key]) => isDash(key)))).toEqual(DASH_EN);
+    expect(Object.keys(en).filter(isDash)).toEqual(R1_97_DASH_KEYS);
+    expect(Object.keys(bn).filter(isDash)).toEqual(R1_97_DASH_KEYS);
+    // Each number comes from the data, so no text has a digit (for example a fixed 6 steps).
+    for (const key of R1_97_DASH_KEYS) {
+      expect(`${en[key] ?? ''} ${bn[key] ?? ''}`, key).not.toMatch(/[0-9০-৯]/);
+    }
+    // No promise of an SMS: no data exists for it.
+    for (const key of R1_97_DASH_KEYS) expect(en[key], key).not.toMatch(/\bSMS\b/i);
   });
 
   it('TC-R1-97-86 (keys of D) the account files have each key of the password rule, in order', () => {
