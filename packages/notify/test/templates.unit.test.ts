@@ -120,10 +120,6 @@ const SMS_TEXTS: Record<string, string> = {
     '{#var#} is your OTP for a staff change of your WBPRB contact details. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
   contact_request_warning_sms_en:
     'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk. - WBPRB',
-  contact_request_message_sms_en:
-    'To confirm the change of your WBPRB contact details, open prb.wb.gov.in and select "I have a contact change request". - WBPRB',
-  contact_request_message_wait_sms_en:
-    'To confirm the change of your WBPRB contact details, open prb.wb.gov.in from {#var#} and select "I have a contact change request". - WBPRB',
   contact_request_done_sms_en:
     'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk. - WBPRB',
 };
@@ -140,8 +136,6 @@ const SMS_IDS: Record<string, string> = {
   application_edited_sms_bn: '1007000000000000020',
   otp_contact_request_sms: '1007000000000000021',
   contact_request_warning_sms_en: '1007000000000000022',
-  contact_request_message_sms_en: '1007000000000000024',
-  contact_request_message_wait_sms_en: '1007000000000000026',
   contact_request_done_sms_en: '1007000000000000028',
 };
 const EMAIL_SUBJECTS: Record<string, string> = {

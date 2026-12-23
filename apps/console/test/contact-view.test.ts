@@ -14,9 +14,9 @@ import {
   formatFrom,
   lostWord,
   MOBILE_PATTERN,
-  PROOF_KINDS,
   readContactNotice,
   REASON_MAX,
+  proofWord,
   REFERENCE_MAX,
   renewOutcome,
   requestListHref,
@@ -50,14 +50,19 @@ function source(path: string): string {
 }
 
 describe('the contact change form', () => {
+  it('TC-R1-105-91 the texts say what to enter, and that the message is an e-mail', () => {
+    expect(CONTACT_TEXT.proofReferenceHint).toContain('only the last 4 characters');
+    expect(CONTACT_TEXT.reasonHint).toContain('Do not write the number of a document');
+    expect(proofWord('driving_licence')).toBe('Driving licence');
+    expect(proofWord('other')).toBe(CONTACT_TEXT.unknown);
+    expect(CONTACT_TEXT.resultBody).toContain('an e-mail that tells');
+    expect(CONTACT_TEXT.resultBody).not.toContain('new contact details got a message');
+  });
+
   it('TC-R1-105-81 (rules) the copies have the rules of the server packages', () => {
     const recipient = source('notify/src/recipient.ts');
     expect(recipient).toContain(`const MOBILE_PATTERN = ${String(MOBILE_PATTERN)};`);
     expect(recipient).toContain(`const EMAIL_PATTERN = ${String(EMAIL_PATTERN)};`);
-    const kinds = PROOF_KINDS.map((kind) => `'${kind}'`).join(', ');
-    expect(source('contact-requests/src/rules.ts')).toContain(
-      `export const PROOF_KINDS = [${kinds}] as const;`,
-    );
     const parse = source('contact-requests/src/parse.ts');
     expect(parse).toContain(`REFERENCE_MAX = ${String(REFERENCE_MAX)};`);
     expect(parse).toContain(`REASON_MAX = ${String(REASON_MAX)};`);
@@ -102,6 +107,15 @@ describe('the contact change form', () => {
       `contact-new-mobile: ${CONTACT_TEXT.badMobile}`,
       `contact-new-email: ${CONTACT_TEXT.badEmail}`,
     ]);
+    // TC-R1-105-91: only the last 4 characters of the number of an ID document.
+    for (const proofKind of ['aadhaar', 'voter_id', 'pan', 'driving_licence', 'passport']) {
+      expect(errorsOf({ proofKind, proofReference: ' 234F ' })).toEqual([]);
+      for (const proofReference of ['234567890123', '1234F', '34F', '3 4F']) {
+        expect(errorsOf({ proofKind, proofReference })).toEqual([
+          `contact-proof-reference: ${CONTACT_TEXT.lastFourOnly}`,
+        ]);
+      }
+    }
     // Code points, after the trim: 100 and 1000 are right.
     expect(errorsOf({ proofReference: '😀'.repeat(100), reason: ` ${'আ'.repeat(1000)} ` })).toEqual(
       [],

@@ -319,6 +319,8 @@ describe('.env.example', () => {
     };
     const staff = load.api({ ...parsed, ...keys, API_GROUP: 'admin' }).staff;
     expect(staff?.consoleOrigin).toBe(parsed.CONSOLE_ORIGIN);
+    // R1-105: the portal address of the e-mail to the candidate.
+    expect(staff?.portalOrigin).toBe(parsed.PORTAL_ORIGIN);
     expect(staff?.sessionHmacKey).toBe(parsed.STAFF_SESSION_HMAC_KEY);
     expect(staff?.totpKey).toHaveLength(32);
     for (const name of STAFF_OTHER) expect(parsed[name], name).toBeDefined();

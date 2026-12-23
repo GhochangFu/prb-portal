@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ContactRequestInputError,
+  PROOFS,
   PROOF_KINDS,
   REFERENCE_MAX,
   REASON_MAX,
@@ -35,7 +36,6 @@ function refused(body: unknown, values: readonly string[] = []): void {
 
 describe('parseCreateBody', () => {
   it('TC-R1-105-02 the 3 bodies are valid', () => {
-    expect(PROOF_KINDS).toStrictEqual(['madhyamik_admit']);
     for (const body of Object.values(BODIES)) {
       expect(parseCreateBody(body)).toStrictEqual({ ...body });
     }
@@ -102,6 +102,41 @@ describe('parseCreateBody', () => {
     refused({ ...BODIES.mobile, proofReference: '' });
     refused({ ...BODIES.mobile, proofReference: '   ' });
     refused({ ...BODIES.mobile, proofReference: 'x'.repeat(101) }, ['x'.repeat(101)]);
+  });
+
+  it('TC-R1-105-91 the kinds of proof are the list of the owner', () => {
+    expect(PROOF_KINDS).toStrictEqual([
+      'madhyamik_admit',
+      'aadhaar',
+      'voter_id',
+      'pan',
+      'driving_licence',
+      'passport',
+    ]);
+    expect(PROOFS.map((proof) => proof.label)).toStrictEqual([
+      'Madhyamik admit card',
+      'Aadhaar card',
+      'Voter ID card',
+      'PAN card',
+      'Driving licence',
+      'Passport',
+    ]);
+  });
+
+  it('TC-R1-105-91 an ID document has only the last 4 characters of its number', () => {
+    const ids = PROOF_KINDS.filter((kind) => kind !== 'madhyamik_admit');
+    expect(ids).toHaveLength(5);
+    for (const proofKind of ids) {
+      const body = { ...BODIES.mobile, proofKind };
+      expect(parseCreateBody({ ...body, proofReference: ' 234F ' }).proofReference).toBe('234F');
+      // A full number, 5 characters, 3 characters, and 4 characters that are not letters or digits.
+      for (const proofReference of ['234567890123', 'ABCDE1234F', '1234F', '34F', '3 4F', '৩৪৫৬']) {
+        refused({ ...body, proofReference }, [proofReference]);
+      }
+    }
+    // The number of the Madhyamik admit card is not an ID number.
+    const admit = { ...BODIES.mobile, proofReference: 'WB-REF-77812' };
+    expect(parseCreateBody(admit).proofReference).toBe('WB-REF-77812');
   });
 
   it('TC-R1-105-02 the reason has 1 to 1000 code points', () => {

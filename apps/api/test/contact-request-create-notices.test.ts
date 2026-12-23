@@ -1,6 +1,6 @@
 // The messages of the create of a contact change request (R1-105): the warnings to the old values
-// are in the queue before the answer, else the request is invalid; then the message to the new
-// values. TC-R1-105-21 checks here that a request with no warning cannot complete; the check of the
+// are in the queue before the answer, else the request is invalid; then the e-mail that tells how to
+// confirm. TC-R1-105-21 checks here that a request with no warning cannot complete; the check of the
 // code route is in the tests of the candidate side.
 import { withAudit } from '@prb/audit';
 import { ContactRequestError, completeRequest } from '@prb/contact-requests';
@@ -22,6 +22,7 @@ const world = useContactAdminWorld();
 const OLD_MOBILE = '9876500001';
 const OLD_EMAIL = 'a1@example.test';
 const WAIT_TEXT = '29 Dec 2026, 12:00 IST';
+const PORTAL = 'https://portal.prb.example.test'; // PORTAL_ORIGIN of the test settings
 const BENGALI = /[\u0980-\u09ff]/;
 
 // [template code, recipient] of each job, sorted.
@@ -59,7 +60,7 @@ describe('the messages of a create', () => {
     ['RE', 'email'],
     ['RB', 'both'],
   ] as const)(
-    'TC-R1-105-20 (%s) the warnings to the old values are in the queue at the answer, and the message goes to the new values',
+    'TC-R1-105-20 (%s) the warnings to the old values are in the queue at the answer, and the message goes only by e-mail',
     async (_name, lost) => {
       const w = world();
       const a1 = await w.candidate('A1');
@@ -72,14 +73,15 @@ describe('the messages of a create', () => {
       const message = lost === 'both' ? 'contact_request_message_wait' : 'contact_request_message';
       const expected = [
         ...WARNINGS(OLD_MOBILE, OLD_EMAIL),
-        ...(lost === 'email' ? [] : [[`${message}_sms_en`, N1]]),
-        ...(lost === 'mobile' ? [] : [[`${message}_email`, E1]]),
+        // To the present e-mail address when only the mobile number is lost, else to the new one.
+        [`${message}_email`, lost === 'mobile' ? OLD_EMAIL : E1],
       ];
       expect(targetsOf(jobs)).toEqual(expected.sort());
       for (const job of jobs) {
         expect(job.templateCode).not.toMatch(/^otp_/);
+        const wait = lost === 'both' ? { completableFrom: WAIT_TEXT } : {};
         expect(job.variables).toEqual(
-          job.templateCode.includes('message_wait') ? { completableFrom: WAIT_TEXT } : {},
+          job.templateCode.includes('_message_') ? { portalAddress: PORTAL, ...wait } : {},
         );
       }
       const warnings = jobs.filter((job) => job.templateCode.includes('_warning_'));
@@ -119,7 +121,7 @@ describe('the messages of a create', () => {
     expect(lines).toHaveLength(1);
     expectNoSecret(m.logs.lines.join('\n'), [OLD_MOBILE, OLD_EMAIL, N1, E1]);
     // No message to the new values goes out.
-    expect(JSON.stringify(await w.jobPayloads())).not.toContain(N1);
+    expect(JSON.stringify(await w.jobPayloads())).not.toContain(E1);
 
     atSeconds(w, 86400);
     expect(await completeError(m, String(row?.id), w.now())).toBe('not_open');
@@ -233,10 +235,16 @@ describe('the messages of a create', () => {
     const mails = (to: string) => w.fe.sent.filter((sent) => sent.to === to).map((s) => s.text);
     expect(sms(a3.mobile)).toHaveLength(1);
     expect(mails('a3@example.test')).toHaveLength(1);
-    const messages = [...sms(N1), ...mails(E1)];
-    expect(messages).toHaveLength(2);
-    for (const text of messages) expect(text).toContain(WAIT_TEXT);
-    expect(w.fs.sent).toHaveLength(2);
+    // The message to the candidate goes only by e-mail, with the portal address.
+    expect(sms(N1)).toEqual([]);
+    const messages = mails(E1);
+    expect(messages).toHaveLength(1);
+    for (const text of messages) {
+      expect(text).toContain(WAIT_TEXT);
+      expect(text).toContain(PORTAL);
+    }
+    for (const { text } of w.fs.sent) expect(text).not.toContain(PORTAL);
+    expect(w.fs.sent).toHaveLength(1);
     expect(w.fe.sent).toHaveLength(2);
     for (const { text } of [...w.fs.sent, ...w.fe.sent]) expect(text).not.toMatch(BENGALI);
 
@@ -248,7 +256,7 @@ describe('the messages of a create', () => {
           )
         ).rows,
     );
-    expect(log.length).toBeGreaterThanOrEqual(4);
+    expect(log).toHaveLength(3);
     for (const row of log) expect(row.recipient_masked).toContain('*');
     expectNoSecret(JSON.stringify(log), [a3.mobile, 'a3@example.test', N1, E1]);
   });

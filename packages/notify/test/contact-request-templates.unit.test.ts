@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL_TEMPLATES,
-  PORTAL_ADDRESS_TEXT,
   PUBLIC_PURPOSES,
   PURPOSES,
   SMS_TEMPLATES,
@@ -16,13 +15,11 @@ import {
 const WAIT_TIME = '29 Dec 2026, 12:00 IST';
 const BENGALI = /[\u0980-\u09FF]/;
 const CODE_TEMPLATES = ['otp_contact_request_sms', 'otp_contact_request_email'];
-// The messages that have 1 SMS and 1 e-mail, in English only (owner decision of 2026-12-23).
-const MESSAGES = [
-  'contact_request_warning',
-  'contact_request_message',
-  'contact_request_message_wait',
-  'contact_request_done',
-];
+const PORTAL_ADDRESS = 'https://portal.prb.example.test';
+// The messages in English only (owner decision of 2026-12-23). The message to the candidate has the
+// portal address: it goes only by e-mail (owner answer Q13).
+const SMS_MESSAGES = ['contact_request_warning', 'contact_request_done'];
+const EMAIL_MESSAGES = [...SMS_MESSAGES, 'contact_request_message', 'contact_request_message_wait'];
 // A code, a query string, a request ID, a mobile number and an e-mail address.
 const FORBIDDEN = [
   /[0-9]{6}/,
@@ -35,17 +32,23 @@ const FORBIDDEN = [
 const renderer = createTemplateRenderer({ entityId: '1001000000000000001' });
 
 function variablesOf(message: string): Record<string, string> {
-  return message.endsWith('_wait') ? { completableFrom: WAIT_TIME } : {};
+  if (message === 'contact_request_message') return { portalAddress: PORTAL_ADDRESS };
+  if (message === 'contact_request_message_wait') {
+    return { portalAddress: PORTAL_ADDRESS, completableFrom: WAIT_TIME };
+  }
+  return {};
 }
 
-// The 2 rendered texts of a message.
-function rendered(message: string): { sms: string; email: string } {
-  const variables = variablesOf(message);
-  const email = renderer.renderEmail(`${message}_email`, variables);
-  return {
-    sms: renderer.renderSms(`${message}_sms_en`, variables).text,
-    email: `${email.subject}\n${email.text}`,
-  };
+function emailOf(message: string): string {
+  const email = renderer.renderEmail(`${message}_email`, variablesOf(message));
+  return `${email.subject}\n${email.text}`;
+}
+
+// The rendered texts of a message: the e-mail, and the SMS when the message has one.
+function rendered(message: string): string[] {
+  const texts = [emailOf(message)];
+  if (SMS_MESSAGES.includes(message)) texts.push(renderer.renderSms(`${message}_sms_en`, {}).text);
+  return texts;
 }
 
 describe('R1-105 the templates of a contact change request', () => {
@@ -53,7 +56,10 @@ describe('R1-105 the templates of a contact change request', () => {
     expect(() => {
       validateTemplates(TEMPLATES);
     }).not.toThrow();
-    const codes = ['otp_contact_request_sms', ...MESSAGES.map((message) => `${message}_sms_en`)];
+    const codes = [
+      'otp_contact_request_sms',
+      ...SMS_MESSAGES.map((message) => `${message}_sms_en`),
+    ];
     for (const code of codes) {
       const template = SMS_TEMPLATES.find((t) => t.code === code);
       expect(template, code).toBeDefined();
@@ -63,7 +69,8 @@ describe('R1-105 the templates of a contact change request', () => {
       expect(same, code).toHaveLength(1);
     }
     // No other template of this item: each one is in the lists of this test.
-    const known = [...codes, ...CODE_TEMPLATES, ...MESSAGES.map((message) => `${message}_email`)];
+    const emails = EMAIL_MESSAGES.map((message) => `${message}_email`);
+    const known = [...codes, ...CODE_TEMPLATES, ...emails];
     for (const template of [...SMS_TEMPLATES, ...EMAIL_TEMPLATES]) {
       if (template.code.includes('contact_request')) expect(known).toContain(template.code);
     }
@@ -81,8 +88,8 @@ describe('R1-105 the templates of a contact change request', () => {
   });
 
   it('TC-R1-105-05 each message is in English only and has no secret', () => {
-    for (const message of MESSAGES) {
-      for (const text of Object.values(rendered(message))) {
+    for (const message of EMAIL_MESSAGES) {
+      for (const text of rendered(message)) {
         expect(text, message).not.toMatch(BENGALI);
         expect(text, message).toMatch(/contact details/);
         for (const pattern of FORBIDDEN) expect(text, message).not.toMatch(pattern);
@@ -91,19 +98,25 @@ describe('R1-105 the templates of a contact change request', () => {
   });
 
   it('TC-R1-105-05 the warning says what to do', () => {
-    for (const text of Object.values(rendered('contact_request_warning'))) {
+    for (const text of rendered('contact_request_warning')) {
       expect(text).toContain('select "This was not me"');
       expect(text).toContain('contact the WBPRB helpdesk');
     }
   });
 
-  it('TC-R1-105-05 the message has the portal address, and the wait form has the time', () => {
+  it('TC-R1-105-92 no SMS template has the portal address', () => {
+    for (const template of SMS_TEMPLATES) {
+      expect(template.variables, template.code).not.toContain('portalAddress');
+      expect(template.text, template.code).not.toMatch(/https?:|wb\.gov\.in/);
+    }
+  });
+
+  it('TC-R1-105-92 the e-mail has the portal address, and the wait form has the time', () => {
     for (const message of ['contact_request_message', 'contact_request_message_wait']) {
-      for (const text of Object.values(rendered(message))) {
-        expect(text).toContain(PORTAL_ADDRESS_TEXT);
-        expect(text).toContain('I have a contact change request');
-        expect(text.includes(WAIT_TIME)).toBe(message.endsWith('_wait'));
-      }
+      const text = emailOf(message);
+      expect(text).toContain(`open ${PORTAL_ADDRESS} `);
+      expect(text).toContain('I have a contact change request');
+      expect(text.includes(WAIT_TIME)).toBe(message.endsWith('_wait'));
     }
   });
 });

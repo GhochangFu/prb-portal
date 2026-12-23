@@ -37,7 +37,10 @@ describe('the contact change form', () => {
     expect(html).not.toContain('type="file"');
     expect(html).toContain('Do not ask the candidate for a code.');
     for (const label of ['Mobile number', 'E-mail address', 'Both']) expect(html).toContain(label);
-    expect(html).toContain('<option value="madhyamik_admit">');
+    for (const kind of ['madhyamik_admit', 'aadhaar', 'voter_id', 'pan', 'driving_licence']) {
+      expect(html).toContain(`<option value="${kind}">`);
+    }
+    expect(html).toContain('<option value="passport">Passport</option>');
     // The form never goes by itself: with no script the button is disabled, and no value is in a URL.
     expect(html).toContain('method="post"');
     expect(html).toMatch(/<button[^>]*disabled/);
