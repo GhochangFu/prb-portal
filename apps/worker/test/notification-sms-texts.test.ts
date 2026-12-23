@@ -2,8 +2,8 @@
 // stub server on 127.0.0.1. No test calls the real relay. The worker uses the present registry: a
 // text that waits for approval does not go to the relay, and a job of the queue from before the
 // deploy gets the approved text. The texts of this file are own copies.
-import { createSmsRelayAdapter } from '@prb/notify';
-import type { SmsAdapter } from '@prb/notify';
+import { TEMPLATES, createSmsRelayAdapter } from '@prb/notify';
+import type { SmsAdapter, TemplateRegistry } from '@prb/notify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { IPA, T0, useNotifyWorld } from './notify-world.js';
 import type { NotifyWorld } from './notify-world.js';
@@ -16,6 +16,21 @@ const OTP_ID = '1207166005457296983';
 const SUB_ID = '1207166005441553170';
 const ALERT_ID = '1007000000000000015';
 const RELAY = { SMS_ADAPTER: 'relay', SMS_RELAY_URL: 'https://sms-relay.example.test' };
+// The codes of WBPRB_ACC_ALERT, in the order of the registry.
+const ALERT_CODES = [
+  'account_security_notice_sms',
+  'contact_request_warning_sms_en',
+  'contact_request_done_sms_en',
+];
+// The registry with an ID for each text.
+const ALL_REGISTERED: TemplateRegistry = {
+  ...TEMPLATES,
+  sms: TEMPLATES.sms.map((template) =>
+    template.registered
+      ? template
+      : { ...template, registered: true, dltTemplateId: '1207000000000000015' },
+  ),
+};
 const otpText = (code: string, end: string) =>
   `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto ${end}. Please do not share it with anyone. WBPRBR`;
 const subText = (no: string) =>
@@ -205,5 +220,49 @@ describe('the approved SMS texts in the worker', () => {
       ['application_edited_email_bn', 'sent'],
       ['application_edited_sms_bn', 'sent'],
     ]);
+  });
+
+  it('TC-R1-110-95 (a) with the relay the worker warns 1 time about the templates that are not registered', async () => {
+    const w = world();
+    w.configure(RELAY);
+    await w.startW({ smsAdapter: adapter() });
+    const lines = w.events('sms_templates_not_registered');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      level: 40,
+      msg: 'sms_templates_not_registered',
+      templateCodes: ALERT_CODES,
+    });
+    // The time of the line is a number of 13 digits.
+    const text = JSON.stringify({ ...lines[0], time: undefined });
+    expect(text).not.toContain('otp_');
+    expect(text).not.toContain('@');
+    expect(text).not.toMatch(/[0-9]{10}/);
+
+    await requestSms(w);
+    await jobEnd(w, 1);
+    expect(stub.requests).toHaveLength(1);
+    expect((await w.logRows()).map((row) => row.status)).toEqual(['sent']);
+    expect(w.events('sms_templates_not_registered')).toHaveLength(1);
+  });
+
+  it('TC-R1-110-95 (b) with the fake adapter there is no warning', async () => {
+    const w = world();
+    w.configure({});
+    await w.startW();
+    await requestSms(w);
+    await jobEnd(w, 1);
+    expect(w.fs.sent).toHaveLength(1);
+    expect(w.events('sms_templates_not_registered')).toEqual([]);
+  });
+
+  it('TC-R1-110-95 (c) with each template registered there is no warning', async () => {
+    const w = world();
+    w.configure(RELAY, ALL_REGISTERED);
+    await w.startW({ smsAdapter: adapter(), templates: ALL_REGISTERED });
+    await requestSms(w);
+    await jobEnd(w, 1);
+    expect(stub.requests).toHaveLength(1);
+    expect(w.events('sms_templates_not_registered')).toEqual([]);
   });
 });
