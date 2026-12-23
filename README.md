@@ -4106,8 +4106,9 @@ with the migration login writes it.
 hash and a new load; codes `drive_not_found`, `version_not_found`, `content_hash_mismatch`,
 `invalid_content`), `latestConfigVersion(db, driveCode)` (the highest version, or `null`),
 `listReadyDrives(db)` (the drives in the state `ready` that have a published version, with that
-version) and `listPublicDrives(db)` (the same drives, also with the live date and whether the
-version replaced an earlier one).
+version), `listPublicDrives(db)` (the same drives, also with the live date and whether the
+version replaced an earlier one) and `withStatementLimit(db, limitMs, read)` (reads in 1
+transaction; the database stops each statement after `limitMs`).
 
 The central table `drive_config_test_set` (R1-29) holds the test candidate file
 (`v<n>.candidates.json`) of each recorded version, and the text of `drives/open-points.json`. It

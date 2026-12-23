@@ -20,7 +20,7 @@ function editDatesOf(window: PublicEditDates): PublicEditDates {
 
 function documentRuleOf(rule: DocumentUploadRule): DocumentUploadRule {
   return {
-    contentTypes: [...rule.contentTypes],
+    contentTypes: [...rule.contentTypes].sort(),
     minBytes: rule.minBytes,
     maxBytes: rule.maxBytes,
   };
@@ -32,7 +32,7 @@ function imageRuleOf(rule: ImageUploadRule): ImageUploadRule {
 
 /**
  * Each different file rule of the documents, 1 time. The limits of a document win over the file's.
- * The order does not depend on the order of the documents: equal rules give equal lists.
+ * The order in the drive file does not change the list: equal rules give equal lists.
  */
 function documentRulesOf(facts: DriveFacts, rules: Pick<RuleConfig, 'documents'>) {
   const found = new Set<string>();
