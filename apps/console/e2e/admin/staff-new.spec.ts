@@ -171,8 +171,29 @@ test('TC-R1-106-29 the first password shows 1 time and stays in the page only', 
       await recordState();
     });
 
+    await test.step('a page that the browser keeps for "back" has no password', async () => {
+      // Playwright switches the back-forward cache off, so the test sends its events.
+      await fillNew(page, { ...NEW_ONE, email: 'new.four@prb.example.test', reason: REASON });
+      const fourth = await createdBy(page, () => submitNew(page));
+      others.push(fourth.initialPassword);
+      const kept = await page.evaluate((value) => {
+        const shows = (): boolean => document.documentElement.outerHTML.includes(value);
+        const before = shows();
+        window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+        return [before, shows()];
+      }, fourth.initialPassword);
+      expect(kept).toEqual([true, false]);
+      const loaded = page.waitForEvent('load');
+      await page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      });
+      await loaded;
+      await control(page, 'name').waitFor();
+      expect((await page.content()).includes(fourth.initialPassword)).toBe(false);
+    });
+
     await test.step('the password and the reason are in no record', async () => {
-      expect(creates).toEqual([STAFF_API, STAFF_API, STAFF_API]);
+      expect(creates).toEqual([STAFF_API, STAFF_API, STAFF_API, STAFF_API]);
       // 1 request for each create at the admin group too (the log line comes after the answer).
       await expect
         .poll(async () =>
@@ -180,7 +201,7 @@ test('TC-R1-106-29 the first password shows 1 time and stays in the page only', 
             (request) => request.method === 'POST' && request.path === STAFF_API,
           ),
         )
-        .toHaveLength(3);
+        .toHaveLength(4);
       const records: Record<string, readonly string[]> = {
         urls,
         referers: await Promise.all(referers),
