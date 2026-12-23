@@ -128,6 +128,31 @@ describe('the messages of a create', () => {
     expect((second.body as { completableFrom: string }).completableFrom).toBe(iso(2 * 86400));
   });
 
+  it('TC-R1-105-21 (replace) a failed warning of the new request leaves no open request', async () => {
+    const w = world();
+    const a1 = await w.candidate('A1');
+    let refuse = false;
+    const notifier = (inner: Notifier): Notifier => ({
+      enqueue: (input: EnqueueInput) =>
+        refuse ? Promise.reject(new Error('queue refused')) : inner.enqueue(input),
+    });
+    const m = await w.admin({ notifier });
+    const { cookie } = await w.signedIn(m, 'PA1');
+    const body = createBody(a1.id, 'both');
+    const first = await create(m, cookie, body);
+    expect(first.status, first.text).toBe(201);
+    const [open] = await w.requests();
+    refuse = true;
+    const res = await create(m, cookie, { ...body, replaces: String(open?.id) });
+    expectError(res, 503, 'notice_failed');
+    // The replace is done before the warnings, so the earlier request stays ended.
+    const rows = await w.requests();
+    expect(rows.map((r) => [r.state, r.end_reason])).toEqual([
+      ['invalid', 'replaced'],
+      ['invalid', 'notice_failed'],
+    ]);
+  });
+
   it('TC-R1-105-21 a stop before the warnings leaves a request that cannot complete', async () => {
     const w = world();
     const a1 = await w.candidate('A1');
