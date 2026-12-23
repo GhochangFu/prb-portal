@@ -59,15 +59,15 @@ R1-105 also changes `packages/notify/src/templates.ts`, so it merges first.
   still there. Jobs that are in the queue at the deploy can still have a `_bn` code: they must not fail.
 - The new texts are drafts for the registration (the owner gives them to the Board):
 
-| Name                  | Text                                                                                                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WBPRB_REG_NO          | Your registration with West Bengal Police Recruitment Board is successful. Your registration number is {#var#}. Use it to log in. WBPRB                              |
-| WBPRB_ACC_CHANGED     | Your password or contact details for West Bengal Police Recruitment Board were changed. If you did not do this, contact the WBPRB helpdesk. WBPRB                    |
-| WBPRB_APPL_CHANGED    | Your application {#var#} for West Bengal Police Recruitment Board was changed. Log in to the portal to download the new application form. WBPRB                      |
-| WBPRB_CONTACT_REQ     | A change of your contact details for West Bengal Police Recruitment Board was requested. If it was not you, contact the WBPRB helpdesk at once. WBPRB                |
-| WBPRB_CONTACT_CONFIRM | To confirm the change of your contact details, open the West Bengal Police Recruitment Board portal and select "I have a contact change request". WBPRB              |
-| WBPRB_CONTACT_WAIT    | To confirm the change of your contact details, open the West Bengal Police Recruitment Board portal from {#var#} and select "I have a contact change request". WBPRB |
-| WBPRB_OTP_PURPOSE     | Dear User, Your OTP for {#var#} in West Bengal Police Recruitment Board is {#var#} valid upto {#var#}. Please do not share it with anyone. WBPRB                     |
+| Name                  | Text                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WBPRB_REG_NO          | Your registration with West Bengal Police Recruitment Board is successful. Your registration number is {#var#}. Use it to log in. WBPRB                 |
+| WBPRB_ACC_CHANGED     | Your password or contact details for West Bengal Police Recruitment Board were changed. If you did not do this, contact the WBPRB helpdesk. WBPRB       |
+| WBPRB_APPL_CHANGED    | Your application {#var#} for West Bengal Police Recruitment Board was changed. Log in to the portal to download the new application form. WBPRB         |
+| WBPRB_CONTACT_REQ     | A change of your contact details for West Bengal Police Recruitment Board was requested. If it was not you, contact the WBPRB helpdesk at once. WBPRB   |
+| WBPRB_CONTACT_CONFIRM | To confirm the change of your contact details, open the West Bengal Police Recruitment Board portal and select "I have a contact change request". WBPRB |
+| WBPRB_CONTACT_WAIT    | To confirm your contact change, open the West Bengal Police Recruitment Board portal after {#var#} and select "I have a contact change request". WBPRB  |
+| WBPRB_OTP_PURPOSE     | Your OTP for {#var#} in West Bengal Police Recruitment Board is {#var#} valid upto {#var#}. Please do not share it with anyone. WBPRB                   |
 
 - WBPRB_ACC_CHANGED is also the message after a completed staff change (R1-105, "done").
 - Until a text has its real DLT ID, mark it as not registered. With a real SMS adapter the portal does not send them by
