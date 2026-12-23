@@ -73,7 +73,9 @@ const labels = (source: string): string[] =>
   );
 const options = (source: string, name: string): string[] =>
   texts(
-    new RegExp(`<select[^>]*name="${name}"[^>]*>.*?</select>`).exec(source)?.[0] ?? '',
+    Array.from(source.matchAll(/<select[^>]*>.*?<\/select>/g), (match) => match[0]).find((select) =>
+      select.slice(0, select.indexOf('>')).includes(` name="${name}"`),
+    ) ?? '',
     /<option[^>]*>(.*?)<\/option>/g,
   );
 // The names and the values of the hidden fields.
@@ -87,7 +89,9 @@ function hidden(source: string): Record<string, string> {
 }
 // The first tag with the attribute name="…".
 const control = (source: string, name: string): string =>
-  new RegExp(`<(?:input|textarea|select)[^>]*name="${name}"[^>]*>`).exec(source)?.[0] ?? '';
+  Array.from(source.matchAll(/<(?:input|textarea|select)[^>]*>/g), (match) => match[0]).find(
+    (tag) => tag.includes(` name="${name}"`),
+  ) ?? '';
 
 // Each control of a form that is not hidden has a label, and no id is there 2 times.
 function expectLabelled(source: string): void {

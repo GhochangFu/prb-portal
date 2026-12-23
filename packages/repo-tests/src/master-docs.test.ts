@@ -31,8 +31,10 @@ function sectionOf(heading: string): string {
   expect(start, heading).toBeGreaterThanOrEqual(0);
   const level = heading.indexOf(' ');
   const body = README.slice(start + heading.length + 1);
-  const end = body.search(new RegExp(`\\n#{1,${level}} `));
-  return end < 0 ? body : body.slice(0, end);
+  const next = Array.from(body.matchAll(/\n(#+) /g)).find(
+    (match) => (match[1] ?? '').length <= level,
+  );
+  return next === undefined ? body : body.slice(0, next.index);
 }
 
 // The text on 1 line: a sentence can go over a line end.
