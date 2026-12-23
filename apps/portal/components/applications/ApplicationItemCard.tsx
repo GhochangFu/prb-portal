@@ -3,11 +3,14 @@
 // no extra line: its badge says it is not submitted (lead fix 3 of 2026-12-16). "Pay
 // the fee" is inactive with its reason, as on the confirmation of R1-16 (owner decision of
 // 2026-12-15: no payment now). A complete application downloads its application PDF with the
-// link of R1-17 (TC-R1-17-64, lead request of 2026-12-16). React writes each value as text.
+// link of R1-17 (TC-R1-17-64, lead request of 2026-12-16). R1-97: a low card with a head (name, state, number) and
+// 1 bar (date, actions). React writes each value as text.
 import type { ApplicationListItem } from '@prb/summary/applications-response';
-import { Button, Identifier, formatDateTime, t, type Lang, type MessageKey } from '@prb/ui';
+import { Button, Icon, Identifier, formatDateTime, t, type Lang, type MessageKey } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { actionHref } from '../../lib/application-paths';
+import { DateLine } from '../dashboard/texts';
+import { DriveName } from '../drives/DriveName';
 import { ApplicationPdfAction } from '../apply/preview/ApplicationPdfLink';
 import { stateKeyOf, stateToneOf } from './state-text';
 
@@ -78,30 +81,40 @@ export function ApplicationItemCard({
 }): ReactElement {
   const name = item.names[lang];
   const headingId = `rb-app-${item.driveCode}`;
+  const tone = stateToneOf(item.state, item.paymentState);
   return (
-    <article className="rb-card" aria-labelledby={headingId}>
-      <div className="rb-card-body">
-        <div className="rb-card-top">
-          <h2 className="rb-h3 rb-h3-first" id={headingId}>
-            {name}
-          </h2>
-          <span className={`rb-badge rb-badge-${stateToneOf(item.state, item.paymentState)}`}>
+    <article className="rb-card rb-appcard" aria-labelledby={headingId}>
+      <div className="rb-appcard-head">
+        <h2 id={headingId}>
+          <DriveName name={name} />
+        </h2>
+        <p className="rb-appcard-state">
+          <span className={`rb-badge rb-badge-${tone}`}>
+            {tone === 'success' ? <Icon name="check" /> : null}
             {t(lang, stateKeyOf(item.state, item.paymentState))}
           </span>
-        </div>
+        </p>
         {item.applicationNo === null ? null : (
           <p className="rb-card-meta">
             {`${t(lang, 'submitted.number')} `}
             <Identifier>{item.applicationNo}</Identifier>
           </p>
         )}
-        <p className="rb-small rb-muted">
-          {t(lang, item.state === 'draft' ? 'applications.started' : 'applications.changed', {
-            date: formatDateTime(item.changedAt, lang),
-          })}
-        </p>
       </div>
-      <ActionFoot lang={lang} item={item} name={name} />
+      <div className="rb-appcard-bar">
+        <p className="rb-dateline">
+          <DateLine
+            text={t(
+              lang,
+              item.state === 'draft' ? 'applications.started' : 'applications.changed',
+              {
+                date: formatDateTime(item.changedAt, lang),
+              },
+            )}
+          />
+        </p>
+        <ActionFoot lang={lang} item={item} name={name} />
+      </div>
     </article>
   );
 }

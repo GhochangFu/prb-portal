@@ -14,22 +14,11 @@ import {
   type Lang,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
+import { DriveName } from '../drives/DriveName';
 import { ruleText } from '../home/texts';
 import { helpLinksOf, stepperStepsOf, stripOfView, type StripValues } from './steps';
 
 export { currentSectionOf } from './steps';
-
-/** The drive name. The text after a slash goes to the next line as 1 part, never the slash alone. */
-function DriveName({ name }: { name: string }): ReactElement {
-  const at = name.indexOf(' / ');
-  if (at === -1) return <>{name}</>;
-  return (
-    <>
-      <span className="rb-namepart">{name.slice(0, at + 2)}</span>{' '}
-      <span className="rb-namepart">{name.slice(at + 3)}</span>
-    </>
-  );
-}
 
 /** The breadcrumb and the title line: the only h1 and, with `strip`, the application strip. */
 export function ApplyHead({
