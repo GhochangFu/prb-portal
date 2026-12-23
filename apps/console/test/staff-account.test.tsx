@@ -324,7 +324,8 @@ describe('the forms of the confirmation pages', () => {
     const html = renderToStaticMarkup(
       <GrantCodeForm id={ID} codes={['helpdesk.search', 'duplicate.check']} />,
     );
-    expect(html).toMatch(new RegExp(`<form[^>]*method="get"[^>]*action="/staff/${ID}/grant"`));
+    expect(html).toMatch(/<form[^>]*method="get"/);
+    expect(html).toMatch(new RegExp(`<form[^>]*action="/staff/${ID}/grant"`));
     expect(html).toContain('name="code"');
     expect(texts(html, /<option[^>]*>(.*?)<\/option>/g)).toEqual([
       'Select a permission',
