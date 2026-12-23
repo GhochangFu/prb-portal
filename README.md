@@ -3701,9 +3701,14 @@ request. The candidate confirms it with 1 code to the mobile number and 1 code t
 address: the new value for a lost value, the present value for the other. Staff never see or enter a
 code.
 
-The portal pages of the candidate step are `/contact-request` and `/bn/contact-request`. They are
-not built yet: they come after pull request #127. Until then the portal has no page for the 4
-candidate routes below, and no page with "I have a contact change request" or "This was not me".
+The portal pages of the candidate step are `/contact-request` and `/bn/contact-request`; the log-in
+page links to them ("I have a contact change request"). The candidate enters the registration number
+and the date of birth, then the 2 codes. The page is the same with and without an account or a
+request. The values are only in the memory of the page: not in a URL, a cookie or a browser storage.
+While a request is open, `/profile` and `/dashboard` show a banner with the kind of the change, its
+first possible time and the button "This was not me", which ends the request after a question. The
+SMS and the e-mail are English only and name these 2 labels, so the Bengali pages show the English
+label in brackets after the Bengali label.
 
 The risk: when both values are lost, each code goes to a value that 1 staff member entered. The
 limits of this risk are the warnings to the old values, the wait of 24 hours, the cancel by a super
