@@ -100,6 +100,24 @@ describe('send-test-email: arguments and settings', () => {
       'unknown option --key',
       ['abc-secret'],
     ],
+    [
+      '(k) a reason with the address of --to',
+      withReason(`check of ${TO.toUpperCase()}`),
+      'option --reason is not valid',
+      [TO, TO.toUpperCase()],
+    ],
+    [
+      '(l) a reason with the ZeptoMail key',
+      withReason(`new key ${KEY}`),
+      'option --reason is not valid',
+      [KEY],
+    ],
+    [
+      '(m) --to with no value',
+      ['send-test-email', '--reason', REASON, '--to'],
+      'the arguments are not valid',
+      [REASON],
+    ],
     ['(i) an unknown command', ['send-sms', ...ARGS.slice(1)], 'unknown command', ['send-sms']],
     ['(j) no command', [], 'unknown command', []],
   ])('TC-R1-110-35 %s is a usage error', async (_name, args, message, hidden) => {
