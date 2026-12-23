@@ -86,9 +86,14 @@ export function useContactRequestWorld(): () => AccountWorld {
   });
 }
 
-// The clock at T0+seconds, exact to 1 ms.
+// T0+seconds as the seconds of the clock of the account world, exact to 1 ms.
+export function clockOf(seconds: number): number {
+  return (T0 - WORLD_T0 + Math.round(seconds * 1000)) / 1000;
+}
+
+// The clock at T0+seconds.
 export function at(w: AccountWorld, seconds: number): void {
-  w.at((T0 - WORLD_T0 + Math.round(seconds * 1000)) / 1000);
+  w.at(clockOf(seconds));
 }
 
 // A1 at T0.
