@@ -689,8 +689,11 @@ export function useAccountWorld(
       },
       async tok(purpose, channel, recipient, tokOptions = {}) {
         const normal = normalizeRecipient(channel, recipient);
-        const before = (channel === 'sms' ? fs.sent : fe.sent).length;
+        // The worker sends the jobs in parallel. First it sends the jobs of the earlier requests, so
+        // that a late message with an old code is not the newest message.
         await w.startW();
+        await w.idle();
+        const before = (channel === 'sms' ? fs.sent : fe.sent).length;
         const target = { purpose, channel, recipient };
         if (tokOptions.direct === true) {
           const result = await w.otpService().requestOtp({ ...target, ip: IPC });
