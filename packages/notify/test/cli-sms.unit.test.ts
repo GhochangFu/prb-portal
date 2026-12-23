@@ -4,6 +4,7 @@
 import type { AuditContext } from '@prb/audit';
 import { notifyTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
+import { TEMPLATES } from '../src/index.js';
 import type { SmsMessage } from '../src/index.js';
 import { runNotifyCli } from '../src/run-cli.js';
 import type { NotifyCliDeps } from '../src/run-cli.js';
@@ -139,6 +140,25 @@ describe('send-test-sms: arguments and settings', () => {
       entityId: '1001000000000000001',
       unicode: false,
     });
+  });
+
+  it('TC-R1-110-94 send-test-sms uses the registry values of WBPRB_OTP_VALIDATE', async () => {
+    const result = await run(ARGS);
+    expect(result.code).toBe(0);
+    expect(result.sent).toHaveLength(1);
+    expect(result.sent[0]).toStrictEqual({
+      to: '+919876500001',
+      text: TEST_TEXT,
+      dltTemplateId: '1207166005457296983',
+      header: 'WBPRBR',
+      entityId: '1001000000000000001',
+      unicode: false,
+      registered: true,
+    });
+    const template = TEMPLATES.sms.find((t) => t.code === 'otp_registration_sms');
+    expect(template?.text.split('{#var#}').join('TEST')).toBe(result.sent[0]?.text);
+    expect(template?.dltTemplateId).toBe(result.sent[0]?.dltTemplateId);
+    expect(template?.header).toBe(result.sent[0]?.header);
   });
 
   it('TC-R1-110-70 (a) the fake adapter is refused', async () => {
