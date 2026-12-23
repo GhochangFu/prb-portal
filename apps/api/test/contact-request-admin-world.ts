@@ -315,7 +315,7 @@ export function useContactAdminWorld(
           NODE_ENV: 'test',
           API_GROUP: 'admin',
           PORT: '3000',
-          CENTRAL_DATABASE_URL: base.pg.appUrl,
+          CENTRAL_DATABASE_URL: base.pg.adminGroupUrl,
           REDIS_URL: base.redisUrl,
           LOG_LEVEL: 'info',
           TRUST_PROXY_HOPS: '1',

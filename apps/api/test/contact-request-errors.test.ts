@@ -173,15 +173,18 @@ describe('the contact change by staff with no answer of a server', () => {
     'TC-R1-105-65 (a) PostgreSQL does not answer: only an error code, nothing changes, and each step works after the restart',
     async () => {
       const w = world();
-      const direct = w.pg.appUrl;
-      const proxy = await proxyOf(direct);
+      const direct = { appUrl: w.pg.appUrl, adminGroupUrl: w.pg.adminGroupUrl };
+      const proxy = await proxyOf(direct.appUrl);
+      // The admin group has its own login (R1-117).
+      const admin = new URL(direct.adminGroupUrl);
+      admin.host = new URL(proxy.url).host;
       let g: Given;
       // The apps read the URL at their start; the helpers of the world keep the direct one.
-      Object.assign(w.pg, { appUrl: proxy.url });
+      Object.assign(w.pg, { appUrl: proxy.url, adminGroupUrl: admin.toString() });
       try {
         g = await given(w);
       } finally {
-        Object.assign(w.pg, { appUrl: direct });
+        Object.assign(w.pg, direct);
       }
       const before = await tables(w);
       const counts = await w.auditCounts();

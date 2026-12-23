@@ -448,6 +448,8 @@ describe('loadApiConfig, Aadhaar key ring', () => {
     CENTRAL_DATABASE_URL: url,
   });
 
+  const candidateEnv = (url: string) => ({ ...s1(), CENTRAL_DATABASE_URL: url });
+
   it('TC-R1-117-20 each group refuses the database login of the other group', () => {
     for (const url of urlsOf('prb_app', 'prb%5Fapp')) {
       const error = failure(() => loadApiConfig(adminEnv(url)));
@@ -458,6 +460,11 @@ describe('loadApiConfig, Aadhaar key ring', () => {
       const error = failure(() => loadApiConfig({ ...s1(), CENTRAL_DATABASE_URL: url }));
       expect(error.variables).toEqual(['CENTRAL_DATABASE_URL']);
       expectNoValue(error, ['pw-r1-117', 'prb_admin', 'localhost']);
+    }
+    // No user name: the driver would take the login from PGUSER.
+    for (const group of [adminEnv, candidateEnv]) {
+      const none = failure(() => loadApiConfig(group('postgres://localhost:5432/prb_central')));
+      expect(none.variables).toEqual(['CENTRAL_DATABASE_URL']);
     }
     // A URL that the driver cannot read.
     const unread = failure(() =>
