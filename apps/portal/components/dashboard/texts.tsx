@@ -16,11 +16,11 @@ export function DateMark({ at, children }: { at: string; children: string }): Re
 }
 
 /**
- * A text with a date and a time in a `.rb-dateline`: a line can end only after the label and between
+ * A text with a date and a time in a `.rb-dateline`: a line can end only before the date and between
  * the date and the time (`<wbr>`). The text itself does not change.
  */
 export function DateLine({ text }: { text: string }): ReactNode {
-  return text.split(/(?<=[,:] )/).map((part, index) => (
+  return text.split(/(?<=[,:] )|(?<=^\P{Nd}* )(?=\p{Nd})/u).map((part, index) => (
     <Fragment key={index}>
       {index === 0 ? null : <wbr />}
       {part}
