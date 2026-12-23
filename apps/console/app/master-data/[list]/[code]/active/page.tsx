@@ -29,6 +29,15 @@ function actionOf(active: boolean): string {
   return active ? MASTER_TEXT.makeInactive : MASTER_TEXT.makeActive;
 }
 
+// The effect of the change, before the confirm button.
+function leadOf(list: string, active: boolean, parentInactive: boolean): string {
+  if (list === 'commissionerates') {
+    return active ? MASTER_TEXT.inactiveCommissionerateLead : MASTER_TEXT.activeCommissionerateLead;
+  }
+  if (active) return MASTER_TEXT.inactiveLead;
+  return parentInactive ? MASTER_TEXT.activeParentLead : MASTER_TEXT.activeLead;
+}
+
 export async function generateMetadata({
   params,
   searchParams,
@@ -77,16 +86,13 @@ export default async function MasterActivePage({
     );
   }
   const { row, use, inactiveBlock, parentInactive } = detail;
-  const activeLead = parentInactive ? MASTER_TEXT.activeParentLead : MASTER_TEXT.activeLead;
   const inVersions = (use.driveVersions ?? []).length > 0;
   return (
     <>
       <PageHeader
         title={MASTER_TEXT.statusTitle(actionOf(row.active), masterRefText(row))}
         meta={masterWordOf(list)}
-        {...(inactiveBlock === null
-          ? { lead: row.active ? MASTER_TEXT.inactiveLead : activeLead }
-          : {})}
+        {...(inactiveBlock === null ? { lead: leadOf(list, row.active, parentInactive) } : {})}
       />
       {back}
       {inactiveBlock === null ? null : (

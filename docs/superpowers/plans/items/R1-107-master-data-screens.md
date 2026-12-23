@@ -118,7 +118,8 @@ These points replace the older text of this plan.
   Read `prb_admin` where Task 1, 2, 4 and 5 name `prb_app` as the login of the master data code.
 - **Q8 (a).** Design §10 and §11.2 name the master data now. So C1 is solved.
 - **Migration number.** The file is `0034_master_manage`: `0031` (R1-105) and `0032` (R1-117) are on
-  `main`, and #138 (R1-113) has `0033`.
+  `main`, and #138 (R1-113) has `0033`. **#138 must merge and deploy first.** A database that has `0034`
+  refuses `0033` later (`migration_order`). If this item merges first, #138 takes the next number.
 - **Q5.** The check for an old loader file is R1-119, a later item.
 - **Q3.** A railway station that is not in the list is part of pull request 2.
 

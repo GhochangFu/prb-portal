@@ -53,10 +53,10 @@ describe('R1-87 P4 listAreaMasters', () => {
   });
 
   it('R1-87 P4 the login prb_app can read the lists', async () => {
-    const asAdmin = await listAreaMasters(w.appDb);
+    const asApp = await listAreaMasters(w.appDb);
     const asMigrator = await listAreaMasters(w.migratorDb);
-    expect(asAdmin).toStrictEqual(asMigrator);
-    expect(asAdmin.districts.length).toBeGreaterThan(0);
+    expect(asApp).toStrictEqual(asMigrator);
+    expect(asApp.districts.length).toBeGreaterThan(0);
   });
 
   it('R1-87 P4 the read writes no row', async () => {

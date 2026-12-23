@@ -1,5 +1,5 @@
 // The recorded configuration versions whose rules name an area code (R1-107, planner decision
-// P12), for the prb_app login. Only `rules.profileAreas` counts, never other text of the content.
+// P12), for the prb_admin login. Only `rules.profileAreas` counts, never other text of the content.
 // Each statement is a fixed text with parameters.
 import { sql } from 'kysely';
 import type { QueryExecutorProvider } from 'kysely';
@@ -22,7 +22,7 @@ interface UseRow {
 
 /**
  * The versions that name the code, ordered by drive code and version. `db`: a Kysely or a
- * transaction of the prb_app login on prb_central.
+ * transaction of the prb_admin login on prb_central.
  */
 export async function listVersionsOfArea(
   db: QueryExecutorProvider,

@@ -1128,6 +1128,10 @@ export const MASTER_TEXT = {
   inactiveLead:
     'Candidates cannot select an inactive row in an address. The rows below it do not change. You can make the row active again.',
   activeLead: 'Candidates can select the row in an address again.',
+  // No candidate selects a commissionerate: only a police station names it.
+  inactiveCommissionerateLead:
+    'A police station cannot name an inactive commissionerate. You can make the row active again.',
+  activeCommissionerateLead: 'A police station can name the commissionerate again.',
   activeParentLead:
     'A parent of this row is inactive. Candidates cannot select this row in an address until the parent is active too.',
   notPossibleTitle: 'This row must stay active',
