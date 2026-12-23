@@ -211,12 +211,17 @@ async function expectParts(page: Page, lang: 'en' | 'bn', rows: number): Promise
     await expect(table.getByRole('columnheader'), label).toHaveCount(3);
     await expect(table.getByRole('row'), label).toHaveCount(rows + 1);
     await expect(table.getByRole('cell'), label).toHaveCount(rows * 3);
-    // On a phone a name with a link has the same space as a name with no link.
+    // On a phone a name with a link has the same space around its text as a name with no link. A
+    // name can have 1 or 2 lines, so the height of the text does not count.
     if (viewport === V375 && rows === 3) {
-      const heights = await table
-        .locator('.rb-dash-app-name')
-        .evaluateAll((all) => all.map((cell) => cell.getBoundingClientRect().height));
-      expect(Math.max(...heights) - Math.min(...heights), `${label} rows`).toBeLessThanOrEqual(2);
+      const spaces = await table.locator('.rb-dash-app-name').evaluateAll((cells) =>
+        cells.map((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell.querySelector('a') ?? cell);
+          return cell.getBoundingClientRect().height - text.getBoundingClientRect().height;
+        }),
+      );
+      expect(Math.max(...spaces) - Math.min(...spaces), `${label} rows`).toBeLessThanOrEqual(2);
     }
   }
 }
