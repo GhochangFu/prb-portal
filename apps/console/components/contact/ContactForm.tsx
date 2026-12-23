@@ -22,6 +22,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
+import { PROOFS } from '@prb/contact-requests/proofs';
 import { postContact } from '../../lib/admin-api.client';
 import {
   candidateHref,
@@ -32,7 +33,6 @@ import {
   needsEmail,
   needsMobile,
   openRequestOf,
-  PROOF_KINDS,
   stateWord,
   validateContact,
   type CandidateRequestView,
@@ -272,10 +272,7 @@ export function ContactForm({
             label={CONTACT_TEXT.proofKind}
             placeholder={CONTACT_TEXT.proofPlaceholder}
             required
-            options={PROOF_KINDS.map((kind) => ({
-              value: kind,
-              label: CONTACT_TEXT.proofKinds[kind],
-            }))}
+            options={PROOFS.map((proof) => ({ value: proof.kind, label: proof.label }))}
             error={errors.errorOf(FIELD.proofKind)}
           />
           <TextField

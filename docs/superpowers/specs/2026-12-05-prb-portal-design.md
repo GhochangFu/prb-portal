@@ -348,6 +348,13 @@ Rules:
      enters both new values.
   5. When both are lost, the change waits 24 hours after the warning. When 1 is lost, it does not
      wait.
+- The proof (owner answer of 2026-12-23) is a Madhyamik admit card, Aadhaar card, voter ID card, PAN
+  card, driving licence or passport. The Board confirms the list before the go-live. For each one
+  except the Madhyamik admit card, staff enter only the last 4 characters of the number: the system
+  refuses a longer reference, and never saves a full ID number.
+- The message that tells the candidate how to confirm has the portal address. It goes only by e-mail
+  (owner answer of 2026-12-23): to the present email when only the mobile number is lost, else to the
+  new email. No SMS has the portal address.
 - A request is `waiting`, `completed`, `cancelled` (super admin), `refused` (the candidate selects
   "This was not me"), `expired` (72 hours after the create) or `invalid` (a new request replaced it,
   a value of the account changed, or a check failed). An account has at most 1 open request. A

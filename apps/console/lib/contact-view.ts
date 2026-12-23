@@ -3,6 +3,7 @@
 // group checks each value and each permission again: these functions only decide what the page
 // shows and when it calls the admin group. No 'server-only': the client forms use them. It imports
 // no .server module as a value, and it writes no log line (the values are candidate values).
+import { proofOf, referenceAllowed } from '@prb/contact-requests/proofs';
 import { CANDIDATE_ID, formatTime, validateSearch } from './helpdesk-view';
 import { HOLD_ID } from './hold-view';
 import { CONTACT_TEXT, TEXT, tooManyTriesMessage, wordOf } from './messages';
@@ -11,11 +12,10 @@ export { CANDIDATE_ID };
 /** The ID of a request in a path or a body. */
 export const CONTACT_REQUEST_ID = HOLD_ID;
 
-// Copies of the rules of @prb/notify (recipient.ts) and @prb/contact-requests (rules.ts, parse.ts):
+// Copies of the rules of @prb/notify (recipient.ts) and @prb/contact-requests (parse.ts):
 // these packages have server code. A test compares them with the source.
 export const MOBILE_PATTERN = /^(?:\+91|91|0)?([6-9][0-9]{9})$/;
 export const EMAIL_PATTERN = /^[a-z0-9._%+'-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
-export const PROOF_KINDS = ['madhyamik_admit'] as const;
 export const REFERENCE_MAX = 100; // code points
 export const REASON_MAX = 1000; // code points
 const MOBILE_INPUT_MAX = 20;
@@ -195,13 +195,15 @@ export function validateContact(input: ContactInput): Checked {
     if (email === null) fail(FIELD.newEmail, CONTACT_TEXT.badEmail);
     else body.newEmail = email;
   }
-  if (!(PROOF_KINDS as readonly string[]).includes(input.proofKind)) {
+  if (proofOf(input.proofKind) === undefined) {
     fail(FIELD.proofKind, CONTACT_TEXT.selectProof);
   }
   const reference = input.proofReference.trim();
   if (reference === '') fail(FIELD.proofReference, CONTACT_TEXT.enterReference);
   else if (lengthOf(reference) > REFERENCE_MAX) {
     fail(FIELD.proofReference, CONTACT_TEXT.referenceTooLong);
+  } else if (!referenceAllowed(input.proofKind, reference)) {
+    fail(FIELD.proofReference, CONTACT_TEXT.lastFourOnly);
   }
   const reason = input.reason.trim();
   if (reason === '') fail(FIELD.reason, CONTACT_TEXT.enterReason);
@@ -424,7 +426,7 @@ export function endReasonWord(reason: string | null): string | null {
 }
 
 export function proofWord(kind: string): string {
-  return wordOf(CONTACT_TEXT.proofKinds, kind, CONTACT_TEXT.unknown);
+  return proofOf(kind)?.label ?? CONTACT_TEXT.unknown;
 }
 
 const MINUTE_MS = 60_000;

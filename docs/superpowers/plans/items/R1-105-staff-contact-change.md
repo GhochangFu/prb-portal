@@ -803,6 +803,12 @@ Start this task only after #127 (R1-97) is in `main`.
 
 ## Owner questions for the pull request
 
+**The owner answered on 2026-12-23.** 2 answers change this plan. (1) The list of proofs is in
+`packages/contact-requests/src/proofs.ts`, with only the last 4 characters of an ID number. (2) The
+portal address goes only by e-mail: there is no `PORTAL_ADDRESS_TEXT` and no
+`contact_request_message*_sms_en`; the address is `PORTAL_ORIGIN` of the admin group. The test cases
+are TC-R1-105-91 and TC-R1-105-92.
+
 The test-case file has Q1 to Q12. This plan adds:
 
 - **OQ-A (P7).** The portal address in the SMS texts. (a) Recommended: a fixed address in the registered DLT text, given by the Board. (b) No address in the SMS, only "the WBPRB portal".

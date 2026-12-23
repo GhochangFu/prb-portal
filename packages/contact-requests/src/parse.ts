@@ -3,7 +3,8 @@
 import { normalizeRecipient, type Channel } from '@prb/notify';
 import { z } from 'zod';
 import { ContactRequestInputError } from './errors.js';
-import { PROOF_KINDS, type Lost } from './rules.js';
+import { PROOF_KINDS, referenceAllowed, type ProofKind } from './proofs.js';
+import type { Lost } from './rules.js';
 
 export const REFERENCE_MAX = 100; // code points
 export const REASON_MAX = 1000; // code points
@@ -13,8 +14,8 @@ export interface CreateInput {
   lost: Lost;
   newMobile?: string; // the normal form: 10 digits
   newEmail?: string; // the normal form: lower case
-  proofKind: (typeof PROOF_KINDS)[number];
-  proofReference: string;
+  proofKind: ProofKind;
+  proofReference: string; // an ID document: only the last 4 characters of its number
   reason: string;
   replaces?: string; // the ID of the open request that this request replaces
 }
@@ -84,5 +85,7 @@ export function parseCreateBody(body: unknown): CreateInput {
   const parsed = CREATE_BODY.safeParse(body);
   if (!parsed.success) throw new ContactRequestInputError();
   const { replaces, ...input } = parsed.data;
+  if (!referenceAllowed(input.proofKind, input.proofReference))
+    throw new ContactRequestInputError();
   return replaces === undefined ? input : { ...input, replaces };
 }

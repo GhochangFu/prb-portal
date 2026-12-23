@@ -15,7 +15,12 @@ import { repoRoot } from './paths.js';
 interface ConfigLoaders {
   api: (env: NodeJS.ProcessEnv) => {
     candidate: { portalOrigin: string } | null;
-    staff?: { consoleOrigin: string; sessionHmacKey: string; totpKey: Buffer };
+    staff?: {
+      consoleOrigin: string;
+      portalOrigin: string;
+      sessionHmacKey: string;
+      totpKey: Buffer;
+    };
   };
   otp: (env: NodeJS.ProcessEnv) => { directoryDatabaseUrl: string };
 }

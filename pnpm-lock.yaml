@@ -209,6 +209,9 @@ importers:
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@prb/contact-requests':
+        specifier: workspace:*
+        version: link:../../packages/contact-requests
       '@prb/staff':
         specifier: workspace:*
         version: link:../../packages/staff

@@ -908,11 +908,12 @@ export const CONTACT_TEXT = {
   newEmail: 'New e-mail address',
   proofKind: 'Proof that you checked',
   proofPlaceholder: 'Select the proof',
-  proofKinds: { madhyamik_admit: 'Madhyamik admit card' },
   proofReference: 'Reference of the proof',
-  proofReferenceHint: 'For example the number on the document. Do not add a file.',
+  proofReferenceHint:
+    'For the Madhyamik admit card, the number on the card. For each other document, only the last 4 characters of its number. Do not enter a full ID number. Do not add a file.',
   reason: 'Reason',
-  reasonHint: 'Why the change is necessary, for example the ticket number.',
+  reasonHint:
+    'Why the change is necessary, for example the ticket number. Do not write the number of a document.',
   send: 'Open the request',
   bothTitle: 'Both values: a wait of 24 hours',
   bothBody:
@@ -928,6 +929,7 @@ export const CONTACT_TEXT = {
   selectProof: 'Select the proof that you checked',
   enterReference: 'Enter the reference of the proof',
   referenceTooLong: 'The reference must be 100 characters or fewer',
+  lastFourOnly: 'Enter only the last 4 characters of the document number',
   enterReason: 'Enter the reason',
   reasonTooLong: 'The reason must be 1000 characters or fewer',
   mobileTaken: 'Another account has this mobile number. Enter a different number.',
@@ -969,13 +971,13 @@ export const CONTACT_TEXT = {
     'This candidate has an open request, but it cannot be shown now. Open the request again.',
   replaceHeading: 'Replace the open request?',
   replaceBody:
-    'The open request ends when you continue. The candidate then gets a new warning and new messages.',
+    'The open request ends when you continue. The candidate then gets a new warning and a new e-mail.',
   replace: 'Replace the open request',
   keep: 'Keep the open request',
   // The result.
   resultHeading: 'The request is open',
   resultBody:
-    'The present contact details got a warning. The new contact details got a message that tells the candidate how to confirm the change.',
+    'The present contact details got a warning. The candidate gets an e-mail that tells how to confirm the change. It goes to the new e-mail address, or to the present one when only the mobile number is lost.',
   showRequests: 'Show the requests of this candidate',
   // The history and the list.
   historyHeading: 'Contact change requests of this candidate',

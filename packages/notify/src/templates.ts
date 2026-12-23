@@ -31,10 +31,6 @@ export interface TemplateRegistry {
   email: readonly EmailTemplate[];
 }
 
-// R1-105 (planner decision P7): the address of the portal in a message. A DLT text is fixed, so the
-// address is not a variable. The value is a placeholder until the DLT registration.
-export const PORTAL_ADDRESS_TEXT = 'prb.wb.gov.in';
-
 const SMS_VAR = '{#var#}';
 const DLT_TEMPLATE_ID = /^[0-9]{19}$/;
 const DLT_HEADER = /^[A-Z]{6}$/;
@@ -79,13 +75,14 @@ function emailOtp(purpose: string, subject: string, about: string, valid: string
   };
 }
 
-// R1-105: a message of a staff change of a lost mobile number or e-mail address: 1 SMS template and
-// 1 e-mail with the same text, in English only (owner decision of 2026-12-23). No text has a code, a
-// request ID, a contact value or a link with data.
+// R1-105: a message of a staff change of a lost mobile number or e-mail address, in English only
+// (owner decision of 2026-12-23). No text has a code, a request ID, a contact value or a link with
+// data. The warning and the final notice go by SMS and by e-mail with the same text. The message to
+// the candidate has the address of the portal, so it goes only by e-mail (owner answer Q13).
 interface ContactRequestText {
   name: string;
   subject: string;
-  text: (place: string) => string;
+  text: string; // a variable is {{name}}: only an e-mail has one
   variables: readonly string[];
 }
 
@@ -97,44 +94,40 @@ const CONTACT_REQUEST_TEXTS = {
   warning: {
     name: 'warning',
     subject: 'WBPRB: a change of your contact details was requested',
-    text: () =>
-      'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk.',
+    text: 'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk.',
     variables: [],
   },
   // To the candidate: how to confirm the change.
   message: {
     name: 'message',
     subject: CONFIRM_SUBJECT,
-    text: () =>
-      `To confirm the change of your WBPRB contact details, open ${PORTAL_ADDRESS_TEXT} and ${CONFIRM_SELECT}`,
-    variables: [],
+    text: `To confirm the change of your WBPRB contact details, open {{portalAddress}} and ${CONFIRM_SELECT}`,
+    variables: ['portalAddress'],
   },
   // The same, for a request that waits 24 hours: with the time of the first possible change.
   messageWait: {
     name: 'message_wait',
     subject: CONFIRM_SUBJECT,
-    text: (place) =>
-      `To confirm the change of your WBPRB contact details, open ${PORTAL_ADDRESS_TEXT} from ${place} and ${CONFIRM_SELECT}`,
-    variables: ['completableFrom'],
+    text: `To confirm the change of your WBPRB contact details, open {{portalAddress}} from {{completableFrom}} and ${CONFIRM_SELECT}`,
+    variables: ['portalAddress', 'completableFrom'],
   },
   // To the old and the new contacts, after the change.
   done: {
     name: 'done',
     subject: 'WBPRB: your contact details were changed',
-    text: () =>
-      'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk.',
+    text: 'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk.',
     variables: [],
   },
 } satisfies Record<string, ContactRequestText>;
 
-function contactRequestSms(text: ContactRequestText, dltTemplateId: string): SmsTemplate {
+function contactRequestSms(name: 'warning' | 'done', dltTemplateId: string): SmsTemplate {
   return {
-    code: `contact_request_${text.name}_sms_en`,
+    code: `contact_request_${name}_sms_en`,
     channel: 'sms',
     dltTemplateId,
     header: 'WBPRBT',
-    text: `${text.text(SMS_VAR)} - WBPRB`,
-    variables: text.variables,
+    text: `${CONTACT_REQUEST_TEXTS[name].text} - WBPRB`,
+    variables: [],
   };
 }
 
@@ -143,7 +136,7 @@ function contactRequestEmail(text: ContactRequestText): EmailTemplate {
     code: `contact_request_${text.name}_email`,
     channel: 'email',
     subject: text.subject,
-    text: text.text('{{completableFrom}}'),
+    text: text.text,
     variables: text.variables,
   };
 }
@@ -202,10 +195,8 @@ const SMS_NOTICES: readonly SmsTemplate[] = [
     text: `আপনার আবেদন ${SMS_VAR} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন। - WBPRB`,
     variables: ['applicationNo'],
   },
-  contactRequestSms(CONTACT_REQUEST_TEXTS.warning, '1007000000000000022'),
-  contactRequestSms(CONTACT_REQUEST_TEXTS.message, '1007000000000000024'),
-  contactRequestSms(CONTACT_REQUEST_TEXTS.messageWait, '1007000000000000026'),
-  contactRequestSms(CONTACT_REQUEST_TEXTS.done, '1007000000000000028'),
+  contactRequestSms('warning', '1007000000000000022'),
+  contactRequestSms('done', '1007000000000000028'),
 ];
 
 // The e-mail templates that are not OTP templates.

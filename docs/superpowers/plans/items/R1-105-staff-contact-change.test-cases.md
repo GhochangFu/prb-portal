@@ -330,6 +330,13 @@ in git) are not in this item: the tool takes no file.
 | TC-R1-105-87 | Lead task "accessibility of the new pages"; `docs/design-system/Accessibility.md`; WCAG 2.1 AA           | e2e   | The new console pages (form, code step, result, list, 1 request) and portal pages (start, codes, end, "This was not me"), the portal in both languages. | Run `axe` in the themes `light`, `dark` and `contrast` at 1280 px and 320 px, with errors and without. Do each flow with the keyboard only. Run `findReflowProblems` with 120 % text.                                                                                                 | 0 violations. Each control has a visible focus and a label. The errors use `ErrorSummary`. The code fields have `autocomplete="one-time-code"` and `inputmode="numeric"`. No text is cut off.                                                                                                                                            |
 | TC-R1-105-88 | Design §16; shared computers; `Cache-Control: no-store`                                                  | e2e   | The candidate after the completion, and `PA1` after the sign-out.                                                                                       | Select "Back" 2 times in each browser. Read the browser storage.                                                                                                                                                                                                                      | No page shows a code, a contact value or the proof reference. Each answer had `Cache-Control: no-store`. `localStorage` and `sessionStorage` have none of the secrets.                                                                                                                                                                   |
 
+### N. The owner answers of 2026-12-23
+
+| ID           | Source           | Level             | Steps                                                                                                                                                                                                                              | Expected result                                                                                                                                                                                                                                                                              |
+| ------------ | ---------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-R1-105-91 | Owner answer Q1  | unit              | Read the list of proofs. For each of the 5 ID documents, send a reference of 4 letters or digits, then 3, 5 and 12 characters, 4 with a space and 4 Bengali digits, to the parser of the API and to the check of the console form. | The list is Madhyamik admit card, Aadhaar card, voter ID card, PAN card, driving licence, passport, from 1 file. Only exactly 4 letters or digits pass; else `400` in the API and an error at the field in the console. The hint says it. The Madhyamik reference keeps 1 to 100 characters. |
+| TC-R1-105-92 | Owner answer Q13 | unit, integration | Read all SMS templates. Render the 2 e-mails. Create `RM`, `RE` and `RB`. Start the admin group with no `PORTAL_ORIGIN` and with bad values.                                                                                       | No SMS has the portal address. The e-mail has the `PORTAL_ORIGIN` of the admin group and goes to the present address for `RM`, else to `E1`. The new number gets no message. The admin group does not start, and the error names only `PORTAL_ORIGIN`.                                       |
+
 ## Proof that the later tests can fail
 
 Some tests came after the code, because the code already did what they check. The plan (Tasks 11 and 14) asks for a temporary break of the code for each of them. Each break was restored and never
@@ -357,6 +364,12 @@ text of commit b4bb8d1.
 | TC-R1-105-88 (console) | The form values in `sessionStorage`.                                                                                                                                         |
 
 ## Open questions for the owner
+
+**The owner answered all questions on 2026-12-23.** Q1: the list of TC-R1-105-91. Q2 to Q12: the
+recommended option, as built. The numbers Q13 to Q16 are the questions of the pull request #131. Q13:
+the portal address only by e-mail (TC-R1-105-92). Q14: R1-115. Q15: R1-116. Q16: a request with a
+failed warning does not count. Where a case above names an SMS message to a new value that tells how
+to confirm, TC-R1-105-92 replaces that part. The proof reference of `madhyamik_admit` does not change.
 
 The cases use the recommended option. Q1 and Q2 are the 2 open questions of the brief.
 

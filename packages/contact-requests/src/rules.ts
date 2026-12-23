@@ -8,8 +8,6 @@ export type RequestState =
 export type EndReason =
   'replaced' | 'value_changed' | 'value_taken' | 'on_hold' | 'linked' | 'notice_failed';
 
-// The kinds of proof that a staff member can select: a placeholder list (owner Q1).
-export const PROOF_KINDS = ['madhyamik_admit'] as const;
 // The objectType of the audit rows of a request (the name of its table).
 export const CONTACT_REQUEST_OBJECT_TYPE = 'contact_request';
 

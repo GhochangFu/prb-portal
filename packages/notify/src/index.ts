@@ -30,7 +30,6 @@ export type {
 } from './adapters/types.js';
 export {
   EMAIL_TEMPLATES,
-  PORTAL_ADDRESS_TEXT,
   SMS_TEMPLATES,
   TEMPLATES,
   checkTemplateUse,

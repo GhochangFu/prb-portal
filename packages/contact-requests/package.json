@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./proofs": {
+      "types": "./dist/proofs.d.ts",
+      "default": "./dist/proofs.js"
     }
   },
   "files": [

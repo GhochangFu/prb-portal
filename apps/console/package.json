@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@prb/config": "workspace:*",
+    "@prb/contact-requests": "workspace:*",
     "@prb/staff": "workspace:*",
     "@prb/ui": "workspace:*",
     "next": "^16.4.6",

@@ -766,7 +766,7 @@
   "contactRequest.title": "Confirm a contact change",
   "contactRequest.person.h2": "Your registration number and date of birth",
   "contactRequest.person.intro": "Use this page if the Board opened a request to change your lost mobile number or email ID. We send 1 code by SMS and 1 code by email. You need both codes.",
-  "contactRequest.person.wait": "If you lost both, wait until the time in our message. We send no codes before that time.",
+  "contactRequest.person.wait": "If you lost both, wait until the time in our email. We send no codes before that time.",
   "contactRequest.field.hint": "For example, WBPRB26R0412887",
   "contactRequest.send": "Send the codes",
   "contactRequest.sending": "Sending the codes…",

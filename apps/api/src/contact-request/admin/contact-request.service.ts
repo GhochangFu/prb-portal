@@ -6,7 +6,7 @@
 // the old values go into the queue. Transaction 2 writes the time of the warnings, and the wait of
 // a request for both values starts. A warning that does not come into the queue makes the request
 // invalid, and a stop of the process between the 2 transactions leaves a request that cannot
-// complete. Only after that the message goes to the new values, best effort.
+// complete. Only after that the e-mail that tells how to confirm goes out, best effort.
 //
 // Each transaction has 1 audit event with masked values and no proof reference. No log line has a
 // contact value, the proof reference or the reason.
@@ -109,29 +109,20 @@ function warningsOf(request: ContactRequest): Notice[] {
   return warnings;
 }
 
-// The message to the new values: how to confirm the change. A request for both values also shows
-// the end of the wait.
-function messagesOf(request: ContactRequest, completableFrom: Date): Notice[] {
+// The message to the candidate: how to confirm the change. It has the portal address, so it goes
+// only by e-mail (owner answer Q13): to the present address when only the mobile number is lost,
+// else to the new one. A request for both values also shows the end of the wait.
+function messageOf(request: ContactRequest, completableFrom: Date, portalAddress: string): Notice {
   const waits = request.lost === 'both';
-  const template = waits ? 'contact_request_message_wait' : 'contact_request_message';
-  const variables: Record<string, string> = waits
-    ? { completableFrom: istText(completableFrom) }
-    : {};
-  const common = { variables, purpose: MESSAGE_PURPOSE };
-  const messages: Notice[] = [];
-  if (request.newMobile !== null) {
-    const sms = { ...common, channel: 'sms' as const, recipient: request.newMobile };
-    messages.push({ ...sms, templateCode: `${template}_sms_en` });
-  }
-  if (request.newEmail !== null) {
-    messages.push({
-      ...common,
-      channel: 'email',
-      recipient: request.newEmail,
-      templateCode: `${template}_email`,
-    });
-  }
-  return messages;
+  return {
+    channel: 'email',
+    recipient: request.newEmail ?? request.oldEmail,
+    templateCode: waits ? 'contact_request_message_wait_email' : 'contact_request_message_email',
+    variables: waits
+      ? { portalAddress, completableFrom: istText(completableFrom) }
+      : { portalAddress },
+    purpose: MESSAGE_PURPOSE,
+  };
 }
 
 @Injectable()
@@ -156,7 +147,7 @@ export class ContactRequestService {
       await sendNotices(
         this.runtime,
         this.logger,
-        messagesOf(request, completableFrom),
+        [messageOf(request, completableFrom, this.runtime.config.portalOrigin)],
         call.requestId,
       );
       this.logger.info(

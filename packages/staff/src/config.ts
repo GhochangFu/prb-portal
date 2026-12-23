@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 export interface StaffConfig {
   consoleOrigin: string; // CONSOLE_ORIGIN
+  // R1-105: the portal address in the e-mail that tells a candidate how to confirm a request.
+  portalOrigin: string; // PORTAL_ORIGIN
   sessionHmacKey: string; // STAFF_SESSION_HMAC_KEY, 32 characters or more
   totpKey: Buffer; // STAFF_TOTP_KEY: standard base64 of exactly 32 bytes
   sessionIdleSeconds: number; // 300 to 3600, default 900
@@ -61,6 +63,7 @@ function staffSchema(env: NodeJS.ProcessEnv) {
   return z.object({
     // https, or http in development and test; no path, no query and no fragment (@prb/config).
     CONSOLE_ORIGIN: portalOriginSchema(env),
+    PORTAL_ORIGIN: portalOriginSchema(env),
     STAFF_SESSION_HMAC_KEY: z.string().min(32),
     // 43 characters and '=' are always exactly 32 bytes.
     STAFF_TOTP_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
@@ -147,6 +150,7 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
   }
   return {
     consoleOrigin: s.CONSOLE_ORIGIN,
+    portalOrigin: s.PORTAL_ORIGIN,
     sessionHmacKey: s.STAFF_SESSION_HMAC_KEY,
     totpKey: Buffer.from(s.STAFF_TOTP_KEY, 'base64'),
     sessionIdleSeconds: s.STAFF_SESSION_IDLE_SECONDS,
