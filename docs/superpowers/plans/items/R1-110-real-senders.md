@@ -876,6 +876,17 @@ the staff command), `the arguments are not valid`, `option --to is missing`,
 
 All 40 test cases have a task.
 
+## Owner answers (2026-12-23)
+
+1. **Sender address.** The domain `applythrunet.co.in` for the EFR drive. It stays the setting
+   `EMAIL_FROM`, with no default in the code.
+2. **A 2xx answer without a clear acceptance.** Do not send again, as built
+   (`zeptomail_unexpected_answer`).
+3. **The OTP text "mobile verification" for all purposes.** It follows the text table of the brief
+   (package 2).
+
+The base address of ZeptoMail stays open with the company team (point 1 below).
+
 ## Open points for the lead (not design conflicts)
 
 These points go into the pull request text as owner questions or staging checks. No task waits for
