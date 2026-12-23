@@ -471,7 +471,7 @@ describe('the completion of a contact change request', () => {
     expect(await contactOf(w, a1.id)).toMatchObject({ mobile: N1, email: E1 });
     expect(await requestState(w, rb.id)).toEqual(COMPLETED);
     const lines = eventsOf(c, 'notice_enqueue_failed');
-    expect(lines).toHaveLength(6);
+    expect(lines).toHaveLength(4);
     expect(lines.filter((line) => line.channel === 'email')).toHaveLength(2);
     expectNoSecret(c.logs.text, [N1, E1, A1.mobile, A1.email]);
   });

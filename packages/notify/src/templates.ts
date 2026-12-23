@@ -79,90 +79,71 @@ function emailOtp(purpose: string, subject: string, about: string, valid: string
   };
 }
 
-// R1-105: a message of a staff change of a lost mobile number or e-mail address. 2 SMS templates
-// (English and Bengali) and 1 e-mail with the 2 texts. No text has a code, a request ID, a contact
-// value or a link with data. The Bengali texts are drafts.
+// R1-105: a message of a staff change of a lost mobile number or e-mail address: 1 SMS template and
+// 1 e-mail with the same text, in English only (owner decision of 2026-12-23). No text has a code, a
+// request ID, a contact value or a link with data.
 interface ContactRequestText {
   name: string;
   subject: string;
-  en: (place: string) => string;
-  bn: (place: string) => string;
+  text: (place: string) => string;
   variables: readonly string[];
 }
 
-const CONFIRM_SUBJECT =
-  'WBPRB: confirm the change of your contact details / যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করুন';
-const CONFIRM_SELECT_EN = 'select "I have a contact change request".';
-const CONFIRM_SELECT_BN =
-  '"আমার যোগাযোগ পরিবর্তনের অনুরোধ আছে" (I have a contact change request) নির্বাচন করুন।';
+const CONFIRM_SUBJECT = 'WBPRB: confirm the change of your contact details';
+const CONFIRM_SELECT = 'select "I have a contact change request".';
 
 const CONTACT_REQUEST_TEXTS = {
   // To the old and the present contacts, when a member of the staff makes the request.
   warning: {
     name: 'warning',
-    subject:
-      'WBPRB: a change of your contact details was requested / যোগাযোগের তথ্য পরিবর্তনের অনুরোধ',
-    en: () =>
+    subject: 'WBPRB: a change of your contact details was requested',
+    text: () =>
       'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk.',
-    bn: () =>
-      'আপনার WBPRB যোগাযোগের তথ্য পরিবর্তনের অনুরোধ করা হয়েছে। আপনি এটি না করে থাকলে, লগ ইন করে "এটি আমি করিনি" (This was not me) নির্বাচন করুন, অথবা WBPRB হেল্পডেস্কে যোগাযোগ করুন।',
     variables: [],
   },
   // To the candidate: how to confirm the change.
   message: {
     name: 'message',
     subject: CONFIRM_SUBJECT,
-    en: () =>
-      `To confirm the change of your WBPRB contact details, open ${PORTAL_ADDRESS_TEXT} and ${CONFIRM_SELECT_EN}`,
-    bn: () =>
-      `আপনার WBPRB যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করতে ${PORTAL_ADDRESS_TEXT} খুলুন এবং ${CONFIRM_SELECT_BN}`,
+    text: () =>
+      `To confirm the change of your WBPRB contact details, open ${PORTAL_ADDRESS_TEXT} and ${CONFIRM_SELECT}`,
     variables: [],
   },
   // The same, for a request that waits 24 hours: with the time of the first possible change.
   messageWait: {
     name: 'message_wait',
     subject: CONFIRM_SUBJECT,
-    en: (place) =>
-      `To confirm the change of your WBPRB contact details, open ${PORTAL_ADDRESS_TEXT} from ${place} and ${CONFIRM_SELECT_EN}`,
-    bn: (place) =>
-      `আপনার WBPRB যোগাযোগের তথ্য পরিবর্তন নিশ্চিত করতে ${place} থেকে ${PORTAL_ADDRESS_TEXT} খুলুন এবং ${CONFIRM_SELECT_BN}`,
+    text: (place) =>
+      `To confirm the change of your WBPRB contact details, open ${PORTAL_ADDRESS_TEXT} from ${place} and ${CONFIRM_SELECT}`,
     variables: ['completableFrom'],
   },
   // To the old and the new contacts, after the change.
   done: {
     name: 'done',
-    subject: 'WBPRB: your contact details were changed / যোগাযোগের তথ্য পরিবর্তন করা হয়েছে',
-    en: () =>
+    subject: 'WBPRB: your contact details were changed',
+    text: () =>
       'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk.',
-    bn: () =>
-      'আপনার WBPRB যোগাযোগের তথ্য পরিবর্তন করা হয়েছে। আপনি এটি না করে থাকলে, WBPRB হেল্পডেস্কে যোগাযোগ করুন।',
     variables: [],
   },
 } satisfies Record<string, ContactRequestText>;
 
-function contactRequestSms(
-  text: ContactRequestText,
-  enDltTemplateId: string,
-  bnDltTemplateId: string,
-): SmsTemplate[] {
-  const template = (language: 'en' | 'bn', dltTemplateId: string): SmsTemplate => ({
-    code: `contact_request_${text.name}_sms_${language}`,
+function contactRequestSms(text: ContactRequestText, dltTemplateId: string): SmsTemplate {
+  return {
+    code: `contact_request_${text.name}_sms_en`,
     channel: 'sms',
     dltTemplateId,
     header: 'WBPRBT',
-    text: `${text[language](SMS_VAR)} - WBPRB`,
+    text: `${text.text(SMS_VAR)} - WBPRB`,
     variables: text.variables,
-  });
-  return [template('en', enDltTemplateId), template('bn', bnDltTemplateId)];
+  };
 }
 
 function contactRequestEmail(text: ContactRequestText): EmailTemplate {
-  const place = '{{completableFrom}}';
   return {
     code: `contact_request_${text.name}_email`,
     channel: 'email',
     subject: text.subject,
-    text: `${text.en(place)}\n\n${text.bn(place)}`,
+    text: text.text('{{completableFrom}}'),
     variables: text.variables,
   };
 }
@@ -221,14 +202,10 @@ const SMS_NOTICES: readonly SmsTemplate[] = [
     text: `আপনার আবেদন ${SMS_VAR} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন। - WBPRB`,
     variables: ['applicationNo'],
   },
-  ...contactRequestSms(CONTACT_REQUEST_TEXTS.warning, '1007000000000000022', '1007000000000000023'),
-  ...contactRequestSms(CONTACT_REQUEST_TEXTS.message, '1007000000000000024', '1007000000000000025'),
-  ...contactRequestSms(
-    CONTACT_REQUEST_TEXTS.messageWait,
-    '1007000000000000026',
-    '1007000000000000027',
-  ),
-  ...contactRequestSms(CONTACT_REQUEST_TEXTS.done, '1007000000000000028', '1007000000000000029'),
+  contactRequestSms(CONTACT_REQUEST_TEXTS.warning, '1007000000000000022'),
+  contactRequestSms(CONTACT_REQUEST_TEXTS.message, '1007000000000000024'),
+  contactRequestSms(CONTACT_REQUEST_TEXTS.messageWait, '1007000000000000026'),
+  contactRequestSms(CONTACT_REQUEST_TEXTS.done, '1007000000000000028'),
 ];
 
 // The e-mail templates that are not OTP templates.

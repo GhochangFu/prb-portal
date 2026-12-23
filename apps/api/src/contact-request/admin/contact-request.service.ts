@@ -97,10 +97,7 @@ function refusalOf(error: ContactRequestError, now: Date): HttpException {
 function warningsOf(request: ContactRequest): Notice[] {
   const common = { variables: {}, purpose: WARNING_PURPOSE };
   const sms = { ...common, channel: 'sms' as const, recipient: request.oldMobile };
-  const warnings: Notice[] = [
-    { ...sms, templateCode: 'contact_request_warning_sms_en' },
-    { ...sms, templateCode: 'contact_request_warning_sms_bn' },
-  ];
+  const warnings: Notice[] = [{ ...sms, templateCode: 'contact_request_warning_sms_en' }];
   if (request.oldEmail !== '') {
     warnings.push({
       ...common,
@@ -124,10 +121,7 @@ function messagesOf(request: ContactRequest, completableFrom: Date): Notice[] {
   const messages: Notice[] = [];
   if (request.newMobile !== null) {
     const sms = { ...common, channel: 'sms' as const, recipient: request.newMobile };
-    messages.push(
-      { ...sms, templateCode: `${template}_sms_en` },
-      { ...sms, templateCode: `${template}_sms_bn` },
-    );
+    messages.push({ ...sms, templateCode: `${template}_sms_en` });
   }
   if (request.newEmail !== null) {
     messages.push({

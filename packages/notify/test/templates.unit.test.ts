@@ -384,9 +384,9 @@ describe('the template registry', () => {
     }).not.toThrow();
     // R1-17 adds 2 SMS and 2 e-mail templates (the confirmation of a complete application).
     // R1-22 adds 3 SMS (the OTP and the edit notice) and 3 e-mail templates (the OTP and the edit
-    // notice); R1-45 adds 1 e-mail template (the staff password reset). R1-105 adds 9 SMS and
+    // notice); R1-45 adds 1 e-mail template (the staff password reset). R1-105 adds 5 SMS and
     // 5 e-mail templates (the staff change of contact details).
-    expect(SMS_TEMPLATES).toHaveLength(19);
+    expect(SMS_TEMPLATES).toHaveLength(15);
     expect(EMAIL_TEMPLATES).toHaveLength(16);
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe('1007000000000000014');

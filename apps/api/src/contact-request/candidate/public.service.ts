@@ -170,10 +170,7 @@ function doneNotices(request: ContactRequest): Notice[] {
     purpose: DONE_PURPOSE,
   });
   return [
-    ...[...mobiles].flatMap((to) => [
-      notice('sms', 'contact_request_done_sms_en', to),
-      notice('sms', 'contact_request_done_sms_bn', to),
-    ]),
+    ...[...mobiles].map((to) => notice('sms', 'contact_request_done_sms_en', to)),
     ...[...emails].map((to) => notice('email', 'contact_request_done_email', to)),
   ];
 }
