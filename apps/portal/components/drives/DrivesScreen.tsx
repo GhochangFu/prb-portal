@@ -1,7 +1,7 @@
 // The drive list page (R1-13, ux p09): the drives that are open now or open soon, each with the
 // result of each eligibility rule against the profile. The result is advisory; the application
-// form of R1-14 makes the final check. R1-62 (revamp §6.5): the cards are in a grid of 2 columns
-// from 768 px; the notice of a profile that is not complete stays before the grid, at full width.
+// form of R1-14 makes the final check. R1-97 (owner answer Q13 a): 1 card of the full width for
+// each drive; the notice of a profile that is not complete stays before the grid, at full width.
 import type { DriveListItem } from '@prb/eligibility';
 import {
   Button,
@@ -47,10 +47,12 @@ export function DrivesScreen({
     <>
       {/* With no drive, the lead text goes into the empty state under its title (an h2 after the
           h1, TC-R1-62-32). */}
-      <PageHeader
-        title={t(lang, 'drives.title')}
-        {...(drives.length === 0 ? {} : { lead: t(lang, 'drives.intro') })}
-      />
+      <div className="rb-inner-head">
+        <PageHeader
+          title={t(lang, 'drives.title')}
+          {...(drives.length === 0 ? {} : { lead: t(lang, 'drives.intro') })}
+        />
+      </div>
       {drives.length === 0 ? (
         <EmptyState
           title={t(lang, 'drives.empty')}

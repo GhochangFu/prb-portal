@@ -1,7 +1,8 @@
 // 1 drive of the list (R1-13, ux p09 and p10): the name, the advertisement number, the date line,
 // the fee for the category (R1-69: "No fee for your category" for a fee of 0), the result of each
 // eligibility rule, and the action. React writes each value as text. R1-62 (revamp §6.5): a
-// compact card of layout A with 1 overall eligibility badge under the name.
+// compact card of layout A with 1 overall eligibility badge under the name. R1-97: the card has the
+// full width, with a head, a strip of facts (last date, fee, category), the rules and the action.
 import type { DriveListItem, Overall, ProfileSection } from '@prb/eligibility';
 import {
   Button,
@@ -18,8 +19,9 @@ import {
   type Lang,
   type MessageKey,
 } from '@prb/ui';
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { startHref } from '../../lib/drive-paths';
+import { keepTogether } from '../home/texts';
 import { rowsOf } from './rows';
 
 // The title of each profile section. "Language" and the key of the language switch have the same
@@ -50,6 +52,36 @@ export function sectionNames(sections: readonly ProfileSection[], lang: Lang): s
   return sections.map((section) => t(lang, SECTION_KEYS[section])).join(', ');
 }
 
+/**
+ * A fact of the strip: the text of the key before its placeholder is the label, and the value is
+ * below it. A text with nothing before the placeholder (Bengali "opens on") is only a value.
+ */
+function Fact({ text, value }: { text: string; value: string }): ReactElement {
+  const [label = '', rest = ''] = text.split(/\{[a-z]+\}/);
+  // A line can end between the date and the time, not in one of them.
+  const parts = `${value}${rest}`.split(/(?<=,) /);
+  return (
+    <>
+      {label === '' ? null : <span className="rb-drive-label">{label}</span>}
+      <strong className="rb-drive-value">
+        {parts.length === 1
+          ? parts[0]
+          : parts.map((part, index) => (
+              <Fragment key={part}>
+                {index === 0 ? '' : ' '}
+                <span>{part}</span>
+              </Fragment>
+            ))}
+      </strong>
+    </>
+  );
+}
+
+/** The text of a rule on the page: a date in it also keeps its year on the same line. */
+function ruleText(text: string): string {
+  return keepTogether(text).replace(/([0-9০-৯]\u00a0[\p{L}\p{M}]+) (?=[0-9০-৯]{4})/gu, '$1\u00a0');
+}
+
 export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem }): ReactElement {
   const name = drive.names[lang];
   const { overall, missingSections, rules } = drive.eligibility;
@@ -58,17 +90,19 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
   const profileHref = languageHref(PORTAL_ROUTES.profile, lang);
   // The number is in the mono font, so the text of the line is split at its placeholder.
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
-  const dateLine =
-    drive.window === 'open'
-      ? // R1-69 (owner answer Q5 of 2026-12-16): a zero-fee drive has no payment step.
-        t(lang, drive.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate', {
-          date: formatDateTime(drive.closesAt, lang),
-        })
-      : t(lang, 'drives.opensOn', { date: formatDateTime(drive.opensAt, lang) });
+  const open = drive.window === 'open';
+  // R1-69 (owner answer Q5 of 2026-12-16): a zero-fee drive has no payment step.
+  const lastDateKey = drive.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate';
+  const rows = rowsOf(incomplete ? [] : rules, lang).map((row) => ({
+    ...row,
+    rule: ruleText(row.rule),
+    value: ruleText(row.value),
+  }));
+  const sectionsMissing = !incomplete && missingSections.length > 0;
   return (
     <article className="rb-card rb-compact rb-drive-card">
-      <div className="rb-card-body">
-        <h2 className="rb-h3 rb-h3-first">{name}</h2>
+      <div className="rb-drive-head">
+        <h2 className="rb-h3 rb-h3-first">{keepTogether(name)}</h2>
         <p className="rb-drive-badge">
           <span className={`rb-badge rb-badge-${badge.tone}`}>
             <Icon name={badge.icon} />
@@ -80,33 +114,50 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           <Identifier>{drive.advertisementNo}</Identifier>
           {after}
         </p>
-        {drive.fee === null ? null : (
-          <p>
-            {drive.fee.onlinePaise === 0
-              ? t(lang, 'drives.noFee')
-              : t(lang, 'drives.fee', { amount: formatPaise(drive.fee.onlinePaise, lang) })}
-          </p>
-        )}
-        {incomplete ? null : <EligibilityList lang={lang} rows={rowsOf(rules, lang)} />}
-        {overall === 'not_eligible' ? (
-          <Notice tone="danger" title={t(lang, 'drives.cannotApply')}>
-            <p>{t(lang, 'drives.cannotApplyHelp')}</p>
-            <p>
-              <Button variant="tertiary" href={profileHref}>
-                {t(lang, 'drives.editProfile')}
-              </Button>
-            </p>
-          </Notice>
-        ) : null}
-        {!incomplete && missingSections.length > 0 ? (
-          <p className="rb-small rb-muted">
-            {t(lang, 'drives.sectionsMissing', { sections: sectionNames(missingSections, lang) })}
-          </p>
-        ) : null}
       </div>
+      {drive.fee === null ? null : (
+        <p className="rb-drive-fact">
+          {drive.fee.onlinePaise === 0 ? (
+            <strong className="rb-drive-value">{t(lang, 'drives.noFee')}</strong>
+          ) : (
+            <Fact text={t(lang, 'drives.fee')} value={formatPaise(drive.fee.onlinePaise, lang)} />
+          )}
+        </p>
+      )}
+      {drive.categoryLabel === null ? null : (
+        <p className="rb-drive-fact">
+          <Fact
+            text={`${t(lang, 'frame.category')}: {category}`}
+            value={drive.categoryLabel[lang]}
+          />
+        </p>
+      )}
+      {rows.length > 0 || overall === 'not_eligible' || sectionsMissing ? (
+        <div className="rb-card-body">
+          <EligibilityList lang={lang} rows={rows} />
+          {overall === 'not_eligible' ? (
+            <Notice tone="danger" title={t(lang, 'drives.cannotApply')}>
+              <p>{t(lang, 'drives.cannotApplyHelp')}</p>
+              <p>
+                <Button variant="tertiary" href={profileHref}>
+                  {t(lang, 'drives.editProfile')}
+                </Button>
+              </p>
+            </Notice>
+          ) : null}
+          {sectionsMissing ? (
+            <p className="rb-small rb-muted">
+              {t(lang, 'drives.sectionsMissing', { sections: sectionNames(missingSections, lang) })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {/* After the rules, as before: portal.css shows it as the first fact. */}
       <p className="rb-deadline">
-        <Icon name="clock" />
-        <span>{dateLine}</span>
+        <Fact
+          text={t(lang, open ? lastDateKey : 'drives.opensOn')}
+          value={formatDateTime(open ? drive.closesAt : drive.opensAt, lang)}
+        />
       </p>
       {drive.canStart ? (
         <div className="rb-card-foot">
