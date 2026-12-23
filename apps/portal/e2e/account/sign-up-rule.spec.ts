@@ -1,4 +1,4 @@
-// The live password rule of step 3 of the sign-up (R1-97, package D): the line "At least 10
+// The live password rule of step 3 of the sign-up and of the reset page (R1-97, package D): the line "At least 10
 // characters" below the password box changes with each key, with no request. The check at the submit
 // and the check of the server do not change.
 import { readFile } from 'node:fs/promises';
@@ -72,6 +72,39 @@ async function quickStep3(page: Page, lang: Lang): Promise<void> {
   await page.locator('#email').fill(N1.email);
   await codeStep();
   await expect(box(page)).toBeVisible();
+}
+
+/** The answers of the services for a password reset up to the password step. */
+async function answerReset(context: BrowserContext): Promise<void> {
+  const answers: readonly [string, number, object][] = [
+    ['otp', 202, { expiresInSeconds: 600, resendAfterSeconds: 60 }],
+    ['verify', 200, { verified: true, verificationToken: 'token-of-the-look-test' }],
+  ];
+  for (const [path, status, json] of answers) {
+    await context.route(`**/candidate/v1/password-reset/${path}`, (route) =>
+      route.fulfill({ status, json }),
+    );
+  }
+}
+
+/** The code step with answerReset(). The page is on /reset-password or /bn/reset-password. */
+async function quickResetPassword(page: Page, lang: Lang): Promise<void> {
+  const texts = textsOf(lang);
+  await page.locator('#login').fill(N1.mobile);
+  await mainButton(page, texts['account.action.sendOtp']).click();
+  await expect(otpBoxes(page)).toHaveCount(6);
+  await typeOtp(page, '123456');
+  await mainButton(page, texts['account.action.verify']).click();
+  await expect(box(page)).toBeVisible();
+}
+
+/** The next Tab starts at the top of the page, not at the heading of the step. */
+async function focusTop(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+  });
 }
 
 /** The line: the text with its word, the icon and the colour. */
@@ -303,25 +336,62 @@ test.describe('the live password rule', () => {
     }
   });
 
-  test('TC-R1-97-86 the reset page has no live rule', async ({ page, context }) => {
-    const answers: readonly [string, number, object][] = [
-      ['otp', 202, { expiresInSeconds: 600, resendAfterSeconds: 60 }],
-      ['verify', 200, { verified: true, verificationToken: 'token-of-the-look-test' }],
-    ];
-    for (const [path, status, json] of answers) {
-      await context.route(`**/candidate/v1/password-reset/${path}`, (route) =>
-        route.fulfill({ status, json }),
+  for (const lang of ['en', 'bn'] as const) {
+    test(`TC-R1-97-86 the reset page has the same live rule (${lang})`, async ({
+      page,
+      context,
+    }) => {
+      const texts = textsOf(lang);
+      await answerReset(context);
+      await page.goto(lang === 'bn' ? '/bn/reset-password' : '/reset-password');
+      await quickResetPassword(page, lang);
+      const requests = requestsOf(page);
+      const { 'account.password.rules': hint } = texts;
+      const description = (met: boolean): string =>
+        `${hint} ${LENGTH[lang]} ${texts[met ? 'account.password.rule.met' : 'account.password.rule.notMet']}`;
+      await expectRule(page, false, lang);
+      await expect(box(page)).toHaveAccessibleDescription(description(false));
+      await box(page).click();
+      await page.keyboard.type('Abcdefgh1');
+      await expectRule(page, false, lang);
+      await page.keyboard.type('2');
+      await expectRule(page, true, lang);
+      await expect(box(page)).toHaveAccessibleDescription(description(true));
+      await page.keyboard.press('Backspace');
+      await expectRule(page, false, lang);
+      // The errors come at the submit only, and a short password sends no request.
+      await expect(page.locator('main [aria-invalid="true"], main .rb-error')).toHaveCount(0);
+      await mainButton(page, texts['account.reset.submit']).click();
+      await expect(box(page)).toHaveAccessibleDescription(
+        `${description(false)} ${texts['account.error.passwordTooShort']}`,
       );
-    }
-    await page.goto('/reset-password');
-    await page.locator('#login').fill(N1.mobile);
-    await mainButton(page, en['account.action.sendOtp']).click();
-    await expect(otpBoxes(page)).toHaveCount(6);
-    await typeOtp(page, '123456');
-    await mainButton(page, en['account.action.verify']).click();
-    await expect(box(page)).toBeVisible();
-    await expect(page.locator('.rb-pwrule')).toHaveCount(0);
-    await expect(box(page)).toHaveAttribute('aria-describedby', 'password-hint');
+      expect(requests.map((req) => req.url())).toEqual([]);
+    });
+  }
+
+  test('TC-R1-97-86 LOOK(reset password step), rule error', async ({ context }) => {
+    test.setTimeout(300_000);
+    await answerReset(context);
+    await expectLook(
+      context,
+      {
+        origin: ORIGIN,
+        path: (lang) => (lang === 'bn' ? '/bn/reset-password' : '/reset-password'),
+        // The card has no navy or orange ground.
+        inverse: ':not(*)',
+        bordered: '.rb-account-card',
+        known: { textLinks: '.rb-account-card p a, .rb-errsum a' },
+        prepare: async (page, lang) => {
+          await quickResetPassword(page, lang);
+          await box(page).fill('Abcdefgh1');
+          await mainButton(page, textsOf(lang)['account.reset.submit']).click();
+          await expect(page.locator('#password-error')).toBeVisible();
+          await expectRule(page, false, lang);
+          await focusTop(page);
+        },
+      },
+      'reset password error',
+    );
   });
 
   for (const state of ['not met', 'met', 'error'] as const) {
@@ -350,12 +420,7 @@ test.describe('the live password rule', () => {
               await expect(page.locator('#password-error')).toBeVisible();
             }
             await expectRule(page, state === 'met', lang);
-            // The next Tab starts at the top of the page, not at the heading of the step.
-            await page.evaluate(() => {
-              document.body.tabIndex = -1;
-              document.body.focus();
-              document.body.removeAttribute('tabindex');
-            });
+            await focusTop(page);
           },
         },
         `step 3 ${state}`,

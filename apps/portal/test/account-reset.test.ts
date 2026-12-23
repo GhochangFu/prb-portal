@@ -155,7 +155,7 @@ describe('the password reset screen', () => {
       expect(fieldLabel?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
     }
     const password = input(container, 'password');
-    const rules = 'At least 10 characters.';
+    const rules = 'Do not use your name, mobile number or date of birth.';
     expect(describedText(password)).toContain(rules);
     const hint = [...container.querySelectorAll('.rb-hint')].find((e) =>
       e.textContent.startsWith(rules),
@@ -164,6 +164,42 @@ describe('the password reset screen', () => {
     expect(
       (hint as Element).compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('TC-R1-97-86 (reset) the live rule is below the new password box and in its description', async () => {
+    const container = open();
+    await sendCode(container);
+    await verifyCode(container);
+    const line = document.getElementById('password-rule');
+    expect(line?.textContent).toBe('At least 10 characters Not met yet');
+    expect(line?.previousElementSibling).toBe(input(container, 'password').closest('.rb-field'));
+    expect(input(container, 'password').getAttribute('aria-describedby')).toBe(
+      'password-hint password-rule',
+    );
+    expect(input(container, 'confirm').getAttribute('aria-describedby')).toBeNull();
+    // The live rule is the only text with the length.
+    expect(document.getElementById('password-hint')?.textContent).toBe(
+      'Do not use your name, mobile number or date of birth. Do not use a password from another website.',
+    );
+    fireEvent.input(input(container, 'password'), { target: { value: 'Abcdefgh12' } });
+    expect(line?.textContent).toBe('At least 10 characters Met');
+  });
+
+  it('TC-R1-97-84 (reset) after a refused password the rule is not met and follows the new box', async () => {
+    api.completeReset.mockResolvedValueOnce(failure(422, 'password_personal_data'));
+    const container = open();
+    await sendCode(container);
+    await verifyCode(container);
+    fireEvent.input(input(container, 'password'), { target: { value: 'Mondal-14082003' } });
+    await submitPassword(container, 'Mondal-14082003');
+    await waitFor(() => {
+      expect(input(container, 'password').value).toBe('');
+    });
+    const text = (): string | undefined =>
+      document.getElementById('password-rule')?.textContent ?? undefined;
+    expect(text()).toBe('At least 10 characters Not met yet');
+    fireEvent.input(input(container, 'password'), { target: { value: 'Monsoon-Window-88' } });
+    expect(text()).toBe('At least 10 characters Met');
   });
 
   it('TC-R1-44-57 (flow) the code step shows no recipient', async () => {
