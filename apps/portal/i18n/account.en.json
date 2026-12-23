@@ -144,5 +144,9 @@
   "account.session.title": "Your session ends in 2 minutes",
   "account.session.body": "Stay logged in to continue.",
   "account.session.stay": "Stay logged in",
-  "account.session.logOut": "Log out"
+  "account.session.logOut": "Log out",
+  "account.password.rule.length": "At least {min} characters",
+  "account.password.rule.met": "Met",
+  "account.password.rule.notMet": "Not met yet",
+  "account.password.rule.announce": "The password has {min} characters or more."
 }

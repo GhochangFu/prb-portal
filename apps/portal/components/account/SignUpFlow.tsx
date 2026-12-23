@@ -45,6 +45,7 @@ import { AccountFrame } from './AccountFrame';
 import { FormAlert, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
 import { accountErrorMessage, at } from './messages';
 import { OtpPanel } from './OtpPanel';
+import { PasswordRule } from './PasswordRule';
 import { useDocumentTitle } from './useDocumentTitle';
 import { type OtpControl, useOtp } from './useOtp';
 
@@ -61,6 +62,7 @@ const FIELDS: readonly { field: Field; target: string }[] = [
   { field: 'confirm', target: 'confirm' },
 ];
 const HEADING_ID = 'sign-up-step';
+const PASSWORD_RULE_ID = 'password-rule';
 
 interface Details {
   name: string;
@@ -624,7 +626,9 @@ export function SignUpFlow({
                 autoComplete="new-password"
                 required
                 maxLength={512}
+                describedBy={PASSWORD_RULE_ID}
               />
+              <PasswordRule lang={lang} inputId="password" ruleId={PASSWORD_RULE_ID} />
               <TextField
                 id="confirm"
                 name="confirm"

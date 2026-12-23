@@ -42,9 +42,16 @@ export { expect };
 export const DE = 't_edit_2024';
 export const DE2 = 't_edit2_2024';
 export const DN = 't_noedit_2024';
-type EditDrive = typeof DE | typeof DE2 | typeof DN;
+/** The drive with a name of 100 letters (R1-97). */
+export const DL = 't_long_2024';
+type EditDrive = typeof DE | typeof DE2 | typeof DN | typeof DL;
 
 export const E_NAME = 'Edit test drive 2020';
+/** The names of DL: 100 letters each. */
+export const L_NAME = {
+  en: 'Test recruitment of Constables and Lady Constables in the Armed and Unarmed Branches of Police, 2020',
+  bn: 'পুলিশের সশস্ত্র ও নিরস্ত্র শাখায় কনস্টেবল এবং লেডি কনস্টেবল পদে নিয়োগের পরীক্ষামূলক বিজ্ঞপ্তি ২০২০',
+} as const;
 /** The application number of the first application of DE (the prefix TE, the year 2020). */
 export const NUMBER = 'TE20000001';
 /** The first application number of DN (the prefix of t_noedit_2024 is TN). */
@@ -158,6 +165,7 @@ const NAMES: Record<EditDrive, { en: string; bn: string }> = {
   [DE]: { en: E_NAME, bn: 'সংশোধন পরীক্ষামূলক ড্রাইভ ২০২০' },
   [DE2]: { en: 'Edit test drive 2020 (2 edits)', bn: 'সংশোধন পরীক্ষামূলক ড্রাইভ ২০২০ (২ বার)' },
   [DN]: { en: 'No-edit test drive 2020', bn: 'সংশোধন ছাড়া পরীক্ষামূলক ড্রাইভ ২০২০' },
+  [DL]: L_NAME,
 };
 
 function editWindowOf(code: EditDrive): JsonObject | undefined {

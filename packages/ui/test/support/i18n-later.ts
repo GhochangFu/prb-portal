@@ -371,8 +371,50 @@ export const R1_97_HOME_KEYS: readonly string[] = [
   'home.search.count',
 ];
 
+/** The keys of package B of R1-97 (the dashboard), in the order of the files. */
+export const R1_97_DASH_KEYS: readonly string[] = [
+  'dashboard.next.heading',
+  'dashboard.next.continue',
+  'dashboard.next.progress',
+  'dashboard.next.nextStep',
+  'dashboard.next.profile',
+  'dashboard.next.profileAction',
+  'dashboard.next.edit',
+  'dashboard.next.start',
+  'dashboard.next.adverts',
+  'dashboard.next.unavailable',
+  'dashboard.next.noProgress',
+  'dashboard.tile.lastDate',
+  'dashboard.tile.timeLeft',
+  'dashboard.tile.profile',
+  'dashboard.tile.profileCount',
+  'dashboard.tile.profileNote',
+  'dashboard.tile.applications',
+  'dashboard.tile.applicationsCount',
+  'dashboard.tile.admit',
+  'dashboard.tile.noDate',
+  'dashboard.tile.unavailable',
+  'dashboard.apps.heading',
+  'dashboard.apps.seeAll',
+  'dashboard.apps.advertisement',
+  'dashboard.apps.date',
+  'dashboard.apps.status',
+  'dashboard.apps.unavailable',
+  'dashboard.dates.heading',
+  'dashboard.dates.lastDate',
+  'dashboard.dates.lastDateFee',
+  'dashboard.dates.editWindow',
+  'dashboard.dates.none',
+  'dashboard.dates.unavailable',
+];
+
 /** The keys of R1-97 in `packages/ui/i18n`: the page layouts of the orange and navy look. */
-export const R1_97_KEYS: readonly string[] = [...R1_97_HOME_KEYS];
+export const R1_97_KEYS: readonly string[] = [...R1_97_HOME_KEYS, ...R1_97_DASH_KEYS];
 
 /** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
-export const R1_97_ACCOUNT_KEYS: readonly string[] = [];
+export const R1_97_ACCOUNT_KEYS: readonly string[] = [
+  'account.password.rule.length',
+  'account.password.rule.met',
+  'account.password.rule.notMet',
+  'account.password.rule.announce',
+];
