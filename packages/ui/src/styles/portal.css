@@ -1005,6 +1005,7 @@ html[lang='bn'] .rb-portal .rb-stepcard-head h2 {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
+  justify-content: flex-end; /* a short text ends at the edge of the group (R1-97) */
   min-width: var(--target-min);
   font-size: var(--density-label);
 }
@@ -1212,6 +1213,17 @@ html[lang='bn'] .rb-portal .rb-breadcrumb.rb-compact {
   min-height: var(--target-min);
   min-width: var(--target-min);
 }
+/* The slash is at the end of its part: on 2 lines, a line does not start with it (R1-97). */
+.rb-portal .rb-breadcrumb.rb-compact {
+  row-gap: 0;
+}
+.rb-portal .rb-breadcrumb.rb-compact li + li::before {
+  content: none;
+}
+.rb-portal .rb-breadcrumb.rb-compact li:not(:last-child)::after {
+  content: '/';
+  margin-left: var(--space-2);
+}
 .rb-portal .rb-la-title {
   display: flex;
   flex-wrap: wrap;
@@ -1244,6 +1256,10 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
 .rb-portal .rb-compact .rb-choices {
   margin-top: 0;
   gap: 0.25rem 1rem;
+}
+/* The error does not touch the boxes above it (R1-97). */
+.rb-portal .rb-compact .rb-choices + .rb-error-msg {
+  margin-top: 0.25rem;
 }
 .rb-portal .rb-compact .rb-choice {
   gap: 0.5rem;
@@ -3377,6 +3393,11 @@ html[lang='bn'] .rb-portal .rb-inner-head .rb-pagehead-lead {
   line-height: 1.5rem;
 }
 
+/* An inactive button has a dashed border in High contrast too, as in Light and Dark. */
+.rb-portal .rb-btn:is([disabled], [aria-disabled='true']) {
+  border-style: dashed;
+}
+
 /* R1-97: profile */
 /* ---------- Condensed profile: section list, card heads, 3 columns of values ---------- */
 .rb-portal .rb-profile-layout .rb-secnav {
@@ -3415,6 +3436,12 @@ html[lang='bn'] .rb-portal .rb-inner-head .rb-pagehead-lead {
 }
 .rb-portal .rb-profile-values dd {
   font-weight: 600;
+}
+@media (width >= 768px) {
+  /* The link of the Aadhaar number is higher than a line: the value stays on the line of its row. */
+  .rb-portal .rb-profile-values dd > .rb-btn {
+    margin-top: calc((1.25rem - var(--control-h-sm)) / 2);
+  }
 }
 .rb-portal .rb-profile-values dd .rb-dd-sub {
   font-weight: 400;
@@ -3714,6 +3741,8 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
   border-radius: var(--radius-base);
 }
 .rb-portal .rb-readcard > .rb-grouphead {
+  /* As high with an Edit link as with no link. */
+  min-height: calc(var(--target-min) + 0.5rem + var(--border-card));
   margin: 0;
   padding: 0.25rem 0.75rem;
   border-bottom: var(--border-card) solid var(--line-soft);
@@ -3741,6 +3770,7 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 }
 @media (width < 768px) {
   .rb-portal .rb-readcard > .rb-grouphead {
+    min-height: calc(var(--target-min) + var(--border-card));
     padding-block: 0;
   }
   /* 2 columns on a phone; 1 column when the text is large. */
@@ -4137,7 +4167,7 @@ html[lang='bn'] .rb-portal .rb-submitted-head h2 {
 .rb-portal .rb-submitted-facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start; /* the 2 labels are on 1 line */
   gap: 0.5rem 2.5rem;
 }
 .rb-portal .rb-submitted-facts > div {
@@ -4206,7 +4236,8 @@ html[lang='bn'] .rb-portal .rb-submitted .rb-submitted-text {
   }
   .rb-portal .rb-submitted .rb-btn {
     width: 100%;
-    padding-block: 0.375rem;
+    padding: 0.375rem 0.5rem;
+    text-align: start; /* a text of 2 lines starts beside its icon */
   }
 }
 
@@ -4413,6 +4444,8 @@ html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
     flex-direction: row;
   }
   .rb-portal .rb-appcard-bar .rb-btn {
+    padding: 0.375rem 0.5rem;
+    text-align: start; /* a text of 2 lines starts beside its icon */
     width: 100%;
   }
 }

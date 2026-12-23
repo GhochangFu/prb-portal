@@ -54,15 +54,21 @@ export function sectionNames(sections: readonly ProfileSection[], lang: Lang): s
 
 /**
  * A fact of the strip: the text of the key before its placeholder is the label, and the value is
- * below it. A text with nothing before the placeholder (Bengali "opens on") is only a value.
+ * below it, so the colon of the label is only for a screen reader. A text with nothing before the placeholder (Bengali "opens on") is only a value.
  */
 function Fact({ text, value }: { text: string; value: string }): ReactElement {
   const [label = '', rest = ''] = text.split(/\{[a-z]+\}/);
+  const colon = label.lastIndexOf(':');
   // A line can end between the date and the time, not in one of them.
   const parts = `${value}${rest}`.split(/(?<=,) /);
   return (
     <>
-      {label === '' ? null : <span className="rb-drive-label">{label}</span>}
+      {label === '' ? null : (
+        <span className="rb-drive-label">
+          {colon === -1 ? label : label.slice(0, colon)}
+          {colon === -1 ? null : <span className="rb-sr">{label.slice(colon)}</span>}
+        </span>
+      )}
       <strong className="rb-drive-value">
         {parts.length === 1
           ? parts[0]

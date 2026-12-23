@@ -45,8 +45,8 @@ export function DrivesScreen({
   const incomplete = drives.find((drive) => drive.eligibility.overall === 'profile_incomplete');
   return (
     <>
-      {/* With no drive, the lead text goes into the empty state under its title (an h2 after the
-          h1, TC-R1-62-32). */}
+      {/* With no drive, the title of the empty state (an h2 after the h1, TC-R1-62-32) says all. The
+          lead text says that advertisements are open, so it does not show (R1-97). */}
       <div className="rb-inner-head">
         <PageHeader
           title={t(lang, 'drives.title')}
@@ -54,11 +54,7 @@ export function DrivesScreen({
         />
       </div>
       {drives.length === 0 ? (
-        <EmptyState
-          title={t(lang, 'drives.empty')}
-          body={t(lang, 'drives.intro')}
-          headingLevel={2}
-        />
+        <EmptyState title={t(lang, 'drives.empty')} headingLevel={2} />
       ) : (
         <div className="rb-stack">
           {incomplete === undefined ? null : (
