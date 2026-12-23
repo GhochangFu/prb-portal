@@ -1,10 +1,11 @@
 // The important dates of the dashboard (R1-97 Task B3), from the public drives at the service clock:
 // the last date of each open drive that the candidate can still finish, or of an open drive with a fee
 // that is not paid (the last date is the date to apply and to pay, `drives.lastDate`), the edit
-// window of a draft or of a complete application, and the opening date of a drive that opens soon. There is no date for
-// an admit card or for an examination, because no data has one.
+// window of a complete application or of a draft that can still be submitted, and the opening date of
+// a drive that opens soon. There is no date for an admit card or for an examination, because no data
+// has one.
 import type { PublicDrive } from '@prb/eligibility';
-import { applicationKindOf } from '@prb/summary/next-action';
+import { applicationKindOf, type ApplicationKind } from '@prb/summary/next-action';
 import { formatDate, formatDateTime, type Lang, type MessageKey, t } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { keepTogether } from '../home/texts';
@@ -23,18 +24,15 @@ function rowsOf(lang: Lang, data: DashboardData): DateRow[] {
   if (data.clock.status === 'failed') return [];
   const { drives } = data.clock.value;
   const applications = data.applications.status === 'ok' ? data.applications.value : [];
-  const canEdit = new Set(
-    applications
-      .filter((item) =>
-        ['draft', 'complete'].includes(applicationKindOf(item.state, item.paymentState)),
-      )
-      .map((item) => item.driveCode),
-  );
-  const feeDue = new Set(
-    applications
-      .filter((item) => applicationKindOf(item.state, item.paymentState) === 'feeDue')
-      .map((item) => item.driveCode),
-  );
+  const codesOf = (kind: ApplicationKind): Set<string> =>
+    new Set(
+      applications
+        .filter((item) => applicationKindOf(item.state, item.paymentState) === kind)
+        .map((item) => item.driveCode),
+    );
+  const complete = codesOf('complete');
+  const drafts = codesOf('draft');
+  const feeDue = codesOf('feeDue');
   const lastDateOf = (drive: PublicDrive, key: MessageKey): DateRow => ({
     id: `last-${drive.driveCode}`,
     at: Date.parse(drive.closesAtInstant),
@@ -49,7 +47,10 @@ function rowsOf(lang: Lang, data: DashboardData): DateRow[] {
   ];
   const edits = drives.flatMap((drive) => {
     const window = drive.editWindow;
-    if (window === null || !canEdit.has(drive.driveCode)) return [];
+    // Only a submitted application can be edited: a draft counts while it can still be submitted.
+    const canEdit =
+      complete.has(drive.driveCode) || (drafts.has(drive.driveCode) && drive.window === 'open');
+    if (window === null || !canEdit) return [];
     return [
       {
         id: `edit-${drive.driveCode}`,

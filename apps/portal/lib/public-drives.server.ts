@@ -13,6 +13,7 @@ import {
 } from '@prb/eligibility';
 import { cache } from 'react';
 import { fetchPublicDrives } from './candidate-api.server';
+import { logFailure } from './failure-log.server';
 import { publicDrivesCopySeconds } from './portal-env';
 
 export type PublicDrivesView =
@@ -27,32 +28,13 @@ let copy: { answer: PublicDrivesResponse; at: number } | undefined;
 // The request that is in progress: each page that needs an answer waits for the same one.
 let running: Promise<void> | undefined;
 
-// A code with no value: the text of an error can have a URL or a part of a body.
-function codeOf(error: unknown): string {
-  const message = error instanceof Error ? error.message : '';
-  if (/^candidate_api_[a-z0-9_]+$/.test(message)) return message;
-  const setting = /^([A-Z_]+) must be /.exec(message)?.[1];
-  if (setting !== undefined) return `setting_${setting}`;
-  return error instanceof TypeError ? 'candidate_api_network' : 'candidate_api_other';
-}
-
-// 1 JSON line on standard output.
-function logFailure(error: unknown): void {
-  const line = {
-    time: new Date().toISOString(),
-    event: 'public_drives_failed',
-    code: codeOf(error),
-  };
-  process.stdout.write(`${JSON.stringify(line)}\n`);
-}
-
 // Never rejects. A failed request leaves the old copy and is not kept.
 async function fetchCopy(): Promise<void> {
   try {
     const answer = await fetchPublicDrives();
     copy = { answer, at: performance.now() };
   } catch (error) {
-    logFailure(error);
+    logFailure('public_drives_failed', error);
   } finally {
     running = undefined;
   }
@@ -67,7 +49,7 @@ async function load(): Promise<PublicDrivesView> {
   try {
     copySeconds = publicDrivesCopySeconds();
   } catch (error) {
-    logFailure(error);
+    logFailure('public_drives_failed', error);
     return { status: 'unavailable' };
   }
   if (copyAgeMs() >= copySeconds * 1000) {

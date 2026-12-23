@@ -1,7 +1,7 @@
 // The data of the dashboard (R1-97 D-11): the profile, the applications, the drives and the public
 // drives start together. Then 1 draft read for the draft of the next action or, when the next action
-// is an edit, the count of the edits that are left. A failed request makes only its part fail. The
-// screen gets counts, names of drives, dates and states: never a value of the profile or an answer
+// is an edit, the count of the edits that are left. A failed request makes only its part fail and
+// writes 1 log line with a code. The screen gets counts, names of drives, dates and states: never a value of the profile or an answer
 // of the draft.
 import {
   missingSectionsOf,
@@ -21,6 +21,7 @@ import {
   type LoadedDraft,
 } from '../../lib/candidate-api.server';
 import { sectionHref } from '../../lib/drive-paths';
+import { logFailure, logFailureCode } from '../../lib/failure-log.server';
 import { loadPublicDrives } from '../../lib/public-drives.server';
 import { currentSectionOf, stepperStepsOf } from '../apply/steps';
 import { nextActionOf } from './next-action';
@@ -60,17 +61,30 @@ type ValueOf<P> = P extends { status: 'ok'; value: infer T } ? T : never;
 
 const FAILED = { status: 'failed' } as const;
 
+/** The log line of a part that failed: an error, or a status of the answer. No value. */
+function logPart(part: string, failure: unknown): void {
+  if (typeof failure === 'string') logFailureCode('dashboard_part_failed', failure, { part });
+  else logFailure('dashboard_part_failed', failure, { part });
+}
+
 /** The part of a request. A rejection, or a value that `make` cannot read, makes it `failed`. */
 async function partOf<V, T>(
+  part: string,
   request: Promise<{ status: 'ok'; value: V } | { status: 'unauthorized' }>,
   make: (value: V) => T,
 ): Promise<Part<T> | 'unauthorized'> {
   try {
     const loaded = await request;
-    return loaded.status === 'ok' ? { status: 'ok', value: make(loaded.value) } : 'unauthorized';
-  } catch {
-    return FAILED;
+    if (loaded.status !== 'ok') return 'unauthorized';
+    try {
+      return { status: 'ok', value: make(loaded.value) };
+    } catch {
+      logPart(part, 'candidate_api_bad_answer');
+    }
+  } catch (error) {
+    logPart(part, error);
   }
+  return FAILED;
 }
 
 // loadProfile does not check the form of the answer: an answer with no list of the complete sections throws here.
@@ -86,7 +100,10 @@ function progressOf(profile: ProfileView): ValueOf<DashboardData['profile']> {
 }
 
 function draftPartOf(loaded: LoadedDraft, lang: Lang): DashboardData['draft'] {
-  if (loaded.status !== 'ok') return FAILED;
+  if (loaded.status !== 'ok') {
+    logPart('draft', loaded.status);
+    return FAILED;
+  }
   const view = loaded.value;
   const current = currentSectionOf(view, undefined);
   const steps = stepperStepsOf(view, current, lang);
@@ -107,32 +124,39 @@ async function noEditLeft(token: string, driveCode: string): Promise<boolean | '
   try {
     const loaded = await loadApplicationEdit(token, driveCode, DASHBOARD_TIMEOUT_MS);
     if (loaded.status === 'unauthorized') return 'unauthorized';
-    return loaded.status === 'ok' && loaded.value.editsLeft === 0;
-  } catch {
-    return false;
+    if (loaded.status === 'ok') return loaded.value.editsLeft === 0;
+    logPart('edit', loaded.status);
+  } catch (error) {
+    logPart('edit', error);
   }
+  return false;
 }
 
 /**
- * The applications without the edit link of an application that has no edit left. The list of the
- * API gives the link while the edit window is open, because the summary has no count of the edits.
+ * The applications for a next action that is an edit. The list of the API gives the edit link while
+ * the edit window is open, because the summary has no count of the edits. Each check reads a drive
+ * database: thus 1 check at a time, and it stops at the first application with an edit left. The
+ * links after that one stay, and the page does not show them.
  */
-async function withEditsLeft(
+async function withEditLeft(
   token: string,
+  parts: Omit<DashboardData, 'draft'>,
   items: ApplicationsResponse['applications'],
-): Promise<ApplicationsResponse['applications'] | 'unauthorized'> {
-  const checked = await Promise.all(
-    items.map(async (item) => {
-      const { nextAction } = item;
-      if (nextAction.kind !== 'download' || nextAction.edit === undefined) return item;
-      const used = await noEditLeft(token, item.driveCode);
-      if (used === 'unauthorized') return used;
-      if (!used) return item;
-      return { ...item, nextAction: { kind: nextAction.kind, href: nextAction.href } };
-    }),
+): Promise<Omit<DashboardData, 'draft'> | 'unauthorized'> {
+  const action = nextActionOf(parts);
+  const next = items.find(
+    ({ nextAction }) =>
+      action.kind === 'edit' && nextAction.kind === 'download' && nextAction.edit === action.href,
   );
-  const valid = checked.filter((item) => item !== 'unauthorized');
-  return valid.length < checked.length ? 'unauthorized' : valid;
+  if (next?.nextAction.kind !== 'download') return parts;
+  const used = await noEditLeft(token, next.driveCode);
+  if (used === 'unauthorized') return used;
+  if (!used) return parts;
+  const { kind, href } = next.nextAction;
+  const value = items.map((item) =>
+    item === next ? { ...item, nextAction: { kind, href } } : item,
+  );
+  return withEditLeft(token, { ...parts, applications: { status: 'ok', value } }, value);
 }
 
 async function clockPart(): Promise<DashboardData['clock']> {
@@ -148,9 +172,13 @@ export async function loadDashboard(
 ): Promise<DashboardData | 'unauthorized'> {
   if (token === undefined || token === '') return 'unauthorized';
   const [profile, applications, drives, clock] = await Promise.all([
-    partOf(loadProfile(token, DASHBOARD_TIMEOUT_MS), progressOf),
-    partOf(loadApplications(token, DASHBOARD_TIMEOUT_MS), (value) => value.applications),
-    partOf(loadDrives(token, DASHBOARD_TIMEOUT_MS), (value) => value.drives),
+    partOf('profile', loadProfile(token, DASHBOARD_TIMEOUT_MS), progressOf),
+    partOf(
+      'applications',
+      loadApplications(token, DASHBOARD_TIMEOUT_MS),
+      (value) => value.applications,
+    ),
+    partOf('drives', loadDrives(token, DASHBOARD_TIMEOUT_MS), (value) => value.drives),
     clockPart(),
   ]);
   if (profile === 'unauthorized' || applications === 'unauthorized' || drives === 'unauthorized') {
@@ -159,16 +187,16 @@ export async function loadDashboard(
   const parts = { profile, applications, drives, clock };
   const action = nextActionOf(parts);
   if (action.kind === 'edit' && applications.status === 'ok') {
-    const value = await withEditsLeft(token, applications.value);
-    if (value === 'unauthorized') return value;
-    return { ...parts, applications: { status: 'ok', value }, draft: null };
+    const checked = await withEditLeft(token, parts, applications.value);
+    return checked === 'unauthorized' ? checked : { ...checked, draft: null };
   }
   if (action.kind !== 'draft') return { ...parts, draft: null };
   try {
     const loaded = await loadDraft(token, action.driveCode, DASHBOARD_TIMEOUT_MS);
     if (loaded.status === 'unauthorized') return 'unauthorized';
     return { ...parts, draft: draftPartOf(loaded, lang) };
-  } catch {
+  } catch (error) {
+    logPart('draft', error);
     return { ...parts, draft: FAILED };
   }
 }

@@ -46,7 +46,7 @@ test.describe('the dashboard frame', () => {
     await page.setViewportSize(V1280);
   });
 
-  test('TC-R1-62-17 /dashboard is a page in the frame', async ({ page, drives }) => {
+  test('TC-R1-62-17 TC-R1-97-56 /dashboard is a page in the frame', async ({ page, drives }) => {
     await drives.cand(page, P1);
     expect(await open(page, '/dashboard')).toBe(200);
     await expect(page).toHaveTitle('Dashboard – WBPRB');
@@ -71,7 +71,10 @@ test.describe('the dashboard frame', () => {
     await expect(main).not.toContainText(t('en', 'dashboard.lead'));
   });
 
-  test('TC-R1-62-18 /bn/dashboard and the language switch', async ({ page, drives }) => {
+  test('TC-R1-62-18 TC-R1-97-56 /bn/dashboard and the language switch', async ({
+    page,
+    drives,
+  }) => {
     await drives.cand(page, P1);
     expect(await open(page, '/bn/dashboard')).toBe(200);
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
@@ -137,7 +140,7 @@ test.describe('the dashboard frame', () => {
     }
   });
 
-  test('TC-R1-62-20 each dashboard tile opens its page', async ({ page, drives }) => {
+  test('TC-R1-62-20 TC-R1-97-56 each dashboard tile opens its page', async ({ page, drives }) => {
     await drives.cand(page, P1);
     for (const dest of DESTS) {
       await open(page, '/dashboard');
@@ -167,7 +170,10 @@ test.describe('the dashboard frame', () => {
     }
   });
 
-  test('TC-R1-62-11 /drives from the menu and from the dashboard', async ({ page, drives }) => {
+  test('TC-R1-62-11 TC-R1-97-56 /drives from the menu and from the dashboard', async ({
+    page,
+    drives,
+  }) => {
     await drives.cand(page, P1);
     await open(page, '/dashboard');
     await clickUntil(
@@ -232,7 +238,7 @@ test.describe('the dashboard frame', () => {
     }
   });
 
-  test('TC-R1-62-22 dashboard on a phone', async ({ page, drives }) => {
+  test('TC-R1-62-22 TC-R1-97-56 dashboard on a phone', async ({ page, drives }) => {
     await drives.cand(page, P1);
     await page.setViewportSize(V390);
     for (const lang of LANGS) {

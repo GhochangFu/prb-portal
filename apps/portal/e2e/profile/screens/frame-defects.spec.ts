@@ -78,7 +78,7 @@ test.describe('W7 and W8 on the changed screens', () => {
     await drives.setClock(T1);
   });
 
-  test('TC-R1-62-25 W7: the content starts in the first screen on a phone', async ({
+  test('TC-R1-62-25 TC-R1-97-56 W7: the content starts in the first screen on a phone', async ({
     page,
     context,
     browser,
