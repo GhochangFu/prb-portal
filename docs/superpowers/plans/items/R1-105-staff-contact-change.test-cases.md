@@ -330,6 +330,32 @@ in git) are not in this item: the tool takes no file.
 | TC-R1-105-87 | Lead task "accessibility of the new pages"; `docs/design-system/Accessibility.md`; WCAG 2.1 AA           | e2e   | The new console pages (form, code step, result, list, 1 request) and portal pages (start, codes, end, "This was not me"), the portal in both languages. | Run `axe` in the themes `light`, `dark` and `contrast` at 1280 px and 320 px, with errors and without. Do each flow with the keyboard only. Run `findReflowProblems` with 120 % text.                                                                                                 | 0 violations. Each control has a visible focus and a label. The errors use `ErrorSummary`. The code fields have `autocomplete="one-time-code"` and `inputmode="numeric"`. No text is cut off.                                                                                                                                            |
 | TC-R1-105-88 | Design §16; shared computers; `Cache-Control: no-store`                                                  | e2e   | The candidate after the completion, and `PA1` after the sign-out.                                                                                       | Select "Back" 2 times in each browser. Read the browser storage.                                                                                                                                                                                                                      | No page shows a code, a contact value or the proof reference. Each answer had `Cache-Control: no-store`. `localStorage` and `sessionStorage` have none of the secrets.                                                                                                                                                                   |
 
+## Proof that the later tests can fail
+
+Some tests came after the code, because the code already did what they check. The plan (Tasks 11 and 14) asks for a temporary break of the code for each of them. Each break was restored and never
+committed. Each test failed with its break. The breaks of TC-R1-105-40, -41, -42 and -49 are in the
+text of commit b4bb8d1.
+
+| Case                   | Temporary break                                                                                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-R1-105-08           | A joined SQL text with `candidate_account`; SQL on `contact_request` in the API; `email` in a log object; the key `code` in a log object.                                    |
+| TC-R1-105-09           | A wrong permission of a route; the account route made public.                                                                                                                |
+| TC-R1-105-21 (replace) | The new request is not ended after the failed warning.                                                                                                                       |
+| TC-R1-105-47           | The reset clears the lock of the old number; the reset finds the old number.                                                                                                 |
+| TC-R1-105-48           | The reset finds the old number.                                                                                                                                              |
+| TC-R1-105-60           | Another action name; no `requestedBy` in the event.                                                                                                                          |
+| TC-R1-105-61           | The clear new number in the event of the create.                                                                                                                             |
+| TC-R1-105-62           | A job before the transaction of the create. No break was made for the complete, the cancel and the refuse.                                                                   |
+| TC-R1-105-63           | The error text in a log line of the admin group; the registration number in a log line of the candidate group. No break was made for spans, metric labels, URLs and headers. |
+| TC-R1-105-64           | The worker throws the error of the sender.                                                                                                                                   |
+| TC-R1-105-65           | The address limit passes with no Redis; `422` in place of `500`.                                                                                                             |
+| TC-R1-105-73           | The snapshot takes the old number.                                                                                                                                           |
+| TC-R1-105-74           | The old value in the confirmation job, the edit notice job and the edit code; the helpdesk list with no mask; a reader that is not in the list.                              |
+| TC-R1-105-82 (console) | No text "no exception" in the wait notice.                                                                                                                                   |
+| TC-R1-105-86 (console) | No guard against a second activation: 2 posts.                                                                                                                               |
+| TC-R1-105-87 (console) | An image with no text: `axe` gives `image-alt`. No outline on the focus: the keyboard test gives `0px`.                                                                      |
+| TC-R1-105-88 (console) | The form values in `sessionStorage`.                                                                                                                                         |
+
 ## Open questions for the owner
 
 The cases use the recommended option. Q1 and Q2 are the 2 open questions of the brief.
