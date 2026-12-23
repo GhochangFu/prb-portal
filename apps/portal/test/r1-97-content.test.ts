@@ -487,6 +487,22 @@ function withoutCategory(lang: Lang, out: string[]): void {
   }
 }
 
+/**
+ * The screen check of package C: with no open drive, the page does not say "These advertisements are
+ * open now". The recorded list keeps the text; it must be there 1 time in this state only.
+ */
+function withoutUntrue(
+  page: string,
+  lang: Lang,
+  name: string,
+  list: readonly string[],
+): readonly string[] {
+  if (page !== 'advertisements' || name !== 'no drive') return list;
+  const out = list.filter((entry) => entry !== `text ${t(lang, 'drives.intro')}`);
+  expect(out, `${lang} ${name}`).toHaveLength(list.length - 1);
+  return out;
+}
+
 type Lists = Record<string, Record<string, string[]>>;
 
 async function listOf(state: PageState, lang: Lang): Promise<string[]> {
@@ -584,7 +600,7 @@ describe('the content of the inner pages', () => {
           const list = now[lang]?.[name] ?? [];
           expect(list.length, `${lang} ${name}`).toBeGreaterThan(0);
           expect(comparable(withoutAdded(page, lang, list)), `${lang} ${name}`).toEqual(
-            comparable(before[lang]?.[name] ?? []),
+            comparable(withoutUntrue(page, lang, name, before[lang]?.[name] ?? [])),
           );
         }
       }
