@@ -44,8 +44,14 @@ export class TransientSendError extends Error {
 }
 
 // The codes of a permanent send error. smtp_tls_required: the email server has no TLS, and the
-// settings require it (owner decision O15).
-export type PermanentSendCode = 'permanent_send_error' | 'smtp_tls_required';
+// settings require it (owner decision O15). zeptomail_key_refused: the provider answered 401.
+// zeptomail_unexpected_answer: a 2xx answer without the success code. A retry could send the
+// message again.
+export type PermanentSendCode =
+  | 'permanent_send_error'
+  | 'smtp_tls_required'
+  | 'zeptomail_key_refused'
+  | 'zeptomail_unexpected_answer';
 
 // An adapter error that a later try cannot correct (for example, a refused address). The job
 // stops, and the code goes to the error_code of its notification_log row. The message is of the
