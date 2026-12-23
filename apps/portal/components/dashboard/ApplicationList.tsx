@@ -2,6 +2,7 @@
 // state of each one, the newest change first. The other actions are on "My applications". On a phone
 // the rows are blocks: the roles keep the table for a screen reader.
 import type { ApplicationListItem } from '@prb/summary/applications-response';
+import { applicationKindOf } from '@prb/summary/next-action';
 import { formatDateTime, type Lang, languageHref, PORTAL_ROUTES, t } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { actionHref } from '../../lib/application-paths';
@@ -31,6 +32,13 @@ function ApplicationRow({ lang, item }: { lang: Lang; item: ApplicationListItem 
         <span className={`rb-badge rb-badge-${stateToneOf(state, paymentState)}`}>
           {t(lang, stateKeyOf(state, paymentState))}
         </span>
+        {/* The reason why the row has no payment link, as on "My applications". */}
+        {applicationKindOf(state, paymentState) === 'feeDue' ? (
+          <>
+            {' '}
+            <span className="rb-dash-app-note">{t(lang, 'submitted.payNote')}</span>
+          </>
+        ) : null}
       </td>
     </tr>
   );

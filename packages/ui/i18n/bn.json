@@ -770,6 +770,7 @@
   "dashboard.next.start": "আবেদন শুরু করুন: {name}",
   "dashboard.next.adverts": "পর্ষদের বিজ্ঞপ্তিগুলি দেখুন",
   "dashboard.next.unavailable": "আপনার পরবর্তী ধাপ এখন দেখানো যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।",
+  "dashboard.next.noProgress": "আপনার অগ্রগতি এখন দেখানো যাচ্ছে না। আপনি আবেদন চালিয়ে যেতে পারেন।",
   "dashboard.tile.lastDate": "আবেদনের শেষ তারিখ",
   "dashboard.tile.timeLeft": "{time} বাকি",
   "dashboard.tile.profile": "প্রোফাইল",
@@ -788,7 +789,8 @@
   "dashboard.apps.unavailable": "আপনার আবেদনের তালিকা এখন পাওয়া যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।",
   "dashboard.dates.heading": "গুরুত্বপূর্ণ তারিখ",
   "dashboard.dates.lastDate": "আবেদনের শেষ তারিখ: {name}",
+  "dashboard.dates.lastDateFee": "ফি জমা দেওয়ার শেষ তারিখ: {name}",
   "dashboard.dates.editWindow": "সংশোধনের সময়: {name}",
   "dashboard.dates.none": "এখন কোনো তারিখ নেই।",
-  "dashboard.dates.unavailable": "তারিখগুলি এখন পাওয়া যাচ্ছে না।"
+  "dashboard.dates.unavailable": "তারিখগুলি এখন পাওয়া যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।"
 }

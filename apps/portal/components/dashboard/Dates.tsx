@@ -1,9 +1,11 @@
 // The important dates of the dashboard (R1-97 Task B3), from the public drives at the service clock:
-// the last date of each open drive that the candidate can still finish, the edit window of a draft or
-// of a complete application, and the opening date of a drive that opens soon. There is no date for
+// the last date of each open drive that the candidate can still finish, or of an open drive with a fee
+// that is not paid (the last date is the date to apply and to pay, `drives.lastDate`), the edit
+// window of a draft or of a complete application, and the opening date of a drive that opens soon. There is no date for
 // an admit card or for an examination, because no data has one.
+import type { PublicDrive } from '@prb/eligibility';
 import { applicationKindOf } from '@prb/summary/next-action';
-import { formatDate, formatDateTime, type Lang, t } from '@prb/ui';
+import { formatDate, formatDateTime, type Lang, type MessageKey, t } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { keepTogether } from '../home/texts';
 import type { DashboardData } from './data';
@@ -28,12 +30,23 @@ function rowsOf(lang: Lang, data: DashboardData): DateRow[] {
       )
       .map((item) => item.driveCode),
   );
-  const last = openDrivesOf(data).map((drive) => ({
+  const feeDue = new Set(
+    applications
+      .filter((item) => applicationKindOf(item.state, item.paymentState) === 'feeDue')
+      .map((item) => item.driveCode),
+  );
+  const lastDateOf = (drive: PublicDrive, key: MessageKey): DateRow => ({
     id: `last-${drive.driveCode}`,
     at: Date.parse(drive.closesAtInstant),
     date: <DateMark at={drive.closesAtInstant}>{formatDateTime(drive.closesAt, lang)}</DateMark>,
-    text: t(lang, 'dashboard.dates.lastDate', { name: drive.names[lang] }),
-  }));
+    text: t(lang, key, { name: drive.names[lang] }),
+  });
+  const last = [
+    ...openDrivesOf(data).map((drive) => lastDateOf(drive, 'dashboard.dates.lastDate')),
+    ...drives
+      .filter((drive) => drive.window === 'open' && feeDue.has(drive.driveCode))
+      .map((drive) => lastDateOf(drive, 'dashboard.dates.lastDateFee')),
+  ];
   const edits = drives.flatMap((drive) => {
     const window = drive.editWindow;
     if (window === null || !canEdit.has(drive.driveCode)) return [];

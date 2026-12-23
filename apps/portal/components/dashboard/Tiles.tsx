@@ -12,7 +12,7 @@ import {
   t,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
-import { timeLeftText } from '../home/texts';
+import { keepTogether, timeLeftText } from '../home/texts';
 import type { DashboardData } from './data';
 import { openDrivesOf } from './drives';
 import type { NextAction } from './next-action';
@@ -70,7 +70,13 @@ function lastDateContent(lang: Lang, data: DashboardData, action: NextAction): C
   if (drive === undefined || left === null) return { text: t(lang, 'dashboard.tile.noDate') };
   return {
     value: t(lang, 'dashboard.tile.timeLeft', { time: timeLeftText(lang, left) }),
-    note: <DateMark at={drive.closesAtInstant}>{formatDateTime(drive.closesAt, lang)}</DateMark>,
+    // The name: more than 1 drive can be open, and the band does not always name one.
+    note: (
+      <>
+        {`${keepTogether(drive.names[lang])}: `}
+        <DateMark at={drive.closesAtInstant}>{formatDateTime(drive.closesAt, lang)}</DateMark>
+      </>
+    ),
   };
 }
 

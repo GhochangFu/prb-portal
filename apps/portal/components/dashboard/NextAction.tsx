@@ -26,10 +26,10 @@ function draftBand(lang: Lang, data: DashboardData, driveCode: string, name: str
     of: name,
   };
   if (data.draft?.status !== 'ok') {
-    // The application page finds the step itself.
+    // The application page finds the step itself, so the link works.
     return {
       ...band,
-      text: t(lang, 'dashboard.next.unavailable'),
+      text: t(lang, 'dashboard.next.noProgress'),
       href: startHref(driveCode, lang),
     };
   }
