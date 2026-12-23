@@ -126,12 +126,7 @@ export async function masterEvents(w: HoldWorld): Promise<Row[]> {
 export function masterTables(w: HoldWorld): Promise<Row[]> {
   return w.central(async (c) => {
     const result = await c.query<Row>(
-      `select 'state' as list, code, to_jsonb(t)::text as row from state t
-       union all select 'commissionerate', code, to_jsonb(t)::text from commissionerate t
-       union all select 'district', code, to_jsonb(t)::text from district t
-       union all select 'subdivision', code, to_jsonb(t)::text from subdivision t
-       union all select 'police_station', code, to_jsonb(t)::text from police_station t
-       order by 1, 2`,
+      "select 'state' as list, code, to_jsonb(t)::text as row from state t union all select 'commissionerate', code, to_jsonb(t)::text from commissionerate t union all select 'district', code, to_jsonb(t)::text from district t union all select 'subdivision', code, to_jsonb(t)::text from subdivision t union all select 'police_station', code, to_jsonb(t)::text from police_station t order by 1, 2",
     );
     return result.rows;
   });
@@ -153,12 +148,7 @@ export async function loadP127(w: HoldWorld): Promise<void> {
   await w.loadFile(file, 'R1-107 test seed');
 }
 
-export interface Profiles {
-  c1: Cand;
-  c2: Cand;
-  c3: Cand;
-  c4: Cand;
-}
+export type Profiles = Record<'c1' | 'c2' | 'c3' | 'c4', Cand>;
 
 // The profiles C1 to C4 of the test-case file, saved through the candidate routes. C2 is a profile
 // from before R1-93: the superuser sets its residence_state_code to null.

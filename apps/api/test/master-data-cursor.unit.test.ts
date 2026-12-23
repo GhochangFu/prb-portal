@@ -13,7 +13,7 @@ describe('the cursor of a list of the master data', () => {
     expect(readCursor(LIST, F, text)).toBe('TP111');
     for (let index = 0; index < text.length; index += 1) {
       const current = text.charAt(index);
-      const other = [...ALPHABET].find((char) => char !== current) ?? 'A';
+      const other = Array.from(ALPHABET).find((char) => char !== current) ?? 'A';
       const changed = `${text.slice(0, index)}${other}${text.slice(index + 1)}`;
       expect(readCursor(LIST, F, changed), `position ${String(index)}`).toBeUndefined();
     }

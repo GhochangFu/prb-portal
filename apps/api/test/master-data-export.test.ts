@@ -39,12 +39,14 @@ describe('the export of the master data', () => {
     const pa1 = await reader(w);
     const set = (table: 'state' | 'commissionerate', code: string, active: boolean) =>
       w.pg.guardOff('prb_central', async (c) => {
-        await c.query(
-          table === 'state'
-            ? 'update public.state set active = $2 where code = $1'
-            : 'update public.commissionerate set active = $2 where code = $1',
-          [code, active],
-        );
+        if (table === 'state') {
+          await c.query('update public.state set active = $2 where code = $1', [code, active]);
+        } else {
+          await c.query('update public.commissionerate set active = $2 where code = $1', [
+            code,
+            active,
+          ]);
+        }
       });
     await set('state', 'IN-WB', false);
     refused(await pa1.get('export'), 409, 'master_wb_required');
