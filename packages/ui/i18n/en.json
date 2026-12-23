@@ -832,6 +832,7 @@
   "contactRequest.banner.from": "The change is possible from {time}.",
   "contactRequest.banner.notYet": "The change is not possible yet.",
   "contactRequest.banner.ask": "If you did not ask the Board for this change, end the request now.",
+  "contactRequest.banner.unavailable": "We cannot check now if there is a request to change your contact details. Try again in a few minutes.",
   "contactRequest.refuse": "This was not me",
   "contactRequest.confirm.title": "End this request?",
   "contactRequest.confirm.text": "Your mobile number and your email ID stay as they are.",

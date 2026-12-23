@@ -90,8 +90,9 @@ export async function loadAccount(
 /** GET /candidate/v1/account/contact-request (R1-105): the open contact change request, if any. */
 export async function loadContactRequest(
   sessionToken: string | undefined,
+  timeoutMs?: number,
 ): Promise<Loaded<ContactRequestState>> {
-  const loaded = await load('/candidate/v1/account/contact-request', sessionToken);
+  const loaded = await load('/candidate/v1/account/contact-request', sessionToken, timeoutMs);
   if (loaded.status !== 'ok') return loaded;
   // An answer of another shape is not cast: the portal shows its error page.
   const value = parseContactRequest(loaded.value);

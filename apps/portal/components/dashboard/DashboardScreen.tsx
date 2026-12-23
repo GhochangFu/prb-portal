@@ -6,6 +6,7 @@
 import {
   languageHref,
   loadSiteSettings,
+  Notice,
   PageHeader,
   pageTitle,
   PORTAL_ROUTES,
@@ -16,12 +17,12 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
-import { SESSION_COOKIE, loadContactRequest } from '../../lib/candidate-api.server';
-import type { OpenContactRequest } from '../../lib/contact-request-view';
+import { SESSION_COOKIE } from '../../lib/candidate-api.server';
+import type { ContactRequestState, OpenContactRequest } from '../../lib/contact-request-view';
 import { dashboardLogInHref } from '../../lib/dashboard-paths';
 import { ContactRequestBanner } from '../account/ContactRequestBanner';
 import { ApplicationList } from './ApplicationList';
-import { loadDashboard, type DashboardData } from './data';
+import { loadContactRequestPart, loadDashboard, type DashboardData, type Part } from './data';
 import { Dates } from './Dates';
 import { nextActionOf, type NextAction } from './next-action';
 import { NextActionBand } from './NextAction';
@@ -37,17 +38,23 @@ export async function dashboardPage(lang: Lang): Promise<ReactElement> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const [data, request] = await Promise.all([
     loadDashboard(token, lang),
-    loadContactRequest(token),
+    loadContactRequestPart(token),
   ]);
-  if (data === 'unauthorized' || request.status !== 'ok') redirect(dashboardLogInHref(lang));
+  if (data === 'unauthorized' || request === 'unauthorized') redirect(dashboardLogInHref(lang));
   return (
     <DashboardScreen
       lang={lang}
       data={data}
       action={nextActionOf(data)}
-      contactRequest={request.value.open ? request.value : undefined}
+      contactRequest={bannerOf(request)}
     />
   );
+}
+
+/** The open request; 'failed' when the read failed; undefined when there is no open request. */
+function bannerOf(part: Part<ContactRequestState>): OpenContactRequest | 'failed' | undefined {
+  if (part.status !== 'ok') return 'failed';
+  return part.value.open ? part.value : undefined;
 }
 
 /** The parts of the page in their order. It makes no request. */
@@ -60,12 +67,18 @@ export function DashboardScreen({
   lang: Lang;
   data: DashboardData;
   action: NextAction;
-  contactRequest?: OpenContactRequest | undefined;
+  contactRequest?: OpenContactRequest | 'failed' | undefined;
 }): ReactElement {
   return (
     <div className="rb-dash-page">
       <PageHeader title={t(lang, 'nav.dashboard')} />
-      {contactRequest === undefined ? null : (
+      {contactRequest === 'failed' ? (
+        <div className="rb-contact-banner">
+          <Notice tone="warning">
+            <p>{t(lang, 'contactRequest.banner.unavailable')}</p>
+          </Notice>
+        </div>
+      ) : contactRequest === undefined ? null : (
         <ContactRequestBanner
           lang={lang}
           request={contactRequest}

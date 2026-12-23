@@ -212,7 +212,7 @@ describe('the read of the own contact change request', () => {
   }
 
   it('TC-R1-105-93 the banner is directly after the h1 and before the next action', async () => {
-    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     dashboard(() => new Response(JSON.stringify(BODY)));
     const { container } = render(await dashboardPage('en'));
     const parts = [...(container.querySelector('.rb-dash-page')?.children ?? [])];
@@ -223,7 +223,7 @@ describe('the read of the own contact change request', () => {
 
   it('TC-R1-105-93 a failed read makes only the banner fail, and the page says it', async () => {
     const lines: string[] = [];
-    vi.spyOn(process.stderr, 'write').mockImplementation((line) => {
+    vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
       lines.push(String(line));
       return true;
     });
@@ -248,7 +248,7 @@ describe('the read of the own contact change request', () => {
   });
 
   it('TC-R1-105-93 a 401 of the read goes to the log-in page', async () => {
-    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     dashboard(() => new Response('{}', { status: 401 }));
     await expect(dashboardPage('en')).rejects.toThrow('NEXT_REDIRECT');
   });

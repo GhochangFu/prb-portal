@@ -65,6 +65,8 @@ create table contact_request (
 create unique index contact_request_waiting_key on contact_request (account_id)
   where state = 'waiting';
 create index contact_request_staff_day_idx on contact_request (requested_by, requested_at);
+-- The requests of 1 account: the pages of a candidate read them.
+create index contact_request_account_idx on contact_request (account_id, requested_at desc, id);
 create index contact_request_list_idx on contact_request (requested_at desc, id);
 
 -- prb_app can only read; prb_read cannot read a contact value, the proof reference or a free text.

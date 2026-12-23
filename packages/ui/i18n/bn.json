@@ -832,6 +832,7 @@
   "contactRequest.banner.from": "{time} থেকে পরিবর্তনটি করা যাবে।",
   "contactRequest.banner.notYet": "পরিবর্তনটি এখনও করা যাবে না।",
   "contactRequest.banner.ask": "আপনি পর্ষদের কাছে এই পরিবর্তন না চেয়ে থাকলে, এখনই অনুরোধটি শেষ করুন।",
+  "contactRequest.banner.unavailable": "আপনার যোগাযোগের তথ্য বদলানোর কোনো অনুরোধ আছে কি না, তা এখন দেখা যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।",
   "contactRequest.refuse": "এটি আমি করিনি (This was not me)",
   "contactRequest.confirm.title": "এই অনুরোধটি শেষ করবেন?",
   "contactRequest.confirm.text": "আপনার মোবাইল নম্বর ও ইমেল আইডি যেমন আছে তেমনই থাকবে।",

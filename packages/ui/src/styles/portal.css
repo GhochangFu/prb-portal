@@ -2996,6 +2996,14 @@ html[lang='bn'] .rb-portal .rb-dash-page {
 .rb-portal .rb-dash-page :is(h2, p, dl, dt, dd) {
   margin: 0;
 }
+/* The banner of a contact change request (R1-105): the grid gives the space below it. */
+.rb-portal .rb-dash-page > .rb-contact-banner {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.rb-portal .rb-dash-page .rb-contact-banner p {
+  margin-top: var(--space-1);
+}
 
 /* The band: what to do, the progress, and 1 main button (at the right side from 768 px). */
 .rb-portal .rb-dash-next {
