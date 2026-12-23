@@ -67,8 +67,8 @@ export function tile(panel: Locator, label: string): Locator {
 }
 
 /** The accessible name of the link of a panel. Chromium puts a space before the hidden part. */
-export function linkName(words: string, name: string): RegExp {
-  return new RegExp(`^${words} ?: ${name}$`);
+export function linkName(words: string, name: string): string {
+  return `${words} : ${name}`;
 }
 
 export { expect } from '@playwright/test';
