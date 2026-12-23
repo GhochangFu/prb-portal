@@ -2170,7 +2170,7 @@ pnpm --filter @prb/profile cli masters load --file <path> --reason <text>
 
 The loader uses `MIGRATION_DATABASE_URL` (the login `prb_migrator`, as `cli migrate` of `@prb/db`).
 The loader refuses a login that is not the migration login (not a member of `prb_owner`), for
-example `prb_app`, with `master_load_failed`.
+example `prb_app` or `prb_admin`, with `master_load_failed`.
 The file is JSON with 5 lists: `states`, `commissionerates`, `districts`, `subdivisions` and
 `policeStations`. The format is in [The masters file](#the-masters-file). The loader checks the
 lists and writes them in this order: states, commissionerates, districts, subdivisions, police
@@ -3655,9 +3655,12 @@ a name or a reason.
 
 ### The migration `0034_master_manage`
 
-The central migration `0034_master_manage` gives `prb_app` column rights on the 5 master tables: the
-insert, and the update of the names, of `active` and `updated_at`, and of the commissionerate of a
-police station. There is no right to change a code or a parent, and no delete. No table changes.
+The central migration `0034_master_manage` gives `prb_admin`, the login of the admin group, column rights on the 5 master tables: the insert,
+and the update of the names, of `active` and `updated_at`, and of the commissionerate of a police
+station. There is no right to change a code or a parent, and no delete. No table changes. `prb_app`,
+the login of the candidate group and the worker, still has no right to write on these tables and no
+right on `commissionerate`. The login must be there before the migration: run `cli bootstrap` with
+`PRB_ADMIN_PASSWORD` first (runbook 27).
 
 ### Runbook of the master data
 

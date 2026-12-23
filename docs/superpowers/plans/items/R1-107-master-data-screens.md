@@ -109,6 +109,19 @@ this item must look at these points:
 | P19 | **No U+0000 in a text.** PostgreSQL text and `jsonb` cannot hold it. The DTOs refuse it with 400 in `q`, `nameEn`, `nameBn` and `reason` (`@NotContains('\u0000')` of class-validator; a regular expression with `\u0000` breaks the lint rule `no-control-regex`). The shared name rule does not change, so the loader code for such a file stays `master_load_failed`.                                                                                                                                                                                                                                                                    |
 | P20 | **The parents have names.** `parent`, `district` and `commissionerate` of a `MasterRow` are `{ code, nameEn }` or `null`. The real codes are numbers, so a code alone does not show that a row is in a wrong place. The console shows "name (code)". The request bodies and the audit values have only the code.                                                                                                                                                                                                                                                                                                                            |
 
+## Changes after the owner answers of 2026-12-23 (review of #133)
+
+These points replace the older text of this plan.
+
+- **Q9 (b).** The admin group has its own login `prb_admin` (R1-117, `0032_admin_login`). The rights
+  of the migration go to `prb_admin` only. `prb_app` gets no right (TC-R1-107-67). So C2 is solved.
+  Read `prb_admin` where Task 1, 2, 4 and 5 name `prb_app` as the login of the master data code.
+- **Q8 (a).** Design §10 and §11.2 name the master data now. So C1 is solved.
+- **Migration number.** The file is `0034_master_manage`: `0031` (R1-105) and `0032` (R1-117) are on
+  `main`, and #138 (R1-113) has `0033`.
+- **Q5.** The check for an old loader file is R1-119, a later item.
+- **Q3.** A railway station that is not in the list is part of pull request 2.
+
 ## Notes for the lead agent
 
 - **Migration number.** `0031` is a placeholder. **R1-105 also uses it** (`0031_contact_request`, in

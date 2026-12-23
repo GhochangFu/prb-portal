@@ -1,5 +1,5 @@
 // The change functions of the master data for the console (R1-107). trx: a read committed
-// transaction of prb_app with the actor context, with no statement before the function. A function
+// transaction of prb_admin with the actor context, with no statement before the function. A function
 // starts no transaction and writes no audit_event row: the caller does (planner decision P5).
 //
 // Each change takes the exclusive lock of the masters, reads the row below it, checks the rules of

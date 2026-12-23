@@ -166,6 +166,8 @@ describe('R1-117 the role prb_admin', () => {
 
   it('TC-R1-117-03 a server that is there now gets the login for prb_central and its drives', async () => {
     await world.drives('drive_a');
+    // The rights of its own in prb_central (R1-107) go first: a role with rights cannot be dropped.
+    await withAdmin(world, CENTRAL, (c) => c.query('drop owned by prb_admin'));
     await withAdmin(world, 'postgres', (c) => c.query('drop role prb_admin'));
     await bootstrapRoles(world.adminUrl, PASSWORDS);
     for (const database of [CENTRAL, DRIVE]) {
@@ -190,15 +192,39 @@ describe('R1-117 the role prb_admin', () => {
       expect(io.lines.join('\n')).not.toContain(secret);
   });
 
-  it('TC-R1-117-05 the 2 logins have the same rights on each object', async () => {
+  it('TC-R1-117-05 prb_admin has each right of prb_app, and more only on the 5 master tables (R1-107)', async () => {
     await world.drives('drive_a');
     for (const database of [CENTRAL, DRIVE]) {
       await withAdmin(world, database, async (c) => {
-        const differences = await c.query<{ kind: string; name: string; right: string }>(
-          // The rows are the objects and rights where the 2 logins differ.
-          "with login(l) as (values ('prb_app'), ('prb_admin')), r as ( select 'table' as kind, c.oid::regclass::text as name, p.p as right, l, has_table_privilege(l, c.oid, p.p) as ok from pg_class c cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') union all select 'column', c.oid::regclass::text || '.' || a.attname, p.p, l, has_column_privilege(l, c.oid, a.attnum, p.p) from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') union all select 'sequence', c.oid::regclass::text, p.p, l, has_sequence_privilege(l, c.oid, p.p) from pg_class c cross join login cross join (values ('USAGE'), ('SELECT'), ('UPDATE')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind = 'S' union all select 'function', f.oid::regprocedure::text, 'EXECUTE', l, has_function_privilege(l, f.oid, 'EXECUTE') from pg_proc f cross join login where f.pronamespace = 'public'::regnamespace union all select 'schema', 'public', p.p, l, has_schema_privilege(l, 'public', p.p) from login cross join (values ('USAGE'), ('CREATE')) p(p) union all select 'database', current_database(), p.p, l, has_database_privilege(l, current_database(), p.p) from login cross join (values ('CONNECT'), ('CREATE'), ('TEMPORARY')) p(p) ) select kind, name, r.right from r group by 1, 2, 3 having count(distinct ok) > 1",
+        const differences = await c.query<{
+          kind: string;
+          name: string;
+          right: string;
+          admin: boolean;
+        }>(
+          // The rows are the objects and rights where the 2 logins differ. admin: prb_admin has it.
+          "with login(l) as (values ('prb_app'), ('prb_admin')), r as ( select 'table' as kind, c.oid::regclass::text as name, p.p as right, l, has_table_privilege(l, c.oid, p.p) as ok from pg_class c cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') union all select 'column', c.oid::regclass::text || '.' || a.attname, p.p, l, has_column_privilege(l, c.oid, a.attnum, p.p) from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped cross join login cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') union all select 'sequence', c.oid::regclass::text, p.p, l, has_sequence_privilege(l, c.oid, p.p) from pg_class c cross join login cross join (values ('USAGE'), ('SELECT'), ('UPDATE')) p(p) where c.relnamespace = 'public'::regnamespace and c.relkind = 'S' union all select 'function', f.oid::regprocedure::text, 'EXECUTE', l, has_function_privilege(l, f.oid, 'EXECUTE') from pg_proc f cross join login where f.pronamespace = 'public'::regnamespace union all select 'schema', 'public', p.p, l, has_schema_privilege(l, 'public', p.p) from login cross join (values ('USAGE'), ('CREATE')) p(p) union all select 'database', current_database(), p.p, l, has_database_privilege(l, current_database(), p.p) from login cross join (values ('CONNECT'), ('CREATE'), ('TEMPORARY')) p(p) ) select kind, name, r.right, bool_or(ok) filter (where l = 'prb_admin') as admin from r group by 1, 2, 3 having count(distinct ok) > 1",
         );
-        expect(differences.rows, database).toEqual([]);
+        expect(
+          differences.rows.filter((row) => !row.admin),
+          database,
+        ).toEqual([]);
+        // R1-107 (0034): the exact rights are in TC-R1-107-57. A new right of the admin group only
+        // must come into this list.
+        const tables = new Set(differences.rows.map((row) => row.name.split('.')[0]));
+        expect([...tables].sort(), database).toEqual(
+          database === CENTRAL
+            ? ['commissionerate', 'district', 'police_station', 'state', 'subdivision']
+            : [],
+        );
+        expect(
+          differences.rows.filter((row) => row.kind !== 'column'),
+          database,
+        ).toEqual(
+          database === CENTRAL
+            ? [{ kind: 'table', name: 'commissionerate', right: 'SELECT', admin: true }]
+            : [],
+        );
         // The comparison is not empty: prb_admin can read and add rows here.
         const some = await c.query<{ n: number }>(
           "select count(*)::int as n from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and has_table_privilege('prb_admin', c.oid, 'SELECT')",

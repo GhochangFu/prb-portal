@@ -254,7 +254,7 @@ export async function loadMasters(
   let counts = { inserted: 0, updated: 0 };
   try {
     // Only a member of prb_owner (the migration login) loads the masters. The check is before the
-    // transaction and before the lock: prb_app has write rights on columns of the 5 tables for the
+    // transaction and before the lock: prb_admin has write rights on columns of the 5 tables for the
     // console, so the rights of the tables alone do not close the loader (R1-107, P2).
     const login = await sql<{ ok: boolean }>`
       select pg_has_role(session_user, 'prb_owner', 'MEMBER') as ok`.execute(db);

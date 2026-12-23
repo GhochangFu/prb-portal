@@ -1,5 +1,5 @@
 // R1-107 (planner decision P18): the lock of the masters, and changes at the same time.
-import { withAuditContext } from '@prb/audit';
+import { openDatabase, parseConnectionUrl, withAuditContext } from '@prb/audit';
 import { setMasterActive } from '@prb/profile';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -102,8 +102,10 @@ describe('the lock of the masters', () => {
     const sa1 = await reader(w, 'SA1');
     const version = await sa1.version('police-stations/TP121');
     const before = await w.profileRow(c1.id);
+    // The change of the admin group, with its login (R1-117).
+    const adminDb = openDatabase<unknown>(parseConnectionUrl(w.pg.adminGroupUrl), 1);
     const { saving } = await withAuditContext(
-      w.centralDb(),
+      adminDb,
       { actorId: sa1.seeded.account.id, actorRole: 'super_admin', ip: '203.0.113.7' },
       async (trx) => {
         await setMasterActive(trx, 'police-stations', 'TP121', { active: false, version });
@@ -111,7 +113,7 @@ describe('the lock of the masters', () => {
         await untilAdvisoryWait(w, 'ShareLock');
         return { saving: sent };
       },
-    );
+    ).finally(() => adminDb.destroy());
     expectFieldErrors(await saving, [
       { path: 'permanent.policeStationCode', code: 'master_inactive' },
     ]);

@@ -1,7 +1,9 @@
 -- R1-107: a super admin adds and changes master data in the admin console (lead decisions L1 to L5
 -- of the item). Until now only the loader (the migration login) wrote the 5 master tables of 0008.
--- This file gives prb_app the rights for these writes, and no more. It changes no table, no
--- constraint, no trigger and no index.
+-- This file gives prb_admin, the login of the admin group of the API (0032), the rights for these
+-- writes, and no more. It changes no table, no constraint, no trigger and no index.
+-- prb_app (the candidate group and the worker) gets no right here: it still only reads 4 of the
+-- tables (owner answer Q9 of 2026-12-23, review of #133).
 -- L1: the API lets only a super admin write, with a reason. The trigger audit_row of 0008 writes
 -- each change to the audit log, and it refuses a write with no actor context.
 -- L4 (no state of the tables that the loader refuses) is a rule of the code of packages/profile:
@@ -16,14 +18,14 @@
 -- changes) or of created_at.
 -- There is no delete and no truncate: a master row is made inactive. The rights of prb_read (only
 -- select) and prb_otp_dir (none) do not change.
-grant select on commissionerate to prb_app;
+grant select on commissionerate to prb_admin;
 
-grant insert (code, name_en, name_bn, active) on state, commissionerate, district to prb_app;
-grant insert (code, district_code, name_en, name_bn, active) on subdivision to prb_app;
+grant insert (code, name_en, name_bn, active) on state, commissionerate, district to prb_admin;
+grant insert (code, district_code, name_en, name_bn, active) on subdivision to prb_admin;
 grant insert (code, subdivision_code, commissionerate_code, name_en, name_bn, active)
-  on police_station to prb_app;
+  on police_station to prb_admin;
 
 grant update (name_en, name_bn, active, updated_at)
-  on state, commissionerate, district, subdivision to prb_app;
+  on state, commissionerate, district, subdivision to prb_admin;
 grant update (commissionerate_code, name_en, name_bn, active, updated_at)
-  on police_station to prb_app;
+  on police_station to prb_admin;
