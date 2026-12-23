@@ -71,6 +71,9 @@ export default defineConfig({
     env: {
       CANDIDATE_API_URL: `http://127.0.0.1:${String(API_PORT)}`,
       FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,
+      // A test sets the clock and sees the result at the next load (R1-97 D-8). After a failed
+      // request the copy still serves.
+      PUBLIC_DRIVES_COPY_SECONDS: '0',
     },
   },
 });

@@ -1524,6 +1524,8 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                                      |
 | `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                                           |
 | `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                                       |
+| `PUBLIC_DRIVES_IP_LIMIT`          | 1 to 100000. Default 120. Requests of 1 IP address to the public list of the drives (R1-97) in 60 seconds.                                                                        |
+| `PUBLIC_DRIVES_CACHE_SECONDS`     | 0 to 300. Default 60. The life of the facts of the public list in the memory of 1 API process. 0: no cache.                                                                       |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                  |
 | `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.  |
 | `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`. |
@@ -1559,11 +1561,13 @@ To change the key (rotation):
 ### Routes
 
 All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
-route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health` and
-`GET /candidate/v1/meta` are public. Each other route needs a session (deny by default): with no
-valid session cookie it gives `401`. A request that changes data with a wrong `Origin` gets `403`
-before this check (see [Sessions](#sessions)). No route takes an account ID or a registration
-number of another account: the account is always the account of the session.
+route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health`,
+`GET /candidate/v1/meta` and `GET /candidate/v1/public/drives`
+(see [The public list of the drives](#the-public-list-of-the-drives)) are public. Each other route
+needs a session (deny by default): with no valid session cookie it gives `401`. A request that
+changes data with a wrong `Origin` gets `403` before this check (see [Sessions](#sessions)). No
+route takes an account ID or a registration number of another account: the account is always the
+account of the session.
 
 Each body is strict: an unknown key, a missing key or a value of a wrong type gives `400`
 `bad_request`. A token field is a text of 1 to 100 characters; a token of a bad form gives the same
@@ -2128,10 +2132,11 @@ decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, a
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
 
-| Variable            | Values                                                                                                                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CANDIDATE_API_URL` | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it. |
-| `OTP_MAX_TRIES`     | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                   |
+| Variable                     | Values                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE_API_URL`          | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
+| `OTP_MAX_TRIES`              | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
+| `PUBLIC_DRIVES_COPY_SECONDS` | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
 
 The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
 the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,
@@ -4118,9 +4123,11 @@ with the migration login writes it.
 `@prb/drive-config/read` gives the read functions for the `prb_app` login:
 `readConfigVersion(db, driveCode, version)` (the configuration of a version, after a check of the
 hash and a new load; codes `drive_not_found`, `version_not_found`, `content_hash_mismatch`,
-`invalid_content`), `latestConfigVersion(db, driveCode)` (the highest version, or `null`) and
+`invalid_content`), `latestConfigVersion(db, driveCode)` (the highest version, or `null`),
 `listReadyDrives(db)` (the drives in the state `ready` that have a published version, with that
-version).
+version), `listPublicDrives(db)` (the same drives, also with the live date and whether the
+version replaced an earlier one) and `withStatementLimit(db, limitMs, read)` (reads in 1
+transaction; the database stops each statement after `limitMs`).
 
 The central table `drive_config_test_set` (R1-29) holds the test candidate file
 (`v<n>.candidates.json`) of each recorded version, and the text of `drives/open-points.json`. It
@@ -4190,6 +4197,31 @@ that nobody published changes nothing for the candidates.
 
 The compare view (`/drives/<code>/compare`) shows the readable changes from 1 version to another
 version of the same drive, in 5 sections. The same version 2 times gives `422` `same_version`.
+
+### The public list of the drives
+
+`GET /candidate/v1/public/drives` (R1-97) gives the public facts of the published drives to a
+visitor: the names, the advertisement number, the dates, the lowest and the highest online fee, the
+edit window, the upload rules and the date of a new version. It needs no session, reads no cookie
+and writes nothing. The rule for a drive is the same as above (`listPublicDrives`). A drive is in the
+answer when its applications are open or open soon, or after its last date until its edit window
+ends.
+
+- The facts stay in the memory of the API process for `PUBLIC_DRIVES_CACHE_SECONDS`, so a new
+  version shows after that time. The state of a drive (`open`, `upcoming`, `closed`) comes from the
+  clock at each request.
+- When the database does not answer, the old facts serve until they are 600 seconds old. Then the
+  answer is `500`. The log line is `public_drives_load_failed`.
+- A version that is not readable is left out, with the log line `public_drive_unreadable`.
+- 1 IP address can send `PUBLIC_DRIVES_IP_LIMIT` requests in 60 seconds. Then the answer is `429`
+  with `Retry-After`. Redis holds only a keyed hash of the address (`public:drives:ip:*`). When Redis
+  does not answer, the request goes on, with the log line `public_drives_limit_failed`.
+- For the hosting (R1-32): a portal process with a copy of 5 seconds sends 12 requests or less in 60
+  seconds. Thus about 10 portal processes behind 1 address reach the default limit of 120. The old
+  copy then serves and the home page works, but set a higher limit for more processes.
+- The portal server reads this list for the home page with no cookie, waits 2 seconds at most, and
+  keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
+  time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
 
 ### The corrigendum re-check
 
