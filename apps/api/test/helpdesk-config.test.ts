@@ -13,7 +13,7 @@ const BASE = {
   NODE_ENV: 'test',
   API_GROUP: 'admin',
   PORT: '3000',
-  CENTRAL_DATABASE_URL: 'postgres://prb_app@localhost:5432/prb_central',
+  CENTRAL_DATABASE_URL: 'postgres://prb_admin@localhost:5432/prb_central',
   REDIS_URL: 'redis://localhost:6379',
   LOG_LEVEL: 'info',
 };

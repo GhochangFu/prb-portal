@@ -123,7 +123,7 @@ describe('the error cases of the audit routes', () => {
       // No query of the audit read pools is still running on the servers.
       for (const lock of [central, drive]) {
         const running = await lock.client.query<{ n: string }>(
-          "select count(*)::text as n from pg_catalog.pg_stat_activity where usename = 'prb_app' and state <> 'idle' and pid <> pg_catalog.pg_backend_pid()",
+          "select count(*)::text as n from pg_catalog.pg_stat_activity where usename = 'prb_admin' and state <> 'idle' and pid <> pg_catalog.pg_backend_pid()",
         );
         expect(running.rows[0]?.n).toBe('0');
       }
@@ -311,7 +311,7 @@ describe('the error cases of the audit routes', () => {
       for (let i = 0; i < 100 && waiting === 0; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 50));
         const result = await lock.client.query<{ n: number }>(
-          "select count(*)::int as n from pg_catalog.pg_stat_activity where usename = 'prb_app' and wait_event_type = 'Lock'",
+          "select count(*)::int as n from pg_catalog.pg_stat_activity where usename = 'prb_admin' and wait_event_type = 'Lock'",
         );
         waiting = result.rows[0]?.n ?? 0;
       }

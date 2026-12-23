@@ -7,6 +7,7 @@ import { STAFF_ACCOUNT_MIGRATION } from '@prb/db';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ADMIN_PASSWORD,
   APP,
   driveDb,
   OTP_DIR,
@@ -106,6 +107,7 @@ describe('the support of the test world', () => {
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
       '0031_contact_request',
+      '0032_admin_login',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -124,6 +126,7 @@ describe('the support of the test world', () => {
       '0015_application_document',
       '0016_application_hold',
       '0018_application_edit',
+      '0032_admin_drive_login',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
@@ -166,6 +169,8 @@ describe('the support of the test world', () => {
   it('TC-R1-06-06 (world support) otpDirUrl and seedCandidateAccount', async () => {
     await world.stateA();
     expect(OTP_DIR).toEqual({ user: 'prb_otp_dir', password: OTP_DIR_PASSWORD });
+    // R1-117: the login of the admin group of the API.
+    expect(world.adminGroupUrl).toBe(world.urlFor('prb_admin', ADMIN_PASSWORD, CENTRAL));
     expect(world.otpDirUrl).toBe(world.urlFor('prb_otp_dir', OTP_DIR_PASSWORD, CENTRAL));
 
     const first = await seedCandidateAccount(world, {
@@ -293,6 +298,7 @@ describe('the support of the test world', () => {
       '0015_application_document.sql',
       '0016_application_hold.sql',
       '0018_application_edit.sql',
+      '0032_admin_drive_login.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

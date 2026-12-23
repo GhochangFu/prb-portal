@@ -23,6 +23,7 @@ const bootstrapSchema = z.object({
   BOOTSTRAP_DATABASE_URL: postgresUrl,
   PRB_MIGRATOR_PASSWORD: z.string().min(1),
   PRB_APP_PASSWORD: z.string().min(1),
+  PRB_ADMIN_PASSWORD: z.string().min(1),
   PRB_OTP_DIR_PASSWORD: z.string().min(1),
 });
 
@@ -48,6 +49,7 @@ function collectSecrets(env: NodeJS.ProcessEnv): string[] {
     ...urlPassword(env.OTP_DIRECTORY_DATABASE_URL),
     env.PRB_MIGRATOR_PASSWORD,
     env.PRB_APP_PASSWORD,
+    env.PRB_ADMIN_PASSWORD,
     env.PRB_OTP_DIR_PASSWORD,
   ].filter((secret): secret is string => secret !== undefined && secret !== '');
 }
@@ -150,6 +152,7 @@ async function runBootstrap(env: NodeJS.ProcessEnv, io: CliIo): Promise<number> 
   await bootstrapRoles(settings.BOOTSTRAP_DATABASE_URL, {
     PRB_MIGRATOR_PASSWORD: settings.PRB_MIGRATOR_PASSWORD,
     PRB_APP_PASSWORD: settings.PRB_APP_PASSWORD,
+    PRB_ADMIN_PASSWORD: settings.PRB_ADMIN_PASSWORD,
     PRB_OTP_DIR_PASSWORD: settings.PRB_OTP_DIR_PASSWORD,
   });
   io.out('roles: ready');

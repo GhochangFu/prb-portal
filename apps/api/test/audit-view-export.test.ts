@@ -253,7 +253,7 @@ describe('the CSV export of the audit log', () => {
         for (let i = 0; i < 100 && waiting === 0; i += 1) {
           await sleep(50);
           const result = await c.query<{ n: number }>(
-            "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and wait_event_type = 'Lock'",
+            "select count(*)::int as n from pg_stat_activity where usename = 'prb_admin' and wait_event_type = 'Lock'",
           );
           waiting = result.rows[0]?.n ?? 0;
         }

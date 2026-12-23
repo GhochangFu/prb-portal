@@ -204,8 +204,10 @@ const REDACTION_MIGRATIONS = [
 ];
 
 // R1-12: the file of each redaction list (central). The list of 0006 is also in the drive file.
+// R1-117: the list 0032_admin_drive_login is only in a drive file.
 function listFile(migration: string): string {
-  return `packages/db/migrations/central/${migration}.sql`;
+  const database = migration === '0032_admin_drive_login' ? 'drive' : 'central';
+  return `packages/db/migrations/${database}/${migration}.sql`;
 }
 
 // The body of a function of a 0005 file: the text between the first 2 `$$` after its
@@ -275,6 +277,8 @@ describe('the delete guard in the source files (R1-42)', () => {
       '0008_candidate_profile',
       '0009_staff_account',
       '0031_contact_request',
+      '0032_admin_drive_login', // R1-117
+      '0032_admin_login', // R1-117
     ]);
     for (const list of REDACTION_LISTS) {
       const text = readFileSync(join(repoRoot, listFile(list.migration)), 'utf8');

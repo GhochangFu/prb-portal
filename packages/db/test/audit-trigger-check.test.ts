@@ -5,6 +5,7 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ADMIN_LOGIN_DRIVE_MIGRATION,
   auditRecordChangeSource,
   auditTriggerProblems,
   REDACTION_LISTS,
@@ -80,7 +81,8 @@ const RECORD_CHANGE_PROBLEM = [
 ];
 // R1-12: the states are on a drive database. A drive keeps the redaction list of 0006, so the body
 // of that list is the valid body there.
-const DRIVE_SOURCE = auditRecordChangeSource(REDACTION_LISTS[0]?.columns ?? []);
+const DRIVE_LIST = REDACTION_LISTS.find((l) => l.migration === ADMIN_LOGIN_DRIVE_MIGRATION);
+const DRIVE_SOURCE = auditRecordChangeSource(DRIVE_LIST?.columns, DRIVE_LIST?.logins);
 const RECORD_CHANGE_HEAD = `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1 as $$`;

@@ -1,5 +1,6 @@
 // The drive connections of the API (R1-02 note 2, R1-14 lead decision L2): 1 pool for each drive
-// database, with the login of the setting CENTRAL_DATABASE_URL (prb_app) and DRIVE_POOL_MAX. The
+// database, with the login of the setting CENTRAL_DATABASE_URL (prb_app, in the admin group
+// prb_admin, R1-117) and DRIVE_POOL_MAX. The
 // holder makes the connections at the first get, not at the start (planner decision P2), and
 // destroys them at the module end. This is the only file of the API that imports the connections
 // entry of the database package (planner decision P3): that entry has no migration code.

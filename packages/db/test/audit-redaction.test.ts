@@ -7,6 +7,8 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ADMIN_LOGIN_DRIVE_MIGRATION,
+  ADMIN_LOGIN_MIGRATION,
   auditRecordChangeSource,
   auditTriggerProblems,
   CANDIDATE_PROFILE_MIGRATION,
@@ -28,12 +30,19 @@ const REDACTION_PROBLEM = [
   { table_name: 'audit_record_change', problem: 'redaction_list_changed' },
 ];
 
+// The function text of the list of a migration file.
+function sourceOf(migration: string): string {
+  const list = REDACTION_LISTS.find((l) => l.migration === migration);
+  return auditRecordChangeSource(list?.columns, list?.logins);
+}
+
 // A test migration text: audit_record_change() with the same header as 0006 and the pairs.
+// The logins of the text before R1-117.
 function recordChange(columns: readonly (readonly [string, string])[]): string {
   return `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
-as $$${auditRecordChangeSource(columns)}$$;`;
+as $$${auditRecordChangeSource(columns, REDACTION_LISTS[0]?.logins)}$$;`;
 }
 const DROP_REDACTION = recordChange([]);
 const PASSWORD_PAIR = ['candidate_account', 'password_hash'] as const;
@@ -139,13 +148,13 @@ describe('R1-06 the redaction of the audit trigger', () => {
     // R1-12: the central body has the 2 pairs of the newest list; the drive body is the body of
     // the list of 0006 (1 pair).
     const central = await functionSource(CENTRAL);
-    expect(oneSpace(central)).toBe(oneSpace(auditRecordChangeSource()));
+    expect(oneSpace(central)).toBe(oneSpace(sourceOf(ADMIN_LOGIN_MIGRATION)));
     // R1-07: the newest list is the staff list, with the 2 pairs of R1-12 first.
     expect(oneSpace(central)).toContain(
       "(values ('candidate_account', 'password_hash'), ('candidate_profile', 'aadhaar_ciphertext'), ",
     );
     const drive = await functionSource(DRIVE_A);
-    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(FIRST_COLUMNS)));
+    expect(oneSpace(drive)).toBe(oneSpace(sourceOf(ADMIN_LOGIN_DRIVE_MIGRATION)));
     expect(drive).toContain("(values ('candidate_account', 'password_hash'))");
   });
 
@@ -308,7 +317,7 @@ describe('R1-12 the redaction lists with versions', () => {
       await db.destroy();
     }
     expect(oneSpace(await functionSource(CENTRAL))).toBe(
-      oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
+      oneSpace(auditRecordChangeSource(FIRST_COLUMNS, REDACTION_LISTS[0]?.logins)),
     );
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({
       applied: [
@@ -328,6 +337,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
         '0031_contact_request',
+        '0032_admin_login',
       ],
     });
   });
@@ -383,7 +393,7 @@ describe('R1-12 the redaction lists with versions', () => {
   it('TC-R1-12-11 (d) a new drive database has no problem', async () => {
     expect(await bothChecks(DRIVE_A, '')).toEqual({ runner: [], fn: [] });
     expect(oneSpace(await functionSource(DRIVE_A))).toBe(
-      oneSpace(auditRecordChangeSource(FIRST_COLUMNS)),
+      oneSpace(sourceOf(ADMIN_LOGIN_DRIVE_MIGRATION)),
     );
   });
 });

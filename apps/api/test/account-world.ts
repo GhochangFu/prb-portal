@@ -507,7 +507,8 @@ export function useAccountWorld(
       NODE_ENV: nodeEnv,
       API_GROUP: group,
       PORT: '3000',
-      CENTRAL_DATABASE_URL: audit.appUrl,
+      // R1-117: each group has its own login.
+      CENTRAL_DATABASE_URL: group === 'admin' ? audit.adminGroupUrl : audit.appUrl,
       REDIS_URL: ownRedis.url,
       ...(queueRedis === ownRedis ? {} : { REDIS_QUEUE_URL: queueRedis.url }),
       // configure({ LOG_LEVEL }) changes the level of C, M and O (R1-40), and configure({

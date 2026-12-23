@@ -23,7 +23,7 @@ import {
   type ConnectionTarget,
 } from './connection.js';
 import { DriveNotFoundError, DriveNotReadyError, DriveUnavailableError } from './errors.js';
-import { driveDatabaseName } from './names.js';
+import { ADMIN_LOGIN_DRIVE_MIGRATION, driveDatabaseName } from './names.js';
 import { findDrive, type DriveRegistryRow } from './registry.js';
 import type { CentralDatabase, DriveDatabase } from './schema.js';
 
@@ -239,19 +239,30 @@ function openDriveDatabase(target: ConnectionTarget, poolMax: number): Kysely<Dr
   return new Kysely<DriveDatabase>({ dialect: new GuardedDialect(dialect), log: kyselyTraceLog() });
 }
 
+// R1-117: the audit functions of a drive before ADMIN_LOGIN_DRIVE_MIGRATION do not know prb_admin: a
+// write of this login with no actor context would pass. Such a drive (`migrate` stopped before it)
+// is not ready for prb_admin. The names compare in byte order, as in the migration runner.
+function isClosedFor(user: string, row: DriveRegistryRow): boolean {
+  return user === 'prb_admin' && (row.schemaVersion ?? '') < ADMIN_LOGIN_DRIVE_MIGRATION;
+}
+
 export function createDriveConnections(config: DriveConnectionsConfig): DriveConnections {
   // The login and the password of every drive come from the setting, never from a table.
   const central = parseConnectionUrl(config.centralDatabaseUrl);
   const centralDb = openDatabase<CentralDatabase>(central, 2);
   return new DriveConnections({
     lookup: (code) => findDrive(centralDb, code),
-    create: (row) =>
-      Promise.resolve(
+    create: (row) => {
+      if (isClosedFor(central.user, row)) {
+        return Promise.reject(new DriveNotReadyError(row.driveCode));
+      }
+      return Promise.resolve(
         openDriveDatabase(
           { ...central, host: row.host, port: row.port, database: row.databaseName },
           config.drivePoolMax,
         ),
-      ),
+      );
+    },
     close: () => centralDb.destroy(),
   });
 }

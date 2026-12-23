@@ -204,7 +204,7 @@ describe('prepare', () => {
     );
     expect(changes.length).toBeGreaterThanOrEqual(1);
     for (const change of changes) {
-      expect(change).toMatchObject({ db_user: 'prb_app', request_id: event.request_id });
+      expect(change).toMatchObject({ db_user: 'prb_admin', request_id: event.request_id });
     }
     await expectChain(w);
   });

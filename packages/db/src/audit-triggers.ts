@@ -4,11 +4,13 @@
 // migration 0004 replaces audit_ensure_triggers() and audit_trigger_problems() (lead change L9).
 // Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
 // redaction list. Central migration 0008 (R1-12) replaces them again: the redaction list with 2
-// pairs. The staff file (R1-07, central migration 0009) replaces them again: the list with 5 pairs. The contact request file (R1-105,
-// central migration 0031) replaces them again: the list with 10 pairs.
+// pairs. The staff file (R1-07, central migration 0009) replaces them again: the list with 5 pairs.
+// The contact request file (R1-105, central migration 0031) replaces them again: the list with 10
+// pairs. R1-117 replaces them in each database: the login prb_admin.
 import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
+import { ADMIN_LOGIN_DRIVE_MIGRATION } from './names.js';
 
 // The file that makes the audit log. From this file on, each file is checked.
 export const AUDIT_MIGRATION = '0002_audit_log';
@@ -29,23 +31,37 @@ export const STAFF_ACCOUNT_MIGRATION = '0009_staff_account';
 // reference. Each other source file uses this constant, not the name.
 export const CONTACT_REQUEST_MIGRATION = '0031_contact_request';
 
+// The files of R1-117 (the login prb_admin of the admin group of the API). They set the function
+// texts that name the 2 application logins. The central file and the drive file have different
+// names, because the columns of the 2 lists differ and the file name selects the list.
+export const ADMIN_LOGIN_MIGRATION = '0032_admin_login';
+export { ADMIN_LOGIN_DRIVE_MIGRATION };
+
+// The logins of the applications. A write of these logins needs the actor context. A list before
+// R1-117 knows prb_app only.
+const BEFORE_ADMIN_LOGIN = ['prb_app'] as const;
+const APPLICATION_LOGINS = ['prb_app', 'prb_admin'] as const;
+
 // A redaction list: fixed pairs of table and column. The trigger writes a marker
 // {"redacted": true, "changed": <boolean>} in old_row and new_row in place of the value.
 export interface RedactionList {
   migration: string; // the migration file that sets this function body
   columns: readonly (readonly [table: string, column: string])[];
-  digest: string; // auditFunctionDigest(auditRecordChangeSource(columns))
+  logins: readonly string[]; // the logins that need the actor context (session_user)
+  digest: string; // auditFunctionDigest(auditRecordChangeSource(columns, logins))
 }
 
 // The redaction lists, oldest first. A database uses the newest list whose file is applied in
 // that database. The migration history gives the applied files, not a table or a function that a
 // migration file can change. A new list needs a new migration file that sets its function body,
 // and a new item here: a migration file alone cannot add to or change a list. The drive databases
-// keep the list of 0006: no drive file has the name of a later list file (a unit test checks it).
+// keep the columns of 0006: no drive file has the name of a central list file after 0006 (a unit
+// test checks it).
 // The unit test keeps each digest the same as the digest of the body of its columns.
 const PASSWORD_LIST: RedactionList = {
   migration: REDACTION_MIGRATION,
   columns: [['candidate_account', 'password_hash']],
+  logins: BEFORE_ADMIN_LOGIN,
   digest: '8f5dd9d2b8c4a04524eca8a4522207738f70a89a9c1bd6aaf3be5fba322dd7b9',
 };
 const PROFILE_LIST: RedactionList = {
@@ -54,6 +70,7 @@ const PROFILE_LIST: RedactionList = {
     ['candidate_account', 'password_hash'],
     ['candidate_profile', 'aadhaar_ciphertext'],
   ],
+  logins: BEFORE_ADMIN_LOGIN,
   digest: '46b2d02674e98c5a52bc66d19b88dbad1356d8a3ce99115615a61e10133789ee',
 };
 const STAFF_LIST: RedactionList = {
@@ -65,6 +82,7 @@ const STAFF_LIST: RedactionList = {
     ['staff_account', 'totp_secret_enc'],
     ['staff_recovery_code', 'code_hash'],
   ],
+  logins: BEFORE_ADMIN_LOGIN,
   digest: 'd30dd6acafe0a899f9fa7008d8daa10b333f3071c3766b06bc0d515ff2bcd6df',
 };
 const CONTACT_REQUEST_LIST: RedactionList = {
@@ -77,18 +95,33 @@ const CONTACT_REQUEST_LIST: RedactionList = {
     ['contact_request', 'new_email'],
     ['contact_request', 'proof_reference'],
   ],
+  logins: BEFORE_ADMIN_LOGIN,
   digest: '7ed3e7315233f2d7c3aedaab9d8ccb9fdb2e7c2d6590de477b9231da5ac71d52',
+};
+const ADMIN_LOGIN_DRIVE_LIST: RedactionList = {
+  migration: ADMIN_LOGIN_DRIVE_MIGRATION,
+  columns: PASSWORD_LIST.columns,
+  logins: APPLICATION_LOGINS,
+  digest: 'b8b52335d3d8fb37738dd0dcf5eac8c2d16b3da13ced89a3285efa1e8b015a25',
+};
+const ADMIN_LOGIN_LIST: RedactionList = {
+  migration: ADMIN_LOGIN_MIGRATION,
+  columns: CONTACT_REQUEST_LIST.columns,
+  logins: APPLICATION_LOGINS,
+  digest: '2aa694875a977c4d3ce33383dc6168156a75a3b23f805949439dfd49219bc39f',
 };
 export const REDACTION_LISTS: readonly RedactionList[] = [
   PASSWORD_LIST,
   PROFILE_LIST,
   STAFF_LIST,
   CONTACT_REQUEST_LIST,
+  ADMIN_LOGIN_DRIVE_LIST,
+  ADMIN_LOGIN_LIST,
 ];
 
-// The columns of the newest list.
+// The columns of the newest central list.
 export const AUDIT_REDACTED_COLUMNS: readonly (readonly [table: string, column: string])[] =
-  CONTACT_REQUEST_LIST.columns;
+  ADMIN_LOGIN_LIST.columns;
 
 // The newest list whose migration file is in the set of applied file names, or undefined when no
 // list file is applied (a database before 0006).
@@ -103,15 +136,23 @@ const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
 // empty list gives the body of 0005 without its comments: no redaction block. Keep it the same as
 // the body in the file of each list (the unit test compares them). The body has no comment: the
 // digest makes each newline 1 space, so code behind a `--` could be moved onto the comment line
-// with the same digest.
+// with the same digest. `logins`: the logins of the list. The 2 defaults are those of the newest
+// central list: a list before R1-117 gives its own logins.
 export function auditRecordChangeSource(
   columns: readonly (readonly [string, string])[] = AUDIT_REDACTED_COLUMNS,
+  logins: readonly string[] = APPLICATION_LOGINS,
 ): string {
   for (const [table, column] of columns) {
     if (!PLAIN_NAME.test(table) || !PLAIN_NAME.test(column)) {
       throw new Error('audit redaction list: a name is not a plain lower-case SQL name');
     }
   }
+  if (logins.length === 0 || !logins.every((login) => PLAIN_NAME.test(login))) {
+    throw new Error('audit redaction list: a login is not a plain lower-case SQL name');
+  }
+  const names = logins.map((login) => `'${login}'`).join(', ');
+  const applicationLogin =
+    logins.length === 1 ? `session_user = ${names}` : `session_user in (${names})`;
   const values = columns.map(([table, column]) => `('${table}', '${column}')`).join(', ');
   const variables = columns.length === 0 ? '' : '  v_column text;\n  v_changed boolean;\n';
   const redaction =
@@ -146,9 +187,9 @@ declare
   v_new jsonb;
   v_key jsonb;
 ${variables}begin
-  if session_user = 'prb_app' or TG_OP in ('DELETE', 'TRUNCATE') then
+  if ${applicationLogin} or TG_OP in ('DELETE', 'TRUNCATE') then
     v_actor_role := nullif(pg_catalog.current_setting('prb.actor_role', true), '');
-    if v_actor_role is null and session_user = 'prb_app' then
+    if v_actor_role is null and ${applicationLogin} then
       raise exception 'audit_context_missing' using errcode = '42501';
     end if;
     v_actor_id := nullif(pg_catalog.current_setting('prb.actor_id', true), '');
