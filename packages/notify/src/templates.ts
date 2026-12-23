@@ -75,6 +75,72 @@ function emailOtp(purpose: string, subject: string, about: string, valid: string
   };
 }
 
+// R1-105: a message of a staff change of a lost mobile number or e-mail address, in English only
+// (owner decision of 2026-12-23). No text has a code, a request ID, a contact value or a link with
+// data. The warning and the final notice go by SMS and by e-mail with the same text. The message to
+// the candidate has the address of the portal, so it goes only by e-mail (owner answer Q13).
+interface ContactRequestText {
+  name: string;
+  subject: string;
+  text: string; // a variable is {{name}}: only an e-mail has one
+  variables: readonly string[];
+}
+
+const CONFIRM_SUBJECT = 'WBPRB: confirm the change of your contact details';
+const CONFIRM_SELECT = 'select "I have a contact change request".';
+
+const CONTACT_REQUEST_TEXTS = {
+  // To the old and the present contacts, when a member of the staff makes the request.
+  warning: {
+    name: 'warning',
+    subject: 'WBPRB: a change of your contact details was requested',
+    text: 'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk.',
+    variables: [],
+  },
+  // To the candidate: how to confirm the change.
+  message: {
+    name: 'message',
+    subject: CONFIRM_SUBJECT,
+    text: `To confirm the change of your WBPRB contact details, open {{portalAddress}} and ${CONFIRM_SELECT}`,
+    variables: ['portalAddress'],
+  },
+  // The same, for a request that waits 24 hours: with the time of the first possible change.
+  messageWait: {
+    name: 'message_wait',
+    subject: CONFIRM_SUBJECT,
+    text: `To confirm the change of your WBPRB contact details, open {{portalAddress}} from {{completableFrom}} and ${CONFIRM_SELECT}`,
+    variables: ['portalAddress', 'completableFrom'],
+  },
+  // To the old and the new contacts, after the change.
+  done: {
+    name: 'done',
+    subject: 'WBPRB: your contact details were changed',
+    text: 'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk.',
+    variables: [],
+  },
+} satisfies Record<string, ContactRequestText>;
+
+function contactRequestSms(name: 'warning' | 'done', dltTemplateId: string): SmsTemplate {
+  return {
+    code: `contact_request_${name}_sms_en`,
+    channel: 'sms',
+    dltTemplateId,
+    header: 'WBPRBT',
+    text: `${CONTACT_REQUEST_TEXTS[name].text} - WBPRB`,
+    variables: [],
+  };
+}
+
+function contactRequestEmail(text: ContactRequestText): EmailTemplate {
+  return {
+    code: `contact_request_${text.name}_email`,
+    channel: 'email',
+    subject: text.subject,
+    text: text.text,
+    variables: text.variables,
+  };
+}
+
 // The SMS templates that are not OTP templates. Their text does not depend on a setting.
 const SMS_NOTICES: readonly SmsTemplate[] = [
   {
@@ -129,6 +195,8 @@ const SMS_NOTICES: readonly SmsTemplate[] = [
     text: `আপনার আবেদন ${SMS_VAR} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন। - WBPRB`,
     variables: ['applicationNo'],
   },
+  contactRequestSms('warning', '1007000000000000022'),
+  contactRequestSms('done', '1007000000000000028'),
 ];
 
 // The e-mail templates that are not OTP templates.
@@ -177,6 +245,7 @@ const EMAIL_NOTICES: readonly EmailTemplate[] = [
     text: 'আপনার আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন।',
     variables: ['applicationNo'],
   },
+  ...Object.values(CONTACT_REQUEST_TEXTS).map(contactRequestEmail),
 ];
 
 // The registry with the OTP texts for the life of a code OTP_TTL_SECONDS (owner review 2 M6). The
@@ -198,6 +267,13 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'application_edit',
         '1007000000000000018',
         'a change of your WBPRB application',
+        valid,
+      ),
+      // R1-105: the 2 codes of a staff change of contact details, both necessary.
+      smsOtp(
+        'contact_request',
+        '1007000000000000021',
+        'a staff change of your WBPRB contact details',
         valid,
       ),
       ...SMS_NOTICES,
@@ -227,6 +303,12 @@ export function templatesFor(otpTtlSeconds: number): TemplateRegistry {
         'application_edit',
         'WBPRB: your OTP for a change of your application',
         'a change of your WBPRB application',
+        valid,
+      ),
+      emailOtp(
+        'contact_request',
+        'WBPRB: your OTP for a staff change of contact details',
+        'a staff change of your WBPRB contact details',
         valid,
       ),
       ...EMAIL_NOTICES,

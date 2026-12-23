@@ -3,7 +3,7 @@
 // bot check after a 428). Each 401 and 400 shows the same text, so the page does not tell which
 // value is wrong (Review Focus 5). After the log-in the browser opens the target that the server
 // made from returnTo: the form never reads the query itself.
-import { Button, languageHref, PageHeader, TextField, type Lang } from '@prb/ui';
+import { Button, languageHref, PageHeader, t, TextField, type Lang } from '@prb/ui';
 import { useState, type SyntheticEvent, type ReactElement } from 'react';
 import { logIn } from '../../lib/account-api.client';
 import { ACCOUNT_ROUTES, type LogInNotice } from '../../lib/account-paths';
@@ -185,6 +185,11 @@ export function LogInForm(props: {
       <p>
         <a className="rb-account-link" href={languageHref(ACCOUNT_ROUTES.resetPassword, lang)}>
           {at(lang, 'account.logIn.forgot')}
+        </a>
+      </p>
+      <p>
+        <a className="rb-account-link" href={languageHref(ACCOUNT_ROUTES.contactRequest, lang)}>
+          {t(lang, 'contactRequest.link')}
         </a>
       </p>
       <HelpLine lang={lang} text={at(lang, 'account.logIn.help')} helpline={helpline} />

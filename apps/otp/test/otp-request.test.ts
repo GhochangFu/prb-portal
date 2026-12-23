@@ -36,6 +36,7 @@ const BAD_BODIES: [string, unknown][] = [
   ['purpose empty', { ...VALID, purpose: '' }],
   ['purpose login', { ...VALID, purpose: 'login' }],
   ['purpose contact_change', { ...VALID, purpose: 'contact_change' }],
+  ['purpose contact_request', { ...VALID, purpose: 'contact_request' }],
   ['channel whatsapp', { ...VALID, channel: 'whatsapp' }],
   ['recipient missing', SMS],
   ['recipient empty', { ...SMS, recipient: '' }],

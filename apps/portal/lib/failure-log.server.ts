@@ -1,5 +1,6 @@
-// The log line of a request that failed while the page still answers (R1-97): the public drives and
-// the parts of the dashboard. 1 JSON line on standard output, with a code and no value.
+// The log line of a request that failed while the page still answers (R1-97): the public drives,
+// the parts of the dashboard and the contact request of the profile page. 1 JSON line on
+// standard output, with a code and no value.
 import 'server-only';
 
 // A code with no value: the text of an error can have a URL or a part of a body.

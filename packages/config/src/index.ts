@@ -37,7 +37,7 @@ export function namesOf(load: () => unknown): string[] {
   }
 }
 
-// The rule of PORTAL_ORIGIN for the API and the OTP service (owner review 2 I2; 1 copy, item gate
+// The rule of PORTAL_ORIGIN for the 2 groups of the API and the OTP service (owner review 2 I2; 1 copy, item gate
 // run 4 G6): an origin with no path, no query and no fragment; https, or http when NODE_ENV is
 // development or test.
 export function portalOriginSchema(env: NodeJS.ProcessEnv) {

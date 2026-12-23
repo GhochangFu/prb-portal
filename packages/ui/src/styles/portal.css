@@ -1998,6 +1998,26 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   min-height: var(--target-min);
 }
 
+/* The buttons at the end of a contact change form (R1-105), and the banner of an open request on the
+ * dashboard and the profile: the size of the heading, and the space around the button. */
+.rb-portal .rb-account-actions {
+  margin: var(--space-4) 0;
+}
+.rb-portal .rb-contact-banner {
+  margin-bottom: var(--space-4);
+}
+.rb-portal .rb-contact-banner h2 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+html[lang='bn'] .rb-portal .rb-contact-banner h2 {
+  line-height: 1.5;
+}
+.rb-portal .rb-contact-banner .rb-actions {
+  margin-top: var(--space-3);
+}
+
 /* The live password rule at sign-up (R1-97): 1 line under its box, with an icon, the rule and a word
  * for the state. The space of the field goes below the line. */
 .rb-portal .rb-field:has(+ .rb-pwrule) {
@@ -2991,6 +3011,14 @@ html[lang='bn'] .rb-portal .rb-dash-page {
 }
 .rb-portal .rb-dash-page :is(h2, p, dl, dt, dd) {
   margin: 0;
+}
+/* The banner of a contact change request (R1-105): the grid gives the space below it. */
+.rb-portal .rb-dash-page > .rb-contact-banner {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.rb-portal .rb-dash-page .rb-contact-banner p {
+  margin-top: var(--space-1);
 }
 
 /* The band: what to do, the progress, and 1 main button (at the right side from 768 px). */

@@ -13,6 +13,7 @@ import {
   formatDate,
   formatNumber,
   languageHref,
+  loadSiteSettings,
   t,
   toBengaliDigits,
   type Lang,
@@ -22,8 +23,15 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { ACCOUNT_ROUTES } from '../../lib/account-paths';
-import { SESSION_COOKIE, loadAccount, loadProfile } from '../../lib/candidate-api.server';
+import {
+  SESSION_COOKIE,
+  loadAccount,
+  loadContactRequest,
+  loadProfile,
+} from '../../lib/candidate-api.server';
+import { logFailure } from '../../lib/failure-log.server';
 import { logInHref } from '../../lib/profile-paths';
+import { ContactRequestPart, type ContactRequestShown } from '../account/ContactRequestPart';
 import { at } from '../account/messages';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
@@ -92,6 +100,23 @@ function one(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+// The profile shows without this part, so the part does not get the full time of a page.
+const CONTACT_REQUEST_TIMEOUT_MS = 4000;
+
+/** The open contact change request. A failed read is a notice on the page and 1 log line. */
+async function contactRequestOf(
+  token: string | undefined,
+): Promise<ContactRequestShown | 'unauthorized'> {
+  try {
+    const loaded = await loadContactRequest(token, CONTACT_REQUEST_TIMEOUT_MS);
+    if (loaded.status !== 'ok') return 'unauthorized';
+    return loaded.value.open ? loaded.value : undefined;
+  } catch (error) {
+    logFailure('profile_part_failed', error, { part: 'contact_request' });
+    return 'failed';
+  }
+}
+
 /**
  * The page /profile or /bn/profile: it reads the session cookie and loads the profile and the
  * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
@@ -103,8 +128,14 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
   const edit = EDIT_FORMS.find((form) => form === editParam);
   const remove = edit === 'aadhaar' && one(params.remove) === '1';
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const [profile, account] = await Promise.all([loadProfile(token), loadAccount(token)]);
-  if (profile.status !== 'ok' || account.status !== 'ok') redirect(logInHref(lang));
+  const [profile, account, request] = await Promise.all([
+    loadProfile(token),
+    loadAccount(token),
+    contactRequestOf(token),
+  ]);
+  if (profile.status !== 'ok' || account.status !== 'ok' || request === 'unauthorized') {
+    redirect(logInHref(lang));
+  }
   return (
     <ProfileScreen
       lang={lang}
@@ -113,6 +144,8 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       edit={edit}
       removeAadhaar={remove}
       savedKey={savedKeyOf(one(params.saved))}
+      contactRequest={request}
+      helpline={request === undefined ? undefined : loadSiteSettings().helpline}
     />
   );
 }
@@ -127,6 +160,9 @@ export interface ProfileScreenProps {
   removeAadhaar?: boolean | undefined;
   /** The key of the saved text after a save. */
   savedKey?: MessageKey | undefined;
+  /** The open contact change request (R1-105): its banner, or the notice, shows above the profile. */
+  contactRequest?: ContactRequestShown;
+  helpline?: string | undefined;
 }
 
 export function ProfileScreen({
@@ -136,6 +172,8 @@ export function ProfileScreen({
   edit,
   removeAadhaar = false,
   savedKey,
+  contactRequest,
+  helpline = '',
 }: ProfileScreenProps): ReactElement {
   // A pending section has no tick and does not count (R1-61 P19).
   const pending = new Set<SectionName>(profile.pendingSections);
@@ -286,6 +324,12 @@ export function ProfileScreen({
           {t(lang, 'profile.sectionsComplete', { n: formatNumber(complete.size, lang) })}
         </span>
       </div>
+      <ContactRequestPart
+        lang={lang}
+        request={contactRequest}
+        returnTo={languageHref('/profile', lang)}
+        helpline={helpline}
+      />
       <ProfileSummary
         lang={lang}
         name={personal.name}

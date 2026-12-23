@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { R1_96_KEYS, R1_97_KEYS } from './support/i18n-later.js';
+import { R1_96_KEYS, R1_97_KEYS, R1_105_KEYS } from './support/i18n-later.js';
 
 /** The SHA-256 of the entries of each file on main before R1-96. */
 const OLD_SHA256 = {
@@ -21,7 +21,8 @@ describe('the texts of R1-96', () => {
     it(`TC-R1-96-51 ${lang}: no old text changes, and the 2 new texts are there`, () => {
       const messages = read(lang);
       const old = Object.entries(messages).filter(
-        ([key]) => !R1_96_KEYS.includes(key) && !R1_97_KEYS.includes(key),
+        ([key]) =>
+          !R1_96_KEYS.includes(key) && !R1_97_KEYS.includes(key) && !R1_105_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex')).toBe(OLD_SHA256[lang]);
       for (const key of R1_96_KEYS) expect(messages[key], key).toBeTruthy();

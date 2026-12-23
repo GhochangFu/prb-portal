@@ -12,6 +12,8 @@ const LANGS = ['en', 'bn'] as const;
 const NOTHING = ':not(*)';
 /** The height of 1 line of the text of a link at the smallest text size (90 %), in px. */
 const TEXT_LINE = 16.9;
+/** The same for a link in a hint: the text of a hint is smaller. */
+const HINT_LINE = 14.9;
 
 export interface LookOptions {
   /** The origin of the page, without a slash at the end. */
@@ -33,6 +35,8 @@ export interface LookOptions {
     readonly lowLines?: string;
     /** Links in a text or in a list: they are 1 line of text high (`TEXT_LINE`). */
     readonly textLinks?: string;
+    /** Links in a hint: they are 1 line of the smaller text of a hint high (`HINT_LINE`). */
+    readonly hintLinks?: string;
     /** Marks with a ring that is a `box-shadow`, also in High contrast. */
     readonly rings?: string;
     /** Buttons that look like a link: an underlined text with no border and no fill. */
@@ -117,6 +121,7 @@ interface Target {
   height: number;
   mainButton: boolean;
   textLink: boolean;
+  hintLink: boolean;
 }
 
 /** The texts of findReflowProblems for the elements that end with an ellipsis and have a title. */
@@ -130,7 +135,7 @@ function readEllipsis(ellipsis: string): string[] {
 }
 
 /** Each visible link, button and field of the page, except the skip link that has no focus. */
-function readTargets(textLinks: string): Target[] {
+function readTargets([textLinks, hintLinks]: readonly [string, string]): Target[] {
   const out: Target[] = [];
   const all = document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea');
   // A click on the label of a radio button, a checkbox or a file field is a click on the field.
@@ -148,6 +153,7 @@ function readTargets(textLinks: string): Target[] {
       height: box.height,
       mainButton: element.matches('main .rb-btn'),
       textLink: element.matches(textLinks),
+      hintLink: element.matches(hintLinks),
     });
   }
   return out;
@@ -374,11 +380,13 @@ async function expectLayout(
     .soft(await page.evaluate(findTextProblems, known.lowLines ?? NOTHING), `${label} texts`)
     .toEqual([]);
   const least = width < 768 ? 43.9 : 24;
-  for (const target of await page.evaluate(readTargets, known.textLinks ?? NOTHING)) {
+  const links = [known.textLinks ?? NOTHING, known.hintLinks ?? NOTHING] as const;
+  for (const target of await page.evaluate(readTargets, links)) {
     const name = `${label} ${target.name}`;
+    const line = target.hintLink ? HINT_LINE : TEXT_LINE;
     expect
       .soft(Math.min(target.width, target.height), name)
-      .toBeGreaterThanOrEqual(target.textLink ? TEXT_LINE : least);
+      .toBeGreaterThanOrEqual(target.hintLink || target.textLink ? line : least);
     if (width >= 768 && size === '100' && target.mainButton) {
       expect.soft(target.height, `${name} height`).toBeCloseTo(38, 0);
     }

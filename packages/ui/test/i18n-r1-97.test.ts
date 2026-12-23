@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { repoDir } from './support/css.js';
 import {
+  R1_105_KEYS,
   R1_97_ACCOUNT_KEYS,
   R1_97_DASH_KEYS,
   R1_97_EDIT_KEYS,
@@ -179,7 +180,10 @@ describe('the texts of R1-97', () => {
         ['en', en],
         ['bn', bn],
       ] as const) {
-        const old = Object.entries(messages).filter(([key]) => !pair.keys.includes(key));
+        // R1-105 came later.
+        const old = Object.entries(messages).filter(
+          ([key]) => !pair.keys.includes(key) && !R1_105_KEYS.includes(key),
+        );
         expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
           pair.sha256[lang],
         );

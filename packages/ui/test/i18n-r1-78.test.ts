@@ -14,6 +14,7 @@ import {
   R1_96_KEYS,
   R1_97_ACCOUNT_KEYS,
   R1_97_KEYS,
+  R1_105_KEYS,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -69,6 +70,7 @@ describe('the texts of the profile in layout A', () => {
           !R1_93_KEYS.includes(key) &&
           !R1_96_KEYS.includes(key) &&
           !R1_97_KEYS.includes(key) &&
+          !R1_105_KEYS.includes(key) &&
           !R1_97_ACCOUNT_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), name).toBe(
