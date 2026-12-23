@@ -96,6 +96,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/session/enrol/verify',
   'POST /admin/v1/session/extend',
   'POST /admin/v1/session/second-factor',
+  'POST /admin/v1/session/second-factor/renew',
   'POST /admin/v1/staff',
   'POST /admin/v1/staff/:id/disable',
   'POST /admin/v1/staff/:id/enable',
@@ -310,6 +311,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['POST /admin/v1/session/enrol/verify', 'post', ENROL_VERIFY, { code: totp }],
     ['POST /admin/v1/session/extend', 'post', `${SESSION}/extend`, {}],
     ['POST /admin/v1/session/second-factor', 'post', SECOND_FACTOR, { code: totp }],
+    [
+      'POST /admin/v1/session/second-factor/renew',
+      'post',
+      `${SECOND_FACTOR}/renew`,
+      { code: totp },
+    ],
     [
       'POST /admin/v1/staff',
       'post',
