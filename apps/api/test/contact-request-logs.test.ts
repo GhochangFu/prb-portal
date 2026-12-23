@@ -397,7 +397,7 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
   );
 
   it(
-    'TC-R1-105-64 a sender error with the recipient and the code leaves no secret in the queue, in Redis or in the send log',
+    'TC-R1-105-64 TC-R1-113-25 a sender error with the recipient and the code leaves them only in the notification_log row, not in the queue, in Redis or in the send log',
     async () => {
       const w = world();
       const a1 = await w.candidate('A1');
@@ -454,9 +454,17 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
           ).rows,
       );
       expect(rows).toHaveLength(jobs.length);
+      for (const [name, code] of Object.entries({ m: sent.mobileCode, e: sent.emailCode })) {
+        const found = rows.filter((row) => String(row.message_text).startsWith(`${code} is your`));
+        expect(found.length, `the row of the code ${name}`).toBe(1);
+      }
       for (const row of rows) {
-        expectNoSecret(JSON.stringify(row), secrets);
+        // R1-113 (owner decision D1): the row has its own text and recipient, and nothing of a person.
+        expectNoSecret(JSON.stringify(row), PERSON_SECRETS);
         expect(row).toMatchObject({ status: 'failed' });
+        const own = payloads.find((payload) => payload.recipient === row.recipient);
+        expect(own !== undefined, 'recipient is the recipient of a job').toBe(true);
+        expect(String(row.message_text).includes('WBPRB'), 'the row has the text').toBe(true);
         expect(/^[a-z_]+$/.test(String(row.error_code)), 'error_code is a code').toBe(true);
         const mask = row.channel === 'sms' ? /^[0-9]{2}\*+[0-9]{2}$/ : /^\S{1,2}\*+@example\.test$/;
         expect(mask.test(String(row.recipient_masked)), 'recipient_masked is masked').toBe(true);

@@ -86,15 +86,18 @@ function expectNoLeak(code: string, texts: string[]): void {
   }
 }
 
-// The texts of a failed job, its row, the log lines and the Redis.
+// R1-113: the row has the subject, the text and the full address, but nothing of ZeptoMail.
+function expectSavedText(row: Record<string, unknown> | undefined, code: string): void {
+  expect(row).toMatchObject({ subject: 'WBPRB: your OTP for registration', recipient: TO });
+  expect(row?.message_text).toMatch(new RegExp(`^${code} is your OTP for `));
+  const text = JSON.stringify(row);
+  for (const secret of [KEY, 'TM_3004', 'Invalid request']) expect(text).not.toContain(secret);
+}
+
+// The texts of a failed job, the log lines and the Redis. Not its row: the row has the text and
+// the recipient (R1-113), see expectSavedText.
 async function failedTexts(w: NotifyWorld, job: Job): Promise<string[]> {
-  return [
-    JSON.stringify(await w.logRows()),
-    w.log.text,
-    job.failedReason,
-    (job.stacktrace ?? []).join('\n'),
-    await w.dump(),
-  ];
+  return [w.log.text, job.failedReason, (job.stacktrace ?? []).join('\n'), await w.dump()];
 }
 
 function addressOf(request: StubRequest): string | undefined {
@@ -140,8 +143,8 @@ describe('the queue notification with the ZeptoMail adapter', () => {
     expect(await w.auditCounts()).toEqual(before);
     expect(w.events('notification_sent')).toHaveLength(1);
     const job = await finishedJob(w, jobId);
+    expectSavedText(rows[0], code);
     expectNoLeak(code, [
-      JSON.stringify(rows),
       w.log.text,
       JSON.stringify([job.returnvalue, job.failedReason, job.stacktrace]),
     ]);
@@ -189,6 +192,7 @@ describe('the queue notification with the ZeptoMail adapter', () => {
     ]);
     const job = await finishedJob(w, jobId);
     expect(job.failedReason).toBe(errorCode);
+    expectSavedText((await w.logRows())[0], code);
     expectNoLeak(code, await failedTexts(w, job));
   });
 
@@ -208,6 +212,7 @@ describe('the queue notification with the ZeptoMail adapter', () => {
       { status: 'failed', attempts: 4, error_code: 'transient_send_error' },
     ]);
     const job = await finishedJob(w, jobId);
+    expectSavedText((await w.logRows())[0], code);
     expectNoLeak(code, await failedTexts(w, job));
   });
 

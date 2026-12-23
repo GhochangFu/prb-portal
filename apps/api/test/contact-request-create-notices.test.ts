@@ -220,7 +220,7 @@ describe('the messages of a create', () => {
     expect(jobs.filter((job) => job.recipient === '')).toEqual([]);
   });
 
-  it('TC-R1-105-23 the worker sends each message 1 time in English only, and the log has masked recipients', async () => {
+  it('TC-R1-105-23 the worker sends each message 1 time in English only, and the log has the masked and the full recipients', async () => {
     const w = world();
     const a3 = await w.candidate('A3');
     const m = await w.admin();
@@ -251,13 +251,18 @@ describe('the messages of a create', () => {
     const log = await w.central(
       async (c) =>
         (
-          await c.query<{ recipient_masked: string }>(
+          await c.query<{ recipient_masked: string; recipient: string; message_text: string }>(
             "select * from public.notification_log where template_code like 'contact_request_%'",
           )
         ).rows,
     );
     expect(log).toHaveLength(3);
     for (const row of log) expect(row.recipient_masked).toContain('*');
-    expectNoSecret(JSON.stringify(log), [a3.mobile, 'a3@example.test', N1, E1]);
+    // R1-113: the row has the full recipient; its text and its mask have no contact value.
+    expect(log.map((row) => row.recipient).sort()).toEqual(
+      [a3.mobile, 'a3@example.test', E1].sort(),
+    );
+    const others = log.map((row) => ({ ...row, recipient: undefined }));
+    expectNoSecret(JSON.stringify(others), [a3.mobile, 'a3@example.test', N1, E1]);
   });
 });

@@ -90,15 +90,19 @@ function expectNoLeak(codes: string[], texts: string[]): void {
   }
 }
 
-// The texts of a failed job, its row, the log lines and the Redis.
+// R1-113: the row has the text of the message and the full number, but nothing of the relay.
+function expectSavedText(row: Record<string, unknown> | undefined, code: string): void {
+  expect(row).toMatchObject({ subject: null, recipient: NUMBER });
+  expect(row?.message_text).toMatch(new RegExp(`^${code} is your OTP for `));
+  const text = JSON.stringify(row);
+  expect(text).not.toContain('relay-echo');
+  expect(text).not.toContain(stub.url.slice('http://'.length));
+}
+
+// The texts of a failed job, the log lines and the Redis. Not its row: the row has the text and
+// the recipient (R1-113), see expectSavedText.
 async function failedTexts(w: NotifyWorld, job: Job): Promise<string[]> {
-  return [
-    JSON.stringify(await w.logRows()),
-    w.log.text,
-    job.failedReason,
-    (job.stacktrace ?? []).join('\n'),
-    await w.dump(),
-  ];
+  return [w.log.text, job.failedReason, (job.stacktrace ?? []).join('\n'), await w.dump()];
 }
 
 // An answer whose body repeats the number and the text.
@@ -140,13 +144,10 @@ describe('the queue notification with the SMS relay adapter', () => {
     // Owner decision O5: a message gets no audit row.
     expect(await w.auditCounts()).toEqual(before);
     const job = await finishedJob(w, jobId);
+    expectSavedText(rows[0], code);
     expectNoLeak(
       [code],
-      [
-        JSON.stringify(rows),
-        w.log.text,
-        JSON.stringify([job.returnvalue, job.failedReason, job.stacktrace]),
-      ],
+      [w.log.text, JSON.stringify([job.returnvalue, job.failedReason, job.stacktrace])],
     );
   });
 
@@ -179,7 +180,7 @@ describe('the queue notification with the SMS relay adapter', () => {
     expect(rows.find((row) => row.channel === 'email')).toMatchObject({ status: 'sent' });
     expect(w.events('notification_retry')).toHaveLength(0);
     expect(w.fe.sent).toHaveLength(1);
-    expectNoLeak(codes, [JSON.stringify(rows), w.log.text]);
+    expectNoLeak(codes, [w.log.text]);
   });
 
   it.each<[string, StubAnswer, string]>([
@@ -214,6 +215,7 @@ describe('the queue notification with the SMS relay adapter', () => {
     });
     const job = await finishedJob(w, jobId);
     expect(job.failedReason).toBe(errorCode);
+    expectSavedText(rows[0], code);
     expectNoLeak([code], await failedTexts(w, job));
   });
 
@@ -237,7 +239,32 @@ describe('the queue notification with the SMS relay adapter', () => {
       error_code: 'transient_send_error',
     });
     const job = await finishedJob(w, jobId);
+    expectSavedText(rows[0], code);
     expectNoLeak([code], await failedTexts(w, job));
+  });
+
+  it('TC-R1-113-26 the answer of the relay is not in the row, and the text is only in the row', async () => {
+    const w = world();
+    configure(w, { NOTIFY_ATTEMPTS: '4', NOTIFY_BACKOFF_MS: '100' });
+    stub.answer(echo(400));
+    await requestSms(w);
+    const { jobId, code } = await otpJob(w);
+    await startW(w);
+    await jobEnd(w);
+
+    const [request] = stub.requests;
+    if (request === undefined) throw new Error('no request');
+    const rows = await w.logRows();
+    expect(rows).toMatchObject([
+      {
+        job_id: jobId,
+        status: 'failed',
+        message_text: dataOf(request).message,
+        expires_at: expect.any(Date) as unknown,
+      },
+    ]);
+    expectSavedText(rows[0], code);
+    expectNoLeak([code], await failedTexts(w, await finishedJob(w, jobId)));
   });
 
   it('TC-R1-110-64 a retry after a timeout sends the same message again', async () => {
