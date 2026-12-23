@@ -93,18 +93,20 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     expect(JSON.stringify(config)).not.toContain(secret);
   });
 
-  it('TC-R1-10-46 (read) the subpath @prb/drive-config/read exports only the 4 read functions', async () => {
+  it('TC-R1-10-46 (read) the subpath @prb/drive-config/read exports only the 5 read functions', async () => {
     const read: Record<string, unknown> = await import('@prb/drive-config/read');
     expect(Object.keys(read).sort()).toEqual([
       'latestConfigVersion',
       'listPublicDrives',
       'listReadyDrives',
       'readConfigVersion',
+      'withStatementLimit',
     ]);
     expect(typeof read.readConfigVersion).toBe('function');
     expect(typeof read.latestConfigVersion).toBe('function');
     expect(typeof read.listPublicDrives).toBe('function');
     expect(typeof read.listReadyDrives).toBe('function');
+    expect(typeof read.withStatementLimit).toBe('function');
   });
 
   it('TC-R1-29-59 (a, self-check) the import rule allows /read and /publish and refuses the other entries', () => {
@@ -132,6 +134,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'listPublicDrives',
       'listReadyDrives',
       'readConfigVersion',
+      'withStatementLimit',
     ]);
     const publish: Record<string, unknown> = await import('@prb/drive-config/publish');
     const names = Object.keys(publish).sort();
