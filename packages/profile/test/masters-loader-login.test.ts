@@ -44,24 +44,26 @@ describe('the login check of the masters loader', () => {
 
     await withLogin(w.world, MIGRATOR, CENTRAL, async (client) => {
       await client.query('select pg_advisory_lock(7266, 1)');
-      let result: unknown = 'the load did not end while the lock was held';
-      let ended = false;
+      const run: { ended: boolean; result: unknown } = {
+        ended: false,
+        result: 'the load did not end while the lock was held',
+      };
       let waited = false;
       const load = loadMasters(w.appDb, input)
         .catch((caught: unknown) => caught)
         .then((value) => {
-          result = value;
-          ended = true;
+          run.result = value;
+          run.ended = true;
         });
       try {
         const end = Date.now() + TIME_LIMIT_MS;
-        while (!ended && Date.now() < end) {
+        while (!run.ended && Date.now() < end) {
           waited ||= await loaderWaits();
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        expect(result).toBeInstanceOf(MasterLoadError);
-        expect(result).toMatchObject({ code: 'master_load_failed', row: null });
-        expect((result as Error).cause).toBeUndefined();
+        expect(run.result).toBeInstanceOf(MasterLoadError);
+        expect(run.result).toMatchObject({ code: 'master_load_failed', row: null });
+        expect((run.result as Error).cause).toBeUndefined();
         expect(waited).toBe(false);
         expect(await loaderWaits()).toBe(false);
         expect(await state()).toEqual(before);
