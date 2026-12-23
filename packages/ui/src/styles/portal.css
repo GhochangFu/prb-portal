@@ -4075,3 +4075,232 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
     padding-inline: 0.5rem;
   }
 }
+
+/* R1-97: submitted page */
+/* ---------- Condensed submitted page: the navy band, then the answers ---------- */
+/* A date line: a line ends only at a <wbr>, between the label, the date and the time. */
+.rb-portal .rb-dateline {
+  white-space: nowrap;
+}
+.rb-portal .rb-dateline wbr {
+  white-space: normal;
+}
+.rb-portal .rb-submitted-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.rb-portal .rb-submitted {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 1.125rem;
+  border: var(--border-card) solid var(--brand-deep-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-submitted :is(h2, p, dl, dd) {
+  margin: 0;
+}
+.rb-portal .rb-submitted-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.rb-portal .rb-submitted-head h2 {
+  min-width: 0;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 800;
+}
+html[lang='bn'] .rb-portal .rb-submitted-head h2 {
+  line-height: 2.125rem;
+}
+.rb-portal .rb-submitted-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--border-card) solid var(--on-brand-deep);
+  border-radius: 50%;
+}
+.rb-portal .rb-submitted-tick svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* The number is the largest text; the name is beside it when there is room. */
+.rb-portal .rb-submitted-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 2.5rem;
+}
+.rb-portal .rb-submitted-facts > div {
+  display: block;
+  min-width: 0;
+}
+.rb-portal .rb-submitted :is(dt, p) {
+  color: var(--on-brand-deep-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+html[lang='bn'] .rb-portal .rb-submitted :is(dt, p) {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-submitted dd {
+  text-align: start;
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-submitted .rb-id {
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+  font-weight: 700;
+}
+.rb-portal .rb-submitted .rb-submitted-text {
+  color: var(--on-brand-deep);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-submitted .rb-submitted-text {
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+}
+/* An action and its text below it; the 2 actions are side by side when there is room. */
+.rb-portal .rb-submitted-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 2rem;
+}
+.rb-portal .rb-submitted-actions > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  min-width: 0;
+}
+.rb-portal .rb-submitted .rb-btn {
+  max-width: 100%;
+  white-space: normal;
+}
+.rb-portal .rb-submitted .rb-btn svg {
+  flex: none;
+}
+.rb-portal .rb-submitted :focus-visible {
+  outline-color: var(--focus-ring-inverse);
+}
+@media (width < 768px) {
+  .rb-portal .rb-submitted {
+    padding: 0.875rem 1rem 1rem;
+  }
+  .rb-portal .rb-submitted-actions > div {
+    flex: 1 1 100%;
+  }
+  .rb-portal .rb-submitted .rb-btn {
+    width: 100%;
+    padding-block: 0.375rem;
+  }
+}
+
+/* The answers: low cards, the label above its value, and short values side by side. */
+.rb-portal .rb-submitted-page .rb-stack-panels {
+  gap: 0.75rem;
+}
+.rb-portal .rb-submitted-page .rb-review {
+  margin: 0;
+}
+.rb-portal .rb-submitted-page :is(.rb-review-head, .rb-panel-head) {
+  padding: 0.5rem var(--density-card-pad);
+}
+.rb-portal .rb-submitted-page :is(.rb-review-head, .rb-panel-head) h2 {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+html[lang='bn'] .rb-portal .rb-submitted-page :is(.rb-review-head, .rb-panel-head) h2 {
+  line-height: 1.75rem;
+}
+.rb-portal .rb-submitted-page :is(.rb-review > dl, .rb-panel-body > .rb-kv) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 0.5rem 1rem;
+}
+.rb-portal .rb-submitted-page .rb-review > dl {
+  padding: 0.625rem var(--density-card-pad) 0.75rem;
+}
+.rb-portal .rb-submitted-page :is(.rb-review-row, .rb-panel-body > .rb-kv > div) {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-portal .rb-submitted-page :is(.rb-review, .rb-panel-body > .rb-kv) dt {
+  font-size: var(--density-label);
+  line-height: 1.25rem;
+}
+.rb-portal .rb-submitted-page :is(.rb-review, .rb-panel-body > .rb-kv) dd {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-submitted-page .rb-panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem var(--density-card-pad);
+}
+.rb-portal .rb-submitted-page .rb-panel-body > * {
+  margin-block: 0;
+}
+.rb-portal .rb-submitted-page img.rb-file-preview {
+  max-height: 6rem;
+}
+/* The buttons with the rules start at the left edge of the texts. */
+.rb-portal .rb-submitted-page .rb-actions {
+  gap: 0 1.5rem;
+}
+.rb-portal .rb-submitted-page .rb-actions > .rb-btn-tertiary {
+  padding-inline: 0;
+}
+@media (width < 768px) {
+  /* 2 columns on a phone; 1 column when the text is large. */
+  .rb-portal .rb-submitted-page :is(.rb-review > dl, .rb-panel-body > .rb-kv) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted {
+  /* In Dark, --brand-deep is almost the colour of the page. */
+  border-color: var(--brand-deep-hover);
+  border-radius: var(--radius-card);
+  background: linear-gradient(160deg, var(--brand-deep-raised), var(--brand-deep) 70%)
+    var(--brand-deep);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted-tick {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted a.rb-btn {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+  box-shadow: 0 2px 0 var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted a.rb-btn:hover {
+  background: var(--bright-hi);
+}
+/* The colours of the user: no gradient behind a text. */
+@media (forced-colors: active) {
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    :is(.rb-submitted, .rb-submitted-tick, .rb-submitted a.rb-btn) {
+    background-image: none;
+  }
+}
