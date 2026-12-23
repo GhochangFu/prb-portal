@@ -57,10 +57,14 @@ export const KPSI = 'kpsi26';
 // The new values, the proof reference and the reason of the test-case file.
 export const N1 = '9876511111';
 export const E1 = 'new.a1@example.test';
+export const PROOF_KIND = 'madhyamik_admit';
 export const PROOF = 'WB-REF-77812';
 export const REASON = 'Phone lost, ticket 4411';
 // The password of each candidate of the world (new for each test process).
 export const CANDIDATE_PASSWORD = testPassword('candidate');
+
+// A free new mobile number for the candidate i of a test.
+export const newMobile = (i: number): string => String(9876530001 + i);
 
 // T0 + seconds as an ISO text.
 export const iso = (seconds: number): string => new Date(T0 + seconds * 1000).toISOString();
@@ -129,6 +133,9 @@ export interface ContactAdminWorld extends ProfileWorld {
   pair(a: string, b: string, by: Seeded, state: 'link' | 'open' | 'unlinked'): Promise<void>;
   requests(): Promise<Row[]>; // contact_request (all columns), order by requested_at, id
   accountRow(id: string): Promise<Row | undefined>; // candidate_account (all columns)
+  // 1 open request of the staff member for each candidate at the time of the clock, written with the
+  // state function (a seed: no route, no audit event and no job).
+  seedRequests(staffId: string, accountIds: readonly string[]): Promise<string[]>;
   clearRequests(): Promise<void>; // removes each request (no trigger), for the next run of a test
 }
 
@@ -152,7 +159,7 @@ export function createBody(
     lost,
     ...(lost === 'email' ? {} : { newMobile: N1 }),
     ...(lost === 'mobile' ? {} : { newEmail: E1 }),
-    proofKind: 'madhyamik_admit',
+    proofKind: PROOF_KIND,
     proofReference: PROOF,
     reason: REASON,
     ...change,
@@ -396,6 +403,28 @@ export function useContactAdminWorld(): () => ContactAdminWorld {
             (await c.query<Row>('select * from public.candidate_account where id = $1', [id]))
               .rows[0],
         ),
+      async seedRequests(staffId, accountIds) {
+        const ids = accountIds.map(() => randomUUID());
+        await base.pg.guardOff(CENTRAL, async (c) => {
+          for (const [i, accountId] of accountIds.entries()) {
+            await c.query(
+              'select public.contact_request_open($1, $2, $3, $4, null, $5, $6, $7, $8, null, 100, $9)',
+              [
+                ids[i],
+                accountId,
+                'mobile',
+                newMobile(i),
+                PROOF_KIND,
+                PROOF,
+                REASON,
+                staffId,
+                base.now(),
+              ],
+            );
+          }
+        });
+        return ids;
+      },
       async clearRequests() {
         await base.pg.guardOff(CENTRAL, (c) => c.query('delete from public.contact_request'));
       },

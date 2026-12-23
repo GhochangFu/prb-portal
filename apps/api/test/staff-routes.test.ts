@@ -71,6 +71,7 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/staff',
   'GET /admin/v1/staff/:id',
   'GET /health',
+  'POST /admin/v1/contact-requests',
   'POST /admin/v1/contact-requests/find',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
@@ -208,6 +209,19 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['GET /admin/v1/session', 'get', SESSION, undefined],
     ['GET /admin/v1/staff', 'get', STAFF, undefined],
     ['GET /admin/v1/staff/:id', 'get', `${STAFF}/${id}`, undefined],
+    [
+      'POST /admin/v1/contact-requests',
+      'post',
+      '/admin/v1/contact-requests',
+      {
+        candidateId: id,
+        lost: 'mobile',
+        newMobile: '9876543210',
+        proofKind: 'madhyamik_admit',
+        proofReference: 'REF-1',
+        reason,
+      },
+    ],
     [
       'POST /admin/v1/contact-requests/find',
       'post',
