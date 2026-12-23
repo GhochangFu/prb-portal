@@ -17,6 +17,9 @@ export interface EmailMessage {
   from: string;
   subject: string;
   text: string;
+  // An own reference of the message (the job ID). An adapter can send it to the provider, so that
+  // the operator finds the message there. It is not a duplicate protection.
+  reference?: string;
 }
 
 export interface SendResult {
