@@ -9,6 +9,8 @@ import {
   holdTokenOk,
   masterTokenOf,
   masterTokenOk,
+  staffTokenOf,
+  staffTokenOk,
 } from '../lib/form-token.server.js';
 
 const SESSION = 'A'.repeat(43);
@@ -165,5 +167,48 @@ describe('the form token of the master data', () => {
         JSON.stringify(given),
       ).toBe(false);
     }
+  });
+});
+
+describe('the form token of the staff actions', () => {
+  it('TC-R1-106-20 the staff token is bound to the session, the account, the action and the grant', () => {
+    const id = '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11';
+    const other = '9c1e2d3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+    const g1 = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d';
+    const g2 = '2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e';
+    const disable = staffTokenOf(SESSION, id, 'disable');
+    expect(disable).toBe(
+      createHmac('sha256', SESSION).update(`staff-act:${id}:disable`).digest('base64url'),
+    );
+    expect(staffTokenOk(SESSION, id, 'disable', undefined, disable)).toBe(true);
+    expect(staffTokenOk(OTHER_SESSION, id, 'disable', undefined, disable)).toBe(false);
+    expect(staffTokenOk(SESSION, other, 'disable', undefined, disable)).toBe(false);
+    expect(staffTokenOk(SESSION, id, 'enable', undefined, disable)).toBe(false);
+
+    const revoke = staffTokenOf(SESSION, id, 'revoke', g1);
+    expect(revoke).toBe(
+      createHmac('sha256', SESSION).update(`staff-act:${id}:revoke:${g1}`).digest('base64url'),
+    );
+    expect(staffTokenOk(SESSION, id, 'revoke', g1, revoke)).toBe(true);
+    expect(staffTokenOk(SESSION, id, 'revoke', g2, revoke)).toBe(false);
+    // A revoke needs a grant, and no other action has a grant: also with the token of these values.
+    const noGrant = staffTokenOf(SESSION, id, 'revoke');
+    expect(staffTokenOk(SESSION, id, 'revoke', undefined, noGrant)).toBe(false);
+    const withGrant = staffTokenOf(SESSION, id, 'disable', g1);
+    expect(staffTokenOk(SESSION, id, 'disable', g1, withGrant)).toBe(false);
+
+    for (const [label, given] of [
+      ['hold', holdTokenOf(SESSION, 'kpsi26', id)],
+      ['drive', formTokenOf(SESSION, CODE, '2', 'approve')],
+      ['empty', ''],
+      ['none', undefined],
+      ['file', new File([disable], 'token.txt')],
+    ] as const) {
+      expect(staffTokenOk(SESSION, id, 'disable', undefined, given), label).toBe(false);
+    }
+
+    // The IDs are read in lower case.
+    expect(staffTokenOf(SESSION, id.toUpperCase(), 'disable')).toBe(disable);
+    expect(staffTokenOf(SESSION, id.toUpperCase(), 'revoke', g1.toUpperCase())).toBe(revoke);
   });
 });

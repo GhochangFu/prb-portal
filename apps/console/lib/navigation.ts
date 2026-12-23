@@ -13,6 +13,7 @@ export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
   'duplicates',
   'holds',
   'masters',
+  'staff',
   'audit',
 ];
 

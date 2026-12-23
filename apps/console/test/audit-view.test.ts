@@ -69,7 +69,8 @@ describe('the functions of the audit log pages', () => {
     // R1-26 adds the duplicate check (duplicate.read), R1-68 the held applications (hold.decide),
     // R1-107 the master data (master.read).
     const all = ['dashboard', 'drives', 'duplicates', 'holds', 'masters', 'audit'];
-    // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant).
+    // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant),
+    // R1-106 the staff accounts (staff.manage: super_admin only).
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
@@ -77,6 +78,7 @@ describe('the functions of the audit log pages', () => {
       'duplicates',
       'holds',
       'masters',
+      'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual(all);

@@ -3145,22 +3145,25 @@ space gives `422` `reason_required`, more than 1000 code points gives `400`. A r
 writes no row and no audit row.
 
 - `GET /admin/v1/staff`, `GET /admin/v1/staff/:id`: the accounts with `id`, `email`, `name`,
-  `role`, `status`, `totpEnabled`, `passwordMustChange` and the active grants (`grantId`, `code`,
-  `driveCode`, `boardCode`, `venueCode`). `GET /admin/v1/staff/:id` also has `loginLock`
-  `{ "lockedSeconds", "failures" }` (R1-46): the longest rest of the account lock of step 1, of a
-  delay of step 1 for 1 IP address and of the lock of the second factor, and the sum of the counts
-  of step 1 and of the second factor in their windows. A delay of 1 IP address alone shows in
-  `lockedSeconds` (for example after a right password from another address, which deletes the
-  count but not that delay). No hash, no secret and no recovery code. An unknown ID
-  gives `404` `staff_not_found` (no audit row). Each read writes 1 audit event with no data
-  change: `staff.list_read`, or `staff.read` with the account as the object.
+  `role`, `status`, `totpEnabled`, `passwordMustChange`, `firstPasswordExpiresAt` (R1-106: the ISO
+  time of the end of the first password, or `null` when the account has no first password) and the
+  active grants (`grantId`, `code`, `driveCode`, `boardCode`, `venueCode`).
+  `GET /admin/v1/staff/:id` also has `loginLock` `{ "lockedSeconds", "failures" }` (R1-46): the
+  longest rest of the account lock of step 1, of a delay of step 1 for 1 IP address and of the
+  lock of the second factor, and the sum of the counts of step 1 and of the second factor in their
+  windows. A delay of 1 IP address alone shows in `lockedSeconds` (for example after a right
+  password from another address, which deletes the count but not that delay). No hash, no secret
+  and no recovery code. An unknown ID gives `404` `staff_not_found` (no audit row). Each read
+  writes 1 audit event with no data change: `staff.list_read`, or `staff.read` with the account as
+  the object.
 - `POST /admin/v1/staff`, body `{ "email", "name", "role", "reason" }`: `201`
-  `{ "id", "initialPassword" }`. The e-mail (at most 254 characters, stored in lower case) is the
-  identity of the account; the name (1 to 200 code points) is stored in NFC. The first password
-  (20 random characters) is shown only in this answer; it is a one-time password that expires
-  after `STAFF_FIRST_PASSWORD_TTL_SECONDS`. The account must change it after its first login, and
-  it enrols the authenticator at that login. A bad e-mail or name gives `400`, an
-  unknown role `422` `invalid_role`, an e-mail in use `409` `staff_email_taken`.
+  `{ "id", "initialPassword", "firstPasswordExpiresAt" }`. The e-mail (at most 254 characters,
+  stored in lower case) is the identity of the account; the name (1 to 200 code points) is stored
+  in NFC. The first password (20 random characters) is shown only in this answer; it is a one-time
+  password that expires after `STAFF_FIRST_PASSWORD_TTL_SECONDS`, at the ISO time
+  `firstPasswordExpiresAt`. The account must change it after its first login, and it enrols the
+  authenticator at that login. A bad e-mail or name gives `400`, an unknown role `422`
+  `invalid_role`, an e-mail in use `409` `staff_email_taken`.
 - `POST /admin/v1/staff/:id/disable` and `/enable`, body `{ "reason" }`: `200` `{ "status" }`. A
   disable ends each session of the account; an enable does not give them back. The same status
   gives `409` `no_change`. The last active super admin cannot be disabled: `409`
@@ -3274,9 +3277,9 @@ against the table above.
   `TRUST_PROXY_HOPS` from the end (the entry of the first trusted proxy) to the admin group as the
   client address; the entries before it come from the client and are not read. An entry of the
   trusted part that is not an IP address gives `400`. With 0 the console sends no address.
-- The sign-in, the set-up of the authenticator, the password change and the sign-out need
-  JavaScript: the forms call `/admin/v1/*` from the browser. The dashboard works with no
-  JavaScript.
+- The sign-in, the set-up of the authenticator, the password change, the sign-out and the new staff
+  account (`/staff/new`) need JavaScript: the forms call `/admin/v1/*` from the browser. The
+  dashboard works with no JavaScript.
 
 ### The pages of the console
 
@@ -3311,6 +3314,11 @@ against the table above.
 | `/master-data/<list>/<code>`                     | 1 row and its use. A super admin also has the forms for the names and, for a police station, for the commissionerate.                                                                                                                                                                                                                                             |
 | `/master-data/<list>/<code>/active`              | The form that makes a row inactive or active again (`master.manage`, super admin only).                                                                                                                                                                                                                                                                           |
 | `/master-data/export`                            | The masters file (JSON). Not a page: a route that gives the file of the admin group with no change.                                                                                                                                                                                                                                                               |
+| `/staff`                                         | The staff accounts (`staff.manage`, super admin only, R1-106): the filters `?role=` and `?state=` (`active` or `disabled`), the search by name or e-mail, and for each account the role, the state, the second factor and the first password. A warning shows when fewer than 2 super admins can sign in.                                                         |
+| `/staff/new`                                     | The form of a new staff account: the name, the e-mail, the role and a reason. After the create, the first password and its end time, 1 time. Needs JavaScript.                                                                                                                                                                                                    |
+| `/staff/<id>`                                    | 1 staff account: its data, the login lock, its permissions and the links to the changes that are possible now. `?notice=` shows the result of a change, `?refusal=` why the admin group refused it.                                                                                                                                                               |
+| `/staff/<id>/<action>`                           | The confirmation page of 1 change: `disable`, `enable`, `role`, `totp-reset`, `login-unlock`, `grant` (`?code=<permission>`) or `revoke` (`?grant=<grant ID>`). It shows the account and the effect, and asks for a reason.                                                                                                                                       |
+| `/staff/<id>/<action>/act`                       | Not a page: the `POST` route of the confirmation form.                                                                                                                                                                                                                                                                                                            |
 | `/helpdesk`                                      | The helpdesk search form (`helpdesk.search`, R1-25). Read only.                                                                                                                                                                                                                                                                                                   |
 | `/helpdesk/search`                               | Not a page: the `POST` route of the form. It calls the search of the admin group and shows the results (at most 20, with the mobile number and the e-mail address masked).                                                                                                                                                                                        |
 | `/helpdesk/candidates/<id>`                      | The profile (each field of the profile view) and the applications of 1 candidate, with the staff links to the files.                                                                                                                                                                                                                                              |
@@ -3359,6 +3367,17 @@ against the table above.
   again: a refusal of the admin group gives the `403` page. An error of the admin group gives a
   plain page "The action cannot be done now" with the request ID (`500`, or `503` when the admin
   group does not answer).
+- The staff account pages (R1-106). The first password of a new account shows only 1 time, on
+  `/staff/new` after the create. The console never stores it: a reload removes it, and no page can
+  show it again. When the answer of the create does not arrive, the account may exist: the page
+  tells the person to look in the list before a second try. The search of `/staff` runs in the
+  browser and shows only with JavaScript, so its text is not in the URL. Each change needs a reason
+  (1 to 1000 code points, not only white space) and has its own confirmation page. The form posts to
+  the act route with a form token that is bound to the session, the account, the action and, for
+  `revoke`, the grant. The route sends 1 call to the admin group, then answers `303` to the account
+  page with `?notice=` or `?refusal=`, or to the confirmation page with the form errors (`?error=`).
+  The own account shows no change: another super admin must make it. The pages work with no
+  JavaScript, except `/staff/new`, which then shows only a notice.
 
 ### Routes of the dashboard
 
