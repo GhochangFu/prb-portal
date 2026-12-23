@@ -4119,8 +4119,8 @@ built-in; no grant) and the `Origin` of the console.
 Errors, in this order: `401` (no session), `403` (`Origin`, permission), `415`, `400`
 `bad_request` (an unknown key, a decision that is not `release` or `cancel`, a value that is not a
 string, a text of more than 4000 characters, a hold ID that is not a UUID, a changed cursor), `422`
-`reason_required`, `422` `reason_too_long`, `404` `drive_not_found` (not a drive, or a drive
-database that is not `ready`), `404` `hold_not_found`, `409` `hold_already_decided`. Another error
+`reason_required`, `422` `reason_too_long`, `404` `drive_not_found` (not a drive, a drive database
+that is not `ready`, or a drive with no migration `0032_admin_drive_login`), `404` `hold_not_found`, `409` `hold_already_decided`. Another error
 gives `500` and the log line `hold_admin_error`. The admin group opens the drive pools with
 `DRIVE_POOL_MAX` and `CENTRAL_DATABASE_URL` (no new setting).
 
@@ -5081,7 +5081,9 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
        `0032_admin_drive_login`. It must end with exit code 0 and `applied` for each drive.
        **Do not do step 4 before the central migration is applied:** the old audit functions do not
        know `prb_admin`, so a write with no actor would not be refused. A drive with no new
-       migration stays closed for the admin group (only the audit log view reads it).
+       migration stays closed for the admin group (only the audit log view reads it). The hold
+       routes then answer `404` `drive_not_found` for this drive, with no log line. Run `migrate`
+       again until each drive is `applied`.
     4. Deploy the admin group of this release with the URL of `prb_admin` in `CENTRAL_DATABASE_URL`,
        both at the same time. The new release does not start with `prb_app`. The candidate group and
        the worker keep `prb_app`.
