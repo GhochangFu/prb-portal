@@ -9,6 +9,7 @@ import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { AccountRuntime, PasswordHasher } from '../src/account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
+import { PASSWORD_DLT_ID } from './account-flows.js';
 import { UUID_V4 } from './helpers.js';
 import { candidateKeys } from './login-lock-world.js';
 import {
@@ -43,6 +44,9 @@ const EVIL = 'https://evil.example';
 const REDACTED_CHANGED = { redacted: true, changed: true };
 const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
+// The approved text WBPRB_newpwd (R1-110) for A1. It has no password.
+const PWD_TEXT =
+  'Your new password for the UID : WBPRB26R0000001 is now active for West Bengal Police Recruitment Board. Thank you.';
 // The pair delay of the 5th wrong try (R1-46).
 const DELAY_SECONDS = 60;
 // 00:00 IST of 2026-12-09 (18:30 UTC of 2026-12-08), in seconds after T0 (15:30 IST).
@@ -536,5 +540,44 @@ describe('the password change', () => {
     expect(await w.auditEvents('account.password_change')).toHaveLength(1);
     expect(eventsOf(c, 'password_changed')).toHaveLength(1);
     expectNoSecret(c.logs.text, [P1, P3, race.next]);
+  });
+
+  it('TC-R1-110-97 a password change sends the password text, and a refused change sends nothing', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    expect(a1.registrationNo).toBe('WBPRB26R0000001');
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+
+    // (a) A correct change. The test has no OTP: each job is a notice job.
+    const done = await change(c, k1, { currentPassword: P1, newPassword: P3 });
+    expect(done.status).toBe(204);
+    const jobs = await w.jobPayloads();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      templateCode: 'account_password_changed_sms',
+      channel: 'sms',
+      recipient: '9876500001',
+      purpose: 'account_security_notice',
+    });
+    expect(jobs[0]?.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
+    await w.idle();
+    expect(w.fs.sent.map((m) => [m.to, m.dltTemplateId, m.text])).toEqual([
+      [A1_TO, PASSWORD_DLT_ID, PWD_TEXT],
+    ]);
+    expect(await w.auditEvents('account.password_change')).toHaveLength(1);
+
+    // (b) A wrong current password and (c) no session: no notice and no audit event of a change.
+    const k2 = `${SESSION_COOKIE}=${sessionTokenOf(done)}`;
+    const body = { currentPassword: P2, newPassword: P4 };
+    expectError(await change(c, k2, body), 422, 'current_password_wrong');
+    const anonymous = { currentPassword: P3, newPassword: P4 };
+    expectError(await change(c, undefined, anonymous), 401, 'unauthorized');
+    await w.idle();
+    expect(await w.jobPayloads()).toHaveLength(1);
+    expect(w.fs.sent).toHaveLength(1);
+    expect(await w.auditEvents('account.password_change')).toHaveLength(1);
+    expectNoSecret(JSON.stringify([jobs, w.fs.sent]), [P1, P2, P3, P4]);
   });
 });

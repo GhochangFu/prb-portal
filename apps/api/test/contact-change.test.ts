@@ -45,6 +45,9 @@ const CONTACT_CHANGE = '/candidate/v1/account/contact-change';
 const CONTACT_OTP_DLT_ID = '1207166005457296983';
 const SECURITY_DLT_ID = '1007000000000000015';
 const SECURITY_SUBJECT = 'WBPRB: your account was changed';
+// The approved text WBPRB_ACC_ALERT (R1-110) of a change that is done.
+const ALERT_DONE =
+  'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB';
 // The resend cooldown of a recipient is 60 s: each OTP request of a test is 61 s after the last.
 const STEP_SECONDS = 61;
 
@@ -1567,5 +1570,55 @@ describe('the change of the mobile number or the e-mail address', () => {
     // The release threw: the place stays used until the end of the IST day.
     expect(await members()).toHaveLength(1);
     expectNoSecret(c.logs.text, [gate, tokenOfCookie(cookie)]);
+  });
+
+  it('TC-R1-110-98 a contact change keeps the security notice', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const tick = ticker(w);
+    // The 2 tokens and the change. Gives the answer.
+    const changeTo = async (
+      cookie: string,
+      channel: Channel,
+      oldValue: string,
+      newValue: string,
+    ): Promise<request.Response> => {
+      const old = { channel, target: 'old', newValue, to: oldValue } as const;
+      const oldToken = await contactToken(w, sendOf(c), cookie, old, tick);
+      const fresh = { channel, target: 'new', newValue, to: newValue, oldToken } as const;
+      const newToken = await contactToken(w, sendOf(c), cookie, fresh, tick);
+      return changeOf(c, cookie, { channel, newValue, oldToken, newToken });
+    };
+    // The notice jobs: the code, the recipient and the variables, sorted.
+    const notices = async (): Promise<unknown[][]> =>
+      (await w.jobPayloads())
+        .filter((p) => !p.templateCode.startsWith('otp_'))
+        .map((p) => [p.templateCode, p.recipient, p.variables])
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+
+    const k1 = await w.login(c, '9876500001', P1);
+    const mobile = await changeTo(k1, 'sms', '9876500001', '9876500003');
+    expect(mobile.status).toBe(204);
+    expect(await notices()).toEqual([
+      ['account_security_notice_sms', '9876500001', {}],
+      ['account_security_notice_sms', '9876500003', {}],
+    ]);
+
+    const k2 = newCookieOf(mobile);
+    const email = await changeTo(k2, 'email', 'ananya@example.test', 'ananya.m@example.test');
+    expect(email.status).toBe(204);
+    expect(await notices()).toEqual([
+      ['account_security_notice_email', 'ananya@example.test', {}],
+      ['account_security_notice_sms', '9876500001', {}],
+      ['account_security_notice_sms', '9876500003', {}],
+      ['account_security_notice_sms', '9876500003', {}],
+    ]);
+
+    // The text has no old and no new value.
+    await w.idle();
+    const texts = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID).map((m) => m.text);
+    expect(texts).toEqual([ALERT_DONE, ALERT_DONE, ALERT_DONE]);
   });
 });
