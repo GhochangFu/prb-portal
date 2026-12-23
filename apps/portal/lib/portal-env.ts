@@ -39,3 +39,18 @@ export function otpMaxTries(): number {
   }
   return n;
 }
+
+/**
+ * PUBLIC_DRIVES_COPY_SECONDS: the life of the copy of the public list of the drives in the memory of
+ * the portal (R1-97 D-7). Default 5. 0: the copy serves only after a failed request. Another form
+ * than a whole number from 0 to 60 throws.
+ */
+export function publicDrivesCopySeconds(): number {
+  const value = process.env.PUBLIC_DRIVES_COPY_SECONDS;
+  if (value === undefined) return 5;
+  const n = WHOLE_NUMBER.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(n) || n > 60) {
+    throw new Error('PUBLIC_DRIVES_COPY_SECONDS must be a whole number from 0 to 60');
+  }
+  return n;
+}

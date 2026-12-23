@@ -140,6 +140,10 @@ async function start(
     // The adapter pow with 8 bits of accountTestEnv(); 5 requests of a device need no challenge
     // (the default of the bot check, R1-44 planner decision P12).
     BOT_CHECK_DEVICE_FREE: '5',
+    // The public list of the drives (R1-97 D-8): no cache, so a test sets the clock or a drive and
+    // sees the result at the next load. The portal server is 1 address, so its limit is higher.
+    PUBLIC_DRIVES_CACHE_SECONDS: '0',
+    PUBLIC_DRIVES_IP_LIMIT: '1000',
     PORTAL_ORIGIN: E2E_ORIGIN,
   };
 

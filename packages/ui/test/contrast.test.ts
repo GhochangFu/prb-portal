@@ -48,6 +48,44 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
   ['focus-ring-inverse', 'brand-deep'],
 ];
 
+/** R1-97: the grounds of the home page (banner, tiles, slab, main button, step number). */
+const HOME_TEXT_PAIRS: [fg: string, bg: string][] = [
+  ['on-brand-deep', 'brand-deep'],
+  ['on-brand-deep', 'brand-deep-raised'],
+  ['on-brand-deep-muted', 'brand-deep'],
+  ['on-brand-deep-muted', 'brand-deep-raised'],
+  ['on-primary', 'primary'],
+  ['on-bright', 'bright'],
+  ['primary-ink', 'primary-soft'],
+];
+
+/** The slab is orange only in Light and Dark; in High contrast its ground is brand-deep. */
+const HOME_NON_TEXT_PAIRS: [fg: string, bg: string, themes: readonly Theme[]][] = [
+  ['brand-deep-line', 'brand-deep', THEMES],
+  ['focus-ring-inverse', 'brand-deep', THEMES],
+  ['focus-ring-inverse', 'brand-deep-raised', THEMES],
+  ['focus-ring-inverse', 'primary', ['light', 'dark']],
+];
+
+describe('contrast pairs of the home page', () => {
+  for (const theme of THEMES) {
+    const textMinimum = theme === 'contrast' ? 7 : 4.5;
+    for (const [fg, bg] of HOME_TEXT_PAIRS) {
+      it(`TC-R1-97-96 ${theme}: ${fg} on ${bg} is ${textMinimum}:1 or more`, () => {
+        expect(contrastRatio(colour(fg, theme), colour(bg, theme))).toBeGreaterThanOrEqual(
+          textMinimum,
+        );
+      });
+    }
+    for (const [fg, bg, themes] of HOME_NON_TEXT_PAIRS) {
+      if (!themes.includes(theme)) continue;
+      it(`TC-R1-97-96 ${theme}: ${fg} on ${bg} is 3:1 or more`, () => {
+        expect(contrastRatio(colour(fg, theme), colour(bg, theme))).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+});
+
 describe('contrast of the hover and focus pairs', () => {
   for (const theme of THEMES) {
     const textMinimum = theme === 'contrast' ? 7 : 4.5;

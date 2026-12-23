@@ -37,3 +37,20 @@ export type { AreaNames, RuleTextCause } from './texts.js';
 export { REQUIRED_SECTIONS, buildDriveItem, missingSectionsOf } from './item.js';
 export type { ProfileInput } from './item.js';
 export { parseDriveListResponse } from './response.js';
+// R1-97: the public facts of the published drives, for a page with no session.
+export { publicFeeOf } from './public/fee.js';
+export { publicDriveAt, publicDrivesAt, publicFactsOf } from './public/drive.js';
+export { timeLeftOf } from './public/time-left.js';
+export { NEAR_DAYS, noticesOf } from './public/notices.js';
+export { parsePublicDrivesResponse } from './public/response.js';
+export type {
+  NoticeType,
+  PublicDrive,
+  PublicDriveFacts,
+  PublicDrivesResponse,
+  PublicEditDates,
+  PublicFee,
+  PublicNotice,
+  PublicWindow,
+  TimeLeft,
+} from './public/types.js';
