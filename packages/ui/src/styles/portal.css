@@ -1397,13 +1397,13 @@ html[lang='bn'] .rb-portal .rb-chip {
  * see the element itself); the parts of a card follow the card. */
 @container (width >= 40rem) {
   .rb-portal .rb-uploads > .rb-upload-card {
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 14rem);
   }
   .rb-portal .rb-upload-card > * {
     grid-column: 1 / -1;
   }
   /* The field and the name box share 1 row: the name is beside the signature preview. */
-  .rb-portal .rb-upload-card > :has(+ .rb-upload-namecheck) {
+  .rb-portal .rb-upload-card > .rb-upload-pick:has(+ .rb-upload-namecheck) {
     grid-column: 1;
   }
   .rb-portal .rb-upload-card > .rb-upload-namecheck {
@@ -1415,7 +1415,7 @@ html[lang='bn'] .rb-portal .rb-chip {
     column-gap: 2rem;
   }
 }
-.rb-portal .rb-upload-card > .rb-btn {
+.rb-portal .rb-upload-declare > .rb-btn {
   justify-self: start;
 }
 /* The declaration: the label is the target (24 px on a desktop, 44 px on a phone); the hint of
@@ -3808,4 +3808,178 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-readcard > .rb-grouphead {
   background: var(--surface-sunken);
   border-radius: calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0 0;
+}
+
+/* R1-97: documents */
+/* ---------- Condensed documents step: the picture cards and the card of the document table ----------
+ * A picture card has a head, the field, the declaration and the side (the rules and the caution). In
+ * a wide card (from 1024 px of window) the side is at the right of the field and of the declaration. */
+.rb-portal .rb-stepcard-body > .rb-notice-danger:first-child {
+  padding-block: 0.625rem;
+}
+.rb-portal .rb-upload-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin: calc(-1 * var(--density-card-pad)) calc(-1 * var(--density-card-pad)) 0.125rem;
+  padding: 0.5rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-upload-card .rb-upload-head > .rb-upload-card-alt {
+  margin: 0;
+}
+.rb-portal :is(.rb-upload-pick, .rb-upload-declare, .rb-upload-side) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.5rem;
+}
+.rb-portal :is(.rb-upload-pick, .rb-upload-declare, .rb-upload-side) > * {
+  min-width: 0;
+  margin: 0;
+}
+/* The link starts at the left edge of the texts. */
+.rb-portal .rb-upload-declare > .rb-btn {
+  padding-left: 0;
+}
+@container (width >= 46rem) {
+  .rb-portal .rb-uploads > .rb-upload-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 1.25rem;
+  }
+  .rb-portal .rb-uploads > .rb-upload-card:has(> .rb-upload-namecheck) {
+    grid-template-rows: auto auto auto 1fr;
+  }
+}
+/* The parts of a card follow the width of its content, which is a little less. */
+@container (width >= 44rem) {
+  .rb-portal .rb-upload-head > .rb-chips {
+    margin-left: auto;
+  }
+  .rb-portal .rb-upload-card > :is(.rb-upload-pick, .rb-upload-declare) {
+    grid-column: 1;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-side {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+  /* The signature: the name is beside the field, and the side starts below the name. */
+  .rb-portal .rb-upload-card > .rb-upload-pick:has(+ .rb-upload-namecheck) {
+    grid-row: 2 / span 2;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-namecheck {
+    align-self: start;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-namecheck ~ .rb-upload-side {
+    grid-row: 3 / span 2;
+  }
+  .rb-portal .rb-upload-side > details {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .rb-portal .rb-upload-side summary + .rb-upload-rules {
+    columns: auto;
+  }
+}
+
+/* A number and its unit are on the same line. */
+.rb-portal .rb-keep {
+  white-space: nowrap;
+}
+
+/* The document table: a card with its caption as the head. */
+.rb-portal .rb-doctable-wrap {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+  background: var(--surface);
+  overflow: hidden;
+}
+.rb-portal .rb-doctable caption {
+  padding: 0.5rem 0.75rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-doctable tbody td {
+  font-size: var(--density-label);
+}
+.rb-portal .rb-doctable .rb-btn-tertiary {
+  padding-inline: 0.5rem;
+}
+.rb-portal .rb-docstate {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: var(--border-card) solid var(--success-line);
+  border-radius: var(--radius-full);
+  background: var(--success-soft);
+  color: var(--success-text);
+  font-weight: 600;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-doctable :is(th, td) {
+    padding-block: 0.375rem;
+    vertical-align: middle;
+  }
+  .rb-portal .rb-doctable :is(th, td):first-child {
+    padding-left: 0.75rem;
+  }
+  .rb-portal .rb-doctable :is(th, td):last-child {
+    padding-right: 0.75rem;
+  }
+  .rb-portal .rb-doctable tbody tr:last-child > :is(th, td) {
+    border-bottom: 0;
+  }
+}
+/* The 2 buttons of a row are side by side when the table is wide. */
+@container (width >= 50rem) {
+  .rb-portal .rb-doctable .rb-actions {
+    flex-wrap: nowrap;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-doctable tbody {
+    padding: 0.5rem;
+  }
+  .rb-portal .rb-doctable tbody tr {
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+  }
+  .rb-portal .rb-doctable tbody tr:last-child {
+    margin-bottom: 0;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-upload-card .rb-notice {
+    padding-inline: 0.5rem;
+  }
+}
+/* On a phone the name of the column is beside the value. With large text on a small phone it stays
+ * above the value. */
+@media (width < 768px) {
+  @container (width >= 18rem) {
+    .rb-portal .rb-doctable tbody td:not(:empty) {
+      display: grid;
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: 0.5rem;
+    }
+    .rb-portal .rb-doctable tbody td > * {
+      grid-column: 2;
+      justify-self: start;
+      min-width: 0;
+    }
+    .rb-portal .rb-doctable tbody td > .rb-upload-progress {
+      justify-self: stretch;
+    }
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-upload-head {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable-wrap {
+  border-radius: var(--radius-control);
 }

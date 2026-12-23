@@ -6,7 +6,7 @@
 // R1-15 L7). A row that is not needed shows "Not needed" and has no action. The browser file name
 // stays in the state of the row (P18): it is not sent and not logged.
 import type { DraftDocument, DraftFile, FormModel } from '@prb/application/form';
-import { formatNumber, Icon, t, type Lang } from '@prb/ui';
+import { formatNumber, Icon, KeepUnits, t, type Lang } from '@prb/ui';
 import {
   useEffect,
   useId,
@@ -81,7 +81,9 @@ function Cells(props: {
         {neededBecauseOf(document.requiredIf, form, lang)}
       </td>
       <td data-label={t(lang, 'upload.docs.colRules')} id={rulesId}>
-        {fileRulesText(document.limits, lang)}
+        <span>
+          <KeepUnits text={fileRulesText(document.limits, lang)} />
+        </span>
       </td>
       <td data-label={t(lang, 'upload.docs.colStatus')}>{status}</td>
       <td data-label={t(lang, 'upload.docs.colAction')}>{action}</td>
@@ -94,9 +96,11 @@ function uploadedStatus(lang: Lang, name: string, size: number): ReactElement {
     <>
       <p className="rb-upload-file">
         <Icon name="check" />
-        <span>{t(lang, 'upload.fileLine', { name, size: fileSizeText(size, lang) })}</span>
+        <span>
+          <KeepUnits text={t(lang, 'upload.fileLine', { name, size: fileSizeText(size, lang) })} />
+        </span>
       </p>
-      <p>{t(lang, 'upload.docs.uploaded')}</p>
+      <p className="rb-docstate">{t(lang, 'upload.docs.uploaded')}</p>
     </>
   );
 }
@@ -264,7 +268,9 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     status = (
       <p className="rb-error-msg" id={errorId}>
         <Icon name="alert" />
-        {error}
+        <span>
+          <KeepUnits text={error} />
+        </span>
       </p>
     );
     action = (

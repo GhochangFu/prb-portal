@@ -4,9 +4,12 @@
 // the 4 chips, (photo) the short rule line, the field (FileUpload headless in UploadField),
 // (signature) the applicant name and the match note, the button "See the rules and samples", the
 // declaration checkbox, the open list of the rules, and the caution box with the limits of the
-// drive. The step keeps the state of the declaration and of the rules window.
+// drive. The step keeps the state of the declaration and of the rules window. The parts are in 4
+// groups (R1-97): the head, the field, the declaration and the side. In a wide card the side is at
+// the right of the 2 others; the order of the page does not change.
 import type { DraftFile } from '@prb/application/form';
 import {
+  KeepUnits,
   Notice,
   SamplePhotoCorrect,
   SamplePhotoMistakes,
@@ -130,63 +133,71 @@ export function PictureCard(props: PictureCardProps): ReactElement {
   const caution = cautionOf(kind, file.limits, lang);
   return (
     <section className="rb-upload-card" aria-labelledby={ids.title}>
-      <CardTitle lang={lang} kind={kind} id={ids.title} />
-      <ul className="rb-chips" id={ids.chips}>
-        {chipsOf(kind, file.limits, lang).map((chip) => (
-          <li key={chip} className="rb-chip">
-            {chip}
-          </li>
-        ))}
-      </ul>
-      {kind === 'photo' ? (
-        <p className="rb-upload-ruleline">{t(lang, 'upload.photo.ruleLine')}</p>
-      ) : null}
-      <UploadField
-        lang={lang}
-        driveCode={driveCode}
-        closesAt={props.closesAt}
-        file={file}
-        missing={missing}
-        queue={props.queue}
-        versionOf={props.versionOf}
-        setVersion={props.setVersion}
-        onChecked={props.onChecked}
-        onError={props.onError}
-        card={{
-          title,
-          replaceLabel: t(lang, REPLACE_KEYS[kind]),
-          describedBy: `${ids.chips} ${ids.caution}`,
-          applicantName,
-          caution: cropCautionOf(kind, file.limits, lang),
-        }}
-      />
+      <div className="rb-upload-head">
+        <CardTitle lang={lang} kind={kind} id={ids.title} />
+        <ul className="rb-chips" id={ids.chips}>
+          {chipsOf(kind, file.limits, lang).map((chip) => (
+            <li key={chip} className="rb-chip">
+              {chip}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="rb-upload-pick">
+        {kind === 'photo' ? (
+          <p className="rb-upload-ruleline">{t(lang, 'upload.photo.ruleLine')}</p>
+        ) : null}
+        <UploadField
+          lang={lang}
+          driveCode={driveCode}
+          closesAt={props.closesAt}
+          file={file}
+          missing={missing}
+          queue={props.queue}
+          versionOf={props.versionOf}
+          setVersion={props.setVersion}
+          onChecked={props.onChecked}
+          onError={props.onError}
+          card={{
+            title,
+            replaceLabel: t(lang, REPLACE_KEYS[kind]),
+            describedBy: `${ids.chips} ${ids.caution}`,
+            applicantName,
+            caution: cropCautionOf(kind, file.limits, lang),
+          }}
+        />
+      </div>
       {kind === 'signature' ? <NameCheck lang={lang} applicantName={applicantName} /> : null}
-      <button
-        type="button"
-        id={ids.rules}
-        className="rb-btn rb-btn-tertiary rb-btn-sm"
-        onClick={onOpenRules}
-      >
-        {t(lang, 'upload.rules.link')}
-      </button>
-      <DeclarationCheckbox
-        lang={lang}
-        id={ids.declaration}
-        label={declarationTextOf(kind, lang)}
-        hintId={ids.hint}
-        enabled={declaration.enabled}
-        checked={declaration.checked}
-        onChange={declaration.onChange}
-      />
-      <details className="rb-upload-rulelist" open>
-        <summary>{t(lang, RULES_TITLE_KEYS[kind])}</summary>
-        {kind === 'photo' ? <PhotoRules lang={lang} /> : <SignatureRules lang={lang} />}
-      </details>
-      <Notice tone="warning">
-        <p id={ids.caution}>
-          <strong>{t(lang, 'upload.caution.lead')}</strong> {caution}
-        </p>
-      </Notice>
+      <div className="rb-upload-declare">
+        <button
+          type="button"
+          id={ids.rules}
+          className="rb-btn rb-btn-tertiary rb-btn-sm"
+          onClick={onOpenRules}
+        >
+          {t(lang, 'upload.rules.link')}
+        </button>
+        <DeclarationCheckbox
+          lang={lang}
+          id={ids.declaration}
+          label={declarationTextOf(kind, lang)}
+          hintId={ids.hint}
+          enabled={declaration.enabled}
+          checked={declaration.checked}
+          onChange={declaration.onChange}
+        />
+      </div>
+      <div className="rb-upload-side">
+        <details className="rb-upload-rulelist" open>
+          <summary>{t(lang, RULES_TITLE_KEYS[kind])}</summary>
+          {kind === 'photo' ? <PhotoRules lang={lang} /> : <SignatureRules lang={lang} />}
+        </details>
+        <Notice tone="warning">
+          <p id={ids.caution}>
+            <strong>{t(lang, 'upload.caution.lead')}</strong> <KeepUnits text={caution} />
+          </p>
+        </Notice>
+      </div>
     </section>
   );
 }
