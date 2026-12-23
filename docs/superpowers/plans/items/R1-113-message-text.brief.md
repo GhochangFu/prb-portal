@@ -27,6 +27,7 @@ A message that was sent before this item has no text and cannot get one later, s
 5. Update the README, the comments and the design (§16, §18) with D1 and D2.
 
 Tell the owner in the pull request, with a recommendation for each:
+
 - The staff password reset sends its code by e-mail. Is that code saved in clear too? Recommended: no, hide it. A person
   who reads the database could use it against a super admin account.
 - How long are the texts kept? The retention period is an open item of the Board (§19). Recommended: no delete job now.
@@ -34,6 +35,26 @@ Tell the owner in the pull request, with a recommendation for each:
 
 Order: R1-110 changes the same files (`processor.ts`, the adapters, later `templates.ts`). Start after PR #129 and the SMS
 relay pull request are merged, and cut or update this branch from main then.
+
+## Lead decisions of R1-113 (2026-12-23, before the test cases)
+
+- **L1 Migration.** `0033_notification_text.sql` (0032 is in pull request 135). 4 new columns, all null for old rows:
+  `subject`, `message_text`, `recipient`, `expires_at`. 1 check: only an e-mail row has a subject. No other check on the
+  new columns: an insert that the database refuses after a send gives a retry, thus a second message. Index
+  `notification_log_recipient_idx` on `(recipient, queued_at)`. No change of a right, a trigger or an audit function.
+- **L2 One rule for the text.** The processor makes the text 1 time in each run, before the expiry check, and gives the same
+  text to the adapter and to the row. Thus `sent`, `failed` and `expired` rows all have a text. An `expired` row has it too:
+  an earlier attempt that timed out can have reached the candidate, and the code has ended.
+- **L3 No text.** A text that cannot be rendered gives a row with a null subject and a null text. The result does not
+  change: `failed` with the code of the template error, and `expired` stays `expired`. The recipient and the end time are
+  in the row in each case.
+- **L4 NUL.** PostgreSQL cannot store the character U+0000. A text with it is sent as today, and the row has a null text.
+  Without this rule the insert fails after the send, and the retry sends the message again.
+- **L5 Staff password reset.** Until the owner answers, the row of the purpose `staff_password_reset` has `******` in place
+  of the code (the safe side: a hidden code can be shown for later messages, a saved code cannot be taken back). The
+  message itself does not change. The subject, the recipient and the end time are saved.
+- **L6 Rights.** As the brief says: `prb_app` SELECT and INSERT, `prb_read` none, no audit row.
+- **L7 `templates.ts`** does not change. The mask of L5 goes through the present renderer.
 
 ## R1-114: the message page in the admin console (later item, not on this branch)
 
