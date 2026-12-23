@@ -688,7 +688,8 @@ The usage messages are those of package 1.
   2. `parse(argv): Parsed`. `fallback` is `SMS_USAGE` when the first argument (after a first `--`)
      is `send-test-sms`, else `USAGE` (R9). `unknown option` and `the arguments are not valid` use
      `fallback`. The 1 positional must be `send-test-email` or `send-test-sms`: else
-     `new UsageError('unknown command', USAGE)`. Each later error uses the usage line of the
+     `new UsageError('unknown command', USAGE)`. More than 1 positional is `the arguments are not
+valid` with the usage line of the command. Each later error uses the usage line of the
      command. `--to`: `normalEmail(value)` for the e-mail command; for the SMS command
      `normalizeRecipient('sms', value)` in a `try` (the rule of today: the 10 digits); a
      `NotifyError` gives `option --to is not valid`. `--reason`: `normalReason`.

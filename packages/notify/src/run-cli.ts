@@ -151,10 +151,12 @@ function parse(argv: readonly string[]): Parsed {
     throw new UsageError('the arguments are not valid', fallback);
   }
   const [command] = parsed.positionals;
-  if (parsed.positionals.length !== 1 || (command !== EMAIL_COMMAND && command !== SMS_COMMAND)) {
+  if (command !== EMAIL_COMMAND && command !== SMS_COMMAND) {
     throw new UsageError('unknown command', USAGE);
   }
   const usage = usageOf(command);
+  // For example a --reason of 2 words with no quotes.
+  if (parsed.positionals.length !== 1) throw new UsageError('the arguments are not valid', usage);
   if (parsed.values.to === undefined) throw new UsageError('option --to is missing', usage);
   const to = normalTo(command, parsed.values.to);
   if (to === null) throw new UsageError('option --to is not valid', usage);
