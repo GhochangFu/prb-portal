@@ -11,6 +11,7 @@ import {
   createAdapters,
   startNotificationWorker,
   templatesFor,
+  unregisteredSmsCodes,
   validateTemplates,
   type EmailAdapter,
   type SmsAdapter,
@@ -216,6 +217,15 @@ async function startNotification(
         emailAdapter: config.notify.emailAdapter,
       },
       'notification_fake_senders_enabled',
+    );
+  }
+  // R1-110: the relay adapter refuses the SMS templates that wait for approval. 1 warn line at each
+  // start, with their codes. The worker starts.
+  const templateCodes = unregisteredSmsCodes(context.templates);
+  if (config.notify.smsAdapter === 'relay' && templateCodes.length > 0) {
+    context.logger.warn(
+      { event: 'sms_templates_not_registered', templateCodes },
+      'sms_templates_not_registered',
     );
   }
   const adapters = createAdapters(config.notify);
