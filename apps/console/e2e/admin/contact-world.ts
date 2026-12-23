@@ -57,6 +57,8 @@ export interface ContactE2e {
   accounts(): Promise<Record<AName, string>>;
   /** 1 application of the candidate in kpsi26, so that PU1 can read the candidate. */
   application(candidateId: string): Promise<void>;
+  /** A draft of the candidate in kpsi26, which closes at the time (a config time, +05:30). */
+  draftInClosingDrive(candidateId: string, closesAt: string): Promise<void>;
   /** Makes the request `completed`: 1 day earlier than its create, ended 1 hour after its start. */
   completeYesterday(requestId: string): Promise<void>;
   /** The rows of contact_request, the oldest first. */
@@ -93,6 +95,19 @@ export function contactWorld(world: World): ContactE2e {
           [candidateId, new Date(T0 - 86_400_000).toISOString()],
         );
       }),
+    async draftInClosingDrive(candidateId, closesAt) {
+      await helpdeskWorld(world).kpsi26Config({
+        opensAt: '2026-12-01T10:00:00+05:30',
+        closesAt,
+      });
+      await world.central(async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          "insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ('kpsi26', -1, $1, null, 'draft', null, null, $2::timestamptz, 1, false)",
+          [candidateId, new Date(T0 - 3_600_000).toISOString()],
+        );
+      });
+    },
     completeYesterday: (requestId) =>
       world.central(async (c) => {
         await c.query('set session_replication_role = replica');
@@ -155,6 +170,17 @@ export async function expectNoSecrets(
 
 export function field(page: Page, name: string): Locator {
   return page.getByRole('textbox', { name, exact: true });
+}
+
+/** Fills the form of a request for the mobile number, or for both values with an e-mail address. */
+export async function fillRequest(page: Page, mobile: string, email?: string): Promise<void> {
+  const kind = email === undefined ? 'Mobile number' : 'Both';
+  await page.getByRole('radio', { name: kind, exact: true }).check();
+  await field(page, 'New mobile number').fill(mobile);
+  if (email !== undefined) await field(page, 'New e-mail address').fill(email);
+  await page.getByLabel('Proof that you checked').selectOption('madhyamik_admit');
+  await field(page, 'Reference of the proof').fill(PROOF);
+  await field(page, 'Reason').fill(REASON);
 }
 
 /** Selects the button of the page after the hydration (it is disabled before). */
