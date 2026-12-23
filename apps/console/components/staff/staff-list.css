@@ -6,3 +6,8 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Space between the filter form and the warning above it, and the search box below it. */
+.staff-filters {
+  margin-block: var(--space-6);
+}

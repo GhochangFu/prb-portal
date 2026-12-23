@@ -6,6 +6,7 @@ import { Button, SelectField } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { roleLabel } from '../../lib/navigation';
 import { STAFF_TEXT } from '../../lib/staff-text';
+import './staff-list.css';
 
 export function StaffFilterForm({
   role,
@@ -17,7 +18,7 @@ export function StaffFilterForm({
   state: string | null;
 }): ReactElement {
   return (
-    <form method="get" action="/staff" className="rb-form">
+    <form method="get" action="/staff" className="rb-form staff-filters">
       <SelectField
         id="role"
         name="role"
