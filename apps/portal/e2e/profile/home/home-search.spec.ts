@@ -1,0 +1,74 @@
+// The search in the notices of the home page (R1-97 Task A9), and the page with no JavaScript.
+import { ORIGIN } from '../world';
+import { C2, expect, NAMES, panels, test } from './home-world';
+
+const SI = [
+  `The last date is near: ${NAMES.wbp_si_2024}. Apply by 7 April 2024, 11:59 pm.`,
+  `Applications are open: ${NAMES.wbp_si_2024}`,
+];
+
+test('TC-R1-97-33 search, no match, clear', async ({ page, drives }) => {
+  // A replaced version of wbp_cons_2024 exists. Its new version is live at the real time, which is
+  // after the clock: it gives no notice.
+  await drives.publishV2('wbp_cons_2024');
+  await drives.seedD4();
+  await drives.setClock(C2);
+  await page.goto('/');
+  const notices = page.locator('.rb-home-notice:visible');
+  const box = page.getByLabel('Search in the notices');
+  const status = page.locator('.rb-home-notices').getByRole('status');
+  await expect(box).toBeVisible();
+  await expect(notices).toHaveCount(4);
+  await page.waitForLoadState('networkidle');
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+
+  await box.pressSequentially(' wbp si');
+  await expect(notices.getByRole('link')).toHaveText(SI);
+  await expect(status).toHaveText('2 notices');
+
+  await box.fill('zzz');
+  await expect(notices).toHaveCount(0);
+  await expect(status).toHaveText('No notice has "zzz".');
+
+  await page.getByRole('button', { name: 'Clear the search' }).click();
+  await expect(notices).toHaveCount(4);
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+  await expect(status).toHaveText('');
+
+  await box.pressSequentially('zzz');
+  await expect(notices).toHaveCount(0);
+  await box.press('Escape');
+  await expect(notices).toHaveCount(4);
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+
+  expect(requests).toEqual([]);
+  expect(page.url()).toBe(`${ORIGIN}/`);
+});
+
+test('TC-R1-97-36 no JavaScript', async ({ browser, drives }) => {
+  await drives.setClock(C2);
+  const context = await browser.newContext({ baseURL: ORIGIN, javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const base of ['', '/bn']) {
+    await page.goto(base === '' ? '/' : base);
+    await expect(page.locator('.rb-home-hero h1')).toBeVisible();
+    await expect(page.locator('.rb-home-hero-actions a')).toHaveCount(2);
+    await expect(panels(page)).toHaveCount(2);
+    await expect(page.locator('ol.rb-home-steps > li:visible')).toHaveCount(4);
+    await expect(page.locator('.rb-home-ready li:visible')).toHaveCount(3);
+    const links = page.locator('.rb-home-notice:visible a');
+    await expect(links).toHaveCount(4);
+    for (const link of await links.all())
+      await expect(link).toHaveAttribute('href', `${base}/drives`);
+    await expect(page.locator('.rb-home-search:visible')).toHaveCount(0);
+    await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
+
+    // A visitor goes from the notice to the log-in page.
+    await links.first().click();
+    await expect(page).toHaveURL(new RegExp(`${base}/log-in\\?returnTo=`));
+  }
+  await context.close();
+});
