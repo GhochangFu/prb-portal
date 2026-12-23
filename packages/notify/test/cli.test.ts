@@ -3,10 +3,11 @@
 // the message: without the row, nothing is sent.
 import { APP_PASSWORD, SQL_USER_1, startAuditWorld, withAdmin } from '@prb/test-world';
 import type { AuditWorld } from '@prb/test-world';
-import { freePort, notifyTestEnv, testPassword } from '@prb/testing';
+import { freePort, notifyTestEnv, startMailpit, testPassword } from '@prb/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createZeptomailEmailAdapter } from '../src/index.js';
 import { runNotifyCli } from '../src/run-cli.js';
+import { mailpitMessages } from './support/mailpit-api.js';
 import {
   answerWith,
   apiError,
@@ -258,5 +259,43 @@ describe('send-test-email', () => {
     const rows = (await events()).slice(before.length);
     expect(rows).toHaveLength(2);
     expect(new Set(rows.map((row) => row.request_id))).toEqual(references);
+  });
+
+  it('TC-R1-110-41 sends through the adapter that it makes from the settings', async () => {
+    const mailpit = await startMailpit();
+    try {
+      const before = await events();
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await runNotifyCli(
+        ['send-test-email', '--to', TO, '--reason', REASON],
+        {
+          NODE_ENV: 'test',
+          ...notifyTestEnv(),
+          EMAIL_ADAPTER: 'smtp',
+          SMTP_URL: mailpit.smtpUrl,
+          CENTRAL_DATABASE_URL: audit.appUrl,
+        },
+        { out: (line) => out.push(line), err: (line) => err.push(line) },
+      );
+      expect(err).toEqual([]);
+      expect(code).toBe(0);
+      expect(JSON.parse(out[0] ?? '')).toMatchObject({
+        event: 'test_email_accepted',
+        provider: 'smtp',
+      });
+      const messages = await mailpitMessages(mailpit.apiUrl);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.To.map((to) => to.Address)).toEqual([TO]);
+      expect(messages[0]?.Subject).toBe(TEST_SUBJECT);
+      expect(messages[0]?.Text.trim()).toBe(TEST_TEXT);
+      const rows = (await events()).slice(before.length);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        new_value: { provider: 'smtp', recipientMasked: 'kn***@example.test' },
+      });
+    } finally {
+      await mailpit.stop();
+    }
   });
 });

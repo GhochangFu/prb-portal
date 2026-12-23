@@ -62,6 +62,11 @@ function redact(text: string, secrets: readonly string[]): string {
     .replace(/smtps?:\/\/\S+/g, 'smtp://***');
 }
 
+function holdsSecret(text: string, secrets: readonly string[]): boolean {
+  const lower = text.toLowerCase();
+  return secrets.some((secret) => lower.includes(secret.toLowerCase()));
+}
+
 // The first argument that starts with -- and is not an option of the command. Its name only, with
 // no value (--key=x gives 'key').
 function unknownOption(args: readonly string[]): string | undefined {
@@ -216,6 +221,8 @@ export async function runNotifyCli(
   try {
     const { to, reason } = parse(argv);
     secrets.push(to);
+    // The audit row is INSERT-only: a secret or the full address in the reason would stay there.
+    if (holdsSecret(reason, secrets)) throw new UsageError('option --reason is not valid');
     const config = loadNotifyConfig(env);
     if (config.emailAdapter === 'memory') {
       safe.err(MEMORY_LINE);
