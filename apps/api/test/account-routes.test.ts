@@ -49,6 +49,8 @@ const PUBLIC_ROUTES = [
   'POST /candidate/v1/password-reset/otp',
   'POST /candidate/v1/password-reset/verify',
   'POST /candidate/v1/password-reset/complete',
+  // R1-105: the codes of a contact change request of the staff.
+  'POST /candidate/v1/contact-request/codes',
 ].sort();
 
 // All routes of the candidate group: the public routes and the routes with a session. Pre-flight
@@ -171,6 +173,10 @@ function validBodies(): Record<string, unknown> {
       verificationToken: token,
       newPassword: P3,
     },
+    'POST /candidate/v1/contact-request/codes': {
+      registrationNo: 'WBPRB26R0000001',
+      dateOfBirth: '2003-08-14',
+    },
     [`PUT ${PASSWORD}`]: { currentPassword: P1, newPassword: P3 },
     [`POST ${CONTACT_OTP}`]: { channel: 'sms', target: 'old', newValue: '9876500003' },
     [`POST ${CONTACT_VERIFY}`]: {
@@ -225,7 +231,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(80);
+    expect(routes).toHaveLength(81);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',
@@ -265,7 +271,7 @@ describe('the routes of the candidate group', () => {
     await w.seedA1();
     await w.startW();
     const c = await w.c();
-    expect(PUBLIC_WRITE_ROUTES).toHaveLength(8);
+    expect(PUBLIC_WRITE_ROUTES).toHaveLength(9);
     const bodies = validBodies();
     const rows = await accountRows(w);
 
