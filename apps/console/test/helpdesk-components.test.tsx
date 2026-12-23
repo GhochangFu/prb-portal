@@ -285,7 +285,7 @@ describe('the call of the detail page', () => {
   });
 
   it('TC-R1-25-73 (unit) getHelpdeskCandidate reads the lower-case ID and makes no call for a bad ID', async () => {
-    const answer = { candidateId: H1, registrationNo: 'WBPRB26R0000001' };
+    const answer = { candidateId: H1, registrationNo: 'WBPRB26R0000001', contactRequests: [] };
     const fetchMock = vi.fn(() => Promise.resolve(Response.json(answer, { status: 200 })));
     vi.stubGlobal('fetch', fetchMock);
     vi.resetModules();

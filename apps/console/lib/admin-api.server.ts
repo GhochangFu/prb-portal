@@ -3,6 +3,7 @@
 // and the client address of the browser (D8), with no cache and a time limit. The console decides
 // no permission: the admin group checks each call.
 import 'server-only';
+import type { CandidateRequestView } from './contact-view';
 import { consoleEnv, consoleFilesOrigin } from './console-env';
 import {
   ENTRY_ID,
@@ -583,6 +584,7 @@ export interface HelpdeskCandidateAnswer {
   registeredAt: string;
   profile: unknown; // the ProfileView of the admin group, shown with profileGroups()
   applications: HelpdeskApplication[];
+  contactRequests: CandidateRequestView[]; // R1-105: newest first, with no contact value
 }
 
 /** GET /admin/v1/helpdesk/candidates/:id. An id that fails CANDIDATE_ID makes no call: not_found. */

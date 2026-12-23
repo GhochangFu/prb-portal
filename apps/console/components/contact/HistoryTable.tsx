@@ -1,5 +1,6 @@
 // The contact change requests of 1 candidate (R1-105, ruling R8), the newest first, also a request
-// that the candidate refused. It has no contact value.
+// that the candidate refused. The candidate page of the contact changes and the helpdesk detail show
+// it. It has no contact value, and no link: a helpdesk user cannot open a request.
 import { DataTable } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { formatFrom, lostWord, type CandidateRequestView } from '../../lib/contact-view';
@@ -27,6 +28,7 @@ export function HistoryTable({
             { key: 'requestedBy', label: CONTACT_TEXT.requestedBy },
             { key: 'completableFrom', label: CONTACT_TEXT.completableFrom },
             { key: 'expiresAt', label: CONTACT_TEXT.expiresAt },
+            { key: 'endedAt', label: CONTACT_TEXT.endedAt },
           ]}
           rows={requests.map((request) => ({
             requestedAt: formatTime(request.requestedAt),
@@ -35,6 +37,7 @@ export function HistoryTable({
             requestedBy: request.requestedByName,
             completableFrom: formatFrom(request.completableFrom),
             expiresAt: formatTime(request.expiresAt),
+            endedAt: request.endedAt === null ? CONTACT_TEXT.notEnded : formatTime(request.endedAt),
           }))}
         />
       )}
