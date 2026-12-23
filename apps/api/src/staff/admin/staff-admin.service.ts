@@ -79,6 +79,7 @@ export interface StaffView {
   status: StaffStatus;
   totpEnabled: boolean;
   passwordMustChange: boolean;
+  firstPasswordExpiresAt: string | null; // null: the account has no first password (R1-106)
   permissions: StaffPermissionView[];
 }
 
@@ -150,6 +151,7 @@ function viewOf(account: StaffAccount, grants: readonly StaffGrant[]): StaffView
     status: account.status,
     totpEnabled: account.totpEnabledAt !== null,
     passwordMustChange: account.passwordMustChange,
+    firstPasswordExpiresAt: account.firstPasswordExpiresAt?.toISOString() ?? null,
     permissions: grants.filter((grant) => grant.accountId === account.id).map(permissionOf),
   };
 }
@@ -195,7 +197,7 @@ export class StaffAdminService {
   create(
     call: AdminCall,
     input: { email: string; name: string; role: string; reason?: string },
-  ): Promise<{ id: string; initialPassword: string }> {
+  ): Promise<{ id: string; initialPassword: string; firstPasswordExpiresAt: string }> {
     return this.guarded(call, async () => {
       const reason = reasonOf(input.reason);
       let email: string;
@@ -213,6 +215,7 @@ export class StaffAdminService {
       const id = randomUUID();
       const initialPassword = newFirstPassword();
       const at = now();
+      const firstPasswordExpiresAt = this.firstPasswordEnd(at);
       const passwordHash = await hasher.hash(initialPassword);
       const context = call.auditOf({
         action: 'staff.create',
@@ -230,7 +233,7 @@ export class StaffAdminService {
             name,
             role,
             passwordHash,
-            firstPasswordExpiresAt: this.firstPasswordEnd(at),
+            firstPasswordExpiresAt,
             now: at,
           }),
         );
@@ -238,7 +241,7 @@ export class StaffAdminService {
         if (error instanceof StaffConflictError) throw refused(409, 'staff_email_taken');
         throw error;
       }
-      return { id, initialPassword };
+      return { id, initialPassword, firstPasswordExpiresAt: firstPasswordExpiresAt.toISOString() };
     });
   }
 
