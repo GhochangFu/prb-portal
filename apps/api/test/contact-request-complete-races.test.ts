@@ -55,7 +55,7 @@ describe('the races of the completion', () => {
       expect(await w.auditEvents(CHANGE)).toHaveLength(run);
       expect(await updates()).toHaveLength(run);
       // 2 SMS to the old and to the new number, and 1 e-mail.
-      expect(await otherJobs(w)).toHaveLength(run * 5);
+      expect(await otherJobs(w)).toHaveLength(run * 3);
     }
   });
 

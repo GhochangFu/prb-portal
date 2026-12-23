@@ -102,7 +102,7 @@ describe('the codes of the completion', () => {
     expect((await postComplete(c, PERSON_1, sent)).status).toBe(204);
     const before = await tables(w);
     const notices = (await otherJobs(w)).length;
-    expect(notices).toBe(5);
+    expect(notices).toBe(3); // 2 SMS and 1 e-mail
 
     expectInvalid(await postComplete(c, PERSON_1, sent));
     expect(await tables(w)).toEqual(before);

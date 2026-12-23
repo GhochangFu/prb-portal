@@ -550,7 +550,7 @@ describe('the requests of 1 candidate', () => {
     const warnings = async () =>
       (await w.jobPayloads()).filter((job) => job.purpose === 'contact_request_warning');
     const old = await warnings();
-    expect(old).toHaveLength(3);
+    expect(old).toHaveLength(2); // 1 SMS and 1 e-mail
     const again = await create(m, pa1.cookie, body);
     expect(again.status, again.text).toBe(201);
     expect(again.body).toMatchObject({
@@ -558,7 +558,7 @@ describe('the requests of 1 candidate', () => {
       completableFrom: iso(60 + DAY_SECONDS),
       expiresAt: iso(60 + LIFE),
     });
-    expect((await warnings()).length - old.length).toBe(3);
+    expect((await warnings()).length - old.length).toBe(2);
     const page = await m.send('get', `${CANDIDATE_PAGE}/${a1.id}`, { cookie: pa1.cookie });
     const { requests } = page.body as { requests: { state: string }[] };
     expect(requests.map((item) => item.state)).toEqual(['waiting', 'refused']);
