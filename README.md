@@ -1774,6 +1774,7 @@ its clear by a password reset write 1 audit event each (R1-46), with no `audit_c
 | `account.password_change` | `candidate`, the account | A password change.                                                                                                                                                                                                                                                                |
 | `account.password_rehash` | `candidate`, the account | A login made a new hash with higher Argon2 settings.                                                                                                                                                                                                                              |
 | `account.contact_change`  | `candidate`, the account | A change of the mobile number or the e-mail address. `old_value` and `new_value` have the old and the new value.                                                                                                                                                                  |
+| `account.contact_change`  | `anonymous`, no actor ID | A completed staff request (R1-105). Masked values: see [the contact change requests](#audit-actions-of-the-contact-change-requests).                                                                                                                                              |
 | `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit, at most 1 row for each account (or login text with no account) and scope in a window. With no account: `anonymous`, no actor ID, no object ID. |
 | `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                                                                                                         |
 
@@ -3030,6 +3031,7 @@ the e-mail. No audit value has a password, a secret, a code or a hash: `audit_ch
 | `staff.password_reset_requested` | A request of a reset code that the limit allowed (R1-45). Actor `anonymous`; `object_id` the account or null; `new_value` `{ "result": "sent" \| "limited" \| "not_allowed" \| "no_account" }` (`limited`: an OTP limit of R1-05 sent no code). Never the e-mail                                                              |
 | `staff.password_reset`           | The complete of a reset wrote the new password (R1-45). Actor `anonymous`; `object_id` the account; the hash only as the redacted marker                                                                                                                                                                                      |
 | `staff.session_extended`         | "Stay signed in": the idle end moved (R1-52). The actor is the account; `new_value` `{ "expiresInSeconds" }`                                                                                                                                                                                                                  |
+| `staff.second_factor_renewed`    | A new TOTP code renewed the second factor of the session (R1-105). The actor is the account                                                                                                                                                                                                                                   |
 
 ### Redis keys of the staff login
 
@@ -3095,7 +3097,7 @@ session. The browser never names the role, the permission or the scope.
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage` and `config.publish`.                                                                                                                             |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read` and `corrigendum.approve` in all drives. No grant.                                                                         |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read`, `corrigendum.approve` and `candidate.contact_change` in all drives. No grant.                                             |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
@@ -3103,28 +3105,30 @@ The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/ca
 grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a grant of
 `duplicate.check` has no drive.
 
-| Code                  | Scopes of a grant                                                                | Roles                                  |
-| --------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
-| `staff.manage`        | all (no grant)                                                                   | `super_admin`                          |
-| `audit.read`          | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
-| `audit.export`        | all (no grant)                                                                   | `super_admin`                          |
-| `dashboard.read`      | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
-| `results.confirm`     | drive                                                                            | `super_admin`, `prb_admin`             |
-| `helpdesk.search`     | drive                                                                            | `super_admin`, `prb_user`              |
-| `verification.work`   | drive, board, venue                                                              | `super_admin`, `prb_user`              |
-| `document.check`      | drive, board, venue                                                              | `super_admin`, `prb_user`              |
-| `interview.marks`     | drive, venue                                                                     | `super_admin`, `prb_user`              |
-| `payment.reconcile`   | drive                                                                            | `super_admin`, `prb_user`              |
-| `caste_change.review` | drive                                                                            | `super_admin`, `prb_user`              |
-| `duplicate.review`    | drive                                                                            | `super_admin`, `prb_user`              |
-| `duplicate.check`     | all (a grant with no drive)                                                      | `super_admin`, `prb_user`              |
-| `duplicate.unlink`    | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
-| `duplicate.read`      | all (no grant; a `prb_user` has it through an active grant of `duplicate.check`) | `super_admin`, `prb_admin`, `prb_user` |
-| `hold.decide`         | all, drive (built-in; no grant)                                                  | `super_admin`, `prb_admin`             |
-| `esahaj.kiosk`        | drive                                                                            | `super_admin`, `vle_operator`          |
-| `config.publish`      | drive (no grant)                                                                 | `super_admin`                          |
-| `config.read`         | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
-| `corrigendum.approve` | drive (no grant)                                                                 | `prb_admin`                            |
+| Code                              | Scopes of a grant                                                                | Roles                                  |
+| --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
+| `staff.manage`                    | all (no grant)                                                                   | `super_admin`                          |
+| `audit.read`                      | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `audit.export`                    | all (no grant)                                                                   | `super_admin`                          |
+| `dashboard.read`                  | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `results.confirm`                 | drive                                                                            | `super_admin`, `prb_admin`             |
+| `helpdesk.search`                 | drive                                                                            | `super_admin`, `prb_user`              |
+| `verification.work`               | drive, board, venue                                                              | `super_admin`, `prb_user`              |
+| `document.check`                  | drive, board, venue                                                              | `super_admin`, `prb_user`              |
+| `interview.marks`                 | drive, venue                                                                     | `super_admin`, `prb_user`              |
+| `payment.reconcile`               | drive                                                                            | `super_admin`, `prb_user`              |
+| `caste_change.review`             | drive                                                                            | `super_admin`, `prb_user`              |
+| `duplicate.review`                | drive                                                                            | `super_admin`, `prb_user`              |
+| `duplicate.check`                 | all (a grant with no drive)                                                      | `super_admin`, `prb_user`              |
+| `duplicate.unlink`                | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `duplicate.read`                  | all (no grant; a `prb_user` has it through an active grant of `duplicate.check`) | `super_admin`, `prb_admin`, `prb_user` |
+| `hold.decide`                     | all, drive (built-in; no grant)                                                  | `super_admin`, `prb_admin`             |
+| `esahaj.kiosk`                    | drive                                                                            | `super_admin`, `vle_operator`          |
+| `config.publish`                  | drive (no grant)                                                                 | `super_admin`                          |
+| `config.read`                     | drive (no grant)                                                                 | `super_admin`, `prb_admin`             |
+| `corrigendum.approve`             | drive (no grant)                                                                 | `prb_admin`                            |
+| `candidate.contact_change`        | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
+| `candidate.contact_change_review` | all (no grant)                                                                   | `super_admin`                          |
 
 No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29),
 `audit.export` (R1-28) or `duplicate.read` (R1-26): only the built-in rules of the roles apply.
@@ -3664,6 +3668,198 @@ No log line has a candidate value, a search text, a file key, a signed link or a
 
 The console e2e (`pnpm --filter console test:e2e`) needs the API built first:
 `pnpm --filter api... build`.
+
+## Staff change of a lost mobile number or e-mail address
+
+R1-105 (design §7, §10; owner decisions of 2026-12-23). A candidate who lost the mobile number, the
+e-mail address or both cannot use the self-service change. A PRB admin checks a proof and opens a
+request. The candidate confirms it with 1 code to the mobile number and 1 code to the e-mail
+address: the new value for a lost value, the present value for the other. Staff never see or enter a
+code.
+
+The portal pages of the candidate step are `/contact-request` and `/bn/contact-request`. They are
+not built yet: they come after pull request #127. Until then the portal has no page for the 4
+candidate routes below, and no page with "I have a contact change request" or "This was not me".
+
+The risk: when both values are lost, each code goes to a value that 1 staff member entered. The
+limits of this risk are the warnings to the old values, the wait of 24 hours, the cancel by a super
+admin, the daily limit of each staff member, the audit log, and the refusal for a hold or a link.
+
+### The states of a request
+
+1 table holds the requests: `contact_request` (central migration `0031_contact_request.sql`). The
+state changes only through the 4 functions of the migration and 1 trigger on `candidate_account`.
+The API login has only `SELECT` on the table. An account has at most 1 open request.
+
+| State       | How a request gets it                                                             |
+| ----------- | --------------------------------------------------------------------------------- |
+| `waiting`   | A create. It is open until 72 hours after the create.                             |
+| `completed` | The candidate gave the 2 right codes.                                             |
+| `cancelled` | A super admin cancelled it, with a reason.                                        |
+| `refused`   | The candidate logged in and selected "This was not me".                           |
+| `expired`   | 72 hours passed. No job runs: a read shows `expired`, and a later create saves it |
+| `invalid`   | It ended for the reason of `end_reason`.                                          |
+
+The values of `end_reason` are `replaced` (a new request of staff took its place), `value_changed`
+(the number or the address of the account changed), `value_taken` (another account has the new
+value), `on_hold`, `linked` (the 2 are found at the completion) and `notice_failed` (a warning did
+not go into the queue). A warning goes to the old mobile number and to the old e-mail address. The
+wait starts when the warnings are in the queue: 24 hours when both values are lost, else no wait.
+Before that, no code goes out and nothing completes. There is no exception when a drive closes
+during the wait: the console tells the PRB admin.
+
+### Routes of the contact change requests
+
+Admin group (`/admin/v1`):
+
+| Route                                           | Permission                        | Body and answers                                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /contact-requests/find`                   | `candidate.contact_change`        | `{ "kind", "value", "dateOfBirth"? }`; `kind` is `registration_no`, `mobile`, `email` or `name_dob`. `200` `{ "items", "more" }` with masked values.                                                                                                                   |
+| `GET /contact-requests/candidates/:candidateId` | `candidate.contact_change`        | `200`: the candidate, masked values, the earlier requests and the drives of the candidate that close in the next 24 hours. `404` `candidate_not_found`.                                                                                                                |
+| `POST /contact-requests`                        | `candidate.contact_change`        | `{ "candidateId", "lost", "newMobile"?, "newEmail"?, "proofKind", "proofReference", "reason", "replaces"? }`; `lost` is `mobile`, `email` or `both`; `proofKind` is `madhyamik_admit` (a placeholder list). `201` `{ "id", "state", "completableFrom", "expiresAt" }`. |
+| `GET /contact-requests?state=open&cursor=`      | `candidate.contact_change_review` | `200` `{ "items", "nextCursor" }`: 50 requests, newest first, masked values, `bothLost`. With no `state`, all requests.                                                                                                                                                |
+| `GET /contact-requests/:id`                     | `candidate.contact_change_review` | `200`: also the proof, the reason and the name of the staff member who ended it. `404` `request_not_found`.                                                                                                                                                            |
+| `POST /contact-requests/:id/cancel`             | `candidate.contact_change_review` | `{ "reason" }`. `204`. `403` `second_factor_required`, `404` `request_not_found`, `409` `request_not_open`. No message goes out.                                                                                                                                       |
+| `POST /session/second-factor/renew`             | a staff session                   | `{ "code" }` of the authenticator app. `204`. `401` `second_factor_invalid`, `409` `enrolment_required`, `429` `too_many_requests`.                                                                                                                                    |
+
+The create and the cancel need a second factor of the same session that is less than 300 s old
+(the login or the renew), else `403` `second_factor_required`. Redis holds the time in
+`staff:2f:recent:<h>`, a keyed hash of the session token. A wrong code of the renew counts with the
+wrong codes of the login.
+
+The other answers of the create are `400`, `404` `candidate_not_found`, `409` `account_exists` (with
+`field`), `account_on_hold`, `account_linked`, `request_open`, `request_not_open` (`replaces` is not
+the open request) and `email_required` (a lost mobile number of an account with no e-mail address:
+select `both`), `429` `daily_limit_reached` (with `Retry-After` to 00:00 IST) and `503`
+`notice_failed`. The limit is `CONTACT_CHANGE_DAILY_LIMIT` requests of 1 staff member in 1 IST day;
+a request that ended as `notice_failed` does not count.
+
+The console pages are `/contact-changes` and `/contact-changes/candidates/<id>`
+(`candidate.contact_change`), and `/contact-changes/requests` (`?view=all`) and
+`/contact-changes/requests/<id>` (`candidate.contact_change_review`). The detail of the helpdesk also
+shows the requests of the candidate, with no contact value.
+
+Candidate group (`/candidate/v1`):
+
+| Route                                  | Session | Body and answers                                                                                                                                       |
+| -------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /contact-request/codes`          | public  | `{ registrationNo, dateOfBirth, botCheck? }`. `202` `{ "status": "accepted", "expiresInSeconds", "resendAfterSeconds": 60 }`. Bot check `otp_request`. |
+| `POST /contact-request/complete`       | public  | `{ registrationNo, dateOfBirth, mobileCode, emailCode }`. `204`, no cookie. `422` `otp_invalid` for each refusal.                                      |
+| `GET /account/contact-request`         | yes     | `200` `{ "open": false }` or `{ "open": true, "lost", "createdAt", "completableFrom", "expiresAt" }`.                                                  |
+| `POST /account/contact-request/refuse` | yes     | `{}`. "This was not me": `204`, the request is `refused`. `409` `request_not_open`.                                                                    |
+
+The answers of the 2 public routes do not show if an account or a request exists. They also give
+`400`, `415`, `403` (another `Origin`) and `429`. A completion changes the value or values in 1
+transaction, ends each session and each device trust of the account, and sends the notices to the
+old and the present values. It does not change the password: the candidate sets a new one with the
+password reset.
+
+### Limits of the public steps
+
+| Limit                                            | Value                                                    |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| Requests of 1 IP address, the 2 public routes    | 30 in 600 s (`429`)                                      |
+| Life of a set of 2 codes                         | `OTP_TTL_SECONDS`; 5 tries; a right pair is valid 1 time |
+| New set of 1 request                             | after 60 s; at most 10 sets                              |
+| Sets for 1 registration number and date of birth | 5 in 1 hour                                              |
+| Completions for 1 registration number and date   | 10 in 1 hour                                             |
+| Completions of 1 request                         | 20                                                       |
+
+A limit of a set or of an account does not change the answer: `202` with no code, or `422`. The
+Redis keys are `cr:ip:<h>:<window>`, `cr:pair:<h>`, `cr:cool:<h>`, `cr:sets:<h>`, `cr:tries:<h>` and
+`cr:acct:<codes|complete>:<h>:<window>`, with keyed hashes only.
+
+### Audit actions of the contact change requests
+
+The object is `contact_request` with the request ID, or `candidate` for `candidate_read`.
+The values of an event are masked, and have no proof reference. The reason of a create or a cancel
+is in the `reason` column: do not write a contact value in it. In `audit_change`, the 4 contact
+values and the proof reference of `contact_request` are redacted markers; the row of
+`candidate_account` has the old and the new value, as for each contact change.
+
+| Action                           | When                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| `contact_request.find`           | A search of the finder (the kind and the candidate IDs, no search text)           |
+| `contact_request.candidate_read` | A read of the page of 1 candidate                                                 |
+| `contact_request.create`         | A new request                                                                     |
+| `contact_request.warn`           | The warnings are in the queue: the wait starts                                    |
+| `contact_request.invalidate`     | A request ended as `invalid` at the create or at the completion                   |
+| `contact_request.list`           | A read of the list                                                                |
+| `contact_request.read`           | A read of 1 request                                                               |
+| `contact_request.cancel`         | A super admin cancelled                                                           |
+| `contact_request.refuse`         | The candidate selected "This was not me"                                          |
+| `account.contact_change`         | The completion (actor `anonymous`; `new_value` has `requestId` and `requestedBy`) |
+
+The trigger writes no `audit_event` when it ends a request as `value_changed`: `audit_change` has
+the change of the row.
+
+### Log events of the contact change requests
+
+No line has a contact value, a code, a registration number, a date of birth, a proof reference or a
+reason. An error line has `errorName` and `errorCode`. In `contact_review_error`,
+`contact_request_admin_error` and `contact_finder_error`, `accountId` is the staff member.
+
+| Event                                 | Level | Fields                                                               |
+| ------------------------------------- | ----- | -------------------------------------------------------------------- |
+| `contact_request_created`             | info  | `contactRequestId`, `candidateId`, `staffId`, `lost`, `requestId`    |
+| `contact_request_completed`           | info  | `contactRequestId`, `accountId`, `requestId`                         |
+| `contact_request_cancelled`           | info  | `contactRequestId`, `staffId`, `requestId`                           |
+| `contact_request_refused`             | warn  | `contactRequestId`, `accountId`, `staffId` (who opened), `requestId` |
+| `contact_request_notice_failed`       | error | `contactRequestId`, `requestId` (the create gave `503`)              |
+| `contact_request_invalidate_failed`   | error | `contactRequestId`, `requestId` (the row cannot complete)            |
+| `contact_request_code_enqueue_failed` | error | `requestId` (the codes did not go out; the candidate asks again)     |
+| `contact_request_end_sessions_failed` | error | `accountId`, `requestId` (the second end of the sessions failed)     |
+| `contact_request_failed`              | error | `requestId` (a public route gave `500`)                              |
+| `contact_request_account_error`       | error | `requestId` (a session route gave `500`)                             |
+| `contact_request_admin_error`         | error | `accountId`, `requestId` (the create gave `500`)                     |
+| `contact_review_error`                | error | `accountId`, `requestId` (the list, the read or the cancel: `500`)   |
+| `contact_finder_error`                | error | `accountId`, `requestId` (the finder gave `500`)                     |
+| `staff_second_factor_renew_error`     | error | `accountId`, `requestId` (the renew gave `500`)                      |
+| `staff_recent_factor_failed`          | error | `accountId`, `requestId` (the login succeeds; renew the factor)      |
+
+### Messages of the contact change requests
+
+The SMS and e-mail texts of this flow are in English only (owner decision of 2026-12-23). The DLT
+template IDs, the header and the portal address in the texts (`PORTAL_ADDRESS_TEXT`) are
+**placeholders** (see [DLT values](#dlt-values)). Before production, the Board must register a DLT
+text for each SMS, above all for the warning to the old number.
+
+| Template                              | Channel | DLT template ID       | When                                             |
+| ------------------------------------- | ------- | --------------------- | ------------------------------------------------ |
+| `otp_contact_request_sms`             | sms     | `1007000000000000021` | The code to the mobile number                    |
+| `otp_contact_request_email`           | email   | —                     | The code to the e-mail address                   |
+| `contact_request_warning_sms_en`      | sms     | `1007000000000000022` | The create, to the old number                    |
+| `contact_request_warning_email`       | email   | —                     | The create, to the old address                   |
+| `contact_request_message_sms_en`      | sms     | `1007000000000000024` | The create, to the new number (no wait)          |
+| `contact_request_message_email`       | email   | —                     | The create, to the new address (no wait)         |
+| `contact_request_message_wait_sms_en` | sms     | `1007000000000000026` | The create of `both`, with `completableFrom`     |
+| `contact_request_message_wait_email`  | email   | —                     | The create of `both`, with `completableFrom`     |
+| `contact_request_done_sms_en`         | sms     | `1007000000000000028` | The completion, to the old and the present value |
+| `contact_request_done_email`          | email   | —                     | The completion, to the old and the present value |
+
+### Runbook: cancel a request ("this was not me")
+
+The owner of an old number or address calls the helpdesk and says "this was not me".
+
+1. The helpdesk finds the candidate. The detail shows the requests and their states. It gives the
+   case to a super admin at once: a request with 1 lost value can complete without a wait.
+2. The super admin checks that the caller is the candidate, then finds the request on
+   `/contact-changes` (the page of the candidate) or on `/contact-changes/requests`.
+3. **State `waiting`:** open the request, enter the reason and cancel it. Enter the authenticator
+   code when the console asks. Nothing on the account changed, and no message goes out.
+4. **State `completed`:** nobody can cancel it. Read the request (the staff member, the proof, the
+   reason) and the audit log.
+5. If you suspect the staff member, disable the account
+   (`POST /admin/v1/staff/:id/disable`). Then cancel each open request of that staff member: a
+   disable does not end them.
+6. To give the account back, check the proof of the candidate. A PRB admin or a super admin opens a
+   new request with the values of the candidate as the new values. The same rules apply: the
+   warnings go to the values that are now on the account, both values wait 24 hours, a hold or a
+   link refuses it, and the daily limit counts it. After the completion, the candidate resets the
+   password.
+7. The person who holds the account now can select "This was not me" for that new request, and it
+   ends. This release has no function that locks a candidate account or changes the values without
+   the codes. Then send the case to the project lead and the Board.
 
 ## Held applications
 
