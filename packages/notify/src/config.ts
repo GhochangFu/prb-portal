@@ -26,13 +26,15 @@ export interface OtpConfig {
 // The settings of the worker: all settings.
 export interface NotifyConfig extends OtpConfig {
   concurrency: number;
-  smsAdapter: 'fake';
+  smsAdapter: 'fake' | 'relay';
+  smsRelayUrl?: string; // only with smsAdapter 'relay': an https: origin, with no `/` at the end
   emailAdapter: 'memory' | 'smtp' | 'zeptomail';
   smtpUrl?: string;
   // Only with emailAdapter 'zeptomail'. The key is a secret: never log it.
   zeptomailApiKey?: string;
   zeptomailApiUrl?: string; // an https: origin, with no `/` at the end
   emailFrom: string;
+  // 19 digits, or '' with smsAdapter 'relay' and no SMS_DLT_ENTITY_ID.
   smsDltEntityId: string;
   // Owner decision O7: true lets a NODE_ENV that is not development or test load the fake SMS and
   // the memory email adapters (for example a staging system). Default false.
@@ -66,11 +68,11 @@ function urlWithScheme(schemes: readonly string[]) {
 // The key alone, without the scheme `Zoho-enczapikey`: visible ASCII characters with no space.
 const ZEPTOMAIL_KEY = /^[\x21-\x7e]{16,1024}$/;
 // An https: origin: a host name and an optional port. No user, path, query or fragment.
-const ZEPTOMAIL_URL = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?\/?$/;
+const HTTPS_ORIGIN = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?\/?$/;
 
-// The origin of a good ZEPTOMAIL_API_URL. Else null.
-function zeptomailOrigin(value: string | undefined): string | null {
-  if (value === undefined || !ZEPTOMAIL_URL.test(value) || !URL.canParse(value)) return null;
+// The origin of a good value of ZEPTOMAIL_API_URL or SMS_RELAY_URL. Else null.
+function httpsOrigin(value: string | undefined): string | null {
+  if (value === undefined || !HTTPS_ORIGIN.test(value) || !URL.canParse(value)) return null;
   return new URL(value).origin;
 }
 
@@ -100,7 +102,9 @@ const otpSchema = z.object({
 
 const notifySchema = otpSchema.extend({
   NOTIFY_CONCURRENCY: wholeNumber(1, 100, 20),
-  SMS_ADAPTER: z.enum(['fake']),
+  SMS_ADAPTER: z.enum(['fake', 'relay']),
+  // loadNotifyConfig checks this value, only with SMS_ADAPTER=relay.
+  SMS_RELAY_URL: z.string().optional(),
   EMAIL_ADAPTER: z.enum(['memory', 'smtp', 'zeptomail']),
   SMTP_URL: urlWithScheme(['smtp:', 'smtps:']).optional(),
   // loadNotifyConfig checks these 2 values, only with EMAIL_ADAPTER=zeptomail.
@@ -110,7 +114,11 @@ const notifySchema = otpSchema.extend({
     .string()
     .refine((value) => normalEmail(value) !== null)
     .transform((value) => normalEmail(value) ?? value),
-  SMS_DLT_ENTITY_ID: z.string().regex(/^[0-9]{19}$/),
+  // loadNotifyConfig requires it, except with SMS_ADAPTER=relay: the relay does not use it.
+  SMS_DLT_ENTITY_ID: z
+    .string()
+    .regex(/^[0-9]{19}$/)
+    .optional(),
   // Exactly true or false. Not set: false.
   NOTIFY_ALLOW_FAKE_SENDERS: z
     .enum(['true', 'false'])
@@ -131,11 +139,21 @@ function zeptomailValues(
 ): Pick<NotifyConfig, 'zeptomailApiKey' | 'zeptomailApiUrl'> {
   if (env.EMAIL_ADAPTER !== 'zeptomail') return {};
   const key = env.ZEPTOMAIL_API_KEY;
-  const origin = zeptomailOrigin(env.ZEPTOMAIL_API_URL);
+  const origin = httpsOrigin(env.ZEPTOMAIL_API_URL);
   const goodKey = key !== undefined && ZEPTOMAIL_KEY.test(key);
   if (!goodKey) bad.add('ZEPTOMAIL_API_KEY');
   if (origin === null) bad.add('ZEPTOMAIL_API_URL');
   return goodKey && origin !== null ? { zeptomailApiKey: key, zeptomailApiUrl: origin } : {};
+}
+
+// The address of the SMS relay. With another SMS adapter it is ignored: the result is empty. A bad
+// value adds 'SMS_RELAY_URL' to `bad`.
+function relayValues(env: NodeJS.ProcessEnv, bad: Set<string>): Pick<NotifyConfig, 'smsRelayUrl'> {
+  if (env.SMS_ADAPTER !== 'relay') return {};
+  const origin = httpsOrigin(env.SMS_RELAY_URL);
+  if (origin !== null) return { smsRelayUrl: origin };
+  bad.add('SMS_RELAY_URL');
+  return {};
 }
 
 // Only the paths of the issues: an issue can hold the received value.
@@ -173,7 +191,9 @@ export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
 
 // The worker: all settings. A NODE_ENV that is not development or test refuses the fake SMS
 // adapter and the memory email adapter: they never send a real message. NOTIFY_ALLOW_FAKE_SENDERS
-// =true allows them (owner decision O7); the worker then writes a warn line at each start.
+// =true allows them (owner decision O7); the worker then writes a warn line at each start. The SMS
+// adapter relay is not a fake adapter: with it and a real email adapter, the setting is not
+// necessary.
 export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
   const result = notifySchema.safeParse(env);
   const bad = result.success ? new Set<string>() : badVariables(result.error.issues);
@@ -182,6 +202,10 @@ export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
   if (!fakeAllowed && env.SMS_ADAPTER === 'fake') bad.add('SMS_ADAPTER');
   if (!fakeAllowed && env.EMAIL_ADAPTER === 'memory') bad.add('EMAIL_ADAPTER');
   if (env.EMAIL_ADAPTER === 'smtp' && env.SMTP_URL === undefined) bad.add('SMTP_URL');
+  const relay = relayValues(env, bad);
+  if (env.SMS_ADAPTER !== 'relay' && env.SMS_DLT_ENTITY_ID === undefined) {
+    bad.add('SMS_DLT_ENTITY_ID');
+  }
   const zeptomail = zeptomailValues(env, bad);
   if (!result.success || bad.size > 0) throw configError(Object.keys(notifySchema.shape), bad);
   const s = result.data;
@@ -189,11 +213,12 @@ export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
     ...otpValues(s),
     concurrency: s.NOTIFY_CONCURRENCY,
     smsAdapter: s.SMS_ADAPTER,
+    ...relay,
     emailAdapter: s.EMAIL_ADAPTER,
     ...(s.EMAIL_ADAPTER === 'smtp' && s.SMTP_URL !== undefined ? { smtpUrl: s.SMTP_URL } : {}),
     ...zeptomail,
     emailFrom: s.EMAIL_FROM,
-    smsDltEntityId: s.SMS_DLT_ENTITY_ID,
+    smsDltEntityId: s.SMS_DLT_ENTITY_ID ?? '',
     allowFakeSenders: s.NOTIFY_ALLOW_FAKE_SENDERS,
     smtpRequireTls: !developmentOrTest,
   };
