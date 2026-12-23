@@ -114,7 +114,6 @@ describe('the operator document', () => {
       'When ZeptoMail does not answer',
       'can get the same message 2 times',
       'Accepted is not delivered',
-      'There is no real SMS adapter yet',
       'client_reference',
       'notification.test_email',
     ].filter((words) => !flat.includes(words));

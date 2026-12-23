@@ -1,13 +1,15 @@
 // The helpdesk detail of 1 candidate (R1-25, design §11.2 item 4): the name and the mark "Read
 // only", the link "New search", the profile (a generic walk over the profile view: a new key of
 // R1-61 shows with no change), the applications of the candidate summary, and the files of each
-// application as plain links to the file route of the console. The page changes no data and holds
+// application as plain links to the file route of the console, and the contact change requests
+// (R1-105, only to read). The page changes no data and holds
 // no signed link. An ID that is not a candidate ID gives 404 with no call; the admin group checks
 // the session and helpdesk.search again, writes the audit event of the read, and answers 404 for a
 // candidate that the staff member cannot see.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
+import { HistoryTable } from '../../../../components/contact/HistoryTable';
 import { ApplicationTable } from '../../../../components/helpdesk/ApplicationTable';
 import { FileList } from '../../../../components/helpdesk/FileList';
 import { ProfileView } from '../../../../components/helpdesk/ProfileView';
@@ -77,6 +79,7 @@ export default async function HelpdeskCandidatePage({
           <FileList candidateId={id} driveCode={application.driveCode} files={application.files} />
         </section>
       ))}
+      <HistoryTable requests={candidate.contactRequests} />
     </>
   );
 }

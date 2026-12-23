@@ -301,7 +301,9 @@ describe('the log-in form', () => {
       'Your session ended. Log in again.',
     );
     const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
-    expect(hrefs).toEqual(expect.arrayContaining(['/sign-up', '/reset-password', '/help']));
+    expect(hrefs).toEqual(
+      expect.arrayContaining(['/sign-up', '/reset-password', '/contact-request', '/help']),
+    );
 
     api.logIn.mockResolvedValue({
       ok: false,
@@ -329,7 +331,9 @@ describe('the log-in form', () => {
     );
     expect(form(container).getAttribute('action')).toBe('/bn/log-in');
     const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
-    expect(hrefs).toEqual(expect.arrayContaining(['/bn/sign-up', '/bn/reset-password']));
+    expect(hrefs).toEqual(
+      expect.arrayContaining(['/bn/sign-up', '/bn/reset-password', '/bn/contact-request']),
+    );
     expect(container.querySelector('[role="status"]')?.textContent).not.toBe('');
   });
 });

@@ -99,4 +99,22 @@ describe('OtpInput', () => {
       expect(all(withError.root, '.rb-error-msg')).toHaveLength(1);
     }
   });
+
+  // R1-105: 1 form with 2 codes. A new set replaces the 2 codes, so only 1 field has the button, and
+  // 1 message is for the 2 fields.
+  it('TC-R1-105-87 (OtpInput) resend false gives no resend button; errorId names a shared message', () => {
+    const plain = renderDom(<OtpInput sentTo="" hint="x" />);
+    expect(all(plain.root, 'button')).toHaveLength(1);
+    const { root } = renderDom(
+      <OtpInput sentTo="" hint="x" resend={false} errorId="codes-error" />,
+    );
+    expect(all(root, 'button')).toHaveLength(0);
+    expect(all(root, '.rb-otp-meta')).toHaveLength(0);
+    expect(all(root, '.rb-error-msg')).toHaveLength(0);
+    const inputs = all(root, '.rb-otp input');
+    for (const input of inputs) expect(input.getAttribute('aria-invalid')).toBe('true');
+    const ids = (inputs[0]?.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe('codes-error');
+  });
 });

@@ -73,6 +73,8 @@ export interface OtpWorld {
   service: OtpService;
   // Sets the clock of the service to T0 + seconds.
   at(seconds: number): void;
+  // The clock of the service, for another service on the same clock.
+  now(): Date;
   // A new service on the same Redis, queue and clock, with another directory.
   serviceWith(directory: RecipientDirectory): OtpService;
   // New settings (S0 with the changes), with a new notifier and a new service on the same Redis,
@@ -142,6 +144,7 @@ export function useOtpWorld(): () => OtpWorld {
       at(seconds) {
         current = T0 + seconds * 1000;
       },
+      now,
       serviceWith,
       configure(changes) {
         config = loadOtpConfig({ NODE_ENV: 'test', ...env, ...changes });

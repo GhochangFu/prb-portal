@@ -120,6 +120,12 @@ const API_USES = [
   'CHANNELS',
   // The staff password reset (changed by R1-45): the staff directory of the admin group.
   'RecipientDirectory',
+  // The codes of a contact change request (R1-105): the paired code service. It sends nothing.
+  'createPairedCodeService',
+  'pairAccountKey',
+  'PAIR_COOLDOWN_SECONDS',
+  'PairTarget',
+  'PairedCodeService',
 ];
 
 // A named import of @prb/notify, with single quotes.

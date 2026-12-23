@@ -27,6 +27,7 @@ export { addDriveColumn, type DriveColumnType } from './drive-column.js';
 export { runCli, type CliIo } from './run-cli.js';
 export {
   CANDIDATE_PROFILE_MIGRATION,
+  CONTACT_REQUEST_MIGRATION,
   REDACTION_LISTS,
   STAFF_ACCOUNT_MIGRATION,
   redactionListFor,

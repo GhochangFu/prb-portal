@@ -38,6 +38,7 @@ import { createStaffRecipientDirectory } from './password-reset/staff-directory.
 import { createStaffAttempts, type StaffAttempts } from './session/attempts.store.js';
 import { createStaffIpLimit, type StaffIpLimit } from './session/ip-limit.store.js';
 import { createPendingStore, type PendingStore } from './session/pending.store.js';
+import { createRecentFactorStore, type RecentFactorStore } from './session/recent-factor.store.js';
 import { createStaffSessionStore, type StaffSessionStore } from './session/staff-session.store.js';
 import { createTotpStepStore, type TotpStepStore } from './session/totp-step.store.js';
 
@@ -77,6 +78,7 @@ export interface StaffRuntime {
   secondFactorTries: StaffAttempts;
   ipLimit: StaffIpLimit;
   totpSteps: TotpStepStore;
+  recentFactor: RecentFactorStore; // R1-105: the time of the second factor of each session
   // R1-45: the OTP settings, the notifier of the queue `notification`, the OTP service of the staff
   // password reset (directory: the staff accounts that can reset) and the 2 limit sets of the reset
   // (the values of the login limit, STAFF_LOGIN_*).
@@ -254,6 +256,7 @@ export async function openStaffRuntime(
       now,
     }),
     totpSteps: createTotpStepStore({ redis, hmacKey }),
+    recentFactor: createRecentFactorStore({ redis, hmacKey, now }),
     otpConfig: otp,
     notifier,
     otp: createOtpService({
