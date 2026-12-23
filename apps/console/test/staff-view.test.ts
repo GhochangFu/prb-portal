@@ -243,7 +243,7 @@ describe('the permissions and the scope of a grant', () => {
     expect(staffRequest('disable', { ...FIELDS, reason: 'ক'.repeat(1000) }).ok).toBe(true);
     // A form POST writes a line end as CRLF, the script reads LF: the 2 checks count the same.
     const lines = `${'A'.repeat(499)}\n${'B'.repeat(500)}`;
-    for (const reason of [lines, lines.replace('\n', '\r\n')]) {
+    for (const reason of [lines, lines.replaceAll('\n', '\r\n')]) {
       expect(staffRequest('disable', { ...FIELDS, reason })).toEqual({
         ok: true,
         body: { reason: lines },
