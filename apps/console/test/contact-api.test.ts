@@ -96,7 +96,7 @@ const cancel = (body: unknown, id = OLD) =>
   cancelPost(request(body), { params: Promise.resolve({ id }) });
 
 function sentBody(index = 0): unknown {
-  return JSON.parse(String(calls[index]?.init.body)) as unknown;
+  return JSON.parse(calls[index]?.init.body as string) as unknown;
 }
 
 async function read(answer: Response): Promise<{ status: number; body: unknown }> {

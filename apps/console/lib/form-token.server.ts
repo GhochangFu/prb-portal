@@ -100,3 +100,46 @@ export function holdTokenOk(
 ): boolean {
   return tokenOk(holdTokenOf(sessionToken, drive, holdId), given);
 }
+
+// The form tokens of the contact change pages (R1-105): bound to the session and to the use, and
+// the forms of a candidate or of a request also to its ID (read in lower case). A token has no
+// state. A second create with the same token opens no second request: the admin group permits 1
+// open request for a candidate (409 request_open), and a replace names the 1 request that it ends.
+
+function contactToken(sessionToken: string, use: string): string {
+  return createHmac('sha256', sessionToken).update(use).digest('base64url');
+}
+
+/** base64url(HMAC-SHA256(key = session token, 'contact-find')). */
+export function contactFindTokenOf(sessionToken: string): string {
+  return contactToken(sessionToken, 'contact-find');
+}
+
+/** true only for a text that is the finder token of the session. */
+export function contactFindTokenOk(sessionToken: string, given: unknown): boolean {
+  return tokenOk(contactFindTokenOf(sessionToken), given);
+}
+
+/** base64url(HMAC-SHA256(key = session token, 'contact-change:<candidate id in lower case>')). */
+export function contactTokenOf(sessionToken: string, candidateId: string): string {
+  return contactToken(sessionToken, `contact-change:${candidateId.toLowerCase()}`);
+}
+
+/** true only for a text that is the token of the session and the candidate. */
+export function contactTokenOk(sessionToken: string, candidateId: string, given: unknown): boolean {
+  return tokenOk(contactTokenOf(sessionToken, candidateId), given);
+}
+
+/** base64url(HMAC-SHA256(key = session token, 'contact-review:<request id in lower case>')). */
+export function contactReviewTokenOf(sessionToken: string, requestId: string): string {
+  return contactToken(sessionToken, `contact-review:${requestId.toLowerCase()}`);
+}
+
+/** true only for a text that is the review token of the session and the request. */
+export function contactReviewTokenOk(
+  sessionToken: string,
+  requestId: string,
+  given: unknown,
+): boolean {
+  return tokenOk(contactReviewTokenOf(sessionToken, requestId), given);
+}

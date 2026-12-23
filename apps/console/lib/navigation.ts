@@ -12,6 +12,8 @@ export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
   'helpdesk',
   'duplicates',
   'holds',
+  'contact-changes',
+  'contact-requests',
   'audit',
 ];
 
@@ -37,6 +39,9 @@ const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }
   duplicates: 'duplicate.read',
   // R1-68: the queue of the held applications of a drive and the decision (PRB admin, super admin).
   holds: 'hold.decide',
+  // R1-105: the staff change of a lost contact value, and the review of the requests (super admin).
+  'contact-changes': 'candidate.contact_change',
+  'contact-requests': 'candidate.contact_change_review',
   templates: { role: 'super_admin' },
   staff: 'staff.manage',
   audit: 'audit.read',

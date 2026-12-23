@@ -26,8 +26,9 @@ test.afterEach(async ({ world }) => {
   await contactWorld(world).reset();
 });
 
+// Also the first page after the sign-in, with no query: its last history entry can come late.
 const FLOW_URL =
-  /^http:\/\/[^/]+\/contact-changes(\/candidates\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/;
+  /^http:\/\/[^/]+(\/dashboard|\/contact-changes(\/candidates\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?)$/;
 const SEND = 'Open the request';
 
 async function fillForm(page: Page, mobile: string, reason = REASON): Promise<void> {
