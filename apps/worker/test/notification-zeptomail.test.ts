@@ -89,7 +89,7 @@ function expectNoLeak(code: string, texts: string[]): void {
 // R1-113: the row has the subject, the text and the full address, but nothing of ZeptoMail.
 function expectSavedText(row: Record<string, unknown> | undefined, code: string): void {
   expect(row).toMatchObject({ subject: 'WBPRB: your OTP for registration', recipient: TO });
-  expect(row?.message_text).toMatch(new RegExp(`^${code} is your OTP for `));
+  expect(String(row?.message_text).startsWith(`${code} is your OTP for `)).toBe(true);
   const text = JSON.stringify(row);
   for (const secret of [KEY, 'TM_3004', 'Invalid request']) expect(text).not.toContain(secret);
 }

@@ -93,7 +93,7 @@ function expectNoLeak(codes: string[], texts: string[]): void {
 // R1-113: the row has the text of the message and the full number, but nothing of the relay.
 function expectSavedText(row: Record<string, unknown> | undefined, code: string): void {
   expect(row).toMatchObject({ subject: null, recipient: NUMBER });
-  expect(row?.message_text).toMatch(new RegExp(`^${code} is your OTP for `));
+  expect(String(row?.message_text).startsWith(`${code} is your OTP for `)).toBe(true);
   const text = JSON.stringify(row);
   expect(text).not.toContain('relay-echo');
   expect(text).not.toContain(stub.url.slice('http://'.length));
