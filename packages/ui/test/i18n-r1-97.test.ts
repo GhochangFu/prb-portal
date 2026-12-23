@@ -102,6 +102,14 @@ const HOME_EN: Messages = {
   'home.search.count': '{n} notices',
 };
 
+/** The texts of the live password rule at sign-up (plan Task D0), in the order of the file. */
+const ACCOUNT_EN: Messages = {
+  'account.password.rule.length': 'At least {min} characters',
+  'account.password.rule.met': 'Met',
+  'account.password.rule.notMet': 'Not met yet',
+  'account.password.rule.announce': 'The password has {min} characters or more.',
+};
+
 describe('the texts of R1-97', () => {
   for (const pair of PAIRS) {
     const en = readMessages(pair.file('en'));
@@ -140,5 +148,21 @@ describe('the texts of R1-97', () => {
     expect(Object.fromEntries(Object.entries(en).filter(([key]) => isHome(key)))).toEqual(HOME_EN);
     expect(Object.keys(en).filter(isHome)).toEqual(R1_97_HOME_KEYS);
     expect(Object.keys(bn).filter(isHome)).toEqual(R1_97_HOME_KEYS);
+  });
+
+  it('TC-R1-97-86 (keys of D) the account files have each key of the password rule, in order', () => {
+    expect(R1_97_ACCOUNT_KEYS).toEqual(Object.keys(ACCOUNT_EN));
+    const en = readMessages('apps/portal/i18n/account.en.json');
+    const bn = readMessages('apps/portal/i18n/account.bn.json');
+    const isNew = (key: string): boolean => R1_97_ACCOUNT_KEYS.includes(key);
+    expect(Object.fromEntries(Object.entries(en).filter(([key]) => isNew(key)))).toEqual(
+      ACCOUNT_EN,
+    );
+    expect(Object.keys(en).filter(isNew)).toEqual(R1_97_ACCOUNT_KEYS);
+    expect(Object.keys(bn).filter(isNew)).toEqual(R1_97_ACCOUNT_KEYS);
+    // The number comes from PASSWORD_MIN, so no text has a digit.
+    for (const key of R1_97_ACCOUNT_KEYS) {
+      expect(`${en[key] ?? ''} ${bn[key] ?? ''}`, key).not.toMatch(/[0-9০-৯]/);
+    }
   });
 });
