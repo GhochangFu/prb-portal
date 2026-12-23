@@ -1142,32 +1142,33 @@ admin group reads the same settings for the staff password reset: it needs `OTP_
 uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when both are not set (see
 [Adapters](#adapters)).
 
-| Variable                       | Values                                                                                                                                                                                                                      |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                                                                                                          |
-| `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                                                                                                         |
-| `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                                                                                                         |
-| `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                                                                                                                     |
-| `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                                                                                                                    |
-| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                                                                                                              |
-| `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                                                                                                         |
-| `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                                                                                                                                                 |
-| `OTP_IP_LIMIT`                 | 1 to 10000. Default 120. Accepted requests from 1 IP address in 1 window.                                                                                                                                                   |
-| `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                                                                                                                                                   |
-| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                                                                                                                                            |
-| `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                                                                                                                                                   |
-| `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                                                                                                                                                      |
-| `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                                                                                                                                                      |
-| `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                                                                                                                                        |
-| `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                                                                                                                                                       |
-| `SMS_ADAPTER`                  | `fake`. Worker only. Not set together with `EMAIL_ADAPTER`: no notification worker.                                                                                                                                         |
-| `EMAIL_ADAPTER`                | `memory`, `smtp` or `zeptomail`. Worker only. Not set together with `SMS_ADAPTER`: no notification worker.                                                                                                                  |
-| `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host, with no query (`?`) and no fragment (`#`). Required with `EMAIL_ADAPTER=smtp`. Worker only.                                                                                        |
-| `ZEPTOMAIL_API_KEY`            | Required with `EMAIL_ADAPTER=zeptomail`, ignored with another adapter. A secret. 16 to 1024 visible ASCII characters with no space: only the key, without `Zoho-enczapikey`. Worker only.                                   |
-| `ZEPTOMAIL_API_URL`            | Required with `EMAIL_ADAPTER=zeptomail`, ignored with another adapter. No default. An `https://` origin: a host name and an optional port, with no path, user, query or fragment. The code adds `/v1.1/email`. Worker only. |
-| `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                                                                                                                                                    |
-| `SMS_DLT_ENTITY_ID`            | Required. 19 digits. The DLT entity ID. Worker only.                                                                                                                                                                        |
-| `NOTIFY_ALLOW_FAKE_SENDERS`    | `true` or `false`. Default `false`. `true` allows `fake` and `memory` outside development and test.                                                                                                                         |
+| Variable                       | Values                                                                                                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OTP_PORT`                     | Required for the OTP service. 1 to 65535. Its HTTP port (`3100` in development). OTP service only.                                                                                                                                  |
+| `OTP_HMAC_KEY`                 | Required. 32 characters or more. The key of the hashes of the codes, the recipients and the tokens.                                                                                                                                 |
+| `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                                                                                                                 |
+| `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                                                                                                                             |
+| `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                                                                                                                            |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                                                                                                                      |
+| `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                                                                                                                 |
+| `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                                                                                                                                                         |
+| `OTP_IP_LIMIT`                 | 1 to 10000. Default 120. Accepted requests from 1 IP address in 1 window.                                                                                                                                                           |
+| `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                                                                                                                                                           |
+| `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                                                                                                                                                    |
+| `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                                                                                                                                                           |
+| `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                                                                                                                                                              |
+| `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                                                                                                                                                              |
+| `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                                                                                                                                                |
+| `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                                                                                                                                                               |
+| `SMS_ADAPTER`                  | `fake` or `relay`. Worker only. Not set together with `EMAIL_ADAPTER`: no notification worker.                                                                                                                                      |
+| `SMS_RELAY_URL`                | Required with `SMS_ADAPTER=relay`, ignored with `fake`. No default. An `https://` origin: a host name and an optional port, with no path, user, query or fragment. The code adds `/api/Notification/send-smsserv-php`. Worker only. |
+| `EMAIL_ADAPTER`                | `memory`, `smtp` or `zeptomail`. Worker only. Not set together with `SMS_ADAPTER`: no notification worker.                                                                                                                          |
+| `SMTP_URL`                     | `smtp://` or `smtps://` URL with a host, with no query (`?`) and no fragment (`#`). Required with `EMAIL_ADAPTER=smtp`. Worker only.                                                                                                |
+| `ZEPTOMAIL_API_KEY`            | Required with `EMAIL_ADAPTER=zeptomail`, ignored with another adapter. A secret. 16 to 1024 visible ASCII characters with no space: only the key, without `Zoho-enczapikey`. Worker only.                                           |
+| `ZEPTOMAIL_API_URL`            | Required with `EMAIL_ADAPTER=zeptomail`, ignored with another adapter. No default. An `https://` origin: a host name and an optional port, with no path, user, query or fragment. The code adds `/v1.1/email`. Worker only.         |
+| `EMAIL_FROM`                   | Required. The sender address of the emails. Worker only.                                                                                                                                                                            |
+| `SMS_DLT_ENTITY_ID`            | 19 digits. The DLT entity ID. Required with `SMS_ADAPTER=fake`. Optional with `relay`, which does not use it: do not set it, or set 19 digits (an empty value is refused). Worker only.                                             |
+| `NOTIFY_ALLOW_FAKE_SENDERS`    | `true` or `false`. Default `false`. `true` allows `fake` and `memory` outside development and test.                                                                                                                                 |
 
 A bad or missing setting stops the service with exit code 1. The message names the variables and
 never shows a value.
@@ -1222,15 +1223,15 @@ The OTP service adds 1 job `send` to the queue `notification` for each accepted 
 `{ v: 1, enc }`: the payload is encrypted with `NOTIFY_JOB_KEY` (AES-256-GCM, bound to the job ID).
 Only the OTP service and the worker can read it. An OTP job has the priority 1, another message 10.
 
-| Result of a send                                                                                                                                                                                                                                                                                                                                 | What the worker does                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sent                                                                                                                                                                                                                                                                                                                                             | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
-| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx; also a ZeptoMail connection error, time-out (10 s), answer 429 or 5xx), or `send_error` (an adapter error of another class)                                                                                                                 | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
-| Permanent error: `permanent_send_error` (also an SMTP answer 5xx; also each other ZeptoMail answer 3xx or 4xx), `smtp_tls_required` (the server has no TLS, see [Adapters](#adapters)), `zeptomail_key_refused` (answer 401), `zeptomail_unexpected_answer` (a 2xx answer without the code `EM_104`), or a template error (a `NotifyError` code) | No retry. 1 row `failed` with the code as `error_code`. Log `notification_failed`.                                                                                              |
-| The OTP expired before the send                                                                                                                                                                                                                                                                                                                  | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
-| The job data cannot be read (`invalid_job_payload`)                                                                                                                                                                                                                                                                                              | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
-| A row for the job exists already                                                                                                                                                                                                                                                                                                                 | No send. Log `notification_duplicate`.                                                                                                                                          |
-| The log row cannot be written (`log_store_error`)                                                                                                                                                                                                                                                                                                | Retry as a transient error.                                                                                                                                                     |
+| Result of a send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What the worker does                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
+| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx; also a ZeptoMail connection error, time-out (10 s), answer 429 or 5xx; also an SMS relay connection error, time-out (10 s), answer 429 or 5xx), or `send_error` (an adapter error of another class)                                                                                                                                                                                                                                                                                                                                                                 | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
+| Permanent error: `permanent_send_error` (also an SMTP answer 5xx; also each other ZeptoMail answer 3xx or 4xx; also each other SMS relay answer 3xx or 4xx), `smtp_tls_required` (the server has no TLS, see [Adapters](#adapters)), `zeptomail_key_refused` (answer 401), `zeptomail_unexpected_answer` (a 2xx answer without the code `EM_104`), `sms_relay_ip_refused` (answer 403), `sms_relay_not_accepted` (a 2xx answer without the status `OK`), `sms_relay_number_failed` (the status `OK`, but a state of the number that is not `success`), `sms_template_not_registered` (the template has no registered header), or a template error (a `NotifyError` code) | No retry. 1 row `failed` with the code as `error_code`. Log `notification_failed`.                                                                                              |
+| The OTP expired before the send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
+| The job data cannot be read (`invalid_job_payload`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
+| A row for the job exists already                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | No send. Log `notification_duplicate`.                                                                                                                                          |
+| The log row cannot be written (`log_store_error`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Retry as a transient error.                                                                                                                                                     |
 
 A send is "1 time or more": if the row insert fails after a send, the retry sends the same code
 again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
@@ -1240,6 +1241,7 @@ again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
 | Channel | Adapter     | Provider    | Use                                                                                        |
 | ------- | ----------- | ----------- | ------------------------------------------------------------------------------------------ |
 | `sms`   | `fake`      | `fake`      | Development and tests. Keeps the messages in the memory of the worker and sends nothing.   |
+| `sms`   | `relay`     | `relay`     | The SMS relay (`SMS_RELAY_URL`). See [SMS relay](#sms-relay).                              |
 | `email` | `memory`    | `memory`    | Development and tests. Keeps the messages in the memory of the worker and sends nothing.   |
 | `email` | `smtp`      | `smtp`      | An SMTP server (`SMTP_URL`). Outside development and test, TLS is required (see below).    |
 | `email` | `zeptomail` | `zeptomail` | The ZeptoMail API (`ZEPTOMAIL_API_URL`, `ZEPTOMAIL_API_KEY`). See [ZeptoMail](#zeptomail). |
@@ -1255,15 +1257,17 @@ example `ignoreTLS`), and they would win over the TLS rule.
 With a `NODE_ENV` that is not `development` or `test`, the worker refuses `fake` and `memory`.
 Owner decision O7: `NOTIFY_ALLOW_FAKE_SENDERS=true` allows them, for example on a staging system
 or for a load test. Then the worker writes 1 log line `notification_fake_senders_enabled` (`warn`,
-with `smsAdapter` and `emailAdapter`) at each start of the notification worker: no real SMS goes
-out; e-mail goes out when `EMAIL_ADAPTER` is `smtp` or `zeptomail`. The value must be exactly `true`
-or `false`; another value stops the start. The OTP service does not read this setting.
+with `smsAdapter` and `emailAdapter`) at each start of the notification worker: an adapter `fake`
+or `memory` sends no real message. The value must be exactly `true` or `false`; another value stops
+the start. The OTP service does not read this setting.
 
-There is no real SMS adapter yet: package 3 of R1-110 adds it. Outside development and test, the
-worker thus starts with `EMAIL_ADAPTER=zeptomail` only with `NOTIFY_ALLOW_FAKE_SENDERS=true` (a
-staging system). Then real e-mails go out and no SMS goes out. Until package 3, a production worker
-sets neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty). Then the worker starts without the notification worker and reads no other notify setting (the 2 keys are
-not necessary). The audit and summary jobs run. At the start, the worker writes 1 log line
+A production worker sets `SMS_ADAPTER=relay`, and `EMAIL_ADAPTER` to `zeptomail` or `smtp`. It
+starts without `NOTIFY_ALLOW_FAKE_SENDERS`. Until package 2 of R1-110, the relay adapter sends no
+portal SMS (see [SMS relay](#sms-relay)).
+
+A worker can also have neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty). Then the
+worker starts without the notification worker and reads no other notify setting (the 2 keys are not
+necessary). The audit and summary jobs run. At the start, the worker writes 1 log line
 `notification_worker_disabled` (`warn`). The jobs of the queue `notification` wait until a worker
 with adapters starts. When only 1 of the 2 adapter settings is set, the start stops and the
 message names the other.
@@ -1323,6 +1327,67 @@ command line with the address and the reason. The result is 1 JSON line:
 `reference` is the `client_reference` of the message and the `request_id` of the audit row. A bad
 argument or setting gives 1 text line and exit code 1.
 
+#### SMS relay
+
+The adapter sends `POST <SMS_RELAY_URL>/api/Notification/send-smsserv-php` as JSON, with no login.
+`senderId` is `<header>#<DLT template ID>#implicit`, and the number has 10 digits. The adapter
+follows no redirect. The time limit of a call is 10 s, and the adapter reads at most 64 KiB of the
+answer.
+
+- **The guard.** The adapter sends only a message with the header `WBPRBR`. The present templates
+  have a test header, so each portal SMS gets 1 row `failed` with `sms_template_not_registered`,
+  with no request and no retry. The e-mail goes out, and the action of the candidate does not fail.
+  Do not use the relay for candidates before package 2 of R1-110: package 2 puts the approved texts
+  in the templates.
+- **The IP list.** The relay permits only the IP addresses on its list. The worker needs a
+  fixed outgoing IP address (R1-32), and the company team puts it on the list.
+- **`sms_relay_ip_refused`:** the relay answered 403: the IP address of the worker is not on the
+  list. There is no retry. Tell the company team.
+- **Accepted is not delivered.** `sent` in `notification_log` means that the relay answered 2xx with
+  the status `OK`, and with no other state of the number than `success`. `provider_message_id` is the `msgid` of the relay, or `unknown`. The portal does
+  not get a delivery report.
+- **A second message.** After a time-out the worker tries again, and the relay has no request ID.
+  Thus 1 person can get the same SMS 2 times.
+- **When the relay does not answer:** each job tries again (`notification_retry` with
+  `transient_send_error`), and after the last attempt it gets 1 row `failed`. A failed OTP is not
+  sent later: the person asks again. Check the outgoing HTTPS of the worker, then tell the company
+  team.
+- **`sms_relay_not_accepted`:** the relay answered 2xx without the status `OK`. There is no retry,
+  because the relay could have accepted the message.
+- **`sms_relay_number_failed`:** the relay answered with the status `OK`, but the state of the number
+  is not `success`. There is no retry. The log does not have the state. Tell the company team the
+  time and the template ID.
+- **The speed.** `NOTIFY_CONCURRENCY` is the only control of the number of requests at the same
+  time in 1 worker process. The relay has no speed limit: it passes each message to the SMS gateway
+  at once. The worker has no limit of SMS for each second. This is a
+  risk that the owner accepted (2026-12-23): if the gateway refuses many SMS at one time, some can
+  be lost.
+
+The command for 1 test SMS (after `pnpm build`):
+
+```bash
+pnpm --filter @prb/notify cli send-test-sms --to <10 digit mobile number> --reason <text>
+```
+
+In the worker container, use
+`node node_modules/@prb/notify/dist/cli.js send-test-sms --to <10 digit mobile number> --reason <text>`.
+Use this command on staging to check the number format and the answer of the relay. It uses the
+settings of the worker and `CENTRAL_DATABASE_URL`, and refuses `SMS_ADAPTER=fake`. It first writes 1
+`audit_event` row (`notification.test_sms`, with the reason, the provider and the masked number).
+Without the row, nothing is sent. The reason must not have the number or a key. The command sends 1
+fixed approved text with the word `TEST` in place of the code and the time. It tries 1 time and
+writes no `notification_log` row. Its lines have only the masked number, but `pnpm` prints the full
+command line with the number and the reason. The result is 1 JSON line:
+
+| Result                 | Line                                                                                        | Exit code |
+| ---------------------- | ------------------------------------------------------------------------------------------- | --------- |
+| Accepted               | `test_sms_accepted` with `provider`, `recipient` (masked), `providerMessageId`, `reference` | 0         |
+| Not accepted           | `test_sms_failed` with the code in `error`, and `reference`                                 | 1         |
+| No audit row, not sent | `test_sms_failed` with `error` `audit_log_error`, and `cause`                               | 1         |
+
+`reference` is the `request_id` of the audit row. The relay does not get it. A bad argument or
+setting gives 1 text line and exit code 1.
+
 ### The table `notification_log`
 
 `prb_central` has 1 row for each message (migration `0004_notification_log.sql`). The columns are
@@ -1345,18 +1410,18 @@ column holds a text, a code or a full recipient.
 No line holds a code, a token, a full recipient, a message text, a key or the message of an
 error.
 
-| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                                                                                         |
-| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                                                                           |
-| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                                                                   |
-| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                                                                                |
-| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                                                                                     |
-| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                                                                              |
-| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                                                                               |
-| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                                                                                 |
-| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                                                                                      |
-| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).                                                              |
-| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. No real SMS goes out; e-mail goes out when `EMAIL_ADAPTER` is `smtp` or `zeptomail`. Expected on a staging system only. |
+| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                                                         |
+| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                                           |
+| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                                   |
+| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                                                |
+| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                                                     |
+| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                                              |
+| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                                               |
+| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                                                 |
+| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                                                      |
+| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).                              |
+| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. An adapter `fake` or `memory` sends no real message. Expected on a staging system only. |
 
 ### DLT values
 
