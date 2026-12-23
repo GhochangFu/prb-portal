@@ -278,7 +278,8 @@ test.describe('the Advertisements list in layout A', () => {
     await expect(h1).toHaveText('Advertisements');
     const main = page.locator('main');
     await expect(main.getByText(t('en', 'drives.empty'), { exact: true })).toBeVisible();
-    await expect(main.getByText(t('en', 'drives.intro'), { exact: true })).toBeVisible();
+    // R1-97: the text of the full list is not true with no drive.
+    await expect(main.getByText(t('en', 'drives.intro'), { exact: true })).toHaveCount(0);
     await expect(page.locator('main article')).toHaveCount(0);
     await expect(page.getByRole('banner')).toHaveCount(1);
     await expect(page.getByRole('contentinfo')).toHaveCount(1);

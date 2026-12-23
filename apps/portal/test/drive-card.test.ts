@@ -229,6 +229,14 @@ describe('the drive card in layout A', () => {
         lang === 'en' ? 'General' : 'সাধারণ',
         formatDateTime(driveItem(CODE).closesAt, lang),
       ]);
+      // The value is below its label: the colon stays in the text, only for a screen reader.
+      const labels = Array.from(article.querySelectorAll('.rb-drive-label'));
+      expect(labels).toHaveLength(3);
+      for (const label of labels) {
+        expect(label.querySelector('.rb-sr')?.textContent).toMatch(/^: ?$/);
+        label.querySelector('.rb-sr')?.remove();
+        expect(label.textContent).not.toContain(':');
+      }
       const head = article.querySelector('.rb-drive-head');
       expect(head?.querySelectorAll('h2, .rb-badge, .rb-id')).toHaveLength(3);
       cleanup();
@@ -350,6 +358,9 @@ describe('the drive card in layout A', () => {
       }
       const empty = render(createElement(DrivesScreen, { lang, drives: [] }));
       expect(empty.container.textContent, lang).toContain(t(lang, 'drives.empty'));
+      // The text of the full list ("These advertisements are open now") is not true with no drive.
+      expect(empty.container.textContent, lang).not.toContain(t(lang, 'drives.intro'));
+      expect(empty.container.querySelectorAll('.rb-empty > *'), lang).toHaveLength(1);
       expect(empty.container.querySelectorAll('article'), lang).toHaveLength(0);
       cleanup();
     }

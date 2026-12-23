@@ -474,14 +474,16 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
 
 /**
  * Task C2: the category of the candidate is directly after the fee for this category, in each drive
- * that has a category for the profile (`categoryLabel`).
+ * that has a category for the profile (`categoryLabel`). The colon of the label is its own text (only
+ * for a screen reader).
  */
 function withoutCategory(lang: Lang, out: string[]): void {
-  const label = `text ${t(lang, 'frame.category')}:`;
+  const label = `text ${t(lang, 'frame.category')}`;
   for (let at = out.indexOf(label); at !== -1; at = out.indexOf(label)) {
     expect(out[at - 1], `${lang} the entry before the category`).toMatch(/^text .*₹[0-9০-৯]+$/);
-    expect(out[at + 1], `${lang} category`).toBe(`text ${lang === 'en' ? 'General' : 'সাধারণ'}`);
-    out.splice(at, 2);
+    expect(out[at + 1], `${lang} colon`).toBe('text :');
+    expect(out[at + 2], `${lang} category`).toBe(`text ${lang === 'en' ? 'General' : 'সাধারণ'}`);
+    out.splice(at, 3);
   }
 }
 
