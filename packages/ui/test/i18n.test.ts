@@ -70,8 +70,8 @@ describe('translation files', () => {
       // error text names the option "Others" as the select shows it.
       ...R1_61_OPTION_KEYS,
       'profile.error.religionOther.not_allowed',
-      // R1-105: 2 labels show the English label in brackets, because the English SMS and e-mail name
-      // it (owner decision); 2 texts show the form of a registration number.
+      // R1-105: 2 labels show the English label in brackets, because an English e-mail names it
+      // (owner decision); 2 texts show the form of a registration number.
       'contactRequest.link',
       'contactRequest.refuse',
       'contactRequest.field.hint',

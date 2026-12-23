@@ -69,7 +69,7 @@ export interface WorkerOptions {
   smsAdapter?: SmsAdapter;
   emailAdapter?: EmailAdapter;
   // Test option: the template registry. Default: templatesFor(OTP_TTL_SECONDS) of @prb/notify, so
-  // the OTP texts say the minutes of the setting (owner review 2 M6); TEMPLATES with no notify
+  // the OTP e-mails say the minutes of the setting (owner review 2 M6); TEMPLATES with no notify
   // settings.
   templates?: TemplateRegistry;
   // Test option: the file store of the print worker. Default: the store of the file settings.
