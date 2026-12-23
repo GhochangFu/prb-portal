@@ -11,7 +11,13 @@ import type { Seeded, StaffApiApp } from './duplicate-world.js';
 import { useHoldWorld, type HoldStaffName, type HoldWorld, type Row } from './hold-world.js';
 import { ADDR1, ADDR2, ADDR3, EDU1, LANG1, type MastersFile } from './profile-world.js';
 import { stepOf } from './staff-totp.js';
-import { SEEDS, loginStaff, seedStaffAccount, type SendOptions } from './staff-world.js';
+import {
+  SEEDS,
+  STAFF_COOKIE,
+  loginStaff,
+  seedStaffAccount,
+  type SendOptions,
+} from './staff-world.js';
 
 export { EFR };
 export type { HoldWorld, Row, StaffApiApp };
@@ -67,18 +73,58 @@ export function mget(
   return m.send('get', `${MASTER_DATA}/${path}${text === '' ? '' : `?${text}`}`, options);
 }
 
-// A reader of the routes in the session of a staff account.
+// The reason of a change when the test gives no other one.
+export const REASON = 'Order 12/2026: correction';
+
+// POST <base>/<path>. The body gets REASON when it has no own key reason (undefined: no reason).
+export function mpost(
+  m: StaffApiApp,
+  path: string,
+  body: JsonObject,
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return m.send('post', `${MASTER_DATA}/${path}`, {
+    ...options,
+    body: { reason: REASON, ...body },
+  });
+}
+
+// A user of the routes in the session of a staff account.
 export interface Reader {
   m: StaffApiApp;
   cookie: string;
   seeded: Seeded;
+  post(path: string, body: JsonObject): Promise<request.Response>;
+  // POST of a change with the present version of the row (path: `<list>/<code>/<part>`).
+  // Expects 200. The new row.
+  change(path: string, body: JsonObject): Promise<Item>;
+  add(list: string, body: JsonObject): Promise<Item>; // expects 201; names when none are given
+  version(path: string): Promise<string>; // the version of the row `<list>/<code>`
   get(path: string, query?: Record<string, string> | string): Promise<request.Response>;
   page(path: string, query?: Record<string, string> | string): Promise<Page>; // expects 200
   detail(path: string): Promise<Detail>; // expects 200
 }
 
 export async function reader(w: HoldWorld, name: HoldStaffName = 'PA1'): Promise<Reader> {
-  const { m, cookie, seeded } = await w.staff(name);
+  return readerOf(await w.staff(name));
+}
+
+// The names of a new row when the test gives no other ones.
+export const NAMES = { nameEn: 'New Area', nameBn: 'নতুন এলাকা' };
+
+export function readerOf(session: { m: StaffApiApp; cookie: string; seeded: Seeded }): Reader {
+  const { m, cookie, seeded } = session;
+  const post: Reader['post'] = (path, body) => mpost(m, path, body, { cookie });
+  const rowOf = (res: request.Response, status: number, path: string): Item => {
+    expect(res.status, `${path} ${res.text}`).toBe(status);
+    expect(Object.keys(res.body as object)).toEqual(['row']);
+    return (res.body as { row: Item }).row;
+  };
+  const version: Reader['version'] = async (path) => {
+    const res = await get(path);
+    expect(res.status, `${path} ${res.text}`).toBe(200);
+    return (res.body as Detail).row.version;
+  };
   const get: Reader['get'] = (path, query) => mget(m, path, { cookie }, query);
   const ok = async (path: string, query?: Record<string, string> | string): Promise<unknown> => {
     const res = await get(path, query);
@@ -89,6 +135,13 @@ export async function reader(w: HoldWorld, name: HoldStaffName = 'PA1'): Promise
     m,
     cookie,
     seeded,
+    post,
+    version,
+    async change(path, body) {
+      const row = path.slice(0, path.lastIndexOf('/'));
+      return rowOf(await post(path, { version: await version(row), ...body }), 200, path);
+    },
+    add: async (list, body) => rowOf(await post(list, { ...NAMES, ...body }), 201, list),
     get,
     page: async (path, query) => (await ok(path, query)) as Page,
     detail: async (path) => (await ok(path)) as Detail,
@@ -106,6 +159,14 @@ export async function sa2(
     { ...SEEDS.SA2, password: testPassword('staff') },
   );
   return { m, seeded, cookie: await loginStaff(m, seeded, stepOf(w.now().getTime())) };
+}
+
+// A staff session in the session store, with no login (VO1: its role has no login in M).
+export async function storeSession(m: StaffApiApp, accountId: string): Promise<string> {
+  const { sessions } = m.runtime();
+  const made = await sessions.create(accountId, await sessions.generation(accountId));
+  if (made === undefined) throw new Error('no session');
+  return `${STAFF_COOKIE}=${made.token}`;
 }
 
 export const codesOf = (page: Page): string[] => page.items.map((item) => item.code);
@@ -130,6 +191,63 @@ export function masterTables(w: HoldWorld): Promise<Row[]> {
     );
     return result.rows;
   });
+}
+
+const TABLES = ['state', 'commissionerate', 'district', 'subdivision', 'police_station'];
+const READS = ['master.list_read', 'master.read', 'master.export'];
+
+// The audit_change rows of the 5 tables of the running test.
+export async function masterChanges(w: HoldWorld): Promise<Row[]> {
+  return (await w.auditChanges()).filter((row) => TABLES.includes(String(row.table_name)));
+}
+
+// The audit events of the change routes of the running test.
+export async function changeEvents(w: HoldWorld): Promise<Row[]> {
+  return (await masterEvents(w)).filter((row) => !READS.includes(String(row.action)));
+}
+
+// "No write" of the test-case file: fn changes no row of the 5 tables (also no updated_at) and
+// writes no audit_change row for them and no audit event of a change.
+export async function noWrite<T>(w: HoldWorld, fn: () => Promise<T>): Promise<T> {
+  const state = async () => ({
+    rows: await masterTables(w),
+    changes: (await masterChanges(w)).length,
+    events: (await changeEvents(w)).length,
+  });
+  const before = await state();
+  const result = await fn();
+  expect(await state()).toEqual(before);
+  return result;
+}
+
+// 1 good call of each of the 4 POST routes, each on another row: the path, the body with the
+// present version, and the status.
+export async function goodCalls(
+  staff: Reader,
+): Promise<{ path: string; body: JsonObject; status: number }[]> {
+  const version = staff.version;
+  return [
+    { path: 'districts', body: { code: 'TD3', ...NAMES }, status: 201 },
+    {
+      path: 'districts/TD2/names',
+      body: {
+        nameEn: 'Nadia District',
+        nameBn: 'নদিয়া জেলা',
+        version: await version('districts/TD2'),
+      },
+      status: 200,
+    },
+    {
+      path: 'subdivisions/TS12/active',
+      body: { active: false, version: await version('subdivisions/TS12') },
+      status: 200,
+    },
+    {
+      path: 'police-stations/TP121/unit',
+      body: { commissionerate: '17', version: await version('police-stations/TP121') },
+      status: 200,
+    },
+  ];
 }
 
 // P127 of the test-case file: M0 and 120 active police stations ZP001 to ZP120 in TS21.

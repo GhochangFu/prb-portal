@@ -21,7 +21,7 @@ export function withMigrator<T>(
 
 // The number of sessions that wait for the advisory lock of the masters (7266, 1) in the mode:
 // ShareLock (an address save) or ExclusiveLock (a master load).
-async function advisoryWaiters(
+export async function advisoryWaiters(
   w: ProfileWorld,
   mode: 'ShareLock' | 'ExclusiveLock',
 ): Promise<number> {

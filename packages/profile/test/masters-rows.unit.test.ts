@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MasterLoadError, parseMastersFile } from '../src/index.js';
+import { MasterLoadError, isMasterVersion, parseMastersFile } from '../src/index.js';
 import {
   MASTER_NAME_MAX,
   MASTER_TABLES,
@@ -106,5 +106,19 @@ describe('the shared rules of the master rows', () => {
     expect(breaksWestBengalRule('IN-WB', false)).toBe(true);
     expect(breaksWestBengalRule('IN-WB', true)).toBe(false);
     expect(breaksWestBengalRule('IN-AS', false)).toBe(false);
+  });
+
+  it('TC-R1-107-27 (form) the version of a row has microseconds in UTC', () => {
+    expect(isMasterVersion('2026-12-23T10:00:00.123456Z')).toBe(true);
+    for (const bad of [
+      '',
+      'x',
+      '2026-12-23T10:00:00.123Z',
+      '2026-12-23T10:00:00.123456',
+      '2026-12-23 10:00:00.123456+00',
+      '2026-12-23T10:00:00.123456Z\n',
+    ]) {
+      expect(isMasterVersion(bad), bad).toBe(false);
+    }
   });
 });

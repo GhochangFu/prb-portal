@@ -6,22 +6,13 @@ import {
   mget,
   reader,
   refused,
+  storeSession,
   useMasterWorld,
-  type StaffApiApp,
 } from './master-data-world.js';
-import { STAFF_COOKIE } from './staff-world.js';
 
 const world = useMasterWorld();
 
 const PATHS = ['export', 'districts', 'districts/TD2'];
-
-// A staff session in the session store, with no login (VO1: its role has no login in M).
-async function storeSession(m: StaffApiApp, accountId: string): Promise<string> {
-  const { sessions } = m.runtime();
-  const made = await sessions.create(accountId, await sessions.generation(accountId));
-  if (made === undefined) throw new Error('no session');
-  return `${STAFF_COOKIE}=${made.token}`;
-}
 
 describe('the access to the read routes of the master data', () => {
   it('TC-R1-107-01 a super admin and a PRB admin read; each other role gets no row', async () => {
