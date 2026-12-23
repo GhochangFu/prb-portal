@@ -19,6 +19,7 @@ import {
   findGrant,
   findStaffByEmail,
   findStaffById,
+  findStaffNames,
   insertGrant,
   insertRecoveryCodes,
   insertStaffAccount,
@@ -110,6 +111,22 @@ const sleep = (ms: number): Promise<void> =>
   });
 
 describe('the staff store', () => {
+  it('TC-R1-105-90 (store) findStaffNames gives the name of each known ID, also of a disabled account', async () => {
+    const [a, b] = [await seedStaff(world, 'prb_admin'), await seedStaff(world, 'prb_admin')];
+    await withAudit(world.db, SEED_CONTEXT, (trx) =>
+      updateStaffStatus(trx, { id: b.id, from: 'active', to: 'disabled', now: T1 }),
+    );
+    const names = await findStaffNames(world.db, [a.id, b.id, a.id, randomUUID(), 'abc', '']);
+    expect([...names].sort()).toEqual(
+      [
+        [a.id, a.name],
+        [b.id, b.name],
+      ].sort(),
+    );
+    expect(await findStaffNames(world.db, [])).toEqual(new Map());
+    expect(await findStaffNames(world.db, ["' or 1=1--"])).toEqual(new Map());
+  });
+
   it('TC-R1-07-69 (store) a second account with the same e-mail in another case gives StaffConflictError', async () => {
     const email = newEmail('pa');
     const first = await seedStaff(world, 'prb_admin', email);
