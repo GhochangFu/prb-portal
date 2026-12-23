@@ -448,6 +448,9 @@ test.describe('the condensed advertisements', () => {
             if (!wide) continue;
             const text = await boxOf(row.locator('dt'));
             const result = await boxOf(word);
+            // A rule with no value of the candidate is in the middle of its row, as the word.
+            if ((await row.locator('dd > span').last().textContent()) === '')
+              near((text.top + text.bottom) / 2, (result.top + result.bottom) / 2, label);
             expect(result.left, label).toBeGreaterThan(text.right);
             near(result.right, (await boxOf(row)).right, `${label} result at the right`);
           }
@@ -501,6 +504,14 @@ test.describe('the condensed advertisements', () => {
           return found;
         });
         expect(broken, label).toEqual([]);
+        // The rule has the full width of the card, with its result below it: no word is cut in 2.
+        for (const row of await page.locator('main .rb-checks > div').all()) {
+          const rule = await boxOf(row.locator('dt'));
+          near(rule.width, (await boxOf(row)).width, `${label} rule`);
+          expect((await boxOf(row.locator('dd > span').first())).top, label).toBeGreaterThan(
+            rule.bottom - 0.5,
+          );
+        }
         expect(await page.evaluate(findReflowProblems, 320), label).toEqual([]);
         expect(await cutTexts(page, CARD_TEXTS), label).toEqual([]);
       }
@@ -525,6 +536,10 @@ test.describe('the condensed advertisements', () => {
         await expect(fact).toHaveText(/\S/);
       }
       await expect(card.locator('.rb-card-foot')).toHaveCount(0);
+      // The line below the facts has the full width of the card.
+      for (const fact of await card.locator('.rb-deadline, .rb-drive-fact').all()) {
+        expect(await styleOf(fact, 'border-bottom-width')).toBe('1px');
+      }
     }
     await drives.cand(page, { ...P1, sections: ['personal'] });
     await open(page, '/drives');

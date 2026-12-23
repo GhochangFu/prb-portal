@@ -189,7 +189,14 @@ function drives(...names: readonly string[]) {
   return (lang: Lang): ReactElement =>
     createElement(DrivesScreen, {
       lang,
-      drives: names.flatMap((name) => ITEMS[name] ?? []),
+      // As in the answer of the API: no category for a profile that is not complete.
+      drives: names
+        .flatMap((name) => ITEMS[name] ?? [])
+        .map((item) =>
+          item.eligibility.overall === 'profile_incomplete'
+            ? { ...item, categoryLabel: null }
+            : item,
+        ),
     });
 }
 
