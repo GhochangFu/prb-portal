@@ -7,6 +7,10 @@
 // the edit state and `now` come from the clock at each request, so a drive is never open after its
 // last second.
 //
+// The portal waits 2 s for the answer. Thus the limit has LIMIT_WAIT_MS, and a load has STALE_WAIT_MS
+// when old facts can serve. A load that does not end in LOAD_MS fails, and the next request starts a
+// new load: 1 dead connection does not stop the list. These waits use the real time.
+//
 // The log lines: public_drives_limit_failed (Redis does not answer; the request goes on, lead
 // decision L2), public_drive_unreadable (a version that is not readable; the drive is left out) and
 // public_drives_load_failed. The last 2 come 1 time for each load. No line has an address, a file
@@ -29,6 +33,25 @@ import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 const MS = 1000;
 /** The old facts serve for this time after a failed load. */
 const STALE_MS = 600 * MS;
+
+const LIMIT_WAIT_MS = 500;
+const STALE_WAIT_MS = 1000;
+const LOAD_MS = 10 * MS;
+
+/** The result, or an error when it takes longer. */
+async function within<T>(waitMs: number, result: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('too_late'));
+    }, waitMs);
+  });
+  try {
+    return await Promise.race([result, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 interface CachedFacts {
   facts: PublicDriveFacts[];
@@ -63,7 +86,7 @@ export class PublicDrivesService {
   private async takeLimit(ip: string, requestId: string | null): Promise<void> {
     let taken;
     try {
-      taken = await this.runtime.publicDrivesLimit.take(ip);
+      taken = await within(LIMIT_WAIT_MS, this.runtime.publicDrivesLimit.take(ip));
     } catch (error) {
       this.logger.warn(
         { event: 'public_drives_limit_failed', ...errorFields(error), requestId },
@@ -84,11 +107,13 @@ export class PublicDrivesService {
     this.loading ??= this.load(requestId).finally(() => {
       this.loading = null;
     });
+    const { loading } = this;
+    // The old facts serve up to and with the last millisecond.
+    const old = this.youngerThan(STALE_MS + 1);
     try {
-      return await this.loading;
+      return await (old === null ? loading : within(STALE_WAIT_MS, loading));
     } catch {
-      // load() wrote the line. The old facts serve up to and with the last millisecond.
-      const old = this.youngerThan(STALE_MS + 1);
+      // load() writes the line of a failure.
       if (old !== null) return old;
       throw new InternalServerErrorException();
     }
@@ -104,20 +129,7 @@ export class PublicDrivesService {
   private async load(requestId: string | null): Promise<PublicDriveFacts[]> {
     const loadedAtMs = this.runtime.now().getTime();
     try {
-      const facts: PublicDriveFacts[] = [];
-      for (const drive of await listPublicDrives(this.runtime.db)) {
-        const { driveCode, version } = drive;
-        const read = await readConfigVersion(this.runtime.db, driveCode, version);
-        if (!read.ok) {
-          this.logger.warn(
-            { event: 'public_drive_unreadable', driveCode, version, code: read.code, requestId },
-            'public drive unreadable',
-          );
-          continue;
-        }
-        const newVersionAt = drive.replacesEarlier ? drive.liveAt.toISOString() : null;
-        facts.push(publicFactsOf(read.facts, read.rules, newVersionAt));
-      }
+      const facts = await within(LOAD_MS, this.read(requestId));
       this.cached = { facts, loadedAtMs };
       return facts;
     } catch (error) {
@@ -127,5 +139,26 @@ export class PublicDrivesService {
       );
       throw error;
     }
+  }
+
+  /** The facts of each readable version. Throws when drives are published and none is readable. */
+  private async read(requestId: string | null): Promise<PublicDriveFacts[]> {
+    const drives = await listPublicDrives(this.runtime.db);
+    const facts: PublicDriveFacts[] = [];
+    for (const drive of drives) {
+      const { driveCode, version } = drive;
+      const read = await readConfigVersion(this.runtime.db, driveCode, version);
+      if (!read.ok) {
+        this.logger.warn(
+          { event: 'public_drive_unreadable', driveCode, version, code: read.code, requestId },
+          'public drive unreadable',
+        );
+        continue;
+      }
+      const newVersionAt = drive.replacesEarlier ? drive.liveAt.toISOString() : null;
+      facts.push(publicFactsOf(read.facts, read.rules, newVersionAt));
+    }
+    if (facts.length === 0 && drives.length > 0) throw new Error('no_readable_drive');
+    return facts;
   }
 }

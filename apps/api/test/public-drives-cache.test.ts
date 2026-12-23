@@ -167,7 +167,7 @@ describe('the cache of the public list', () => {
     expectSafeLog(c);
   });
 
-  it('TC-R1-97-13 (a, all) with no readable version the old facts serve, else 500', async () => {
+  it('TC-R1-97-13 (f) with no readable version the old facts serve, else 500', async () => {
     const w = world();
     setClock(w, C3);
     const c = await w.c();

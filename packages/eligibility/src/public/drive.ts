@@ -1,5 +1,6 @@
 // The public facts of a drive and its state at a time (R1-97 D-1). Each key is made by name: a new
 // key of the drive file does not become public by accident.
+import { documentUploadRule } from '@prb/drives';
 import type { DocumentUploadRule, DriveFacts, ImageUploadRule } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
 import { windowOf } from '../window.js';
@@ -29,6 +30,16 @@ function imageRuleOf(rule: ImageUploadRule): ImageUploadRule {
   return { ...documentRuleOf(rule), widthPx: rule.widthPx, heightPx: rule.heightPx };
 }
 
+/** Each different file rule of the documents, 1 time. The limits of a document win over the file's. */
+function documentRulesOf(facts: DriveFacts, rules: Pick<RuleConfig, 'documents'>) {
+  const found = new Map<string, DocumentUploadRule>();
+  for (const document of rules.documents) {
+    const rule = documentRuleOf(documentUploadRule(facts.uploads, document));
+    found.set(JSON.stringify(rule), rule);
+  }
+  return [...found.values()];
+}
+
 /** `newVersionAt`: the live date of the version when it replaced an earlier one, else `null`. */
 export function publicFactsOf(
   facts: DriveFacts,
@@ -50,7 +61,7 @@ export function publicFactsOf(
     uploads: {
       photo: imageRuleOf(facts.uploads.photo),
       signature: imageRuleOf(facts.uploads.signature),
-      documents: rules.documents.length === 0 ? null : documentRuleOf(facts.uploads.documents),
+      documents: documentRulesOf(facts, rules),
     },
     newVersionAt,
   };

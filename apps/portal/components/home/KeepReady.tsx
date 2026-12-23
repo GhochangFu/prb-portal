@@ -1,7 +1,7 @@
 // The files to keep ready, with the file rules of the open drives (R1-97 P9): 1 list when the rules
 // are equal, else 1 list for each set of rules with the names of its drives. With no open drive the
 // page has no size: it shows the names only. A drive that asks for no document has no row for the
-// certificates.
+// certificates. When its documents have different rules, that row gives no size.
 import type { PublicDrive } from '@prb/eligibility';
 import { Icon, type IconName, type Lang, type MessageKey, t } from '@prb/ui';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
@@ -10,6 +10,7 @@ import { readySetsOf } from './view';
 
 type Uploads = PublicDrive['uploads'];
 type Slot = keyof Uploads;
+type FileRule = Uploads['photo'] | Uploads['documents'][number];
 
 const SLOTS: readonly { slot: Slot; icon: IconName; label: MessageKey }[] = [
   { slot: 'photo', icon: 'user', label: 'home.ready.photo' },
@@ -29,7 +30,7 @@ function fill(text: string, values: Readonly<Record<string, ReactNode>>): ReactN
     .map((part, index) => <Fragment key={index}>{index % 2 === 1 ? values[part] : part}</Fragment>);
 }
 
-function Rule({ lang, rule }: { lang: Lang; rule: NonNullable<Uploads[Slot]> }): ReactElement {
+function Rule({ lang, rule }: { lang: Lang; rule: FileRule }): ReactElement {
   const size = (bytes: number): ReactNode => (
     <span className="rb-home-keep">
       {kbText(bytes, lang)} {latin('KB')}
@@ -63,19 +64,23 @@ function Rule({ lang, rule }: { lang: Lang; rule: NonNullable<Uploads[Slot]> }):
 }
 
 function Files({ lang, uploads }: { lang: Lang; uploads?: Uploads }): ReactElement {
-  const slots = SLOTS.map((item) => ({ ...item, rule: uploads?.[item.slot] }));
+  const slots = SLOTS.map((item) => ({ ...item, rules: [uploads?.[item.slot] ?? []].flat() }));
   return (
     <ul>
       {slots
-        .filter(({ rule }) => rule !== null)
-        .map(({ slot, icon, label, rule }) => (
+        .filter(({ rules }) => uploads === undefined || rules.length > 0)
+        .map(({ slot, icon, label, rules: [rule, other] }) => (
           <li key={slot}>
             <span className="rb-home-ready-icon">
               <Icon name={icon} />
             </span>
             <div>
               <p>{t(lang, label)}</p>
-              {rule ? <Rule lang={lang} rule={rule} /> : null}
+              {rule === undefined ? null : other === undefined ? (
+                <Rule lang={lang} rule={rule} />
+              ) : (
+                <p className="rb-home-ready-rule">{t(lang, 'home.ready.noRule')}</p>
+              )}
             </div>
           </li>
         ))}
