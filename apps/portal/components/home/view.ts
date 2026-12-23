@@ -3,6 +3,12 @@ import type { PublicDrive, PublicNotice } from '@prb/eligibility';
 import { formatDate, type Lang, languageHref, PORTAL_ROUTES } from '@prb/ui';
 import { noticeText } from './texts';
 
+/**
+ * The search shows from this number of notices. It is here and not in NoticeSearch.tsx: a server
+ * component gets no value from a client file, only components.
+ */
+export const MANY = 4;
+
 /** 1 notice of the page. Each value is public: the search in the browser gets these rows. */
 export interface NoticeRow {
   id: string;

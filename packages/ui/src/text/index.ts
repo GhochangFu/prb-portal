@@ -12,6 +12,7 @@ export {
   formatTime,
   toBengaliDigits,
 } from './format.js';
+export { hasText } from './search.js';
 export { langOfPath, languageHref, pageTitle, safePath } from './paths.js';
 export {
   htmlDisplayAttributes,
