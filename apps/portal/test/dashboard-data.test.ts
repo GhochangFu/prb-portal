@@ -349,6 +349,60 @@ describe('the data of the dashboard', () => {
     expect(timeouts).toStrictEqual([4000, 4000, 4000, 4000]);
   });
 
+  /** The answer of the edit route: only its counts matter here. */
+  function editAnswer(editsLeft: number) {
+    return {
+      applicationNo: 'WC000001',
+      version: 2 - editsLeft,
+      window: 'open',
+      held: false,
+      cancelled: false,
+      editsUsed: 1 - editsLeft,
+      editsLeft,
+      maxEdits: 1,
+      fields: [],
+      categoryChanges: [],
+      view: draftView(WC),
+    };
+  }
+  const editPath = (code: string) => `${draftPath(code)}/edit`;
+  const editHref = (code: string) => `/drives/${code}/apply?section=edit`;
+
+  it('TC-R1-97-53 (data) an application with no edit left has no edit link', async () => {
+    replies.set(
+      APPLICATIONS,
+      ok({ applications: [complete(WC, editHref(WC)), complete(SI, editHref(SI))] }),
+    );
+    // The list gives the link while the window is open: the edit route has the count.
+    replies.set(editPath(WC), ok(editAnswer(0)));
+    replies.set(editPath(SI), ok(editAnswer(1)));
+    const one = await dataOf();
+    expect(nextActionOf(one)).toStrictEqual({ kind: 'edit', href: editHref(SI) });
+    expect(JSON.stringify(one.applications)).not.toContain(editHref(WC));
+    expect(JSON.stringify(one)).not.toContain('birth_date');
+
+    replies.set(editPath(SI), ok(editAnswer(0)));
+    const none = await dataOf();
+    expect(nextActionOf(none)).toStrictEqual({ kind: 'start', driveCode: KP });
+    expect(JSON.stringify(none.applications)).not.toContain('section=edit');
+  });
+
+  it('TC-R1-97-53 (data) a failed edit request keeps the link; a 401 ends the page', async () => {
+    replies.set(APPLICATIONS, ok({ applications: [complete(WC, editHref(WC))] }));
+    for (const failure of [ok({ error: 'internal_error' }, 500), ok({ other: 1 }), never]) {
+      replies.set(editPath(WC), failure);
+      expect(nextActionOf(await dataOf(4000))).toStrictEqual({ kind: 'edit', href: editHref(WC) });
+    }
+    replies.set(editPath(WC), ok({ error: 'unauthorized' }, 401));
+    expect(await run()).toBe('unauthorized');
+  });
+
+  it('TC-R1-97-53 (data) no edit request when the next action is not the edit', async () => {
+    replies.set(APPLICATIONS, ok({ applications: [row(SI), complete(WC, editHref(WC))] }));
+    await dataOf();
+    expect(calls().filter((path) => path.endsWith('/edit'))).toStrictEqual([]);
+  });
+
   it('TC-R1-97-55 a 401 of 1 session request gives unauthorized', async () => {
     for (const path of [PROFILE, APPLICATIONS, DRIVES, draftPath(SI)]) {
       good();
