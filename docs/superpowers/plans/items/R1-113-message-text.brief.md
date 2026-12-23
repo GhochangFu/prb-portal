@@ -1,0 +1,50 @@
+# R1-113 and R1-114: save the text of each SMS and e-mail (lead brief)
+
+Owner decisions of 2026-12-23. The legacy system keeps an SMS outbox and an e-mail outbox with the message texts. The new
+portal keeps them too, for questions of candidates and for queries.
+
+- **D1:** the text of each SMS and e-mail is saved in our database. An OTP message is saved with its code in clear, as in
+  the legacy system. The lead recommended to hide the code; the owner decided this after the risk was given.
+- **D2:** staff search the messages in the admin console. An OTP code shows there only after it ended. Each search goes
+  into the audit log. The full text of a live OTP is readable only for the database operator.
+
+These decisions change R1-05 (lead change L1, the header of `0004_notification_log.sql`, `packages/notify/src/log-store.ts`,
+the README part "The table `notification_log`"): a row held no text, no code and no full recipient.
+
+## R1-113: save the text (this branch, before the EFR go-live)
+
+A message that was sent before this item has no text and cannot get one later, so this part comes first.
+
+1. A new central migration adds to `notification_log`: the subject (e-mail only), the text, the full recipient in normal
+   form, and the end time of an OTP (`expiresAt` of the job; null for the others). Old rows keep null. Add the index that
+   a search by recipient and time needs. Take the next free number at the time of the merge: R1-105 and R1-107 also have a
+   central migration.
+2. The processor saves exactly the text that it gave to the adapter, for `sent` and `failed`. For `expired`, decide in the
+   plan if a text is made. A text that cannot be rendered gives a row with a null text, not a lost row.
+3. The rights stay: `prb_app` has SELECT and INSERT only, `prb_read` has no right, no audit row (owner decision O5).
+4. Nothing else gets the text, the code or the full recipient: no log line, job error, audit event, metric or API answer.
+   The job data in Redis stays encrypted. Keep the present leak tests and extend them.
+5. Update the README, the comments and the design (§16, §18) with D1 and D2.
+
+Tell the owner in the pull request, with a recommendation for each:
+- The staff password reset sends its code by e-mail. Is that code saved in clear too? Recommended: no, hide it. A person
+  who reads the database could use it against a super admin account.
+- How long are the texts kept? The retention period is an open item of the Board (§19). Recommended: no delete job now.
+- The backups of the database also have the codes. A code ends after 10 minutes, so an old backup has no live code.
+
+Order: R1-110 changes the same files (`processor.ts`, the adapters, later `templates.ts`). Start after PR #129 and the SMS
+relay pull request are merged, and cut or update this branch from main then.
+
+## R1-114: the message page in the admin console (later item, not on this branch)
+
+- Search by mobile number, e-mail address or application number. The page shows the time, the channel, the template, the
+  text, the status, the provider ID and the error code.
+- A new permission for it, given to helpdesk and PRB admin (who gets it by role is a question for the owner).
+- The API hides the code of an OTP that has not ended. The page never gets it. The end time comes from the row, and a row
+  without it counts as live.
+- The search uses POST: no recipient goes into a URL or a log. 1 audit event for each search, without the text.
+
+## For the 2 items
+
+Follow `docs/process/delivery.md`: plan, test cases, test first, item gate, draft pull request, all CI checks green. Add
+the 2 roadmap rows. Do not merge. Do not push to main. Do not force-push.
