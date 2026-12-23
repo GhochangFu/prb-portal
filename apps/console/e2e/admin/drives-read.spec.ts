@@ -49,13 +49,17 @@ test('TC-R1-29-72 the drive list is shown by permission', async ({ browser, worl
       const links = navLinks(page);
       // R1-25: SA1 also has the helpdesk search (PA1 has no helpdesk.search).
       const helpdesk = name === 'SA1' ? ['Helpdesk search'] : [];
-      await expect(links).toHaveCount(5 + helpdesk.length);
+      // R1-105: both have the contact changes; only SA1 has the list of the requests.
+      const review = name === 'SA1' ? ['Contact change requests'] : [];
+      await expect(links).toHaveCount(6 + helpdesk.length + review.length);
       await expect(links).toHaveText([
         'Dashboard',
         'Drive configuration',
         ...helpdesk,
         'Duplicate check',
         'Held applications',
+        'Contact changes',
+        ...review,
         'Audit log',
       ]);
 

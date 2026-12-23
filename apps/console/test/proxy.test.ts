@@ -281,6 +281,22 @@ describe('proxy.ts: the session check', () => {
     expect(isNext(home)).toBe(true);
   });
 
+  it('TC-R1-105-84 (proxy) the list of the requests has its own permission, not the one of its parent path', async () => {
+    getMeMock.mockResolvedValue(me(PA1));
+    for (const path of [
+      '/contact-changes',
+      '/contact-changes/candidates/0b7f3c1e-2d4a-4b5c-8d6e-7f8091a2b3c4',
+    ]) {
+      expect(isNext(await proxy(request(path, { cookies: session }))), path).toBe(true);
+    }
+    for (const path of [
+      '/contact-changes/requests',
+      '/contact-changes/requests/0b7f3c1e-2d4a-4b5c-8d6e-7f8091a2b3c4',
+    ]) {
+      expect((await proxy(request(path, { cookies: session }))).status, path).toBe(403);
+    }
+  });
+
   it('TC-R1-24-34 (proxy) a browser cannot open a status page', async () => {
     for (const path of ['/view/no-access', '/view/unavailable', '/view/x']) {
       const res = await proxy(request(path, { cookies: session }));
