@@ -163,8 +163,7 @@ export async function withHungDatabase(
       // The connections of this database that wait for the lock.
       await fn(async () => {
         const found = await client.query<{ n: number }>(
-          `select count(*)::int as n from pg_locks
-           where relation = 'drive_database'::regclass and not granted`,
+          "select count(*)::int as n from pg_locks where relation = 'drive_database'::regclass and not granted",
         );
         return found.rows[0]?.n ?? 0;
       });
