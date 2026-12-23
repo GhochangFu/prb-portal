@@ -26,7 +26,7 @@ R1-110. This file is written in ASD-STE100 Simplified Technical English.
 - **MESSAGE:** `to` `+919876500001`, `text` OTP_TEXT, `dltTemplateId` `1207166005457296983`, `header`
   `WBPRBR`, `entityId` `''`, `unicode` `false`.
 - **GOOD:** HTTP 200 with
-  `{"status":"OK","msgid":"msg-1.A_b","message":"Accepted","data":[{"id":"1","mobile":"9876500001","status":"SENT"}]}`.
+  `{"status":"OK","msgid":"msg-1.A_b","message":"Success","retText":"SUCCESS","data":[{"id":"100001","mobile":"+919876500001","status":"success"}]}`.
 - **ENV:** `NODE_ENV=test`, `notifyTestEnv()`, `SMS_ADAPTER=relay`,
   `SMS_RELAY_URL=https://sms-relay.example.test`.
 - **REAL_ENV:** ENV with `NODE_ENV=production`, `EMAIL_ADAPTER=zeptomail`, a ZeptoMail key made at run
