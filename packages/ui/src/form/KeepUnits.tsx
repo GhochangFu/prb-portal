@@ -2,10 +2,12 @@
 // "3.5 cm × 4.5 cm" do not break in the middle. The text does not change.
 import type { ReactElement } from 'react';
 
-// 1 number with a unit, or 2 numbers with a sign between them and a unit; then the point or the comma
-// after them, so that it does not stand alone on the next line.
-const NUMBER_UNIT =
-  /([0-9০-৯][0-9০-৯.]*(?: [\p{L}\p{M}]+)? × [0-9০-৯][0-9০-৯.]* [\p{L}\p{M}]+[.,;।]?|[0-9০-৯][0-9০-৯.]* [\p{L}\p{M}]+[.,;।]?)/u;
+// 1 number with a unit of the upload texts, or 2 numbers with a sign between them and a unit; then
+// the point or the comma after them, so that it does not stand alone on the next line. Another word
+// after a number can go to the next line: it can be a part of a long file name.
+const NUMBER = '[0-9০-৯][0-9০-৯.]*';
+const UNIT = '(?:KB|MB|cm|pixels|কেবি|এমবি|সেমি|পিক্সেল)(?![\\p{L}\\p{M}\\p{N}])';
+const NUMBER_UNIT = new RegExp(`((?:${NUMBER}(?: ${UNIT})? × )?${NUMBER} ${UNIT}[.,;।]?)`, 'u');
 
 export function KeepUnits({ text }: { text: string }): ReactElement {
   return (

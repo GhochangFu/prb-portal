@@ -4433,8 +4433,10 @@ html[lang='bn'] .rb-portal .rb-appcard-bar > .rb-dateline {
   border: 0;
   background: none;
 }
+/* No gap for the empty status line of a download. It stays in the accessibility tree (no
+ * display: none), so that a screen reader reads its text when it comes. */
 .rb-portal .rb-appcard-bar .rb-small:empty {
-  display: none;
+  position: absolute;
 }
 .rb-portal .rb-inner-head + .rb-empty {
   padding: 1rem 1.25rem 1.125rem;
