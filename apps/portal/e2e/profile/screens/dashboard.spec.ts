@@ -1,5 +1,5 @@
 // The dashboard frame (R1-62, revamp §6.5, lead decision L3): /dashboard and /bn/dashboard in the
-// frame with the h1, the lead line and the 4 destinations; the current menu item; no page with no
+// frame with the h1, the next action and the 4 tiles (R1-97); the current menu item; no page with no
 // session, no cache; the Admit cards link opens the minimal Admit cards page (owner answer OQ3 (b)
 // of 2026-12-17; before: the not-found page in the frame, L2). Project
 // `profile` (needs the services).
@@ -28,6 +28,11 @@ function destLinks(page: Page): Locator {
   return page.locator('main ul.rb-dash a');
 }
 
+/** The labels of the 4 tiles. */
+function destLabels(page: Page): Locator {
+  return destLinks(page).locator('.rb-dash-card-label');
+}
+
 async function open(page: Page, path: string): Promise<number | undefined> {
   const response = await page.goto(path);
   await loaded(page);
@@ -53,20 +58,17 @@ test.describe('the dashboard frame', () => {
     const user = page.locator('header .rb-bar-user');
     await expect(user).toContainText('ANANYA MONDAL');
     await expect(user.locator('.rb-id')).toHaveText(/^WBPRB\d{2}R\d{7}$/);
-    await expect(destLinks(page)).toHaveText(DESTS.map((dest) => t('en', dest.key)));
+    await expect(destLinks(page)).toHaveCount(4);
+    await expect(destLabels(page)).toHaveText(DESTS.map((dest) => t('en', dest.key)));
     for (const [index, dest] of DESTS.entries()) {
-      const link = destLinks(page).nth(index);
-      await expect(link).toHaveAttribute('href', dest.path);
-      expect(
-        await link.evaluate((element) => element.matches('.rb-portal .rb-compact *')),
-        dest.path,
-      ).toBe(true);
+      await expect(destLinks(page).nth(index)).toHaveAttribute('href', dest.path);
     }
     const main = page.locator('main');
     await expect(main).not.toContainText(t('en', 'error.notFoundTitle'));
     await expect(main.locator('article')).toHaveCount(0);
     await expect(main.locator('.rb-notice')).toHaveCount(0);
-    await expect(main).toContainText(t('en', 'dashboard.lead'));
+    await expect(main.locator('.rb-dash-next')).toHaveCount(1);
+    await expect(main).not.toContainText(t('en', 'dashboard.lead'));
   });
 
   test('TC-R1-62-18 /bn/dashboard and the language switch', async ({ page, drives }) => {
@@ -74,7 +76,8 @@ test.describe('the dashboard frame', () => {
     expect(await open(page, '/bn/dashboard')).toBe(200);
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
     await expect(page.locator('h1')).toHaveText('ড্যাশবোর্ড');
-    await expect(destLinks(page)).toHaveText(DESTS.map((dest) => t('bn', dest.key)));
+    await expect(destLinks(page)).toHaveCount(4);
+    await expect(destLabels(page)).toHaveText(DESTS.map((dest) => t('bn', dest.key)));
     for (const [index, dest] of DESTS.entries()) {
       await expect(destLinks(page).nth(index)).toHaveAttribute('href', `/bn${dest.path}`);
     }
@@ -134,13 +137,13 @@ test.describe('the dashboard frame', () => {
     }
   });
 
-  test('TC-R1-62-20 each dashboard link opens its page', async ({ page, drives }) => {
+  test('TC-R1-62-20 each dashboard tile opens its page', async ({ page, drives }) => {
     await drives.cand(page, P1);
     for (const dest of DESTS) {
       await open(page, '/dashboard');
       await clickUntil(
         page,
-        page.locator('main').getByRole('link', { name: t('en', dest.key), exact: true }),
+        page.locator('main ul.rb-dash').getByRole('link', { name: t('en', dest.key) }),
         ORIGIN + dest.path,
       );
       if (dest.path === '/drives') await expect(page.locator('main article')).toHaveCount(3);
@@ -176,9 +179,13 @@ test.describe('the dashboard frame', () => {
     await page.goBack();
     await expect(page).toHaveURL(`${ORIGIN}/dashboard`);
     await loaded(page);
+    // The name "Advertisements" is only in the menu: the tile has the name of its date.
+    await expect(
+      page.locator('main').getByRole('link', { name: 'Advertisements', exact: true }),
+    ).toHaveCount(0);
     await clickUntil(
       page,
-      page.locator('main').getByRole('link', { name: 'Advertisements', exact: true }),
+      page.locator('main').getByRole('link', { name: 'Last date to apply' }),
       `${ORIGIN}/drives`,
     );
     await expect(page.locator('main article')).toHaveCount(3);

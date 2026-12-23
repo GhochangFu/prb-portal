@@ -53,7 +53,7 @@ async function firstScreen(page: Page, size: Size, label: string): Promise<void>
   const h1 = await boxOf(page.locator('h1'));
   expect.soft(h1.bottom, `${label} h1 bottom`).toBeLessThanOrEqual(844 + 0.5);
   expect.soft(h1.top, `${label} h1 top`).toBeLessThanOrEqual(422 + 0.5);
-  const first = page.locator('main .rb-account-card, main article, main ul.rb-dash a').first();
+  const first = page.locator('main .rb-account-card, main article, main .rb-dash-next').first();
   expect.soft((await boxOf(first)).top, `${label} first content top`).toBeLessThan(844);
 }
 

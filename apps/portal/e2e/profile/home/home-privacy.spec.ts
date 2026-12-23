@@ -1,23 +1,12 @@
 // The home page and the public route (R1-97 Task A10): no value of a candidate in a public page or
 // in a log, and the limit of 1 address does not stop the home page.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { PORTAL_LOG } from '../../portal-server';
 import { API_PORT } from '../proxy';
-import { readState } from '../state';
+import { readLogs } from '../service-logs';
 import { A1, A2, type AccountInput, ORIGIN } from '../world';
 import { C1, expect, NAMES, panels, test } from './home-world';
 
 const PUB = `http://127.0.0.1:${String(API_PORT)}/candidate/v1/public/drives`;
-
-/** The new text of the logs of the portal, the API and the OTP service after `before`. */
-async function readLogs(): Promise<string[]> {
-  const dir = readState()?.dir;
-  if (dir === undefined) throw new Error('the setup project of the profile tests did not run');
-  const files = [PORTAL_LOG, join(dir, 'api.log'), join(dir, 'otp.log')];
-  return Promise.all(files.map((file) => readFile(file, 'utf8')));
-}
 
 test('TC-R1-97-38 no candidate value in a public page', async ({
   page,

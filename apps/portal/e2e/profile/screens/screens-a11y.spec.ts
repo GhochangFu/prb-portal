@@ -279,7 +279,12 @@ test.describe('accessibility of the changed screens', () => {
     await page.setViewportSize(V1280);
     await open(page, '/dashboard');
     const dash = await stopsOf(page);
-    expect(dash.map((stop) => stop.text)).toEqual(DESTS.map((dest) => t('en', dest.key)));
+    // The next action, the 4 tiles, then the link of the list (R1-97).
+    expect(dash.map((stop) => stop.text)).toEqual([
+      t('en', 'applications.empty.action'),
+      ...DESTS.map((dest): unknown => expect.stringContaining(`${t('en', dest.key)} `)),
+      `${t('en', 'dashboard.apps.seeAll')}: ${t('en', 'nav.applications')}`,
+    ]);
     visibleFocus(dash, '(a)');
     // (b) and (c) the drive list at 1280 px and at 390 px.
     for (const [name, viewport] of [
