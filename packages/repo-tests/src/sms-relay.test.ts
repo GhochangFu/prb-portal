@@ -84,6 +84,7 @@ describe('the SMS relay', () => {
     const missing = [
       'sms_relay_ip_refused',
       'sms_relay_not_accepted',
+      'sms_relay_number_failed',
       'sms_template_not_registered',
       'pnpm --filter @prb/notify cli send-test-sms',
       'notification.test_sms',

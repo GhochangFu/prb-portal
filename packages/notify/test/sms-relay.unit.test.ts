@@ -373,16 +373,35 @@ describe('createSmsRelayAdapter: the answer', () => {
 
   it.each<[string, StubAnswer]>([
     ['(a) 201', answerWith(201, JSON.stringify(goodBody()))],
-    // This pins the present rule: the meaning of a data[].status that is not
-    // 'success' is not confirmed ("Open points").
-    [
-      '(b) data[0].status FAILED',
-      answerWith(200, goodWith({ data: [{ id: '1', mobile: NUMBER, status: 'FAILED' }] })),
-    ],
+    // Another case of the letters.
+    ['(b) data[0].status Success', answerWith(200, goodWith({ data: [{ status: 'Success' }] }))],
     ['(c) no data and no message', answerWith(200, '{"status":"OK","msgid":"msg-1.A_b"}')],
+    // With no state of the number, the top status OK is sufficient. null is "no state".
+    ['(d) data null', answerWith(200, goodWith({ data: null }))],
+    ['(e) data []', answerWith(200, goodWith({ data: [] }))],
+    ['(f) data that is not an array', answerWith(200, goodWith({ data: 'x' }))],
+    ['(g) data[0] null', answerWith(200, goodWith({ data: [null] }))],
+    ['(h) no data[0].status', answerWith(200, goodWith({ data: [{ id: '1', mobile: NUMBER }] }))],
+    ['(i) data[0].status null', answerWith(200, goodWith({ data: [{ status: null }] }))],
   ])('TC-R1-110-59 the answer with %s is accepted', async (_case, answer) => {
     const stub = await start(answer);
     expect(await adapter(stub.url).send(MESSAGE)).toEqual(ACCEPTED);
+  });
+
+  it.each<[string, unknown]>([
+    ['(a) FAILED', 'FAILED'],
+    ['(b) an empty text', ''],
+    ['(c) success and a space', 'success '],
+    ['(d) false', false],
+    ['(e) the number and the text of the message', `relay-echo ${NUMBER} ${OTP_TEXT}`],
+  ])('TC-R1-110-76 the state of the number with %s is a failure', async (_case, status) => {
+    const stub = await start(
+      answerWith(200, goodWith({ data: [{ id: '100001', mobile: `+91${NUMBER}`, status }] })),
+    );
+    const error = await sendError(stub.url);
+    expectPermanent(error, 'sms_relay_number_failed', 'sms_relay_number_failed');
+    expect(stub.requests).toHaveLength(1);
+    expectNoLeak(error, stub.url, ['100001']);
   });
 
   it('TC-R1-110-75 the sample answer of the company team is accepted', async () => {
@@ -414,14 +433,19 @@ describe('createSmsRelayAdapter: the answer', () => {
         () => 'error',
       );
     const results = [await result(MESSAGE)];
-    for (const answer of [answerWith(403), answerWith(500), answerWith(200, '{')]) {
+    for (const answer of [
+      answerWith(403),
+      answerWith(500),
+      answerWith(200, '{'),
+      answerWith(200, goodWith({ data: [{ mobile: NUMBER, status: 'FAILED' }] })),
+    ]) {
       stub.answer(answer);
       results.push(await result(MESSAGE));
     }
     results.push(await result({ ...MESSAGE, header: 'WBPRBT' }));
     const counts = spies.map((spy) => spy.mock.calls.length);
     vi.restoreAllMocks();
-    expect(results).toEqual(['sent', 'error', 'error', 'error', 'error']);
+    expect(results).toEqual(['sent', 'error', 'error', 'error', 'error', 'error']);
     expect(counts).toEqual(spies.map(() => 0));
   });
 

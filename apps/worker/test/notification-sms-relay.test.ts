@@ -186,6 +186,14 @@ describe('the queue notification with the SMS relay adapter', () => {
     ['(a) 403', echo(403), 'sms_relay_ip_refused'],
     ['(b) 400', echo(400), 'permanent_send_error'],
     ['(c) 200 with FAILED', answerWith(200, '{"status":"FAILED"}'), 'sms_relay_not_accepted'],
+    [
+      '(e) 200 with OK and a failed number',
+      answerWith(
+        200,
+        '{"status":"OK","msgid":"msg-1.A_b","data":[{"mobile":"+919876500001","status":"FAILED"}]}',
+      ),
+      'sms_relay_number_failed',
+    ],
   ])('TC-R1-110-63 %s stops the job with no retry', async (_name, answer, errorCode) => {
     const w = world();
     configure(w, { NOTIFY_ATTEMPTS: '4', NOTIFY_BACKOFF_MS: '100' });
