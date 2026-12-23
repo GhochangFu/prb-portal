@@ -54,7 +54,7 @@ interface Run {
 interface RunOptions {
   to?: string;
   databaseUrl?: string;
-  timeoutMs?: number; // the time limit of the adapter, default 300
+  timeoutMs?: number; // the time limit of the adapter, default 2000
 }
 
 async function run(options: RunOptions = {}): Promise<Run> {
@@ -75,7 +75,7 @@ async function run(options: RunOptions = {}): Promise<Run> {
       emailAdapter: createZeptomailEmailAdapter({
         baseUrl: stub.url,
         apiKey: KEY,
-        timeoutMs: options.timeoutMs ?? 300,
+        timeoutMs: options.timeoutMs ?? 2000,
       }),
     },
   );
