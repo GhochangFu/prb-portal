@@ -337,7 +337,7 @@ export function useHoldWorld(): () => HoldWorld {
         NODE_ENV: 'test',
         API_GROUP: 'admin',
         PORT: '3000',
-        CENTRAL_DATABASE_URL: w0.pg.appUrl,
+        CENTRAL_DATABASE_URL: w0.pg.adminGroupUrl,
         REDIS_URL: w0.redisUrl,
         LOG_LEVEL: 'info',
         TRUST_PROXY_HOPS: '1',

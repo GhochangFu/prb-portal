@@ -11,6 +11,9 @@ import { accountTestEnv, adminTestEnv, notifyTestEnv, staffTestEnv } from '@prb/
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
+// R1-117: the login of the admin group. The admin group refuses the login of S1.
+const ADMIN_URL = 'postgres://prb_admin@localhost:5432/prb_central';
+
 // S1: the settings of the group candidate, with new keys at each call.
 function s1(): Record<string, string> {
   return {
@@ -134,7 +137,7 @@ describe('loadApiConfig, candidate accounts', () => {
       NODE_ENV: 'test',
       API_GROUP: 'admin',
       PORT: '3000',
-      CENTRAL_DATABASE_URL: 'postgres://prb_app@localhost:5432/prb_central',
+      CENTRAL_DATABASE_URL: ADMIN_URL,
       REDIS_URL: 'redis://localhost:6379',
       LOG_LEVEL: 'info',
       ...adminTestEnv(),
@@ -147,6 +150,7 @@ describe('loadApiConfig, candidate accounts', () => {
       ...s1(),
       ...adminTestEnv(),
       API_GROUP: 'admin',
+      CENTRAL_DATABASE_URL: ADMIN_URL,
       SESSION_HMAC_KEY: 'short',
     });
     expect(bad.candidate).toBeNull();
@@ -264,7 +268,12 @@ describe('loadApiConfig, candidate accounts', () => {
   it('TC-R1-06-03 (names) only the candidate group and the admin group read the AADHAAR settings', () => {
     // R1-12 and R1-25: the candidate group and the admin group read AADHAAR_ENC_KEYS and
     // AADHAAR_ENC_ACTIVE_KEY_ID (the admin group only to decrypt). The other services do not.
-    const admin = loadApiConfig({ ...s1(), ...adminTestEnv(), API_GROUP: 'admin' });
+    const admin = loadApiConfig({
+      ...s1(),
+      ...adminTestEnv(),
+      API_GROUP: 'admin',
+      CENTRAL_DATABASE_URL: ADMIN_URL,
+    });
     expect(admin.candidate).toBeNull();
     expect(admin.helpdesk?.aadhaarKeys.keyIds).toEqual(['k1']);
     expect(
@@ -273,6 +282,7 @@ describe('loadApiConfig, candidate accounts', () => {
           ...without(s1(), 'AADHAAR_ENC_ACTIVE_KEY_ID'),
           ...staffTestEnv(),
           API_GROUP: 'admin',
+          CENTRAL_DATABASE_URL: ADMIN_URL,
           AADHAAR_ENC_KEYS: 'x',
         }),
       ).variables,
@@ -389,7 +399,12 @@ describe('loadApiConfig, Aadhaar key ring', () => {
 
   it('TC-R1-39-14 the 2 groups read REDIS_QUEUE_URL', () => {
     const candidate = s1();
-    const admin = { ...s1(), ...staffTestEnv(), API_GROUP: 'admin' };
+    const admin = {
+      ...s1(),
+      ...staffTestEnv(),
+      API_GROUP: 'admin',
+      CENTRAL_DATABASE_URL: ADMIN_URL,
+    };
     for (const environment of [candidate, admin]) {
       const set = loadApiConfig({ ...environment, REDIS_QUEUE_URL: 'redis://queue-redis:6380' });
       expect(set.redisQueueUrl, environment.API_GROUP).toBe('redis://queue-redis:6380');
@@ -408,8 +423,53 @@ describe('loadApiConfig, Aadhaar key ring', () => {
     expectNoValue(candidate, ['otel-collector', '4318']);
     // The admin group names the same 2 settings.
     const admin = failure(() =>
-      loadApiConfig({ ...s1(), ...staffTestEnv(), API_GROUP: 'admin', ...bad }),
+      loadApiConfig({
+        ...s1(),
+        ...staffTestEnv(),
+        API_GROUP: 'admin',
+        CENTRAL_DATABASE_URL: ADMIN_URL,
+        ...bad,
+      }),
     );
     expect(admin.variables).toEqual(['PORT', 'OTEL_EXPORTER_OTLP_ENDPOINT']);
+  });
+
+  // R1-117: each group has its own database login.
+  const urlsOf = (user: string, encoded: string): string[] => [
+    `postgres://${user}:pw-r1-117@localhost:5432/prb_central`,
+    `postgres://${encoded}:pw-r1-117@localhost:5432/prb_central`,
+    // The driver takes the user of the parameter, not of the first part.
+    `postgres://other:pw-r1-117@localhost:5432/prb_central?user=${user}`,
+  ];
+  const adminEnv = (url: string) => ({
+    ...s1(),
+    ...adminTestEnv(),
+    API_GROUP: 'admin',
+    CENTRAL_DATABASE_URL: url,
+  });
+
+  it('TC-R1-117-20 each group refuses the database login of the other group', () => {
+    for (const url of urlsOf('prb_app', 'prb%5Fapp')) {
+      const error = failure(() => loadApiConfig(adminEnv(url)));
+      expect(error.variables).toEqual(['CENTRAL_DATABASE_URL']);
+      expectNoValue(error, ['pw-r1-117', 'prb_app', 'localhost']);
+    }
+    for (const url of urlsOf('prb_admin', 'prb%5Fadmin')) {
+      const error = failure(() => loadApiConfig({ ...s1(), CENTRAL_DATABASE_URL: url }));
+      expect(error.variables).toEqual(['CENTRAL_DATABASE_URL']);
+      expectNoValue(error, ['pw-r1-117', 'prb_admin', 'localhost']);
+    }
+    // A bad URL is named 1 time, with the other bad settings.
+    const both = failure(() => loadApiConfig({ ...adminEnv('no url'), PORT: '0' }));
+    expect([...both.variables].sort()).toEqual(['CENTRAL_DATABASE_URL', 'PORT']);
+  });
+
+  it('TC-R1-117-21 each group starts with its own database login', () => {
+    for (const url of urlsOf('prb_admin', 'prb%5Fadmin')) {
+      expect(loadApiConfig(adminEnv(url)).centralDatabaseUrl).toBe(url);
+    }
+    for (const url of urlsOf('prb_app', 'prb%5Fapp')) {
+      expect(loadApiConfig({ ...s1(), CENTRAL_DATABASE_URL: url }).centralDatabaseUrl).toBe(url);
+    }
   });
 });

@@ -209,7 +209,7 @@ describe('the list of the audit events', () => {
     }
     const sessions = await w.central(async (c) => {
       const result = await c.query<{ n: number }>(
-        "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and datname = any($1::text[])",
+        "select count(*)::int as n from pg_stat_activity where usename = 'prb_admin' and datname = any($1::text[])",
         [['postgres', 'template1', 'prb_drive_wbps26', 'prb_drive_wbx26']],
       );
       return result.rows[0]?.n;

@@ -587,7 +587,7 @@ export function useStaffWorld(options: { drives?: string[] } = {}): () => StaffW
       ...w.env,
       API_GROUP: 'admin',
       PORT: '3000',
-      CENTRAL_DATABASE_URL: audit.appUrl,
+      CENTRAL_DATABASE_URL: audit.adminGroupUrl,
       REDIS_URL: ownRedis.url,
       LOG_LEVEL: 'info',
     });
