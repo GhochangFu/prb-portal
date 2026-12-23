@@ -18,6 +18,7 @@ import {
   type ApplicationsResponse,
 } from '@prb/summary/applications-response';
 import { cache } from 'react';
+import { parseContactRequest, type ContactRequestState } from './contact-request-view';
 import { parseEditView, type EditView } from './edit-view';
 import { candidateApiUrl } from './portal-env';
 import { missingSectionsOf } from './profile-sections';
@@ -84,6 +85,19 @@ export async function loadAccount(
   if (loaded.status !== 'ok') return loaded;
   const { registrationNumber } = loaded.value as { registrationNumber: string };
   return { status: 'ok', value: { registrationNumber } };
+}
+
+/** GET /candidate/v1/account/contact-request (R1-105): the open contact change request, if any. */
+export async function loadContactRequest(
+  sessionToken: string | undefined,
+  timeoutMs?: number,
+): Promise<Loaded<ContactRequestState>> {
+  const loaded = await load('/candidate/v1/account/contact-request', sessionToken, timeoutMs);
+  if (loaded.status !== 'ok') return loaded;
+  // An answer of another shape is not cast: the portal shows its error page.
+  const value = parseContactRequest(loaded.value);
+  if (value === null) throw new Error('candidate_api_bad_answer');
+  return { status: 'ok', value };
 }
 
 /** GET /candidate/v1/drives (R1-13): the drives with the eligibility of the profile. */

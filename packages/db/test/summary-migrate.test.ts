@@ -113,6 +113,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0026_summary_application_no_index',
       '0029_audit_anchor_run',
       '0030_profile_residence_state',
+      '0031_contact_request',
       '0032_admin_login',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -199,6 +200,7 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0026_summary_application_no_index' &&
           r.name !== '0029_audit_anchor_run' &&
           r.name !== '0030_profile_residence_state' &&
+          r.name !== '0031_contact_request' &&
           r.name !== '0032_admin_login',
       ),
     ).toEqual(historyBefore.central);

@@ -5,7 +5,8 @@
 // Migration 0006 (R1-06) replaces audit_record_change() and audit_trigger_problems(): the
 // redaction list. Central migration 0008 (R1-12) replaces them again: the redaction list with 2
 // pairs. The staff file (R1-07, central migration 0009) replaces them again: the list with 5 pairs.
-// R1-117 replaces them in each database: the same columns, and the login prb_admin.
+// The contact request file (R1-105, central migration 0031) replaces them again: the list with 10
+// pairs. R1-117 replaces them in each database: the login prb_admin.
 import { createHash } from 'node:crypto';
 import { sql, type QueryExecutorProvider, type Transaction } from 'kysely';
 import { MigrationError } from './errors.js';
@@ -25,6 +26,10 @@ export const CANDIDATE_PROFILE_MIGRATION = '0008_candidate_profile';
 // The central file of R1-07 (staff accounts). It makes the staff tables and sets the redaction list
 // with the staff secrets. Each other source file and each test uses this constant, not the name.
 export const STAFF_ACCOUNT_MIGRATION = '0009_staff_account';
+// The central file of R1-105 (the staff change of a lost mobile number or e-mail address). It makes
+// the table contact_request and sets the redaction list with its contact values and its proof
+// reference. Each other source file uses this constant, not the name.
+export const CONTACT_REQUEST_MIGRATION = '0031_contact_request';
 
 // The files of R1-117 (the login prb_admin of the admin group of the API). They set the function
 // texts that name the 2 application logins. The central file and the drive file have different
@@ -80,6 +85,19 @@ const STAFF_LIST: RedactionList = {
   logins: BEFORE_ADMIN_LOGIN,
   digest: 'd30dd6acafe0a899f9fa7008d8daa10b333f3071c3766b06bc0d515ff2bcd6df',
 };
+const CONTACT_REQUEST_LIST: RedactionList = {
+  migration: CONTACT_REQUEST_MIGRATION,
+  columns: [
+    ...STAFF_LIST.columns,
+    ['contact_request', 'old_mobile'],
+    ['contact_request', 'old_email'],
+    ['contact_request', 'new_mobile'],
+    ['contact_request', 'new_email'],
+    ['contact_request', 'proof_reference'],
+  ],
+  logins: BEFORE_ADMIN_LOGIN,
+  digest: '7ed3e7315233f2d7c3aedaab9d8ccb9fdb2e7c2d6590de477b9231da5ac71d52',
+};
 const ADMIN_LOGIN_DRIVE_LIST: RedactionList = {
   migration: ADMIN_LOGIN_DRIVE_MIGRATION,
   columns: PASSWORD_LIST.columns,
@@ -96,6 +114,7 @@ export const REDACTION_LISTS: readonly RedactionList[] = [
   PASSWORD_LIST,
   PROFILE_LIST,
   STAFF_LIST,
+  CONTACT_REQUEST_LIST,
   ADMIN_LOGIN_DRIVE_LIST,
   ADMIN_LOGIN_LIST,
 ];

@@ -13,6 +13,7 @@ import {
   auditFunctionDigest,
   auditRecordChangeSource,
   CANDIDATE_PROFILE_MIGRATION,
+  CONTACT_REQUEST_MIGRATION,
   REDACTION_LISTS,
   STAFF_ACCOUNT_MIGRATION,
   REDACTION_MIGRATION,
@@ -69,11 +70,13 @@ describe('the redaction list of the audit trigger', () => {
       REDACTION_MIGRATION,
       CANDIDATE_PROFILE_MIGRATION,
       STAFF_ACCOUNT_MIGRATION,
+      CONTACT_REQUEST_MIGRATION,
       ADMIN_LOGIN_DRIVE_MIGRATION,
       ADMIN_LOGIN_MIGRATION,
     ]);
     expect(REDACTION_LISTS[0]?.columns).toEqual([PASSWORD_PAIR]);
-    // R1-07 and R1-117: the newest central list has the staff columns; it starts with the 2 pairs of R1-12.
+    // R1-117: the newest list is the central list of the login prb_admin; it starts with the 2
+    // pairs of R1-12.
     expect(AUDIT_REDACTED_COLUMNS).toEqual(REDACTION_LISTS.at(-1)?.columns);
     expect(AUDIT_REDACTED_COLUMNS.slice(0, 2)).toEqual([PASSWORD_PAIR, AADHAAR_PAIR]);
 

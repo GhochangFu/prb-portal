@@ -1394,6 +1394,7 @@ describe('runSummaryRebuild', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0031_contact_request',
         '0032_admin_login',
       ],
     });

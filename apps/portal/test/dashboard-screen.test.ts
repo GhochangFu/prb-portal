@@ -31,6 +31,10 @@ vi.mock('../components/dashboard/data.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadDashboard: vi.fn(),
 }));
+vi.mock('../lib/candidate-api.server.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadContactRequest: vi.fn(() => Promise.resolve({ status: 'ok', value: { open: false } })),
+}));
 
 const { DashboardScreen, dashboardMetadata, dashboardPage } =
   await import('../components/dashboard/DashboardScreen.js');

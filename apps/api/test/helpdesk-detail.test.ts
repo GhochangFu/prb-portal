@@ -155,6 +155,7 @@ describe('the helpdesk detail', () => {
       'registeredAt',
       'profile',
       'applications',
+      'contactRequests',
     ]);
     expect(body.candidateId).toBe(ids.H1);
     expect(body.registrationNo).toBe('WBPRB26R0000001');

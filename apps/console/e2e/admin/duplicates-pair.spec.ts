@@ -253,6 +253,7 @@ test('TC-R1-26-64 a PRB admin sees no decision form and unlinks a confirmed pair
     'Drive configuration',
     'Duplicate check',
     'Held applications',
+    'Contact changes',
     'Audit log',
   ]);
   const menu = navLinks(page).filter({ hasText: 'Duplicate check' });

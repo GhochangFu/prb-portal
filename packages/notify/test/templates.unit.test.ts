@@ -115,6 +115,13 @@ const SMS_TEXTS: Record<string, string> = {
     'Your application {#var#} was changed. Log in to the WBPRB portal to download the new application form. - WBPRB',
   application_edited_sms_bn:
     'আপনার আবেদন {#var#} পরিবর্তন করা হয়েছে। নতুন আবেদনপত্র ডাউনলোড করতে WBPRB পোর্টালে লগ ইন করুন। - WBPRB',
+  // R1-105: the staff change of a lost mobile number or e-mail address.
+  otp_contact_request_sms:
+    '{#var#} is your OTP for a staff change of your WBPRB contact details. It is valid for 10 minutes. Do not share it with anyone. - WBPRB',
+  contact_request_warning_sms_en:
+    'A change of your WBPRB contact details was requested. If it was not you, log in and select "This was not me", or contact the WBPRB helpdesk. - WBPRB',
+  contact_request_done_sms_en:
+    'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk. - WBPRB',
 };
 const SMS_IDS: Record<string, string> = {
   otp_registration_sms: '1007000000000000011',
@@ -127,6 +134,9 @@ const SMS_IDS: Record<string, string> = {
   otp_application_edit_sms: '1007000000000000018',
   application_edited_sms_en: '1007000000000000019',
   application_edited_sms_bn: '1007000000000000020',
+  otp_contact_request_sms: '1007000000000000021',
+  contact_request_warning_sms_en: '1007000000000000022',
+  contact_request_done_sms_en: '1007000000000000028',
 };
 const EMAIL_SUBJECTS: Record<string, string> = {
   otp_registration_email: 'WBPRB: your OTP for registration',
@@ -139,6 +149,12 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   application_complete_email_bn: 'WBPRB: আবেদন {{applicationNo}} সম্পূর্ণ হয়েছে',
   application_edited_email_en: 'WBPRB: application {{applicationNo}} was changed',
   application_edited_email_bn: 'WBPRB: আবেদন {{applicationNo}} পরিবর্তন করা হয়েছে',
+  // R1-105: the staff change of contact details.
+  otp_contact_request_email: 'WBPRB: your OTP for a staff change of contact details',
+  contact_request_warning_email: 'WBPRB: a change of your contact details was requested',
+  contact_request_message_email: 'WBPRB: confirm the change of your contact details',
+  contact_request_message_wait_email: 'WBPRB: confirm the change of your contact details',
+  contact_request_done_email: 'WBPRB: your contact details were changed',
   // R1-45: the staff password reset (its own test is TC-R1-45-01 below).
   otp_staff_password_reset_email: 'WBPRB Console: your code for password reset',
 };
@@ -324,6 +340,8 @@ describe('the template registry', () => {
       // text (application-edit.unit.test.ts).
       if (template.code.startsWith('application_complete_')) continue;
       if (template.code.startsWith('application_edited_')) continue;
+      // R1-105: the messages have their own text (contact-request-templates).
+      if (template.code.startsWith('contact_request_')) continue;
       // R1-45: the staff reset e-mail has no SMS template of the same purpose (TC-R1-45-01).
       if (template.code === 'otp_staff_password_reset_email') continue;
       // The body is the SMS text of the same purpose, with {{name}} and without ' - WBPRB'.
@@ -349,7 +367,8 @@ describe('the template registry', () => {
     ];
     // R1-22 adds the SMS OTP and the e-mail OTP of application_edit (owner answer Q5 (b)).
     // R1-45 adds the e-mail template otp_staff_password_reset_email.
-    expect(otpTexts).toHaveLength(9);
+    // R1-105 adds the SMS OTP and the e-mail OTP of contact_request.
+    expect(otpTexts).toHaveLength(11);
     for (const template of otpTexts) {
       expect(template.text, template.code).toContain(`It is valid for ${String(minutes)} minutes.`);
       expect(template.text, template.code).not.toContain('5 minutes');
@@ -359,9 +378,10 @@ describe('the template registry', () => {
     }).not.toThrow();
     // R1-17 adds 2 SMS and 2 e-mail templates (the confirmation of a complete application).
     // R1-22 adds 3 SMS (the OTP and the edit notice) and 3 e-mail templates (the OTP and the edit
-    // notice); R1-45 adds 1 e-mail template (the staff password reset).
-    expect(SMS_TEMPLATES).toHaveLength(10);
-    expect(EMAIL_TEMPLATES).toHaveLength(11);
+    // notice); R1-45 adds 1 e-mail template (the staff password reset). R1-105 adds 3 SMS and
+    // 5 e-mail templates (the staff change of contact details).
+    expect(SMS_TEMPLATES).toHaveLength(13);
+    expect(EMAIL_TEMPLATES).toHaveLength(16);
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe('1007000000000000014');
     expect(ids.account_security_notice_sms).toBe('1007000000000000015');
@@ -389,8 +409,8 @@ describe('the template registry', () => {
       }).not.toThrow();
       const otp = otpOf(registry);
       // R1-22 adds the SMS OTP and the e-mail OTP of application_edit; R1-45 adds the e-mail OTP of
-      // the staff reset.
-      expect(otp).toHaveLength(9);
+      // the staff reset; R1-105 adds the 2 OTP templates of contact_request.
+      expect(otp).toHaveLength(11);
       for (const template of otp) {
         const text = defaults.get(template.code) ?? '';
         expect(template.text, `${template.code} ${String(ttl)}`).toBe(

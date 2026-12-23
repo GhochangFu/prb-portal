@@ -276,6 +276,7 @@ describe('the delete guard in the source files (R1-42)', () => {
       '0006_audit_redaction',
       '0008_candidate_profile',
       '0009_staff_account',
+      '0031_contact_request',
       '0032_admin_drive_login', // R1-117
       '0032_admin_login', // R1-117
     ]);

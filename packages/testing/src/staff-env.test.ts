@@ -11,6 +11,7 @@ describe('staffTestEnv', () => {
       expect(Buffer.from(env.STAFF_TOTP_KEY, 'base64')).toHaveLength(32);
       expect(env).toEqual({
         CONSOLE_ORIGIN: 'https://console.prb.example.test',
+        PORTAL_ORIGIN: 'https://portal.prb.example.test',
         STAFF_SESSION_HMAC_KEY: env.STAFF_SESSION_HMAC_KEY,
         STAFF_TOTP_KEY: env.STAFF_TOTP_KEY,
       });

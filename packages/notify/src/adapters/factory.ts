@@ -2,16 +2,25 @@
 import { ConfigError } from '@prb/config';
 import type { NotifyConfig } from '../config.js';
 import { createFakeSmsAdapter, createMemoryEmailAdapter } from './fake.js';
+import { createSmsRelayAdapter } from './sms-relay.js';
 import { createSmtpEmailAdapter } from './smtp.js';
 import type { EmailAdapter, SmsAdapter } from './types.js';
 import { createZeptomailEmailAdapter } from './zeptomail.js';
+
+// The SMS adapter does not depend on the email adapter.
+function smsAdapterOf(config: NotifyConfig): SmsAdapter {
+  if (config.smsAdapter !== 'relay') return createFakeSmsAdapter();
+  // loadNotifyConfig refuses relay without the address. A settings object made in another way too.
+  if (config.smsRelayUrl === undefined) throw new ConfigError(['SMS_RELAY_URL']);
+  return createSmsRelayAdapter({ baseUrl: config.smsRelayUrl });
+}
 
 export function createAdapters(config: NotifyConfig): {
   sms: SmsAdapter;
   email: EmailAdapter;
   close(): void;
 } {
-  const sms = createFakeSmsAdapter();
+  const sms = smsAdapterOf(config);
   if (config.emailAdapter === 'memory') {
     return { sms, email: createMemoryEmailAdapter(), close: () => undefined };
   }

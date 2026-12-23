@@ -44,6 +44,7 @@ describe('security headers', () => {
       '/reset-password',
       '/account/change-mobile',
       '/account/change-email',
+      '/contact-request',
     ];
     for (const path of [...pages, ...pages.map((p) => `/bn${p}`)]) {
       const res = proxy(new NextRequest(`http://localhost${path}`));

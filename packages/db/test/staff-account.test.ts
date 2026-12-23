@@ -219,6 +219,7 @@ describe('R1-07 the central staff tables', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0031_contact_request',
         '0032_admin_login',
       ],
     });
@@ -319,6 +320,12 @@ describe('R1-07 the central staff tables', () => {
       'staff_account.password_hash',
       'staff_account.totp_secret_enc',
       'staff_recovery_code.code_hash',
+      // R1-105 (0031_contact_request): the contact values and the proof reference.
+      'contact_request.old_mobile',
+      'contact_request.old_email',
+      'contact_request.new_mobile',
+      'contact_request.new_email',
+      'contact_request.proof_reference',
     ]);
     expect(pairsOf(drive)).toEqual(['candidate_account.password_hash']);
     expect(oneSpace(central)).toBe(oneSpace(sourceOf(ADMIN_LOGIN_MIGRATION)));

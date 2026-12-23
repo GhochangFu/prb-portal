@@ -22,6 +22,7 @@ import type {
   Notifier,
   NotifyConfig,
   OtpService,
+  SmsAdapter,
   TemplateRegistry,
 } from '@prb/notify';
 import { startAuditWorld, withAdmin } from '@prb/test-world';
@@ -56,6 +57,8 @@ export interface WorkerChanges {
   memoryEmail?: boolean;
   // The option emailAdapter. It wins over memoryEmail.
   emailAdapter?: EmailAdapter;
+  // The option smsAdapter. Default: FS.
+  smsAdapter?: SmsAdapter;
 }
 
 export interface NotifyWorld {
@@ -226,7 +229,7 @@ export function useNotifyWorld(): () => NotifyWorld {
           schedule: false,
           logStream: log,
           now,
-          smsAdapter: fs,
+          smsAdapter: changes.smsAdapter ?? fs,
           ...(emailAdapter === undefined ? {} : { emailAdapter }),
           ...(changes.templates === undefined ? {} : { templates: changes.templates }),
         };
