@@ -29,6 +29,7 @@ export type {
 } from './adapters/types.js';
 export {
   EMAIL_TEMPLATES,
+  PORTAL_ADDRESS_TEXT,
   SMS_TEMPLATES,
   TEMPLATES,
   checkTemplateUse,
@@ -69,6 +70,18 @@ export {
 } from './otp/keys.js';
 export { createOtpService } from './otp/service.js';
 export type { OtpRequestResult, OtpService, OtpTarget, OtpVerifyResult } from './otp/service.js';
+export {
+  PAIR_ACCOUNT_CODES_LIMIT,
+  PAIR_ACCOUNT_COMPLETE_LIMIT,
+  PAIR_ACCOUNT_WINDOW_SECONDS,
+  PAIR_COOLDOWN_SECONDS,
+  PAIR_MAX_TRIES,
+  PAIR_REQUEST_SETS_LIMIT,
+  PAIR_REQUEST_TRIES_LIMIT,
+  createPairedCodeService,
+  pairAccountKey,
+} from './otp/pair.service.js';
+export type { PairTarget, PairedCodeService } from './otp/pair.service.js';
 export { createNotificationLogStore } from './log-store.js';
 export type { NotificationLogRow, NotificationLogStore } from './log-store.js';
 export { createNotificationProcessor } from './processor.js';

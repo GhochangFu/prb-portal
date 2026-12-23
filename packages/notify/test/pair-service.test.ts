@@ -284,6 +284,11 @@ describe('the paired code service on Redis', () => {
     const state = await w.redis.hgetall(key);
     expect(state.mobileHash).toMatch(/^[0-9a-f]{64}$/);
     expect(state.emailHash).toMatch(/^[0-9a-f]{64}$/);
+    // The 2 hashes are random values, not hashes of codes.
+    const random = vi
+      .mocked(randomBytes)
+      .mock.results.map((result) => (result.value as unknown as Buffer).toString('hex'));
+    expect(random).toEqual(expect.arrayContaining([state.mobileHash, state.emailHash]));
     expect(await take({ mobileCode: '000000', emailCode: '000000' }, null)).toBe(false);
     // Also with the key and the right codes of a live set: a target that is null is never true.
     const codes = await newCodes();
@@ -388,6 +393,10 @@ describe('the paired code service on Redis', () => {
     await newCodes(R1);
     const codes2 = await newCodes(R2);
     expect(await take(codes2, R1)).toBe(false);
+    // Also when the state of R2 is under the key of R1: the hash holds the request ID.
+    expect(
+      await pairs.take({ key: R2.requestId, accountKey: account(), target: R1, ...codes2 }),
+    ).toBe(false);
     // The codes of the OTP service for the same recipients: also when the 2 states are copied.
     const [state = ''] = (await w.keys('cr:pair:*')).slice(0, 1);
     for (const purpose of ['contact_change', 'password_reset'] satisfies Purpose[]) {
