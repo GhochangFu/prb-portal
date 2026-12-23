@@ -1475,6 +1475,7 @@ test-case file itself. These are the only other edits:
 | ----------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
 | TC-R1-107-31      | `TD1` and `TP111`: none                     | `TD1`: an empty list. `TP111`: `null` (drive rules cannot name a police station, P12). |
 | TC-R1-107-30      | `TP111`: none                               | `subdivisions` and `policeStations` are `null` for a police station and for a state.   |
+| TC-R1-107-01, -02 | VO1: 403                                    | VO1: 401. `StaffGuard` ends a VLE session before the permission check.                 |
 | TC-R1-107-37      | The route for `TS11` in `subdivisions`: 404 | The same status. It is the 404 of a path with no route, not `master_not_found`.        |
 | TC-R1-107-29      | (no value for a commissionerate)            | `profiles` is `null` for a commissionerate (P11).                                      |
 | TC-R1-107-31, -32 | the drive `efr_test`                        | `t_efr_2024` in the API tests, with the same rules (the helpers of `area-world.ts`).   |
@@ -1492,6 +1493,7 @@ Existing tests that change on purpose (write each one in the PR body):
   then 5).
 - The rights list of `packages/audit/test/with-audit.test.ts`: `commissionerate: ['SELECT']`.
 - The 10 files with the exact list of migrations, and the menu lists and counts of Task 7.
+- `packages/db/test/duplicate-check.test.ts`: the 3 counts of applied migrations are 1 higher.
 
 TDD notes:
 
