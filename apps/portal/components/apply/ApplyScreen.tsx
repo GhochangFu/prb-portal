@@ -21,6 +21,7 @@ import { ClosedNotice } from './ClosedNotice';
 import { DocumentTitle } from './DocumentTitle';
 import { EditScreen } from './edit/EditScreen';
 import { rowsOf } from '../drives/rows';
+import { ruleText } from '../home/texts';
 import { ruleRowText } from './messages';
 import { PreviewStep } from './preview/PreviewStep';
 import { SubmittedScreen } from './preview/SubmittedScreen';
@@ -117,7 +118,7 @@ export function ApplyScreen({
   const rules = view.eligibility.rules;
   const rows = rowsOf(rules, lang).map((row, index) => {
     const rule = rules[index];
-    return rule === undefined ? row : { ...row, rule: ruleRowText(lang, rule) };
+    return rule === undefined ? row : { ...row, rule: ruleText(ruleRowText(lang, rule)) };
   });
   return (
     <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>

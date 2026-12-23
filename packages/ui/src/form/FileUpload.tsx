@@ -187,7 +187,17 @@ export function FileUpload(props: FileUploadProps): ReactElement {
             </span>
           ) : null}
         </p>
-        {errorId === undefined ? null : <ErrorMessage id={errorId}>{error ?? ''}</ErrorMessage>}
+        {errorId === undefined ? null : (
+          <ErrorMessage id={errorId}>
+            {headless ? (
+              <span>
+                <KeepUnits text={error ?? ''} />
+              </span>
+            ) : (
+              (error ?? '')
+            )}
+          </ErrorMessage>
+        )}
         {status}
         {specId === undefined || spec === undefined ? null : (
           <ul className="rb-upload-spec" id={specId}>

@@ -727,6 +727,10 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
   display: none;
   margin: 0;
 }
+/* The button keeps its width, so its text stays on 1 line (R1-97). */
+.rb-portal .rb-hstepper-toggle {
+  flex: none;
+}
 .rb-portal button.rb-hstepper-toggle[hidden] {
   display: none;
 }
@@ -3763,7 +3767,7 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
   margin: 0;
 }
 /* The link of the notice starts at the left edge of its text. */
-.rb-portal .rb-start-body .rb-notice p > .rb-btn-tertiary {
+.rb-portal :is(.rb-start-body, .rb-drive-card) .rb-notice p > .rb-btn-tertiary {
   padding-left: 0;
 }
 .rb-portal .rb-start-foot {
