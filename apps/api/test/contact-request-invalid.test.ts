@@ -3,8 +3,10 @@
 // that another account took. The browser gets the same 422 as for a wrong code. Only a completion
 // with the 2 right codes ends a request as on_hold, linked or value_taken (ruling R6), with the
 // audit event contact_request.invalidate.
+import { withAudit } from '@prb/audit';
+import { endRequest } from '@prb/contact-requests';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CONTACT_CHANGE, contactToken, registrationFlow, sendOf } from './account-flows.js';
 import { ACC, ACCOUNT, P1, P2, type AccountWorld, type ApiApp } from './account-world.js';
 import {
@@ -22,6 +24,7 @@ import {
   N1,
   PERSON_1,
   PERSON_2,
+  appDb,
   at,
   contactOf,
   expectInvalid,
@@ -34,6 +37,7 @@ import {
   seedA1,
   seedApplication,
   seedBoth,
+  seedContext,
   seedLink,
   sendCodes,
   tables,
@@ -41,6 +45,7 @@ import {
   wrongOf,
   type SentCodes,
 } from './contact-request-world.js';
+import { runtimeOf } from './login-lock-world.js';
 
 const CHANGE = 'account.contact_change';
 const INVALIDATE = 'contact_request.invalidate';
@@ -66,7 +71,10 @@ async function selfService(
   from: string,
   newValue: string,
 ): Promise<() => Promise<request.Response>> {
+  // The codes of the request can go to the same address: W sends them before the codes of the
+  // self-service change, so that contactToken reads the right message.
   await w.startW();
+  await w.idle();
   const change = { channel, newValue };
   const oldToken = await contactToken(w, sendOf(c), cookie, { ...change, target: 'old', to: from });
   const newToken = await contactToken(w, sendOf(c), cookie, {
@@ -331,6 +339,38 @@ describe('a request that becomes invalid', () => {
       await expectNoNewCodes(w, 2);
     },
   );
+
+  it('TC-R1-105-28 (a) another step ends the request before the completion does: the same 422 and no event', async () => {
+    const w = world();
+    const a1 = await seedA1(w);
+    const rm = await openFor(w, a1, 'mobile');
+    const c = await w.c();
+    const sent = await sendCodes(w, c, PERSON_1);
+    await seedApplication(w, a1.id, 'held');
+    // The transaction 2 of the completion ends the request. The candidate refuses it just before.
+    const { db } = runtimeOf(c);
+    const inner = db.transaction.bind(db);
+    let count = 0;
+    vi.spyOn(db, 'transaction').mockImplementation(() => {
+      const builder = inner();
+      count += 1;
+      if (count !== 2) return builder;
+      const execute = builder.execute.bind(builder);
+      builder.execute = async (fn) => {
+        await withAudit(appDb(w), seedContext(), (trx) =>
+          endRequest(trx, { id: rm.id, state: 'refused', now: w.now() }),
+        );
+        return execute(fn);
+      };
+      return builder;
+    });
+
+    expectInvalid(await postComplete(c, PERSON_1, sent));
+    expect(count).toBe(2);
+    expect(await requestState(w, rm.id)).toEqual({ state: 'refused', endReason: null });
+    expect(await w.auditEvents(INVALIDATE)).toEqual([]);
+    expect(await w.auditEvents(CHANGE)).toEqual([]);
+  });
 
   it.each(KINDS)(
     'TC-R1-105-28 (c) a hold that is released before the complete stops nothing (%s)',
