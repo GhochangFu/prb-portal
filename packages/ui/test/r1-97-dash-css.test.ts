@@ -124,6 +124,23 @@ describe('the styles of the dashboard', () => {
     ).toBe('minmax(0, 1fr) 18.75rem');
   });
 
+  it('TC-R1-97-58 (rules of B) a row with a link is as high as the other rows on a phone', () => {
+    // The target of 44 px stays; the negative margins take the added space away.
+    const link = rulesOf('.rb-portal .rb-dash-apps a', '(width < 768px)');
+    expect(valueOf(link, 'padding-block')).toBe('0.75rem 0.5rem');
+    expect(valueOf(link, 'margin-block')).toBe('-0.75rem -0.5rem');
+    expect(valueOf(rulesOf('.rb-portal .rb-dash-sec a'), 'min-height')).toBe('var(--target-min)');
+  });
+
+  it('TC-R1-97-58 (rules of B) the band has an edge in Dark, and its title wraps as a text', () => {
+    // The navy of Dark is almost the colour of the page: --brand-deep as the edge is not visible.
+    expect(valueOf(rulesOf(`${LOOK} .rb-portal .rb-dash-next`), 'border-color')).toBe(
+      'var(--brand-deep-hover)',
+    );
+    // Balanced lines put the force and the post of a drive name on 2 lines.
+    expect(valueOf(rulesOf('.rb-portal .rb-dash-next h2'), 'text-wrap')).toBe('wrap');
+  });
+
   it('TC-R1-97-58 (rules of B) a date does not break, and a state has 1 line in the table', () => {
     expect(valueOf(rulesOf('.rb-portal .rb-dash-page time'), 'white-space')).toBe('nowrap');
     const badge = '.rb-portal .rb-dash-apps .rb-badge';

@@ -218,7 +218,8 @@ describe('the next action of the dashboard', () => {
 
   it('TC-R1-97-54 (screen) a draft that does not load keeps the link, with no progress', () => {
     const { find, texts } = show('bn', dataAt(C3, { applications: drafts, draft: FAILED }));
-    expect(texts('.rb-dash-next p')).toEqual([t('bn', 'dashboard.next.unavailable')]);
+    // The link works, so the text does not tell the candidate to wait.
+    expect(texts('.rb-dash-next p')).toEqual([t('bn', 'dashboard.next.noProgress')]);
     expect(find('.rb-dash-progress')).toBeNull();
     expect(find('.rb-dash-next a')?.getAttribute('href')).toBe(`/bn/drives/${SI}/apply`);
   });
@@ -304,7 +305,7 @@ describe('the tiles of the dashboard', () => {
     const { container, find, textOf } = show('en', dataAt(C3, { applications, draft: FAILED }));
     // The text of a tile is its accessible name: there is a space between the parts.
     expect(Array.from(container.querySelectorAll('.rb-dash-card'), textOf)).toEqual([
-      'Last date to apply 28 days left 7 April 2024, 11:59 pm',
+      'Last date to apply 28 days left WBP SI / LSI 2024: 7 April 2024, 11:59 pm',
       'Profile 5 of 5 sections complete',
       'My applications 3 1 draft, 2 submitted',
       'Admit cards You have no admit card yet.',
@@ -320,15 +321,18 @@ describe('the tiles of the dashboard', () => {
       unmount();
       return text;
     };
-    expect(first(dataAt(C3))).toBe('Last date to apply 19 days left 29 March 2024, 11:59 pm');
+    // The tile names its drive: more than 1 drive can be open.
+    expect(first(dataAt(C3))).toBe(
+      'Last date to apply 19 days left KP Constable / Lady Constable 2024: 29 March 2024, 11:59 pm',
+    );
     const value = [sent(KP)];
     expect(first(dataAt(C3, { applications: { status: 'ok', value } }))).toBe(
-      'Last date to apply 26 days left 5 April 2024, 11:59 pm',
+      'Last date to apply 26 days left WBP Constable / Lady Constable 2024: 5 April 2024, 11:59 pm',
     );
     expect(first(dataAt(C0U))).toBe('Last date to apply No date now');
     expect(first(dataAt(C0))).toBe('Last date to apply No date now');
     expect(first(dataAt('2024-03-29T18:29:30.000Z'))).toBe(
-      'Last date to apply less than 1 minute left 29 March 2024, 11:59 pm',
+      'Last date to apply less than 1 minute left KP Constable / Lady Constable 2024: 29 March 2024, 11:59 pm',
     );
   });
 });
@@ -413,10 +417,12 @@ describe('the list of the applications', () => {
           if (entry === undefined) throw new Error('no row');
           const [item, state] = entry;
           const label = item.state === 'draft' ? 'applications.started' : 'applications.changed';
+          const stateText = t(lang, `applications.state.${state}` as 'applications.state.draft');
           return [
             item.names[lang],
             t(lang, label, { date: formatDateTime(item.changedAt, lang) }),
-            t(lang, `applications.state.${state}` as 'applications.state.draft'),
+            // A fee that is due: the reason why the row has no payment link, as on My applications.
+            state === 'feeDue' ? `${stateText} ${t(lang, 'submitted.payNote')}` : stateText,
           ];
         }),
       );
@@ -486,6 +492,19 @@ describe('the important dates', () => {
     // A sent application: its last date is not a date for the candidate.
     const kp: DashboardData['applications'] = { status: 'ok', value: [sent(KP)] };
     expect(dates('en', dataAt(C3, { applications: kp })).text).not.toContain('KP Constable');
+  });
+
+  it('TC-R1-97-51 (fee) the last date of a drive while its fee is not paid', () => {
+    const due = sent(KP, { paymentState: 'pending', nextAction: { kind: 'pay', inactive: true } });
+    const applications: DashboardData['applications'] = { status: 'ok', value: [due, sent(WC)] };
+    expect(dates('en', dataAt(C3, { applications })).rows).toEqual([
+      ['29 March 2024, 11:59 pm', 'Last date to pay the fee: KP Constable / Lady Constable 2024'],
+      ['7 April 2024, 11:59 pm', 'Last date to apply: WBP SI / LSI 2024'],
+    ]);
+    // After the last date there is no date.
+    const after = dates('bn', dataAt('2024-03-29T18:30:00.000Z', { applications }));
+    expect(after.rows).toHaveLength(1);
+    expect(after.text).not.toContain(due.names.bn);
   });
 
   it('TC-R1-97-51 (other) the opening dates, and no date', () => {

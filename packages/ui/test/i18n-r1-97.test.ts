@@ -119,6 +119,8 @@ const DASH_EN: Messages = {
   'dashboard.next.start': 'Start an application: {name}',
   'dashboard.next.adverts': 'See the advertisements of the Board',
   'dashboard.next.unavailable': 'Your next step is not available now. Try again in a few minutes.',
+  'dashboard.next.noProgress':
+    'Your progress is not available now. You can continue your application.',
   'dashboard.tile.lastDate': 'Last date to apply',
   'dashboard.tile.timeLeft': '{time} left',
   'dashboard.tile.profile': 'Profile',
@@ -138,9 +140,10 @@ const DASH_EN: Messages = {
     'Your applications are not available now. Try again in a few minutes.',
   'dashboard.dates.heading': 'Important dates',
   'dashboard.dates.lastDate': 'Last date to apply: {name}',
+  'dashboard.dates.lastDateFee': 'Last date to pay the fee: {name}',
   'dashboard.dates.editWindow': 'Edit window: {name}',
   'dashboard.dates.none': 'There is no date now.',
-  'dashboard.dates.unavailable': 'The dates are not available now.',
+  'dashboard.dates.unavailable': 'The dates are not available now. Try again in a few minutes.',
 };
 
 /** The texts of the live password rule at sign-up (plan Task D0), in the order of the file. */

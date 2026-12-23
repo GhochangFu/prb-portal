@@ -155,7 +155,7 @@ test.describe('the dashboard with its data', () => {
       await expect(main.locator('table')).toHaveCount(0);
       if (clock === T1) {
         await expect(tiles(page).first()).toHaveText(
-          'Last date to apply 19 days left 29 March 2024, 11:59 pm',
+          `Last date to apply 19 days left ${NAMES.kp_cons_2024}: 29 March 2024, 11:59 pm`,
         );
         continue;
       }
@@ -174,12 +174,18 @@ test.describe('the dashboard with its data', () => {
     expect((await apply.draft(page, 'wbp_si_2024')).status()).toBe(201);
     await open(page);
     await expect(tiles(page)).toHaveText([
-      'Last date to apply 28 days left 7 April 2024, 11:59 pm',
+      `Last date to apply 28 days left ${NAMES.wbp_si_2024}: 7 April 2024, 11:59 pm`,
       'Profile 5 of 5 sections complete',
       'My applications 3 1 draft, 2 submitted',
       `Admit cards ${ADMIT_EMPTY.en}`,
     ]);
     await expect(page.locator('main')).not.toContainText('SMS');
+    // TC-R1-97-51: the fee of kp_cons_2024 is not paid, so its last date is still a date.
+    await expect(page.locator('main .rb-dash-dates > div')).toHaveText([
+      `29 March 2024, 11:59 pmLast date to pay the fee: ${NAMES.kp_cons_2024}`,
+      `7 April 2024, 11:59 pmLast date to apply: ${NAMES.wbp_si_2024}`,
+    ]);
+    await expect(rowOf(page, NAMES.kp_cons_2024)).toContainText('Payment is not open yet.');
     for (const [index, path] of [
       '/drives',
       '/profile',
@@ -201,7 +207,7 @@ test.describe('the dashboard with its data', () => {
       `Finish your ${NAMES.kp_cons_2024} application`,
     );
     await expect(tiles(page).first()).toHaveText(
-      'Last date to apply less than 1 minute left 29 March 2024, 11:59 pm',
+      `Last date to apply less than 1 minute left ${NAMES.kp_cons_2024}: 29 March 2024, 11:59 pm`,
     );
 
     await drives.setClock(END);

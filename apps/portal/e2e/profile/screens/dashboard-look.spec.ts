@@ -211,6 +211,13 @@ async function expectParts(page: Page, lang: 'en' | 'bn', rows: number): Promise
     await expect(table.getByRole('columnheader'), label).toHaveCount(3);
     await expect(table.getByRole('row'), label).toHaveCount(rows + 1);
     await expect(table.getByRole('cell'), label).toHaveCount(rows * 3);
+    // On a phone a name with a link has the same space as a name with no link.
+    if (viewport === V375 && rows === 3) {
+      const heights = await table
+        .locator('.rb-dash-app-name')
+        .evaluateAll((all) => all.map((cell) => cell.getBoundingClientRect().height));
+      expect(Math.max(...heights) - Math.min(...heights), `${label} rows`).toBeLessThanOrEqual(2);
+    }
   }
 }
 

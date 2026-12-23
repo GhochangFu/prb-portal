@@ -28,6 +28,15 @@ describe('the styles of the password rule', () => {
     }
   });
 
+  it('TC-R1-97-86 (css) the icon is at the middle of the first line in the 2 languages', () => {
+    for (const lang of ['', "html[lang='bn'] "]) {
+      const rem = (part: string, property: string): number =>
+        Number.parseFloat(valueOf(at(`${lang}.rb-portal .rb-pwrule${part}`), property) ?? '');
+      // The icon is 1rem high.
+      expect(rem(' > .rb-icon', 'margin-top'), lang).toBe((rem('', 'line-height') - 1) / 2);
+    }
+  });
+
   it('TC-R1-97-86 (css) the 2 colours of the line are readable on the card in each theme', () => {
     const { color } = JSON.parse(
       readText(join(repoDir, 'docs/design-system/tokens.json')),
