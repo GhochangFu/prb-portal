@@ -1398,6 +1398,7 @@ describe('runSummaryRebuild', () => {
         '0032_admin_login',
         '0033_notification_text',
         '0034_master_manage',
+        '0035_staff_disabled_requests',
         '0036_candidate_staff_lock',
       ],
     });

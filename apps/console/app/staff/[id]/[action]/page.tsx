@@ -187,6 +187,9 @@ export default async function StaffActionPage({
         code={code}
         fields={fields}
         drives={drives}
+        openRequests={
+          action === 'disable' && already === undefined ? account.openContactRequests : undefined
+        }
       />
     </>
   );

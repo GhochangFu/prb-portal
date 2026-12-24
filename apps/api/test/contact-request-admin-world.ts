@@ -34,6 +34,7 @@ import type { ProfileWorld } from './profile-world.js';
 import { stepOf } from './staff-totp.js';
 import {
   SEEDS,
+  STAFF,
   STAFF_COOKIE,
   loginStaff,
   seedStaffAccount,
@@ -61,6 +62,7 @@ export const E1 = 'new.a1@example.test';
 export const PROOF_KIND = 'madhyamik_admit';
 export const PROOF = 'WB-REF-77812';
 export const REASON = 'Phone lost, ticket 4411';
+export const DISABLE_REASON = 'Misuse, order 77';
 // The password of each candidate of the world (new for each test process).
 export const CANDIDATE_PASSWORD = testPassword('candidate');
 
@@ -177,6 +179,20 @@ export function create(
 ): Promise<request.Response> {
   return m.send('post', CONTACT_REQUESTS, {
     ...options,
+    body,
+    ...(cookie === undefined ? {} : { cookie }),
+  });
+}
+
+// The disable or the enable of a staff account (R1-115).
+export function setStaffStatus(
+  m: StaffApiApp,
+  cookie: string | undefined,
+  staffId: string,
+  to: 'disable' | 'enable',
+  body: Record<string, unknown> = { reason: DISABLE_REASON },
+): Promise<request.Response> {
+  return m.send('post', `${STAFF}/${staffId}/${to}`, {
     body,
     ...(cookie === undefined ? {} : { cookie }),
   });

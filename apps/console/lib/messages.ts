@@ -1017,6 +1017,7 @@ export const CONTACT_TEXT = {
     on_hold: 'The candidate has a held application',
     linked: 'The account is linked to another account',
     notice_failed: 'The warning could not be sent',
+    staff_disabled: 'The staff account was disabled',
   },
   requestedBy: 'Requested by',
   requestedAt: 'Requested at',

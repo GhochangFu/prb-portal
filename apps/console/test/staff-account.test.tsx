@@ -71,6 +71,7 @@ const PU1: StaffDetailAnswer = {
   firstPasswordExpiresAt: null,
   permissions: [],
   loginLock: { lockedSeconds: 600, failures: 5 },
+  openContactRequests: 0,
 };
 
 function grant(
@@ -431,6 +432,38 @@ describe('the 2 pages of a staff account', () => {
     signedIn(ID);
     vi.mocked(getStaffAccount).mockResolvedValue({ status: 'ok', value: PU1 });
     await why('disable', OWN);
+  });
+
+  it('TC-R1-115-24 the page of the disable tells how many open contact change requests end', async () => {
+    const show = (values: Partial<StaffDetailAnswer>): void => {
+      vi.mocked(getStaffAccount).mockResolvedValue({ status: 'ok', value: { ...PU1, ...values } });
+    };
+    const cases: [number, string][] = [
+      [0, 'This account has no open contact change requests.'],
+      [1, '1 open contact change request of this account ends now.'],
+      [3, '3 open contact change requests of this account end now.'],
+    ];
+    for (const [openContactRequests, sentence] of cases) {
+      show({ openContactRequests });
+      const html = await confirmation('disable');
+      expect(texts(html, /<p>([^<]*contact change request[^<]*)<\/p>/g)).toEqual([sentence]);
+      expect(html.indexOf(sentence)).toBeLessThan(html.indexOf('<button type="submit"'));
+      expect(html).toContain(
+        'cannot sign in after this. All sessions of this account end now. The permissions stay.',
+      );
+    }
+    // The other pages do not end a request, and no second send of a disable does.
+    show({ status: 'disabled', openContactRequests: 3 });
+    const again = await confirmation('disable');
+    expect(again).toContain('This account is already disabled.');
+    expect(again).not.toContain('contact change request');
+    expect(await confirmation('enable')).not.toContain('contact change request');
+    show({ openContactRequests: 3 });
+    for (const action of ['role', 'totp-reset']) {
+      const html = await confirmation(action);
+      expect(html, action).toContain('<form');
+      expect(html, action).not.toContain('contact change request');
+    }
   });
 
   it('TC-R1-106-19 (retry) a disable or a reset that is already there still has its form', async () => {

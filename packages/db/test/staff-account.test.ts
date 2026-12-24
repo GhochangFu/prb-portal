@@ -223,6 +223,7 @@ describe('R1-07 the central staff tables', () => {
         '0032_admin_login',
         '0033_notification_text',
         '0034_master_manage',
+        '0035_staff_disabled_requests',
         '0036_candidate_staff_lock',
       ],
     });
@@ -252,6 +253,10 @@ describe('R1-07 the central staff tables', () => {
           { name: 'audit_delete_guard', enabled: 'O', args: '' },
           { name: 'audit_row', enabled: 'O', args: 'id\\000' },
           { name: 'audit_truncate', enabled: 'O', args: '' },
+          // R1-115 (0035): a disable ends the open contact change requests of the account.
+          ...(table === 'staff_account'
+            ? [{ name: 'contact_request_staff_disabled', enabled: 'O', args: '' }]
+            : []),
         ]);
       }
       const keys = await client.query<{ name: string }>(

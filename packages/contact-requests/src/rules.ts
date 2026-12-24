@@ -6,7 +6,13 @@ export type Lost = 'mobile' | 'email' | 'both';
 export type RequestState =
   'waiting' | 'completed' | 'cancelled' | 'refused' | 'expired' | 'invalid';
 export type EndReason =
-  'replaced' | 'value_changed' | 'value_taken' | 'on_hold' | 'linked' | 'notice_failed';
+  | 'replaced'
+  | 'value_changed'
+  | 'value_taken'
+  | 'on_hold'
+  | 'linked'
+  | 'notice_failed'
+  | 'staff_disabled'; // only the trigger of the disable gives it (R1-115)
 
 // The objectType of the audit rows of a request (the name of its table).
 export const CONTACT_REQUEST_OBJECT_TYPE = 'contact_request';

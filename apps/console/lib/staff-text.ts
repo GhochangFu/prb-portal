@@ -75,6 +75,13 @@ export const STAFF_TEXT = {
     count === 0
       ? `No super admin can sign in now. ${TWO_SUPER_ADMINS}`
       : `Only ${String(count)} super admin can sign in now. ${TWO_SUPER_ADMINS}`,
+  /** The page of the disable: the requests that it ends (R1-115). */
+  openRequests: (count: number) => {
+    if (count === 0) return 'This account has no open contact change requests.';
+    return count === 1
+      ? '1 open contact change request of this account ends now.'
+      : `${String(count)} open contact change requests of this account end now.`;
+  },
   badQuery: 'The filter is not valid. Select a role or a state and try again.',
   anyRole: 'Any role',
   anyState: 'Any state',

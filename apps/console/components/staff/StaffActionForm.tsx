@@ -118,6 +118,7 @@ export function StaffActionForm({
   code,
   fields,
   drives = [],
+  openRequests,
 }: {
   /** The act route of the change. */
   url: string;
@@ -133,6 +134,8 @@ export function StaffActionForm({
   fields?: ScopeFields | undefined;
   /** grant: the codes of the ready drives. */
   drives?: readonly string[] | undefined;
+  /** disable: the number of the open contact change requests that end (R1-115). */
+  openRequests?: number | undefined;
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -239,6 +242,7 @@ export function StaffActionForm({
   return (
     <>
       <Effect text={effect} name={account.name} />
+      {openRequests === undefined ? null : <p>{STAFF_TEXT.openRequests(openRequests)}</p>}
       <form method="post" action={url} className="rb-form" noValidate onSubmit={onSubmit}>
         <ErrorSummary
           key={errors.attempt}
