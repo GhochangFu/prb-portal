@@ -4,12 +4,12 @@
 // 'read committed' }` and the `actorId` of the input: the trigger of 0037 writes the writer rows
 // and refuses another person (42501). A refusal is a result: the caller then throws in the
 // callback, so a refusal writes nothing. Each query is a fixed `sql` template with parameters.
-import { DRIVE_CODE_PATTERN, encodeUtf8, sha256Hex } from '@prb/drives';
+import { DRIVE_CODE_PATTERN, DRIVE_LIMITS, encodeUtf8, sha256Hex } from '@prb/drives';
 import { sql } from 'kysely';
 import type { Db, Trx } from '../publish/types.js';
-import type { DraftState } from '../tables.js';
+import type { SourceTexts } from './results.js';
 import { applyBasicChange, draftBasic, startTexts } from './tree.js';
-import type { BasicChange } from './types.js';
+import type { BasicChange, DraftState } from './types.js';
 
 /**
  * The transaction lock of the starts (P18), with the second key 1. The keys 7262 to 7270 are in
@@ -23,11 +23,17 @@ const MAX_VERSION = 999_999;
 /** The table check of `config`, in bytes. */
 const MAX_CONFIG_BYTES = 1_048_576;
 
+/** The table check of `candidates`, in bytes. The loader has the same limit. */
+export const MAX_CANDIDATES_BYTES = DRIVE_LIMITS.candidateBytes;
+
 /** The most drafts of the list. */
 const LIST_LIMIT = 200;
 
-/** The limits of the start: the open drafts, and the starts of 1 person in 24 hours (P18). */
-export const DRAFT_LIMITS = { open: 20, perDay: 20 } as const;
+/**
+ * The limits of the start: the live drafts (open or sent), and the starts of 1 person in 24 hours
+ * (P18). `sendsPerDay`: the sends of 1 person in 24 hours (R29).
+ */
+export const DRAFT_LIMITS = { open: 20, perDay: 20, sendsPerDay: 20 } as const;
 
 /** 1 draft. A person is a staff account ID. */
 export interface DraftRow {
@@ -150,28 +156,38 @@ async function presentDraft(trx: Trx, id: string): Promise<DraftRead> {
   return read;
 }
 
-/** The open drafts, newest change first. */
+/** The open and the sent drafts, newest change first. */
 export async function listOpenDrafts(db: Db): Promise<DraftRow[]> {
   const result = await sql<DraftColumns>`select ${DRAFT_COLUMNS} from drive_config_draft d
-    where d.state = 'open' order by d.updated_at desc, d.id limit ${LIST_LIMIT}`.execute(db);
+    where d.state in ('open', 'sent') order by d.updated_at desc, d.id limit ${LIST_LIMIT}`.execute(
+    db,
+  );
   return result.rows.map(draftRow);
 }
 
-/** A draft with its candidate file and its open points, for the check. */
+/** A draft with its candidate file, its open points and the 3 texts of its source version. */
 export async function readDraftFiles(
   db: Db,
   id: string,
 ): Promise<
-  | { draft: DraftRow; candidates: string; openPoints: string | null; sourceContent: string }
+  | { draft: DraftRow; candidates: string; openPoints: string | null; source: SourceTexts }
   | undefined
 > {
   const result = await sql<
-    DraftColumns & { source_content: string; candidates: string; open_points: string | null }
-  >`select ${DRAFT_COLUMNS}, v.content as source_content, t.candidates, t.open_points
+    DraftColumns & {
+      candidates: string;
+      open_points: string | null;
+      source_content: string;
+      source_candidates: string;
+      source_open_points: string | null;
+    }
+  >`select ${DRAFT_COLUMNS}, t.candidates, t.open_points, v.content as source_content,
+      s.candidates as source_candidates, s.open_points as source_open_points
     from drive_config_draft d
     join drive_config_draft_test_set t on t.draft_id = d.id
     join drive_config_version v
       on v.drive_code = d.source_drive_code and v.version = d.source_version
+    join drive_config_test_set s on s.drive_code = v.drive_code and s.version = v.version
     where d.id = ${id}`.execute(db);
   const row = result.rows[0];
   if (row === undefined) {
@@ -181,7 +197,11 @@ export async function readDraftFiles(
     draft: draftRow(row),
     candidates: row.candidates,
     openPoints: row.open_points,
-    sourceContent: row.source_content,
+    source: {
+      content: row.source_content,
+      candidates: row.source_candidates,
+      openPoints: row.source_open_points,
+    },
   };
 }
 
@@ -219,9 +239,10 @@ async function targetVersion(
   return driveCode === sourceDrive || last === 0 ? last + 1 : null;
 }
 
+/** The open or sent draft of a drive code: 1 at most (the key of 0038). */
 async function openDraftOf(trx: Trx, driveCode: string): Promise<Refused | null> {
   const result = await sql<{ id: string }>`select id::text as id from drive_config_draft
-    where drive_code = ${driveCode} and state = 'open'`.execute(trx);
+    where drive_code = ${driveCode} and state in ('open', 'sent')`.execute(trx);
   const row = result.rows[0];
   return row === undefined ? null : { ok: false, code: 'config_draft_exists', draftId: row.id };
 }
@@ -234,7 +255,7 @@ async function limitOf(
   const result = await sql<{
     open: number;
     day: number;
-  }>`select count(*) filter (where state = 'open')::int as open,
+  }>`select count(*) filter (where state in ('open', 'sent'))::int as open,
       count(*) filter (where created_by = ${actorId}
         and created_at > now() - interval '24 hours')::int as day
     from drive_config_draft`.execute(trx);
@@ -301,7 +322,7 @@ export async function startDraft(
       config, source_drive_code, source_version, source_content_hash, created_by, updated_by)
     values (${driveCode}, ${version}, ${config}, ${sourceDrive}, ${sourceVersion},
       ${source.content_hash}, ${actorId}, ${actorId})
-    on conflict (drive_code) where state = 'open' do nothing
+    on conflict (drive_code) where state in ('open', 'sent') do nothing
     returning id::text as id`.execute(trx);
   const id = added.rows[0]?.id;
   if (id === undefined) {

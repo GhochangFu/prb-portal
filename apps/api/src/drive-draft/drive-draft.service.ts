@@ -178,7 +178,7 @@ export class DriveDraftService {
         async (trx) => {
           const files = await readDraftFiles(trx, id);
           if (files === undefined) throw draftNotFound();
-          const { draft, candidates, openPoints } = files;
+          const { draft, candidates, openPoints, source } = files;
           const masters = await listAreaMasters(trx);
           const result = checkDraft({
             driveCode: draft.driveCode,
@@ -186,6 +186,7 @@ export class DriveDraftService {
             config: draft.config,
             candidates,
             openPoints,
+            source,
             areaCodes: {
               districts: new Set(masters.districts.map((row) => row.code)),
               subdivisions: new Set(masters.subdivisions.map((row) => row.code)),

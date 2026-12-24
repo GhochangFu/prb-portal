@@ -12,7 +12,7 @@ import { applyBasicChange, draftBasic, startTexts } from '../src/draft/tree.js';
 import type { BasicChange } from '../src/draft/types.js';
 import { DEFAULT_MASTERS_FILE, readAreaCodes, readDriveFiles } from '../src/files.js';
 import { seatMatrixEdit } from '../src/test-support/index.js';
-import { feesOf, objectOf, post, posts, sourceOf } from './support/draft.js';
+import { feesOf, objectOf, posts, sourceOf } from './support/draft.js';
 import { REPO_DRIVES_ROOT } from './support/trees.js';
 import type { JsonObject } from './support/trees.js';
 

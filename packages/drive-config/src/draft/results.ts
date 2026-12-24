@@ -3,9 +3,9 @@
 import { DRIVE_LIMITS, encodeUtf8, loadDriveConfigText, runDrive } from '@prb/drives';
 import type { AreaCodes, CandidateFee, CandidateResult, Json, RunnerReport } from '@prb/drives';
 import type { RuleError } from '@prb/rules';
-import { treeOf } from './tree.js';
+import { isTree, treeOf } from './tree.js';
+import type { Tree } from './tree.js';
 
-type Tree = Record<string, Json>;
 type Mismatch = RunnerReport['mismatches'][number];
 
 export interface ResultChange {
@@ -48,10 +48,6 @@ export interface CheckInput {
 export type DraftRun =
   | { ok: false; errors: RuleError[] }
   | { ok: true; report: RunnerReport; changed: ChangedCandidate[] | null };
-
-function isTree(value: Json | undefined): value is Tree {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** The candidate entries of a text by their ID. The entries are parts of `root`. */
 function entriesById(root: Tree | null): Map<string, Tree> {

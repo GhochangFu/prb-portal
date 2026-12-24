@@ -1,10 +1,9 @@
 // The seat matrix of a drive draft (R1-108). Pure. A save has the whole matrix; the check (the
 // loader) judges the numbers, so no rule of the loader is written again here.
 import { GENDER_KEYS, OBC_FORM_OPTIONS, canonicalText, verticalCategoriesOf } from '@prb/drives';
-import type { Json, ObcForm } from '@prb/drives';
-import { treeOf } from './tree.js';
-
-type Tree = Record<string, Json>;
+import type { ObcForm } from '@prb/drives';
+import { listAt, nameText, numberAt, objectAt, textAt, treeOf } from './tree.js';
+import type { Tree } from './tree.js';
 
 /** The matrix as typed. `null`: an empty field. */
 export interface SeatMatrixInput {
@@ -33,41 +32,6 @@ export interface DraftSeatMatrix extends SeatMatrixInput {
 
 type PostInput = SeatMatrixInput['posts'][number];
 type CellInput = PostInput['cells'][number];
-
-function isTree(value: Json | undefined): value is Tree {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** The own value of a key: a code of a kind can be a name of the prototype. */
-function valueAt(tree: Tree, key: string): Json | undefined {
-  return Object.hasOwn(tree, key) ? tree[key] : undefined;
-}
-
-function objectAt(tree: Tree, key: string): Tree {
-  const value = valueAt(tree, key);
-  return isTree(value) ? value : {};
-}
-
-/** The list at a key. An entry that is not an object is an empty object, so each index stays. */
-function listAt(tree: Tree, key: string): Tree[] {
-  const value = valueAt(tree, key);
-  return Array.isArray(value) ? value.map((entry) => (isTree(entry) ? entry : {})) : [];
-}
-
-function textAt(tree: Tree, key: string): string {
-  const value = valueAt(tree, key);
-  return typeof value === 'string' ? value : '';
-}
-
-function numberAt(tree: Tree, key: string): number | null {
-  const value = valueAt(tree, key);
-  return typeof value === 'number' ? value : null;
-}
-
-/** A name as the loader accepts it: no outer space, and NFC. */
-function nameText(value: string): string {
-  return value.trim().normalize('NFC');
-}
 
 /** The categories of the field `category` (R5): O with no A and no B gives the single form. */
 function categoriesOf(tree: Tree): string[] {

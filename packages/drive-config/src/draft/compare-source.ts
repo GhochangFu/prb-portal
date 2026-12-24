@@ -3,9 +3,8 @@
 // Pure. The loader and the test candidates judge the permitted values.
 import type { Json } from '@prb/drives';
 import type { SourceTexts } from './results.js';
-import { treeOf } from './tree.js';
-
-type Tree = Record<string, Json>;
+import { isTree, treeOf } from './tree.js';
+import type { Tree } from './tree.js';
 
 const MAX_PATHS = 20;
 /** The longest key of the input in a path. */
@@ -79,10 +78,6 @@ const CANDIDATE: Permit = { keys: keys({ expected: ANY }) };
 
 const AMOUNT_KEYS = ['rowId', 'online', 'esahaj'];
 const CODE_KEYS = ['code', 'params'];
-
-function isTree(value: Json | undefined): value is Tree {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** The own value of a key, never a value of the prototype. */
 function valueAt(tree: Tree, key: string): Json | undefined {

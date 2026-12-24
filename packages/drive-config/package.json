@@ -22,6 +22,14 @@
       "types": "./dist/draft-entry.d.ts",
       "default": "./dist/draft-entry.js"
     },
+    "./recorder": {
+      "types": "./dist/recorder-entry.d.ts",
+      "default": "./dist/recorder-entry.js"
+    },
+    "./alert": {
+      "types": "./dist/alert-entry.d.ts",
+      "default": "./dist/alert-entry.js"
+    },
     "./test-support": {
       "types": "./dist/test-support/index.d.ts",
       "default": "./dist/test-support/index.js"
