@@ -32,9 +32,8 @@ This file is written in ASD-STE100 Simplified Technical English.
   1.1), and the logo of the Board. `scripts/copy-assets.mjs` copies them to `public/fonts/` and
   `public/logo/` of an app before `next build` and `next dev`.
 - **Translations** (`i18n/en.json`, `i18n/bn.json`) and **site settings** (`site-settings.json`).
-  Open item before go-live: the Board gives the helpline number, the hours and the e-mail address
-  (owner answer Q3 on PR #32, 2026-12-08). Until then these 3 values in `site-settings.json` are
-  empty, and the footer does not show the helpline line. Do not put a placeholder number.
+  The Board gave the contact details on 2026-12-24 (R1-104). An empty value is not shown. Do not put
+  a placeholder value.
 - **Gallery fixtures** (`@prb/ui/fixtures`): the sample props of each component (51 fixtures). The
   test-only app `apps/ui-gallery` renders them for the accessibility, contrast, reflow and CSP
   tests. Its route `POST /display` answers 303 to the fixture with the chosen text size and theme

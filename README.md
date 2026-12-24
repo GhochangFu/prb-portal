@@ -326,14 +326,32 @@ variables and never shows a value.
 
 ### Display and site settings of the portal and the console
 
-- `packages/ui/site-settings.json`: the address, the helpline, the hours and the e-mail address of
-  the Board, in the footer. The Board gives the helpline, the hours and the e-mail address. An
-  empty value is not shown.
+- `packages/ui/site-settings.json`: the contact details of the Board (address, helpline, hours,
+  e-mail address, office telephone and hours, web address) for the footer and the help and policy
+  pages, in English and Bengali. An empty value is not shown.
 - `packages/ui/i18n/en.json` and `packages/ui/i18n/bn.json`: the English and Bengali texts. A
   Bengali reader of the Board must check `bn.json`. Each key must be in the 2 files.
 - 2 session cookies keep the display settings: `prb_text_size` (`90`, `100` or `120`) and
   `prb_theme` (`light`, `dark` or `contrast`). They are `HttpOnly` and `SameSite=Lax`, and `Secure` when `NODE_ENV` is `production`.
   The route `POST /display` of each app sets them and answers `303`.
+
+### Help and policy texts of the portal
+
+The texts of the help page, About us and the 6 policies are the JSON files of
+`apps/portal/content/texts/`. Each text has a state for each language: `draft` or `approved`.
+
+- In production a draft gives 404, and the footer and the sitemap have no link to it. If only the
+  English text is approved, the Bengali page shows it with a line that says so.
+- To see the drafts in development, set `PORTAL_SHOW_DRAFTS=1` in `apps/portal/.env.local`. Each
+  draft has the mark "Draft". In production the portal does not start with this value.
+- `[GAP: ...]` in a text is a point that the Board must answer. Do not put an invented answer there.
+- To approve a text after the decision of the Board: replace each `[GAP: ...]`, then set `state` to
+  `approved`, `version`, and `approvedOn` to the date of the approval (`YYYY-MM-DD`). Approve
+  English first. Change the expected list of TC-R1-104-03 and TC-R1-104-22 in
+  `apps/portal/test/page-texts.test.ts`. The portal refuses an approved text with a gap, with no
+  date or with no version.
+- A contact detail is a name in the text, for example `{email}`. The value comes only from
+  `packages/ui/site-settings.json`.
 
 ## Audit log
 
