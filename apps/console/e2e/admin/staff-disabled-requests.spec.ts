@@ -51,13 +51,13 @@ test('TC-R1-115-25 the disable of an account ends its open contact change reques
     );
 
     await openPage(page, LIST);
+    await expect(page.getByText('There are no open requests.')).toBeVisible();
     await expect(page.getByRole('link', { name: /^View the request of / })).toHaveCount(0);
-    await openPage(page, `${LIST}?state=all`);
+    await openPage(page, `${LIST}?view=all`);
     const { rows } = await tableTexts(tableOf(page, 'All requests'));
     expect(rows).toHaveLength(3);
     for (const row of rows) {
-      expect(row).toContain('Not valid');
-      expect(row).toContain('The staff account was disabled');
+      expect(row.join(' ')).toMatch(/Not valid\s+The staff account was disabled/);
     }
     await transitionsDone(page);
     await expectNoAxeViolations(page);
