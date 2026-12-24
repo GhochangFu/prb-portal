@@ -367,6 +367,38 @@ describe('the changes of the basic data', () => {
     expect(entryCodes(added)).toStrictEqual(['si', 'lsi']);
   });
 
+  it('TC-R1-108-36 (tree, code in use) an entry does not move to the code of an entry that stays', () => {
+    // 3 posts, 3 entries: a, b, c.
+    const three = edited(ds1, (tree) => {
+      const [first] = entriesOf(tree);
+      if (first) {
+        entriesOf(tree).push({ ...structuredClone(first), post: 'asi' });
+      }
+      (tree.posts as unknown as JsonObject[]).push({
+        code: 'asi',
+        names: { en: 'ASI', bn: 'এএসআই' },
+        total: 100,
+      });
+    });
+    const cells = verticals(three);
+    // `si` cannot move to `asi` (2 rows have it), so `lsi` cannot move to `si`.
+    const moved = changed(three, posts(post(0, 'asi'), post(1, 'si'), post(2, 'asi')), s1);
+    expect(entryCodes(moved)).toStrictEqual(['si', 'lsi', 'asi']);
+    expect(verticals(moved)).toStrictEqual(cells);
+    // A move that has no conflict still occurs in the same save.
+    const part = changed(three, posts(post(0, 'x'), post(1, 'x'), post(2, 'wasi')), s1);
+    expect(entryCodes(part)).toStrictEqual(['si', 'lsi', 'wasi']);
+    // The entry of no stored post stays, so its code is in use.
+    const stray = edited(ds1, (tree) => {
+      const [first] = entriesOf(tree);
+      if (first) {
+        first.post = 'zz';
+      }
+    });
+    const taken = changed(stray, posts(post(0, 'si'), post(1, 'zz')), s1);
+    expect(entryCodes(taken)).toStrictEqual(['zz', 'lsi']);
+  });
+
   it('TC-R1-108-36 (tree) a wrong index of a row is refused', () => {
     for (const from of [2, -1, 1.5, Number.NaN]) {
       expect(applyBasicChange(ds1, posts(post(from, 'si')), s1.content)).toStrictEqual(REFUSED);
