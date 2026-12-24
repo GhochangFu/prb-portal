@@ -315,8 +315,8 @@ describe('a difference of the configuration', () => {
       // A key with a dot is not the path of 2 keys.
       ['rules.version', (tree) => (tree['rules.version'] = 'x')],
       // The names of the prototype.
-      ['constructor', (tree) => (tree.constructor = 'x')],
-      ['toString', (tree) => (tree.toString = 'x' as never)],
+      ['constructor', (tree) => Object.assign(tree, { constructor: 'x' })],
+      ['toString', (tree) => Object.assign(tree, { toString: 'x' })],
     ];
     for (const [path, edit] of cases) {
       expect(configDiff(edit), path).toStrictEqual([path]);
@@ -404,7 +404,7 @@ describe('a difference of the test candidates and of the open points', () => {
         key,
       ).toStrictEqual([`${path}.${key}`]);
       expect(
-        fileDiff((_, list) => delete at(list, index)[key]),
+        fileDiff((_, list) => Reflect.deleteProperty(at(list, index), key)),
         key,
       ).toStrictEqual([`${path}.${key}`]);
     }
@@ -427,7 +427,7 @@ describe('a difference of the test candidates and of the open points', () => {
     ).toStrictEqual([]);
     for (const key of ['overall', 'limits', 'failedRules', 'fee']) {
       expect(
-        fileDiff((_, list) => delete at(list, 0).expected[key]),
+        fileDiff((_, list) => Reflect.deleteProperty(at(list, 0).expected, key)),
         key,
       ).toStrictEqual([`candidates[0].expected.${key}`]);
     }
