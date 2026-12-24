@@ -25,6 +25,7 @@ import {
   ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   driveDb,
   rejection,
   seedLinkedRows,
@@ -92,6 +93,7 @@ beforeAll(async () => {
     PRB_APP_PASSWORD: APP_PASSWORD,
     PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
     PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+    PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
   });
   root = new S3Client({
     endpoint: s3.endpoint,

@@ -17,6 +17,7 @@ describe('the API does not migrate', () => {
         PRB_APP_PASSWORD: testPassword('app'),
         PRB_ADMIN_PASSWORD: adminPassword,
         PRB_OTP_DIR_PASSWORD: testPassword('otpdir'),
+        PRB_RECORDER_PASSWORD: testPassword('recorder'),
       });
       const appUrl = new URL(pgContainer.getConnectionUri());
       appUrl.username = 'prb_admin';
