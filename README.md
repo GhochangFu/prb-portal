@@ -277,6 +277,12 @@ browser test and, for the session warning tests of the console, the calls and pa
 | `PRB_ADMIN_PASSWORD`                        | Password for `prb_admin`. Only `cli bootstrap`. Required.                                          |
 | `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (4 roles).                              |
 
+2 checks run at the start of a service when `NODE_ENV` is not `development` or `test` (R1-35). With no `NODE_ENV` they run too:
+
+- A key of `.env.example` is refused: the error names the setting, never the value. Make a new key for each environment. A key
+  that starts with `fake-`, or with the base64 form of it, is only for development and tests.
+- `FILES_S3_ENDPOINT` and `FILES_S3_PUBLIC_ENDPOINT` must be `https:` addresses.
+
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
 settings of the staff accounts are in [Staff accounts](#staff-accounts). The settings of the console
 are in [The admin console](#the-admin-console). The telemetry settings are in
