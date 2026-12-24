@@ -264,7 +264,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     const recorder: Record<string, unknown> = await import('@prb/drive-config/recorder');
     const alert: Record<string, unknown> = await import('@prb/drive-config/alert');
     expect(Object.keys(recorder).sort()).toEqual([]);
-    expect(Object.keys(alert).sort()).toEqual([]);
+    expect(Object.keys(alert).sort()).toEqual(['ALERT_PURPOSE', 'markAlerts', 'pendingAlerts']);
   });
 
   it('TC-R1-108-05 (sources) only 4 files of packages/drive-config/src have SQL of the draft tables', () => {
