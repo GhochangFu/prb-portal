@@ -6,13 +6,17 @@
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ACCOUNT_OBJECT_TYPE, endStaffLock, findStaffLock, setStaffLock } from '@prb/accounts';
 import { errorFields, withAudit } from '@prb/audit';
-import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { findStaffNames } from '@prb/staff';
 import type { Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { ContactCall } from '../contact-request/admin/contact-call.js';
-import type { ClosingDrive } from '../contact-request/admin/finder.service.js';
+import {
+  closingDrivesOf,
+  readDriveWindows,
+  type ClosingDrive,
+  type DriveWindow,
+} from '../contact-request/admin/drive-windows.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 
@@ -35,24 +39,10 @@ export interface LockState {
   closingDrives: ClosingDrive[]; // the first end first
 }
 
-export interface DriveWindow {
-  driveCode: string;
-  name: string;
-  opensAt: number; // milliseconds
-  closesAt: number;
-}
-
 // The drives of the warning: open now, and the end is after now and before now plus 72 hours.
 export function closingSoon(drives: readonly DriveWindow[], now: Date): ClosingDrive[] {
-  const at = now.getTime();
-  return drives
-    .filter((d) => d.opensAt <= at && d.closesAt > at && d.closesAt < at + CLOSING_SOON_MS)
-    .sort((a, b) => a.closesAt - b.closesAt)
-    .map(({ driveCode, name, closesAt }) => ({
-      driveCode,
-      name,
-      closesAt: new Date(closesAt).toISOString(),
-    }));
+  const open = drives.filter((drive) => drive.opensAt <= now.getTime());
+  return closingDrivesOf(open, now, CLOSING_SOON_MS);
 }
 
 const notFound = (): CodedHttpException => new CodedHttpException(404, 'candidate_not_found');
@@ -93,7 +83,7 @@ export class CandidateLockService {
                     reason: lock.reason,
                   },
             closingDrives: closingSoon(
-              await this.driveWindows(trx, call.requestId),
+              await readDriveWindows(trx, { logger: this.logger, requestId: call.requestId }),
               this.runtime.now(),
             ),
           };
@@ -157,33 +147,6 @@ export class CandidateLockService {
         locked ? 'candidate staff locked' : 'candidate staff unlocked',
       );
     });
-  }
-
-  // The application windows of the published drives. A version that is not readable is left out, with
-  // 1 warning line.
-  private async driveWindows(
-    trx: Transaction<unknown>,
-    requestId: string | null,
-  ): Promise<DriveWindow[]> {
-    const windows: DriveWindow[] = [];
-    for (const { driveCode, version } of await listReadyDrives(trx)) {
-      const read = await readConfigVersion(trx, driveCode, version);
-      if (!read.ok) {
-        this.logger.warn(
-          { event: 'drive_config_unreadable', driveCode, version, errorCode: read.code, requestId },
-          'drive config unreadable',
-        );
-        continue;
-      }
-      const { facts } = read;
-      windows.push({
-        driveCode,
-        name: facts.names.en,
-        opensAt: Date.parse(facts.opensAtInstant),
-        closesAt: Date.parse(facts.closesAtInstant),
-      });
-    }
-    return windows;
   }
 
   // An HttpException goes to the caller. Each other error gives 1 log line (no value of a row and no
