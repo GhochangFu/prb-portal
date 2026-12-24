@@ -18,6 +18,9 @@ const update = (table: string, ...columns: string[]): string[] =>
 const updateAll = (...tables: string[]): string[] => tables.map((t) => `UPDATE ${t}`);
 const execute = (...functions: string[]): string[] => functions.map((f) => `EXECUTE ${f}`);
 
+const insertColumns = (table: string, ...columns: string[]): string[] =>
+  columns.map((c) => `INSERT ${table}.${c}`);
+
 // ---- The gap of R1-118: rights of prb_app that only functions of the admin group use today. ----
 // R1-118 moves them to prb_admin: then move the lines to the list ADMIN_ONLY too.
 const R1_118_CENTRAL = [
@@ -64,7 +67,11 @@ const APP_CENTRAL = [
   ...insert('audit_chain_check', 'audit_anchor_run'),
   // The account and the profile of the candidate.
   'USAGE candidate_registration_no_seq',
-  ...insert('candidate_account', 'candidate_profile'),
+  // Not the 4 columns of the staff lock (R1-116): prb_app cannot add a locked account.
+  ...insertColumns('candidate_account', 'id', 'registration_no', 'name', 'date_of_birth'),
+  ...insertColumns('candidate_account', 'mobile', 'email', 'password_hash', 'password_changed_at'),
+  ...insertColumns('candidate_account', 'created_at', 'updated_at'),
+  ...insert('candidate_profile'),
   ...update('candidate_account', 'password_hash', 'password_changed_at', 'mobile', 'email'),
   ...update('candidate_account', 'updated_at'),
   ...update('candidate_profile', 'version', 'updated_at', 'father_name', 'mother_name', 'gender'),
@@ -106,8 +113,6 @@ const APP_DRIVE = [
 
 // ---- The rights that only prb_admin has. It also has each right of prb_app (R1-117). ----
 const AREAS = ['state', 'commissionerate', 'district', 'subdivision', 'police_station'];
-const insertColumns = (table: string, ...columns: string[]): string[] =>
-  columns.map((c) => `INSERT ${table}.${c}`);
 const ADMIN_ONLY = [
   // The master data (R1-107).
   ...AREAS.flatMap((t) => insertColumns(t, 'code', 'name_en', 'name_bn', 'active')),
