@@ -801,6 +801,63 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('TC-R1-108-15 (filter) draftId only for config_draft_exists, and only a UUID', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const draftId = '3f0c1a52-7b1e-4c55-9d0a-6a1b2c3d4e5f';
+    const sentOf = (status: number, code: HttpErrorCode, id: string) => {
+      const { host, sent } = hostOf('req-108');
+      filter.catch(new CodedHttpException(status, code, { details: { draftId: id } }), host);
+      return sent;
+    };
+    expect(sentOf(409, 'config_draft_exists', draftId)).toStrictEqual({
+      status: 409,
+      headers: {},
+      body: { error: 'config_draft_exists', draftId, requestId: 'req-108' },
+    });
+    for (const bad of ['', 'kp_cons_2027', draftId.toUpperCase(), `${draftId}\n`, `x${draftId}`]) {
+      expect(sentOf(409, 'config_draft_exists', bad).body, bad).toStrictEqual({
+        error: 'config_draft_exists',
+        requestId: 'req-108',
+      });
+    }
+    const others: [number, HttpErrorCode][] = [
+      [404, 'config_draft_not_found'],
+      [409, 'config_draft_changed'],
+      [409, 'config_draft_closed'],
+      [409, 'config_draft_open_limit'],
+      [409, 'drive_exists'],
+      [422, 'config_draft_code_invalid'],
+      [422, 'config_draft_invalid'],
+      [422, 'config_draft_too_large'],
+      [429, 'config_draft_day_limit'],
+    ];
+    for (const [status, code] of others) {
+      expect(sentOf(status, code, draftId), code).toStrictEqual({
+        status,
+        headers: {},
+        body: { error: code, requestId: 'req-108' },
+      });
+    }
+    expect(logs.lines).toEqual([]);
+  });
+
+  it('TC-R1-108-90 (filter) config_draft_day_limit gives 429 with Retry-After', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const { host, sent } = hostOf('req-108');
+    filter.catch(
+      new CodedHttpException(429, 'config_draft_day_limit', { retryAfterSeconds: 3600 }),
+      host,
+    );
+    expect(sent).toStrictEqual({
+      status: 429,
+      headers: { 'Retry-After': '3600' },
+      body: { error: 'config_draft_day_limit', requestId: 'req-108' },
+    });
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-29-24 (filter) a coded 503 keeps its code', () => {
     const logs = new LogCapture();
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
