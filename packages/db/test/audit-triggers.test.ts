@@ -209,6 +209,9 @@ const KEYS: Record<string, string[]> = {
   drive_config_publish: ['drive_code', 'version'],
   drive_config_recheck: ['id'],
   drive_config_recheck_item: ['recheck_id', 'application_id', 'kind'],
+  drive_config_draft: ['id'],
+  drive_config_draft_test_set: ['draft_id'],
+  drive_config_draft_writer: ['draft_id', 'staff_id'],
   summary_outbox: ['id'],
 };
 
@@ -515,6 +518,25 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
+  // R1-108 (0037_drive_config_draft): the writer rows of a draft (after insert or update, for each
+  // row).
+  drive_config_draft: [
+    {
+      name: 'drive_config_draft_writer_set',
+      enabled: 'O',
+      type: 21,
+      row: true,
+      before: false,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'drive_config_draft_writer_set',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+  ],
 };
 
 // The table has exactly the 3 enabled data triggers (R1-42: also audit_delete_guard) and its other
@@ -796,6 +818,9 @@ describe('the data triggers', () => {
           'drive_config_publish',
           'drive_config_recheck',
           'drive_config_recheck_item',
+          'drive_config_draft',
+          'drive_config_draft_test_set',
+          'drive_config_draft_writer',
         ],
         all: [
           'audit_anchor_run',
@@ -810,6 +835,9 @@ describe('the data triggers', () => {
           'commissionerate',
           'contact_request',
           'district',
+          'drive_config_draft',
+          'drive_config_draft_test_set',
+          'drive_config_draft_writer',
           'drive_config_publish',
           'drive_config_recheck',
           'drive_config_recheck_item',

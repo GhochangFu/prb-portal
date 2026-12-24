@@ -147,6 +147,56 @@ const MASTER_RIGHTS = [
   'column police_station.commissionerate_code UPDATE',
 ];
 
+// R1-108 (0037_drive_config_draft): each right on the 3 draft tables that only prb_admin has. It
+// only reads the writer table.
+const DRAFT_COLUMNS = {
+  drive_config_draft: [
+    'id',
+    'drive_code',
+    'version',
+    'state',
+    'revision',
+    'config',
+    'source_drive_code',
+    'source_version',
+    'source_content_hash',
+    'created_by',
+    'created_at',
+    'updated_by',
+    'updated_at',
+  ],
+  drive_config_draft_test_set: ['draft_id', 'candidates', 'open_points'],
+  drive_config_draft_writer: ['draft_id', 'staff_id', 'added_at'],
+};
+const DRAFT_RIGHTS = [
+  ...Object.entries(DRAFT_COLUMNS).flatMap(([table, columns]) => [
+    `table ${table} SELECT`,
+    ...columnRights(table, 'SELECT', columns),
+  ]),
+  ...columnRights('drive_config_draft', 'INSERT', [
+    'drive_code',
+    'version',
+    'config',
+    'source_drive_code',
+    'source_version',
+    'source_content_hash',
+    'created_by',
+    'updated_by',
+  ]),
+  ...columnRights('drive_config_draft', 'UPDATE', [
+    'config',
+    'revision',
+    'state',
+    'updated_by',
+    'updated_at',
+  ]),
+  ...columnRights('drive_config_draft_test_set', 'INSERT', [
+    'draft_id',
+    'candidates',
+    'open_points',
+  ]),
+];
+
 describe('R1-117 the role prb_admin', () => {
   it('TC-R1-117-01 bootstrap makes a login that is only a member of prb_app, also at a second run', async () => {
     await world.stateR();
@@ -238,7 +288,7 @@ describe('R1-117 the role prb_admin', () => {
       expect(io.lines.join('\n')).not.toContain(secret);
   });
 
-  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages and writes the master data', async () => {
+  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages, writes the master data and has the configuration drafts', async () => {
     await world.drives('drive_a');
     for (const database of [CENTRAL, DRIVE]) {
       await withAdmin(world, database, async (c) => {
@@ -256,6 +306,7 @@ describe('R1-117 the role prb_admin', () => {
                 ...columns.rows.map((r) => `column notification_log.${r.name} SELECT`),
                 'table notification_log SELECT',
                 ...MASTER_RIGHTS,
+                ...DRAFT_RIGHTS,
               ]
             : [];
         expect(
