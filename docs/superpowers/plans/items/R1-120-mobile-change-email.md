@@ -28,21 +28,21 @@ do this, contact the WBPRB helpdesk.") is right for this case, so there is no ne
 **Files:** `apps/api/src/account/contact-change/contact-change.service.ts`, `apps/api/test/contact-change.test.ts`,
 `apps/portal/e2e/account/contact-change.spec.ts`.
 
-- [ ] Write TC-R1-120-01 to TC-R1-120-05 in `contact-change.test.ts` and TC-R1-120-06 in the test of TC-R1-44-65. Change the
+- [x] Write TC-R1-120-01 to TC-R1-120-05 in `contact-change.test.ts` and TC-R1-120-06 in the test of TC-R1-44-65. Change the
       exact lists of TC-R1-06-78 (2 tests), TC-R1-110-98 and TC-R1-44-65.
-- [ ] Run `pnpm --filter api exec vitest run test/contact-change.test.ts`. Expected: TC-R1-120-01, -04 and -05 and the changed
+- [x] Run `pnpm --filter api exec vitest run test/contact-change.test.ts`. Expected: TC-R1-120-01, -04 and -05 and the changed
       lists fail, because the e-mail job is missing. TC-R1-120-02 and -03 pass: they protect the present behaviour.
-- [ ] Commit `test(red): TC-R1-120-01 to TC-R1-120-06`.
-- [ ] In `afterChange`, for the channel `sms`: the 2 SMS notices, then `securityNotice('email', account.email)` when
+- [x] Commit `test(red): TC-R1-120-01 to TC-R1-120-06`.
+- [x] In `afterChange`, for the channel `sms`: the 2 SMS notices, then `securityNotice('email', account.email)` when
       `account.email` is not `''`. Update the comment.
-- [ ] Run the tests again: all pass. Commit `feat(R1-120): ...`.
+- [x] Run the tests again: all pass. Commit `feat(R1-120): ...`.
 
 ## Task 2: The documents
 
 **Files:** `README.md`, `ROADMAP.md` (only the row of this item, after pull request 141).
 
-- [ ] README "SMS relay", "Notices" (the text and the row of `account_security_notice_email`).
-- [ ] Commit `docs(R1-120): ...`.
+- [x] README "SMS relay", "Notices" (the text and the row of `account_security_notice_email`).
+- [x] Commit `docs(R1-120): ...`.
 
 ## Design conflicts
 
