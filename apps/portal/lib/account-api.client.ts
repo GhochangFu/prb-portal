@@ -40,6 +40,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<AccountErrorCode>([
   'unauthorized',
   'forbidden',
   'request_not_open',
+  'account_staff_locked',
 ]);
 
 const UNAVAILABLE = { ok: false, kind: 'unavailable' } as const;

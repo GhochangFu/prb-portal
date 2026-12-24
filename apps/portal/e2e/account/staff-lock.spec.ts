@@ -61,8 +61,11 @@ test('TC-R1-116-48 a locked candidate sees "Contact the WBPRB helpdesk" only aft
   await logInOnPage(page, A1.mobile, A1.password);
   await expect(summary(page)).toContainText(LOCK_TEXT.en);
 
-  for (const lang of ['en', 'bn'] as const) {
-    await page.goto(`/log-in?lang=${lang}`);
+  for (const [lang, path] of [
+    ['en', '/log-in'],
+    ['bn', '/bn/log-in'],
+  ] as const) {
+    await page.goto(path);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     expect(await logInStatus(page, A1.mobile, WRONG)).toBe(401);
     await expect(summary(page)).toContainText(textOf(lang, 'account.error.loginFailed'));
@@ -74,7 +77,7 @@ test('TC-R1-116-48 a locked candidate sees "Contact the WBPRB helpdesk" only aft
     await expect(main).not.toContainText(textOf(lang, 'account.error.loginLockedLater'));
     expect(await axeViolations(page)).toEqual([]);
     const { origin, pathname } = new URL(page.url());
-    expect(origin + pathname).toBe(`${ORIGIN}/log-in`);
+    expect(origin + pathname).toBe(`${ORIGIN}${path}`);
     for (const text of [page.url(), await storageOf(page)]) {
       for (const value of [A1.mobile, A1.password, WRONG]) expect(text).not.toContain(value);
     }
