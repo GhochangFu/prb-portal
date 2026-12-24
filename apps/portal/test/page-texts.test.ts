@@ -1,6 +1,5 @@
 // R1-104: the texts of the help and policy pages, their approval state and their gaps.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadSiteSettings } from '@prb/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
