@@ -21,3 +21,6 @@ plan. This file is written in ASD-STE100 Simplified Technical English. All test 
 | TC-R1-121-14 | Brief          | e2e         | Each changed page.                                                                                                                              | The pictures in Light and Dark at 1366 and 375 px.                                                                                                                     |
 | TC-R1-95-01  | Q8 a of #121   | unit        | A profile with the category EWS on a drive with no option E, on a drive with option E, and on a drive with no G and no E. The other categories. | `EWS` (Bengali `ইডব্লিউএস`, the text `apply.categoryEws` of the form); null with no option; the other categories do not change. The fee and the result do not change.   |
 | TC-R1-95-02  | Q8 a of #121   | integration | An EWS account reads the drive list.                                                                                                            | `categoryLabel` is the EWS text for each drive.                                                                                                                        |
+
+Changed older case: point 3 changes the expected width in TC-R1-59-26 (`service_group` has more than 4
+choices). The list has the full grid width also at 3 columns, not 2 columns and 1 gap.
