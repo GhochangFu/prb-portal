@@ -1,7 +1,7 @@
 // The notification worker (design 14, 16, 18): the send from the queue through an adapter, the
 // retries, the expiry, the permanent errors, the refused jobs and 1 log row for each message
-// (owner decision O5: no audit row). No log line, job error, row or Redis value holds a code or a
-// full recipient.
+// (owner decision O5: no audit row). No log line, job error or Redis value holds a code or a full
+// recipient. Only the log row holds them (R1-113, message-text.test.ts).
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Job } from 'bullmq';
@@ -203,12 +203,15 @@ describe('the notification worker', () => {
         error_code: null,
         queued_at: new Date(T0),
         finished_at: expect.any(Date) as unknown,
+        // R1-113 (owner decision D1): the text with its code, and the full recipient.
+        subject: null,
+        message_text:
+          'Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is 482913 valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR',
+        recipient: '9876500001',
+        expires_at: new Date(T0 + 600 * SECONDS),
       },
     ]);
     expect((await w.auditCounts()).log).toBe(before.log + 1);
-    const text = JSON.stringify(rows);
-    expect(text.includes('482913')).toBe(false);
-    expect(text.includes('9876500001')).toBe(false);
     expect(await job.getState()).toBe('completed');
     expect((await jobOf(String(job.id))).returnvalue).toStrictEqual({ status: 'sent' });
     const sent = w.log.events('notification_sent');
@@ -537,6 +540,10 @@ describe('the notification worker', () => {
       errorCode: null,
       queuedAt: new Date(T0),
       finishedAt: new Date(T0 + SECONDS),
+      subject: null,
+      messageText: null,
+      recipient: '9876500001',
+      expiresAt: null,
     };
     expect(await store.exists(jobId)).toBe(false);
     expect(await store.insert(row)).toBe(true);

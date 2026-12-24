@@ -131,6 +131,7 @@ describe('migration 0006_audit_anchor', () => {
         '0030_profile_residence_state',
         '0031_contact_request',
         '0032_admin_login',
+        '0033_notification_text',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -160,6 +161,7 @@ describe('migration 0006_audit_anchor', () => {
       '0030_profile_residence_state',
       '0031_contact_request',
       '0032_admin_login',
+      '0033_notification_text',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

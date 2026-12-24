@@ -123,17 +123,18 @@ describe('the approved SMS texts in the worker', () => {
     }
     // Owner decision O5: a message gets no audit row.
     expect(await w.auditCounts()).toEqual(before);
-    for (const text of [JSON.stringify(rows), w.log.text]) {
-      for (const secret of [
-        NUMBER,
-        EMAIL,
-        code,
-        'A change of your',
-        'Your OTP for mobile verification',
-        stub.url.slice('http://'.length),
-      ]) {
-        expect(text).not.toContain(secret);
-      }
+    // R1-113 (owner decision D1): the rows have the texts and the recipients, the log has not.
+    const host = stub.url.slice('http://'.length);
+    expect(JSON.stringify(rows)).not.toContain(host);
+    for (const secret of [
+      NUMBER,
+      EMAIL,
+      code,
+      'A change of your',
+      'Your OTP for mobile verification',
+      host,
+    ]) {
+      expect(w.log.text).not.toContain(secret);
     }
   });
 

@@ -29,6 +29,7 @@ import type {
   NotifyConfig,
   NotifyLogger,
   OtpService,
+  SmsAdapter,
   TemplateRegistry,
 } from '../../src/index.js';
 import { T0, directoryD } from './otp-world.js';
@@ -81,6 +82,7 @@ export interface WorkerChanges {
   now?: () => Date; // the clock of the worker; default the clock of the service
   templates?: TemplateRegistry;
   email?: EmailAdapter; // the email adapter of W; default FE
+  sms?: SmsAdapter; // the SMS adapter; default FS
 }
 
 export interface WorkerWorld {
@@ -206,7 +208,7 @@ export function useWorkerWorld(): () => WorkerWorld {
           centralDatabaseUrl: audit.appUrl,
           config: w.config,
           logger: log,
-          sms: fs,
+          sms: changes.sms ?? fs,
           email: changes.email ?? fe,
           now: changes.now ?? now,
           ...(changes.templates === undefined ? {} : { templates: changes.templates }),
@@ -223,7 +225,7 @@ export function useWorkerWorld(): () => WorkerWorld {
           store: w.store(),
           config: w.config,
           logger: log,
-          sms: fs,
+          sms: changes.sms ?? fs,
           email: fe,
           now: changes.now ?? now,
           ...(changes.templates === undefined ? {} : { templates: changes.templates }),

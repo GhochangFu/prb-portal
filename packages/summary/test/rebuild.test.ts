@@ -1396,6 +1396,7 @@ describe('runSummaryRebuild', () => {
         '0030_profile_residence_state',
         '0031_contact_request',
         '0032_admin_login',
+        '0033_notification_text',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

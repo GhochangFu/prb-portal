@@ -367,7 +367,8 @@ describe('the approved SMS texts', () => {
     const all = JSON.stringify([
       { message: (error as Error).message, stack: (error as Error).stack },
       error,
-      rows,
+      // R1-113 (owner decision D1): the row has the full recipient, and no text.
+      rows.map((row) => ({ ...row, recipient: undefined })),
       lines,
     ]);
     for (const value of ['notification_retry', '482913', '9876500001']) {

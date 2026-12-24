@@ -206,12 +206,14 @@ describe('delivery of an OTP', () => {
         error_code: null,
         queued_at: new Date('2026-12-07T10:00:00.000Z'),
         finished_at: expect.any(Date) as unknown,
+        // R1-113 (owner decision D1): the text with its code, and the full recipient.
+        subject: null,
+        message_text: `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR`,
+        recipient: '9876500001',
+        expires_at: new Date('2026-12-07T10:10:00.000Z'),
       },
     ]);
-    const text = JSON.stringify(rows);
     expect(code).toMatch(/^[0-9]{6}$/);
-    expect(text.includes(code)).toBe(false);
-    expect(text.includes('9876500001')).toBe(false);
   });
 
   // Owner decision O5: a message writes only its notification_log row.
@@ -411,6 +413,63 @@ describe('delivery of an OTP', () => {
       'valid upto',
     ]) {
       expect(text.includes(secret)).toBe(false);
+    }
+  });
+
+  it('TC-R1-113-23 the row has the text and the recipient, and no answer, log line or audit row has them', async () => {
+    const w = world();
+    await w.startW();
+    const app = await w.candidate({ logLevel: 'debug' });
+    const targets = [sms('9876500001'), email('known@example.test')];
+    const answers: request.Response[] = [];
+    const codes: string[] = [];
+    for (const target of targets) {
+      const accepted = await app.post(REQUEST, target);
+      expectAccepted(accepted);
+      expect(Object.keys(accepted.body as object).sort()).toEqual([
+        'expiresInSeconds',
+        'resendAfterSeconds',
+        'status',
+      ]);
+      const code = w.codeOf(await w.jobOf(target.recipient));
+      const bad = await app.post(VERIFY, {
+        ...target,
+        code: code === '000000' ? '000001' : '000000',
+      });
+      expectInvalid(bad);
+      await w.idle();
+      const verified = await app.post(VERIFY, { ...target, code });
+      expectVerified(verified);
+      answers.push(accepted, bad, verified);
+      codes.push(code);
+    }
+
+    const rows = await w.logRows();
+    expect(rows).toHaveLength(2);
+    for (const [index, target] of targets.entries()) {
+      const row = rows.find((r) => r.recipient === target.recipient);
+      expect(hasCode(String(row?.message_text), codes[index] ?? 'x')).toBe(true);
+    }
+    const audit = await w.central(async (c) => {
+      const events = await c.query<Row>('select * from audit_event');
+      const changes = await c.query<Row>('select * from audit_change');
+      return JSON.stringify([events.rows, changes.rows]);
+    });
+    const places = [
+      joinedLog(w, app).text,
+      audit,
+      ...answers.flatMap((res) => [res.text, JSON.stringify(res.headers)]),
+    ];
+    for (const place of places) {
+      for (const code of codes) expect(hasCode(place, code)).toBe(false);
+      for (const secret of [
+        '9876500001',
+        'known@example.test',
+        'is your OTP for',
+        'Your OTP for mobile verification',
+      ]) {
+        expect(place.includes(secret)).toBe(false);
+      }
     }
   });
 

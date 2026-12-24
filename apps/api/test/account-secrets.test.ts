@@ -102,7 +102,7 @@ function wrongCode(codes: readonly string[]): string {
 }
 
 describe('no secret in an output', () => {
-  it('TC-R1-06-87 no secret and no full personal value in a log, an answer, an audit row or Redis (regression guard)', async () => {
+  it('TC-R1-06-87 TC-R1-113-24 no secret and no full personal value in a log, an answer, an audit row or Redis; a sent code is only in the text of its notification_log row', async () => {
     const w = world();
     const seen = newSeen();
     let clock = 0;
@@ -299,8 +299,21 @@ describe('no secret in an output', () => {
     for (const [label, text] of Object.entries(texts)) {
       expect(text.length, label).toBeGreaterThan(0);
       expectNoSecret(text, secrets);
-      expectNoCode(text, codes, label);
+      // R1-113 (owner decision D1): the text in notification_log has the code.
+      if (label !== 'notificationLog') expectNoCode(text, codes, label);
     }
+    const saved = await w.central(
+      async (client) =>
+        (
+          await client.query<{ text: string | null }>(
+            'select message_text as text from notification_log',
+          )
+        ).rows,
+    );
+    codes.forEach((code, index) => {
+      const found = saved.some((row) => standsAlone(row.text ?? '', code));
+      expect(found, `code ${String(index)} is in the text of a row`).toBe(true);
+    });
     for (const text of Object.values(logs)) expectNoSecret(text, PERSONAL);
 
     // Each error body has exactly the keys error and requestId.
