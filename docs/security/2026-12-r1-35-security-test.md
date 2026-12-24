@@ -121,6 +121,11 @@ This table names the kind of the problem only. The legacy system is still in use
   walks above, and only a super admin can use them (TC-R1-116-06, TC-R1-116-09, TC-R1-116-10). A reason with U+0000 gives `400`
   (TC-R1-35-15). The login guard refuses a locked account on each candidate route with a session, also when Redis keeps the session
   (TC-R1-116-18, TC-R1-116-20), and no route works when PostgreSQL does not answer (TC-R1-116-23). Result: no finding.
+- **R1-108, part 1 (drafts of a drive configuration)** came into `main` during this test too. Its 6 admin routes are in the walks
+  above. A super admin and a PRB admin read a draft, and only a super admin changes one (TC-R1-108-01 to TC-R1-108-04). A text with
+  U+0000 gives `400` (TC-R1-108-58 and the tests of the start and the save). The 2 new route handlers of the console check the session
+  first (TC-R1-35-22), and the new page with the typed values escapes each value (TC-R1-35-21). Only `prb_admin` has rights on the 3 new
+  tables, with no delete (TC-R1-35-31). Result: no finding.
 - **OTP service.** TC-R1-05-66.
 - **Portal and console.** New: TC-R1-35-22 has the route handlers of both web applications with their access decision.
 
@@ -175,7 +180,7 @@ TC-R1-35-31 reads the rights from the catalogue of PostgreSQL and compares them 
 | Login         | Used by                 | Result                                                                                                                                 |
 | ------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `prb_app`     | Candidate group, worker | No owner, no superuser, no `CREATE`, no delete of audit rows. It has the write rights below that only the admin functions use (R1-118) |
-| `prb_admin`   | Admin group             | The rights of `prb_app` and its own named rights (messages, master data, staff lock of a candidate)                                    |
+| `prb_admin`   | Admin group             | The rights of `prb_app` and its own named rights (messages, master data, staff lock of a candidate, drafts of a drive configuration)   |
 | `prb_read`    | SQL team                | Writes nothing. It cannot read the Aadhaar column, the password hashes, the TOTP secrets and the messages                              |
 | `prb_otp_dir` | OTP service             | Writes nothing. Its only right is to run `candidate_has_mobile`                                                                        |
 | `PUBLIC`      | Each login              | No right on a table, a column, a sequence or a database, and no `CREATE` on the schema (TC-R1-35-30)                                   |
