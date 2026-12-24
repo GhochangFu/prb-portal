@@ -118,10 +118,8 @@ test('TC-R1-121-11 the submitted page with the edit dates, and the page of a clo
         main.tabIndex = -1;
         main.focus();
       });
-      await expect(async () => {
-        await page.keyboard.press('Tab');
-        await expect(link).toBeFocused({ timeout: 200 });
-      }).toPass({ timeout: 5000 });
+      await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(`${ORIGIN}${prefix}/drives`);
     }

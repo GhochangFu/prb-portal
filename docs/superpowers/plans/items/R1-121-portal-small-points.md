@@ -37,3 +37,16 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
 - [ ] **Task 5 (point 3):** TC-R1-121-06 to -08. `packages/ui/src/layout/fieldSpan.ts`.
 - [ ] **Task 6:** TC-R1-121-11, -14, the pictures, the design table §6.4, the README, the roadmap rows.
 - [ ] **Task 7:** the item gate, then the draft pull request.
+
+## Item gate
+
+The first gate run (2026-12-24) gave `passed: false`: 2 confirmed findings (1 important, 1 nit).
+
+- **Important, open: the TDD order of the browser tests.** TC-R1-121-08 and TC-R1-121-11 came in
+  `5cdecfd`, after the code, with no `test(red)` commit. This is a deviation from delivery.md §2. The
+  history cannot change without a rewrite, so a mutation check replaces the red step, as for R1-01. On
+  the product code of `main`, TC-R1-121-08 fails for KP SI 2023 v1 and WBP Constable 2024 v1 and v2
+  (the 3 files with a list of 5 choices) and passes for the other 4 files, and TC-R1-121-11 fails (no
+  edit dates). With only the link of point 2 removed, TC-R1-121-11 fails (no link). On the code of
+  R1-121 all 10 tests pass. The finding stays open until the project owner accepts the deviation.
+- **Nit, repaired:** TC-R1-121-11 now presses Tab 1 time, so the link must be the first Tab stop.
