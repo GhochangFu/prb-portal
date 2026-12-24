@@ -357,7 +357,8 @@ Rules:
   new email. No SMS has the portal address.
 - A request is `waiting`, `completed`, `cancelled` (super admin), `refused` (the candidate selects
   "This was not me"), `expired` (72 hours after the create) or `invalid` (a new request replaced it,
-  a value of the account changed, or a check failed). An account has at most 1 open request. A
+  a value of the account changed, a check failed, or the staff account that opened it was disabled:
+  R1-115, owner answer Q14 of 2026-12-23). An account has at most 1 open request. A
   request for an account that is on hold or linked as a duplicate is refused until that case is
   decided.
 - The risk of these decisions: when both are lost, all codes go to values that 1 staff member
@@ -368,8 +369,10 @@ Rules:
   for a hold or a link.
 - A SQL exception to the package boundaries (only the accounts package names `candidate_account`,
   and only the staff package reads the staff tables): the functions and the trigger of central
-  migration `0031_contact_request.sql` touch `candidate_account` and read `staff_account`. The
-  reason: the database is the last guard of the 1 open request and of the changed value.
+  migration `0031_contact_request.sql` touch `candidate_account` and read `staff_account`, and the
+  trigger of `0035_staff_disabled_requests.sql` on `staff_account` ends the requests of a disabled
+  account. The reason: the database is the last guard of the 1 open request, of the changed value
+  and of the end of these requests.
 - **Social login is not in release 1.** (My call, open item 9.) Registration always starts with the
   mobile OTP, because the board must contact each candidate and the duplicate check needs identity
   data. A Google login proves only that the person controls an email account, and accounts on a

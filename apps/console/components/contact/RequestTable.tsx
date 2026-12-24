@@ -3,15 +3,10 @@
 // link is a plain `a` element (no prefetch: each read writes an audit event).
 import { DataTable } from '@prb/ui';
 import type { ReactElement } from 'react';
-import {
-  formatFrom,
-  lostWord,
-  requestHref,
-  stateWord,
-  type RequestItemView,
-} from '../../lib/contact-view';
+import { formatFrom, lostWord, requestHref, type RequestItemView } from '../../lib/contact-view';
 import { formatTime } from '../../lib/helpdesk-view';
 import { CONTACT_TEXT } from '../../lib/messages';
+import { StateText } from './StateText';
 
 export function RequestTable({
   items,
@@ -35,7 +30,7 @@ export function RequestTable({
       rows={items.map((item) => ({
         request: <a href={requestHref(item.id)}>{CONTACT_TEXT.viewLink(item.registrationNo)}</a>,
         lost: item.bothLost ? <strong>{lostWord('both')}</strong> : lostWord(item.lost),
-        state: stateWord(item.state),
+        state: <StateText state={item.state} endReason={item.endReason} />,
         requestedBy: item.requestedByName,
         requestedAt: formatTime(item.requestedAt),
         completableFrom: formatFrom(item.completableFrom),

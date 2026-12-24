@@ -51,6 +51,7 @@ const FUNCTIONS = [
   'contact_request_complete',
   'contact_request_end',
   'contact_request_open',
+  'contact_request_staff_disabled', // R1-115 (0035)
   'contact_request_warned',
 ];
 
@@ -410,10 +411,9 @@ describe('R1-105 the rights of contact_request', () => {
         expect(f.config, f.name).toEqual(['search_path=public, pg_temp', 'TimeZone=UTC']);
         expect(f.source.toLowerCase(), f.name).not.toMatch(/\bexecute\b/);
         expect(f.source.toLowerCase(), f.name).not.toMatch(/\bformat\s*\(/);
-        // The trigger function has no grant: a login that has it could put it on its own table.
-        expect(f.granted, f.name).toEqual(
-          f.name === 'contact_request_account_changed' ? [] : ['prb_app'],
-        );
+        // A trigger function has no grant: a login that has it could put it on its own table.
+        const trigger = ['contact_request_account_changed', 'contact_request_staff_disabled'];
+        expect(f.granted, f.name).toEqual(trigger.includes(f.name) ? [] : ['prb_app']);
       }
     });
   });

@@ -9,6 +9,7 @@ import {
   CONTACT_REQUEST_OBJECT_TYPE,
   ContactRequestError,
   completeRequest,
+  countOpenOf,
   endRequest,
   findRequest,
   findWaitingOf,
@@ -263,6 +264,30 @@ describe('the store of the contact requests', () => {
     const second = await open({ now: at(2) });
     expect((await requestsOf(world.db, a1)).map((r) => r.id)).toStrictEqual([second.id, first.id]);
     expect(await requestsOf(world.db, a2)).toStrictEqual([other]);
+  });
+
+  it('TC-R1-115-22 (store) countOpenOf counts the open requests of 1 staff member', async () => {
+    const other = await seedStaff(world, 'pa2@prb.example.test');
+    const none = await seedStaff(world, 'pu1@prb.example.test');
+    const accounts: string[] = [];
+    for (let i = 3; i <= 6; i += 1) {
+      const mobile = `987650000${String(i)}`;
+      accounts.push(await seedCandidate(world, { mobile, email: `a${String(i)}@example.test` }));
+    }
+    const now = at(3 * DAY_MS);
+    // It ended by time at now, and its stored state is still waiting.
+    const old = await openMobile(a1);
+    expect(old.expiresAt).toStrictEqual(now);
+    for (const accountId of accounts.slice(0, 3)) await openMobile(accountId, now);
+    const cancelled = await openMobile(accounts[3] ?? '', now);
+    await end({ id: cancelled.id, state: 'cancelled', endedBy: staff, endText: REASON, now });
+    await open({ accountId: a2, requestedBy: other, now });
+
+    expect(await countOpenOf(world.db, staff, now)).toBe(3);
+    expect(await countOpenOf(world.db, staff, new Date(now.getTime() - 1))).toBe(4);
+    expect(await countOpenOf(world.db, other, now)).toBe(1);
+    expect(await countOpenOf(world.db, none, now)).toBe(0);
+    expect(await countOpenOf(world.db, 'abc', now)).toBe(0);
   });
 
   it('R1-105 store: listRequests gives pages, newest first, and the open filter uses the time', async () => {

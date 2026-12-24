@@ -84,7 +84,12 @@ function detail(
   base: StaffAccountView,
   values: Partial<StaffDetailAnswer> = {},
 ): StaffDetailAnswer {
-  return { ...base, loginLock: { lockedSeconds: 0, failures: 0 }, ...values };
+  return {
+    ...base,
+    loginLock: { lockedSeconds: 0, failures: 0 },
+    openContactRequests: 0,
+    ...values,
+  };
 }
 
 const GRANT = {
