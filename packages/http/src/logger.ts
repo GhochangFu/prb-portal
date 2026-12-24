@@ -141,13 +141,17 @@ export function createLogger(settings: LoggerSettings, stream?: DestinationStrea
     formatters: { log: redactLogObject },
     serializers: SAFE_SERIALIZERS,
     hooks: {
-      // For an error with no text, pino writes the message of the error as the text of the line.
+      // For an error with no text (also in the field err), pino writes the message of the error as
+      // the text of the line. A line with a text of its own (msg) keeps it.
       logMethod(args, method) {
         const [first, text] = args as unknown[];
-        const given =
-          first instanceof Error && text === undefined
-            ? [first, withoutTexts(first.message, dataErrorTexts(first))]
-            : args;
+        const fields = first as { err?: unknown; msg?: unknown } | null | undefined;
+        const error = first instanceof Error ? first : fields?.err;
+        const isDefault =
+          error instanceof Error && text === undefined && (first === error || !fields?.msg);
+        const given = isDefault
+          ? [first, withoutTexts(error.message, dataErrorTexts(error))]
+          : args;
         Reflect.apply(method, this, given);
       },
     },
