@@ -9,6 +9,7 @@ import type { ApiApp, Row } from './account-world.js';
 import {
   B1,
   DE,
+  DE2,
   DF,
   DN,
   E1,
@@ -26,6 +27,7 @@ import {
   account,
   again,
   applicationOf,
+  body,
   call,
   draftOf,
   draftRowOf,
@@ -109,6 +111,61 @@ describe('the read of the edit and the window', () => {
     });
     expect(await view(DN, E3)).toBeNull();
     expect(await view(DF, E6)).toBeNull();
+  });
+
+  it('TC-R1-121-02 the submitted application has the edit dates only while an edit is possible', async () => {
+    const { w, c } = await setup(DE, DE2, DN, DF);
+    const read = async (cookie: string, code: string) =>
+      bodyOf(await readDraft(c, cookie, code)).editWindow;
+    const dates = {
+      opensAt: '2024-04-08T00:00:00+05:30',
+      closesAt: '2024-04-14T23:59:59+05:30',
+    };
+    const fields = ['category', 'govt_organisation', 'service_years', 'class_x_year'];
+
+    const a1 = await submittedOn(w, c, DE, E1);
+    const before = await countsOf(w, DE, a1.id);
+    // Before the window, in the window, and after its last second.
+    for (const [at, shown] of [
+      [E_BEFORE, true],
+      [E_MID, true],
+      [E_LAST, true],
+      [E_AFTER, false],
+    ] as const) {
+      await moveTo(w, c, a1, at);
+      expect(await read(a1.cookie, DE), at).toEqual(
+        shown ? { ...dates, maxEdits: 1, fields } : null,
+      );
+    }
+    // The server refuses each edit of a held or a cancelled application.
+    await moveTo(w, c, a1, E_MID);
+    for (const state of ['held', 'cancelled'] as const) {
+      await setState(w, DE, a1.id, state);
+      expect(await read(a1.cookie, DE), state).toBeNull();
+    }
+    await setState(w, DE, a1.id, 'submitted');
+    expect(await countsOf(w, DE, a1.id)).toStrictEqual(before);
+
+    // No window, and a window with no field.
+    const a3 = await submittedOn(w, c, DN, E3);
+    expect(await read(a3.cookie, DN)).toBeNull();
+    const a6 = await submittedOn(w, c, DF, E6);
+    expect(await read(a6.cookie, DF)).toBeNull();
+
+    // The count is the count that is left: 2, then 1, then no dates.
+    const a2 = await submittedOn(w, c, DE2, again(E1, 2));
+    await moveTo(w, c, a2, E_MID);
+    expect(await read(a2.cookie, DE2)).toEqual({ ...dates, maxEdits: 2, fields });
+    for (const [version, years, left] of [
+      [1, 5, { ...dates, maxEdits: 1, fields }],
+      [2, 6, null],
+    ] as const) {
+      setClock(w, plus(E_MID, 120 * version));
+      const token = await editToken(w, c, a2, DE2);
+      const saved = await save(c, a2.cookie, DE2, body(token, { service_years: years }, version));
+      expect(saved.status, saved.text).toBe(200);
+      expect(await read(a2.cookie, DE2), `after edit ${String(version)}`).toEqual(left);
+    }
   });
 
   for (const [id, code] of [
