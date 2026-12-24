@@ -27,6 +27,17 @@ test.afterAll(async () => {
   await server?.stop();
 });
 
+test('TC-R1-104-06 with the drafts the refund page is also unknown', async ({ page }) => {
+  for (const path of ['/policies/refund', '/bn/policies/refund']) {
+    expect((await page.request.get(`${serverOrigin()}${path}`)).status(), path).toBe(404);
+  }
+  // The footer of each page has the links to the drafts here.
+  await page.goto(`${serverOrigin()}/help`);
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.locator('a[href="/about"]')).toHaveCount(1);
+  await expect(footer.locator('a[href^="/policies/"]')).toHaveCount(6);
+});
+
 for (const lang of LANGS) {
   test(`TC-R1-104-44 a draft in the browser (${lang})`, async ({ browser }) => {
     test.setTimeout(120_000);

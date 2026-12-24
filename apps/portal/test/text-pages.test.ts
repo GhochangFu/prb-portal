@@ -10,11 +10,13 @@ import {
   loadSiteSettings,
   PORTAL_ROUTES,
   PortalFooter,
+  PortalHeader,
   t,
 } from '@prb/ui';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HelpLine } from '../components/account/FormParts.js';
 import { helpLinksOf } from '../components/apply/steps.js';
 import { SitemapPage } from '../components/text-page/SitemapPage.js';
 import { TextPage } from '../components/text-page/TextPage.js';
@@ -320,6 +322,24 @@ describe('the help page', () => {
         ),
       ];
       expect(links).toHaveLength(8);
+      // The help line of the account forms and the header with its menu.
+      const line = dom(createElement(HelpLine, { lang, text: 'x', helpline: SETTINGS.helpline }));
+      expect(hrefs(line)).toEqual([languageHref('/help', lang)]);
+      const header = dom(
+        createElement(PortalHeader, {
+          lang,
+          path: languageHref('/profile', lang),
+          display: { theme: 'light', textSize: 100 },
+        }),
+      );
+      const menu = hrefs(header).filter((href) => href.includes('/help'));
+      expect(menu).toEqual(
+        [PORTAL_ROUTES.how, PORTAL_ROUTES.faq].map((p) => languageHref(p, lang)),
+      );
+      const gated = GATED.map((name) => languageHref(pathOf(name), lang));
+      for (const href of [...hrefs(line), ...hrefs(header), ...links]) {
+        expect(gated).not.toContain(href);
+      }
       for (const link of links) {
         const [path, id] = link.split('#');
         expect(path).toBe(languageHref('/help', lang));

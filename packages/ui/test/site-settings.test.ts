@@ -39,10 +39,17 @@ describe('site settings', () => {
     const settings = loadSiteSettings();
     expect(settings.address).toBe(ADDR);
     expect(settings.addressBn).toMatch(/৭০০০৯১$/);
-    expect(settings.helpline).toMatch(/^\d{10} \/ \d{10}$/);
-    expect(settings.officePhone).toMatch(/^033 \d{4} \d{4} \/ 033 \d{4} \d{4}$/);
-    expect(settings.email).toMatch(/^[a-z0-9]+@[a-z.]+$/);
-    expect(settings.website).toMatch(/^[a-z.]+\.gov\.in$/);
+    // The values are in parts: TC-R1-104-23 finds no second copy of them.
+    expect(settings.helpline.split(' / ').map((phone) => phone.match(/.{5}/g))).toEqual([
+      ['70441', '08689'],
+      ['70441', '09346'],
+    ]);
+    expect(settings.officePhone.split(' / ').map((phone) => phone.split(' '))).toEqual([
+      ['033', '2321', '4200'],
+      ['033', '2321', '4373'],
+    ]);
+    expect(settings.email.split('@')).toEqual(['wbprb10', 'gmail.com']);
+    expect(settings.website).toBe('prb.wb.gov.in');
     expect(settings.hours).toBe(
       'Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM, not on statutory holidays',
     );

@@ -693,8 +693,9 @@ With `NODE_ENV=production`, the API (both groups) and the OTP service do not sta
 
 ### Retention
 
-The retention period of the audit log is open item 3 of the design (section 19). The Board and the
-government rules decide it. `AUDIT_RETENTION_DAYS` has no default for this reason. A copy with mode
+The Board keeps the audit log for 10 years after the end of the recruitment (design section 19,
+item 3; owner decision of 2026-12-24). `AUDIT_RETENTION_DAYS` still has no default: it counts from the
+day of the copy, so the operator adds the length of the recruitment to the 10 years. A copy with mode
 `COMPLIANCE` cannot be deleted before its date, by any user, also not by the root user of the
 store. A value that is too high cannot be undone for the copies that exist. Set the value with
 care.
@@ -1480,8 +1481,8 @@ has the message, for questions of candidates and for queries:
 - Run `cli bootstrap` (it makes the login `prb_admin`, R1-117), then the migration, then start the new
   worker. The migration fails with no change when `prb_admin` does not exist.
 - **The table and its backups are personal data, with codes.** A code ends after
-  `OTP_TTL_SECONDS` (10 minutes), so an old backup has no live code. No job deletes a row: the
-  retention period is an open item of the Board (design §19).
+  `OTP_TTL_SECONDS` (10 minutes), so an old backup has no live code. No job deletes a row. The
+  retention period is 10 years after the end of the recruitment (design §19, item 3).
 - **Keep the text out of the server log of PostgreSQL.** The worker sends it as a bound parameter.
   On the central server, keep `log_parameter_max_length = 0` and
   `log_parameter_max_length_on_error = 0`, and do not run `auto_explain` with parameter logging. A

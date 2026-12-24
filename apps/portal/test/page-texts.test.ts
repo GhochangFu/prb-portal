@@ -1,5 +1,6 @@
 // R1-104: the texts of the help and policy pages, their approval state and their gaps.
 import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadSiteSettings } from '@prb/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -226,6 +227,23 @@ describe('the gaps and the content', () => {
     for (const word of ['ফেরত', 'পেমেন্ট', 'ফি ', '₹', 'EFR', 'wbp_', 'kp_', 'Advt']) {
       expect(ALL_JSON).not.toContain(word);
     }
+    // The code and the advertisement number of each drive.
+    const drives = readdirSync(`${root}/drives`, { withFileTypes: true }).filter((entry) =>
+      entry.isDirectory(),
+    );
+    const facts = drives.flatMap(({ name }) =>
+      readdirSync(`${root}/drives/${name}`)
+        .filter((file) => /^v\d+\.json$/.test(file))
+        .flatMap((file) => {
+          const drive = readFileSync(`${root}/drives/${name}/${file}`, 'utf8');
+          return [name, /"advertisementNo": "([^"]+)"/.exec(drive)?.[1] ?? ''];
+        }),
+    );
+    expect(facts.length).toBeGreaterThan(5);
+    for (const fact of facts) {
+      expect(fact).not.toBe('');
+      expect(ALL_JSON.toLowerCase()).not.toContain(fact.toLowerCase());
+    }
     const help = JSON.stringify([TEXTS.help.en.sections, TEXTS.help.bn.sections]);
     expect(help).not.toMatch(/\b20\d\d\b/);
     expect(help).not.toMatch(
@@ -234,8 +252,15 @@ describe('the gaps and the content', () => {
   });
 
   it('TC-R1-104-29 no note of the draft document is in a text', () => {
-    for (const part of ['Note, not on the page', 'legal officer', 'draft document', 'We wrote']) {
-      expect(ALL_JSON).not.toContain(part);
+    // No test can search for the name of another product: the repository must not have such a name.
+    for (const part of [
+      'Note, not on the page',
+      'legal officer',
+      'old portal text',
+      'draft document',
+      'We wrote',
+    ]) {
+      expect(ALL_JSON.toLowerCase()).not.toContain(part.toLowerCase());
     }
   });
 
@@ -270,10 +295,18 @@ describe('the gaps and the content', () => {
       'faq',
     ]);
     const blocks = TEXTS.help.en.sections.flatMap((section) => section.blocks);
-    const counts = blocks.flatMap((b) =>
-      typeof b === 'object' && 'questions' in b ? [b.questions.length] : [],
-    );
-    expect(counts).toEqual([8, 3, 7, 10, 4]);
+    const faq = TEXTS.help.en.sections.at(-1)?.blocks ?? [];
+    const groups = faq.map((block) => {
+      if (typeof block === 'object' && 'heading' in block) return block.heading;
+      return typeof block === 'object' && 'questions' in block ? block.questions.length : 0;
+    });
+    expect(groups).toEqual([
+      ...['Account and log-in', 8],
+      ...['Mobile number and e-mail address', 3],
+      ...['Profile', 7],
+      ...['Application', 10],
+      ...['Photograph, signature and documents', 4],
+    ]);
     const steps = blocks.flatMap((b) => (typeof b === 'object' && 'steps' in b ? b.steps : []));
     expect(steps).toHaveLength(7);
     for (const name of GATED) {
