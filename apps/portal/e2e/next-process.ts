@@ -1,6 +1,7 @@
 // A second Next.js server of an e2e test (R1-104), with its own port and settings. It keeps the
 // output, and `stop` ends it also after a failed test.
 import { type ChildProcess, spawn } from 'node:child_process';
+import { get } from 'node:http';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -44,13 +45,15 @@ export function startNext(
     origin,
     log: () => output,
     exitCode: () => child.exitCode,
-    health: async () => {
-      try {
-        return (await fetch(`${origin}/api/health`)).status;
-      } catch {
-        return 0;
-      }
-    },
+    health: () =>
+      new Promise((resolve) => {
+        get(`${origin}/api/health`, (answer) => {
+          answer.resume();
+          resolve(answer.statusCode ?? 0);
+        }).on('error', () => {
+          resolve(0);
+        });
+      }),
     stop: async () => {
       if (child.exitCode !== null || child.signalCode !== null) return;
       const ended = new Promise((resolve) => child.once('exit', resolve));
