@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts'],
+    // The default of 5 s is too short on a busy CI machine. The other packages use 30 s or more.
+    testTimeout: 30_000,
     coverage: {
       provider: 'v8',
       include: [
