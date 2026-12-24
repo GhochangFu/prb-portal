@@ -17,6 +17,7 @@
 import { formatNumber } from '@prb/ui';
 import type { PostAnswer, SeatMatrixView } from './admin-api.server';
 import { DRAFT_TEXT } from './draft-messages';
+import { formatIstDateTime } from './drive-view';
 import type { MeLike } from './navigation';
 
 export const DRAFT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -190,6 +191,18 @@ export function istStoredOf(input: string): string {
   const text = input.trim();
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return `${text}:00+05:30`;
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(text) ? `${text}+05:30` : text;
+}
+
+/** true for a day of the calendar: Date makes 2 March from 2024-02-31. */
+export function isCalendarDay(value: string): boolean {
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
+
+/** '1 March 2024, 12:00:01 am IST', or null for a stored text that is not an IST time. */
+export function istTextOf(stored: string): string | null {
+  if (istInputOf(stored) === '' || !isCalendarDay(stored.slice(0, 10))) return null;
+  return Number.isNaN(Date.parse(stored)) ? null : formatIstDateTime(stored);
 }
 
 /** 'YYYY-MM-DD' of the 3 parts, each as typed; '' when the 3 parts are empty. */
@@ -421,15 +434,75 @@ function sentenceOf({ path, code, params }: CheckError): string {
 export function checkErrorText(error: CheckError): string {
   const sentence = sentenceOf(error);
   if (correctable(error)) return sentence;
-  // The matrix can be wrong, and not the total: the text is good at the field and in the list.
-  if (error.source === 'config' && error.code === 'seat_total_mismatch') {
-    return `${sentence} ${DRAFT_TEXT.technicalPerson}`;
-  }
+  // This sentence names the technical person itself: it is good at the field and in the list.
+  if (error.source === 'config' && error.code === 'seat_total_mismatch') return sentence;
   const places = DRAFT_TEXT.errorPlaces;
   let place = '';
   if (error.source !== 'config') place = places[error.source];
   else if (error.path !== '') place = places.config(error.path);
   return `${place}${sentence} ${DRAFT_TEXT.technicalPerson}`;
+}
+
+/** An error of the check at its input. label: the name of the input, with its row. */
+export interface PlacedError extends DraftFieldRef {
+  label: string;
+  text: string;
+}
+export interface PlacedErrors {
+  fields: PlacedError[];
+  /** The errors that no form of the page corrects. */
+  general: string[];
+}
+
+// The order of the inputs on the page, after the form and the row.
+const INPUT_ORDER = [
+  'enabled',
+  'chargePaise',
+  'opensAt',
+  'closesAt',
+  'ageReferenceDate',
+  'maxEdits',
+  'code',
+  'total',
+  'nameEn',
+  'nameBn',
+  'advertisementNo',
+  'applicationFee',
+  'processingCharge',
+];
+
+function positionOf({ form, field }: DraftFieldRef): number {
+  const row = /^(?:post|fee)-(\d+)-/.exec(field)?.[1];
+  const input = INPUT_ORDER.findIndex((name) => field.includes(`-${name}`));
+  return (
+    DRAFT_ACTIONS.indexOf(form) * 1_000_000 +
+    (row === undefined ? 0 : Number(row) + 1) * 100 +
+    input
+  );
+}
+
+/** Each error of the check 1 time, at its input in the order of the page or in the general list. */
+export function placedErrors(errors: readonly CheckError[], basic: DraftBasic): PlacedErrors {
+  const fields = new Map<string, PlacedError>();
+  const general = new Set<string>();
+  for (const error of errors) {
+    const target = fieldOfError(error, basic);
+    const text = checkErrorText(error);
+    if (target === null) {
+      general.add(text);
+      continue;
+    }
+    // 'posts' is the section, and the date has 3 inputs with 1 label.
+    const label =
+      target.field === 'posts'
+        ? DRAFT_TEXT.postsHeading
+        : fieldLabel(target.field.replace(/-day$/, ''));
+    fields.set(`${target.field} ${text}`, { ...target, label, text });
+  }
+  return {
+    fields: [...fields.values()].sort((a, b) => positionOf(a) - positionOf(b)),
+    general: [...general],
+  };
 }
 
 // ---- The errors of a form before the call, and the values of the plain page. ----

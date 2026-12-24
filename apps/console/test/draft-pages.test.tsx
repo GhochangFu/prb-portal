@@ -464,10 +464,11 @@ describe('the forms of a draft', () => {
 
   it('TC-R1-108-48 (page) Enter saves: the first submit button of the posts is the save', async () => {
     const steps = (html: string): string[] =>
-      Array.from(
-        formOf(html, 'posts').form.matchAll(/<button[^>]*name="step"[^>]*value="([^"]*)"/g),
-        (match) => match[1] ?? '',
-      );
+      Array.from(formOf(html, 'posts').form.matchAll(/<button[^>]*>/g), ([button]) => {
+        expect(button).toContain('name="step"');
+        expect(button).toContain('type="submit"');
+        return / value="([^"]*)"/.exec(button)?.[1] ?? '';
+      });
     expect(steps(await draftHtml())).toEqual(['save', 'add-row', 'remove-0']);
     // A typed text goes to the server as it is: no number input.
     expect(await draftHtml()).not.toContain('type="number"');

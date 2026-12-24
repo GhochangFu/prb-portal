@@ -3,8 +3,13 @@
 import { formatDate, formatNumber, formatPaise, ReviewList } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
-import { fieldLabel, istInputOf, paiseToRupees, type DraftBasic } from '../../lib/draft-view';
-import { formatIstDateTime } from '../../lib/drive-view';
+import {
+  fieldLabel,
+  isCalendarDay,
+  istTextOf,
+  paiseToRupees,
+  type DraftBasic,
+} from '../../lib/draft-view';
 import { LangText } from '../drives/VersionTable';
 import './drive-drafts.css';
 
@@ -18,17 +23,7 @@ const text = (value: string): ReactNode =>
 const yesNo = (value: boolean): string => (value ? DRAFT_TEXT.yes : DRAFT_TEXT.no);
 const isCount = (value: number): boolean => Number.isSafeInteger(value) && value >= 0;
 
-// Date makes 2 March from 2024-02-31: only a day of the calendar gets the long form.
-function isCalendarDay(value: string): boolean {
-  const day = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
-}
-
-function time(stored: string): ReactNode {
-  const good = istInputOf(stored) !== '' && isCalendarDay(stored.slice(0, 10));
-  const shown = good ? formatIstDateTime(stored) : DRAFT_TEXT.notSet;
-  return shown === DRAFT_TEXT.notSet ? text(stored) : shown;
-}
+const time = (stored: string): ReactNode => istTextOf(stored) ?? text(stored);
 
 function date(stored: string): ReactNode {
   return /^\d{4}-\d{2}-\d{2}$/.test(stored) && isCalendarDay(stored)

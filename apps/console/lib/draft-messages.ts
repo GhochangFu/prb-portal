@@ -58,6 +58,86 @@ export const DRAFT_TEXT = {
   postsHeading: 'Posts',
   noPosts: 'This configuration has no posts.',
   feesHeading: 'Fees',
+  // The forms of a draft.
+  revision: 'Revision',
+  formsHelp:
+    'Each part has its own save button. Save a part before you change the next one: a save keeps only the values of its part.',
+  savedValue: (text: string) => `Saved value: ${text}`,
+  saveNames: 'Save the names',
+  saveDates: 'Save the dates',
+  saveEditWindow: 'Save the edit window',
+  savePosts: 'Save the posts',
+  saveFees: 'Save the fees',
+  editWindowHint: 'In the edit window a candidate can change a submitted application.',
+  esahajHint: 'With "Yes", a candidate can also apply at an e-Sahaj kiosk.',
+  maxEditsHint: 'How many times a candidate can change the application, from 1 to 10.',
+  datesHelp:
+    'The times are Indian time (IST). The age of a candidate is the age on the age reference date.',
+  postsHelp:
+    'A code has English letters, digits and underscores. A new post has no entry in the seat matrix. The seat entry in the console is not built yet.',
+  postLegend: (row: number) => `Post ${String(row)}`,
+  addPost: 'Add a post',
+  removePost: (row: number) => `Remove post ${String(row)}`,
+  postStepsHelp:
+    '"Add a post" and "Remove" also save the values that you typed. A removed post loses its entry in the seat matrix.',
+  feesHelp:
+    'Type each amount in rupees, for example 150 or 20.50. Type 0 for no fee. A technical person must change which candidates a fee row is for.',
+  feeLegend: (row: number, id: string) => `Fee row ${String(row)}: ${id}`,
+  // An error in the list at the top: the name of the input, then the sentence.
+  errorAt: (label: string, text: string) => `${label} – ${text}`,
+  // The warnings of a draft.
+  warningsTitle: 'Look at these points before you go on',
+  warnings: {
+    closes_in_past: 'The closing time is in the past.',
+    edit_window_no_fields:
+      'The edit window names no field, so a candidate cannot change an application in it. A technical person must add the fields.',
+    source_years:
+      'The opening time or the age reference date is not the one of the source. The form fields and the rules can have fixed years of the source, for example the last year of passing. A technical person must check them.',
+  },
+  // The corrigendum (design §8.4), for version 2 or higher.
+  corrigendumHeading: 'Corrigendum',
+  corrigendumLead:
+    'This drive already has a version. If the drive is open, this draft is a corrigendum: a change to the published rules. The steps are:',
+  corrigendumSteps: [
+    'A super admin makes the new version, and a second person approves it.',
+    'The system checks all drafts and all submitted applications against the new version. It lists the applications that are not eligible now, and the fee differences.',
+    'A PRB admin checks the list and approves it. The system changes nothing before this approval.',
+    'The system applies the result and tells each candidate on the list by SMS and email.',
+    'Each application keeps its original version and the result of the new check.',
+  ],
+  corrigendumLimit: 'The system cannot yet apply a corrigendum to the applications (R1-54).',
+  // The check of a draft.
+  checkHeading: 'Check',
+  checkHelp:
+    'The check tests the configuration and runs each test candidate. It does not change the draft.',
+  checkLink: 'Check the draft',
+  checkAgain: 'Check the draft again',
+  checkRevision: (revision: number) =>
+    `This result is for revision ${String(revision)} of the draft.`,
+  checkTitles: {
+    passed: 'The check passed',
+    failed: 'The check did not pass',
+    invalid_config: 'The configuration has errors',
+    invalid_file: 'The file of the test candidates has errors',
+  },
+  checkPassed: 'The configuration has no errors, and each test candidate has the expected result.',
+  checkResultsChanged: (failed: string, total: string) =>
+    `${failed} of ${total} test candidates have another result than the expected one.`,
+  checkAccept: 'A person must accept each changed result. This step is not built yet.',
+  checkGaps:
+    'Some groups of candidates have no age band or no fee row. A technical person must correct this.',
+  checkNotRun: 'The test candidates did not run.',
+  checkChanged: 'The draft changed during the check. Check the draft again.',
+  checkUnavailable: 'The check cannot be done now. The draft did not change. Try again later.',
+  candidatesHeading: 'Test candidates',
+  candidatesTotal: 'Candidates in the test',
+  candidatesPassed: 'Passed',
+  candidatesFailed: 'Failed',
+  candidatesGaps: 'Groups of candidates with no age band or no fee row',
+  generalErrors: 'Errors that this page cannot correct',
+  basicErrors: 'Errors in the basic data',
+  samePrefix: (drive: string, start: string) =>
+    `The application numbers of this drive and of ${drive} both start with ${start}, so 2 applications can have the same number. The start comes from the drive code and the year of the opening time.`,
   // The parts with no form.
   otherPartsHeading: 'Other parts of the draft',
   otherPartsLink: 'Show the other parts',
@@ -174,7 +254,7 @@ export const DRAFT_TEXT = {
     esahaj_channel_mismatch:
       'The e-Sahaj charge of a fee row is not the e-Sahaj charge of the drive. Save the fees again to correct this.',
     seat_total_mismatch: (total: string, seats: string) =>
-      `The total of the post is ${total}, but the seat matrix has ${seats} seats. Correct the total, or the seat matrix is wrong.`,
+      `The total of the post is ${total}, but the seat matrix has ${seats} seats. Correct the total. If the total is correct, a technical person must correct the seat matrix.`,
     seat_post_missing: (post: string) =>
       `The post "${post}" has no entry in the seat matrix. The seat entry in the console is not built yet.`,
     unknown_key: 'The configuration has a key that the system does not know.',

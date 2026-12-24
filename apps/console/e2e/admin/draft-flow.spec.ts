@@ -64,7 +64,7 @@ test('TC-R1-108-47 a super admin changes the name, the closing time and the fee 
     await fee.fill('1,600');
     await hydrated(page, 'Save the fees');
     await page.getByRole('button', { name: 'Save the fees', exact: true }).click();
-    await expect(page.getByRole('alert')).toBeFocused();
+    await expect(page.getByRole('main').getByRole('alert')).toBeFocused();
     await expect(page).toHaveTitle(/^Error: /);
     await expect(fee).toHaveAttribute('aria-invalid', 'true');
     await expect(fee).toHaveValue('1,600');
@@ -199,6 +199,28 @@ test('TC-R1-108-52 and -53 the warnings of the dates, and the corrigendum of ver
     // A warning does not stop a save.
     await field(page, 'names-nameEn').fill('KP Constable 2027');
     await save(page, 'Save the names', 'The names and the advertisement number are saved.');
+
+    // The edit window of 2024 opens before the new closing time. After a save the notice has the
+    // focus; after a check the error list has it, and its link goes to the input.
+    const alert = main.getByRole('alert');
+    const opens = field(page, 'edit-window-opensAt');
+    for (const url of [/notice=names-saved/, /\?check=1$/]) {
+      // The second link has the URL of the page: it runs the check again.
+      await expect(page).toHaveURL(url);
+      const loaded = page.waitForResponse((response) => response.url().endsWith('?check=1'));
+      await page.getByRole('link', { name: 'Check the draft again', exact: true }).click();
+      await loaded;
+      await expect(alert).toBeFocused();
+    }
+    await alert.getByRole('link', { name: /^Edit window opens/ }).click();
+    await expect(opens).toBeFocused();
+    await expect(opens).toHaveAttribute('aria-describedby', /edit-window-opensAt-error/);
+    // With no edit window its fields go away, and the check has no error there.
+    await page.getByRole('radio', { name: 'No', exact: true }).first().check();
+    await expect(opens).toBeHidden();
+    await save(page, 'Save the edit window', 'The edit window is saved.');
+    await expect(opens).toBeHidden();
+    await expect(alert).toHaveCount(0);
 
     const d2 = await drafts.startDraft(page, R, R.code);
     await page.goto(`${DRAFTS}/${d2}`);
