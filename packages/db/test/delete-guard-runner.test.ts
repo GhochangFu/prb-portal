@@ -349,6 +349,7 @@ describe('R1-42 the migration runner', () => {
         '0035_staff_disabled_requests',
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
+        '0038_drive_config_record',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

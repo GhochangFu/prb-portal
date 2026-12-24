@@ -240,6 +240,12 @@ describe('R1-29 the central tables of the configuration publish', () => {
         ];
         if (table === 'drive_config_test_set') {
           expected.push(['drive_config_test_set_insert_only', 'O', []]);
+          // R1-108 (0038): a test set of prb_recorder needs a running request.
+          expected.push(['drive_config_test_set_request', 'O', []]);
+        }
+        if (table === 'drive_config_publish') {
+          // R1-108 (0038): the alerts of a publish.
+          expected.push(['drive_config_alert_published', 'O', []]);
         }
         expect(
           triggers.rows.map((r) => [r.name, r.enabled, args(r.args)]),
