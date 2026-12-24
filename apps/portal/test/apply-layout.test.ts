@@ -3,6 +3,7 @@
 // of the application strip, the read-only view of a drive that is not open, and the side column.
 // The 2 API files are mocks, as in apply-page.test.ts.
 import type { DraftView } from '@prb/application/form';
+import type { DriveListItem } from '@prb/eligibility';
 import { HorizontalStepper, formatNumber, t, type StepperStep } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
@@ -572,6 +573,30 @@ describe('the start page', () => {
     expect(soon.container.querySelector('.rb-inner-head h1')).not.toBeNull();
     expect(soon.container.textContent).toContain(t('en', 'apply.notOpen'));
     expect(soon.container.querySelector('button')).toBeNull();
+  });
+
+  it('TC-R1-121-05 the start page of a drive that is not open has a link to the advertisements', () => {
+    for (const [lang, href] of [
+      ['en', '/drives'],
+      ['bn', '/bn/drives'],
+    ] as const) {
+      const linksOf = (item: DriveListItem | undefined) => {
+        const { container } = render(createElement(StartPanel, { lang, item }));
+        const found = [...container.querySelectorAll('.rb-notice a')].map((link) => [
+          textOf(link),
+          link.getAttribute('href'),
+        ]);
+        cleanup();
+        return found;
+      };
+      const wanted = [[t(lang, 'applications.empty.action'), href]];
+      expect(linksOf(driveItem(CODE, { window: 'upcoming', canStart: false })), lang).toEqual(
+        wanted,
+      );
+      expect(linksOf(undefined), lang).toEqual(wanted);
+      expect(linksOf(driveItem()), lang).toEqual([]);
+    }
+    expect(t('en', 'applications.empty.action')).toBe('See the advertisements');
   });
 
   it('TC-R1-59-08 (panel) a draft with a profile that is not complete', () => {
