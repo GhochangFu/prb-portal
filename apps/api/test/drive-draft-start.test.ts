@@ -156,12 +156,18 @@ describe('the start of a draft', () => {
         ).rows,
     );
     expect(drives).toStrictEqual([]);
-    await withCandidateApp(w, async (server) => {
-      const res = await supertest(server).get('/candidate/v1/public/drives');
-      expect(res.status, res.text).toBe(200);
-      expect(res.text).toContain(CODE);
-      expect(res.text).not.toContain(NEW_CODE);
-    });
+    // At a time when R is open for applications.
+    const inMarch = (): Date => new Date('2024-03-10T06:30:00.000Z');
+    await withCandidateApp(
+      w,
+      async (server) => {
+        const res = await supertest(server).get('/candidate/v1/public/drives');
+        expect(res.status, res.text).toBe(200);
+        expect(res.text).toContain(CODE);
+        expect(res.text).not.toContain(NEW_CODE);
+      },
+      inMarch,
+    );
   });
 
   it('TC-R1-108-10 the same code gives the next version of the drive', async () => {

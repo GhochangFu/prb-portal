@@ -253,6 +253,7 @@ export async function putSource(
 export async function withCandidateApp<T>(
   w: PublishWorld,
   fn: (server: Server, session: string) => Promise<T>,
+  now: () => Date = w.now,
 ): Promise<T> {
   const app = await createApp(
     loadApiConfig({
@@ -266,7 +267,7 @@ export async function withCandidateApp<T>(
       LOG_LEVEL: 'error',
       TRUST_PROXY_HOPS: '1',
     }),
-    { logStream: new LogCapture(), account: { now: w.now } },
+    { logStream: new LogCapture(), account: { now } },
   );
   try {
     await app.init();
