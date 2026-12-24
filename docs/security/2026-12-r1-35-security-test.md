@@ -141,6 +141,9 @@ This table names the kind of the problem only. The legacy system is still in use
 | F6  | Low      | An error of PostgreSQL that no service handles could write a row value to the log                          | The logger hides the 4 fields of the error that can have a row value, and the message of a data error (class 22)                                                          | TC-R1-35-18 |
 | F7  | Low      | The build program of the 5 Dockerfiles had a version without a digest                                      | A digest                                                                                                                                                                  | TC-R1-35-24 |
 
+One more change is not a repair of a finding: the e-mail check now looks at the length first, before it changes the letters. The time of the
+check was already in proportion to the length of the text (TC-R1-35-34). The accepted addresses are the same.
+
 ## Open findings: proposed roadmap rows
 
 The lead gives the numbers. The order is the severity.
