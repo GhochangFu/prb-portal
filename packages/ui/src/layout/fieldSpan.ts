@@ -14,12 +14,12 @@ export interface SpanField {
 
 /** The longest text (in characters) that fits in 1 column. */
 const SHORT_TEXT = 60;
-/** The most radios that fit in 1 column. */
+/** The most radios that fit in 1 column. A longer list gets the full row (R1-121). */
 const SHORT_RADIOS = 4;
 
 /**
  * text: maxLength 1 to 60 gives 1; more than 60 or no maxLength gives 2.
- * number, date, yes_no: 1. pick_list: 2 when control is 'radios' and it has more than 4 options, else 1.
+ * number, date, yes_no: 1. pick_list: 3 when control is 'radios' and it has more than 4 options, else 1.
  * address, table, upload: 3. A type that is not known: 3 (a full row is the safe layout).
  */
 export function fieldSpan(field: SpanField): FieldSpan {
@@ -31,7 +31,7 @@ export function fieldSpan(field: SpanField): FieldSpan {
     case 'yes_no':
       return 1;
     case 'pick_list':
-      return field.control === 'radios' && (field.options?.length ?? 0) > SHORT_RADIOS ? 2 : 1;
+      return field.control === 'radios' && (field.options?.length ?? 0) > SHORT_RADIOS ? 3 : 1;
     default:
       return 3;
   }
