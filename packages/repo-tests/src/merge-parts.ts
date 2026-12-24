@@ -4,7 +4,7 @@
 // CI: node packages/repo-tests/src/merge-parts.ts apps/api parts
 //   parts/<artifact>/**/reports/blob-<i>-<n>.json  the blob report of part i of n
 //   parts/<artifact>/**/reports/junit.xml          the junit report of the same part
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -51,15 +51,31 @@ export function readParts(partsDir: string): Part[] {
   });
 }
 
-// The test files that vitest selects in the package, relative to the package.
-export function listTestFiles(packageDir: string, options: readonly string[] = []): string[] {
-  const args = [VITEST, 'list', '--filesOnly', '--json', ...options];
-  const run = spawnSync(process.execPath, args, {
-    cwd: packageDir,
-    encoding: 'utf8',
-    maxBuffer: 2 ** 26,
+export interface Run {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+// 1 run of vitest in the package.
+function vitest(args: readonly string[], packageDir: string): Promise<Run> {
+  const options = { cwd: packageDir, maxBuffer: 2 ** 28 };
+  return new Promise((done) => {
+    execFile(process.execPath, [VITEST, ...args], options, (error, stdout, stderr) => {
+      // A run that a signal stopped has no exit code: it failed.
+      const code = typeof error?.code === 'number' ? error.code : 1;
+      done({ code: error === null ? 0 : code, stdout, stderr });
+    });
   });
-  if (run.status !== 0) throw new Error(`vitest list failed: ${run.stdout}${run.stderr}`);
+}
+
+// The test files that vitest selects in the package, relative to the package.
+export async function listTestFiles(
+  packageDir: string,
+  options: readonly string[] = [],
+): Promise<string[]> {
+  const run = await vitest(['list', '--filesOnly', '--json', ...options], packageDir);
+  if (run.code !== 0) throw new Error(`vitest list failed: ${run.stdout}${run.stderr}`);
   const files = JSON.parse(run.stdout) as { file: string }[];
   return files.map(({ file }) => relative(packageDir, file)).sort();
 }
@@ -91,11 +107,11 @@ export function partFaults(parts: readonly Part[], expected: readonly string[]):
   return faults;
 }
 
-function main(packageDir: string, partsDir: string): number {
-  const faults = partFaults(readParts(partsDir), listTestFiles(packageDir));
+export async function mergeParts(packageDir: string, partsDir: string): Promise<Run> {
+  const faults = partFaults(readParts(partsDir), await listTestFiles(packageDir));
   if (faults.length > 0) {
-    console.error(`The parts of ${packageDir} are not complete:\n- ${faults.join('\n- ')}`);
-    return 1;
+    const stderr = `The parts of ${packageDir} are not complete:\n- ${faults.join('\n- ')}\n`;
+    return { code: 1, stdout: '', stderr };
   }
   // vitest reads each file of the folder as a blob report.
   const merged = join(packageDir, 'reports/blob');
@@ -103,27 +119,23 @@ function main(packageDir: string, partsDir: string): number {
   mkdirSync(merged, { recursive: true });
   for (const blob of blobFiles(partsDir)) copyFileSync(blob, join(merged, basename(blob)));
   // The default configuration (vitest.config.ts) has the coverage limits.
-  const options = ['--coverage', '--reporter=default', '--reporter=junit'];
-  const run = spawnSync(
-    process.execPath,
+  const reporters = ['--reporter=default', '--reporter=junit'];
+  return vitest(
     [
-      VITEST,
       'run',
       `--merge-reports=${merged}`,
-      ...options,
+      '--coverage',
+      ...reporters,
       '--outputFile.junit=reports/junit.xml',
     ],
-    { cwd: packageDir, stdio: 'inherit' },
+    packageDir,
   );
-  return run.status ?? 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [packageDir, partsDir] = process.argv.slice(2);
-  if (packageDir === undefined || partsDir === undefined) {
-    console.error('Use: node merge-parts.ts <package directory> <directory of the parts>');
-    process.exitCode = 2;
-  } else {
-    process.exitCode = main(resolve(packageDir), resolve(partsDir));
-  }
+  const [packageDir = '', partsDir = ''] = process.argv.slice(2);
+  const run = await mergeParts(resolve(packageDir), resolve(partsDir));
+  process.stdout.write(run.stdout);
+  process.stderr.write(run.stderr);
+  process.exitCode = run.code;
 }

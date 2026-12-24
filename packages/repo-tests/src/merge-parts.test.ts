@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listTestFiles, partFaults, readParts, type Part } from './merge-parts.js';
+import { listTestFiles, mergeParts, partFaults, readParts, type Part } from './merge-parts.js';
 import { repoRoot } from './paths.js';
 
 const VITEST = join(repoRoot, 'node_modules/vitest/vitest.mjs');
@@ -115,8 +115,10 @@ export default defineConfig({
   return dir;
 }
 
-const merge = (dir: string, parts = join(dir, 'parts')) =>
-  node([join(repoRoot, 'packages/repo-tests/src/merge-parts.ts'), dir, parts], dir);
+const merge = async (dir: string, parts = join(dir, 'parts')) => {
+  const { code, stdout, stderr } = await mergeParts(dir, parts);
+  return { code, output: stdout + stderr };
+};
 
 afterAll(() => {
   for (const dir of samples) rmSync(dir, { recursive: true, force: true });
@@ -198,6 +200,11 @@ describe('the merged coverage of the parts', () => {
       expect(run.code, dir).not.toBe(0);
       expect(run.output).toMatch(message);
     }
+    // The command of ci.yml gives the same message and exit code.
+    const script = join(repoRoot, 'packages/repo-tests/src/merge-parts.ts');
+    const command = await node([script, '.', 'missing'], atLimits);
+    expect(command.code).toBe(1);
+    expect(command.output).toContain('part 2/2 is missing');
   }, 60_000);
 });
 
