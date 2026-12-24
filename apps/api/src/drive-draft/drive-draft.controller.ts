@@ -2,7 +2,7 @@
 // @StaffSession(): the config codes have only the scope drive, and a new drive has no row in the
 // drive list. The service checks the role (planner decision P2). The actor is the account that
 // StaffGuard read for this request, and the audit context comes from auditContextOf.
-import { Body, Controller, Get, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
 import { requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
@@ -10,6 +10,7 @@ import { StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
 import {
   DraftIdPipe,
+  SaveBasicDto,
   StartDraftDto,
   type DraftBody,
   type DraftCheckBody,
@@ -52,5 +53,17 @@ export class DriveDraftController {
   @Post()
   start(@Body() body: StartDraftDto, @Req() req: Request): Promise<DraftBody> {
     return this.drafts.start(callOf(req), body);
+  }
+
+  // 1 part of the basic data. The other parts of the configuration are read only.
+  @StaffSession()
+  @Post(':id/basic')
+  @HttpCode(200)
+  save(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: SaveBasicDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.save(callOf(req), id, body);
   }
 }

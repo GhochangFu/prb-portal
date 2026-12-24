@@ -32,7 +32,8 @@ const world = useDraftWorld();
 const OPENS = '2027-03-01T00:00:01+05:30';
 const CLOSES = '2027-03-31T23:59:59+05:30';
 
-type PostRow = NonNullable<Change['posts']>[number];
+type PostPart = NonNullable<Change['posts']>[number];
+type PostRow = Pick<PostPart, keyof PostPart>;
 type Fees = NonNullable<Change['fees']>;
 
 const post = (from: number | null, code: string, total: number | null = 1): PostRow => ({

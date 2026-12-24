@@ -41,6 +41,8 @@ export const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 const CENTRAL = 'prb_central';
 
+// The body of a start as a plain object.
+export type StartBody = Pick<StartDraftDto, keyof StartDraftDto>;
 // The body of a save without the revision.
 export type Change = Omit<SaveBasicDto, 'revision'>;
 
@@ -50,19 +52,24 @@ export function useDraftWorld(): () => PublishWorld {
   beforeEach(async () => {
     // The drives that a test of this item added. The codes t_... are the drives of `G`.
     await world().pg.guardOff(CENTRAL, async (c) => {
-      for (const statement of [
+      await c.query(
         "delete from public.drive_config_test_set where drive_code not like 't\\_%' and drive_code <> all($1)",
+        [COMMITTED],
+      );
+      await c.query(
         "delete from public.drive_config_version where drive_code not like 't\\_%' and drive_code <> all($1)",
+        [COMMITTED],
+      );
+      await c.query(
         "delete from public.drive_database where drive_code not like 't\\_%' and drive_code <> all($1)",
-      ]) {
-        await c.query(statement, [COMMITTED]);
-      }
+        [COMMITTED],
+      );
     });
   });
   return world;
 }
 
-export function startBody(change: Partial<StartDraftDto> = {}): StartDraftDto {
+export function startBody(change: Partial<StartBody> = {}): StartBody {
   return { sourceDrive: CODE, sourceVersion: 1, driveCode: NEW_CODE, ...change };
 }
 
@@ -254,7 +261,7 @@ export async function putSource(
 export async function withCandidateApp<T>(
   w: PublishWorld,
   fn: (server: Server, session: string) => Promise<T>,
-  now: () => Date = w.now,
+  now: () => Date = () => w.now(),
 ): Promise<T> {
   const app = await createApp(
     loadApiConfig({
@@ -276,7 +283,7 @@ export async function withCandidateApp<T>(
     const id = randomUUID();
     const made = await sessions.create(id, await sessions.generation(id));
     if (made === undefined) throw new Error('no candidate session');
-    return await fn(app.getHttpServer() as Server, `${SESSION_COOKIE}=${made.token}`);
+    return await fn(app.getHttpServer(), `${SESSION_COOKIE}=${made.token}`);
   } finally {
     await app.close();
   }

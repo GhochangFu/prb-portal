@@ -94,7 +94,7 @@ describe('the body of a save', () => {
       w.central(
         async (c) =>
           (
-            await c.query(
+            await c.query<{ table_name: string }>(
               "select table_name from information_schema.tables where table_schema = 'public' order by 1",
             )
           ).rows,

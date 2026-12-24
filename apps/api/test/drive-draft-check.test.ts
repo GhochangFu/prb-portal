@@ -125,7 +125,12 @@ describe('the check of a draft', () => {
       ),
     );
     try {
-      expect(await checked(w, draft.id)).toMatchObject({ status: 'passed', errors: [] });
+      // No error. 2 stored candidates name their visible fields, and the new field is one more.
+      expect(await checked(w, draft.id)).toMatchObject({
+        status: 'failed',
+        errors: [],
+        candidates: { total: 195, passed: 193, failed: 2, gaps: 0 },
+      });
     } finally {
       await w.pg.guardOff(CENTRAL, (c) =>
         c.query("delete from public.district where code = '999'"),

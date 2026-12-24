@@ -1,6 +1,6 @@
 // The configuration drafts of the admin group (R1-108, design §8.3, §8.4, §10, §14): the list, 1
-// draft, its check and the start from a recorded version. The store of
-// @prb/drive-config/draft reads and changes the tables (no SQL here). Each read is 1 withAudit with
+// draft, its check, the start from a recorded version and the save of 1 part. The store of
+// the drive-config package reads and changes the tables (no SQL here). Each read is 1 withAudit with
 // no data change, and each change is 1 transaction with the isolation read committed. A refusal
 // throws in the callback, so it writes nothing.
 import {
@@ -11,7 +11,13 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { applicationPrefixOf, driveYearOf } from '@prb/application';
-import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import {
+  addAuditEvent,
+  errorFields,
+  withAudit,
+  withAuditContext,
+  type AuditContext,
+} from '@prb/audit';
 import {
   checkDraft,
   draftBasic,
@@ -21,6 +27,7 @@ import {
   listOpenDrafts,
   readDraft,
   readDraftFiles,
+  saveDraft,
   startDraft,
   type CentralTables,
   type Db,
@@ -41,8 +48,10 @@ import type {
   DraftSummary,
   Person,
   PrefixWarning,
+  SaveBasicDto,
   StartDraftDto,
 } from './drive-draft.dto.js';
+import { changeOf } from './drive-draft.dto.js';
 import { draftNotFound, httpErrorOf } from './errors.js';
 
 // The tables of the store as a type that $extendTables of Kysely takes (an index signature).
@@ -225,6 +234,51 @@ export class DriveDraftService {
             sourceContentHash: draft.source.contentHash,
           }),
         },
+      );
+      return answer;
+    });
+  }
+
+  // After the commit: 1 log line, never with a value of the body.
+  save(call: DraftCall, id: string, body: SaveBasicDto): Promise<DraftBody> {
+    const { part, revision } = body;
+    return this.guarded(call, WRITE_ROLES, async () => {
+      const change = changeOf(body);
+      const context = call.auditOf({
+        action: 'drive_config_draft.saved',
+        objectType: OBJECT_TYPE,
+        objectId: id,
+      });
+      const answer = await withAuditContext(
+        this.runtime.db,
+        context,
+        async (trx) => {
+          const outcome = await saveDraft(trx.$extendTables<Tables>(), {
+            id,
+            revision,
+            actorId: call.actor.id,
+            change,
+          });
+          if (!outcome.ok) throw httpErrorOf(outcome);
+          const { before, after, sourceContent } = outcome;
+          await addAuditEvent(trx, {
+            ...context,
+            oldValue: { revision: before.revision },
+            newValue: { driveCode: after.driveCode, part, revision: after.revision },
+          });
+          return this.bodyOf(trx, { draft: after, sourceContent });
+        },
+        { isolationLevel: 'read committed' },
+      );
+      this.logger.info(
+        {
+          event: 'drive_draft_saved',
+          accountId: call.actor.id,
+          draftId: id,
+          part,
+          requestId: call.requestId,
+        },
+        'drive draft saved',
       );
       return answer;
     });

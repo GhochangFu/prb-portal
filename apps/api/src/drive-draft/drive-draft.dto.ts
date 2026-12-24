@@ -1,14 +1,33 @@
 // The path, the bodies and the answers of the routes of the configuration drafts (R1-108). The
 // global ValidationPipe refuses each other key, at each level (400).
-import { Injectable, type PipeTransform } from '@nestjs/common';
+import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
 import type {
+  BasicChange,
   DraftBasic,
   DraftCheckResult,
   DraftOtherParts,
   DraftRow,
   DraftWarningCode,
 } from '@prb/drive-config/draft';
-import { IsInt, IsString, Length, Max, Min, NotContains } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+  NotContains,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 import { draftNotFound } from './errors.js';
 
 const DRAFT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -23,12 +42,21 @@ export class DraftIdPipe implements PipeTransform<string, string> {
   }
 }
 
+function decorators(...list: PropertyDecorator[]): PropertyDecorator {
+  return (target, key) => {
+    for (const decorate of list) decorate(target, key);
+  };
+}
+
+// A text of `min` to `max` characters. PostgreSQL text cannot hold U+0000.
+function IsText(max: number, min = 0): PropertyDecorator {
+  return decorators(IsString(), NotContains('\u0000'), Length(min, max));
+}
+
 // The store checks the form of the 2 drive codes (404 version_not_found, 422
-// config_draft_code_invalid). PostgreSQL text cannot hold U+0000.
+// config_draft_code_invalid).
 export class StartDraftDto {
-  @IsString()
-  @NotContains('\u0000')
-  @Length(1, 200)
+  @IsText(200, 1)
   sourceDrive!: string;
 
   @IsInt()
@@ -36,10 +64,179 @@ export class StartDraftDto {
   @Max(999_999)
   sourceVersion!: number;
 
-  @IsString()
-  @NotContains('\u0000')
-  @Length(0, 200)
+  @IsText(200)
   driveCode!: string;
+}
+
+// ---- The body of a save. The values are stored as typed; the check judges them. ----
+
+const PARTS = ['names', 'dates', 'editWindow', 'posts', 'fees'] as const;
+const NUMBER_LIMIT = 1e12;
+
+function IsAmount(): PropertyDecorator {
+  return decorators(IsNumber(), Min(-NUMBER_LIMIT), Max(NUMBER_LIMIT));
+}
+
+// A necessary key that can be null.
+function OrNull(): PropertyDecorator {
+  return ValidateIf((_body, value) => value !== null);
+}
+
+class NamesPart {
+  @IsText(400)
+  nameEn!: string;
+
+  @IsText(400)
+  nameBn!: string;
+
+  @IsText(200)
+  advertisementNo!: string;
+}
+
+class DatesPart {
+  @IsText(40)
+  opensAt!: string;
+
+  @IsText(40)
+  closesAt!: string;
+
+  @IsText(40)
+  ageReferenceDate!: string;
+}
+
+class EditWindowPart {
+  @IsText(40)
+  opensAt!: string;
+
+  @IsText(40)
+  closesAt!: string;
+
+  @OrNull()
+  @IsAmount()
+  maxEdits!: number | null;
+}
+
+class PostPart {
+  // The index of the row in the stored list; null: a new row.
+  @OrNull()
+  @IsInt()
+  @Min(0)
+  @Max(59)
+  from!: number | null;
+
+  @IsText(64)
+  code!: string;
+
+  @IsText(400)
+  nameEn!: string;
+
+  @IsText(400)
+  nameBn!: string;
+
+  @OrNull()
+  @IsAmount()
+  total!: number | null;
+}
+
+class EsahajPart {
+  @IsBoolean()
+  enabled!: boolean;
+
+  @IsAmount()
+  chargePaise!: number;
+}
+
+class FeeRowPart {
+  @IsText(128, 1)
+  id!: string;
+
+  @IsAmount()
+  applicationFee!: number;
+
+  @IsAmount()
+  processingCharge!: number;
+}
+
+class FeesPart {
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EsahajPart)
+  esahaj!: EsahajPart;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => FeeRowPart)
+  rows!: FeeRowPart[];
+}
+
+// changeOf checks that the object of `part` is there, and no other one.
+export class SaveBasicDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  @IsIn(PARTS)
+  part!: (typeof PARTS)[number];
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NamesPart)
+  names?: NamesPart;
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => DatesPart)
+  dates?: DatesPart;
+
+  // null: no edit window.
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EditWindowPart)
+  editWindow?: EditWindowPart | null;
+
+  // The loader refuses more than 50 posts.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => PostPart)
+  posts?: PostPart[];
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => FeesPart)
+  fees?: FeesPart;
+}
+
+// The change of the store. 400 when the object of the part is absent, or when another one is there.
+export function changeOf(body: SaveBasicDto): BasicChange {
+  const { part, names, dates, editWindow, posts, fees } = body;
+  if (PARTS.some((name) => name !== part && body[name] !== undefined)) {
+    throw new BadRequestException();
+  }
+  // The compare with null: @IsOptional() lets it pass for each object.
+  if (part === 'names' && names != null) {
+    const { nameEn, nameBn, advertisementNo } = names;
+    return { part, nameEn, nameBn, advertisementNo };
+  }
+  if (part === 'dates' && dates != null) {
+    const { opensAt, closesAt, ageReferenceDate } = dates;
+    return { part, opensAt, closesAt, ageReferenceDate };
+  }
+  if (part === 'editWindow' && editWindow !== undefined) return { part, editWindow };
+  if (part === 'posts' && posts != null) return { part, posts };
+  if (part === 'fees' && fees != null) {
+    return { part, esahaj: fees.esahaj, rows: fees.rows };
+  }
+  throw new BadRequestException();
 }
 
 // ---- The answers. ----

@@ -13,8 +13,11 @@ import {
   checkOf,
   d1,
   d2,
+  dates,
   draftOf,
   draftRows,
+  editor,
+  names,
   nothingWritten,
   putSource,
   start,
@@ -131,7 +134,7 @@ describe('the start of a draft', () => {
     expect(rows.testSets[0]?.open_points).toBe(r.open_points);
   });
 
-  it('TC-R1-108-09 a start and a check change nothing outside the draft', async () => {
+  it('TC-R1-108-09 a start, the saves and a check change nothing outside the draft', async () => {
     const w = world();
     await w.P(CODE, 1);
     const before = await recordedRows(w, CODE);
@@ -140,13 +143,29 @@ describe('the start of a draft', () => {
       w.central(
         async (c) => (await c.query<Row>('select datname from pg_database order by datname')).rows,
       );
-    const names = await databases();
+    const present = await databases();
 
     const draft = await d1(w);
+    const edit = editor(w, draft);
+    const { esahaj, feeRows } = draft.basic;
+    await edit.save(names('KP Constable 2027'));
+    await edit.save(dates(draft, { closesAt: '2027-03-31T23:59:59+05:30' }));
+    await edit.save({ part: 'editWindow', editWindow: null });
+    await edit.save({
+      part: 'posts',
+      posts: [{ from: null, code: 'si', nameEn: 'SI', nameBn: 'এসআই', total: 1 }],
+    });
+    await edit.save({
+      part: 'fees',
+      fees: {
+        esahaj: { enabled: esahaj.enabled, chargePaise: 2500 },
+        rows: feeRows.map(({ id }) => ({ id, applicationFee: 100, processingCharge: 100 })),
+      },
+    });
     expect((await w.send('SA1', 'get', checkOf(draft.id))).status).toBe(200);
 
     expect(await recordedRows(w, CODE)).toStrictEqual(before);
-    expect(await databases()).toStrictEqual(names);
+    expect(await databases()).toStrictEqual(present);
     const drives = await w.central(
       async (c) =>
         (
