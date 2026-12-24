@@ -1427,7 +1427,7 @@ setting gives 1 text line and exit code 1.
 ### The table `notification_log`
 
 `prb_central` has 1 row for each message (migration `0004_notification_log.sql`). The columns are
-`job_id` (unique), `purpose`, `channel`, `template_code`, `dlt_template_id` (required for SMS),
+`job_id` (unique), `purpose`, `channel`, `template_code`, `dlt_template_id` (required for a sent SMS),
 `recipient_masked` (`98******01`, `kn***@example.test`), `status` (`sent`, `failed`, `expired`),
 `provider`, `provider_message_id`, `attempts`, `error_code`, `queued_at` and `finished_at`.
 

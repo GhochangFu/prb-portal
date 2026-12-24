@@ -33,6 +33,12 @@ Tell the owner in the pull request, with a recommendation for each:
 - How long are the texts kept? The retention period is an open item of the Board (§19). Recommended: no delete job now.
 - The backups of the database also have the codes. A code ends after 10 minutes, so an old backup has no live code.
 
+The owner confirmed the 3 recommendations on 2026-12-24:
+
+- **D3:** the code of a staff password reset is not saved. The row has `******` in its place.
+- **D4:** no delete job for the texts now. The retention period stays an open item of the Board (§19).
+- **D5:** the backups of the database can have the OTP codes.
+
 Order: R1-110 changes the same files (`processor.ts`, the adapters, later `templates.ts`). Start after PR #129 and the SMS
 relay pull request are merged, and cut or update this branch from main then.
 
@@ -51,7 +57,7 @@ relay pull request are merged, and cut or update this branch from main then.
 - **L4 NUL.** PostgreSQL cannot store the character U+0000. A text with it is sent as today, and the row has a null text.
   Without this rule the insert fails after the send, and the retry sends the message again. The same rule applies to
   the subject.
-- **L5 Staff password reset.** Until the owner answers, the row of the purpose `staff_password_reset` has `******` in place
+- **L5 Staff password reset.** The row of the purpose `staff_password_reset` has `******` in place
   of the code (the safe side: a hidden code can be shown for later messages, a saved code cannot be taken back). The
   message itself does not change. The subject, the recipient and the end time are saved.
 - **L6 Rights.** As the brief says: `prb_app` SELECT and INSERT, `prb_read` none, no audit row.

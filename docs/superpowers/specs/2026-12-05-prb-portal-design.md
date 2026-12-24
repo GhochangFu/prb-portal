@@ -915,7 +915,7 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
   An OTP expires, has a limit on tries, and is valid one time.
 - The text of each SMS and email is saved in `notification_log` of the central database, with the
   full recipient. An OTP is saved with its code in clear, as in the legacy system (owner decision
-  D1 of 2026-12-23, after the risk was given). The code of a staff password reset is not saved. No
+  D1 of 2026-12-23, after the risk was given). The code of a staff password reset is not saved (owner decision D3 of 2026-12-24). No
   log line, job error, audit event, metric or API answer has the text, the code or the full
   recipient, and the job data in Redis is encrypted.
 - Staff search the messages in the admin console. An OTP code shows there only after it ended, and

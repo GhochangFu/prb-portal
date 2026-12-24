@@ -329,6 +329,8 @@ Rules of the code:
 
 ## For the pull request (open owner questions, from the brief)
 
+The owner confirmed the 3 recommendations on 2026-12-24 (D3, D4 and D5 of the brief).
+
 1. Is the code of the staff password reset saved in clear too? Recommended: no (L5 hides it now).
 2. How long are the texts kept? Recommended: no delete job now (open item of §19).
 3. The backups have the codes. A code ends after 10 minutes, thus an old backup has no live code.
