@@ -20,7 +20,9 @@ export type AccountErrorCode =
   | 'unauthorized'
   | 'forbidden'
   // R1-105: the contact change request ended before "This was not me".
-  | 'request_not_open';
+  | 'request_not_open'
+  // R1-116: staff locked the account (only after the right password).
+  | 'account_staff_locked';
 
 export type ApiFailure =
   | { ok: false; kind: 'code'; status: number; code: AccountErrorCode; retryAfter: string | null }

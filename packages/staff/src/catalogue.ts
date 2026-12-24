@@ -46,6 +46,8 @@ export const PERMISSIONS = {
   // valid for all drives: the scope is `all` and no grant can give one of the 2 codes.
   'candidate.contact_change': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
   'candidate.contact_change_review': { scopes: ['all'], roles: ['super_admin'] },
+  // R1-116: the staff lock of a candidate account, the lock and the unlock. No grant can give it.
+  'candidate.account_lock': { scopes: ['all'], roles: ['super_admin'] },
   // R1-107: the read of the master data (the 5 area lists) and the export. Built-in for prb_admin.
   // No grant can give it.
   'master.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },

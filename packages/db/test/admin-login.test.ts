@@ -113,6 +113,13 @@ function insertApplication(c: pg.Client, no: string): Promise<unknown> {
 // R1-107 (0034_master_manage): each right on the 5 master tables that only prb_admin has.
 const columnRights = (table: string, right: string, columns: string[]) =>
   columns.map((column) => `column ${table}.${column} ${right}`);
+// R1-116 (0036_candidate_staff_lock): only prb_admin writes the staff lock of a candidate account.
+const STAFF_LOCK_RIGHTS = columnRights('candidate_account', 'UPDATE', [
+  'staff_locked_at',
+  'staff_locked_by',
+  'staff_lock_reason',
+  'staff_access_ended_at',
+]);
 const MASTER_RIGHTS = [
   'table commissionerate SELECT',
   ...columnRights('commissionerate', 'SELECT', [
@@ -216,6 +223,8 @@ describe('R1-117 the role prb_admin', () => {
     expect(applied).toContain('0033_notification_text');
     // 0034 too (R1-107).
     expect(applied).toContain('0034_master_manage');
+    // 0036 too (R1-116).
+    expect(applied).toContain('0036_candidate_staff_lock');
     for (const database of [CENTRAL, DRIVE]) {
       const who = await withLogin(world, NEW, database, (c) =>
         c.query('select session_user::text as u'),
@@ -238,7 +247,7 @@ describe('R1-117 the role prb_admin', () => {
       expect(io.lines.join('\n')).not.toContain(secret);
   });
 
-  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages and writes the master data', async () => {
+  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages and writes the master data and the staff lock', async () => {
     await world.drives('drive_a');
     for (const database of [CENTRAL, DRIVE]) {
       await withAdmin(world, database, async (c) => {
@@ -256,6 +265,7 @@ describe('R1-117 the role prb_admin', () => {
                 ...columns.rows.map((r) => `column notification_log.${r.name} SELECT`),
                 'table notification_log SELECT',
                 ...MASTER_RIGHTS,
+                ...STAFF_LOCK_RIGHTS,
               ]
             : [];
         expect(

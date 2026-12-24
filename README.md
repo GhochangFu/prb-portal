@@ -1845,31 +1845,32 @@ Only `profile_invalid` also has `fields`:
 field that fails, in the order of the body (for example `{ "path": "permanent.pinCode", "code":
 "pin_invalid" }`). An item never holds the value.
 
-| Code                      | Status | When                                                                                                                              |
-| ------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `bad_request`             | 400    | A bad body, a bad value, a contact value equal to the current value.                                                              |
-| `unauthorized`            | 401    | No valid session; a wrong login text or a wrong password.                                                                         |
-| `forbidden`               | 403    | A request of the candidate group or of the OTP service that changes data (also with no session), with no `Origin` or another one. |
-| `not_found`               | 404    | No such route.                                                                                                                    |
-| `method_not_allowed`      | 405    | The route has no such method.                                                                                                     |
-| `account_exists`          | 409    | The mobile number or the e-mail address has an account (after its token is used).                                                 |
-| `payload_too_large`       | 413    | The body is too large.                                                                                                            |
-| `unsupported_media_type`  | 415    | The body is not JSON. On the OTP service: each request that changes data with a `Content-Type` that is not `application/json`.    |
-| `otp_invalid`             | 422    | A wrong, expired or used code, or no code.                                                                                        |
-| `verification_invalid`    | 422    | A wrong, used or expired verification token, or a token of another value.                                                         |
-| `registration_expired`    | 422    | The registration draft ended or does not exist.                                                                                   |
-| `registration_incomplete` | 422    | Step 3 before step 2.                                                                                                             |
-| `password_too_short`      | 422    | Less than 10 code points.                                                                                                         |
-| `password_too_long`       | 422    | More than 128 code points.                                                                                                        |
-| `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                                           |
-| `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                                               |
-| `password_same`           | 422    | The new password of a password change is the current password (after NFC).                                                        |
-| `profile_invalid`         | 422    | A field of a profile change fails a rule (also a master code). The body also has `fields`.                                        |
-| `profile_changed`         | 409    | The `version` of a profile change is not the stored version, and the values are not the stored values.                            |
-| `aadhaar_invalid`         | 422    | The Aadhaar number is not 12 digits, starts with 0 or 1, or has a wrong check digit.                                              |
-| `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                                               |
-| `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait.                   |
-| `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                                           |
+| Code                      | Status | When                                                                                                                                                  |
+| ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bad_request`             | 400    | A bad body, a bad value, a contact value equal to the current value.                                                                                  |
+| `unauthorized`            | 401    | No valid session; a wrong login text or a wrong password.                                                                                             |
+| `forbidden`               | 403    | A request of the candidate group or of the OTP service that changes data (also with no session), with no `Origin` or another one.                     |
+| `not_found`               | 404    | No such route.                                                                                                                                        |
+| `method_not_allowed`      | 405    | The route has no such method.                                                                                                                         |
+| `account_exists`          | 409    | The mobile number or the e-mail address has an account (after its token is used).                                                                     |
+| `account_staff_locked`    | 403    | A login with the right password of an account with a staff lock (R1-116). A wrong password gives `401` as before.                                     |
+| `payload_too_large`       | 413    | The body is too large.                                                                                                                                |
+| `unsupported_media_type`  | 415    | The body is not JSON. On the OTP service: each request that changes data with a `Content-Type` that is not `application/json`.                        |
+| `otp_invalid`             | 422    | A wrong, expired or used code, or no code.                                                                                                            |
+| `verification_invalid`    | 422    | A wrong, used or expired verification token, or a token of another value.                                                                             |
+| `registration_expired`    | 422    | The registration draft ended or does not exist.                                                                                                       |
+| `registration_incomplete` | 422    | Step 3 before step 2.                                                                                                                                 |
+| `password_too_short`      | 422    | Less than 10 code points.                                                                                                                             |
+| `password_too_long`       | 422    | More than 128 code points.                                                                                                                            |
+| `password_personal_data`  | 422    | The password contains the name, the mobile number or the date of birth.                                                                               |
+| `current_password_wrong`  | 422    | The current password of a password change is wrong.                                                                                                   |
+| `password_same`           | 422    | The new password of a password change is the current password (after NFC). Also a password reset with the old password after a staff unlock (R1-116). |
+| `profile_invalid`         | 422    | A field of a profile change fails a rule (also a master code). The body also has `fields`.                                                            |
+| `profile_changed`         | 409    | The `version` of a profile change is not the stored version, and the values are not the stored values.                                                |
+| `aadhaar_invalid`         | 422    | The Aadhaar number is not 12 digits, starts with 0 or 1, or has a wrong check digit.                                                                  |
+| `bot_check_required`      | 428    | The request needs a correct solution of a challenge (each failure gives this code).                                                                   |
+| `too_many_requests`       | 429    | A limit, the login lock or the day limit of the password change. `Retry-After` gives the whole seconds to wait.                                       |
+| `internal_error`          | 500    | A server error. The log line has the name and the code of the error, never its message.                                                               |
 
 ### Sessions
 
@@ -2013,6 +2014,9 @@ its clear by a password reset write 1 audit event each (R1-46), with no `audit_c
 | `account.contact_change`  | `anonymous`, no actor ID | A completed staff request (R1-105). Masked values: see [the contact change requests](#audit-actions-of-the-contact-change-requests).                                                                                                                                              |
 | `account.login_locked`    | `candidate`, the account | A new delay (`new_value` `{ "scope": "account_ip", "seconds" }`) or lock (`{ "scope": "account", "seconds" }`) of the login limit, at most 1 row for each account (or login text with no account) and scope in a window. With no account: `anonymous`, no actor ID, no object ID. |
 | `account.login_unlock`    | `anonymous`, no actor ID | A password reset cleared a delay or a lock of the login limit (`new_value` `{ "by": "password_reset" }`).                                                                                                                                                                         |
+| `account.staff_lock`      | the super admin          | A staff lock (R1-116), with the reason: see [the staff lock](#staff-lock-of-a-candidate-account).                                                                                                                                                                                 |
+| `account.staff_unlock`    | the super admin          | The end of a staff lock, with the reason.                                                                                                                                                                                                                                         |
+| `account.staff_lock_read` | the super admin          | A read of the lock state (`new_value` `{ "locked" }`, no reason text).                                                                                                                                                                                                            |
 
 The object is `candidate_account` with the account ID. `ip`, `device` (the `User-Agent`) and
 `request_id` come from the request.
@@ -2026,38 +2030,40 @@ line has `errorName` and `errorCode` (`errorFields` of `@prb/audit`). When an er
 commit of a change, the line has `changeCommitted: true`: the change is done, but a step after it
 (the sessions, the notices) failed, and the answer is `500`.
 
-| Event                      | Level | Fields                                                                                                                            | What it means                                                                                                                                                     |
-| -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registration_started`     | info  | `recipientMasked`, `ip`, `requestId`                                                                                              | Step 1 made a draft.                                                                                                                                              |
-| `registration_completed`   | info  | `accountId`, `ip`, `requestId`                                                                                                    | Step 3 made the account.                                                                                                                                          |
-| `registration_failed`      | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A registration step gave `500`. Check Redis and PostgreSQL.                                                                                                       |
-| `login_succeeded`          | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A login.                                                                                                                                                          |
-| `login_failed`             | info  | `loginMasked`, `ip`, `requestId`                                                                                                  | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.                                                                                |
-| `login_locked`             | warn  | `accountId` (when known), `loginMasked`, `scope`, `seconds`, `requestId` (no `ip`)                                                | A wrong try (or a try that then failed) that set a delay (`account_ip`) or a lock (`account`).                                                                    |
-| `login_refused`            | info  | `accountId` (when known), `loginMasked`, `layer` (`login` or `account`; absent for the change of password), `requestId` (no `ip`) | A login or a change of password during a delay or a lock: `429` (`layer` `login`), or `401` with no password check (`layer` `account`, R1-72).                    |
-| `login_session_refused`    | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
-| `login_lock_trusted`       | info  | `accountId`, `requestId`                                                                                                          | A login (or a password change) with a valid trust cookie passed the account lock (R1-70).                                                                         |
-| `login_trust_revoked`      | info  | `accountId`, `by` (`password_change`, `password_reset`, `trusted_failures` or `logout`), `requestId`                              | All trusts of the account ended, or (`trusted_failures`, `logout`) the trust of 1 device ended.                                                                   |
-| `login_trust_error`        | error | `errorName`, `errorCode`, `accountId`, `by` (only `logout`), `requestId`                                                          | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends. |
-| `login_error`              | error | `errorName`, `errorCode`, `requestId`                                                                                             | The login gave `500`.                                                                                                                                             |
-| `session_rotate_refused`   | info  | `accountId`, `requestId`                                                                                                          | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
-| `logout`                   | info  | `accountId`, `ip`, `requestId`                                                                                                    | A log out.                                                                                                                                                        |
-| `session_check_failed`     | error | `errorName`, `errorCode`, `requestId`                                                                                             | The login guard could not read the session (Redis): `500`.                                                                                                        |
-| `session_end_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                             | A login or `GET /account` could not end a session: `500`.                                                                                                         |
-| `account_read_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                             | `GET /account` gave `500`.                                                                                                                                        |
-| `password_rehash_skipped`  | info  | `accountId`, `requestId`                                                                                                          | A newer password won the race; no write. No action.                                                                                                               |
-| `password_rehash_failed`   | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                                | The new hash at a login failed; the login goes on.                                                                                                                |
-| `password_reset_completed` | info  | `accountId`, `ip`, `requestId`                                                                                                    | A password reset.                                                                                                                                                 |
-| `password_reset_limited`   | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                                     | The R1-05 limit refused a reset step. The answer does not show it. No recipient.                                                                                  |
-| `password_reset_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A reset gave `500`.                                                                                                                                               |
-| `password_changed`         | info  | `accountId`, `ip`, `requestId`                                                                                                    | A password change.                                                                                                                                                |
-| `password_change_failed`   | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A password change gave `500`.                                                                                                                                     |
-| `contact_change_otp`       | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId`       | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.                                                                              |
-| `contact_changed`          | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                         | A change of the mobile number or the e-mail address.                                                                                                              |
-| `contact_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A contact change gave `500`.                                                                                                                                      |
-| `bot_check_required`       | info  | `action`, `ip`, `requestId`                                                                                                       | A request above a free limit with no solution: `428`.                                                                                                             |
-| `bot_check_failed`         | info  | `action`, `ip`, `requestId`                                                                                                       | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.                                                                                |
-| `notice_enqueue_failed`    | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                                  | The change is done, but its notice job was not added: the person gets no notice. Check Redis.                                                                     |
+| Event                       | Level | Fields                                                                                                                            | What it means                                                                                                                                                     |
+| --------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registration_started`      | info  | `recipientMasked`, `ip`, `requestId`                                                                                              | Step 1 made a draft.                                                                                                                                              |
+| `registration_completed`    | info  | `accountId`, `ip`, `requestId`                                                                                                    | Step 3 made the account.                                                                                                                                          |
+| `registration_failed`       | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A registration step gave `500`. Check Redis and PostgreSQL.                                                                                                       |
+| `login_succeeded`           | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A login.                                                                                                                                                          |
+| `login_failed`              | info  | `loginMasked`, `ip`, `requestId`                                                                                                  | A wrong login text or password. Many lines for 1 login or 1 `ip` can be an attack.                                                                                |
+| `login_locked`              | warn  | `accountId` (when known), `loginMasked`, `scope`, `seconds`, `requestId` (no `ip`)                                                | A wrong try (or a try that then failed) that set a delay (`account_ip`) or a lock (`account`).                                                                    |
+| `login_staff_locked`        | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A login with the right password of an account with a staff lock (R1-116): `403`.                                                                                  |
+| `account_access_end_failed` | error | `errorName`, `errorCode`, `accountId`, `requestId`                                                                                | A request of a session that a staff lock ended: the end of the sessions in Redis failed. The request is refused all the same, and the next one tries again.       |
+| `login_refused`             | info  | `accountId` (when known), `loginMasked`, `layer` (`login` or `account`; absent for the change of password), `requestId` (no `ip`) | A login or a change of password during a delay or a lock: `429` (`layer` `login`), or `401` with no password check (`layer` `account`, R1-72).                    |
+| `login_session_refused`     | info  | `accountId`, `loginMasked`, `ip`, `requestId`                                                                                     | A right login during a password reset, a password change or a change of mobile: `401`, no session.                                                                |
+| `login_lock_trusted`        | info  | `accountId`, `requestId`                                                                                                          | A login (or a password change) with a valid trust cookie passed the account lock (R1-70).                                                                         |
+| `login_trust_revoked`       | info  | `accountId`, `by` (`password_change`, `password_reset`, `trusted_failures` or `logout`), `requestId`                              | All trusts of the account ended, or (`trusted_failures`, `logout`) the trust of 1 device ended.                                                                   |
+| `login_trust_error`         | error | `errorName`, `errorCode`, `accountId`, `by` (only `logout`), `requestId`                                                          | The write of a new trust failed after the session exists: the answer has no trust cookie. With `by` `logout`: the delete at the log out failed; the log out ends. |
+| `login_error`               | error | `errorName`, `errorCode`, `requestId`                                                                                             | The login gave `500`.                                                                                                                                             |
+| `session_rotate_refused`    | info  | `accountId`, `requestId`                                                                                                          | A password change or a change of mobile committed, but a password reset ended the current session first: no new session, the answer clears the cookie. No action. |
+| `logout`                    | info  | `accountId`, `ip`, `requestId`                                                                                                    | A log out.                                                                                                                                                        |
+| `session_check_failed`      | error | `errorName`, `errorCode`, `requestId`                                                                                             | The login guard could not read the session (Redis): `500`.                                                                                                        |
+| `session_end_failed`        | error | `errorName`, `errorCode`, `requestId`                                                                                             | A login or `GET /account` could not end a session: `500`.                                                                                                         |
+| `account_read_failed`       | error | `errorName`, `errorCode`, `requestId`                                                                                             | `GET /account` gave `500`.                                                                                                                                        |
+| `password_rehash_skipped`   | info  | `accountId`, `requestId`                                                                                                          | A newer password won the race; no write. No action.                                                                                                               |
+| `password_rehash_failed`    | error | `accountId`, `requestId`, `errorName`, `errorCode`                                                                                | The new hash at a login failed; the login goes on.                                                                                                                |
+| `password_reset_completed`  | info  | `accountId`, `ip`, `requestId`                                                                                                    | A password reset.                                                                                                                                                 |
+| `password_reset_limited`    | info  | `ip`, `requestId`, `step` (`otp` or `verify`)                                                                                     | The R1-05 limit refused a reset step. The answer does not show it. No recipient.                                                                                  |
+| `password_reset_failed`     | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A reset gave `500`.                                                                                                                                               |
+| `password_changed`          | info  | `accountId`, `ip`, `requestId`                                                                                                    | A password change.                                                                                                                                                |
+| `password_change_failed`    | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A password change gave `500`.                                                                                                                                     |
+| `contact_change_otp`        | info  | `accountId`, `channel`, `target`, `result` (`accepted`, `limited`, `account_limit`, `old_token_invalid`), `ip`, `requestId`       | 1 OTP request of a contact change (owner answer Q18). No recipient, also not masked.                                                                              |
+| `contact_changed`           | info  | `accountId`, `channel`, `ip`, `requestId`                                                                                         | A change of the mobile number or the e-mail address.                                                                                                              |
+| `contact_change_failed`     | error | `errorName`, `errorCode`, `requestId`, `changeCommitted` (after the commit)                                                       | A contact change gave `500`.                                                                                                                                      |
+| `bot_check_required`        | info  | `action`, `ip`, `requestId`                                                                                                       | A request above a free limit with no solution: `428`.                                                                                                             |
+| `bot_check_failed`          | info  | `action`, `ip`, `requestId`                                                                                                       | A wrong, expired, used or other-action solution: `428`. Many lines can be a robot.                                                                                |
+| `notice_enqueue_failed`     | error | `templateCode`, `channel`, `errorName`, `errorCode`, `requestId`                                                                  | The change is done, but its notice job was not added: the person gets no notice. Check Redis.                                                                     |
 
 ### Notices
 
@@ -3341,7 +3347,7 @@ session. The browser never names the role, the permission or the scope.
 
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage`, `config.publish`, `candidate.contact_change_review` and `master.manage`.                                                                         |
+| `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage`, `config.publish`, `candidate.contact_change_review`, `candidate.account_lock` and `master.manage`.                                               |
 | `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read`, `corrigendum.approve` and `candidate.contact_change` in all drives, and `master.read`. No grant.                          |
 | `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
@@ -3374,6 +3380,7 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `corrigendum.approve`             | drive (no grant)                                                                 | `prb_admin`                            |
 | `candidate.contact_change`        | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
 | `candidate.contact_change_review` | all (no grant)                                                                   | `super_admin`                          |
+| `candidate.account_lock`          | all (no grant)                                                                   | `super_admin`                          |
 | `master.read`                     | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
 | `master.manage`                   | all (no grant)                                                                   | `super_admin`                          |
 
@@ -4257,8 +4264,82 @@ The owner of an old number or address calls the helpdesk and says "this was not 
    link refuses it, and the daily limit counts it. After the completion, the candidate resets the
    password.
 7. The person who holds the account now can select "This was not me" for that new request, and it
-   ends. This release has no function that locks a candidate account or changes the values without
-   the codes. Then send the case to the project lead and the Board.
+   ends. Lock the account first: see
+   [the runbook of the staff lock](#runbook-an-account-that-another-person-took-over). No function
+   changes the values without the codes.
+
+## Staff lock of a candidate account
+
+A super admin can lock a candidate account that another person took over, and unlock it later
+(R1-116). It is not the login delay of R1-46 (`account.login_locked`): that delay is in Redis and
+ends by itself. A staff lock is in the row of `candidate_account` and ends only when a super admin
+unlocks the account, also after a completed contact change request.
+
+While the lock is on:
+
+- Each session and each device trust of the account ends. PostgreSQL is the authority: each route of
+  the candidate group with a session reads the lock at each request and gives `401`, also when Redis
+  has a fault or a login ran at the same time.
+- A login with the right password gives `403` `account_staff_locked`, and the portal shows "Contact
+  the WBPRB helpdesk". A wrong password gives `401`. The public routes of the password reset have the
+  same answers as for an account that does not exist or a wrong code.
+- The candidate cannot change a contact value, select "This was not me", save, submit or edit.
+- Staff can open a contact change request, and the candidate can complete it with the 2 codes. The
+  warnings and the wait of 24 hours do not change.
+- The applications, the files, the audit records and the messages do not change. Staff continue the
+  work on the submitted applications.
+
+After the unlock, the sessions and the password from before the unlock do not work. No session works
+before the candidate has a new password, also when the clock of a server is ahead. The candidate sets
+a new password with the password reset; the old password gives `422` `password_same`. A reset or a change of the password that started before
+a lock or an unlock, and that writes after it, is refused (`422`). When the clock of a
+candidate server is behind the clock of an admin server, a new login can end at once until the clock
+passes the time of the unlock: keep the servers on 1 time source (NTP). No message goes
+to the candidate at a lock or an unlock.
+
+The central migration `0036_candidate_staff_lock` adds the columns `staff_locked_at`,
+`staff_locked_by`, `staff_lock_reason` and `staff_access_ended_at` to `candidate_account`. Only
+`prb_admin` can write them. `prb_app` can read them.
+
+### Routes of the staff lock
+
+Admin group (`/admin/v1`). Each route needs `candidate.account_lock`, which only a super admin has:
+
+| Route                                       | Body and answers                                                                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /candidate-locks/:candidateId`         | `200` `{ "candidateId", "registrationNo", "name", "lock", "closingDrives" }`. `lock` is `null` or `{ "lockedAt", "lockedByName", "reason" }`. `closingDrives` has each open drive that closes in the next 72 hours. `404` `candidate_not_found`. |
+| `POST /candidate-locks/:candidateId/lock`   | `{ "reason" }` (1 to 1000 characters). `204`. `403` `second_factor_required`, `404` `candidate_not_found`, `409` `already_locked`.                                                                                                               |
+| `POST /candidate-locks/:candidateId/unlock` | `{ "reason" }`. `204`. `403` `second_factor_required`, `404` `candidate_not_found`, `409` `not_locked`.                                                                                                                                          |
+
+The 2 `POST` routes need a second factor that is less than 300 s old, as the cancel of a contact
+change request. Each gives 1 audit event (`account.staff_lock` or `account.staff_unlock`) with the
+reason, `old_value` and `new_value` (`{ "locked": true }` or `{ "locked": false }`). With no audit
+event there is no lock.
+
+The console page is `/contact-changes/candidates/<id>/lock`. The page of the candidate shows the state
+only to a super admin. Before a lock, the page names the drives that close soon, because a candidate
+with a locked account cannot submit.
+
+| Log event                  | Level | Fields                                                                                     |
+| -------------------------- | ----- | ------------------------------------------------------------------------------------------ |
+| `candidate_staff_locked`   | info  | `candidateId`, `staffId`, `requestId`                                                      |
+| `candidate_staff_unlocked` | info  | `candidateId`, `staffId`, `requestId`                                                      |
+| `candidate_lock_error`     | error | `errorName`, `errorCode`, `accountId` (the staff member), `requestId` (a route gave `500`) |
+| `drive_config_unreadable`  | warn  | `driveCode`, `version`, `errorCode`, `requestId` (the drive is not in the warning)         |
+
+No line has the reason.
+
+### Runbook: an account that another person took over
+
+1. Check the identity of the caller, as for a contact change request.
+2. A super admin finds the candidate on `/contact-changes`, opens the page and selects "Lock this
+   account". Read the warning about the drives that close soon. Enter the reason (for example the
+   ticket number, no contact value) and the authenticator code when the console asks.
+3. When a contact value on the account is not of the candidate, open a contact change request with the
+   values of the candidate. The candidate completes it with the 2 codes while the account is locked.
+4. When the contact values are of the candidate, unlock the account on the same page, with a reason.
+5. Tell the candidate to set a new password with the password reset on the portal. The old password
+   does not work.
 
 ## Held applications
 

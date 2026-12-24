@@ -354,21 +354,18 @@ describe('the start of an application draft', () => {
       }
     });
 
-    // The code pattern stops the 3 last codes before any query: while prb_central refuses each
-    // connection of prb_app, the answers stay 404 (a query would give 500).
+    // The code pattern stops the 3 last codes before any query of the drives: while prb_app cannot
+    // read the registry, the answers stay 404 (a query gives 500). The login guard still reads the
+    // account in prb_central (R1-116), so the database stays open.
     const bad = ['WBP_CONS_2024', 'wbp_cons_2024%27%20OR%201%3D1--', 'a'.repeat(300)];
-    await w.central(async (client) => {
-      await client.query('revoke connect on database prb_central from prb_app');
-      await client.query(
-        "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'prb_app' and datname = 'prb_central'",
-      );
-    });
+    await w.central((client) => client.query('revoke select on drive_database from prb_app'));
     try {
       for (const code of bad) await both(code);
+      expectError(await readDraft(c, p1.cookie, 'zz_unknown_2024'), 500, 'internal_error');
     } finally {
-      await w.central((client) => client.query('grant connect on database prb_central to prb_app'));
+      await w.central((client) => client.query('grant select on drive_database to prb_app'));
     }
-    expect(eventsOf(c, 'application_draft_failed')).toEqual([]);
+    expect(eventsOf(c, 'application_draft_failed')).toHaveLength(1);
   });
 
   it('TC-R1-14-07 a start outside the window gives 409; a read with no draft gives 404', async () => {

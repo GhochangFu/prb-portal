@@ -8,13 +8,15 @@ import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { ContactForm } from '../../../../components/contact/ContactForm';
 import { HistoryTable } from '../../../../components/contact/HistoryTable';
+import { LockSummary } from '../../../../components/contact/LockSummary';
 import { getContactCandidate } from '../../../../lib/contact-api.server';
 import { CANDIDATE_ID, candidateHref, FIND_PATH } from '../../../../lib/contact-view';
 import { loadedValue, metadataNotFound, pageCall } from '../../../../lib/drive-page.server';
 import { contactTokenOf } from '../../../../lib/form-token.server';
 import { formatDate, formatMaskedMobile } from '../../../../lib/helpdesk-view';
+import { getLockState } from '../../../../lib/lock-api.server';
 import { CONTACT_TEXT } from '../../../../lib/messages';
-import { langOf } from '../../../../lib/navigation';
+import { allowsAll, langOf } from '../../../../lib/navigation';
 
 type Params = Promise<{ candidateId: string }>;
 
@@ -43,6 +45,9 @@ export default async function ContactCandidatePage({
   const id = await idOf(params);
   const { call, loaded } = await readCandidate(id);
   const candidate = loadedValue(loaded, candidateHref(id));
+  // R1-116: only a super admin sees the staff lock (the admin group checks the permission again).
+  const seesLock = call.me !== undefined && allowsAll(call.me, 'candidate.account_lock');
+  const lock = seesLock ? await getLockState(call.token, call.forward, id) : null;
   return (
     <>
       <PageHeader title={CONTACT_TEXT.candidateHeading} />
@@ -65,6 +70,7 @@ export default async function ContactCandidatePage({
           },
         ]}
       />
+      {lock === null ? null : <LockSummary candidateId={id} loaded={lock} />}
       <ContactForm
         candidateId={id}
         token={contactTokenOf(call.token, id)}
