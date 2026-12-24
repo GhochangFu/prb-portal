@@ -3391,7 +3391,9 @@ writes no row and no audit row.
   longest rest of the account lock of step 1, of a delay of step 1 for 1 IP address and of the
   lock of the second factor, and the sum of the counts of step 1 and of the second factor in their
   windows. A delay of 1 IP address alone shows in `lockedSeconds` (for example after a right
-  password from another address, which deletes the count but not that delay). No hash, no secret
+  password from another address, which deletes the count but not that delay). It also has
+  `openContactRequests` (R1-115): the number of the open contact change requests of the account,
+  which a disable ends. No hash, no secret
   and no recovery code. An unknown ID gives `404` `staff_not_found` (no audit row). Each read
   writes 1 audit event with no data change: `staff.list_read`, or `staff.read` with the account as
   the object.
@@ -3404,7 +3406,8 @@ writes no row and no audit row.
   authenticator at that login. A bad e-mail or name gives `400`, an unknown role `422`
   `invalid_role`, an e-mail in use `409` `staff_email_taken`.
 - `POST /admin/v1/staff/:id/disable` and `/enable`, body `{ "reason" }`: `200` `{ "status" }`. A
-  disable ends each session of the account; an enable does not give them back. The same status
+  disable ends each session of the account and each open contact change request that it opened
+  (R1-115); an enable does not give them back. The same status
   gives `409` `no_change`. The last active super admin cannot be disabled: `409`
   `last_super_admin`.
 - `PUT /admin/v1/staff/:id/role`, body `{ "role", "reason" }`: `200` `{ "role" }`. The sessions
@@ -4048,7 +4051,8 @@ admin, the daily limit of each staff member, the audit log, and the refusal for 
 ### The states of a request
 
 1 table holds the requests: `contact_request` (central migration `0031_contact_request.sql`). The
-state changes only through the 4 functions of the migration and 1 trigger on `candidate_account`.
+state changes only through the 4 functions of the migration, 1 trigger on `candidate_account` and 1
+trigger on `staff_account` (central migration `0035_staff_disabled_requests.sql`).
 The API login has only `SELECT` on the table. An account has at most 1 open request.
 
 | State       | How a request gets it                                                             |
@@ -4062,11 +4066,29 @@ The API login has only `SELECT` on the table. An account has at most 1 open requ
 
 The values of `end_reason` are `replaced` (a new request of staff took its place), `value_changed`
 (the number or the address of the account changed), `value_taken` (another account has the new
-value), `on_hold`, `linked` (the 2 are found at the completion) and `notice_failed` (a warning did
-not go into the queue). A warning goes to the old mobile number and to the old e-mail address. The
+value), `on_hold`, `linked` (the 2 are found at the completion), `notice_failed` (a warning did
+not go into the queue) and `staff_disabled` (the staff account that opened it was disabled). A warning goes to the old mobile number and to the old e-mail address. The
 wait starts when the warnings are in the queue: 24 hours when both values are lost, else no wait.
 Before that, no code goes out and nothing completes. There is no exception when a drive closes
 during the wait: the console tells the PRB admin.
+
+### The disable of a staff account ends its requests
+
+R1-115 (owner answer Q14 of 2026-12-23). When a staff account is disabled, each `waiting` request that
+this account opened ends in the same transaction. Before `expires_at` it becomes `invalid` with
+`staff_disabled`, else `expired`. A request that ended before does not change, and an enable opens
+none again: a PRB admin opens a new one. The candidate gets no message, and the public steps answer
+as for no request. These requests count for the daily limit.
+
+The central migration `0035_staff_disabled_requests` does this with the trigger
+`contact_request_staff_disabled` on `staff_account`. No login gets a new right. The function
+`contact_request_open` now locks the row of the staff account first, so an open and a disable at the
+same time run one after the other, and no open request stays. The lock order is the staff row, then
+the account row, then the request row. Do not lock a staff row in a transaction that already holds a
+request row.
+
+The migration changes no request. After it runs, a super admin opens the list of the open requests
+(`/contact-changes/requests`) and cancels each request of a staff account that is already disabled.
 
 ### Routes of the contact change requests
 
@@ -4089,10 +4111,11 @@ wrong codes of the login.
 
 The other answers of the create are `400`, `404` `candidate_not_found`, `409` `account_exists` (with
 `field`), `account_on_hold`, `account_linked`, `request_open`, `request_not_open` (`replaces` is not
-the open request) and `email_required` (a lost mobile number of an account with no e-mail address:
+the open request, or the staff account was disabled during the create) and `email_required` (a lost mobile number of an account with no e-mail address:
 select `both`), `429` `daily_limit_reached` (with `Retry-After` to 00:00 IST) and `503`
 `notice_failed`. The limit is `CONTACT_CHANGE_DAILY_LIMIT` requests of 1 staff member in 1 IST day;
-a request that ended as `notice_failed` does not count.
+a request that ended as `notice_failed` does not count. The create and the cancel give `401` when
+the staff account was disabled after the check of the session.
 
 The list of proofs is only in `packages/contact-requests/src/proofs.ts`: the API and the console read
 it. The Board confirms the list before the go-live. To change it, change that file.
@@ -4153,8 +4176,9 @@ values and the proof reference of `contact_request` are redacted markers; the ro
 | `contact_request.refuse`         | The candidate selected "This was not me"                                          |
 | `account.contact_change`         | The completion (actor `anonymous`; `new_value` has `requestId` and `requestedBy`) |
 
-The trigger writes no `audit_event` when it ends a request as `value_changed`: `audit_change` has
-the change of the row.
+The 2 triggers write no own `audit_event` when they end a request as `value_changed` or
+`staff_disabled`: `audit_change` has the change of the row. For `staff_disabled` it has the super
+admin and the reason of the event `staff.disable`, with the same `request_id`.
 
 ### Log events of the contact change requests
 
@@ -4217,8 +4241,8 @@ The owner of an old number or address calls the helpdesk and says "this was not 
 4. **State `completed`:** nobody can cancel it. Read the request (the staff member, the proof, the
    reason) and the audit log.
 5. If you suspect the staff member, disable the account
-   (`POST /admin/v1/staff/:id/disable`). Then cancel each open request of that staff member: a
-   disable does not end them.
+   (`POST /admin/v1/staff/:id/disable`). The disable ends each open request of that staff member: the
+   confirmation page shows how many. Then check the completed requests of that staff member.
 6. To give the account back, check the proof of the candidate. A PRB admin or a super admin opens a
    new request with the values of the candidate as the new values. The same rules apply: the
    warnings go to the values that are now on the account, both values wait 24 hours, a hold or a
