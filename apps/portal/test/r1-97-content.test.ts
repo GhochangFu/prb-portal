@@ -442,7 +442,7 @@ const PAGES: Readonly<Record<string, readonly PageState[]>> = {
 /**
  * The additions that the plan names: 1 new entry of a page, directly after an entry of before. All
  * other entries are the entries of the fixed list. Task C1: the count of the complete sections in the
- * head of the profile page (the sample; the summary strip also keeps it).
+ * head of the profile page (the sample; the summary strip has it only as the name of the bar).
  */
 const ADDED: Readonly<
   Record<string, readonly { after: MessageKey; oneOf: (lang: Lang) => readonly string[] }[]>
@@ -485,6 +485,30 @@ function withoutCategory(lang: Lang, out: string[]): void {
     expect(out[at + 2], `${lang} category`).toBe(`text ${lang === 'en' ? 'General' : 'সাধারণ'}`);
     out.splice(at, 3);
   }
+}
+
+/**
+ * R1-121 (owner answers Q2 and Q3): the count of the complete sections shows 1 time, in the page
+ * head, so the recorded strip loses its text (the name of the progress bar keeps it); and the page of
+ * a drive that is not open has a link to the advertisements after its text.
+ */
+function withR1121(page: string, lang: Lang, name: string, list: readonly string[]): string[] {
+  const out = [...list];
+  if (page === 'profile') {
+    const bar = out.findIndex((entry) => entry.startsWith('progress '));
+    const count = (out[bar - 1] ?? '').replace(/^name /, 'text ');
+    const at = out.indexOf(count);
+    expect(at, `${lang} ${name} count of the strip`).toBeGreaterThan(0);
+    expect(out[at - 1], `${lang} ${name}`).toBe(`text ${t(lang, 'profile.emailVerified')}`);
+    out.splice(at, 1);
+  }
+  if (page === 'application' && name === 'start, upcoming') {
+    const at = out.indexOf(`text ${t(lang, 'apply.notOpen')}`);
+    expect(at, `${lang} ${name}`).toBe(out.length - 1);
+    const href = lang === 'en' ? '/drives' : '/bn/drives';
+    out.push(`link ${href} ${t(lang, 'applications.empty.action')}`);
+  }
+  return out;
 }
 
 /**
@@ -600,7 +624,14 @@ describe('the content of the inner pages', () => {
           const list = now[lang]?.[name] ?? [];
           expect(list.length, `${lang} ${name}`).toBeGreaterThan(0);
           expect(comparable(withoutAdded(page, lang, list)), `${lang} ${name}`).toEqual(
-            comparable(withoutUntrue(page, lang, name, before[lang]?.[name] ?? [])),
+            comparable(
+              withR1121(
+                page,
+                lang,
+                name,
+                withoutUntrue(page, lang, name, before[lang]?.[name] ?? []),
+              ),
+            ),
           );
         }
       }

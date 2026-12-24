@@ -15,6 +15,7 @@ import {
   R1_96_KEYS,
   R1_97_KEYS,
   R1_105_KEYS,
+  R1_121_KEYS,
   R1_68_KEYS,
   R1_69_KEYS,
   R1_22_KEYS,
@@ -114,7 +115,8 @@ describe('the texts of the upload step with the legacy content', () => {
           !R1_93_KEYS.includes(key) &&
           !R1_96_KEYS.includes(key) &&
           !R1_97_KEYS.includes(key) &&
-          !R1_105_KEYS.includes(key),
+          !R1_105_KEYS.includes(key) &&
+          !R1_121_KEYS.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
         MAIN_SHA256[lang],

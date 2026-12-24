@@ -305,23 +305,18 @@ test.describe('the step card of layout A', () => {
       expect(await tracks(page), where).toBe(columns);
       const grid = stepCard(page).locator('.rb-fieldgrid').first();
       const layout = await grid.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const cols = style.gridTemplateColumns.split(' ').map(parseFloat);
         const items = Array.from(element.children).map((item, index) => {
           const box = item.getBoundingClientRect();
           return { index, top: Math.round(box.top), left: Math.round(box.left), width: box.width };
         });
         return {
-          cols,
-          gap: parseFloat(style.columnGap),
           width: element.getBoundingClientRect().width,
           items,
         };
       });
       const first = layout.items[0];
-      const expected =
-        columns === 3 ? (layout.cols[0] ?? 0) + (layout.cols[1] ?? 0) + layout.gap : layout.width;
-      expect(Math.abs((first?.width ?? 0) - expected), where).toBeLessThanOrEqual(1);
+      // R1-121 point 3: a list of 5 or more choices has the full row at each width.
+      expect(Math.abs((first?.width ?? 0) - layout.width), where).toBeLessThanOrEqual(1);
       const sorted = [...layout.items].sort((a, b) => a.top - b.top || a.left - b.left);
       expect(
         sorted.map((item) => item.index),

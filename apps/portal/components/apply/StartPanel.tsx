@@ -2,7 +2,7 @@
 // the strip (advertisement number, category of the drive for the candidate (R1-67), fee, last
 // date), the result of each eligibility rule against the profile, and the button that starts the
 // draft. A drive that is not open, a candidate who cannot apply and a profile that is not complete
-// get no button.
+// get no button. A drive that is not open has a link to the advertisements (R1-121).
 import type { DriveListItem, ProfileSection } from '@prb/eligibility';
 import {
   Button,
@@ -40,7 +40,14 @@ export function StartPanel({
         <div className="rb-inner-head">
           <PageHeader title={title} />
         </div>
-        <Notice tone="info">{t(lang, 'apply.notOpen')}</Notice>
+        <Notice tone="info">
+          <p>{t(lang, 'apply.notOpen')}</p>
+          <p>
+            <Button variant="tertiary" href={languageHref(PORTAL_ROUTES.adverts, lang)}>
+              {t(lang, 'applications.empty.action')}
+            </Button>
+          </p>
+        </Notice>
       </>
     );
   }
