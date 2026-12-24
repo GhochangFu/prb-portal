@@ -56,8 +56,8 @@ export type GatedPage = 'about' | PolicySlug; // a page with an approval state
 // PortalFooterProps and PortalShellProps: publicPages?: readonly GatedPage[] (default none)
 ```
 
-- [ ] Red: TC-R1-104-12 (the footer part), 14, 24; the present TC-R1-38-22, 38-23 and 58-22 change (old -> new in the pull request)
-- [ ] Green, then the package tests
+- [x] Red: TC-R1-104-12 (the footer part), 14, 24; the present TC-R1-38-22, 38-23 and 58-22 change (old -> new in the pull request)
+- [x] Green, then the package tests
 
 ## Task 2: the texts and their state (`apps/portal`)
 
@@ -75,23 +75,23 @@ fillSections(sections, settings, lang): Section[]; // leaves out a line with an 
 showDrafts(): boolean;
 ```
 
-- [ ] Red: TC-R1-104-03, 04, 07, 10, 16, 19, 20, 22, 23, 28, 29, 32 to 36, 42
-- [ ] Green
+- [x] Red: TC-R1-104-03, 04, 07, 10, 16, 19, 20, 22, 23, 28, 29, 32 to 36, 42
+- [x] Green
 
 ## Task 3: the pages
 
 Files: `components/text-page/*`, `lib/site-map.ts`, `app/{help,about,sitemap}/page.tsx`,
 `app/policies/[slug]/page.tsx`, the same below `app/bn`, `app/layout.tsx`, `portal.css`, `test/text-pages.test.ts`.
 
-- [ ] Red: TC-R1-104-08, 09, 12, 13, 17, 21, 25 to 27, 30, 31, 38, 40, 41
-- [ ] Green
+- [x] Red: TC-R1-104-08, 09, 12, 13, 17, 21, 25 to 27, 30, 31, 38, 40, 41
+- [x] Green
 
 ## Task 4: the start check and the browser tests
 
 Files: `instrumentation.ts`, `lib/start-check.ts`, `e2e/help-policy.spec.ts`, `e2e/help-policy-drafts.spec.ts`.
 
-- [ ] Red: TC-R1-104-01, 02, 05, 06, 11, 15, 18, 37, 39, 43, 44
-- [ ] Green, screenshots in `docs/ux/screens/r1-104/`, README files, roadmap, item gate
+- [x] Red: TC-R1-104-01, 02, 05, 06, 11, 15, 18, 37, 39, 43, 44
+- [x] Green, screenshots in `docs/ux/screens/r1-104/`, README files, roadmap, item gate
 
 ## Design conflicts
 
