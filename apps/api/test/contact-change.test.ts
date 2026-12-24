@@ -8,7 +8,7 @@
 // address ends no session.
 import type { Channel } from '@prb/notify';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { UUID_V4, expectNotInText } from './helpers.js';
 import {
@@ -45,6 +45,8 @@ const CONTACT_CHANGE = '/candidate/v1/account/contact-change';
 const CONTACT_OTP_DLT_ID = '1207166005457296983';
 const SECURITY_DLT_ID = '1007000000000000015';
 const SECURITY_SUBJECT = 'WBPRB: your account was changed';
+const SECURITY_EMAIL_TEXT =
+  'Your WBPRB password or contact details were changed. If you did not do this, contact the WBPRB helpdesk.';
 // The approved text WBPRB_ACC_ALERT (R1-110) of a change that is done.
 const ALERT_DONE =
   'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB';
@@ -148,6 +150,36 @@ async function countWith(w: AccountWorld, value: string): Promise<number | undef
 // The Cookie header text of the new session of an answer.
 function newCookieOf(res: request.Response): string {
   return `${SESSION_COOKIE}=${sessionTokenOf(res)}`;
+}
+
+// The notice jobs (all jobs that are not an OTP): the code, the recipient and the variables, sorted.
+async function noticeJobs(w: AccountWorld): Promise<unknown[][]> {
+  return (await w.jobPayloads())
+    .filter((p) => !p.templateCode.startsWith('otp_'))
+    .map((p) => [p.templateCode, p.recipient, p.variables])
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
+// The notice jobs of a change of the mobile number of A1 to 9876500003 (R1-120).
+const MOBILE_NOTICES = [
+  ['account_security_notice_email', 'ananya@example.test', {}],
+  ['account_security_notice_sms', '9876500001', {}],
+  ['account_security_notice_sms', '9876500003', {}],
+];
+
+// The body of a change of the mobile number of A1, with its 2 tokens.
+async function mobileBody(
+  w: AccountWorld,
+  c: ApiApp,
+  cookie: string,
+  newValue: string,
+  tick: () => void,
+): Promise<Record<string, unknown>> {
+  const old = { channel: 'sms', target: 'old', newValue, to: '9876500001' } as const;
+  const oldToken = await contactToken(w, sendOf(c), cookie, old, tick);
+  const fresh = { channel: 'sms', target: 'new', newValue, to: newValue, oldToken } as const;
+  const newToken = await contactToken(w, sendOf(c), cookie, fresh, tick);
+  return { channel: 'sms', newValue, oldToken, newToken };
 }
 
 describe('the change of the mobile number or the e-mail address', () => {
@@ -439,10 +471,12 @@ describe('the change of the mobile number or the e-mail address', () => {
     const newLogin = await c.send('post', SESSION, { body: { login: '9876500003', password: P1 } });
     expect(newLogin.status).toBe(200);
 
-    // The notices to the old and to the new number.
+    // The notices to the old and to the new number, and to the e-mail address (R1-120).
     await w.idle();
     const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
     expect(notices.map((m) => m.to).sort()).toEqual(['+919876500001', '+919876500003']);
+    const mails = w.fe.sent.filter((m) => m.subject === SECURITY_SUBJECT);
+    expect(mails.map((m) => m.to)).toEqual(['ananya@example.test']);
 
     // 1 log line contact_changed, with no token, code or full mobile number.
     const lines = eventsOf(c, 'contact_changed');
@@ -1108,6 +1142,8 @@ describe('the change of the mobile number or the e-mail address', () => {
     await w.idle();
     const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
     expect(notices.map((m) => m.to).sort()).toEqual(['+919876500001', '+919876500003']);
+    const mails = w.fe.sent.filter((m) => m.subject === SECURITY_SUBJECT);
+    expect(mails.map((m) => m.to)).toEqual(['ananya@example.test']);
     expect(eventsOf(c, 'contact_changed')).toHaveLength(1);
     const failed = eventsOf(c, 'contact_change_failed');
     expect(failed).toHaveLength(1);
@@ -1591,25 +1627,17 @@ describe('the change of the mobile number or the e-mail address', () => {
       const newToken = await contactToken(w, sendOf(c), cookie, fresh, tick);
       return changeOf(c, cookie, { channel, newValue, oldToken, newToken });
     };
-    // The notice jobs: the code, the recipient and the variables, sorted.
-    const notices = async (): Promise<unknown[][]> =>
-      (await w.jobPayloads())
-        .filter((p) => !p.templateCode.startsWith('otp_'))
-        .map((p) => [p.templateCode, p.recipient, p.variables])
-        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
     const k1 = await w.login(c, '9876500001', P1);
     const mobile = await changeTo(k1, 'sms', '9876500001', '9876500003');
     expect(mobile.status).toBe(204);
-    expect(await notices()).toEqual([
-      ['account_security_notice_sms', '9876500001', {}],
-      ['account_security_notice_sms', '9876500003', {}],
-    ]);
+    expect(await noticeJobs(w)).toEqual(MOBILE_NOTICES);
 
     const k2 = newCookieOf(mobile);
     const email = await changeTo(k2, 'email', 'ananya@example.test', 'ananya.m@example.test');
     expect(email.status).toBe(204);
-    expect(await notices()).toEqual([
+    expect(await noticeJobs(w)).toEqual([
+      ['account_security_notice_email', 'ananya@example.test', {}],
       ['account_security_notice_email', 'ananya@example.test', {}],
       ['account_security_notice_sms', '9876500001', {}],
       ['account_security_notice_sms', '9876500003', {}],
@@ -1620,5 +1648,119 @@ describe('the change of the mobile number or the e-mail address', () => {
     await w.idle();
     const texts = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID).map((m) => m.text);
     expect(texts).toEqual([ALERT_DONE, ALERT_DONE, ALERT_DONE]);
+  });
+
+  it('TC-R1-120-01 a change of the mobile number also sends 1 e-mail to the address of the account', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const body = await mobileBody(w, c, k1, '9876500003', ticker(w));
+
+    expect((await changeOf(c, k1, body)).status).toBe(204);
+    expect(await noticeJobs(w)).toEqual(MOBILE_NOTICES);
+    expect(await w.auditEvents('account.contact_change')).toHaveLength(1);
+
+    // The e-mail that goes out: the present text, with no old and no new number.
+    await w.idle();
+    const mails = w.fe.sent.map((m) => ({ to: m.to, subject: m.subject, text: m.text }));
+    expect(mails).toEqual([
+      { to: 'ananya@example.test', subject: SECURITY_SUBJECT, text: SECURITY_EMAIL_TEXT },
+    ]);
+    expectNoSecret(`${c.logs.text}\n${w.workerLog.text()}`, [
+      'ananya@example.test',
+      '9876500001',
+      '9876500003',
+    ]);
+  });
+
+  it('TC-R1-120-02 an account with no e-mail address gets the 2 SMS only, and no error line', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.central((client) =>
+      client.query("update public.candidate_account set email = '' where id = $1", [a1.id]),
+    );
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const body = await mobileBody(w, c, k1, '9876500003', ticker(w));
+
+    expect((await changeOf(c, k1, body)).status).toBe(204);
+    expect(await noticeJobs(w)).toEqual([
+      ['account_security_notice_sms', '9876500001', {}],
+      ['account_security_notice_sms', '9876500003', {}],
+    ]);
+    expect(eventsOf(c, 'notice_enqueue_failed')).toEqual([]);
+  });
+
+  it('TC-R1-120-03 a refused change of the mobile number sends no notice', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.seedA2();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const tick = ticker(w);
+    const expectNothing = async (): Promise<void> => {
+      expect(await noticeJobs(w)).toEqual([]);
+      expect(await w.auditEvents('account.contact_change')).toEqual([]);
+    };
+
+    // (a) A wrong new token.
+    const wrong = await mobileBody(w, c, k1, '9876500003', tick);
+    expectError(
+      await changeOf(c, k1, { ...wrong, newToken: randomToken() }),
+      422,
+      'verification_invalid',
+    );
+    await expectNothing();
+
+    // (b) The number of A2, with 2 right tokens.
+    const taken = await mobileBody(w, c, k1, '9876500002', tick);
+    expectError(await changeOf(c, k1, taken), 409, 'account_exists');
+    await expectNothing();
+
+    // (c) The own number.
+    const own = { ...taken, newValue: '9876500001' };
+    expectError(await changeOf(c, k1, own), 400, 'bad_request');
+    await expectNothing();
+  });
+
+  it('TC-R1-120-04 a queue error does not fail the change, and gives 1 log line for each of the 3 notices', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const body = await mobileBody(w, c, k1, '9876500003', ticker(w));
+    const { notifier } = c.app.get<AccountRuntime>(ACCOUNT_RUNTIME, { strict: false });
+    vi.spyOn(notifier, 'enqueue').mockRejectedValue(
+      new Error('no 9876500001 9876500003 ananya@example.test'),
+    );
+
+    expect((await changeOf(c, k1, body)).status).toBe(204);
+    expect((await accountRows(w)).map((row) => row.mobile)).toEqual(['9876500003']);
+    const lines = eventsOf(c, 'notice_enqueue_failed');
+    expect(lines.map((line) => [line.templateCode, line.channel]).sort()).toEqual([
+      ['account_security_notice_email', 'email'],
+      ['account_security_notice_sms', 'sms'],
+      ['account_security_notice_sms', 'sms'],
+    ]);
+    expectNoSecret(c.logs.text, ['9876500001', '9876500003', 'ananya@example.test']);
+  });
+
+  it('TC-R1-120-05 the same change request again sends no more notices', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const k1 = await w.login(c, '9876500001', P1);
+    const body = await mobileBody(w, c, k1, '9876500003', ticker(w));
+    const first = await changeOf(c, k1, body);
+    expect(first.status).toBe(204);
+
+    expectError(await changeOf(c, newCookieOf(first), body), 400, 'bad_request');
+    expect(await noticeJobs(w)).toEqual(MOBILE_NOTICES);
   });
 });

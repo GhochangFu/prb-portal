@@ -113,7 +113,7 @@ async function toConfirm(
 }
 
 test.describe('the change of the mobile number or the email ID', () => {
-  test('TC-R1-44-65 a candidate changes the mobile number with 2 OTPs', async ({
+  test('TC-R1-44-65, TC-R1-120-06 a candidate changes the mobile number with 2 OTPs', async ({
     page,
     browser,
     world,
@@ -208,7 +208,7 @@ test.describe('the change of the mobile number or the email ID', () => {
           .map((m) => m.to)
           .sort(),
       )
-      .toEqual(['+919876500001', '+919876500021']);
+      .toEqual(['+919876500001', '+919876500021', 'ananya@example.test']);
     await rec.expectNoLeak(await accounts.logs());
   });
 
