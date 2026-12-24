@@ -66,14 +66,19 @@ describe('loadDocumentsConfig', () => {
   });
 
   it('TC-R1-76-15 the checksum key is optional and has a length of 32 to 256', () => {
+    // A key that starts with fake- loads only in development and test (R1-35).
     expect(loadDocumentsConfig({}).checksumKey).toBeUndefined();
     expect(loadDocumentsConfig({ APPLICATION_PDF_CHECKSUM_KEY: '' }).checksumKey).toBeUndefined();
     const key32 = `fake-${'a'.repeat(27)}`;
     const key256 = `fake-${'b'.repeat(251)}`;
     expect(key32).toHaveLength(32);
     expect(key256).toHaveLength(256);
-    expect(loadDocumentsConfig({ APPLICATION_PDF_CHECKSUM_KEY: key32 }).checksumKey).toBe(key32);
-    expect(loadDocumentsConfig({ APPLICATION_PDF_CHECKSUM_KEY: key256 }).checksumKey).toBe(key256);
+    expect(
+      loadDocumentsConfig({ NODE_ENV: 'test', APPLICATION_PDF_CHECKSUM_KEY: key32 }).checksumKey,
+    ).toBe(key32);
+    expect(
+      loadDocumentsConfig({ NODE_ENV: 'test', APPLICATION_PDF_CHECKSUM_KEY: key256 }).checksumKey,
+    ).toBe(key256);
 
     const key31 = 'fake-secretvalue-mustnotshow-01';
     const key257 = `fake-secretvalue-mustnotshow-${'c'.repeat(228)}`;
@@ -98,12 +103,30 @@ describe('loadDocumentsConfig', () => {
   });
 
   it('TC-R1-76-15 the config object does not show the key', () => {
-    const config = loadDocumentsConfig({ APPLICATION_PDF_CHECKSUM_KEY: K1 });
+    const config = loadDocumentsConfig({ NODE_ENV: 'test', APPLICATION_PDF_CHECKSUM_KEY: K1 });
     expect(config.checksumKey).toBe(K1);
     for (const text of [JSON.stringify(config), inspect(config), JSON.stringify({ ...config })]) {
       expect(text).not.toContain('fake-application-pdf');
     }
     expect(Object.keys(config)).toEqual(['chromiumPath', 'renderTimeoutMs']);
+  });
+
+  it('TC-R1-35-16 (documents) an example key is refused outside development and test', () => {
+    const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+    // The line is a comment in the file: the setting is optional.
+    const value = /^# APPLICATION_PDF_CHECKSUM_KEY=(\S+)$/m.exec(example)?.[1] ?? '';
+    expect(value.length).toBeGreaterThanOrEqual(32);
+    for (const env of [{ NODE_ENV: 'production' }, {}, { NODE_ENV: '' }, { NODE_ENV: 'staging' }]) {
+      const error = configError({ ...env, APPLICATION_PDF_CHECKSUM_KEY: value });
+      expect(error.variables).toEqual(['APPLICATION_PDF_CHECKSUM_KEY']);
+      expect(error.message).not.toContain(value);
+      const own = loadDocumentsConfig({ ...env, APPLICATION_PDF_CHECKSUM_KEY: 'k'.repeat(32) });
+      expect(own.checksumKey).toBe('k'.repeat(32));
+    }
+    for (const NODE_ENV of ['development', 'test']) {
+      const config = loadDocumentsConfig({ NODE_ENV, APPLICATION_PDF_CHECKSUM_KEY: value });
+      expect(config.checksumKey).toBe(value);
+    }
   });
 
   it('TC-R1-76-16 a production worker refuses a key that starts with fake-', () => {

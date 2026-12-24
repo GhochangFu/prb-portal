@@ -115,6 +115,29 @@ describe('the row values of a database error', () => {
     expectSafeLine(logs, [...item.texts, 'job failed']);
   });
 
+  // A data error (class 22) has the bad value in its message, so also in its stack.
+  it.each([
+    { form: 'the error', wrap: (error: Error) => error },
+    { form: 'the cause', wrap: (error: Error) => new Error('save failed', { cause: error }) },
+    { form: 'in an AggregateError', wrap: (error: Error) => new AggregateError([error], 'tries') },
+    {
+      form: 'a field',
+      wrap: (error: Error) => Object.assign(new Error('save failed'), { original: error }),
+    },
+  ])('TC-R1-35-18 (data error) $form: the line has no message with a value', ({ wrap }) => {
+    const value = '1c9f-not-a-uuid-9876500001';
+    const make = (): Error =>
+      Object.assign(new Error(`invalid input syntax for type uuid: "${value}"`), { code: '22P02' });
+    const { logger, logs } = capture();
+    logger.error({ err: wrap(make()) }, 'job failed');
+    logger.error(wrap(make()));
+    expect(logs.text.trimEnd().split('\n')).toHaveLength(2);
+    expect(logs.text).toContain('job failed');
+    expect(logs.text).toContain('[Redacted]');
+    expect(logs.text).toContain('error-detail.test.ts');
+    expect(logs.text).not.toContain(value);
+  });
+
   it('TC-R1-35-18 (logger, error alone) the error as the only argument', () => {
     const { logger, logs } = capture();
     logger.error(pgError());
