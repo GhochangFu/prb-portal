@@ -27,6 +27,7 @@ import {
   approveVersion,
   collectRecheck,
   compareVersions,
+  draftWritersOf,
   labelsOf,
   listDriveStates,
   listVersions,
@@ -42,6 +43,7 @@ import {
   runTestCandidates,
   seatMatrixView,
   storeRecheck,
+  versionOrigin,
   type ApplicationSource,
   type CentralTables,
   type Db,
@@ -55,10 +57,18 @@ import {
   type Refusal,
   type Trx,
   type VersionEntry,
+  type VersionKey,
 } from '@prb/drive-config/publish';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { CodedHttpException, LOGGER } from '@prb/http';
-import { PERMISSIONS, allows, findStaffById, type StaffAccount, type StaffGrant } from '@prb/staff';
+import {
+  PERMISSIONS,
+  activeSuperAdmins,
+  allows,
+  findStaffById,
+  type StaffAccount,
+  type StaffGrant,
+} from '@prb/staff';
 import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
@@ -77,6 +87,7 @@ import {
   type RecheckSummary,
   type StateBody,
   type VersionBody,
+  type VersionDecision,
   type VersionItem,
   type VersionListBody,
 } from './drive-publish.dto.js';
@@ -108,6 +119,7 @@ const STATUS: Record<Refusal['code'], number> = {
   version_not_found: 404,
   recheck_not_found: 404,
   approver_is_preparer: 403,
+  approver_changed_draft: 403,
   invalid_state: 409,
   version_in_progress: 409,
   version_not_newer: 409,
@@ -244,7 +256,8 @@ export class DrivePublishService {
   }
 
   // Route 3: 1 version with the result of its stored test candidates, its newest re-check list in
-  // short (null when the version has no re-check list), the labels of the fields and the
+  // short (null when the version has no re-check list), the decision that the caller can make and the
+  // source of its draft (R1-108), the labels of the fields and the
   // documents of its configuration (empty maps when the content cannot be loaded) and its seat
   // matrix (R1-11; null when it has none or the content cannot be loaded). 1 audit event
   // drive_config.version_read.
@@ -265,6 +278,9 @@ export class DrivePublishService {
           if (item === undefined) throw coded('version_not_found');
           const testCandidates = await runTestCandidates(trx, driveCode, version);
           const recheck = await this.recheckSummary(trx, call, driveCode, version);
+          const key = { driveCode, version, contentHash: item.contentHash };
+          const decision = await this.decisionOf(trx, call, item, key);
+          const origin = await versionOrigin(trx, key);
           const config = await readVersionConfig(trx, driveCode, version);
           return {
             driveCode,
@@ -273,6 +289,8 @@ export class DrivePublishService {
             ...item,
             testCandidates,
             recheck,
+            decision,
+            origin,
             labels: config.ok ? labelsOf(config.config) : { fields: {}, documents: {} },
             seatMatrix: config.ok ? seatMatrixView(config.config) : null,
           };
@@ -718,6 +736,28 @@ export class DrivePublishService {
       notEligible: view.notEligibleCount,
       feeChanged: view.feeChangedCount,
       otherVersion: view.otherVersionCount,
+    };
+  }
+
+  // Why the caller cannot decide on a prepared version, and whether an active super admin is left who
+  // can (R1-108, owner answer Q1 (a)). null: the version is not prepared.
+  private async decisionOf(
+    db: Transaction<unknown>,
+    call: PublishCall,
+    item: VersionItem,
+    key: VersionKey,
+  ): Promise<VersionDecision | null> {
+    if (item.state !== 'prepared') return null;
+    const writers = await draftWritersOf(db, key);
+    const preparer = item.preparedBy?.id;
+    const mine = (id: string): VersionDecision['mine'] => {
+      if (id === preparer) return 'preparer';
+      return writers.has(id) ? 'writer' : null;
+    };
+    const admins = await activeSuperAdmins(db);
+    return {
+      mine: mine(call.actor.id),
+      anySuperAdminLeft: admins.some((admin) => mine(admin.id) === null),
     };
   }
 
