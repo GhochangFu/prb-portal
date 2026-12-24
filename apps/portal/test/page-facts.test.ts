@@ -40,6 +40,7 @@ function apiDefault(name: string): number {
 describe('the facts of the texts', () => {
   it('TC-R1-104-32 the times and the limit of the codes', () => {
     const otp = loadOtpConfig({
+      NODE_ENV: 'test',
       OTP_HMAC_KEY: 'x'.repeat(32),
       NOTIFY_JOB_KEY: Buffer.alloc(32).toString('base64'),
     });
@@ -68,7 +69,7 @@ describe('the facts of the texts', () => {
       { theme: 'dark', size: '120', returnTo: '/' },
       { secure: true },
     );
-    expect(setCookies).toHaveLength(1);
+    expect(setCookies).toHaveLength(2);
     expect(setCookies.join('\n')).not.toMatch(/max-age|expires/i);
 
     const names = [

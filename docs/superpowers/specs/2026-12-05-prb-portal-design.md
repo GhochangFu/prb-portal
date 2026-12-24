@@ -878,7 +878,8 @@ gateways: BillDesk, HDFC PayU, CCAvenue, SBI ePay, HDFC BillDesk v2 and HDFC Raz
    **Hourly anchor (my call, revision 3).** Each hour, the worker service also writes the last
    hash of each audit chain to the write-once storage. A person with the highest database right
    then cannot change rows and calculate the chain again without a mismatch against an anchor.
-5. **Retention.** The retention period is an open item (§19). The design must allow a long period.
+5. **Retention.** The Board keeps the audit log for 10 years after the end of the recruitment (owner
+   decision of 2026-12-24, §19 item 3).
 
 ## 15. Load and capacity
 
@@ -1005,7 +1006,8 @@ The worker writes one row of `notification_log` for each message: the time, the 
 template, the status, the provider ID, and since R1-113 the subject, the text, the full recipient
 and the end time of an OTP (owner decision D1 of 2026-12-23, §16). The rows are for questions of
 candidates and for queries. Staff search them in the admin console, where an OTP code shows only
-after it ended (owner decision D2, R1-114). The retention period is open item 3 (§19).
+after it ended (owner decision D2, R1-114). The retention period is 10 years after the end of the
+recruitment (owner decision of 2026-12-24, §19 item 3).
 
 ## 19. Open items
 
@@ -1013,7 +1015,7 @@ after it ended (owner decision D2, R1-114). The retention period is open item 3 
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------- |
 | 1   | Payment gateway and merchant contract holder                                                                                                                 | Board                       | Go-live of release 1      |
 | 2   | First cloud: Azure or AWS                                                                                                                                    | Project owner               | Start of the build        |
-| 3   | Retention period of the audit log and of candidate data                                                                                                      | Board, government rules     | Go-live of release 1      |
+| 3   | Retention period of the audit log and of candidate data. Closed: 10 years after the end of the recruitment (owner decision of 2026-12-24)                    | Board, government rules     | Closed                    |
 | 4   | SMS and email providers                                                                                                                                      | Project owner               | Go-live of release 1      |
 | 5   | DigiLocker integration                                                                                                                                       | Client                      | Later release             |
 | 6   | The first drive and its date                                                                                                                                 | Board                       | Release 1 plan            |

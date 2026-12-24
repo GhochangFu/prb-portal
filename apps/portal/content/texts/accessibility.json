@@ -1,0 +1,26 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      "The Board wants each candidate to be able to use this portal. We build it to the standard WCAG 2.1, level AA, and to the Guidelines for Indian Government Websites (GIGW).",
+      {
+        "list": [
+          "You can use 3 text sizes and 3 colour themes: Standard, Dark and High contrast.",
+          "You can use the portal with a keyboard and with a screen reader.",
+          "The portal is in English and Bengali."
+        ]
+      },
+      "Official accessibility check: [GAP: result and date, after the check]. If you have a problem with a page, call the helpdesk or write to {email}."
+    ],
+    "sections": []
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

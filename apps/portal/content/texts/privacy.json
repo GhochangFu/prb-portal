@@ -1,0 +1,146 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      "This policy tells you which personal data the West Bengal Police Recruitment Board collects on this portal, why, and what your rights are."
+    ],
+    "sections": [
+      {
+        "id": "our-promise",
+        "heading": "Our promise",
+        "blocks": [
+          {
+            "list": [
+              "We treat your personal data as confidential.",
+              "We do not sell or exchange your personal data.",
+              "We use your data only for recruitment, for the safety of the portal and when the law requires it.",
+              "We send you no advertising. We send only codes and messages about your account, your application and recruitments of the Board."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "data-that-we-collect",
+        "heading": "Data that we collect",
+        "blocks": [
+          {
+            "list": [
+              {
+                "label": "Account",
+                "text": "name, date of birth, mobile number and e-mail address"
+              },
+              {
+                "label": "Profile",
+                "text": "parents' names, gender, marital status, husband's name if it applies, category, religion, community, address, education and languages"
+              },
+              "Aadhaar number, only if you choose to give it",
+              {
+                "label": "Application",
+                "text": "your answers, photograph, signature and documents"
+              },
+              {
+                "label": "Messages",
+                "text": "the SMS and e-mails that we send to you"
+              },
+              {
+                "label": "Technical data",
+                "text": "IP address, time of a log-in or a request, and records of changes"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "why-we-use-it",
+        "heading": "Why we use it",
+        "blocks": [
+          {
+            "list": [
+              "to make and protect your account",
+              "to check your application against the rules of the recruitment",
+              "to run the examinations and tests, and to issue admit cards",
+              "to send you codes and important messages by SMS and e-mail",
+              "to find duplicate applications and misuse",
+              "to make statistics that do not name a person",
+              "to obey the law and the orders of a court"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "who-can-see-it",
+        "heading": "Who can see it",
+        "blocks": [
+          "Only authorised staff can see your data, and only for their work. Companies that run the servers or send the messages for the Board get only the data that they need for this work. We may give data to a government authority or a court when the law requires it, or to protect the rights of other persons."
+        ]
+      },
+      {
+        "id": "how-we-protect-it",
+        "heading": "How we protect it",
+        "blocks": [
+          {
+            "list": [
+              "The connection to the portal is encrypted.",
+              "Passwords are not stored as readable text, and an Aadhaar number is stored encrypted.",
+              "Uploaded files are private. They have no public link.",
+              "The system records each change of data."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "how-long-we-keep-it",
+        "heading": "How long we keep it",
+        "blocks": [
+          "We keep the data of an application, and the records of changes, for 10 years after the end of the recruitment."
+        ]
+      },
+      {
+        "id": "cookies",
+        "heading": "Cookies",
+        "blocks": [
+          "The portal uses only cookies that it needs to work. It has no advertising or tracking cookies.",
+          {
+            "list": [
+              {
+                "label": "Session cookie",
+                "text": "keeps you logged in. It ends after 30 minutes with no activity, and at the latest after 8 hours."
+              },
+              {
+                "label": "Device cookies",
+                "text": "1 helps us to recognise a device on which you logged in before, so that wrong log-in tries of another person do not stop you. It stays for 30 days. The other helps us to stop automatic programs. It stays for up to 1 year."
+              },
+              {
+                "label": "Display cookies",
+                "text": "keep your colour theme and text size until you close the browser."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "your-rights",
+        "heading": "Your rights",
+        "blocks": [
+          "You can see and correct your profile on this portal. The state of permanent residence and a submitted application have special rules. For other questions about your data, or for a complaint, contact [GAP: name or post, e-mail, telephone]."
+        ]
+      },
+      {
+        "id": "changes-of-this-policy",
+        "heading": "Changes of this policy",
+        "blocks": [
+          "We can change this policy. The new text is valid from the day on which we publish it here. The page shows the date of the last change."
+        ]
+      }
+    ]
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

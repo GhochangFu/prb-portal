@@ -1,0 +1,86 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      "The West Bengal Police Recruitment Board (WBPRB) selects the best persons for police and other uniformed posts. The recruitment is fair, impartial, transparent and based on merit, and it uses modern technology."
+    ],
+    "sections": [
+      {
+        "id": "how-the-board-started",
+        "heading": "How the Board started",
+        "blocks": [
+          "The Government of West Bengal set up the Board in July 2010, by Resolution No. 2624-PL of the Home (Police) Department. This followed the recommendations of the National Police Mission."
+        ]
+      },
+      {
+        "id": "posts-that-we-recruit-for",
+        "heading": "Posts that we recruit for",
+        "blocks": [
+          {
+            "list": [
+              {
+                "label": "West Bengal Police",
+                "text": "Constables, Sub-Inspectors and Lady Sub-Inspectors. This was the first task of the Board."
+              },
+              {
+                "label": "Kolkata Police",
+                "text": "Constables, Lady Constables, Sub-Inspectors, Sub-Inspectresses and Sergeants"
+              },
+              "Wireless Supervisors and Wireless Operators",
+              {
+                "label": "Other uniformed services",
+                "text": "Excise, Correctional Administration, Forest, Disaster Management and Civil Defence"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "what-we-do",
+        "heading": "What we do",
+        "blocks": [
+          {
+            "list": [
+              "We publish the advertisement of each recruitment, with its rules and dates.",
+              "We receive the applications on this portal.",
+              "We check the applications against the recruitment rules.",
+              "We arrange the tests and examinations of a recruitment, and we issue the admit cards.",
+              "We publish the notices and the results."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "about-this-portal",
+        "heading": "About this portal",
+        "blocks": [
+          "On this portal you make 1 account and 1 profile. You use them to apply for each recruitment of the Board. You can see your applications, continue a saved draft and download your application form."
+        ]
+      },
+      {
+        "id": "beware-of-fraud",
+        "heading": "Beware of fraud",
+        "blocks": [
+          "The Board selects candidates only by the published rules. No person can get you a post for money. The Board never asks for your password or an OTP by telephone, SMS or e-mail. If a person asks you for money or a code, tell the helpline and the police."
+        ]
+      },
+      {
+        "id": "our-office",
+        "heading": "Our office",
+        "blocks": [
+          "West Bengal Police Recruitment Board, {address}",
+          "Official website of the Board: {website}"
+        ]
+      }
+    ]
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

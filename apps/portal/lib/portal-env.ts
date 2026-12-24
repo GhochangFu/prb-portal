@@ -54,3 +54,18 @@ export function publicDrivesCopySeconds(): number {
   }
   return n;
 }
+
+/**
+ * PORTAL_SHOW_DRAFTS: 1 shows the help and policy texts that the Board has not approved, with the
+ * mark "Draft" (R1-104). Only for development: in production 1 throws, and the portal does not
+ * start (lib/start-check.ts). Default 0. Another value throws.
+ */
+export function showDrafts(): boolean {
+  const value = process.env.PORTAL_SHOW_DRAFTS;
+  if (value === undefined || value === '0') return false;
+  if (value !== '1') throw new Error('PORTAL_SHOW_DRAFTS must be 0 or 1');
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('PORTAL_SHOW_DRAFTS must be 0 or not set in production');
+  }
+  return true;
+}
