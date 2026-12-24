@@ -268,7 +268,7 @@ async function start(
     close,
     run: async () => {
       const job = await alerts.add(JOB, {}, { jobId: `run-${randomUUID()}` });
-      return job.waitUntilFinished(events, JOB_TIMEOUT);
+      return (await job.waitUntilFinished(events, JOB_TIMEOUT)) as unknown;
     },
     idle: () =>
       until(async () => {
@@ -303,21 +303,11 @@ beforeAll(async () => {
 beforeEach(async () => {
   prefix = `t108-${randomUUID().slice(0, 8)}`;
   memory.clear();
-  await direct(async (client) => {
-    for (const table of [
-      'notification_log',
-      'drive_config_alert',
-      'drive_config_record_request',
-      'drive_config_draft_test_set',
-      'drive_config_draft_writer',
-      'drive_config_draft',
-      'drive_config_publish',
-      'drive_config_version',
-      'staff_account',
-    ]) {
-      await client.query(`delete from ${table}`);
-    }
-  });
+  await direct((client) =>
+    client.query(
+      'delete from notification_log; delete from drive_config_alert; delete from drive_config_record_request; delete from drive_config_draft_test_set; delete from drive_config_draft_writer; delete from drive_config_draft; delete from drive_config_publish; delete from drive_config_version; delete from staff_account',
+    ),
+  );
   const made: Partial<Record<StaffKey, string>> = {};
   for (const key of Object.keys(STAFF) as StaffKey[]) {
     made[key] = await insertStaff(key, STAFF[key].role, STAFF[key].status);
@@ -411,7 +401,7 @@ describe('the alert of a recorded version', () => {
     const s = await start();
     await s.alerts.add('other-job', {}, { jobId: 'other' });
     await until(async () => (await s.alerts.getFailedCount()) === 1);
-    expect((await s.alerts.getJob('other'))?.failedReason).toBe('Error');
+    expect((await s.alerts.getJob('other'))?.failedReason).toBe('unknown_job');
     expect(linesOf(s.log, 'drive_alert_job_failed')).toHaveLength(1);
   });
 });

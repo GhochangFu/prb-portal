@@ -519,6 +519,9 @@ importers:
       '@prb/documents':
         specifier: workspace:*
         version: link:../../packages/documents
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
       '@prb/duplicates':
         specifier: workspace:*
         version: link:../../packages/duplicates
@@ -534,6 +537,9 @@ importers:
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify
+      '@prb/staff':
+        specifier: workspace:*
+        version: link:../../packages/staff
       '@prb/summary':
         specifier: workspace:*
         version: link:../../packages/summary

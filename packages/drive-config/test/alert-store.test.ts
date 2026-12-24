@@ -202,7 +202,7 @@ describe('the alerts of the records and the publishes', () => {
     expect(await pendingAlerts(app, LIMIT)).toEqual([]);
 
     const changes = await superuser(async (client) => {
-      const result = await client.query(
+      const result = await client.query<Record<string, unknown>>(
         "select db_user, actor_id, actor_role, count(*)::int as n from audit_change where table_name = 'drive_config_alert' and operation = 'UPDATE' and db_user = 'prb_app' group by 1, 2, 3",
       );
       return result.rows;
@@ -214,7 +214,7 @@ describe('the alerts of the records and the publishes', () => {
 
   it('TC-R1-108-120 (store) only a version that becomes live gives alerts', async () => {
     await markAll();
-    // Another drive: prepared, refused, prepared again and withdrawn.
+    // Another drive: prepared, refused, approved and withdrawn.
     await prepare(OTHER, 1);
     await step((trx) =>
       refuseVersion(trx, {
@@ -226,6 +226,7 @@ describe('the alerts of the records and the publishes', () => {
       }),
     );
     await prepare(OTHER, 1);
+    await approve(OTHER, 1);
     await step((trx) =>
       withdrawVersion(trx, {
         driveCode: OTHER,

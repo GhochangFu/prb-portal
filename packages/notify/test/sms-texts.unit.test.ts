@@ -165,6 +165,17 @@ const EMAIL_TABLE = [
     'WBPRB: your contact details were changed',
     'Your WBPRB contact details were changed. If it was not you, contact the WBPRB helpdesk.',
   ],
+  // R1-108: the alerts to the super admins.
+  [
+    'staff_config_recorded_email',
+    'WBPRB: a configuration version was recorded',
+    'Version {{version}} of the drive {{driveCode}} was recorded on {{time}}. You get this message because you are a super admin. If you do not know this change, open the version in the admin console and tell the technical team at once. Do not approve it.',
+  ],
+  [
+    'staff_config_published_email',
+    'WBPRB: a configuration version was published',
+    'Version {{version}} of the drive {{driveCode}} was published on {{time}}. Candidates see it now. You get this message because you are a super admin. If you do not know this change, tell the technical team at once.',
+  ],
 ];
 
 const END = new Date('2026-12-07T10:10:00.000Z');

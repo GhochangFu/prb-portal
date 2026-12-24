@@ -274,6 +274,12 @@ const APPLICATION_EDITED_EMAIL = {
   variables: ['applicationNo'],
 } as const;
 
+// The same parts of the 2 alerts to the super admins (R1-108).
+const CONFIG_VERSION = 'Version {{version}} of the drive {{driveCode}}';
+const CONFIG_ALERT_REASON =
+  'You get this message because you are a super admin. If you do not know this change';
+const CONFIG_ALERT_VARIABLES = ['driveCode', 'version', 'time'] as const;
+
 // The e-mail templates that are not OTP templates.
 const EMAIL_NOTICES: readonly EmailTemplate[] = [
   {
@@ -297,6 +303,21 @@ const EMAIL_NOTICES: readonly EmailTemplate[] = [
   { code: 'application_edited_email_en', ...APPLICATION_EDITED_EMAIL },
   { code: 'application_edited_email_bn', ...APPLICATION_EDITED_EMAIL },
   ...Object.values(CONTACT_REQUEST_TEXTS).map(contactRequestEmail),
+  // R1-108 (owner answer Q8): the alerts to the super admins. No name, no reason and no link.
+  {
+    code: 'staff_config_recorded_email',
+    channel: 'email',
+    subject: 'WBPRB: a configuration version was recorded',
+    text: `${CONFIG_VERSION} was recorded on {{time}}. ${CONFIG_ALERT_REASON}, open the version in the admin console and tell the technical team at once. Do not approve it.`,
+    variables: CONFIG_ALERT_VARIABLES,
+  },
+  {
+    code: 'staff_config_published_email',
+    channel: 'email',
+    subject: 'WBPRB: a configuration version was published',
+    text: `${CONFIG_VERSION} was published on {{time}}. Candidates see it now. ${CONFIG_ALERT_REASON}, tell the technical team at once.`,
+    variables: CONFIG_ALERT_VARIABLES,
+  },
 ];
 
 // The registry with the OTP e-mail texts for the life of a code OTP_TTL_SECONDS (owner review 2
@@ -508,7 +529,7 @@ function isUnicode(text: string): boolean {
 
 // 'dd/MM/yyyy HH:mm:ss' in Indian time, with the part of a second cut off. It uses only UTC fields,
 // so the time zone of the process has no effect.
-function formatIndianTime(date: Date): string {
+export function formatIndianTime(date: Date): string {
   const local = new Date(date.getTime() + INDIAN_OFFSET_MS);
   const two = (value: number): string => String(value).padStart(2, '0');
   const day = [two(local.getUTCDate()), two(local.getUTCMonth() + 1), local.getUTCFullYear()];

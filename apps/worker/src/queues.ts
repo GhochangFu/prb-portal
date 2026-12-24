@@ -18,6 +18,7 @@ export const QUEUES = {
   filePrintSweep: 'file-print-sweep',
   documents: 'documents',
   documentsSweep: 'documents-sweep',
+  driveAlert: 'drive-alert',
 } as const;
 
 // The audit jobs: audit-link on the queue `audit-link`, the other 2 on the queue `audit`. Each
@@ -63,3 +64,8 @@ export const DOCUMENT_JOBS = {
   sweep: 'documents-sweep',
 } as const;
 export const DOCUMENTS_SWEEP_INTERVAL_MS = 60_000;
+
+// The alerts to the super admins (R1-108), on the queue with the same name. The name is also the ID
+// of its job scheduler.
+export const DRIVE_ALERT_JOBS = { send: 'drive-alert' } as const;
+export const DRIVE_ALERT_INTERVAL_MS = 60_000;

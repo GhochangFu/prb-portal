@@ -35,6 +35,7 @@ export {
   TEMPLATES,
   checkTemplateUse,
   createTemplateRenderer,
+  formatIndianTime,
   templatesFor,
   unregisteredSmsCodes,
   validateTemplates,
