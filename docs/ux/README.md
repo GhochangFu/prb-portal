@@ -202,8 +202,9 @@ now use this layout. It uses the same tokens, fonts and colours as before.
 
 **Profile (p08)**
 
+- "5 of 5 sections complete" in the page head, 1 time only (R1-121).
 - A summary at the top: initials, name, registration number, "Mobile number verified", "Email ID
-  verified" and "5 of 5 sections complete".
+  verified" and the progress bar of the sections.
 - A section list on the left with a tick for each complete section.
 - Each section is a read view with the values in 2 columns and an "Edit" button. "Edit" opens the
   same fields as the application form.

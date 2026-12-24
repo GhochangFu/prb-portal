@@ -5,14 +5,17 @@
 // R1-69: an application with the payment state 'not_required' (fee 0) is complete at the submit:
 // the panel says so and shows no "Pay the fee" button and no payment note.
 // R1-97: the confirmation is a navy band with a tick, and the PDF link is its main action.
+// R1-121: the period in which some answers can still change, when the server gives one.
 import type { DraftView } from '@prb/application/form';
 import { Button, Icon, formatDateTime, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { DateLine } from '../../dashboard/texts';
 import { SECTION_HEADING_ID, useSettleOnMount } from '../ApplyLive';
 import { ApplicationPdfLink } from './ApplicationPdfLink';
+import { EditPeriod } from './EditPeriod';
 
 const PAY_NOTE_ID = 'rb-pay-note';
+const EDIT_KEYS = { one: 'submitted.edit.one', many: 'submitted.edit.many' } as const;
 
 export function SubmittedPanel({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
   useSettleOnMount();
@@ -45,6 +48,11 @@ export function SubmittedPanel({ lang, view }: { lang: Lang; view: DraftView }):
         </p>
       )}
       {complete ? <p className="rb-submitted-text">{t(lang, 'submitted.complete')}</p> : null}
+      {view.editWindow === null ? null : (
+        <div className="rb-submitted-edit">
+          <EditPeriod lang={lang} view={view} edit={view.editWindow} keys={EDIT_KEYS} />
+        </div>
+      )}
       <div className="rb-submitted-actions">
         {complete ? null : (
           <div>

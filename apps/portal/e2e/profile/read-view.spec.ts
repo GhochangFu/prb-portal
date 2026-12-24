@@ -44,7 +44,7 @@ test.describe('the profile read view', () => {
     await expect(card.locator('.rb-profile-id')).toContainText('Registration no. WBPRB26R0000001');
     await expect(card.locator('.rb-verified')).toContainText('Mobile number verified');
     await expect(card.locator('.rb-verified')).toContainText('Email ID verified');
-    await expect(card.locator('.rb-profile-meter')).toContainText('5 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('5 of 5 sections complete');
     await expect(card.getByText('You can apply to open advertisements.')).toBeVisible();
     const progress = card.locator('progress');
     await expect(progress).toHaveAttribute('max', '5');
@@ -123,7 +123,7 @@ test.describe('the profile read view', () => {
     await page.goto('/profile');
 
     const card = page.locator('.rb-profile-card');
-    await expect(card.locator('.rb-profile-meter')).toContainText('1 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('1 of 5 sections complete');
     await expect(card.locator('progress')).toHaveAttribute('value', '1');
 
     const links = sectionLinks(page);

@@ -169,7 +169,7 @@ test.describe('the behaviour of the profile forms in layout A', () => {
     const notices = async (): Promise<void> => {
       await expect(page.getByText(t('en', 'profile.pending.personal'))).toBeVisible();
       await expect(page.getByText(t('en', 'profile.pending.education'))).toBeVisible();
-      await expect(page.locator('.rb-profile-meter')).toContainText('3 of 5 sections complete');
+      await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('3 of 5 sections complete');
     };
 
     await open(page, '/profile?edit=address');

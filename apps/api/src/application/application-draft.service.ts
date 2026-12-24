@@ -65,7 +65,7 @@ import {
   type PaymentState,
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
-import { DRIVE_CODE_PATTERN, type DriveFacts } from '@prb/drives';
+import { DRIVE_CODE_PATTERN, editsLeftOf, type DriveFacts } from '@prb/drives';
 import {
   REQUIRED_SECTIONS,
   canStartOf,
@@ -189,6 +189,8 @@ export interface SubmittedFacts {
   submittedAt: Date;
   place: string;
   paymentState: PaymentState;
+  /** R1-121: 0 when the server refuses each edit of the application (held, cancelled, none left). */
+  editsLeft: number;
 }
 
 // The draft of the account of a request (planner decision P7).
@@ -471,12 +473,7 @@ export class ApplicationDraftService {
         applicant,
         now,
         state: 'submitted',
-        submitted: {
-          applicationNo: application.applicationNo,
-          submittedAt: application.submittedAt,
-          place: application.place,
-          paymentState: read.paymentState,
-        },
+        submitted: read.submitted,
       };
     }
     // The draft keeps the version it started with (design §8.4): a new version changes the draft
@@ -742,8 +739,8 @@ export class ApplicationDraftService {
     account: CandidateAccount,
     draftVersion: number,
   ): Promise<DraftView> {
-    const submitted = await this.submittedOf(req, current, db, account.id);
-    const { drive, facts, fieldValues, applicant, application } = submitted;
+    const read = await this.submittedOf(req, current, db, account.id);
+    const { drive, facts, fieldValues, applicant, application } = read;
     const window = windowOf(drive.facts, this.runtime.now());
     const row: ViewRow = {
       version: draftVersion,
@@ -762,13 +759,8 @@ export class ApplicationDraftService {
       row,
       facts,
       applicant,
-      {
-        applicationNo: application.applicationNo,
-        submittedAt: application.submittedAt,
-        place: application.place,
-        paymentState: submitted.paymentState,
-      },
-      submitted.profile,
+      read.submitted,
+      read.profile,
     );
   }
 
@@ -785,9 +777,20 @@ export class ApplicationDraftService {
       throw new Error('the payment state is not readable');
     }
     const fieldValues = formValuesOf(drive.rules, application.columns);
+    const submitted: SubmittedFacts = {
+      applicationNo: application.applicationNo,
+      submittedAt: application.submittedAt,
+      place: application.place,
+      paymentState: application.paymentState,
+      // As checkState of the edit service; the view checks the dates and the fields of the window.
+      editsLeft:
+        application.state === 'submitted'
+          ? editsLeftOf(drive.facts.editWindow?.maxEdits ?? 0, application.editCount)
+          : 0,
+    };
     return {
       application,
-      paymentState: application.paymentState,
+      submitted,
       drive,
       facts,
       fieldValues,
