@@ -56,7 +56,7 @@ test('TC-R1-108-48 the posts work with no script: add, save, check and remove', 
     await fillPost(page, 1, POSTS[1] ?? {});
     await press(page, 'Save the posts');
     await saved(page);
-    await expect(page).toHaveURL(new RegExp(`/${id}\\?notice=posts-saved&check=1#posts$`));
+    await expect(page).toHaveURL(`${DRAFTS}/${id}?notice=posts-saved&check=1#posts`);
     await expectPost(page, 0, POSTS[0] ?? {});
     await expectPost(page, 1, POSTS[1] ?? {});
 
@@ -116,7 +116,7 @@ test('TC-R1-108-91 a refused save shows each typed value and changes nothing', a
       await expect(main.getByRole('cell', { name: text, exact: true })).toHaveCount(1);
     }
     await page.getByRole('link', { name: 'Go back to the draft', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${DRAFTS}/${id}#posts$`));
+    await expect(page).toHaveURL(`${DRAFTS}/${id}#posts`);
     await expectPost(page, 0, { code: '', nameEn: '', nameBn: '', total: '' });
     await expectPost(page, 1, { code: '', nameEn: '', nameBn: '', total: '' });
   } finally {

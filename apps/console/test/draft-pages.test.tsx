@@ -396,6 +396,13 @@ const draftTitle = async (query: Query = {}): Promise<unknown> =>
   (await draftPage.generateMetadata(pageOf(ID, query))).title;
 const textOf = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
+// The text between 2 texts. `undefined`: one of them is not there.
+function between(text: string, start: string, end: string): string | undefined {
+  const [, ...rest] = text.split(start);
+  const parts = rest.join(start).split(end);
+  return parts.length > 1 ? parts[0] : undefined;
+}
+
 // The names and the values of the controls of the form of an action.
 function formOf(html: string, action: string): { form: string; values: Record<string, string> } {
   const form =
@@ -404,8 +411,7 @@ function formOf(html: string, action: string): { form: string; values: Record<st
     ) ?? '';
   const values: Record<string, string> = {};
   for (const [input] of form.matchAll(/<input[^>]*>/g)) {
-    const at = (name: string): string | undefined =>
-      new RegExp(` ${name}="([^"]*)"`).exec(input)?.[1];
+    const at = (name: string): string | undefined => between(input, ` ${name}="`, '"');
     if (at('type') === 'radio' && !input.includes(' checked=""')) continue;
     values[at('name') ?? ''] = at('value') ?? '';
   }
@@ -413,9 +419,10 @@ function formOf(html: string, action: string): { form: string; values: Record<st
 }
 // The text of the error of a field.
 const errorAt = (html: string, field: string): string =>
-  (
-    new RegExp(`<p class="rb-error-msg" id="${field}-error">(.*?)</p>`).exec(html)?.[1] ?? ''
-  ).replace(/<[^>]*>/g, '');
+  (between(html, `<p class="rb-error-msg" id="${field}-error">`, '</p>') ?? '').replace(
+    /<[^>]*>/g,
+    '',
+  );
 
 describe('the forms of a draft', () => {
   it('TC-R1-108-47 (forms) 1 form for each part, with its token, the revision and the values', async () => {
