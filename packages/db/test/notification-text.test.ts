@@ -1,5 +1,6 @@
 // R1-113, central migration 0033: the subject, the text, the full recipient and the end time of a
-// message in notification_log (owner decision D1). The rights and the triggers do not change.
+// message in notification_log (owner decision D1), and the rights of the logins on them. The
+// triggers do not change.
 import { randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import pg from 'pg';
@@ -89,6 +90,27 @@ async function asApp<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
   } finally {
     await client.end();
   }
+}
+
+async function ensureSqlUser(): Promise<void> {
+  await withAdmin(world, 'postgres', async (admin) => {
+    const found = await admin.query("select 1 from pg_roles where rolname = 'sql_user_1'");
+    if (found.rows.length === 0) await createLogin(admin, SQL_USER_1, 'prb_read');
+    await admin.query('grant connect on database prb_central to sql_user_1');
+  });
+}
+
+// The SQLSTATE of 2 updates, a delete and a truncate.
+async function refusedChanges(client: pg.Client, row: Row): Promise<(string | undefined)[]> {
+  const id = [row.job_id];
+  return [
+    await sqlState(
+      client.query("update notification_log set message_text = 'x' where job_id = $1", id),
+    ),
+    await sqlState(client.query("update notification_log set recipient = 'x'")),
+    await sqlState(client.query('delete from notification_log where job_id = $1', id)),
+    await sqlState(client.query('truncate notification_log')),
+  ];
 }
 
 function rowOf(client: pg.Client, jobId: unknown): Promise<Record<string, unknown> | undefined> {
@@ -204,63 +226,78 @@ describe('migration 0033: the text of a message in notification_log', () => {
     });
   });
 
-  // R1-117: prb_admin, the login of the admin group of the API, is a member of prb_app.
-  it.each(['prb_app', 'prb_admin'])(
-    'TC-R1-113-04 %s can insert and select the new values only, prb_read cannot select them',
-    async (login) => {
-      await world.stateC();
-      await withAdmin(world, 'postgres', async (admin) => {
-        const found = await admin.query("select 1 from pg_roles where rolname = 'sql_user_1'");
-        if (found.rows.length === 0) await createLogin(admin, SQL_USER_1, 'prb_read');
-        await admin.query('grant connect on database prb_central to sql_user_1');
-      });
-      const row = newRow();
-      const as = <T>(fn: (client: pg.Client) => Promise<T>): Promise<T> =>
-        login === 'prb_app'
-          ? asApp(fn)
-          : withLogin(world, { user: login, password: ADMIN_PASSWORD }, CENTRAL, fn);
-      const before = await as(async (client) => {
-        const who = await client.query('select session_user as login');
-        expect(who.rows).toEqual([{ login }]);
-        await insert(client, row);
-        const saved = await rowOf(client, row.job_id);
-        const id = [row.job_id];
-        const states = [
-          await sqlState(
-            client.query("update notification_log set message_text = 'x' where job_id = $1", id),
-          ),
-          await sqlState(
-            client.query("update notification_log set recipient = 'x' where job_id = $1", id),
-          ),
-          await sqlState(client.query('delete from notification_log where job_id = $1', id)),
-        ];
-        expect(states).toEqual(['42501', '42501', '42501']);
-        return saved;
-      });
-      expect(before).toMatchObject({
-        subject: null,
+  // The candidate login adds the row and finds a job by its ID. It cannot read a message, because the
+  // text of a live OTP is in clear.
+  it('TC-R1-113-04 prb_app can insert and select only the job ID, prb_read cannot select', async () => {
+    await world.stateC();
+    await ensureSqlUser();
+    const row = newRow();
+    const id = [row.job_id];
+    await asApp(async (client) => {
+      const who = await client.query('select session_user as login');
+      expect(who.rows).toEqual([{ login: 'prb_app' }]);
+      await insert(client, row);
+      const found = await client.query('select job_id from notification_log where job_id = $1', id);
+      expect(found.rows).toEqual([{ job_id: row.job_id }]);
+      for (const what of ['subject', 'message_text', 'recipient', 'expires_at', 'id', '*']) {
+        const read = client.query(`select ${what} from notification_log where job_id = $1`, id);
+        expect(await sqlState(read), what).toBe('42501');
+      }
+      // A column in the condition is a read too.
+      const guess = client.query(
+        "select job_id from notification_log where message_text like '4%'",
+      );
+      expect(await sqlState(guess)).toBe('42501');
+      expect(await refusedChanges(client, row)).toEqual(['42501', '42501', '42501', '42501']);
+    });
+    await withLogin(world, SQL_USER_1, CENTRAL, async (client) => {
+      for (const what of ['subject', 'message_text', 'recipient', 'expires_at', 'job_id']) {
+        expect(await sqlState(client.query(`select ${what} from notification_log`)), what).toBe(
+          '42501',
+        );
+      }
+    });
+    await withAdmin(world, CENTRAL, async (client) => {
+      expect(await rowOf(client, row.job_id)).toMatchObject({
         message_text: SMS_TEXT,
         recipient: '9876500001',
-        expires_at: new Date('2026-12-07T10:10:00.000Z'),
       });
-      await withLogin(world, SQL_USER_1, CENTRAL, async (client) => {
-        const states = [
-          await sqlState(client.query('select subject from notification_log')),
-          await sqlState(client.query('select message_text from notification_log')),
-          await sqlState(client.query('select recipient from notification_log')),
-          await sqlState(client.query('select expires_at from notification_log')),
-        ];
-        expect(states).toEqual(['42501', '42501', '42501', '42501']);
-      });
-      await withAdmin(world, CENTRAL, async (client) => {
-        expect(await rowOf(client, row.job_id)).toEqual(before);
-        const right = await client.query(
-          "select has_any_column_privilege('prb_read', 'notification_log', 'SELECT') as ok",
-        );
-        expect(right.rows).toEqual([{ ok: false }]);
-      });
-    },
-  );
+      const columns = await client.query<{ login: string; name: string }>(
+        "select l as login, a.attname as name from (values ('prb_app'), ('prb_read')) v(l) cross join pg_attribute a where a.attrelid = 'public.notification_log'::regclass and a.attnum > 0 and not a.attisdropped and has_column_privilege(l, a.attrelid, a.attnum, 'SELECT') order by 1, 2",
+      );
+      expect(columns.rows).toEqual([{ login: 'prb_app', name: 'job_id' }]);
+    });
+  });
+
+  // R1-117: prb_admin is a member of prb_app. Its right to read the messages is its own grant.
+  it('TC-R1-113-33 prb_admin can select the messages with its own grant, and cannot change a row', async () => {
+    await world.stateC();
+    const row = newRow();
+    await asApp((client) => insert(client, row));
+    await withLogin(
+      world,
+      { user: 'prb_admin', password: ADMIN_PASSWORD },
+      CENTRAL,
+      async (client) => {
+        expect(await rowOf(client, row.job_id)).toMatchObject({
+          subject: null,
+          message_text: SMS_TEXT,
+          recipient: '9876500001',
+          expires_at: new Date('2026-12-07T10:10:00.000Z'),
+        });
+        expect(await refusedChanges(client, row)).toEqual(['42501', '42501', '42501', '42501']);
+      },
+    );
+    await withAdmin(world, CENTRAL, async (client) => {
+      const grants = await client.query(
+        "select grantee, privilege_type as right from information_schema.role_table_grants where table_schema = 'public' and table_name = 'notification_log' and grantee in ('prb_app', 'prb_admin', 'prb_read', 'PUBLIC') order by 1, 2",
+      );
+      expect(grants.rows).toEqual([
+        { grantee: 'prb_admin', right: 'SELECT' },
+        { grantee: 'prb_app', right: 'INSERT' },
+      ]);
+    });
+  });
 
   it('TC-R1-113-28 (1) only a sent SMS row needs the DLT template ID', async () => {
     await world.stateC();
