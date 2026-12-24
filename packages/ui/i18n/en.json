@@ -37,11 +37,11 @@
   "footer.linkQuery": "Raise a query",
   "footer.linkFaq": "FAQs",
   "footer.linkFeedback": "Feedback",
+  "footer.linkAbout": "About us",
   "footer.linkSitemap": "Sitemap",
   "footer.policyWebsite": "Website policy",
   "footer.policyPrivacy": "Privacy policy",
   "footer.policyTerms": "Terms of use",
-  "footer.policyRefund": "Refund and cancellation policy",
   "footer.policyHyperlink": "Hyperlink policy",
   "footer.policyCopyright": "Copyright policy",
   "footer.policyAccessibility": "Accessibility statement",
@@ -848,5 +848,11 @@
   "preview.lockEdit.one": "After you submit, you can change some answers 1 time, only in this period: {from} to {to}.",
   "preview.lockEdit.many": "After you submit, you can change some answers up to {count} times, only in this period: {from} to {to}.",
   "preview.lockEdit.fields": "Answers that you can change: {fields}.",
-  "submit.lockedEdit": "You submitted this application. You can change some answers only in the edit window."
+  "submit.lockedEdit": "You submitted this application. You can change some answers only in the edit window.",
+  "text.draftTitle": "Draft",
+  "text.draftBody": "The Board has not approved this text yet. This page is not public.",
+  "text.onlyEnglish": "This text is only in English now.",
+  "text.sections": "On this page",
+  "sitemap.lead": "All public pages of this portal.",
+  "sitemap.start": "Home and account"
 }

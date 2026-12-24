@@ -6,7 +6,7 @@ import type { Lang } from '../text/i18n.js';
 import type { SiteSettings } from '../text/site-settings.js';
 import { PortalFooter } from './PortalFooter.js';
 import { PortalHeader, type PortalUser } from './PortalHeader.js';
-import type { PortalNavKey } from './routes.js';
+import type { GatedPage, PortalNavKey } from './routes.js';
 import type { DisplayChange } from './UtilityBar.js';
 
 export interface PortalShellProps {
@@ -17,6 +17,8 @@ export interface PortalShellProps {
   settings: SiteSettings;
   /** A calendar date, `YYYY-MM-DD`. */
   lastUpdated: string;
+  /** The pages with an approved text, for the links of the footer. */
+  publicPages?: readonly GatedPage[] | undefined;
   user?: PortalUser | undefined;
   currentNav?: PortalNavKey | undefined;
   /** `true` when this page is a part of `currentNav`, not its own page. Default `page`. */
@@ -32,6 +34,7 @@ export function PortalShell({
   display,
   settings,
   lastUpdated,
+  publicPages,
   user,
   currentNav,
   currentNavMatch,
@@ -54,7 +57,12 @@ export function PortalShell({
       <main id="main" className="rb-page" tabIndex={-1}>
         {children}
       </main>
-      <PortalFooter lang={lang} settings={settings} lastUpdated={lastUpdated} />
+      <PortalFooter
+        lang={lang}
+        settings={settings}
+        lastUpdated={lastUpdated}
+        publicPages={publicPages}
+      />
     </div>
   );
 }

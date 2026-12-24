@@ -638,6 +638,10 @@ html[lang='bn'] .rb-portal .rb-bar-in {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.6fr);
   gap: 0.5rem 1.5rem;
 }
+/* No public policy (R1-104): 2 columns. */
+.rb-portal .rb-footer-in:not(:has(> :nth-child(3))) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 .rb-portal .rb-footer h2 {
   font-size: 0.8125rem;
   line-height: 1.25rem;
@@ -665,7 +669,8 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
   padding-bottom: 0.5rem;
 }
 @media (width < 768px) {
-  .rb-portal .rb-footer-in {
+  .rb-portal .rb-footer-in,
+  .rb-portal .rb-footer-in:not(:has(> :nth-child(3))) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

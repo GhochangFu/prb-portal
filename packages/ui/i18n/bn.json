@@ -37,11 +37,11 @@
   "footer.linkQuery": "প্রশ্ন পাঠান",
   "footer.linkFaq": "সাধারণ প্রশ্ন",
   "footer.linkFeedback": "মতামত",
+  "footer.linkAbout": "আমাদের সম্পর্কে",
   "footer.linkSitemap": "সাইটম্যাপ",
   "footer.policyWebsite": "ওয়েবসাইট নীতি",
   "footer.policyPrivacy": "গোপনীয়তা নীতি",
   "footer.policyTerms": "ব্যবহারের শর্তাবলি",
-  "footer.policyRefund": "ফেরত ও বাতিল নীতি",
   "footer.policyHyperlink": "হাইপারলিঙ্ক নীতি",
   "footer.policyCopyright": "কপিরাইট নীতি",
   "footer.policyAccessibility": "অ্যাক্সেসিবিলিটি বিবৃতি",
@@ -848,5 +848,11 @@
   "preview.lockEdit.one": "জমা দেওয়ার পরে আপনি কিছু উত্তর ১ বার সংশোধন করতে পারবেন, শুধু এই সময়ের মধ্যে: {from} থেকে {to}।",
   "preview.lockEdit.many": "জমা দেওয়ার পরে আপনি কিছু উত্তর সর্বাধিক {count} বার সংশোধন করতে পারবেন, শুধু এই সময়ের মধ্যে: {from} থেকে {to}।",
   "preview.lockEdit.fields": "যে উত্তরগুলি সংশোধন করা যাবে: {fields}।",
-  "submit.lockedEdit": "আপনি এই আবেদন জমা দিয়েছেন। কিছু উত্তর শুধু সংশোধনের সময়ের মধ্যে পরিবর্তন করা যাবে।"
+  "submit.lockedEdit": "আপনি এই আবেদন জমা দিয়েছেন। কিছু উত্তর শুধু সংশোধনের সময়ের মধ্যে পরিবর্তন করা যাবে।",
+  "text.draftTitle": "খসড়া",
+  "text.draftBody": "পর্ষদ এখনও এই লেখাটি অনুমোদন করেনি। এই পাতাটি সর্বসাধারণের জন্য নয়।",
+  "text.onlyEnglish": "এই লেখাটি এখন শুধু ইংরেজিতে আছে।",
+  "text.sections": "এই পাতায়",
+  "sitemap.lead": "এই পোর্টালের সব সর্বজনীন পাতা।",
+  "sitemap.start": "হোম ও অ্যাকাউন্ট"
 }
