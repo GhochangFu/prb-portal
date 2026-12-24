@@ -51,7 +51,7 @@ describe('calls of the console server for the configuration drafts', () => {
     const [url, init] = mock.mock.calls[0] ?? [];
     expect(String(url)).toBe(`${DRAFTS}/${ID}/basic`);
     expect(init?.method).toBe('POST');
-    expect(JSON.parse(String(init?.body))).toEqual(body);
+    expect(JSON.parse(init?.body as string)).toEqual(body);
     const headers = new Headers(init?.headers);
     expect(headers.get('origin')).toBe('https://console.test');
     expect(headers.get('content-type')).toBe('application/json');
