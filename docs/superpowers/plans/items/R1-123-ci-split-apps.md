@@ -58,11 +58,11 @@ merge takes 2 s and needs no database.
 Each task: write the failing tests, run `pnpm --filter @prb/repo-tests test`, see them fail, commit
 `test(red): ...`, write the code, run the command again, see them pass, commit and push.
 
-- [ ] **Task 1: `merge-parts.ts` and the part configuration.**
+- [x] **Task 1: `merge-parts.ts` and the part configuration.**
       Files: `packages/repo-tests/src/merge-parts.ts`, `merge-parts.test.ts`, a small sample
       package (2 test files, limits 80 % and 95 %) that the test writes below `reports/`,
       `apps/api/vitest.part.config.ts`, `apps/api/package.json`.
-  - [ ] Red: TC-R1-123-03 (the pure check of the part numbers: complete list passes; a missing
+  - [x] Red: TC-R1-123-03 (the pure check of the part numbers: complete list passes; a missing
         part, a double part and a wrong n fail). TC-R1-123-04 (the real API test files and the
         same list with `test/new-sample.test.ts`: each file exactly 1 time, no empty part, no file
         of `test/timing/`). TC-R1-123-05 (the limits and the files that the merge uses:
@@ -71,13 +71,13 @@ Each task: write the failing tests, run `pnpm --filter @prb/repo-tests test`, se
         with the limit and the value; a file at exactly 95 % passes, below 95 % fails with the
         file name). TC-R1-123-09 (a) to (d): each case fails with a message, exit code not 0.
         TC-R1-123-12, the part that reads the configurations and scripts.
-  - [ ] Green: the script with exported pure functions, the configuration, the script
+  - [x] Green: the script with exported pure functions, the configuration, the script
         `test:ci:part`. Run 2 parts of the API suite on a computer and merge
         them, to prove the commands.
-- [ ] **Task 2: `ci.yml`, the job `test-merge`, `README.md`.**
+- [x] **Task 2: `ci.yml`, the job `test-merge`, `README.md`.**
       Files: `.github/workflows/ci.yml`, `packages/repo-tests/src/ci-workflow.test.ts`, a new
       test file for P7, `README.md`.
-  - [ ] Red: TC-R1-123-01 and TC-R1-123-02 (the function `selected` with `@prb/new-sample`: it is
+  - [x] Red: TC-R1-123-01 and TC-R1-123-02 (the function `selected` with `@prb/new-sample`: it is
         in `apps` only; `api` is in its 3 parts and in no other part). TC-R1-123-03 on the real
         matrix. TC-R1-123-04 for P7. TC-R1-123-08 (each package checks its limits 1 time; only
         `test:ci:part` has no limits; `test` has all). TC-R1-123-10 (each timing run in exactly 1
@@ -87,9 +87,9 @@ Each task: write the failing tests, run `pnpm --filter @prb/repo-tests test`, se
         check name, the number 23, no name of a check that does not exist). Change TC-R1-01-53,
         TC-R1-01-51 and TC-R1-05-55 (CI) only for the new groups and the new place of the API
         timing run.
-  - [ ] Green: the matrix, the steps, the job, the comment above the job `test`, the README
+  - [x] Green: the matrix, the steps, the job, the comment above the job `test`, the README
         (the 10 `test` jobs, `test-merge`, how the parts are made, 23 checks).
-- [ ] **Task 3: `ROADMAP.md`.** A late, small commit: the row R1-123 (keep the width of the other
+- [x] **Task 3: `ROADMAP.md`.** A late, small commit: the row R1-123 (keep the width of the other
       rows) and the CI note with the date, the times and the 23 checks. Only the lines of this item.
 - [ ] **Task 4: item gate, CI and the draft pull request.** Run `.claude/workflows/item-gate.js`
       until it passes. All checks green on the head. TC-R1-123-14: compare the junit reports of
