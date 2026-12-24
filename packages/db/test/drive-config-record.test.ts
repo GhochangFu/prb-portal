@@ -845,7 +845,7 @@ describe('R1-108 the record request, the guards and the alerts', () => {
           'attempts claimed_at expected_version finished_at next_attempt_at result_code state',
       });
       const others = await client.query(
-        "select 'function ' || p.oid::regprocedure::text as name from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('prb_recorder', p.oid, 'EXECUTE') union all select 'sequence ' || c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'S' and has_sequence_privilege('prb_recorder', c.oid, 'USAGE, SELECT, UPDATE') union all select 'schema create' where has_schema_privilege('prb_recorder', 'public', 'CREATE') union all select 'database ' || p from unnest(array['CREATE', 'TEMPORARY']) as p where has_database_privilege('prb_recorder', 'prb_central', p)",
+        "select 'function ' || p.oid::regprocedure::text as name from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('prb_recorder', p.oid, 'EXECUTE') union all select 'sequence ' || c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and case when c.relkind = 'S' then has_sequence_privilege('prb_recorder', c.oid, 'USAGE, SELECT, UPDATE') end union all select 'schema create' where has_schema_privilege('prb_recorder', 'public', 'CREATE') union all select 'database ' || p from unnest(array['CREATE', 'TEMPORARY']) as p where has_database_privilege('prb_recorder', 'prb_central', p)",
       );
       expect(others.rows).toEqual([]);
     });
