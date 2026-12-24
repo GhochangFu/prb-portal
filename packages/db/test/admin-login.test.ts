@@ -165,9 +165,18 @@ describe('R1-117 the role prb_admin', () => {
   });
 
   it('TC-R1-117-03 a server that is there now gets the login for prb_central and its drives', async () => {
-    await world.drives('drive_a');
+    const old = await oldFolders();
+    await world.stateR();
+    await migrateCentral({ url: world.migratorUrl, migrationsDir: old.central });
+    await createDriveDatabase(
+      { code: 'drive_a' },
+      { url: world.migratorUrl, migrationsDir: old.drive },
+    );
     await withAdmin(world, 'postgres', (c) => c.query('drop role prb_admin'));
     await bootstrapRoles(world.adminUrl, PASSWORDS);
+    // 0033 gives a right to the login (R1-113), so bootstrap comes first.
+    const { applied } = await migrateCentral({ url: world.migratorUrl });
+    expect(applied).toContain('0033_notification_text');
     for (const database of [CENTRAL, DRIVE]) {
       const who = await withLogin(world, NEW, database, (c) =>
         c.query('select session_user::text as u'),

@@ -8,8 +8,8 @@
 --   expires_at    the end time of an OTP
 -- A row from before this file keeps null in the 4 columns: its text is not known. The new columns
 -- have no other check: an insert that the database refuses after a send gives a second message.
--- The rights stay (prb_app: SELECT and INSERT; prb_read: none), and so does owner decision O5 (no
--- audit row).
+-- Owner decision O5 (no audit row) stays. The rights change at the end of this file. Run cli bootstrap
+-- before this file: it makes the login prb_admin (R1-117).
 alter table notification_log
   add column subject      text,
   add column message_text text,
@@ -27,3 +27,13 @@ alter table notification_log
 
 -- The search of the messages of 1 recipient by time (R1-114).
 create index notification_log_recipient_idx on notification_log (recipient, queued_at);
+
+-- The rights: the text of a live OTP is in clear, so the candidate login does not read the messages.
+--   prb_app    INSERT, and SELECT of job_id only (the worker looks for the row of a job)
+--   prb_admin  SELECT of the table (R1-114). It is a member of prb_app, so this grant is its own
+--   prb_read   no right
+-- No login has UPDATE or DELETE. A revoke of a column does not reduce a right on the table: the
+-- right on the table goes first, then the column gets its grant.
+revoke select on notification_log from prb_app;
+grant select (job_id) on notification_log to prb_app;
+grant select on notification_log to prb_admin;

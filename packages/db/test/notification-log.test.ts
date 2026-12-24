@@ -120,9 +120,9 @@ function validRow(change: Partial<Row> = {}): Row {
   };
 }
 
-function insertRow(client: pg.Client, row: Row): Promise<pg.QueryResult<{ id: string }>> {
-  return client.query<{ id: string }>(
-    'insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), now()) returning id::text as id',
+function insertRow(client: pg.Client, row: Row): Promise<pg.QueryResult<{ job_id: string }>> {
+  return client.query<{ job_id: string }>(
+    'insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), now()) returning job_id',
     [
       row.job_id,
       row.purpose,
