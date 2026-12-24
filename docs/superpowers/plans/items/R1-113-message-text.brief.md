@@ -21,7 +21,8 @@ A message that was sent before this item has no text and cannot get one later, s
    central migration.
 2. The processor saves exactly the text that it gave to the adapter, for `sent` and `failed`. For `expired`, decide in the
    plan if a text is made. A text that cannot be rendered gives a row with a null text, not a lost row.
-3. The rights stay: `prb_app` has SELECT and INSERT only, `prb_read` has no right, no audit row (owner decision O5).
+3. `prb_app` has INSERT, and SELECT of the column `job_id` only. `prb_admin` has SELECT. `prb_read` has no right. No login
+   has UPDATE or DELETE. No audit row (owner decision O5). (Changed on 2026-12-24 after the lead review, see L6.)
 4. Nothing else gets the text, the code or the full recipient: no log line, job error, audit event, metric or API answer.
    The job data in Redis stays encrypted. Keep the present leak tests and extend them.
 5. Update the README, the comments and the design (§16, §18) with D1 and D2.
@@ -47,7 +48,8 @@ relay pull request are merged, and cut or update this branch from main then.
 - **L1 Migration.** `0033_notification_text.sql` (0032 is in pull request 135). 4 new columns, all null for old rows:
   `subject`, `message_text`, `recipient`, `expires_at`. 1 check: only an e-mail row has a subject. No other check on the
   new columns: an insert that the database refuses after a send gives a retry, thus a second message. Index
-  `notification_log_recipient_idx` on `(recipient, queued_at)`. No change of a right, a trigger or an audit function.
+  `notification_log_recipient_idx` on `(recipient, queued_at)`. The rights change (L6). No change of a trigger or an audit
+  function.
 - **L2 One rule for the text.** The processor makes the text 1 time in each run, before the expiry check, and gives the same
   text to the adapter and to the row. Thus `sent`, `failed` and `expired` rows all have a text. An `expired` row has it too:
   an earlier attempt that timed out can have reached the candidate, and the code has ended.
@@ -60,7 +62,11 @@ relay pull request are merged, and cut or update this branch from main then.
 - **L5 Staff password reset.** The row of the purpose `staff_password_reset` has `******` in place
   of the code (the safe side: a hidden code can be shown for later messages, a saved code cannot be taken back). The
   message itself does not change. The subject, the recipient and the end time are saved.
-- **L6 Rights.** As the brief says: `prb_app` SELECT and INSERT, `prb_read` none, no audit row.
+- **L6 Rights** (changed on 2026-12-24, lead review of the pull request). The first rule kept SELECT of the table for
+  `prb_app`. That was before the separate admin login (R1-117), and the candidate login could then read live OTP codes.
+  Now `prb_app` has INSERT, and SELECT of `job_id` only: the store reads no other column. `prb_admin` has its own grant of
+  SELECT, for R1-114. `prb_read` has none. No audit row. `cli bootstrap` runs before 0033, because it makes `prb_admin`.
+  R1-114 must still hide the code of a live OTP.
 - **L7 `templates.ts`** does not change. The mask of L5 goes through the present renderer.
 
 - **L8 An SMS with an unknown template keeps its row.** Its `dlt_template_id` is null, and the check of 0004 refuses the row

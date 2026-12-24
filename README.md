@@ -1452,7 +1452,8 @@ has the message, for questions of candidates and for queries:
 - A `failed` or `expired` SMS whose template is not known has a null `dlt_template_id`.
 - The index `notification_log_recipient_idx` is for a search by recipient and time. The search page
   is R1-114. It must not show a code that has not ended.
-- Run the migration before the new worker starts.
+- Run `cli bootstrap` (it makes the login `prb_admin`, R1-117), then the migration, then start the new
+  worker. The migration fails with no change when `prb_admin` does not exist.
 - **The table and its backups are personal data, with codes.** A code ends after
   `OTP_TTL_SECONDS` (10 minutes), so an old backup has no live code. No job deletes a row: the
   retention period is an open item of the Board (design §19).
@@ -1461,8 +1462,10 @@ has the message, for questions of candidates and for queries:
   `log_parameter_max_length_on_error = 0`, and do not run `auto_explain` with parameter logging. A
   refused insert can still write "Failing row contains" with the text to the server log.
 
-- `prb_app` has only `SELECT` and `INSERT`: it cannot change or delete a row. `prb_admin`, the login
-  of the admin group, is a member of `prb_app` and has the same rights. `prb_read` has no right.
+- `prb_app` can insert a row and select only the column `job_id` (the worker looks for the row of a
+  job). It cannot read a message, because the text of a live OTP is in clear. `prb_admin`, the login
+  of the admin group, can select the table, for the search page. No login can change or delete a row.
+  `prb_read` has no right.
 - Owner decision O5: a message writes only its `notification_log` row, with no `audit_event` row
   and no `audit_change` row. The table has the audit trigger `audit_truncate` and no trigger
   `audit_row`. This exception is a fixed name in the trigger check: a trigger `audit_row` on the

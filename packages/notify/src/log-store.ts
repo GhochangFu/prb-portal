@@ -1,9 +1,10 @@
 // The store of the table notification_log in prb_central (design 18). Only this package uses the
 // table. A row holds the masked recipient and, since R1-113 (owner decision D1), the full recipient,
-// the subject and the text with its code: never log a row or an error of the insert. Owner decision O5: a message writes only its notification_log row. The
-// table has no trigger audit_row, so the insert is 1 statement with no audit context, and it
-// writes no audit_event row and no audit_change row. The table stays append-only: prb_app has
-// SELECT and INSERT only.
+// the subject and the text with its code: never log a row or an error of the insert. Owner decision
+// O5: a message writes only its notification_log row. The table has no trigger audit_row, so the
+// insert is 1 statement with no audit context, and it writes no audit_event row and no audit_change
+// row. The table stays append-only. The worker uses the login prb_app, which has INSERT, and
+// SELECT of job_id only (R1-113): a query here cannot read another column.
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Channel } from './recipient.js';

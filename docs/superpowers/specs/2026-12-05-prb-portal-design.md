@@ -920,8 +920,10 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
   recipient, and the job data in Redis is encrypted.
 - Staff search the messages in the admin console. An OTP code shows there only after it ended, and
   each search goes to the audit log (owner decision D2 of 2026-12-23, R1-114). Of all persons, only
-  the database operator can read the text of a live OTP. Each application login can select the text,
-  so the API of R1-114 must hide the code of a live OTP.
+  the database operator can read the text of a live OTP. The login `prb_app` of the candidate group
+  and the worker cannot read a message: `prb_app` can insert a row and select only the column `job_id`.
+  The login `prb_admin` of the admin group can select the messages, so the API of R1-114 must hide the
+  code of a live OTP.
 - No fixed OTP and no master password.
 - No secret in code, in configuration files or in tables (exception: the OTP code in the text of a
   message, owner decision D1). All secrets are in the secret manager of the cloud (Azure Key Vault

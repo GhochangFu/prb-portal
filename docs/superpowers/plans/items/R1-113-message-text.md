@@ -9,24 +9,25 @@ time of its message (owner decision D1), and no other place gets them.
 
 **Architecture:** 1 new central migration adds 4 columns that permit null, 1 check and 1 index. The
 processor of `@prb/notify` makes the text 1 time in each run and gives the same value to the adapter
-and to the row. The rights, the triggers and `templates.ts` do not change.
+and to the row. The triggers and `templates.ts` do not change. The rights change (L6).
 
 **Tech Stack:** TypeScript, PostgreSQL 16, Kysely, BullMQ, Vitest, Testcontainers.
 
 **Spec:** design §14, §16, §17.1, §18. The brief `R1-113-message-text.brief.md` (D1, points 1 to 5, L1
 to L9) wins over the present text of §16 and §18; Task 4 updates that text. Test cases:
-`R1-113-message-text.test-cases.md` (32 cases, referred to by ID; do not copy their text here).
+`R1-113-message-text.test-cases.md` (33 cases, referred to by ID; do not copy their text here).
 R1-114 is not in scope.
 
 ## Global Constraints
 
 - All queries use parameters (§16). The text goes to the database as a bound parameter (L9).
-- `prb_app` keeps only SELECT and INSERT on `notification_log`. `prb_read` has no right (L6).
+- `prb_app` has INSERT, and SELECT of `job_id` only, on `notification_log`. `prb_admin` has SELECT.
+  `prb_read` has no right (L6).
 - Owner decision O5 stays: a message writes only its `notification_log` row. There is no
   `audit_event` row and no `audit_change` row. The audit test of this item shows that the counts do
   not change (TC-R1-113-06, -14, -22, -23).
 - This item adds no endpoint. Thus there is no test for a caller without a permission. The database
-  right test is TC-R1-113-04.
+  right tests are TC-R1-113-04 and TC-R1-113-33.
 - No log line, job error, audit event, metric or API answer gets the text, the code or the full
   recipient (brief 4). A job error stays a clean error whose message is a code.
 - Do not change `0004_notification_log.sql` (the runner compares the checksum of an applied file).
@@ -86,11 +87,12 @@ alter table notification_log add constraint notification_log_dlt_template_id_che
 create index notification_log_recipient_idx on notification_log (recipient, queued_at);
 ```
 
-No `grant`, no `revoke`, no trigger and no function in the file. The header comment of the file
+Then the rights of L6: `revoke select` on the table from `prb_app`, `grant select (job_id)` to
+`prb_app`, `grant select` on the table to `prb_admin`. No trigger and no function in the file. The header comment of the file
 says: owner decision D1 of 2026-12-23; the sentence "No column holds a message text, a code or a full
 recipient" of `0004` is not true after this file; old rows have null; an OTP code is in clear in
 `message_text`, but the code of `staff_password_reset` is `******` (L5); the DLT check is relaxed for
-`failed` and `expired` SMS rows (L8); O5 and the rights stay.
+`failed` and `expired` SMS rows (L8); O5 stays; the rights of L6.
 
 - [ ] **Step 1: write the failing tests** in `packages/db/test/notification-text.test.ts`, with the
       DB world of `notification-log.test.ts` (`startWorld`, `withAdmin`, `withLogin`, `sqlState`,
@@ -107,7 +109,7 @@ recipient" of `0004` is not true after this file; old rows have null; an OTP cod
     (`testFolder('central', {}, undefined, { only })`); first run `applied` ends with, and adds only,
     `0033_notification_text`; the second run gives `{ applied: [] }`.
   - TC-R1-113-03: (a), (b) `23514`; (c) to (h) succeed.
-  - TC-R1-113-04: each refused statement gives `42501`;
+  - TC-R1-113-04 and TC-R1-113-33: each refused statement gives `42501`;
     `has_any_column_privilege('prb_read', 'notification_log', 'SELECT')` is false.
   - TC-R1-113-28 (1): (a), (d) `23514`; (b), (c) succeed.
 - [ ] **Step 2: change the present tests.** In TC-R1-05-56: add the 4 columns to `COLUMNS`, remove
@@ -296,9 +298,9 @@ Rules of the code:
     (`log_statement`, `log_min_duration_statement`, `log_parameter_max_length*`), because a refused
     insert or a logged statement can show the text and the code (L9); a backup has the codes, and a
     code ends after 10 minutes; there is no delete job (the retention period is an open item of
-    §19). Keep the bullets about the rights and O5.
+    §19). Keep the bullet about O5, and give the rights of L6.
   - **`log-store.ts` header:** the row holds the masked recipient, the full recipient, the subject
-    and the text (D1); no log line and no job error holds them; O5 and the rights stay.
+    and the text (D1); no log line and no job error holds them; O5 stays; the rights of L6.
   - **Design §16:** add a bullet after "OTPs come from a cryptographic random source": the text of
     each SMS and e-mail is saved in `notification_log`, an OTP with its code in clear (owner decision
     D1 of 2026-12-23), but not the code of a staff password reset; the code goes to no log, no audit
@@ -322,7 +324,7 @@ Rules of the code:
 
 | Task | Test cases                                                                           |
 | ---- | ------------------------------------------------------------------------------------ |
-| 1    | TC-R1-113-01, -02, -03, -04, -28 (1)                                                 |
+| 1    | TC-R1-113-01, -02, -03, -04, -33, -28 (1)                                            |
 | 2    | TC-R1-113-05 to -22 (unit: -05, -07, -08, -09, -13, -16, -17, -21), TC-R1-113-28 (2) |
 | 3    | TC-R1-113-23, -24, -25, -26                                                          |
 | 4    | TC-R1-113-27                                                                         |

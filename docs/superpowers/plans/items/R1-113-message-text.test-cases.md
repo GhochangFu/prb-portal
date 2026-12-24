@@ -45,7 +45,8 @@ and its API) is not in scope. This file is written in ASD-STE100 Simplified Tech
 | TC-R1-113-01 | Brief 1; L1 "4 new columns", "index", "No change of a trigger or an audit function" | integration | DB with all central migrations | Read the catalog for `notification_log`. | After the 14 present columns: `subject` text, `message_text` text, `recipient` text, `expires_at` timestamp with time zone. Each one permits null and has no default. Exactly 1 new check, and no new unique rule. Exactly 1 new index: `notification_log_recipient_idx` on `(recipient, queued_at)`, not unique. `audit_trigger_problems()` gives no row, and the table has no trigger `audit_row`. |
 | TC-R1-113-02 | Brief 1 "Old rows keep null"; design §17.1 "A database migration must work with the old and the new version of the code" | integration | DB with the central files before `0033_notification_text`, and 1 SMS row and 1 e-mail row | Run `migrateCentral`, then insert 1 row as `prb_app` with only the 13 columns of the old code. Run `migrateCentral` again. | The first run applies `0033_notification_text`. The 2 old rows keep each old value, and the 4 new columns are null. The insert of the old code succeeds, with null in the 4 columns. The second run gives `{ applied: [] }`. |
 | TC-R1-113-03 | L1 "only an e-mail row has a subject", "No other check on the new columns" | integration | DB, and a valid row with: (a) `sms` and a subject; (b) `sms` and the subject `''`; (c) `sms`, subject null; (d) `email` and a subject; (e) `email`, subject null; (f) `email` with subject `''`, text `''` and recipient `''`; (g) a text of 100,000 characters; (h) an `sms` row `sent` with the 4 new columns null | Insert the row. | (a), (b) SQLSTATE `23514`. (c) to (h) the insert succeeds. |
-| TC-R1-113-04 | Brief 3; L6; design §16 "only the permissions it needs" | integration | DB with 1 row that has the 4 new values | As `prb_app`: insert and select the 4 columns; update `message_text`; update `recipient`; delete the row. As `sql_user_1` (member of `prb_read`): select each new column by its name. | The insert and the select of `prb_app` succeed. Each update, the delete and each select of `sql_user_1` give `42501`. The row does not change. `has_any_column_privilege` for `prb_read` is false for `SELECT`. |
+| TC-R1-113-04 | Brief 3; L6; design §16 "only the permissions it needs" | integration | DB with 1 row that has the 4 new values | As `prb_app`: insert; select `job_id`; select `subject`, `message_text`, `recipient`, `expires_at`, `id` and `*`; select `job_id` with a condition on `message_text`; update; delete; truncate. As `sql_user_1` (member of `prb_read`): select the 4 new columns and `job_id`. | The insert and the select of `job_id` succeed. Each other statement gives `42501`. The row does not change. `job_id` is the only column that `prb_app` can select, and `prb_read` can select none. |
+| TC-R1-113-33 | L6; R1-117; R1-114 | integration | DB with 1 row that `prb_app` inserted | As `prb_admin`: select the row; update; delete; truncate. | The select gives the 4 new values. Each other statement gives `42501`. The grant of `SELECT` is on `prb_admin` itself; `prb_app` has only `INSERT` on the table. |
 
 ## Test cases: the text in the row
 
@@ -133,6 +134,9 @@ and its API) is not in scope. This file is written in ASD-STE100 Simplified Tech
     helpers get the rows as text. Keep the check of the host and the provider answer on the rows.
   - `apps/api/test/account-secrets.test.ts` (TC-R1-06-87), `contact-request-logs.test.ts`
     (TC-R1-105-64) and `contact-request-create-notices.test.ts` (the last assertion on `log`).
-- **Present tests that should pass with no change:** TC-R1-05-57, TC-R1-05-58 (rights and boundary: only
-  `packages/notify/src` uses the table), TC-R1-05-61, TC-R1-05-62, TC-R1-05-65, TC-R1-05-10 and
+- **Present tests of the rights (L6 of 2026-12-24):** TC-R1-05-58, TC-R1-05-68, TC-R1-117-03 and
+  TC-R1-117-05 change. TC-R1-05-51 (worker) shows that the login `prb_app` sends, writes its row and
+  finds a duplicate.
+- **Present tests that should pass with no change:** TC-R1-05-57 (boundary: only `packages/notify/src`
+  uses the table), TC-R1-05-61, TC-R1-05-62, TC-R1-05-65, TC-R1-05-10 and
   TC-R1-105-63.
