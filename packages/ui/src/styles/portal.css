@@ -4488,3 +4488,116 @@ html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-appcard-head {
   border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
 }
+
+/* ---------- Help, policies and sitemap (R1-104) ----------
+ * A text for reading: 1 column of the reading width. A long text has the list of its sections: above
+ * the text, and beside it on a wide screen. */
+.rb-portal .rb-pagehead ~ .rb-notice {
+  max-width: var(--measure);
+  margin-bottom: 1rem;
+}
+.rb-portal .rb-pagehead ~ :is(.rb-text, .rb-sitemap) {
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-text-body {
+  max-width: var(--measure);
+}
+.rb-portal .rb-text-body > :first-child,
+.rb-portal .rb-text-body > :first-child > h2 {
+  margin-top: 0;
+}
+.rb-portal :is(.rb-text-body, .rb-sitemap) h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.375rem;
+  line-height: 1.875rem;
+  scroll-margin-top: 1rem;
+}
+.rb-portal .rb-text-body h3 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-text-body :is(p, ul, ol) {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-text-body :is(ul, ol) {
+  padding-inline-start: 1.5rem;
+}
+.rb-portal .rb-text-body li {
+  margin-bottom: 0.375rem;
+}
+.rb-portal .rb-text-body mark {
+  padding: 0 0.25rem;
+  background: var(--warning-soft);
+  color: var(--ink);
+  outline: 1px solid var(--warning-line);
+}
+.rb-portal :is(.rb-text-nav ul, .rb-sitemap ul) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rb-portal .rb-text-body .rb-text-labels {
+  list-style: none;
+  padding: 0;
+}
+/* A link that is not in a sentence has the full target size. */
+.rb-portal :is(.rb-text-nav, .rb-sitemap, .rb-text-labels) a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
+.rb-portal .rb-text-nav {
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+}
+.rb-portal .rb-text-nav > p {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+.rb-portal .rb-text-faq {
+  margin-bottom: 1rem;
+  border-top: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-text-faq details {
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-text-faq summary {
+  padding: 0.625rem 0;
+  min-height: var(--target-min);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rb-portal .rb-text-faq details > p {
+  margin: 0;
+  padding: 0 0 0.75rem 1.125rem;
+}
+.rb-portal .rb-sitemap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.5rem;
+}
+.rb-portal .rb-sitemap h2 {
+  margin-top: 0;
+}
+@media (width >= 1024px) {
+  .rb-portal .rb-text-long {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+  }
+  .rb-portal .rb-text-nav {
+    position: sticky;
+    top: 1rem;
+    margin: 0;
+  }
+}
+@media print {
+  .rb-portal .rb-text-nav {
+    display: none;
+  }
+}

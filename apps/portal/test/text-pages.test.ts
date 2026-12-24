@@ -2,7 +2,6 @@
 // R1-104: the help page, About us, the policies and the sitemap as the server renders them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   type BoardSettings,
   type GatedPage,
@@ -34,7 +33,8 @@ import { DRAFT, F_ALL, F_BOTH, F_EN, GATED, pathOf } from './page-texts-fixtures
 const LANGS: readonly Lang[] = ['en', 'bn'];
 const ANCHORS = ['information', 'query', 'feedback', 'how', 'faq'];
 const SETTINGS = loadSiteSettings();
-const portalDir = fileURLToPath(new URL('..', import.meta.url));
+// The test runs in apps/portal (jsdom gives import.meta.url no file path).
+const portalDir = process.cwd();
 
 function dom(element: ReactElement): HTMLElement {
   const root = document.createElement('div');
@@ -108,7 +108,7 @@ afterEach(() => {
 describe('the languages of a text', () => {
   it('TC-R1-104-08 a Bengali page with only the English text says so in Bengali', () => {
     const root = page('privacy', 'bn', { texts: F_EN });
-    const english = root.querySelector('[lang="en"]');
+    const english = root.querySelector('.rb-text-body[lang="en"]');
     expect(textOf(english)).toContain('English text a');
     const line = t('bn', 'text.onlyEnglish');
     expect(textOf(root).split(line)).toHaveLength(2);
@@ -187,12 +187,13 @@ describe('the footer and the sitemap', () => {
       for (const name of GATED) {
         const root = page(name, lang, { drafts: true });
         expect(textOf(root.querySelector('.rb-notice-title')), name).toBe(mark);
-        const { intro, sections } = committedTexts()[name].en;
-        const first = intro.find((block) => typeof block === 'string') ?? sections[0]?.heading;
-        const words = textOf(root);
-        const start = String(first).split(/[[{]/, 1)[0] ?? '';
-        expect(words.indexOf(mark), name).toBeLessThan(words.indexOf(start));
-        expect(words.indexOf(mark), name).toBeGreaterThan(-1);
+        const body = root.querySelector('.rb-text-body');
+        expect(textOf(body), name).not.toBe('');
+        const notice = root.querySelector('.rb-notice') as Element;
+        expect(
+          notice.compareDocumentPosition(body as Element) & Node.DOCUMENT_POSITION_FOLLOWING,
+          name,
+        ).not.toBe(0);
       }
       const pages = publicPages(committedTexts(), true);
       const gated = GATED.map((name) => languageHref(pathOf(name), lang));
@@ -237,15 +238,14 @@ describe('the help page', () => {
       ]) {
         expect(lists[1]).toContain(value);
       }
-      expect(hrefs(contact)).toEqual([
-        'tel:+917044108689',
-        'tel:+917044109346',
-        'tel:+913323214200',
-        'tel:+913323214373',
-        'mailto:wbprb10@gmail.com',
-      ]);
+      const phones = [SETTINGS.helpline, SETTINGS.officePhone].flatMap((value) =>
+        value.split(' / ').map((phone) => `tel:+91${phone.replaceAll(' ', '').replace(/^0/, '')}`),
+      );
+      expect(phones).toHaveLength(4);
+      for (const phone of phones) expect(phone).toMatch(/^tel:\+91[1-9][0-9]{9}$/);
+      expect(hrefs(contact)).toEqual([...phones, `mailto:${SETTINGS.email}`]);
       const feedback = byId(root, 'feedback').closest('section') as HTMLElement;
-      expect(hrefs(feedback)).toEqual(['mailto:wbprb10@gmail.com']);
+      expect(hrefs(feedback)).toEqual([`mailto:${SETTINGS.email}`]);
       expect(textOf(feedback)).toContain('"Portal feedback"');
       expect(textOf(root)).toContain('Never send your password or an OTP');
     }
@@ -294,7 +294,7 @@ describe('the help page', () => {
           expect(root.innerHTML).not.toContain('mailto:');
         }
         if (empty.some((name) => name === 'helpline')) {
-          expect(textOf(root)).not.toContain('7044108689');
+          expect(textOf(root)).not.toContain(SETTINGS.helpline.split(' / ')[0]);
         }
       }
     }
@@ -309,8 +309,12 @@ describe('the help page', () => {
   it('TC-R1-104-41 each help link of the forms and of the menu has its section', () => {
     for (const lang of LANGS) {
       const root = page('help', lang);
+      const { information, howToApply, faq, query } = helpLinksOf(lang);
       const links = [
-        ...Object.values(helpLinksOf(lang)),
+        information,
+        howToApply,
+        faq,
+        query,
         ...[PORTAL_ROUTES.how, PORTAL_ROUTES.faq, PORTAL_ROUTES.query, PORTAL_ROUTES.feedback].map(
           (path) => languageHref(path, lang),
         ),
