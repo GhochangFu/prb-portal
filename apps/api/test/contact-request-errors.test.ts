@@ -2,7 +2,6 @@
 // 500 or 503 with only the error code and the request ID, no change, no code taken and no limit
 // skipped (fail closed). After the restart each step works. The apps reach PostgreSQL through a
 // small TCP proxy of the test: its stop closes the port and each connection.
-import { connect, createServer, type Server as TcpServer, type Socket } from 'node:net';
 import type { PairedCodeService } from '@prb/notify';
 import type request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -39,6 +38,7 @@ import {
 } from './contact-request-world.js';
 import { UUID_V4, expectNoSecret } from './helpers.js';
 import { runtimeOf } from './login-lock-world.js';
+import { proxyOf } from './tcp-proxy.js';
 
 const world = useContactAdminWorld();
 
@@ -51,56 +51,6 @@ const closers: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   for (const close of closers.splice(0)) await close();
 });
-
-interface Proxy {
-  url: string;
-  stop(): Promise<void>;
-  start(): Promise<void>;
-}
-
-// A TCP proxy on 127.0.0.1 before the server of the URL.
-async function proxyOf(target: string): Promise<Proxy> {
-  const to = new URL(target);
-  const sockets = new Set<Socket>();
-  const keep = (socket: Socket): void => {
-    sockets.add(socket);
-    socket.on('error', () => socket.destroy());
-    socket.on('close', () => sockets.delete(socket));
-  };
-  const server: TcpServer = createServer((client) => {
-    const upstream = connect(Number(to.port), to.hostname);
-    keep(client);
-    keep(upstream);
-    client.on('close', () => upstream.destroy());
-    upstream.on('close', () => client.destroy());
-    client.pipe(upstream);
-    upstream.pipe(client);
-  });
-  const listen = (port: number): Promise<void> =>
-    new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => {
-        server.off('error', reject);
-        resolve();
-      });
-    });
-  await listen(0);
-  const address = server.address();
-  if (address === null || typeof address === 'string') throw new Error('no port');
-  const { port } = address;
-  const stop = (): Promise<void> =>
-    new Promise((resolve) => {
-      server.close(() => {
-        resolve();
-      });
-      for (const socket of sockets) socket.destroy();
-    });
-  closers.push(() => (server.listening ? stop() : Promise.resolve()));
-  const url = new URL(target);
-  url.hostname = '127.0.0.1';
-  url.port = String(port);
-  return { url: url.href, stop, start: () => listen(port) };
-}
 
 interface Given {
   m: StaffApiApp;
@@ -174,7 +124,7 @@ describe('the contact change by staff with no answer of a server', () => {
     async () => {
       const w = world();
       const direct = { appUrl: w.pg.appUrl, adminGroupUrl: w.pg.adminGroupUrl };
-      const proxy = await proxyOf(direct.appUrl);
+      const proxy = await proxyOf(direct.appUrl, closers);
       // The admin group has its own login (R1-117).
       const admin = new URL(direct.adminGroupUrl);
       admin.host = new URL(proxy.url).host;
