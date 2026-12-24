@@ -205,7 +205,14 @@ describe('a failed or stopped part', () => {
     for (const g of groups) {
       expect(g.group.startsWith('api-'), g.group).toBe(g.api !== undefined);
     }
-    for (const { name, scripts } of packages()) {
+    // No retry, no run without tests, no `only`: in no script and in no vitest configuration.
+    for (const { name, dir, scripts } of packages()) {
+      const configs = readdirSync(dir).filter((file) => /^vitest\..*config\.ts$/.test(file));
+      for (const file of configs) {
+        expect(readFileSync(join(dir, file), 'utf8'), `${name} ${file}`).not.toMatch(
+          /\b(retry|passWithNoTests|allowOnly|bail)\b/,
+        );
+      }
       for (const [script, command] of Object.entries(scripts)) {
         expect(command, `${name} ${script}`).not.toMatch(
           /--(retry|passWithNoTests|allowOnly|bail|exclude)/,
@@ -219,7 +226,16 @@ describe('the checks in the README', () => {
   it('TC-R1-123-13 the README names the merge check, and no check that does not exist', () => {
     const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
     expect(readme).toContain('`test-merge`');
-    expect(readme).toContain('A pull request has 23 checks');
+    // 1 check for each job, or for each entry of its matrix.
+    const checks = Object.values(wf.jobs).map(({ strategy }) => {
+      const matrix = strategy?.matrix;
+      return matrix === undefined ? 1 : (matrix.include ?? matrix.app ?? []).length;
+    });
+    const total = checks.reduce((sum, count) => sum + count, 0);
+    expect(readme).toContain(`A pull request has ${String(total)} checks`);
+    expect(readme).toContain(
+      `the ${String(groups.length)} \`test\` jobs, \`test-merge\`, the ${String(wf.jobs.build?.strategy?.matrix?.app?.length)} \`build\` jobs`,
+    );
     const named = [...readme.matchAll(/`test \(([^)]+)\)`/g)].map((match) => match[1]);
     expect([...new Set(named)].sort()).toEqual(groups.map((g) => g.group).sort());
   });
