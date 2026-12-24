@@ -340,6 +340,7 @@ describe('R1-12 the redaction lists with versions', () => {
         '0032_admin_login',
         '0033_notification_text',
         '0034_master_manage',
+        '0035_staff_disabled_requests',
       ],
     });
   });

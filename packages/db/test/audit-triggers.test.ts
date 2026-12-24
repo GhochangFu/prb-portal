@@ -234,6 +234,24 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
+  // R1-115 (0035_staff_disabled_requests): the disable of a staff account ends its open requests.
+  staff_account: [
+    {
+      name: 'contact_request_staff_disabled',
+      enabled: 'O',
+      type: 17,
+      row: true,
+      before: false,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'contact_request_staff_disabled',
+      qual: true,
+      columns: 1,
+      args: [],
+    },
+  ],
   // R1-16 (0011_application_submit, planner decision P9): no update of a submitted draft (before
   // update, for each row).
   application_draft: [
