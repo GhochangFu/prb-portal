@@ -74,12 +74,20 @@ export function lockNoticeOf(outcome: ContactOutcome): LockNoticeKey | undefined
   return outcome.code === 'not_locked' ? 'not-locked' : undefined;
 }
 
-/** The notice of the query: only a key of the closed list. */
+const LOCKED_NOTICES: ReadonlySet<string> = new Set<LockNoticeKey>(['locked', 'already-locked']);
+
+/**
+ * The notice of the query: only a key of the closed list, and only when it agrees with the state. A
+ * reload after another super admin changed the state shows no old notice.
+ */
 export function readLockNotice(
   params: Record<string, string | string[] | undefined>,
+  locked: boolean,
 ): LockNoticeKey | undefined {
   const { notice } = params;
-  return typeof notice === 'string' && Object.hasOwn(LOCK_TEXT.notices, notice)
+  return typeof notice === 'string' &&
+    Object.hasOwn(LOCK_TEXT.notices, notice) &&
+    LOCKED_NOTICES.has(notice) === locked
     ? (notice as LockNoticeKey)
     : undefined;
 }

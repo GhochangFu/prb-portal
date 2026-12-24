@@ -48,7 +48,7 @@ export default async function LockPage({
   const id = await idOf(params);
   const { call, loaded } = await readLock(id);
   const account = loadedValue(loaded, lockHref(id));
-  const notice = readLockNotice(await searchParams);
+  const notice = readLockNotice(await searchParams, account.lock !== null);
   const action = account.lock === null ? 'lock' : 'unlock';
   return (
     <>
