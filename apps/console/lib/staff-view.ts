@@ -56,6 +56,8 @@ export interface StaffAccountView {
 /** The answer of GET /admin/v1/staff/:id. */
 export type StaffDetailAnswer = StaffAccountView & {
   loginLock: { lockedSeconds: number; failures: number };
+  /** The open contact change requests of the account: a disable ends them (R1-115). */
+  openContactRequests: number;
 };
 
 type Params = Record<string, string | string[] | undefined>;
