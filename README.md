@@ -82,13 +82,21 @@ with Testcontainers (Docker must run). To use servers that already run, set `TES
 and `TEST_REDIS_URL` (the CI does this).
 
 `pnpm test:ci` runs at most 4 package tasks at the same time (`turbo run test:ci --concurrency=4`,
-owner decision of 2026-12-08). In CI the `test` job runs in 7 parallel jobs, each with its own
-PostgreSQL and Redis: `test (audit)`, `test (db)` and `test (apps)` for the packages, and
-`test (e2e-pages)`, `test (e2e-portal-1)`, `test (e2e-portal-2)` and `test (e2e-console)` for the
-browser tests. A job of the packages runs
-`pnpm test:ci` with a filter of package names (for example `pnpm test:ci --filter=@prb/audit`);
+owner decision of 2026-12-08). In CI the `test` job runs in 10 parallel jobs, each with its own
+PostgreSQL and Redis: `test (audit)`, `test (db)` and `test (apps)` for the packages,
+`test (api-1)`, `test (api-2)` and `test (api-3)` for the API suite, and `test (e2e-pages)`,
+`test (e2e-portal-1)`, `test (e2e-portal-2)` and `test (e2e-console)` for the browser tests. A job of
+the packages runs `pnpm test:ci` with a filter of package names (for example
+`pnpm test:ci --filter=@prb/audit`);
 `test (apps)` takes each package that the other jobs do not name. The packages of 1 job share its
 PostgreSQL and Redis; with all packages in parallel, the database tests came near their 60 s limit.
+
+The API suite runs in 3 parts (`pnpm --filter api test:ci:part --shard=1/3`). Vitest puts each test
+file into 1 part, so a new test file needs no change of the workflow. A part does not have the full
+coverage and checks no coverage limit. The job `test-merge` merges the reports of the 3 parts
+(`packages/repo-tests/src/merge-parts.ts`). It fails when a part is missing, when a test file did not
+run exactly 1 time, when the merged coverage is below a limit of `apps/api/vitest.config.ts`, or when
+a `test` job failed or stopped. `pnpm --filter api test` runs the whole suite with its limits.
 
 The browser tests run in 4 parts, and each test runs in exactly 1 part:
 
@@ -101,8 +109,8 @@ The browser tests run in 4 parts, and each test runs in exactly 1 part:
 A container that starts or stops changes the network of the runner, and Chromium then stops its open
 requests (`net::ERR_NETWORK_CHANGED`). So the tests of 2 of these parts never run on 1 runner.
 
-A pull request has 19 checks: the 7 `test` jobs, the 5 `build` jobs, `format`, `secret-scan`, `sast`,
-`lint`, `typecheck`, `dependency-scan` and `dev-stack`.
+A pull request has 23 checks: the 10 `test` jobs, `test-merge`, the 5 `build` jobs, `format`,
+`secret-scan`, `sast`, `lint`, `typecheck`, `dependency-scan` and `dev-stack`.
 
 The artifact `test-reports-<part>` of a run (for example `test-reports-e2e-portal-1`) keeps the page
 snapshot (`error-context.md`) of each failed
