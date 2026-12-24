@@ -26,6 +26,7 @@ function Group({
   title,
   href,
   rows,
+  files = false,
   children,
 }: {
   lang: Lang;
@@ -33,6 +34,8 @@ function Group({
   /** undefined: no Edit link. */
   href: string | undefined;
   rows: readonly Row[];
+  /** The group of the pictures and the documents. */
+  files?: boolean;
   children?: ReactNode;
 }): ReactElement {
   const router = useRouter();
@@ -43,7 +46,7 @@ function Group({
     router.push(href);
   };
   return (
-    <>
+    <div className="rb-readcard rb-preview-group">
       <div className="rb-grouphead">
         <h3>{title}</h3>
         {href === undefined ? null : (
@@ -57,7 +60,7 @@ function Group({
           </a>
         )}
       </div>
-      <dl className="rb-kv rb-preview-list">
+      <dl className={files ? 'rb-kv rb-preview-list rb-preview-files' : 'rb-kv rb-preview-list'}>
         {rows.map((row) => (
           <div key={row.key}>
             <dt>{row.label}</dt>
@@ -66,7 +69,7 @@ function Group({
         ))}
       </dl>
       {children}
-    </>
+    </div>
   );
 }
 
@@ -121,7 +124,7 @@ export function PreviewGroups({
             href={hrefOf(section.id)}
             rows={first ? [...names, ...rows] : rows}
           >
-            {first ? <p>{t(lang, 'preview.profileNote')}</p> : null}
+            {first ? <p className="rb-preview-note">{t(lang, 'preview.profileNote')}</p> : null}
           </Group>
         );
       })}
@@ -129,6 +132,7 @@ export function PreviewGroups({
         lang={lang}
         title={fileTitle}
         href={hrefOf(UPLOADS_STEP)}
+        files
         rows={view.files.map((file) => {
           const title = file.label[lang];
           const { widthPx, heightPx } = file.limits;

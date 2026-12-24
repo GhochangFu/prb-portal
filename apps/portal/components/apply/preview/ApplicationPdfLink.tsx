@@ -8,6 +8,7 @@
 // The a11y review: the text of an answer is cleared and set again after 100 ms (as ApplyLive), so
 // a screen reader reads the same answer again; the download does not change the text; 1 request
 // at a time (as DownloadButton), and the link keeps the focus.
+// R1-97: the link is in the navy band of the submitted page (SubmittedPanel).
 // The card of a complete application on "My applications" (R1-23) has the same link with its own
 // text and status (TC-R1-17-64, lead request of 2026-12-16).
 import { Icon, t, type Lang } from '@prb/ui';
@@ -83,25 +84,23 @@ export function ApplicationPdfLink({
 }): ReactElement {
   const { href, answer, ready, onClick } = usePdfLink(pdfPath(driveCode));
   return (
-    <section className="rb-panel">
-      <div className="rb-panel-body">
-        <p>
-          <a
-            className="rb-btn rb-btn-secondary"
-            href={href}
-            onClick={onClick}
-            aria-describedby={NOTE_ID}
-            {...(ready ? { 'data-ready': 'true' } : {})}
-          >
-            <Icon name="download" />
-            {t(lang, 'pdf.download')}
-          </a>
-        </p>
-        <p id={NOTE_ID} role="status">
-          {answer === '' ? '' : t(lang, pdfNoteKey(answer))}
-        </p>
-      </div>
-    </section>
+    <div>
+      <p>
+        <a
+          className="rb-btn rb-btn-secondary"
+          href={href}
+          onClick={onClick}
+          aria-describedby={NOTE_ID}
+          {...(ready ? { 'data-ready': 'true' } : {})}
+        >
+          <Icon name="download" />
+          {t(lang, 'pdf.download')}
+        </a>
+      </p>
+      <p id={NOTE_ID} role="status">
+        {answer === '' ? '' : t(lang, pdfNoteKey(answer))}
+      </p>
+    </div>
   );
 }
 

@@ -14,6 +14,8 @@ import {
   type Lang,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
+import { DriveName } from '../drives/DriveName';
+import { ruleText } from '../home/texts';
 import { helpLinksOf, stepperStepsOf, stripOfView, type StripValues } from './steps';
 
 export { currentSectionOf } from './steps';
@@ -35,11 +37,15 @@ export function ApplyHead({
           <li>
             <a href={languageHref(PORTAL_ROUTES.adverts, lang)}>{t(lang, 'nav.adverts')}</a>
           </li>
-          <li aria-current="page">{name}</li>
+          <li aria-current="page">
+            <DriveName name={name} />
+          </li>
         </ol>
       </nav>
       <div className="rb-la-title">
-        <h1>{name}</h1>
+        <h1>
+          <DriveName name={name} />
+        </h1>
         {strip === undefined ? null : (
           <ApplicationStrip
             lang={lang}
@@ -75,7 +81,16 @@ export function ApplyFrame({
       <ApplyHead lang={lang} name={view.names[lang]} strip={stripOfView(view, lang)} />
       <HorizontalStepper lang={lang} steps={stepperStepsOf(view, current, lang)} />
       <WorkspaceLayout
-        side={<SideColumn lang={lang} eligibility={eligibility} help={helpLinksOf(lang)} />}
+        side={
+          <SideColumn
+            lang={lang}
+            eligibility={eligibility.map((row) => ({
+              ...row,
+              value: ruleText(row.value),
+            }))}
+            help={helpLinksOf(lang)}
+          />
+        }
       >
         {children}
       </WorkspaceLayout>

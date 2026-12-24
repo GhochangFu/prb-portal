@@ -4577,7 +4577,10 @@ ends.
   keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
   time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
 - The dashboard shows a part that does not load as not available and still answers `200`. It then
-  writes the log line `dashboard_part_failed` with the part and a code, and with no personal value.
+  writes the log line `dashboard_part_failed` with the part and a code, and with no personal value. When
+  the public list of the drives fails, the log line is `public_drives_failed`, as for the home page.
+- When the profile page cannot read the contact change request, it shows a notice and the profile. The
+  log line is `profile_part_failed` with the part `contact_request` and a code.
 
 ### The corrigendum re-check
 

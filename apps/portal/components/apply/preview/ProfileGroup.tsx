@@ -11,11 +11,27 @@ interface Row {
   key: string;
   label: string;
   value: ReactNode;
+  /** A long value: the row has the full width. */
+  wide?: boolean;
 }
 
 /** The names of the religion and community lists stay English on the Bengali page (P17, WCAG 3.1.2). */
 function english(lang: Lang, value: string): ReactNode {
   return lang === 'bn' ? <span lang="en">{value}</span> : value;
+}
+
+/** A long e-mail address breaks after its `@`, not in a word. */
+function emailOf(email: string): ReactNode {
+  const at = email.lastIndexOf('@') + 1;
+  return at === 0 ? (
+    email
+  ) : (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
+    </>
+  );
 }
 
 /** The text of a code of a closed list: the key `<prefix>.<code>`, else the code itself. */
@@ -144,7 +160,7 @@ function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
           : english(lang, choiceOf(lang, 'profile.community', personal.community)),
     },
     { key: 'mobile', label: t(lang, 'profile.field.mobile'), value: formatMobile(contact.mobile) },
-    { key: 'email', label: t(lang, 'profile.field.email'), value: contact.email },
+    { key: 'email', label: t(lang, 'profile.field.email'), value: emailOf(contact.email) },
   );
   if (address === null) {
     rows.push({ key: 'permanent', label: t(lang, 'profile.field.permanentAddress'), value: '' });
@@ -182,6 +198,7 @@ function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
       key: `education.${index}`,
       label: item.level === 'other' ? `${level} ${digits(lang, index + 1)}` : level,
       value: parts.join(', '),
+      wide: true,
     });
   });
   if (education.length === 0) {
@@ -190,6 +207,7 @@ function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
   rows.push({
     key: 'languages',
     label: t(lang, 'preview.profile.languages'),
+    wide: true,
     value:
       languages.length === 0
         ? ''
@@ -212,18 +230,18 @@ export function ProfileGroup({
   lang: Lang;
 }): ReactElement {
   return (
-    <>
+    <div className="rb-readcard rb-preview-group">
       <div className="rb-grouphead">
         <h3>{t(lang, 'preview.group.profile')}</h3>
       </div>
       <dl className="rb-kv rb-preview-list">
         {rowsOf(profile, lang).map((row) => (
-          <div key={row.key}>
+          <div key={row.key} className={row.wide === true ? 'rb-preview-wide' : undefined}>
             <dt>{row.label}</dt>
             <dd>{row.value}</dd>
           </div>
         ))}
       </dl>
-    </>
+    </div>
   );
 }

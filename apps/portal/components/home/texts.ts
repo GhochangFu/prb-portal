@@ -16,6 +16,11 @@ export function keepTogether(text: string): string {
     .replace(/([\p{L}\p{M}]) (?=[0-9০-৯]{1,2}:[0-9০-৯]{2})/gu, `$1${NBSP}`);
 }
 
+/** The text of a rule on the page: a date in it also keeps its year on the same line. */
+export function ruleText(text: string): string {
+  return keepTogether(text).replace(/([0-9০-৯]\u00a0[\p{L}\p{M}]+) (?=[0-9০-৯]{4})/gu, '$1\u00a0');
+}
+
 const UNIT_KEYS = {
   days: ['timeLeft.day', 'timeLeft.days'],
   hours: ['timeLeft.hour', 'timeLeft.hours'],

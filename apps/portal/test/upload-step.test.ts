@@ -11,6 +11,7 @@ import {
   type DraftView,
 } from '@prb/application/form';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { t } from '@prb/ui';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftView } from './apply-fixtures.js';
@@ -449,6 +450,32 @@ describe('the upload step', () => {
     await waitFor(() => {
       expect(assign).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('TC-R1-97-71 (submitted) an upload after the submit: the text follows the edit window of the drive', async () => {
+    const editWindow = {
+      opensAt: '2024-04-08T00:00:00+05:30',
+      closesAt: '2024-04-14T23:59:59+05:30',
+      maxEdits: 1,
+      fields: ['class_x_year'],
+    };
+    for (const [edit, key] of [
+      [null, 'submit.locked'],
+      [editWindow, 'submit.lockedEdit'],
+    ] as const) {
+      const view = show(withDocument({ version: 2, editWindow: edit }));
+      requestUploadLink.mockResolvedValue({ status: 'refused', code: 'application_submitted' });
+      choose(view.container, DOCUMENT.slot, pdf(204800));
+      await waitFor(() => {
+        expect(upload(view.container, DOCUMENT.slot).textContent).toContain(t('en', key));
+      });
+      choose(view.container, 'photo', png());
+      fireEvent.click(await view.findByRole('button', { name: t('en', 'upload.crop.usePhoto') }));
+      await waitFor(() => {
+        expect(upload(view.container, 'photo').textContent).toContain(t('en', key));
+      });
+      cleanup();
+    }
   });
 
   it('TC-R1-15-62 (step) 2 presses give 1 upload; the confirms go one after the other with the new version', async () => {

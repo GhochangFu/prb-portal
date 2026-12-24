@@ -444,19 +444,20 @@ describe('the screen rules of R1-62 (CSS)', () => {
     }
   });
 
-  it('TC-R1-62-02 (css) the drive grid has 2 columns from 768 px', () => {
+  it('TC-R1-62-02 (css) TC-R1-97-76 the drive grid has 1 column (R1-97, Q13 a)', () => {
     const rules = parseRules(readText(PORTAL_CSS));
     const at = (media: string[]): CssRule[] =>
       rules.filter((rule) => rule.media.join(' ') === media.join(' '));
     const grid = rulesWith(at([]), '.rb-portal .rb-drive-grid');
     expect(valueOf(grid, 'display')).toBe('grid');
     expect(valueOf(grid, 'grid-template-columns')).toBe('minmax(0, 1fr)');
-    expect(
-      valueOf(
-        rulesWith(at(['(width >= 768px)']), '.rb-portal .rb-drive-grid'),
-        'grid-template-columns',
-      ),
-    ).toBe('repeat(2, minmax(0, 1fr))');
+    // R1-97 (owner answer Q13 a): 1 card of the full width for each drive (2 columns before).
+    const columns = rules.filter(
+      (rule) =>
+        rule.selectors.includes('.rb-portal .rb-drive-grid') &&
+        rule.declarations.some((d) => d.property === 'grid-template-columns'),
+    );
+    expect(columns).toHaveLength(1);
     expect(
       valueOf(
         rulesWith(at(['(width < 768px)']), '.rb-portal .rb-drive-card .rb-card-foot .rb-btn'),

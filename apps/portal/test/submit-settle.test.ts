@@ -177,6 +177,46 @@ describe('the focus and the message after a refresh of the page', () => {
     expect(active?.textContent).toBe(t('en', 'submitted.title'));
   });
 
+  it('TC-R1-97-71 (submitted) a drive with an edit window: the page does not say that no change is possible', async () => {
+    saveDraftSection.mockResolvedValue({ status: 'submitted' });
+    const view = complete({
+      editWindow: {
+        opensAt: '2024-04-08T00:00:00+05:30',
+        closesAt: '2024-04-14T23:59:59+05:30',
+        maxEdits: 1,
+        fields: ['class_x_year'],
+      },
+    });
+    const page = render(screen(view, 'service'));
+    const form = page.container.querySelector('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    // The refresh: the application was submitted in another window.
+    page.rerender(
+      screen(
+        {
+          ...view,
+          state: 'submitted',
+          applicationNo: 'WC24000001',
+          submittedAt: '2024-03-10T06:30:00.000Z',
+          place: 'Kolkata',
+        },
+        'service',
+      ),
+    );
+    await waitFor(() => {
+      expect(liveText()).toBe(t('en', 'submit.lockedEdit'));
+    });
+    const active = document.activeElement;
+    expect(active?.id).toBe('rb-apply-section-title');
+    expect(active?.textContent).toBe(t('en', 'submitted.title'));
+    expect(page.container.textContent).not.toMatch(/cannot change/i);
+  });
+
   it('TC-R1-16-36 (a11y) profile_changed: the preview loads the new values; no box ticked; focus on the heading, message in the live region and visible', async () => {
     submitApplication.mockResolvedValue({ status: 'refused', code: 'profile_changed' });
     const view = complete();

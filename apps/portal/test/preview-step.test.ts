@@ -558,4 +558,82 @@ describe('the preview step: accessibility review', () => {
       cleanup();
     }
   });
+
+  /** The text of the lock at the end of the preview, with plain spaces. */
+  function lockOf(container: HTMLElement): string {
+    const lock = container.querySelector('.rb-preview-lock');
+    return (lock?.textContent ?? '').replaceAll('\u00a0', ' ').trim();
+  }
+
+  const EDIT_WINDOW = {
+    opensAt: '2024-04-08T00:00:00+05:30',
+    closesAt: '2024-04-14T23:59:59+05:30',
+    maxEdits: 1,
+    fields: ['category', 'class_x_year'],
+  };
+
+  it('TC-R1-97-71 (text) a drive with no edit keeps the present lock text', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const page = show(viewD4(), lang);
+      expect(lockOf(page.container)).toBe(t(lang, 'preview.lockNote'));
+      cleanup();
+    }
+    expect(t('en', 'preview.lockNote')).toBe(
+      'After you submit, you cannot change this application.',
+    );
+  });
+
+  it('TC-R1-97-71 (text) a drive with an edit window: the period, the limit and the fields', () => {
+    let page = show(viewD4(CODE, { editWindow: EDIT_WINDOW }));
+    expect(lockOf(page.container)).toBe(
+      'After you submit, you can change some answers 1 time, only in this period: 8 April 2024, 12:00 am to 14 April 2024, 11:59 pm.' +
+        'Answers that you can change: Category, Class X: year of pass.',
+    );
+    expect(page.container.textContent).not.toContain(t('en', 'preview.lockNote'));
+    const times = [...page.container.querySelectorAll('.rb-preview-lock time')];
+    expect(times.map((time) => time.getAttribute('datetime'))).toEqual([
+      '2024-04-07T18:30:00.000Z',
+      '2024-04-14T18:29:59.000Z',
+    ]);
+    cleanup();
+
+    page = show(viewD4(CODE, { editWindow: EDIT_WINDOW }), 'bn');
+    const text = lockOf(page.container);
+    expect(text).toContain('১ বার');
+    expect(text).toContain(': ৮ এপ্রিল ২০২৪, রাত ১২:০০ থেকে ১৪ এপ্রিল ২০২৪, রাত ১১:৫৯');
+    const labels = viewD4()
+      .form.fields.filter((field) => EDIT_WINDOW.fields.includes(field.id))
+      .map((field) => field.label.bn);
+    expect(text.endsWith(`${labels.join(', ')}।`)).toBe(true);
+    expect(text).not.toMatch(/[A-Za-z0-9]/);
+    cleanup();
+
+    // The limit comes from the drive.
+    const many = { ...EDIT_WINDOW, maxEdits: 3 };
+    page = show(viewD4(CODE, { editWindow: many }));
+    expect(lockOf(page.container)).toContain('some answers up to 3 times, only');
+    cleanup();
+    page = show(viewD4(CODE, { editWindow: many }), 'bn');
+    expect(lockOf(page.container)).toContain('৩ বার');
+  });
+
+  it('TC-R1-97-71 (layout) the answers, then the checklist and the declaration', () => {
+    const page = show(viewD4());
+    const answers = page.container.querySelector('.rb-preview-answers');
+    const confirm = page.container.querySelector('.rb-preview-confirm');
+    expect(answers?.nextElementSibling).toBe(confirm);
+    expect(answers?.querySelectorAll('.rb-preview-group')).toHaveLength(5);
+    expect(answers?.querySelectorAll('a.rb-grouphead-link')).toHaveLength(4);
+    expect(answers?.querySelector('input')).toBeNull();
+    for (const selector of [
+      '#preview-checklist',
+      'ol.rb-declare-list',
+      '#preview-declaration',
+      '#preview-place',
+      '.rb-preview-lock',
+    ]) {
+      expect(confirm?.querySelector(selector), selector).not.toBeNull();
+    }
+    expect(page.container.querySelectorAll('input:checked')).toHaveLength(0);
+  });
 });

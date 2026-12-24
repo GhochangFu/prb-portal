@@ -7,6 +7,7 @@ import { useId, type ChangeEvent, type ReactElement, type ReactNode } from 'reac
 import { Icon, type IconName } from '../primitives/Icon.js';
 import { formatFileSize, formatNumber } from '../text/format.js';
 import { t, type Lang, type MessageKey } from '../text/i18n.js';
+import { KeepUnits } from './KeepUnits.js';
 import { describedBy, ErrorMessage } from './parts.js';
 
 export type FileUploadKind = 'photo' | 'signature' | 'document';
@@ -104,6 +105,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     </label>
   );
 
+  const line = file === undefined ? '' : t(lang, 'upload.fileLine', { name: file.name, size });
   let status: ReactElement | null = null;
   let actions: ReactElement | null = null;
   if (state === 'uploading') {
@@ -134,7 +136,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
       file === undefined ? null : (
         <p className="rb-upload-file">
           <Icon name="check" />
-          <span>{t(lang, 'upload.fileLine', { name: file.name, size })}</span>
+          <span>{headless ? <KeepUnits text={line} /> : line}</span>
         </p>
       );
     actions = (
@@ -185,7 +187,17 @@ export function FileUpload(props: FileUploadProps): ReactElement {
             </span>
           ) : null}
         </p>
-        {errorId === undefined ? null : <ErrorMessage id={errorId}>{error ?? ''}</ErrorMessage>}
+        {errorId === undefined ? null : (
+          <ErrorMessage id={errorId}>
+            {headless ? (
+              <span>
+                <KeepUnits text={error ?? ''} />
+              </span>
+            ) : (
+              (error ?? '')
+            )}
+          </ErrorMessage>
+        )}
         {status}
         {specId === undefined || spec === undefined ? null : (
           <ul className="rb-upload-spec" id={specId}>

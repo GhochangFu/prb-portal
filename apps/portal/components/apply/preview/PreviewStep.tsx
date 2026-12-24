@@ -13,6 +13,7 @@ import { useSettleOnMount } from '../ApplyLive';
 import { checklistNodeOf } from './checklistText';
 import { declarationTextOf } from './declarationText';
 import { DECLARATION_ID, PLACE_ID, checkboxIdOf } from './notice';
+import { LockNote } from './LockNote';
 import { PreviewGroups } from './PreviewGroups';
 import { useSubmit } from './useSubmit';
 
@@ -130,82 +131,94 @@ export function PreviewStep({
           </div>
         )}
         <ErrorSummary lang={lang} errors={submit.errors} />
-        <PreviewGroups lang={lang} view={view} edit />
-        <fieldset
-          className="rb-fieldset"
-          id={CHECKLIST_ID}
-          aria-describedby={checklistError === undefined ? lead : `${lead} ${checklistErrorId}`}
-        >
-          <legend className="rb-legend">
-            {t(lang, 'preview.checklist.legend')}
-            <RequiredMark />
-          </legend>
-          {checklistError === undefined ? null : (
-            <ErrorText id={checklistErrorId}>{checklistError}</ErrorText>
-          )}
-          <p className="rb-hint" id={lead}>
-            {t(lang, 'preview.checklist.lead')}
-          </p>
-          <div className="rb-choices">
-            {view.checklist.map((item) => (
-              <label key={item.id} className="rb-choice">
-                <input
-                  type="checkbox"
-                  name="checklist"
-                  value={item.id}
-                  id={checkboxIdOf(item.id)}
-                  checked={ticked.has(item.id)}
-                  onChange={() => {
-                    toggle(item.id);
-                  }}
-                  aria-invalid={invalid(item.id) ? 'true' : undefined}
-                  aria-describedby={invalid(item.id) ? checklistErrorId : undefined}
-                />
-                <span>{checklistNodeOf(lang, view, item)}</span>
-              </label>
-            ))}
+        <div className="rb-preview">
+          <div className="rb-preview-cols">
+            <div className="rb-preview-answers">
+              <PreviewGroups lang={lang} view={view} edit />
+            </div>
+            <div className="rb-preview-confirm">
+              <fieldset
+                className="rb-fieldset"
+                id={CHECKLIST_ID}
+                aria-describedby={
+                  checklistError === undefined ? lead : `${lead} ${checklistErrorId}`
+                }
+              >
+                <legend className="rb-legend">
+                  {t(lang, 'preview.checklist.legend')}
+                  <RequiredMark />
+                </legend>
+                {checklistError === undefined ? null : (
+                  <ErrorText id={checklistErrorId}>{checklistError}</ErrorText>
+                )}
+                <p className="rb-hint" id={lead}>
+                  {t(lang, 'preview.checklist.lead')}
+                </p>
+                <div className="rb-choices">
+                  {view.checklist.map((item) => (
+                    <label key={item.id} className="rb-choice">
+                      <input
+                        type="checkbox"
+                        name="checklist"
+                        value={item.id}
+                        id={checkboxIdOf(item.id)}
+                        checked={ticked.has(item.id)}
+                        onChange={() => {
+                          toggle(item.id);
+                        }}
+                        aria-invalid={invalid(item.id) ? 'true' : undefined}
+                        aria-describedby={invalid(item.id) ? checklistErrorId : undefined}
+                      />
+                      <span>{checklistNodeOf(lang, view, item)}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <h3>{t(lang, 'preview.declaration.title')}</h3>
+              <ol className="rb-declare-list" id={declarationListId}>
+                {view.declaration.items.map((item) => (
+                  <li key={item.id}>
+                    {declarationTextOf(lang, view.declaration, item, view.values)}
+                  </li>
+                ))}
+              </ol>
+              <div className="rb-choices">
+                <label className="rb-choice">
+                  <input
+                    type="checkbox"
+                    name="declaration"
+                    id={DECLARATION_ID}
+                    aria-invalid={declarationError === undefined ? undefined : 'true'}
+                    aria-describedby={
+                      declarationError === undefined
+                        ? declarationListId
+                        : `${declarationListId} ${declarationErrorId}`
+                    }
+                  />
+                  <span>
+                    {t(lang, 'preview.declaration.agree')}
+                    <RequiredMark />
+                  </span>
+                </label>
+                {declarationError === undefined ? null : (
+                  <ErrorText id={declarationErrorId}>{declarationError}</ErrorText>
+                )}
+              </div>
+              <TextField
+                id={PLACE_ID}
+                name="place"
+                lang={lang}
+                label={t(lang, 'preview.place')}
+                required
+                // No native maxLength: it counts UTF-16 units before NFC. useSubmit checks the place
+                // with parsePlace, as the server (50 code points after NFC).
+                autoComplete="off"
+                error={submit.errorOf('place')}
+              />
+              <LockNote lang={lang} view={view} />
+            </div>
           </div>
-        </fieldset>
-        <h3>{t(lang, 'preview.declaration.title')}</h3>
-        <ol className="rb-declare-list" id={declarationListId}>
-          {view.declaration.items.map((item) => (
-            <li key={item.id}>{declarationTextOf(lang, view.declaration, item, view.values)}</li>
-          ))}
-        </ol>
-        <div className="rb-choices">
-          <label className="rb-choice">
-            <input
-              type="checkbox"
-              name="declaration"
-              id={DECLARATION_ID}
-              aria-invalid={declarationError === undefined ? undefined : 'true'}
-              aria-describedby={
-                declarationError === undefined
-                  ? declarationListId
-                  : `${declarationListId} ${declarationErrorId}`
-              }
-            />
-            <span>
-              {t(lang, 'preview.declaration.agree')}
-              <RequiredMark />
-            </span>
-          </label>
-          {declarationError === undefined ? null : (
-            <ErrorText id={declarationErrorId}>{declarationError}</ErrorText>
-          )}
         </div>
-        <TextField
-          id={PLACE_ID}
-          name="place"
-          lang={lang}
-          label={t(lang, 'preview.place')}
-          required
-          // No native maxLength: it counts UTF-16 units before NFC. useSubmit checks the place
-          // with parsePlace, as the server (50 code points after NFC).
-          autoComplete="off"
-          error={submit.errorOf('place')}
-        />
-        <p>{t(lang, 'preview.lockNote')}</p>
       </StepCard>
     </form>
   );

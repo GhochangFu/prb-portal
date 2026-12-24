@@ -91,7 +91,11 @@ test.describe('the step card of layout A', () => {
     await page.setViewportSize(V1280);
   });
 
-  test('TC-R1-59-13 step card head and foot; no "Save draft"', async ({ page, drives, apply }) => {
+  test('TC-R1-59-13 TC-R1-97-76 step card head and foot; no "Save draft"', async ({
+    page,
+    drives,
+    apply,
+  }) => {
     const cases = [
       { make: started, title: 'Personal details', step: 'Step 1 of 5', saved: '' },
       { make: draftD1, title: 'Service', step: 'Step 2 of 5', saved: SAVED },
@@ -129,12 +133,11 @@ test.describe('the step card of layout A', () => {
       ).toBe(true);
       const note = foot.getByText('Fields marked * are required.', { exact: true });
       await expect(note).toBeVisible();
-      const noteRight = await note.evaluate((element) => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        return range.getBoundingClientRect().right;
-      });
-      expect((await boxOf(foot)).right - noteRight, title).toBeLessThanOrEqual(20);
+      // R1-97: the button is at the right side and the note at the left side (before: the note at
+      // the right side).
+      const footBox = await boxOf(foot);
+      expect(footBox.right - (await boxOf(primary)).right, title).toBeLessThanOrEqual(20);
+      expect((await boxOf(note)).left - footBox.left, title).toBeLessThanOrEqual(20);
       await expect(main(page).getByRole('button', { name: 'Save draft' })).toHaveCount(0);
     }
   });
@@ -175,7 +178,11 @@ test.describe('the step card of layout A', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 
-  test('TC-R1-59-20 step 1: the group "From your profile"', async ({ page, drives, apply }) => {
+  test('TC-R1-59-20 TC-R1-97-76 step 1: the group "From your profile"', async ({
+    page,
+    drives,
+    apply,
+  }) => {
     await started(page, drives, apply);
     await page.goto(W);
     const body = stepCard(page).locator('.rb-stepcard-body');
@@ -200,8 +207,8 @@ test.describe('the step card of layout A', () => {
       const field = fields.nth(index);
       await expect(field.locator('.rb-label')).toHaveText(label ?? '');
       await expect(field.locator('.rb-rofield-value')).toHaveText(value ?? '');
-      await expect(field.locator('.rb-rofield-value')).toHaveCSS('border-top-style', 'dashed');
-      await expect(field.locator('.rb-rofield-value')).toHaveCSS('border-top-width', '1px');
+      // R1-97: a text in the read card (before: a box with a dashed border of 1 px).
+      await expect(field.locator('.rb-rofield-value')).toHaveCSS('border-top-width', '0px');
     }
     await expect(stepCard(page).locator('input[name], select[name], textarea[name]')).toHaveCount(
       0,

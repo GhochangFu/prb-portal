@@ -1,0 +1,78 @@
+{
+  "en": {
+    "5 applications": [
+      "h1 My applications",
+      "text Your applications in each recruitment drive, with the next step.",
+      "h2 WBP Constable / Lady Constable 2024",
+      "text Submitted – complete",
+      "text Application number",
+      "text WC000001",
+      "text Last change: 10 March 2024, 12:00 pm",
+      "link /candidate/v1/drives/wbp_cons_2024/application/pdf Download the application WBP Constable / Lady Constable 2024",
+      "h2 WBP Constable / Lady Constable 2024",
+      "text Submitted – fee not paid",
+      "text Application number",
+      "text KC000007",
+      "text Last change: 10 March 2024, 12:00 pm",
+      "button button (not active) Pay the fee",
+      "text Payment is not open yet.",
+      "h2 WBP Constable / Lady Constable 2024",
+      "text Draft – not submitted",
+      "text Started: 10 March 2024, 12:00 pm",
+      "h2 WBP Constable / Lady Constable 2024",
+      "text In process",
+      "text Application number",
+      "text WC000001",
+      "text Last change: 10 March 2024, 12:00 pm",
+      "h2 WBP Constable / Lady Constable 2024",
+      "text Cancelled",
+      "text Application number",
+      "text WC000001",
+      "text Last change: 10 March 2024, 12:00 pm"
+    ],
+    "no application": [
+      "h1 My applications",
+      "h2 You have no applications yet.",
+      "text When you start an application, it shows here.",
+      "link /drives See the advertisements"
+    ]
+  },
+  "bn": {
+    "5 applications": [
+      "h1 আমার আবেদন",
+      "text প্রতিটি নিয়োগে আপনার আবেদন এবং পরবর্তী ধাপ এখানে দেখা যায়।",
+      "h2 পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪",
+      "text জমা দেওয়া হয়েছে – সম্পূর্ণ",
+      "text আবেদন নম্বর",
+      "text WC000001",
+      "text শেষ পরিবর্তন: ১০ মার্চ ২০২৪, দুপুর ১২:০০",
+      "link /candidate/v1/drives/wbp_cons_2024/application/pdf আবেদনপত্র ডাউনলোড করুন পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪",
+      "h2 পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪",
+      "text জমা দেওয়া হয়েছে – ফি দেওয়া হয়নি",
+      "text আবেদন নম্বর",
+      "text KC000007",
+      "text শেষ পরিবর্তন: ১০ মার্চ ২০২৪, দুপুর ১২:০০",
+      "button button (not active) ফি জমা দিন",
+      "text ফি জমা দেওয়ার ব্যবস্থা এখনও চালু হয়নি।",
+      "h2 পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪",
+      "text খসড়া – জমা দেওয়া হয়নি",
+      "text শুরু: ১০ মার্চ ২০২৪, দুপুর ১২:০০",
+      "h2 পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪",
+      "text প্রক্রিয়াধীন",
+      "text আবেদন নম্বর",
+      "text WC000001",
+      "text শেষ পরিবর্তন: ১০ মার্চ ২০২৪, দুপুর ১২:০০",
+      "h2 পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪",
+      "text বাতিল",
+      "text আবেদন নম্বর",
+      "text WC000001",
+      "text শেষ পরিবর্তন: ১০ মার্চ ২০২৪, দুপুর ১২:০০"
+    ],
+    "no application": [
+      "h1 আমার আবেদন",
+      "h2 আপনার এখনও কোনো আবেদন নেই।",
+      "text আপনি একটি আবেদন শুরু করলে তা এখানে দেখা যাবে।",
+      "link /bn/drives বিজ্ঞপ্তিগুলি দেখুন"
+    ]
+  }
+}

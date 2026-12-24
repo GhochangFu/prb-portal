@@ -14,3 +14,16 @@ export function withParts(text: string, parts: Readonly<Record<string, ReactNode
 export function DateMark({ at, children }: { at: string; children: string }): ReactElement {
   return <time dateTime={new Date(at).toISOString()}>{children}</time>;
 }
+
+/**
+ * A text with a date and a time in a `.rb-dateline`: a line can end only before the date and between
+ * the date and the time (`<wbr>`). The text itself does not change.
+ */
+export function DateLine({ text }: { text: string }): ReactNode {
+  return text.split(/(?<=[,:] )|(?<=^\P{Nd}* )(?=\p{Nd})/u).map((part, index) => (
+    <Fragment key={index}>
+      {index === 0 ? null : <wbr />}
+      {part}
+    </Fragment>
+  ));
+}

@@ -67,6 +67,18 @@ Lead decisions: Q1 a, Q2 a, Q3 a, Q4 a, Q5 a, Q6 a, Q7 a, Q11 a, Q12 a, Q13 a, Q
 proposed. Q14: build the sign-up only and put the reset page in the pull request as an owner
 question. The security review of the gate must check L2 (the limit fails open).
 
+Answers of the owner to the 3 questions of pull request 2 (2026-12-23, from the lead session; built in
+pull request 3):
+
+- **Q14: (a).** The reset page has the same live rule below its new password box, in the 2 languages.
+- **Hint.** `account.password.rules` loses its first sentence "At least 10 characters.", because the
+  live rule says it. The 2 other sentences stay. Only the sign-up and the reset page use this text.
+- **Fee texts of the dashboard.** The 2 texts stay as built.
+
+Addition of the lead session (2026-12-23, built in pull request 3): when the contact change request
+(R1-105) is not readable, the profile page shows the same notice as the dashboard and the profile, not
+the error page. The log line is `profile_part_failed`. The tests are the profile cases of TC-R1-105-93.
+
 Pull requests: 1 = package A, 2 = packages B and D, 3 = package C, in this order.
 
 ### The banner in detail (lead session of the build, 2026-12-22; from answer Q8)
@@ -241,7 +253,7 @@ interface PublicDrive {
 | D-8  | **End-to-end settings.** `PUBLIC_DRIVES_CACHE_SECONDS=0` in `apps/portal/e2e/profile/services.ts` and `PUBLIC_DRIVES_COPY_SECONDS=0` in `apps/portal/playwright.config.ts`: a test sets the clock and sees the result at the next load. `PUBLIC_DRIVES_COPY_SECONDS=0` stops only the use of the copy as the first source: after a failure the copy is still used, so TC-R1-97-40 runs on this portal. The cache and the copy have integration and unit tests. `PUBLIC_DRIVES_IP_LIMIT=1000` in `services.ts`                                                                                                                                                                                                                                                                                                                                                 |
 | D-9  | **Home page and the session.** `/` and `/bn` get `Cache-Control: no-store` in the 2 `proxy.ts` files (byte copy). The header user of the home page comes from `homeSessionUser(token)`: `loadSessionUser` with a limit of 2000 ms, 1 call for each request (`cache` of React). After the limit, the page has the view of a visitor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | D-10 | **Icons.** No new icon. Photograph `user`, signature `pen`, certificates `file`, time `clock`, date `calendar`. Each icon is decoration (`aria-hidden`); the text carries the meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| D-11 | **Dashboard data.** `profile`, `applications`, `drives` and the public route start together, each with a limit of 4000 ms. Then 1 draft read for the draft of the next action. When the next action is an edit: the edit read of its application, because the summary has no count of the edits; the next application only when no edit is left (TC-R1-97-53). A failed part writes the log line `dashboard_part_failed`. The public route gives the clock (`now`) and the edit window dates. No new session route. A 401 of a session request gives the log-in redirect                                                                                                                                                                                                                                                                                      |
+| D-11 | **Dashboard data.** `profile`, `applications`, `drives` and the public route start together, each with a limit of 4000 ms. Then 1 draft read for the draft of the next action. When the next action is an edit: the edit read of its application, because the summary has no count of the edits; the next application only when no edit is left (TC-R1-97-53). A failed session part writes the log line `dashboard_part_failed`; a failed public route writes `public_drives_failed`. The public route gives the clock (`now`) and the edit window dates. No new session route. A 401 of a session request gives the log-in redirect                                                                                                                                                                                                                         |
 | D-12 | **Dashboard tiles.** The 4 tiles are the present `ul.rb-dash` with `a.rb-dash-card`, in the order last date, profile, applications, admit cards. The pinned rules `.rb-dash` and `.rb-dash-card` stay. A tile has a label, a value and 1 small line                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | D-13 | **Content of package C.** The present content, the present headings and the present focus targets stay. Only the layout, the spacing and the look change. See "Differences from the sample"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | D-14 | **Password rule.** `passwordLengthMet(value)` is true exactly when `normalizePassword(value)` does not throw `password_too_short`. The number in the text is `PASSWORD_MIN`. The rule line is in the page from the first render, in the description of the password field, through the new prop `describedBy` of `TextField` (no script writes `aria-describedby`). The live region changes only when the state changes, 500 ms after the last key                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1048,8 +1060,8 @@ colour, tick icon and the word).
 
 **Files:** `apps/portal/lib/account-rules.ts`, `apps/portal/components/account/PasswordRule.tsx`
 (client, new), `SignUpFlow.tsx`, `apps/portal/test/password-rule.test.ts` (new). `ResetFlow.tsx`
-does not change (brief D: the sign-up only). If the owner answers Q14 with (a), a new step adds the
-rule there.
+does not change in pull request 2 (brief D: the sign-up only). Pull request 3 adds the rule there (Q14:
+(a)).
 
 **Interfaces:**
 
@@ -1098,7 +1110,7 @@ registration test file gets 1 test).
       no JavaScript the static rule text shows.
 - [ ] `TC-R1-97-86 LOOK(sign-up step 3)`: rule not met, met, with an error; the 2 other hints show
       and never become green; the rule line is in the description of the password box in the 3 states;
-      the reset page is as before (question Q14).
+      the reset page has the same rule (Q14: (a), pull request 3).
 - [ ] Run with the present tests TC-R1-44-10, TC-R1-44-31 and the account `a11y` and `layout-card`
       files. Expected: PASS with no changed assertion. Commit `test: TC-R1-97-82 to 86`.
 
@@ -1181,6 +1193,8 @@ right of the foot.
       `TC-R1-97-68` (the 4 start states; 2 fast clicks make 1 draft).
 - [ ] Present tests TC-R1-59-11, 15, 16, 19, 29, 30, 42 must pass with no changed assertion. If
       one fails, stop and report.
+      Exception (screen check): TC-R1-59-29 (unit) compared the rule with `ruleRowText`; now it
+      compares it with `ruleText(ruleRowText)`, the same words with no-break spaces in a date.
 - [ ] Commit `test(red): TC-R1-97-65 to 68`, then `feat(portal): condensed application steps
 (R1-97)`.
 
@@ -1212,8 +1226,28 @@ Layout: the table of the documents stays a table (revamp 8.6). The picture cards
 
 Layout: 2 columns from 1024 px ("Your answers" and "Checklist and declaration"), 1 column below.
 All answers, Edit links, the checklist, the full declaration, the agree box, the place and the
-lock text stay. No box is ticked at the start. The lock text `en.json:512` does not change
-(question Q10).
+lock text stay. No box is ticked at the start.
+
+The lock text (owner answer Q10, built 2026-12-23; the Bengali text is a draft for the Board):
+
+- The draft view of the API has a new part `editWindow`: the first and the last moment, `maxEdits`
+  and the fields that this candidate can change (`packages/application/src/view.ts`,
+  `editWindowOf`). It is `null` for a drive with no edit window, for a drive with no editable field,
+  after the last moment, and for a submitted application. A listed field that does not show is not in
+  it. The category is in it only when `categoryChanges` has a pair that starts at the category of the
+  candidate, because the server refuses each other change.
+- `null`: the present text `preview.lockNote`. Else `preview.lockEdit.one` or
+  `preview.lockEdit.many`, and `preview.lockEdit.fields`.
+- The limit of the number of edits is a rule of the server: `checkState` in
+  `apps/api/src/application/application-edit.service.ts` refuses with 409 `edit_limit_reached` when
+  `editsLeftOf(maxEdits, edit_count)` is 0. So the text states it.
+- `submit.locked` ("You submitted this application. You cannot change it.") shows after a save or an
+  upload when another window submitted. For a drive with an edit it was wrong too: the new key
+  `submit.lockedEdit` shows there.
+- The texts of the submitted page, the agree box and the declarations do not say the opposite. One
+  note for a later drive file: item (f) of the declaration sets `si2024` and `si2024_v2` says that
+  the candidate does not ask for a change of the language option. Do not list the language field in
+  `editWindow.fields` of a drive with this set. No drive file of today does.
 
 - [ ] Red: `TC-R1-97-71` (1366 and 375 px; the 3 present errors and the focus; the hash of
       TC-R1-16-04); `TC-R1-97-72` (2 fast clicks on Submit: 1 application, 1 number, 1 audit row).
@@ -1369,27 +1403,28 @@ none). Permission: TC-R1-97-01 to 08 (public route and its other methods), TC-R1
 The sample loses against a rule, a decision or the data in these points. Report each in the pull
 request.
 
-| Page            | Sample                                                                             | Product                                                                                                                  | Reason                                                                |
-| --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| All             | Full-width bands, 1200 px, breakpoints 700 and 1060 px, px type                    | Only the home banner has the full width; content in 1320 px; 768, 1024, 1200 px; rem                                     | Answer Q8 for the home page; shell tests, A+ and 320 px               |
-| All             | Its own header, footer and menu                                                    | The shell of R1-96                                                                                                       | GIGW footer; not in scope                                             |
-| Home            | 1 open panel; last date with no time; 1 fee                                        | The drive that closes first is in the banner, the others are in a section below it; date and time; lowest to highest fee | Answer Q8; fee by category                                            |
-| Home            | The banner always has an open advertisement                                        | With no open drive, or with no drive data, the banner says so in the same place                                          | Brief A; answer Q8                                                    |
-| Home            | Notices about a PDF and about a photo guide; an organisation line                  | Not built                                                                                                                | No data                                                               |
-| Home            | Search with `aria-label` only; clear button 32 x 30 px                             | Visible label; 44 px on a phone; a live region that stays in the page                                                    | Accessibility.md                                                      |
-| Home            | Camera and smartphone icons                                                        | `user`, `pen`, `file`                                                                                                    | No such icon; no new icon                                             |
-| Dashboard       | "Saved" column; "We send an SMS"; step 5 of 6                                      | "Started"; `admitCards.empty`; steps from the drive file                                                                 | Present texts; no data                                                |
-| Dashboard       | A line below the heading: "You have 1 application in progress."                    | No line; the tile "My applications" has the numbers                                                                      | Task B3 removes the lead line                                         |
-| Dashboard       | 4 tiles in 2 columns on a phone                                                    | 1 column below 768 px                                                                                                    | D-12: the pinned rule of `.rb-dash` (R1-62) stays; long Bengali texts |
-| Profile         | Only a pill; 3 columns                                                             | Summary strip stays; 3 columns only from 1200 px                                                                         | ux 5.2, D1                                                            |
-| Advertisements  | "Age limit for you", "Information to applicants", other result words               | Not built; present words                                                                                                 | No data; ux answer 16                                                 |
-| Application     | No breadcrumb, no Advt. no., no Help card, 6 fixed step boxes, hidden step names   | All stay; `HorizontalStepper` with sections + 2 steps                                                                    | Revamp 6.2; accessibility                                             |
-| Documents       | No photo warning, declarations, rules, "Not needed" rows; "Choose file" is primary | All stay; a table; "Choose file" is secondary                                                                            | Revamp 8.1 to 8.7, D3; 1 primary button                               |
-| Preview         | All boxes ticked; a text about 1 edit; a part of the answers                       | No box ticked; the present lock text; all answers                                                                        | D3; question Q10                                                      |
-| Submitted       | `h1` "Application submitted"; a picture of the PDF; an SMS text                    | Present headings; no picture; no SMS text                                                                                | Pinned focus and titles; no data                                      |
-| My applications | A track of 4 stages                                                                | No track                                                                                                                 | No data (question Q11)                                                |
-| Sign-up         | 2 columns with a navy panel, no Confirm field, "Make my account"                   | The present 480 px card and texts, plus the live rule                                                                    | Revamp 6.5; brief D                                                   |
-| Colours         | Missing-document edge 1.6:1; empty progress 1.8:1                                  | `primary-text` edge of R1-96; a `progress` element or text                                                               | WCAG 1.4.11                                                           |
+| Page            | Sample                                                                             | Product                                                                                                                                         | Reason                                                                        |
+| --------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| All             | Full-width bands, 1200 px, breakpoints 700 and 1060 px, px type                    | Only the home banner has the full width; content in 1320 px; 768, 1024, 1200 px; rem                                                            | Answer Q8 for the home page; shell tests, A+ and 320 px                       |
+| All             | Its own header, footer and menu                                                    | The shell of R1-96                                                                                                                              | GIGW footer; not in scope                                                     |
+| Home            | 1 open panel; last date with no time; 1 fee                                        | The drive that closes first is in the banner, the others are in a section below it; date and time; lowest to highest fee                        | Answer Q8; fee by category                                                    |
+| Home            | The banner always has an open advertisement                                        | With no open drive, or with no drive data, the banner says so in the same place                                                                 | Brief A; answer Q8                                                            |
+| Home            | Notices about a PDF and about a photo guide; an organisation line                  | Not built                                                                                                                                       | No data                                                                       |
+| Home            | Search with `aria-label` only; clear button 32 x 30 px                             | Visible label; 44 px on a phone; a live region that stays in the page                                                                           | Accessibility.md                                                              |
+| Home            | Camera and smartphone icons                                                        | `user`, `pen`, `file`                                                                                                                           | No such icon; no new icon                                                     |
+| Dashboard       | "Saved" column; "We send an SMS"; step 5 of 6                                      | "Started"; `admitCards.empty`; steps from the drive file                                                                                        | Present texts; no data                                                        |
+| Dashboard       | A line below the heading: "You have 1 application in progress."                    | No line; the tile "My applications" has the numbers                                                                                             | Task B3 removes the lead line                                                 |
+| Dashboard       | 4 tiles in 2 columns on a phone                                                    | 1 column below 768 px                                                                                                                           | D-12: the pinned rule of `.rb-dash` (R1-62) stays; long Bengali texts         |
+| Profile         | Only a pill; 3 columns                                                             | Summary strip stays; 3 columns only from 1200 px                                                                                                | ux 5.2, D1                                                                    |
+| Advertisements  | "Age limit for you", "Information to applicants", other result words               | Not built; present words                                                                                                                        | No data; ux answer 16                                                         |
+| Application     | No breadcrumb, no Advt. no., no Help card, 6 fixed step boxes, hidden step names   | All stay; `HorizontalStepper` with sections + 2 steps                                                                                           | Revamp 6.2; accessibility                                                     |
+| Documents       | No photo warning, declarations, rules, "Not needed" rows; "Choose file" is primary | All stay; a table; "Choose file" is secondary                                                                                                   | Revamp 8.1 to 8.7, D3; 1 primary button                                       |
+| Preview         | All boxes ticked; a text about 1 edit; a part of the answers                       | No box ticked; the lock text of the drive (the period, the number of edits and the fields of its edit window, or the present text); all answers | D3; owner answer Q10                                                          |
+| Submitted       | `h1` "Application submitted"; a picture of the PDF; an SMS text                    | Present headings; no picture; no SMS text                                                                                                       | Pinned focus and titles; no data                                              |
+| Submitted       | "What happens next" with the dates of the edit window                              | The preview has the dates; the submitted page does not                                                                                          | The draft view has no `editWindow` for a submitted application; present texts |
+| My applications | A track of 4 stages                                                                | No track                                                                                                                                        | No data (question Q11)                                                        |
+| Sign-up         | 2 columns with a navy panel, no Confirm field, "Make my account"                   | The present 480 px card and texts, plus the live rule                                                                                           | Revamp 6.5; brief D                                                           |
+| Colours         | Missing-document edge 1.6:1; empty progress 1.8:1                                  | `primary-text` edge of R1-96; a `progress` element or text                                                                                      | WCAG 1.4.11                                                                   |
 
 ## Design conflicts
 
@@ -1404,10 +1439,11 @@ request.
 | DC7  | Brief "Speed": "must not wait for a slow request"    |                                                                              | The root layout waits up to 10 s for the account when a session cookie exists                                                 | `homeSessionUser` with 2 s for `/` and `/bn` only (D-9). Other pages keep 10 s: a later row                                                                           |
 | DC8  | Brief "Accessibility": no Latin text on `/bn`        |                                                                              | The upload rules have `JPEG`, `PDF`, `KB`, `px`                                                                               | These parts are in `span[lang="en"]`, from a formatter or a placeholder                                                                                               |
 | DC9  | TC-R1-62-23, TC-R1-62-19                             | "The screen reads no candidate data"; props `{lang}` only                    | The brief gives the dashboard data                                                                                            | Replace the 2 assertions (Task B3). The screen file still has no `fetch(`                                                                                             |
-| DC10 | Brief C; `en.json:512`                               | Do not change a text                                                         | "After you submit, you cannot change this application" is not true for a drive with an edit window                            | No change in this item (question Q10)                                                                                                                                 |
+| DC10 | Brief C; `en.json:512`                               | Do not change a text                                                         | "After you submit, you cannot change this application" is not true for a drive with an edit window                            | Corrected in Task C5 (owner answer Q10)                                                                                                                               |
 | DC11 | TC-R1-97-40                                          | An end-to-end test above `LIMIT`                                             | The copy is never the first source in the end-to-end servers (D-8), and the fixed service clock does not end the limit window | No second portal: the copy still serves after a 429 (D-7). The test removes the Redis keys `public:drives:ip:*` at its end, and `home-world.ts` before each home test |
 | DC12 | Revamp 6.5 and R1-62 note; TC-R1-62-01               | Advertisements in 2 columns                                                  | The approved sample has 1 full-width card                                                                                     | Question Q13                                                                                                                                                          |
 | DC13 | Design §16 "limits in Redis"                         |                                                                              | A Redis failure would stop the public list                                                                                    | The limit fails open with 1 log line (lead decision L2); the security review checks it                                                                                |
+| DC14 | "Texts stay" (package C); TC-R1-62-08                | `drives.intro` below "No advertisement is open now."                         | With no drive, the text "These advertisements are open now or open soon" is not true (screen check)                           | The empty state shows only `drives.empty`. The key and the text of the full list do not change                                                                        |
 
 ## Decisions of the lead (proposed by the planner)
 
@@ -1423,9 +1459,15 @@ request.
   which this item does not change: the title of the step (a line that is lower than the box of its
   font, the text is not cut); the links in a text and in the error summary (1 line of text high, 17
   to 22 px, as WCAG 2.2 SC 2.5.8 permits for a link in a text, not 24 px or 44 px); and the ring of
-  the step marks in High contrast. The rule line and the password box have no exception.
+  the step marks in High contrast. The rule line and the password box have no exception. `LOOK` for
+  the password step of the reset page has the first 2 exceptions also, and the help link in the hint
+  at the end of the page is 1 line of the smaller hint text high (15 to 16 px).
 - **L6.** TC-R1-97-56 has no new test: its evidence is the present tests TC-R1-62-11, 17, 18, 20, 22,
   25 and 34 with their changed assertions. Their names have both IDs.
+- **L7.** TC-R1-97-76 has no new test: its evidence is the present tests of the pages of package C.
+  Those with a changed layout assertion or baseline have both IDs in their names: TC-R1-78-05,
+  TC-R1-62-01, 02, 05, 06, 08, 10 and 47, TC-R1-59-13, 20, 29 and 41. The list old -> new is in the
+  text of pull request 3.
 
 ## Owner questions
 
