@@ -1358,9 +1358,8 @@ answer.
   other message with `sms_template_not_registered`, with no request and no retry. Today these are
   the 3 codes of the text WBPRB_ACC_ALERT, which waits for approval (see
   [DLT values](#dlt-values)): each SMS gets 1 row `failed`, and the action of the candidate does not
-  fail. A notice that also has an e-mail still goes out by e-mail. **A candidate who changes the
-  mobile number gets no notice at all,** because that change sends only SMS (see
-  [Notices](#notices)).
+  fail. A notice that also has an e-mail still goes out by e-mail: also the notice of a change of the
+  mobile number (R1-120, see [Notices](#notices)).
 - **Before each deploy,** run the check of the SMS templates (after `pnpm build`):
 
   ```bash
@@ -2064,15 +2063,16 @@ After a change the candidate group adds notice jobs to the queue `notification` 
 Q11); the worker sends them. An error of the queue does not fail the answer
 (`notice_enqueue_failed`). The texts of the SMS are in [DLT values](#dlt-values). An SMS text that
 waits for approval does not go out through the relay (see [SMS relay](#sms-relay)). Until then, a
-change of the mobile number gives no notice on any channel.
+change of the mobile number or the e-mail address gives a notice by e-mail only. An account with no
+e-mail address (a legacy account) gets no e-mail notice.
 
-| Template                        | Channel | DLT template ID       | When                                                                                                                              |
-| ------------------------------- | ------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `account_registered_sms`        | sms     | `1207166005430640863` | After a registration, with the variable `registrationNumber`.                                                                     |
-| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                     |
-| `account_password_changed_sms`  | sms     | `1207166005406234130` | After a password reset or a password change of a candidate (to the mobile number), with the variable `registrationNumber`.        |
-| `account_security_notice_sms`   | sms     | waits for approval    | After a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
-| `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                         |
+| Template                        | Channel | DLT template ID       | When                                                                                                                                          |
+| ------------------------------- | ------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account_registered_sms`        | sms     | `1207166005430640863` | After a registration, with the variable `registrationNumber`.                                                                                 |
+| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                 |
+| `account_password_changed_sms`  | sms     | `1207166005406234130` | After a password reset or a password change of a candidate (to the mobile number), with the variable `registrationNumber`.                    |
+| `account_security_notice_sms`   | sms     | waits for approval    | After a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number).             |
+| `account_security_notice_email` | email   | —                     | After a change of the mobile number, to the e-mail address of the account (R1-120); after a change of the e-mail address, to the old address. |
 
 ## Candidate profile
 
