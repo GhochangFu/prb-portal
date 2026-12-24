@@ -62,7 +62,7 @@ async function step<T extends { ok: boolean }>(
   try {
     return await withAudit(
       db,
-      { actorId, actorRole: 'super_admin', action: 'test.draft_step', ip: null },
+      { actorId, actorRole: 'super_admin', action: 'test.draft_step', ip: '192.0.2.7' },
       async (trx) => {
         const result = await fn(trx);
         if (!result.ok) {
@@ -132,12 +132,18 @@ function superuser<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
   return withClient(world.admin('prb_central'), fn);
 }
 
-/** A statement of the test as the superuser, with the triggers off. */
-async function forced(text: string, values: unknown[] = []): Promise<void> {
+/** Statements of the test as the superuser, with the triggers off. */
+async function forced(fn: (client: pg.Client) => Promise<unknown>): Promise<void> {
   await superuser(async (client) => {
     await client.query('set session_replication_role = replica');
-    await client.query(text, values);
+    await fn(client);
   });
+}
+
+function discard(id: string): Promise<void> {
+  return forced((client) =>
+    client.query("update drive_config_draft set state = 'discarded' where id = $1", [id]),
+  );
 }
 
 interface Counts {
@@ -264,9 +270,11 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await forced('delete from drive_config_draft_writer');
-  await forced('delete from drive_config_draft_test_set');
-  await forced('delete from drive_config_draft');
+  await forced(async (client) => {
+    await client.query('delete from drive_config_draft_writer');
+    await client.query('delete from drive_config_draft_test_set');
+    await client.query('delete from drive_config_draft');
+  });
 });
 
 describe('the start of a draft', () => {
@@ -315,7 +323,7 @@ describe('the start of a draft', () => {
     const one = await started('kp_a_2027');
     const two = await started('kp_b_2027');
     const three = await started('kp_c_2027');
-    await forced("update drive_config_draft set state = 'discarded' where id = $1", [three.id]);
+    await discard(three.id);
     expect((await listOpenDrafts(first)).map(({ id }) => id)).toStrictEqual([two.id, one.id]);
     await save(one.id, 1, names('KP A'), sa2);
     expect(await listOpenDrafts(first)).toStrictEqual([await draftOf(one.id), two]);
@@ -456,7 +464,7 @@ describe('the limits of the start', () => {
       code: 'config_draft_exists',
       draftId: one.id,
     });
-    await forced("update drive_config_draft set state = 'discarded' where id = $1", [one.id]);
+    await discard(one.id);
     expect(await start(NEW_CODE, { limits })).toMatchObject({ ok: true });
   });
 
@@ -464,12 +472,14 @@ describe('the limits of the start', () => {
     const limits = { open: 99, perDay: 2 };
     const one = await started('kp_a_2027', { limits });
     await started('kp_b_2027', { limits });
-    await forced("update drive_config_draft set state = 'discarded' where id = $1", [one.id]);
+    await discard(one.id);
     await refused(() => start(NEW_CODE, { limits }), { code: 'config_draft_day_limit' });
     expect(await start('kp_c_2027', { actorId: sa2, limits })).toMatchObject({ ok: true });
-    await forced(
-      "update drive_config_draft set created_at = now() - interval '25 hours' where created_by = $1",
-      [sa1],
+    await forced((client) =>
+      client.query(
+        "update drive_config_draft set created_at = now() - interval '25 hours' where created_by = $1",
+        [sa1],
+      ),
     );
     expect(await start(NEW_CODE, { limits })).toMatchObject({ ok: true });
   });
@@ -517,7 +527,7 @@ describe('the save of 1 part', () => {
     await refused(() => save(id, 1, names('ক'.repeat(400_000))), {
       code: 'config_draft_too_large',
     });
-    await forced("update drive_config_draft set state = 'discarded' where id = $1", [id]);
+    await discard(id);
     await refused(() => save(id, 1, names('A')), { code: 'config_draft_closed' });
   });
 

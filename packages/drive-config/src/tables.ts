@@ -87,6 +87,40 @@ export interface DriveConfigRecheckItemTable {
   difference_paise: string | null;
 }
 
+/** The state of a draft (R1-108). */
+export type DraftState = 'open' | 'discarded';
+
+/** The drafts of a drive configuration (`drive_config_draft`, R1-108). */
+export interface DriveConfigDraftTable {
+  id: ColumnType<string, never, never>;
+  drive_code: string;
+  version: number;
+  state: ColumnType<DraftState, never, DraftState>;
+  revision: ColumnType<number, never, number>;
+  config: string;
+  source_drive_code: string;
+  source_version: number;
+  source_content_hash: string;
+  created_by: string;
+  created_at: ColumnType<Date, never, never>;
+  updated_by: string;
+  updated_at: ColumnType<Date, never, Date>;
+}
+
+/** The test candidate file of each draft (`drive_config_draft_test_set`, insert only). */
+export interface DriveConfigDraftTestSetTable {
+  draft_id: string;
+  candidates: string;
+  open_points: string | null;
+}
+
+/** Each person who made or saved a draft (`drive_config_draft_writer`): a trigger writes it. */
+export interface DriveConfigDraftWriterTable {
+  draft_id: ColumnType<string, never, never>;
+  staff_id: ColumnType<string, never, never>;
+  added_at: ColumnType<Date, never, never>;
+}
+
 export interface CentralTables {
   drive_database: DriveDatabaseTable;
   drive_config_version: DriveConfigVersionTable;
@@ -94,4 +128,7 @@ export interface CentralTables {
   drive_config_publish: DriveConfigPublishTable;
   drive_config_recheck: DriveConfigRecheckTable;
   drive_config_recheck_item: DriveConfigRecheckItemTable;
+  drive_config_draft: DriveConfigDraftTable;
+  drive_config_draft_test_set: DriveConfigDraftTestSetTable;
+  drive_config_draft_writer: DriveConfigDraftWriterTable;
 }
