@@ -374,7 +374,7 @@ describe('the changes of the basic data', () => {
       if (first) {
         entriesOf(tree).push({ ...structuredClone(first), post: 'asi' });
       }
-      (tree.posts as unknown as JsonObject[]).push({
+      (tree.posts as JsonObject[]).push({
         code: 'asi',
         names: { en: 'ASI', bn: 'এএসআই' },
         total: 100,
