@@ -8,6 +8,7 @@
 // .server module.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DriveAction } from './admin-api.server';
+import type { DraftAction } from './draft-view';
 import type { DuplicateAction } from './duplicate-view';
 import type { MasterAction } from './master-view';
 import type { StaffAction } from './staff-view';
@@ -204,4 +205,28 @@ export function staffTokenOk(
 ): boolean {
   if ((action === 'revoke') !== (grantId !== undefined)) return false;
   return tokenOk(staffTokenOf(sessionToken, accountId, action, grantId), given);
+}
+
+// The form token of the forms of a configuration draft (R1-108): bound to the session, the draft
+// (no ID for the start form) and the action. The ID is read in lower case.
+
+/** base64url(HMAC-SHA256(key = session token, 'drive-draft-act:<id or nothing>:<action>')). */
+export function draftTokenOf(
+  sessionToken: string,
+  draftId: string | null,
+  action: DraftAction,
+): string {
+  return createHmac('sha256', sessionToken)
+    .update(`drive-draft-act:${draftId?.toLowerCase() ?? ''}:${action}`)
+    .digest('base64url');
+}
+
+/** true only for a text that is the token of the session, the draft and the action. */
+export function draftTokenOk(
+  sessionToken: string,
+  draftId: string | null,
+  action: DraftAction,
+  given: unknown,
+): boolean {
+  return tokenOk(draftTokenOf(sessionToken, draftId, action), given);
 }
