@@ -1426,6 +1426,9 @@ request.
 | Sign-up         | 2 columns with a navy panel, no Confirm field, "Make my account"                   | The present 480 px card and texts, plus the live rule                                                                                           | Revamp 6.5; brief D                                                           |
 | Colours         | Missing-document edge 1.6:1; empty progress 1.8:1                                  | `primary-text` edge of R1-96; a `progress` element or text                                                                                      | WCAG 1.4.11                                                                   |
 
+Task C4 also made a small component that this plan does not name: `packages/ui/src/form/KeepUnits.tsx`
+keeps a number and its unit on 1 line ("300 KB", "138 × 177 pixels") in the upload texts.
+
 ## Design conflicts
 
 | ID   | Source                                               | Decision or text                                                             | Problem                                                                                                                       | Proposal                                                                                                                                                              |
