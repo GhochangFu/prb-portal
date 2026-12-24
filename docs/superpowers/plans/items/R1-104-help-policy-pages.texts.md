@@ -17,16 +17,13 @@ Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the appro
 
 ### What is still necessary
 
-| No. | Point                                                                                                                                                                                     | Used on                 |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 1   | Helpdesk for application problems: 7044108689 / 7044109346, from the present application site. Do the same persons answer for the new portal?                                             | Help, footer            |
-| 2   | Hours of this helpdesk. The FAQ of 2024 says: Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM. The office of the Board is open Monday to Friday 10:00 AM to 6:00 PM. | Help, footer            |
-| 3   | E-mail address. The official website shows wbprb10@gmail.com. Is this also the address for the new portal, or is there an address on a government domain?                                 | Help, footer, policies  |
-| 4   | Name or post of the officer for privacy questions and complaints                                                                                                                          | Privacy policy          |
-| 5   | How long the Board keeps the data of candidates and the records of changes                                                                                                                | Privacy policy          |
-| 6   | Who gives permission to copy content of the portal                                                                                                                                        | Copyright policy        |
-| 7   | Which proof the staff accept when a candidate lost the mobile number or the e-mail address                                                                                                | FAQs                    |
-| 8   | Who does the official accessibility (GIGW) check, and when                                                                                                                                | Accessibility statement |
+| No. | Point                                                                                      | Used on                 |
+| --- | ------------------------------------------------------------------------------------------ | ----------------------- |
+| 1   | Name or post of the officer for privacy questions and complaints                           | Privacy policy          |
+| 2   | How long the Board keeps the data of candidates and the records of changes                 | Privacy policy          |
+| 3   | Who gives permission to copy content of the portal                                         | Copyright policy        |
+| 4   | Which proof the staff accept when a candidate lost the mobile number or the e-mail address | FAQs                    |
+| 5   | Who does the official accessibility (GIGW) check, and when                                 | Accessibility statement |
 
 > Note, not on the page: The legal officer of the Board must check the policy texts, and the privacy policy against the Digital Personal Data Protection Act, 2023. We wrote the drafts from the functions of the portal. They are not legal advice.
 
@@ -75,13 +72,13 @@ Official website of the Board: prb.wb.gov.in
 
 **Help with your application on this portal**
 
-- Helpdesk: `[GAP: 7044108689 / 7044109346]`
-- Hours: `[GAP: Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM, not on statutory holidays]`
+- Helpdesk: 7044108689 / 7044109346
+- Hours: Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM, not on statutory holidays
 
 **Office of the Board**
 
 - Telephone: 033 2321 4200 / 033 2321 4373
-- E-mail: `[GAP: wbprb10@gmail.com]`
+- E-mail: wbprb10@gmail.com
 - Office hours: Monday to Friday 10:00 AM to 6:00 PM. Closed on Saturday and Sunday.
 - Address: West Bengal Police Recruitment Board, Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata 700091
 
@@ -98,7 +95,7 @@ The Board cannot answer an e-mail without these details. Never send your passwor
 
 ### Feedback
 
-Tell us what we can improve on this portal. Send an e-mail to `[GAP: wbprb10@gmail.com]` with the subject "Portal feedback".
+Tell us what we can improve on this portal. Send an e-mail to wbprb10@gmail.com with the subject "Portal feedback".
 
 ## 3. How to apply
 
@@ -366,7 +363,7 @@ The Board wants each candidate to be able to use this portal. We build it to the
 - You can use the portal with a keyboard and with a screen reader.
 - The portal is in English and Bengali.
 
-Official accessibility check: `[GAP: result and date, after the check]`. If you have a problem with a page, tell us: `[GAP: e-mail, telephone]`.
+Official accessibility check: `[GAP: result and date, after the check]`. If you have a problem with a page, call the helpdesk or write to wbprb10@gmail.com.
 
 > Note, not on the page: Do not state that the portal is certified before the official check is complete.
 

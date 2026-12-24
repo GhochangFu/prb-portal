@@ -22,9 +22,8 @@ This item builds them in English and Bengali, in the orange and navy look. It bl
 6. (2026-12-24) New page "About us" (`/about`), with a link in the footer. It has the same approval state
    as a policy.
 7. (2026-12-24) Contact details: the owner told the lead to take them from the official website prb.wb.gov.in and
-   the present application site. They are in the texts file. The office telephone, office hours and address are
-   official. The helpdesk numbers, their hours and the e-mail address wait for the confirmation of the owner: put them in
-   `site-settings.json` only after the lead tells you.
+   the present application site. They are in the texts file. The owner confirmed on 2026-12-24 that the helpdesk
+   numbers and the e-mail address can show on the new portal: put them in `site-settings.json`.
 
 ## Pages
 
