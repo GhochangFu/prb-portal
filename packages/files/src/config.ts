@@ -22,11 +22,18 @@ export interface FilesConfig {
 const empty = (value: unknown) => (value === '' ? undefined : value);
 
 // An http or https origin: no path, no query, no fragment, no user part.
-const origin = z.string().refine((value) => {
-  if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
-});
+// The address of the store or of its signed links: https, or http when NODE_ENV is development or
+// test (R1-35, the rule of AUDIT_S3_ENDPOINT). With http, a candidate file and its signed link are
+// in clear on the network. A missing or other NODE_ENV counts as production.
+function originSchema(env: NodeJS.ProcessEnv) {
+  const httpAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+  return z.string().refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    if (url.origin !== value) return false;
+    return url.protocol === 'https:' || (url.protocol === 'http:' && httpAllowed);
+  });
+}
 
 function whole(lowest: number, highest: number) {
   return z.preprocess(
@@ -42,22 +49,24 @@ function whole(lowest: number, highest: number) {
 
 const optionalText = z.preprocess(empty, z.string().optional());
 
-const schema = z.object({
-  FILES_S3_BUCKET: z.string().min(1),
-  FILES_S3_ENDPOINT: z.preprocess(empty, origin.optional()),
-  FILES_S3_PUBLIC_ENDPOINT: origin,
-  FILES_S3_REGION: z.string().min(1),
-  FILES_S3_ACCESS_KEY_ID: optionalText,
-  FILES_S3_SECRET_ACCESS_KEY: optionalText,
-  UPLOAD_LINK_TTL_SECONDS: whole(1, 900),
-  READ_LINK_TTL_SECONDS: whole(1, 300),
-  UPLOAD_CONFIRM_TTL_SECONDS: whole(60, 86400),
-  UPLOAD_LINKS_PER_HOUR: whole(1, 1000),
-});
+function schemaOf(env: NodeJS.ProcessEnv) {
+  return z.object({
+    FILES_S3_BUCKET: z.string().min(1),
+    FILES_S3_ENDPOINT: z.preprocess(empty, originSchema(env).optional()),
+    FILES_S3_PUBLIC_ENDPOINT: originSchema(env),
+    FILES_S3_REGION: z.string().min(1),
+    FILES_S3_ACCESS_KEY_ID: optionalText,
+    FILES_S3_SECRET_ACCESS_KEY: optionalText,
+    UPLOAD_LINK_TTL_SECONDS: whole(1, 900),
+    READ_LINK_TTL_SECONDS: whole(1, 300),
+    UPLOAD_CONFIRM_TTL_SECONDS: whole(60, 86400),
+    UPLOAD_LINKS_PER_HOUR: whole(1, 1000),
+  });
+}
 
 /** Throws ConfigError of @prb/config with the names of the bad settings, never a value. */
 export function loadFilesConfig(env: NodeJS.ProcessEnv): FilesConfig {
-  const result = schema.safeParse(env);
+  const result = schemaOf(env).safeParse(env);
   if (!result.success) {
     // Only the paths of the issues: an issue can hold the received value.
     const names = result.error.issues.map((issue) => String(issue.path[0]));

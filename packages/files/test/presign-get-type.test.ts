@@ -16,6 +16,7 @@ beforeAll(async () => {
   objects = await startObjectStore();
   store = createFileStore(
     loadFilesConfig({
+      NODE_ENV: 'test',
       FILES_S3_BUCKET: objects.filesBucket,
       FILES_S3_ENDPOINT: objects.endpoint,
       FILES_S3_PUBLIC_ENDPOINT: objects.endpoint,
