@@ -304,7 +304,7 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
           (await rowValue(page, 'personal', bn('profile.field.dateOfBirth')).textContent()) ?? '';
         expect(birth, at).toMatch(/[০-৯]/);
         expect(birth, at).not.toMatch(/[0-9]/);
-        const count = (await page.locator('.rb-profile-meter strong').textContent()) ?? '';
+        const count = (await page.locator('.rb-inner-head .rb-badge').textContent()) ?? '';
         expect(count, at).toMatch(/[০-৯]/);
         expect(count, at).not.toMatch(/[0-9]/);
         await expect(page.locator('main .rb-profile-card .rb-id'), at).toHaveText(

@@ -238,7 +238,7 @@ test.describe('the legacy fields of the personal details', () => {
 
     // OLD: personal and education wait for a value (rule D5), so they do not count.
     await page.goto('/profile');
-    await expect(page.locator('.rb-profile-meter')).toContainText('3 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('3 of 5 sections complete');
     await page
       .locator('#personal')
       .getByRole('link', { name: 'Edit personal details', exact: true })
@@ -264,7 +264,7 @@ test.describe('the legacy fields of the personal details', () => {
 
     await page.reload();
     await page.goto('/profile');
-    await expect(page.locator('.rb-profile-meter')).toContainText('5 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('5 of 5 sections complete');
     await expect(rowValue(page, 'personal', 'Marital status')).toHaveText('Married');
     const husband = rowValue(page, 'personal', "Husband's name in full");
     await expect(husband).toHaveText(husbandName.normalize('NFC'));

@@ -37,7 +37,7 @@ test.describe('the edit form of the personal details', () => {
 
     await expect(rowValue(page, 'personal', "Father's name")).toHaveText('ABDUL KARIM');
     await expect(rowValue(page, 'personal', "Mother's name")).toHaveText('রহিমা বিবি');
-    await expect(page.locator('.rb-profile-meter')).toContainText('2 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('2 of 5 sections complete');
     await expect(page.getByRole('status')).toHaveText('Personal details saved.');
     const puts = answers.filter((answer) => answer.method === 'PUT');
     expect(puts).toEqual([{ method: 'PUT', path: '/candidate/v1/profile/personal', status: 200 }]);

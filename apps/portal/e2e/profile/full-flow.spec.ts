@@ -77,7 +77,7 @@ test.describe('the full flow of the profile', () => {
     expect(registrationNumber).toBe('WBPRB26R0000001');
     await world.logIn(page, A3);
     await page.goto('/profile');
-    await expect(page.locator('.rb-profile-meter')).toContainText('1 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('1 of 5 sections complete');
 
     // The personal details.
     await page.getByRole('link', { name: 'Edit personal details', exact: true }).click();
@@ -140,7 +140,7 @@ test.describe('the full flow of the profile', () => {
     // Reload the profile.
     await page.goto('/profile');
     await page.reload();
-    await expect(page.locator('.rb-profile-meter')).toContainText('5 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('5 of 5 sections complete');
     const rows: [section: string, label: string, value: string][] = [
       ['personal', 'Date of birth', '14 August 2003'],
       ['personal', "Father's name", PERS1.fatherName],
