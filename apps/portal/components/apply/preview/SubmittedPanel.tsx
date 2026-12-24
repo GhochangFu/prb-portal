@@ -4,10 +4,13 @@
 // heading has the id of the heading of a step, so the focus goes to it after the submit.
 // R1-69: an application with the payment state 'not_required' (fee 0) is complete at the submit:
 // the panel says so and shows no "Pay the fee" button and no payment note.
+// R1-97: the confirmation is a navy band with a tick, and the PDF link is its main action.
 import type { DraftView } from '@prb/application/form';
-import { Button, formatDateTime, t, type Lang } from '@prb/ui';
+import { Button, Icon, formatDateTime, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
+import { DateLine } from '../../dashboard/texts';
 import { SECTION_HEADING_ID, useSettleOnMount } from '../ApplyLive';
+import { ApplicationPdfLink } from './ApplicationPdfLink';
 
 const PAY_NOTE_ID = 'rb-pay-note';
 
@@ -15,38 +18,45 @@ export function SubmittedPanel({ lang, view }: { lang: Lang; view: DraftView }):
   useSettleOnMount();
   const complete = view.paymentState === 'not_required';
   return (
-    <section className="rb-panel" aria-labelledby={SECTION_HEADING_ID}>
-      <div className="rb-panel-head">
+    <section className="rb-submitted" aria-labelledby={SECTION_HEADING_ID}>
+      <div className="rb-submitted-head">
+        <span className="rb-submitted-tick">
+          <Icon name="check" />
+        </span>
         <h2 id={SECTION_HEADING_ID}>{t(lang, 'submitted.title')}</h2>
       </div>
-      <div className="rb-panel-body">
-        <dl className="rb-kv">
+      <dl className="rb-kv rb-submitted-facts">
+        <div>
+          <dt>{t(lang, 'submitted.number')}</dt>
+          <dd>
+            <span className="rb-id">{view.applicationNo}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>{t(lang, 'profile.field.name')}</dt>
+          <dd>{view.applicant.name}</dd>
+        </div>
+      </dl>
+      {view.submittedAt === null ? null : (
+        <p className="rb-dateline">
+          <DateLine
+            text={t(lang, 'submitted.on', { date: formatDateTime(view.submittedAt, lang) })}
+          />
+        </p>
+      )}
+      {complete ? <p className="rb-submitted-text">{t(lang, 'submitted.complete')}</p> : null}
+      <div className="rb-submitted-actions">
+        {complete ? null : (
           <div>
-            <dt>{t(lang, 'submitted.number')}</dt>
-            <dd>
-              <span className="rb-id">{view.applicationNo}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>{t(lang, 'profile.field.name')}</dt>
-            <dd>{view.applicant.name}</dd>
-          </div>
-        </dl>
-        {view.submittedAt === null ? null : (
-          <p>{t(lang, 'submitted.on', { date: formatDateTime(view.submittedAt, lang) })}</p>
-        )}
-        {complete ? (
-          <p>{t(lang, 'submitted.complete')}</p>
-        ) : (
-          <>
             <p>
               <Button variant="primary" inactive describedBy={PAY_NOTE_ID}>
                 {t(lang, 'submitted.pay')}
               </Button>
             </p>
             <p id={PAY_NOTE_ID}>{t(lang, 'submitted.payNote')}</p>
-          </>
+          </div>
         )}
+        <ApplicationPdfLink lang={lang} driveCode={view.driveCode} />
       </div>
     </section>
   );

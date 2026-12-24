@@ -203,7 +203,8 @@ describe('withAudit', () => {
         duplicate_entry: both,
         // R1-68: UPDATE only on processed_at (TC-R1-68-15 in @prb/db).
         hold_check_work: both,
-        notification_log: both,
+        // R1-113 (central 0033): the login reads only the column job_id.
+        notification_log: ['INSERT'],
         police_station: ['SELECT'],
         schema_migration: [],
         // R1-07: UPDATE only on some columns of the staff tables (TC-R1-07-07 in @prb/db).

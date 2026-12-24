@@ -15,6 +15,9 @@ export type NotifyErrorCode =
   | 'duplicate_template'
   | 'duplicate_dlt_template_id'
   | 'template_variable_mismatch'
+  | 'dlt_registration_mismatch'
+  | 'invalid_template_fixed_value'
+  | 'missing_expiry_time'
   | 'invalid_job_payload'
   | 'invalid_job_id';
 
@@ -49,7 +52,8 @@ export class TransientSendError extends Error {
 // message again. sms_relay_ip_refused: the relay answered 403, because the IP address of the worker
 // is not on its list. sms_relay_not_accepted: a 2xx answer that is not OK. A retry could send the
 // message again. sms_relay_number_failed: the status is OK, but the state of the number is not
-// success. sms_template_not_registered: the header of the template is not the registered header.
+// success. sms_template_not_registered: the template is not registered, or its header is not the
+// registered header.
 export type PermanentSendCode =
   | 'permanent_send_error'
   | 'smtp_tls_required'

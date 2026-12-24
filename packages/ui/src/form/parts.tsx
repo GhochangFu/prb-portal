@@ -29,7 +29,8 @@ export function ErrorMessage({
 }: {
   id?: string | undefined;
   className?: string | undefined;
-  children: string;
+  /** A text, or 1 element with the text: the message is a flex row. */
+  children: string | ReactElement;
 }): ReactElement {
   return (
     <p className={className === undefined ? 'rb-error-msg' : `rb-error-msg ${className}`} id={id}>

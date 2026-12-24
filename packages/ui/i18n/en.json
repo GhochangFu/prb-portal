@@ -844,5 +844,9 @@
   "contactRequest.ended.help": "Tell the helpdesk that you did not ask for the change.",
   "contactRequest.gone.title": "The request is not open now",
   "contactRequest.gone.text": "Check the mobile number and the email ID in your profile.",
-  "contactRequest.gone.help": "If one of them is wrong, tell the helpdesk."
+  "contactRequest.gone.help": "If one of them is wrong, tell the helpdesk.",
+  "preview.lockEdit.one": "After you submit, you can change some answers 1 time, only in this period: {from} to {to}.",
+  "preview.lockEdit.many": "After you submit, you can change some answers up to {count} times, only in this period: {from} to {to}.",
+  "preview.lockEdit.fields": "Answers that you can change: {fields}.",
+  "submit.lockedEdit": "You submitted this application. You can change some answers only in the edit window."
 }

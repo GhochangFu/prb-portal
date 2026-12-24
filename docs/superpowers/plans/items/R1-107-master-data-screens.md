@@ -117,9 +117,9 @@ These points replace the older text of this plan.
   of the migration go to `prb_admin` only. `prb_app` gets no right (TC-R1-107-67). So C2 is solved.
   Read `prb_admin` where Task 1, 2, 4 and 5 name `prb_app` as the login of the master data code.
 - **Q8 (a).** Design §10 and §11.2 name the master data now. So C1 is solved.
-- **Migration number.** The file is `0034_master_manage`: `0031` (R1-105) and `0032` (R1-117) are on
-  `main`, and #138 (R1-113) has `0033`. **#138 must merge and deploy first.** A database that has `0034`
-  refuses `0033` later (`migration_order`). If this item merges first, #138 takes the next number.
+- **Migration number.** The file is `0034_master_manage`: `0031` (R1-105), `0032` (R1-117) and
+  `0033` (R1-113, #138) are on `main`. Run `cli bootstrap` before `0033` and `0034`: both give rights
+  to the login `prb_admin`.
 - **Q5.** The check for an old loader file is R1-119, a later item.
 - **Q3.** A railway station that is not in the list is part of pull request 2.
 

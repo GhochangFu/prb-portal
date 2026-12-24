@@ -3,7 +3,12 @@
 // and no date of birth or registration number of a public step. The candidate group C, the admin
 // group M and the real worker W run with recorders.
 import type { Server } from 'node:http';
-import { openNotificationQueue } from '@prb/notify';
+import {
+  TEMPLATES,
+  createTemplateRenderer,
+  decryptJobPayload,
+  openNotificationQueue,
+} from '@prb/notify';
 import { createTelemetryMemory } from '@prb/telemetry';
 import { Redis } from 'ioredis';
 import type request from 'supertest';
@@ -397,7 +402,7 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
   );
 
   it(
-    'TC-R1-105-64 a sender error with the recipient and the code leaves no secret in the queue, in Redis or in the send log',
+    'TC-R1-105-64 TC-R1-113-25 a sender error with the recipient and the code leaves them only in the notification_log row, not in the queue, in Redis or in the send log',
     async () => {
       const w = world();
       const a1 = await w.candidate('A1');
@@ -454,9 +459,35 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
           ).rows,
       );
       expect(rows).toHaveLength(jobs.length);
+      for (const [name, code] of Object.entries({ m: sent.mobileCode, e: sent.emailCode })) {
+        // An SMS has the code in the approved text (R1-110), an e-mail at its start.
+        const found = rows.filter((row) => {
+          const text = String(row.message_text);
+          return text.startsWith(`${code} is your OTP`) || text.includes(` is ${code} valid upto `);
+        });
+        expect(found.length, `the row of the code ${name}`).toBe(1);
+      }
+      const jobKey = Buffer.from(w.env.NOTIFY_JOB_KEY ?? '', 'base64');
+      const renderer = createTemplateRenderer({
+        registry: TEMPLATES,
+        entityId: '1100000000000000001',
+      });
       for (const row of rows) {
-        expectNoSecret(JSON.stringify(row), secrets);
+        // R1-113 (owner decision D1): the row has its own text and recipient, and nothing of a person.
+        expectNoSecret(JSON.stringify(row), [...PERSON_SECRETS, PROOF]);
         expect(row).toMatchObject({ status: 'failed' });
+        const job = jobs.find((entry) => entry.id === row.job_id);
+        const own = decryptJobPayload(jobKey, String(row.job_id), job?.data);
+        const text =
+          own.channel === 'sms'
+            ? renderer.renderSms(
+                own.templateCode,
+                own.variables,
+                own.expiresAt === null ? null : new Date(own.expiresAt),
+              ).text
+            : renderer.renderEmail(own.templateCode, own.variables).text;
+        expect(row.recipient === own.recipient, 'the recipient of its own job').toBe(true);
+        expect(row.message_text === text, 'the text of its own job').toBe(true);
         expect(/^[a-z_]+$/.test(String(row.error_code)), 'error_code is a code').toBe(true);
         const mask = row.channel === 'sms' ? /^[0-9]{2}\*+[0-9]{2}$/ : /^\S{1,2}\*+@example\.test$/;
         expect(mask.test(String(row.recipient_masked)), 'recipient_masked is masked').toBe(true);

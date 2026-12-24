@@ -16,11 +16,14 @@ import { AccountFrame } from './AccountFrame';
 import { FormAlert, HelpLine, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
 import { accountErrorMessage, at, type AccountMessageKey } from './messages';
 import { OtpPanel } from './OtpPanel';
+import { PasswordRule } from './PasswordRule';
 import { useDocumentTitle } from './useDocumentTitle';
 import { useOtp } from './useOtp';
 
 type Step = 'code' | 'password' | 'done';
 type PasswordField = 'password' | 'confirm';
+
+const PASSWORD_RULE_ID = 'password-rule';
 
 interface FieldError<F extends string> {
   field: F;
@@ -258,7 +261,9 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
               autoComplete="new-password"
               required
               maxLength={512}
+              describedBy={PASSWORD_RULE_ID}
             />
+            <PasswordRule lang={lang} inputId="password" ruleId={PASSWORD_RULE_ID} />
             <TextField
               id="confirm"
               name="confirm"

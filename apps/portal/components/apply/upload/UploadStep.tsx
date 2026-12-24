@@ -229,6 +229,7 @@ export function UploadStep({
                 kind={kind}
                 driveCode={view.driveCode}
                 closesAt={view.closesAt}
+                editLater={view.editWindow !== null}
                 file={file}
                 applicantName={view.applicantName}
                 missing={missingOf(file.slot)}

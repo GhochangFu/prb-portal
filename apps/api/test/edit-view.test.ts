@@ -45,10 +45,11 @@ import {
   setState,
   submittedOn,
   type EditDrive,
+  type Person,
 } from './edit-world.js';
 import { routesOf } from './helpers.js';
 import type { ProfileWorld } from './profile-world.js';
-import { SECTION, countsOf, useSubmitWorld } from './submit-world.js';
+import { SECTION, countsOf, readDraft, useSubmitWorld } from './submit-world.js';
 
 const world = useSubmitWorld();
 
@@ -91,6 +92,23 @@ describe('the read of the edit and the window', () => {
     expect(values.govt_organisation).toBe('Kolkata Police');
     expect(values.category).toBe('G');
     expect(await countsOf(w, DE, a1.id)).toStrictEqual(before);
+  });
+
+  it('TC-R1-97-71 (api) the draft has the edit facts of its drive; null with no window or no field', async () => {
+    const { w, c } = await setup(DE, DN, DF);
+    const view = async (code: string, person: Person) => {
+      const made = await draftOf(w, c, code, person);
+      return bodyOf(await readDraft(c, made.cookie, code)).editWindow;
+    };
+    expect(await view(DE, E1)).toEqual({
+      opensAt: '2024-04-08T00:00:00+05:30',
+      closesAt: '2024-04-14T23:59:59+05:30',
+      maxEdits: 1,
+      // The order of the form, not of the edit window.
+      fields: ['category', 'govt_organisation', 'service_years', 'class_x_year'],
+    });
+    expect(await view(DN, E3)).toBeNull();
+    expect(await view(DF, E6)).toBeNull();
   });
 
   for (const [id, code] of [

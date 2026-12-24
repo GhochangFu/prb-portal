@@ -898,6 +898,7 @@ export class ApplicationDraftService {
       },
       draftProfile: applicant.profile,
       applicantName: account.name,
+      now: this.runtime.now(),
       ...(submitted === undefined ? {} : { submitted }),
       ...(areaNames === undefined ? {} : { areaNames }),
       onTextError: (ruleId) => {

@@ -2,7 +2,7 @@
 // Advt. no. | Category | Fee | Last date. The last date has the warning colours and keeps its
 // visible label, so that the colour is not the only sign (ux §10 1.4.1). Each separator is a span
 // inside the `dd` with `aria-hidden`, because a `dl` can have no `span` child.
-import type { ReactElement, ReactNode } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Identifier } from '../primitives/Identifier.js';
 import { formatDateTime, formatMoney, formatPaise } from '../text/format.js';
 import { type Lang, type MessageKey, t } from '../text/i18n.js';
@@ -18,6 +18,16 @@ export interface ApplicationStripProps {
    *  "No fee" (R1-69). */
   feePaise?: number | undefined;
   lastDate: Date | string;
+}
+
+/** `15 January 2027, 11:59 pm`: a line can end only between the date and the time (R1-97). */
+function dateParts(text: string): ReactNode {
+  return text.split(/(?<=,) /).map((part, index) => (
+    <Fragment key={part}>
+      {index === 0 ? null : ' '}
+      <span className="rb-keep">{part}</span>
+    </Fragment>
+  ));
 }
 
 /** A `dl` of up to 4 pairs: Advt. no. | Category | Fee | Last date. A pair with no value does not show. */
@@ -44,7 +54,7 @@ export function ApplicationStrip({
     { key: 'frame.advtNo', value: <Identifier>{advtNo}</Identifier> },
     ...(category === undefined ? [] : [{ key: 'frame.category' as const, value: category }]),
     ...(feeValue === undefined ? [] : [{ key: 'frame.fee' as const, value: feeValue }]),
-    { key: 'strip.lastDate', value: formatDateTime(lastDate, lang) },
+    { key: 'strip.lastDate', value: dateParts(formatDateTime(lastDate, lang)) },
   ];
   const last = pairs.length - 1;
   return (

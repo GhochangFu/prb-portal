@@ -4,7 +4,8 @@
 // first, with job IDs that come from the drive, the application and the channel, and then writes
 // the 2 application_message rows. Thus a run after a stop adds no second message: the queue does
 // not add a job with an ID that it keeps, and the notification processor refuses a second send of
-// a job ID. A log line has only the fields of L9: never a recipient, a number or a message text.
+// a job ID. The messages are in English for each language of the candidate (R1-110). A log line has
+// only the fields of L9: never a recipient, a number or a message text.
 import { createHash } from 'node:crypto';
 import { findAccountById } from '@prb/accounts';
 import { errorFields, openAuditDatabases, withAudit } from '@prb/audit';
@@ -55,24 +56,25 @@ export interface ConfirmationMessage {
   input?: EnqueueInput;
 }
 
+const SMS_CODE = 'application_complete_sms_en';
+const EMAIL_CODE = 'application_complete_email_en';
+
 /** The 2 messages of an application. No candidate name. `driveName` is cut to 200 code points. */
 export function confirmationMessagesOf(input: {
   driveCode: string;
   applicationId: string;
   applicationNo: string;
+  /** The English name of the drive. */
   driveName: string;
-  language: 'en' | 'bn';
   mobile: string;
   email: string;
 }): ConfirmationMessage[] {
-  const smsCode = `application_complete_sms_${input.language}`;
-  const emailCode = `application_complete_email_${input.language}`;
   const sms: ConfirmationMessage = {
     channel: 'sms',
     state: 'queued',
-    templateCode: smsCode,
+    templateCode: SMS_CODE,
     input: {
-      templateCode: smsCode,
+      templateCode: SMS_CODE,
       channel: 'sms',
       recipient: input.mobile,
       variables: { applicationNo: input.applicationNo },
@@ -81,7 +83,7 @@ export function confirmationMessagesOf(input: {
     },
   };
   if (input.email === '') {
-    return [sms, { channel: 'email', state: 'skipped', templateCode: emailCode }];
+    return [sms, { channel: 'email', state: 'skipped', templateCode: EMAIL_CODE }];
   }
   const driveName = Array.from(input.driveName).slice(0, DRIVE_NAME_MAX).join('');
   return [
@@ -89,9 +91,9 @@ export function confirmationMessagesOf(input: {
     {
       channel: 'email',
       state: 'queued',
-      templateCode: emailCode,
+      templateCode: EMAIL_CODE,
       input: {
-        templateCode: emailCode,
+        templateCode: EMAIL_CODE,
         channel: 'email',
         recipient: input.email,
         variables: { applicationNo: input.applicationNo, driveName },
@@ -204,6 +206,7 @@ async function runOnDrive(
   if (row.configVersion === null) throw new DocumentJobError('config_unreadable');
   const version = await readConfigVersion(central, target.driveCode, row.configVersion);
   if (!version.ok) throw new DocumentJobError('config_unreadable');
+  // The language of the candidate: only for the audit value and the log line.
   const language = languageOf(row.declaration);
   fields.language = language;
 
@@ -216,8 +219,7 @@ async function runOnDrive(
     driveCode: target.driveCode,
     applicationId: target.applicationId,
     applicationNo: row.applicationNo,
-    driveName: version.facts.names[language],
-    language,
+    driveName: version.facts.names.en,
     mobile: account.mobile,
     email: account.email,
   });

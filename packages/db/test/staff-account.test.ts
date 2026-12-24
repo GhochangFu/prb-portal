@@ -221,6 +221,7 @@ describe('R1-07 the central staff tables', () => {
         '0030_profile_residence_state',
         '0031_contact_request',
         '0032_admin_login',
+        '0033_notification_text',
         '0034_master_manage',
       ],
     });

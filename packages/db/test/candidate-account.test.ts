@@ -146,6 +146,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0030_profile_residence_state',
         '0031_contact_request',
         '0032_admin_login',
+        '0033_notification_text',
         '0034_master_manage',
       ],
     });

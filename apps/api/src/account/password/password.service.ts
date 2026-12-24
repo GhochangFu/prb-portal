@@ -7,8 +7,8 @@
 // (owner review 2 I1). The write changes the hash only when the stored hash is still the hash that
 // a check verified, in withAudit (the audit trigger writes the marker, never the hash); after a
 // login rehash the check runs 1 more time on the new hash (gate run 3 G1). After the commit the
-// other sessions end, the current session gets a new token, and the security notice goes to the
-// mobile number. The trusted devices (R1-70): a valid trust cookie of the account is not refused
+// other sessions end, the current session gets a new token, and the password notice (R1-110) goes to
+// the mobile number. The trusted devices (R1-70): a valid trust cookie of the account is not refused
 // by the account lock in the check of the current password (rule B8); after the commit all trusts
 // of the account end, and the current device gets a new trust. The log lines have the account ID,
 // the IP address and the request ID only: never a password, a hash, a token or a trust value.
@@ -302,10 +302,10 @@ export class PasswordService {
       this.logger,
       [
         {
-          templateCode: 'account_security_notice_sms',
+          templateCode: 'account_password_changed_sms',
           channel: 'sms',
           recipient: account.mobile,
-          variables: {},
+          variables: { registrationNumber: account.registrationNo },
           purpose: 'account_security_notice',
         },
       ],

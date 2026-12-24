@@ -284,8 +284,9 @@ describe('R1-08 the central duplicate check tables', () => {
     // R1-68: the hold work file (0025) sorts after them too.
     // R1-65: the anchor run file (0029) too. R1-93: the residence state file (0030) too.
     // R1-105: the contact request file (0031) too. R1-117: the admin login file (0032) too.
+    // R1-113: the notification text file (0033) too.
     // R1-107: the file of the master data rights (0034) too.
-    expect(first.lines).toContain('central: applied 15');
+    expect(first.lines).toContain('central: applied 16');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
@@ -654,8 +655,9 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     // R1-68: the hold work file (0025) sorts after them too.
     // R1-65: the anchor run file (0029) too. R1-93: the residence state file (0030) too.
     // R1-105: the contact request file (0031) too. R1-117: the admin login file (0032) too.
+    // R1-113: the notification text file (0033) too.
     // R1-107: the file of the master data rights (0034) too.
-    expect(first.lines).toContain('central: applied 14');
+    expect(first.lines).toContain('central: applied 15');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -903,8 +905,9 @@ describe('R1-26 the reason of the confirm on candidate_link', () => {
     // R1-68: the hold work file (0025) sorts after them too.
     // R1-65: the anchor run file (0029) too. R1-93: the residence state file (0030) too.
     // R1-105: the contact request file (0031) too. R1-117: the admin login file (0032) too.
+    // R1-113: the notification text file (0033) too.
     // R1-107: the file of the master data rights (0034) too.
-    expect(first.lines).toContain('central: applied 10');
+    expect(first.lines).toContain('central: applied 11');
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
     expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 

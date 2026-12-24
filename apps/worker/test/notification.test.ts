@@ -11,6 +11,9 @@ import { QUEUES } from '../src/queues.js';
 import { startWorker } from '../src/worker.js';
 import { IPA, T0, useNotifyWorld } from './notify-world.js';
 
+const otpText = (code: string, end: string) =>
+  `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto ${end}. Please do not share it with anyone. WBPRBR`;
+
 const world = useNotifyWorld();
 
 // The registry of the repository without the DLT template ID of otp_registration_sms
@@ -223,7 +226,7 @@ describe('the queue notification', () => {
     }
   });
 
-  it('TC-R1-06-123 (worker) with OTP_TTL_SECONDS=300 the worker sends the text with 5 minutes', async () => {
+  it('TC-R1-06-123 (worker) with OTP_TTL_SECONDS=300 the worker sends the end time after 5 minutes', async () => {
     const w = world();
     w.configure({ OTP_TTL_SECONDS: '300' });
     await w.startW();
@@ -235,8 +238,10 @@ describe('the queue notification', () => {
     });
     expect(result).toMatchObject({ status: 'accepted', expiresInSeconds: 300 });
     await w.idle();
-    expect(w.fs.sent.map((message) => message.text.slice(6))).toEqual([
-      ' is your OTP for WBPRB registration. It is valid for 5 minutes. Do not share it with anyone. - WBPRB',
+    const code = /\b([0-9]{6})\b/.exec(w.fs.sent[0]?.text ?? '')?.[1] ?? '';
+    // T0 is 2026-12-07T10:00:00Z.
+    expect(w.fs.sent.map((message) => message.text)).toEqual([
+      otpText(code, '07/12/2026 15:35:00'),
     ]);
   });
 });

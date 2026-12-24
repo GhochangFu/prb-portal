@@ -31,6 +31,7 @@ import {
   B1_DOB,
   B1_EMAIL,
   B1_MOBILE,
+  PASSWORD_DLT_ID,
   REGISTERED_DLT_ID,
   REGISTERED_SUBJECT,
   SECURITY_DLT_ID,
@@ -45,7 +46,7 @@ const world = useAccountWorld({ realClock: true });
 
 const CENTRAL = 'prb_central';
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
-const REGISTRATION_OTP_DLT_ID = '1007000000000000011';
+const REGISTRATION_OTP_DLT_ID = '1207166005457296983';
 const REGISTRATION_OTP_SUBJECT = 'WBPRB: your OTP for registration';
 const REDACTED_CHANGED = { redacted: true, changed: true };
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
@@ -133,8 +134,8 @@ describe('the account flows over HTTP', () => {
     // The 2 OTP messages and the 2 notices with the registration number.
     await w.idle();
     expect(w.fs.sent.map((m) => [m.to, m.dltTemplateId]).sort()).toEqual([
-      ['+919876500003', REGISTRATION_OTP_DLT_ID],
       ['+919876500003', REGISTERED_DLT_ID],
+      ['+919876500003', REGISTRATION_OTP_DLT_ID],
     ]);
     expect(w.fe.sent.map((m) => [m.to, m.subject]).sort()).toEqual([
       [B1_EMAIL, REGISTRATION_OTP_SUBJECT],
@@ -161,14 +162,16 @@ describe('the account flows over HTTP', () => {
         'account.password_reset',
         'account.contact_change',
       ]);
-      // The security notices: the reset, and the old and the new number of the change.
+      // The password notice of the reset, and the security notices to the old and the new number of
+      // the change.
       await w.idle();
-      const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
-      expect(notices.map((m) => m.to).sort()).toEqual([
-        '+919876500003',
-        '+919876500003',
-        '+919876500004',
-      ]);
+      const noticesOf = (dltTemplateId: string) =>
+        w.fs.sent
+          .filter((m) => m.dltTemplateId === dltTemplateId)
+          .map((m) => m.to)
+          .sort();
+      expect(noticesOf(PASSWORD_DLT_ID)).toEqual(['+919876500003']);
+      expect(noticesOf(SECURITY_DLT_ID)).toEqual(['+919876500003', '+919876500004']);
     },
     FLOW_TIMEOUT_MS,
   );

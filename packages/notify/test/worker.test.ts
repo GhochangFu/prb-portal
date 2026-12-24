@@ -1,7 +1,7 @@
 // The notification worker (design 14, 16, 18): the send from the queue through an adapter, the
 // retries, the expiry, the permanent errors, the refused jobs and 1 log row for each message
-// (owner decision O5: no audit row). No log line, job error, row or Redis value holds a code or a
-// full recipient.
+// (owner decision O5: no audit row). No log line, job error or Redis value holds a code or a full
+// recipient. Only the log row holds them (R1-113, message-text.test.ts).
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Job } from 'bullmq';
@@ -30,6 +30,8 @@ const world = useWorkerWorld();
 
 const ACCEPTED = { status: 'accepted', expiresInSeconds: 600, resendAfterSeconds: 60 };
 const SECONDS = 1000;
+// The DLT template ID of the 5 OTP codes.
+const OTP_ID = '1207166005457296983';
 
 // The next code of generateOtpCode.
 function nextCode(code: number): void {
@@ -152,9 +154,20 @@ describe('the notification worker', () => {
       .map((message) => [message.to, message.dltTemplateId])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     expect(sms).toEqual([
-      ['+919876500001', '1007000000000000011'],
-      ['+919876500002', '1007000000000000011'],
-      ['+919876500004', '1007000000000000013'],
+      ['+919876500001', OTP_ID],
+      ['+919876500002', OTP_ID],
+      ['+919876500004', OTP_ID],
+    ]);
+    // The 5 OTP codes have 1 ID: the row gives the purpose. The table has the rows of each test.
+    const jobIds = (await w.queue.getJobs()).map((job) => job.id);
+    const codes = (await w.logRows())
+      .filter((row) => row.channel === 'sms' && jobIds.includes(String(row.job_id)))
+      .map((row) => [String(row.recipient_masked), String(row.template_code)])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    expect(codes).toEqual([
+      ['98******01', 'otp_registration_sms'],
+      ['98******02', 'otp_registration_sms'],
+      ['98******04', 'otp_contact_change_sms'],
     ]);
     expect(w.fe.sent.map((message) => [message.to, message.subject])).toEqual([
       ['known@example.test', 'WBPRB: your OTP for password reset'],
@@ -181,7 +194,7 @@ describe('the notification worker', () => {
         purpose: 'registration',
         channel: 'sms',
         template_code: 'otp_registration_sms',
-        dlt_template_id: '1007000000000000011',
+        dlt_template_id: OTP_ID,
         recipient_masked: '98******01',
         status: 'sent',
         provider: 'fake',
@@ -190,12 +203,15 @@ describe('the notification worker', () => {
         error_code: null,
         queued_at: new Date(T0),
         finished_at: expect.any(Date) as unknown,
+        // R1-113 (owner decision D1): the text with its code, and the full recipient.
+        subject: null,
+        message_text:
+          'Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is 482913 valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR',
+        recipient: '9876500001',
+        expires_at: new Date(T0 + 600 * SECONDS),
       },
     ]);
     expect((await w.auditCounts()).log).toBe(before.log + 1);
-    const text = JSON.stringify(rows);
-    expect(text.includes('482913')).toBe(false);
-    expect(text.includes('9876500001')).toBe(false);
     expect(await job.getState()).toBe('completed');
     expect((await jobOf(String(job.id))).returnvalue).toStrictEqual({ status: 'sent' });
     const sent = w.log.events('notification_sent');
@@ -524,6 +540,10 @@ describe('the notification worker', () => {
       errorCode: null,
       queuedAt: new Date(T0),
       finishedAt: new Date(T0 + SECONDS),
+      subject: null,
+      messageText: null,
+      recipient: '9876500001',
+      expiresAt: null,
     };
     expect(await store.exists(jobId)).toBe(false);
     expect(await store.insert(row)).toBe(true);

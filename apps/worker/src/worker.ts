@@ -11,6 +11,7 @@ import {
   createAdapters,
   startNotificationWorker,
   templatesFor,
+  unregisteredSmsCodes,
   validateTemplates,
   type EmailAdapter,
   type SmsAdapter,
@@ -68,7 +69,7 @@ export interface WorkerOptions {
   smsAdapter?: SmsAdapter;
   emailAdapter?: EmailAdapter;
   // Test option: the template registry. Default: templatesFor(OTP_TTL_SECONDS) of @prb/notify, so
-  // the OTP texts say the minutes of the setting (owner review 2 M6); TEMPLATES with no notify
+  // the OTP e-mails say the minutes of the setting (owner review 2 M6); TEMPLATES with no notify
   // settings.
   templates?: TemplateRegistry;
   // Test option: the file store of the print worker. Default: the store of the file settings.
@@ -216,6 +217,15 @@ async function startNotification(
         emailAdapter: config.notify.emailAdapter,
       },
       'notification_fake_senders_enabled',
+    );
+  }
+  // R1-110: the relay adapter refuses the SMS templates that wait for approval. 1 warn line at each
+  // start, with their codes. The worker starts.
+  const templateCodes = unregisteredSmsCodes(context.templates);
+  if (config.notify.smsAdapter === 'relay' && templateCodes.length > 0) {
+    context.logger.warn(
+      { event: 'sms_templates_not_registered', templateCodes },
+      'sms_templates_not_registered',
     );
   }
   const adapters = createAdapters(config.notify);

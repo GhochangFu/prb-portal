@@ -36,10 +36,13 @@ export {
   checkTemplateUse,
   createTemplateRenderer,
   templatesFor,
+  unregisteredSmsCodes,
   validateTemplates,
 } from './templates.js';
 export type {
+  ApprovedSmsText,
   EmailTemplate,
+  SmsPlace,
   SmsTemplate,
   TemplateRegistry,
   TemplateRenderer,

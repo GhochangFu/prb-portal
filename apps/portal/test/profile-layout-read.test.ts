@@ -5,7 +5,7 @@
 // help text of main is lost. The views are synthetic (invented values).
 import type { AddressView, ProfileView } from '@prb/profile';
 import { t, type Lang, type MessageKey } from '@prb/ui';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -372,6 +372,74 @@ describe('the read view of the profile in layout A', () => {
       const dl = one(root, 'dl');
       expect(dl.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       cleanup();
+    }
+  });
+
+  it('TC-R1-97-60 (unit) the page head has the count, and 1 section of the list is the current one', () => {
+    const count = (lang: Lang, n: number) =>
+      t(lang, 'profile.sectionsComplete', { n: lang === 'bn' ? '০১২৩৪৫'.charAt(n) : String(n) });
+    for (const lang of LANGS) {
+      for (const [view, n] of [
+        [FULL, 5],
+        [OLD, 3],
+        [EMPTY, 1],
+      ] as const) {
+        const root = screenOf(view, lang);
+        const head = one(root, '.rb-inner-head');
+        expect(root.querySelector('.rb-profile-card')?.previousElementSibling).toBe(head);
+        expect(one(head, 'h1').textContent).toBe(t(lang, 'profile.title'));
+        const pill = one(head, '.rb-badge');
+        expect(pill.textContent, `${lang} ${String(n)}`).toBe(count(lang, n));
+        // The tick and the green colour are only for a complete profile.
+        expect(pill.querySelectorAll('svg')).toHaveLength(n === 5 ? 1 : 0);
+        expect(pill.classList.contains('rb-badge-success')).toBe(n === 5);
+        // The strip has the same count and its progress bar.
+        expect(one(root, '.rb-profile-meter').textContent).toContain(count(lang, n));
+
+        const ticks = [...root.querySelectorAll('nav.rb-secnav a')].filter(
+          (link) => link.querySelector('svg') !== null,
+        );
+        expect(ticks).toHaveLength(n);
+        for (const link of ticks) {
+          expect(one(link, '.rb-sr').textContent).toBe(` (${t(lang, 'profile.complete')})`);
+        }
+        cleanup();
+      }
+      for (const [extra, current] of [
+        [{}, 'personal'],
+        [{ edit: 'address' }, 'address'],
+        [{ edit: 'aadhaar' }, 'personal'],
+        [{ savedKey: 'profile.saved.education' }, 'education'],
+      ] as const) {
+        const root = screenOf(FULL, lang, extra);
+        const link = one(root, 'nav.rb-secnav a[aria-current]');
+        expect(link.getAttribute('aria-current')).toBe('true');
+        expect(link.getAttribute('href')).toBe(`#${current}`);
+        cleanup();
+      }
+    }
+  });
+
+  it('TC-R1-97-60 (unit) the current section follows the section of the address of the page', () => {
+    const root = screenOf(FULL);
+    const current = (): string | null =>
+      one(root, 'nav.rb-secnav a[aria-current]').getAttribute('href');
+    try {
+      for (const id of ['education', 'contact'] as const) {
+        act(() => {
+          window.location.hash = id;
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        });
+        expect(current()).toBe(`#${id}`);
+      }
+      // A part that is not a section: the first section, as after the load.
+      act(() => {
+        window.location.hash = 'main';
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(current()).toBe('#personal');
+    } finally {
+      window.history.replaceState(null, '', window.location.pathname);
     }
   });
 

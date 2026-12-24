@@ -727,6 +727,10 @@ html[lang='bn'] .rb-portal .rb-footer h2 {
   display: none;
   margin: 0;
 }
+/* The button keeps its width, so its text stays on 1 line (R1-97). */
+.rb-portal .rb-hstepper-toggle {
+  flex: none;
+}
 .rb-portal button.rb-hstepper-toggle[hidden] {
   display: none;
 }
@@ -1001,6 +1005,7 @@ html[lang='bn'] .rb-portal .rb-stepcard-head h2 {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
+  justify-content: flex-end; /* a short text ends at the edge of the group (R1-97) */
   min-width: var(--target-min);
   font-size: var(--density-label);
 }
@@ -1208,6 +1213,17 @@ html[lang='bn'] .rb-portal .rb-breadcrumb.rb-compact {
   min-height: var(--target-min);
   min-width: var(--target-min);
 }
+/* The slash is at the end of its part: on 2 lines, a line does not start with it (R1-97). */
+.rb-portal .rb-breadcrumb.rb-compact {
+  row-gap: 0;
+}
+.rb-portal .rb-breadcrumb.rb-compact li + li::before {
+  content: none;
+}
+.rb-portal .rb-breadcrumb.rb-compact li:not(:last-child)::after {
+  content: '/';
+  margin-left: var(--space-2);
+}
 .rb-portal .rb-la-title {
   display: flex;
   flex-wrap: wrap;
@@ -1240,6 +1256,10 @@ html[lang='bn'] .rb-portal .rb-la-title h1 {
 .rb-portal .rb-compact .rb-choices {
   margin-top: 0;
   gap: 0.25rem 1rem;
+}
+/* The error does not touch the boxes above it (R1-97). */
+.rb-portal .rb-compact .rb-choices + .rb-error-msg {
+  margin-top: 0.25rem;
 }
 .rb-portal .rb-compact .rb-choice {
   gap: 0.5rem;
@@ -1397,13 +1417,13 @@ html[lang='bn'] .rb-portal .rb-chip {
  * see the element itself); the parts of a card follow the card. */
 @container (width >= 40rem) {
   .rb-portal .rb-uploads > .rb-upload-card {
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 14rem);
   }
   .rb-portal .rb-upload-card > * {
     grid-column: 1 / -1;
   }
   /* The field and the name box share 1 row: the name is beside the signature preview. */
-  .rb-portal .rb-upload-card > :has(+ .rb-upload-namecheck) {
+  .rb-portal .rb-upload-card > .rb-upload-pick:has(+ .rb-upload-namecheck) {
     grid-column: 1;
   }
   .rb-portal .rb-upload-card > .rb-upload-namecheck {
@@ -1415,7 +1435,7 @@ html[lang='bn'] .rb-portal .rb-chip {
     column-gap: 2rem;
   }
 }
-.rb-portal .rb-upload-card > .rb-btn {
+.rb-portal .rb-upload-declare > .rb-btn {
   justify-self: start;
 }
 /* The declaration: the label is the target (24 px on a desktop, 44 px on a phone); the hint of
@@ -1897,22 +1917,18 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
 
 /* Other candidate screens (R1-62, revamp §6.5). */
 
-/* Advertisements list: 1 column, 2 columns from 768 px. */
+/* Advertisements list: 1 card of the full width for each drive (R1-97, owner answer Q13 a). The
+ * other rules of the card are in the part "R1-97: advertisements". */
 .rb-portal .rb-drive-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--density-gap-row) var(--density-gap-col);
 }
-@media (width >= 768px) {
-  .rb-portal .rb-drive-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .rb-portal .rb-drive-card :is(.rb-card-body, .rb-card-foot) {
   padding: var(--density-card-pad);
 }
 /* No empty band in the card (TC-R1-62-47): the rule list keeps no margin under it (the card padding
- * is the space), and the band "Last date" (a p) has no margin of its own. */
+ * is the space), and the last date (a p) has no margin of its own. */
 .rb-portal .rb-drive-card .rb-checks {
   margin-bottom: 0;
 }
@@ -1929,7 +1945,7 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
   font-size: 1.125rem;
 }
 .rb-portal .rb-drive-badge {
-  margin: 0.25rem 0 0.5rem;
+  margin: 0;
 }
 .rb-portal .rb-drive-badge .rb-badge {
   white-space: normal;
@@ -3355,4 +3371,1115 @@ html[lang='bn'] .rb-portal .rb-dash-dates dd {
   :where(html:not([data-theme='contrast'])) .rb-portal :is(.rb-dash-next, .rb-dash-next .rb-btn) {
     background-image: none;
   }
+}
+
+/* R1-97: inner pages */
+/* ---------- Condensed page head of the inner pages ----------
+ * .rb-inner-head has the PageHeader and, at its right side, 1 badge of the page. */
+.rb-portal .rb-inner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1.5rem;
+  padding-bottom: 0.625rem;
+  margin: 0 0 0.875rem;
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-inner-head > .rb-pagehead {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-portal .rb-inner-head > .rb-badge {
+  max-width: 100%;
+  white-space: normal;
+}
+.rb-portal .rb-inner-head .rb-badge svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.rb-portal .rb-inner-head h1 {
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-inner-head h1 {
+  line-height: 2.25rem;
+}
+.rb-portal .rb-inner-head .rb-pagehead-lead {
+  max-width: 110ch;
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+html[lang='bn'] .rb-portal .rb-inner-head .rb-pagehead-lead {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+
+/* An inactive button has a dashed border in High contrast too, as in Light and Dark. */
+.rb-portal .rb-btn:is([disabled], [aria-disabled='true']) {
+  border-style: dashed;
+}
+
+/* R1-97: profile */
+/* ---------- Condensed profile: section list, card heads, 3 columns of values ---------- */
+.rb-portal .rb-profile-layout .rb-secnav {
+  padding: 0.375rem;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.rb-portal .rb-profile-layout .rb-secnav a[aria-current='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.rb-portal .rb-profile-layout .rb-secnav a[aria-current='true'] svg {
+  color: var(--on-primary);
+}
+.rb-portal .rb-profile-layout .rb-secnav a[aria-current='true']:focus-visible {
+  outline-color: var(--focus-ring-inverse);
+  outline-offset: -4px;
+}
+/* The Edit button goes 6 px into the space above and below the title. The head is as high with a
+ * button as with no button. */
+.rb-portal .rb-profile-sec-head {
+  min-height: calc(var(--control-h-sm) + 2 * var(--density-card-pad) - 0.75rem);
+  row-gap: 0.625rem; /* the button on its own line does not touch the title */
+}
+.rb-portal .rb-profile-sec-head > .rb-btn {
+  margin-block: -0.375rem;
+}
+.rb-portal .rb-profile-sec-foot {
+  padding-block: 0.5rem;
+}
+@media (width >= 1200px) {
+  .rb-portal .rb-profile-values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rb-portal .rb-profile-values dd {
+  font-weight: 600;
+}
+@media (width >= 768px) {
+  /* The link of the Aadhaar number is higher than a line: the value stays on the line of its row. */
+  .rb-portal .rb-profile-values dd > .rb-btn {
+    margin-top: calc((1.25rem - var(--control-h-sm)) / 2);
+  }
+}
+.rb-portal .rb-profile-values dd .rb-dd-sub {
+  font-weight: 400;
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-profile-layout .rb-secnav {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-profile-layout
+  .rb-secnav
+  a[aria-current='true'] {
+  background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
+  box-shadow: var(--shadow-raised);
+}
+/* The colours of the user: no gradient behind a text, and a border marks the current section. */
+@media (forced-colors: active) {
+  .rb-portal .rb-profile-layout .rb-secnav a[aria-current='true'] {
+    border: 2px solid;
+  }
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    .rb-profile-layout
+    .rb-secnav
+    a[aria-current='true'] {
+    background-image: none;
+  }
+}
+
+/* R1-97: advertisements */
+/* ---------- Condensed card of an advertisement: head, facts, rules, action ----------
+ * The last date comes after the rules in the page, as before. `order` shows it as the first fact.
+ * No part between them has the focus or needs the last date, so the page has the same meaning in
+ * the 2 orders. */
+.rb-portal .rb-drive-card {
+  flex-flow: row wrap;
+}
+.rb-portal .rb-drive-card > :is(.rb-drive-head, .rb-card-body, .rb-card-foot) {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.rb-portal .rb-drive-card :is(.rb-drive-head, .rb-card-foot) {
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-drive-card .rb-drive-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.rb-portal .rb-drive-card .rb-deadline {
+  display: block;
+  order: 1;
+  flex: 0 0 100%;
+}
+.rb-portal .rb-drive-card .rb-drive-fact {
+  order: 2;
+  flex: 1 1 0;
+  margin: 0;
+}
+.rb-portal .rb-drive-card > .rb-card-body {
+  order: 3;
+}
+.rb-portal .rb-drive-card > .rb-card-foot {
+  order: 4;
+  padding-block: 0.625rem;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+/* A fact: a small label and its value below it. */
+.rb-portal .rb-drive-card :is(.rb-deadline, .rb-drive-fact) {
+  min-width: 0;
+  padding: 0.5rem var(--density-card-pad);
+  border: 0;
+  border-bottom: var(--border-card) solid var(--line);
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+}
+.rb-portal .rb-drive-card .rb-drive-head + .rb-deadline:last-child {
+  border-bottom: 0; /* a profile that is not complete: no rule and no action below */
+}
+.rb-portal .rb-drive-card .rb-drive-fact + .rb-drive-fact {
+  border-left: var(--border-card) solid var(--line);
+}
+.rb-portal .rb-drive-label {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.rb-portal .rb-drive-value {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-drive-value > span {
+  display: inline-block; /* the date and the time: each one stays on 1 line */
+}
+html[lang='bn'] .rb-portal .rb-drive-label {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+html[lang='bn'] .rb-portal .rb-drive-value {
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+}
+/* A rule: the name and the value of the candidate at the left, the result word at the right. */
+.rb-portal .rb-drive-card .rb-checks > div {
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  align-content: center;
+  gap: 0 0.75rem;
+  padding: 0.5rem 0;
+}
+.rb-portal .rb-drive-card .rb-checks > div:first-child {
+  padding-top: 0;
+}
+.rb-portal .rb-drive-card .rb-checks > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.rb-portal .rb-drive-card .rb-checks dt {
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-drive-card .rb-checks dd {
+  display: contents;
+  text-align: left;
+}
+.rb-portal .rb-drive-card .rb-checks dd > :first-child {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  justify-self: end;
+}
+.rb-portal .rb-drive-card .rb-checks dd > :last-child {
+  grid-area: 2 / 1;
+}
+.rb-portal .rb-drive-card .rb-checks dd > :empty {
+  display: none;
+}
+/* A rule with no value of the candidate: its name is in the middle of the row. */
+.rb-portal .rb-drive-card .rb-checks dt:has(+ dd > :last-child:empty) {
+  grid-area: 1 / 1 / span 2;
+  align-self: center;
+}
+/* A phone: the result word is below the rule, as in the order of the page. */
+@media (width < 480px) {
+  .rb-portal .rb-drive-card .rb-checks > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+  .rb-portal .rb-drive-card .rb-checks dt:has(+ dd > :last-child:empty),
+  .rb-portal .rb-drive-card .rb-checks :is(dt, dd > :first-child, dd > :last-child) {
+    grid-area: auto;
+  }
+  .rb-portal .rb-drive-card .rb-checks dd > :first-child {
+    justify-self: start;
+  }
+}
+.rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule-unknown) {
+  gap: 0.375rem;
+  padding: 0.0625rem 0.625rem;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule-unknown) {
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule-unknown) svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.rb-portal .rb-drive-card .rb-rule-ok {
+  border-color: var(--success-line);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+.rb-portal .rb-drive-card .rb-rule-no {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.rb-portal .rb-drive-card .rb-rule-unknown {
+  border-color: var(--info-line);
+  background: var(--info-soft);
+  color: var(--info-text);
+}
+@media (width >= 768px) {
+  /* The badge is at the right side of the name and of the number. */
+  .rb-portal .rb-drive-card .rb-drive-head {
+    grid-template-columns: minmax(0, 1fr) fit-content(40%);
+    align-items: center;
+    gap: 0 1rem;
+  }
+  .rb-portal .rb-drive-card .rb-drive-badge {
+    grid-area: 1 / 2 / span 2;
+  }
+  .rb-portal .rb-drive-card .rb-deadline {
+    flex: 1 1 0;
+  }
+  .rb-portal .rb-drive-card .rb-drive-fact {
+    border-left: var(--border-card) solid var(--line);
+  }
+  .rb-portal .rb-drive-card .rb-card-foot {
+    justify-content: flex-end;
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-drive-card .rb-drive-head {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-drive-card > .rb-card-foot {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-drive-card
+  :is(.rb-rule-ok, .rb-rule-no, .rb-rule-unknown) {
+  border-radius: 1rem;
+}
+
+/* R1-97: application steps */
+/* ---------- Condensed application pages: title line, step bar, read card, start card ---------- */
+.rb-portal .rb-la-title {
+  padding-bottom: 0.25rem;
+  border-bottom: var(--border-card) solid var(--line);
+}
+/* The 2 parts of a drive name with a slash: a line ends after the slash. */
+.rb-portal .rb-namepart {
+  display: inline-block;
+  vertical-align: top;
+}
+/* Each step is as wide as its name, so that the names are on 1 line. On a tablet a name can have 2
+ * lines. No word breaks in the middle: with no space (A+) a step goes to the next row. */
+@media (width >= 768px) {
+  .rb-portal .rb-hstepper-list {
+    flex-wrap: wrap;
+  }
+  .rb-portal .rb-hstepper-list > li {
+    flex: 1 1 auto;
+  }
+  .rb-portal .rb-hstep {
+    padding: 0.25rem 0.625rem;
+  }
+  .rb-portal .rb-hstep-state {
+    line-height: 1rem;
+  }
+  html[lang='bn'] .rb-portal .rb-hstep-state {
+    line-height: 1.125rem;
+  }
+  /* The foot of a step: the button at the right side, the note at the left side. */
+  .rb-portal .rb-hstepper ~ .rb-workspace .rb-stepcard-foot {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+  .rb-portal .rb-hstepper ~ .rb-workspace .rb-stepcard-note {
+    margin-left: 0;
+  }
+}
+
+@media (768px <= width < 1200px) {
+  .rb-portal .rb-hstepper-list > li {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  .rb-portal .rb-hstep-name {
+    overflow-wrap: break-word;
+  }
+}
+
+/* The heads of the side cards. */
+.rb-portal .rb-workspace .rb-sidecard > h2 {
+  margin: calc(-1 * var(--density-card-pad)) calc(-1 * var(--density-card-pad)) 0.25rem;
+  padding: 0.375rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-workspace .rb-sidetable tbody tr:first-child,
+.rb-portal :is(.rb-workspace, .rb-start) .rb-sidetable thead th {
+  border-top: 0;
+}
+
+/* The values of the profile: a card with a head, and a text for each value. */
+.rb-portal .rb-readcard {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+}
+.rb-portal .rb-readcard > .rb-grouphead {
+  /* As high with an Edit link as with no link. */
+  min-height: calc(var(--target-min) + 0.5rem + var(--border-card));
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-readcard > .rb-fieldgrid {
+  padding: 0.5rem 0.75rem 0.625rem;
+  row-gap: 0.5rem;
+}
+.rb-portal .rb-readcard .rb-rofield {
+  gap: 0;
+}
+.rb-portal .rb-readcard .rb-rofield > .rb-label {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.rb-portal .rb-readcard .rb-rofield-value {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+.rb-portal .rb-readcard .rb-rofield-value > :is(.rb-ctl-icon, .rb-ctl-mark) {
+  display: none;
+}
+@media (width < 768px) {
+  .rb-portal .rb-readcard > .rb-grouphead {
+    min-height: calc(var(--target-min) + var(--border-card));
+    padding-block: 0;
+  }
+  /* 2 columns on a phone; 1 column when the text is large. */
+  .rb-portal .rb-readcard > .rb-fieldgrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  }
+}
+
+/* The start page: the card has a head, a body and a foot. */
+.rb-portal .rb-la-card.rb-start {
+  padding: 0;
+}
+.rb-portal .rb-start > h2 {
+  padding: 0.5rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-start-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem var(--density-card-pad);
+}
+.rb-portal .rb-start-body > :is(p, .rb-notice) {
+  margin: 0;
+}
+/* The link of the notice starts at the left edge of its text. */
+.rb-portal :is(.rb-start-body, .rb-drive-card) .rb-notice p > .rb-btn-tertiary {
+  padding-left: 0;
+}
+.rb-portal .rb-start-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem var(--density-card-pad);
+  border-top: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.rb-portal .rb-start-foot > :is(p, .rb-notice) {
+  margin: 0;
+}
+.rb-portal .rb-start-foot > .rb-notice {
+  flex: 1 0 100%;
+}
+@media (width < 768px) {
+  /* The result is below its rule. */
+  .rb-portal .rb-start-body .rb-sidetable tbody td {
+    padding-left: 0;
+  }
+  .rb-portal .rb-start-foot > p,
+  .rb-portal .rb-start-foot .rb-btn {
+    width: 100%;
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-workspace .rb-sidecard > h2,
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-start > h2 {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-start-foot {
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-readcard {
+  border-radius: var(--radius-control);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-readcard > .rb-grouphead {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0 0;
+}
+
+/* R1-97: documents */
+/* ---------- Condensed documents step: the picture cards and the card of the document table ----------
+ * A picture card has a head, the field, the declaration and the side (the rules and the caution). In
+ * a wide card (from 1024 px of window) the side is at the right of the field and of the declaration. */
+.rb-portal .rb-stepcard-body > .rb-notice-danger:first-child {
+  padding-block: 0.625rem;
+}
+.rb-portal .rb-upload-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin: calc(-1 * var(--density-card-pad)) calc(-1 * var(--density-card-pad)) 0.125rem;
+  padding: 0.5rem var(--density-card-pad);
+  border-bottom: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-upload-card .rb-upload-head > .rb-upload-card-alt {
+  margin: 0;
+}
+.rb-portal :is(.rb-upload-pick, .rb-upload-declare, .rb-upload-side) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.5rem;
+}
+.rb-portal :is(.rb-upload-pick, .rb-upload-declare, .rb-upload-side) > * {
+  min-width: 0;
+  margin: 0;
+}
+/* The link starts at the left edge of the texts. */
+.rb-portal .rb-upload-declare > .rb-btn {
+  padding-left: 0;
+}
+@container (width >= 46rem) {
+  .rb-portal .rb-uploads > .rb-upload-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 1.25rem;
+  }
+  .rb-portal .rb-uploads > .rb-upload-card:has(> .rb-upload-namecheck) {
+    grid-template-rows: auto auto auto 1fr;
+  }
+}
+/* The parts of a card follow the width of its content, which is a little less. */
+@container (width >= 44rem) {
+  .rb-portal .rb-upload-head > .rb-chips {
+    margin-left: auto;
+  }
+  .rb-portal .rb-upload-card > :is(.rb-upload-pick, .rb-upload-declare) {
+    grid-column: 1;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-side {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+  /* The signature: the name is beside the field, and the side starts below the name. */
+  .rb-portal .rb-upload-card > .rb-upload-pick:has(+ .rb-upload-namecheck) {
+    grid-row: 2 / span 2;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-namecheck {
+    align-self: start;
+  }
+  .rb-portal .rb-upload-card > .rb-upload-namecheck ~ .rb-upload-side {
+    grid-row: 3 / span 2;
+  }
+  .rb-portal .rb-upload-side > details {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .rb-portal .rb-upload-side summary + .rb-upload-rules {
+    columns: auto;
+  }
+}
+
+/* A number and its unit are on the same line. */
+.rb-portal .rb-keep {
+  white-space: nowrap;
+}
+
+/* The document table: a card with its caption as the head. */
+.rb-portal .rb-doctable-wrap {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+  background: var(--surface);
+  overflow: hidden;
+}
+.rb-portal .rb-doctable caption {
+  padding: 0.5rem 0.75rem;
+  border-bottom: var(--border-card) solid var(--line-soft);
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-doctable tbody td {
+  font-size: var(--density-label);
+}
+.rb-portal .rb-doctable .rb-btn-tertiary {
+  padding-inline: 0.5rem;
+}
+.rb-portal .rb-docstate {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: var(--border-card) solid var(--success-line);
+  border-radius: var(--radius-full);
+  background: var(--success-soft);
+  color: var(--success-text);
+  font-weight: 600;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-doctable :is(th, td) {
+    padding-block: 0.375rem;
+    vertical-align: middle;
+  }
+  .rb-portal .rb-doctable :is(th, td):first-child {
+    padding-left: 0.75rem;
+  }
+  .rb-portal .rb-doctable :is(th, td):last-child {
+    padding-right: 0.75rem;
+  }
+  .rb-portal .rb-doctable tbody tr:last-child > :is(th, td) {
+    border-bottom: 0;
+  }
+}
+/* The 2 buttons of a row are side by side when the table is wide. */
+@container (width >= 50rem) {
+  .rb-portal .rb-doctable .rb-actions {
+    flex-wrap: nowrap;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-doctable tbody {
+    padding: 0.5rem;
+  }
+  .rb-portal .rb-doctable tbody tr {
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+  }
+  .rb-portal .rb-doctable tbody tr:last-child {
+    margin-bottom: 0;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-upload-card .rb-notice {
+    padding-inline: 0.5rem;
+  }
+}
+/* On a phone the name of the column is beside the value. With large text on a small phone it stays
+ * above the value. */
+@media (width < 768px) {
+  @container (width >= 18rem) {
+    .rb-portal .rb-doctable tbody td:not(:empty) {
+      display: grid;
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: 0.5rem;
+    }
+    .rb-portal .rb-doctable tbody td > * {
+      grid-column: 2;
+      justify-self: start;
+      min-width: 0;
+    }
+    .rb-portal .rb-doctable tbody td > .rb-upload-progress {
+      justify-self: stretch;
+    }
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-upload-head {
+  background: var(--surface-sunken);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable-wrap {
+  border-radius: var(--radius-control);
+}
+
+/* R1-97: preview */
+/* ---------- Condensed preview: the answers and the confirmation ----------
+ * In a wide card (from 1024 px of window) the checklist and the declaration are at the right of the
+ * answers. A value is below its label, and short values are side by side. */
+.rb-portal .rb-preview {
+  container-type: inline-size;
+}
+.rb-portal .rb-preview-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+.rb-portal .rb-preview-answers {
+  display: grid;
+  gap: 0.625rem;
+}
+@container (width >= 44rem) {
+  .rb-portal .rb-preview-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.rb-portal .rb-preview-group > .rb-preview-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: 0.375rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.625rem;
+}
+.rb-portal .rb-preview-group > .rb-preview-list > div {
+  display: block;
+  min-width: 0;
+}
+.rb-portal .rb-preview-group > .rb-preview-list dd {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-preview-group > .rb-preview-list > .rb-preview-wide {
+  grid-column: 1 / -1;
+}
+.rb-portal .rb-preview-group > .rb-preview-files {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+.rb-portal .rb-preview-files img.rb-file-preview {
+  max-height: 6rem;
+}
+.rb-portal .rb-preview-note {
+  margin: 0;
+  padding: 0 0.75rem 0.625rem;
+  font-size: var(--density-label);
+  color: var(--ink-muted);
+}
+.rb-portal .rb-preview-confirm > .rb-fieldset {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-preview-confirm > .rb-fieldset > .rb-legend {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-preview-confirm > .rb-fieldset > .rb-choices {
+  margin-top: 0.375rem;
+}
+.rb-portal .rb-preview-confirm > h3 {
+  margin: 0 0 0.375rem;
+}
+.rb-portal .rb-preview-confirm > .rb-choices {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-preview-lock {
+  margin-top: 0.75rem;
+}
+.rb-portal .rb-preview-lock .rb-notice p {
+  margin: 0;
+}
+.rb-portal .rb-preview-lock .rb-notice p + p {
+  margin-top: 0.25rem;
+}
+/* A date with its time is on 1 line. In a narrow card with large text the time can be on the next
+ * line: the 2 parts have no-break spaces. */
+.rb-portal .rb-preview-lock time {
+  white-space: nowrap;
+}
+@container (width < 18rem) {
+  .rb-portal .rb-preview-lock time {
+    white-space: normal;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-preview-lock .rb-notice {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* R1-97: submitted page */
+/* ---------- Condensed submitted page: the navy band, then the answers ---------- */
+/* A date line: a line ends only at a <wbr>, between the label, the date and the time. */
+.rb-portal .rb-dateline {
+  white-space: nowrap;
+}
+.rb-portal .rb-dateline wbr {
+  white-space: normal;
+}
+.rb-portal .rb-submitted-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.rb-portal .rb-submitted {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 1.125rem;
+  border: var(--border-card) solid var(--brand-deep-line);
+  border-radius: var(--radius-lg);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-submitted :is(h2, p, dl, dd) {
+  margin: 0;
+}
+.rb-portal .rb-submitted-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.rb-portal .rb-submitted-head h2 {
+  min-width: 0;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 800;
+}
+html[lang='bn'] .rb-portal .rb-submitted-head h2 {
+  line-height: 2.125rem;
+}
+.rb-portal .rb-submitted-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--border-card) solid var(--on-brand-deep);
+  border-radius: 50%;
+}
+.rb-portal .rb-submitted-tick svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* The number is the largest text; the name is beside it when there is room. */
+.rb-portal .rb-submitted-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start; /* the 2 labels are on 1 line */
+  gap: 0.5rem 2.5rem;
+}
+.rb-portal .rb-submitted-facts > div {
+  display: block;
+  min-width: 0;
+}
+.rb-portal .rb-submitted :is(dt, p) {
+  color: var(--on-brand-deep-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+html[lang='bn'] .rb-portal .rb-submitted :is(dt, p) {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-submitted dd {
+  text-align: start;
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-submitted .rb-id {
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+  font-weight: 700;
+}
+.rb-portal .rb-submitted .rb-submitted-text {
+  color: var(--on-brand-deep);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-submitted .rb-submitted-text {
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+}
+/* An action and its text below it; the 2 actions are side by side when there is room. */
+.rb-portal .rb-submitted-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 2rem;
+}
+.rb-portal .rb-submitted-actions > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  min-width: 0;
+}
+.rb-portal .rb-submitted .rb-btn {
+  max-width: 100%;
+  white-space: normal;
+}
+.rb-portal .rb-submitted .rb-btn svg {
+  flex: none;
+}
+.rb-portal .rb-submitted :focus-visible {
+  outline-color: var(--focus-ring-inverse);
+}
+@media (width < 768px) {
+  .rb-portal .rb-submitted {
+    padding: 0.875rem 1rem 1rem;
+  }
+  .rb-portal .rb-submitted-actions > div {
+    flex: 1 1 100%;
+  }
+  .rb-portal .rb-submitted .rb-btn {
+    width: 100%;
+    padding: 0.375rem 0.5rem;
+    text-align: start; /* a text of 2 lines starts beside its icon */
+  }
+}
+
+/* The answers: low cards, the label above its value, and short values side by side. */
+.rb-portal .rb-submitted-page .rb-stack-panels {
+  gap: 0.75rem;
+}
+.rb-portal .rb-submitted-page .rb-review {
+  margin: 0;
+}
+.rb-portal .rb-submitted-page :is(.rb-review-head, .rb-panel-head) {
+  padding: 0.5rem var(--density-card-pad);
+}
+.rb-portal .rb-submitted-page :is(.rb-review-head, .rb-panel-head) h2 {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+html[lang='bn'] .rb-portal .rb-submitted-page :is(.rb-review-head, .rb-panel-head) h2 {
+  line-height: 1.75rem;
+}
+.rb-portal .rb-submitted-page :is(.rb-review > dl, .rb-panel-body > .rb-kv) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 0.5rem 1rem;
+}
+.rb-portal .rb-submitted-page .rb-review > dl {
+  padding: 0.625rem var(--density-card-pad) 0.75rem;
+}
+.rb-portal .rb-submitted-page :is(.rb-review-row, .rb-panel-body > .rb-kv > div) {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.rb-portal .rb-submitted-page :is(.rb-review, .rb-panel-body > .rb-kv) dt {
+  font-size: var(--density-label);
+  line-height: 1.25rem;
+}
+.rb-portal .rb-submitted-page :is(.rb-review, .rb-panel-body > .rb-kv) dd {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-submitted-page .rb-panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem var(--density-card-pad);
+}
+.rb-portal .rb-submitted-page .rb-panel-body > * {
+  margin-block: 0;
+}
+.rb-portal .rb-submitted-page img.rb-file-preview {
+  max-height: 6rem;
+}
+/* The buttons with the rules start at the left edge of the texts. */
+.rb-portal .rb-submitted-page .rb-actions {
+  gap: 0 1.5rem;
+}
+.rb-portal .rb-submitted-page .rb-actions > .rb-btn-tertiary {
+  padding-inline: 0;
+}
+@media (width < 768px) {
+  /* 2 columns on a phone; 1 column when the text is large. */
+  .rb-portal .rb-submitted-page :is(.rb-review > dl, .rb-panel-body > .rb-kv) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  }
+}
+
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted {
+  /* In Dark, --brand-deep is almost the colour of the page. */
+  border-color: var(--brand-deep-hover);
+  border-radius: var(--radius-card);
+  background: linear-gradient(160deg, var(--brand-deep-raised), var(--brand-deep) 70%)
+    var(--brand-deep);
+  box-shadow: var(--shadow-sm);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted-tick {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted a.rb-btn {
+  border-color: var(--bright);
+  background: linear-gradient(var(--bright-hi), var(--bright-lo)) var(--bright);
+  color: var(--on-bright);
+  box-shadow: 0 2px 0 var(--primary-hover);
+}
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-submitted a.rb-btn:hover {
+  background: var(--bright-hi);
+}
+/* The colours of the user: no gradient behind a text. */
+@media (forced-colors: active) {
+  :where(html:not([data-theme='contrast']))
+    .rb-portal
+    :is(.rb-submitted, .rb-submitted-tick, .rb-submitted a.rb-btn) {
+    background-image: none;
+  }
+}
+
+/* R1-97: My applications */
+/* ---------- Condensed list of applications: a head (name, state, number) and 1 bar (date, actions) ---------- */
+.rb-portal .rb-appcards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.rb-portal .rb-appcard :is(h2, p) {
+  margin: 0;
+}
+.rb-portal .rb-appcard-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem 1rem;
+  border-bottom: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-sunken);
+}
+.rb-portal .rb-appcard-head h2 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+html[lang='bn'] .rb-portal .rb-appcard-head h2 {
+  line-height: 1.75rem;
+}
+.rb-portal .rb-appcard-head .rb-badge {
+  gap: 0.375rem;
+  white-space: normal;
+}
+.rb-portal .rb-appcard-head .rb-badge svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.rb-portal .rb-appcard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 1rem;
+}
+.rb-portal .rb-appcard-bar > .rb-dateline {
+  flex: 1 1 auto;
+  max-width: 100%;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+html[lang='bn'] .rb-portal .rb-appcard-bar > .rb-dateline {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+/* The text of an action (a reason, or the answer of the download) is at the left of its button. */
+.rb-portal .rb-appcard-bar > .rb-card-foot {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  gap: 0.375rem 0.75rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* No gap for the empty status line of a download. It stays in the accessibility tree (no
+ * display: none), so that a screen reader reads its text when it comes. */
+.rb-portal .rb-appcard-bar .rb-small:empty {
+  position: absolute;
+}
+.rb-portal .rb-inner-head + .rb-empty {
+  padding: 1rem 1.25rem 1.125rem;
+}
+.rb-portal .rb-inner-head + .rb-empty h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
+  line-height: 1.75rem;
+}
+.rb-portal .rb-inner-head + .rb-empty p {
+  margin: 0 0 0.75rem;
+}
+@media (width >= 768px) {
+  /* The state is at the right side of the name and of the number. */
+  .rb-portal .rb-appcard-head {
+    grid-template-columns: minmax(0, 1fr) fit-content(45%);
+    align-items: center;
+    gap: 0 1rem;
+  }
+  .rb-portal .rb-appcard-state {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+@media (width < 768px) {
+  .rb-portal .rb-appcard :is(.rb-appcard-head, .rb-appcard-bar) {
+    padding-inline: 0.875rem;
+  }
+  .rb-portal .rb-appcard-bar > :is(.rb-dateline, .rb-card-foot) {
+    flex: 1 1 100%;
+  }
+  .rb-portal .rb-appcard-bar > .rb-card-foot {
+    flex-direction: row;
+  }
+  .rb-portal .rb-appcard-bar .rb-btn {
+    padding: 0.375rem 0.5rem;
+    text-align: start; /* a text of 2 lines starts beside its icon */
+    width: 100%;
+  }
+}
+/* The raised look: Light and Dark only. */
+:where(html:not([data-theme='contrast'])) .rb-portal .rb-appcard-head {
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
 }

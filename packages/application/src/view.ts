@@ -1,3 +1,4 @@
+import { EDIT_PROFILE_FIELDS, editWindowStateOf } from '@prb/drives';
 import type { CandidateResult, DriveFacts, UploadFacts } from '@prb/drives';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
 import type { AreaNames, DriveRuleItem } from '@prb/eligibility';
@@ -10,7 +11,13 @@ import type { PaymentState } from './payment.js';
 import type { FormModel, ProfileFormValues, SectionState } from './types.js';
 import { storedDeclarationsOf } from './declarations.js';
 import { documentRowsOf, uploadSlotsOf } from './uploads.js';
-import type { DraftFile, DraftProfile, DraftRuleItem, DraftView } from './view-types.js';
+import type {
+  DraftEditWindow,
+  DraftFile,
+  DraftProfile,
+  DraftRuleItem,
+  DraftView,
+} from './view-types.js';
 
 export type { DraftRuleItem, DraftView } from './view-types.js';
 
@@ -156,6 +163,36 @@ function filesOf(
   });
 }
 
+/**
+ * The edit after the submit (R1-97, owner answer Q10), with the limits of the edit routes
+ * (planEdit, checkState): only a listed field that shows now, and the category only when a pair
+ * starts at the category of the candidate. null when nothing is left, or after the last moment.
+ */
+function editWindowOf(
+  facts: DriveFacts,
+  rules: RuleConfig,
+  values: Readonly<Record<string, unknown>>,
+  visibleFields: readonly string[],
+  now: Date | undefined,
+): DraftEditWindow | null {
+  const window = facts.editWindow;
+  if (window === null) return null;
+  if (now !== undefined && editWindowStateOf(facts, now) === 'closed') return null;
+  const category = ownValue(values, EDIT_PROFILE_FIELDS.category);
+  const fields = rules.form.fields
+    .map((field) => field.id)
+    .filter(
+      (id) =>
+        window.fields.includes(id) &&
+        visibleFields.includes(id) &&
+        (id !== EDIT_PROFILE_FIELDS.category ||
+          window.categoryChanges.some((change) => change.from === category)),
+    );
+  if (fields.length === 0) return null;
+  const { opensAt, closesAt, maxEdits } = window;
+  return { opensAt, closesAt, maxEdits, fields };
+}
+
 export function buildDraftView(input: {
   facts: DriveFacts;
   rules: RuleConfig;
@@ -188,6 +225,8 @@ export function buildDraftView(input: {
   onTextError?: (ruleId: string) => void;
   /** R1-87 P9: the master names for the text of a rule on an area field. */
   areaNames?: AreaNames;
+  /** The time of the read: an edit window that is over gives no `editWindow`. */
+  now?: Date;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
     input;
@@ -205,6 +244,10 @@ export function buildDraftView(input: {
     advertisementNo: facts.advertisementNo,
     window: input.window,
     closesAt: facts.closesAt,
+    editWindow:
+      submitted === undefined
+        ? editWindowOf(facts, rules, effective, result.visibleFields, input.now)
+        : null,
     savedAt: draft.version === 1 ? null : draft.updatedAt.toISOString(),
     form: JSON.parse(JSON.stringify(rules.form)) as FormModel,
     values: effective,

@@ -142,6 +142,17 @@ export interface DraftDocument {
   limits: SlotLimits;
 }
 
+/** The edit after the submit (R1-97, owner answer Q10): what this candidate can change, and when. */
+export interface DraftEditWindow {
+  /** The first and the last moment, as written in the drive file (IST). */
+  opensAt: string;
+  closesAt: string;
+  /** The number of edits that the server permits. */
+  maxEdits: number;
+  /** The visible form fields that the candidate can change, in the order of the form. */
+  fields: string[];
+}
+
 /** The answer of the draft routes. */
 export interface DraftView {
   driveCode: string;
@@ -160,6 +171,8 @@ export interface DraftView {
   advertisementNo: string;
   window: 'open' | 'upcoming' | 'closed';
   closesAt: string;
+  /** null: the candidate can change nothing after the submit. Also null after the submit. */
+  editWindow: DraftEditWindow | null;
   savedAt: string | null;
   form: FormModel;
   values: DraftValues;
