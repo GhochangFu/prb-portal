@@ -221,6 +221,8 @@ describe('the disable of a staff account against the steps of its requests', () 
     const c = await w.c();
     expect((await postCodes(c, PERSON_1)).status).toBe(202);
     await expectNoNewCodes(w);
+    // No codes went out, so this request has no right codes: this line checks only the neutral answer.
+    // TC-R1-115-10 and TC-R1-115-19 send the 2 right codes after the disable.
     expectInvalid(await postComplete(c, PERSON_1, WRONG));
   });
 
