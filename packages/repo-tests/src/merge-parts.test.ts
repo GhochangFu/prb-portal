@@ -230,10 +230,10 @@ describe('the parts of a package', () => {
     expect(readParts(join(repoRoot, 'packages/repo-tests/does-not-exist'))).toEqual([]);
   });
 
-  it('TC-R1-123-04 each API test file is in exactly 1 part, also a new file', () => {
+  it('TC-R1-123-04 each API test file is in exactly 1 part, also a new file', async () => {
     // The same file names and configurations, and 1 more test file. vitest reads no file to make
     // the list, so the files are empty.
-    const real = listTestFiles(API);
+    const real = await listTestFiles(API);
     expect(real.length).toBeGreaterThan(300);
     expect(real.filter((file) => file.startsWith('test/timing/'))).toEqual([]);
     const dir = sampleDir(API);
@@ -247,8 +247,10 @@ describe('the parts of a package', () => {
       [API, real],
       [dir, [...real, 'test/new-sample.test.ts']],
     ] as const) {
-      const parts = ['1/3', '2/3', '3/3'].map((shard) =>
-        listTestFiles(cwd, ['--config', 'vitest.part.config.ts', `--shard=${shard}`]),
+      const parts = await Promise.all(
+        ['1/3', '2/3', '3/3'].map((shard) =>
+          listTestFiles(cwd, ['--config', 'vitest.part.config.ts', `--shard=${shard}`]),
+        ),
       );
       for (const files of parts) expect(files.length).toBeGreaterThan(50);
       expect(parts.flat().sort()).toEqual([...expected].sort());
