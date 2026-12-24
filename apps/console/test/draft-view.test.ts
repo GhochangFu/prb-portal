@@ -18,6 +18,7 @@ import {
   istStoredOf,
   numberOfText,
   paiseToRupees,
+  placedErrors,
   postRowsOf,
   readDraftNotice,
   readDraftStartError,
@@ -335,6 +336,42 @@ describe('the errors of the check', () => {
     expect(fieldOfError(at(7), BASIC)).toBeNull();
     expect(fieldOfError(at(0), { ...BASIC, seatMatrixPosts: ['other'] })).toBeNull();
     expect(fieldOfError(error('seatMatrix.posts[0].vertical', 'invalid_value'), BASIC)).toBeNull();
+  });
+
+  it('TC-R1-108-45 (placed) the errors are in the order of the page, and an equal error is there 1 time', () => {
+    const channel = 'esahaj_channel_mismatch';
+    const placed = placedErrors(
+      [
+        error('ageReferenceDate', 'invalid_date'),
+        error('posts', 'invalid_value'),
+        error('posts[1].total', 'invalid_value'),
+        error('posts[1].code', 'invalid_value'),
+        error('posts[0].total', 'invalid_value'),
+        error('names.en', 'missing_label'),
+        error('rules.age.referenceDate', 'invalid_date'),
+        error('rules.fee.rows[0].applicationFee', 'invalid_value'),
+        error('rules.fee.rows[0].channels', channel),
+        error('rules.fee.rows[1].channels', channel),
+        error('rules.form', 'unknown_key'),
+        error('rules.form', 'unknown_key'),
+        error('', 'other_code'),
+      ],
+      BASIC,
+    );
+    expect(placed.fields.map(({ form, field, label }) => [form, field, label])).toEqual([
+      ['names', 'names-nameEn', 'English name'],
+      ['dates', 'dates-ageReferenceDate-day', 'Age reference date'],
+      ['posts', 'posts', 'Posts'],
+      ['posts', 'post-0-total', 'Post 1: total'],
+      ['posts', 'post-1-code', 'Post 2: code'],
+      ['posts', 'post-1-total', 'Post 2: total'],
+      ['fees', 'fees-chargePaise', 'e-Sahaj charge'],
+      ['fees', 'fee-0-applicationFee', 'Fee row 1: application fee'],
+    ]);
+    expect(placed.fields[3]?.text).toBe(checkErrorText(error('posts[0].total', 'invalid_value')));
+    expect(placed.general).toHaveLength(2);
+    expect(placed.general.every((text) => text.endsWith(TECHNICAL))).toBe(true);
+    expect(placedErrors([], BASIC)).toEqual({ fields: [], general: [] });
   });
 });
 

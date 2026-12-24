@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AdminApi from '../lib/admin-api.server.js';
 import type { MeView, VersionView } from '../lib/admin-api.server.js';
-import type { DraftView } from '../lib/draft-view.js';
+import type { CheckError, DraftCheckView, DraftView } from '../lib/draft-view.js';
 import { draftTokenOf } from '../lib/form-token.server.js';
 import { encodeStaff } from '../lib/staff-context.js';
 
@@ -12,6 +12,7 @@ vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
   getVersion: vi.fn(),
   getDrafts: vi.fn(),
   getDraft: vi.fn(),
+  getDraftCheck: vi.fn(),
 }));
 
 const requestHeaders = new Map<string, string>();
@@ -31,7 +32,8 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { getDraft, getDrafts, getVersion } = await import('../lib/admin-api.server.js');
+const { getDraft, getDraftCheck, getDrafts, getVersion } =
+  await import('../lib/admin-api.server.js');
 const listPage = await import('../app/drives/config-drafts/page.js');
 const startPage = await import('../app/drives/config-drafts/new/page.js');
 const draftPage = await import('../app/drives/config-drafts/[id]/page.js');
@@ -178,6 +180,7 @@ afterEach(() => {
   vi.mocked(getVersion).mockReset();
   vi.mocked(getDrafts).mockReset();
   vi.mocked(getDraft).mockReset();
+  vi.mocked(getDraftCheck).mockReset();
 });
 
 describe('the start page of a draft', () => {
@@ -295,6 +298,7 @@ describe('the page of a draft', () => {
   });
 
   it('TC-R1-108-25 (page) a value that the check refuses shows as it is stored', async () => {
+    signedIn(PA1);
     show({
       ...DRAFT,
       updatedBy: { id: 'x', name: '' },
@@ -349,6 +353,303 @@ describe('the page of a draft', () => {
       await expect(page.default(pageOf(ID))).rejects.toThrow('notFound');
       await expect(page.generateMetadata(pageOf(ID))).rejects.toThrow('notFound');
     }
+  });
+});
+
+const PASSED: DraftCheckView = {
+  id: ID,
+  revision: 1,
+  status: 'passed',
+  contentHash: 'b'.repeat(64),
+  errors: [],
+  candidates: { total: 195, passed: 195, failed: 0, gaps: 0 },
+  warnings: [],
+};
+const checked = (change: Partial<DraftCheckView>): void => {
+  vi.mocked(getDraftCheck).mockResolvedValue({ status: 'ok', value: { ...PASSED, ...change } });
+};
+const configError = (
+  path: string,
+  code: string,
+  params: CheckError['params'] = {},
+): CheckError => ({
+  source: 'config',
+  path,
+  code,
+  params,
+});
+const invalid = (...errors: CheckError[]): Partial<DraftCheckView> => ({
+  status: 'invalid_config',
+  contentHash: null,
+  errors,
+  candidates: { total: 0, passed: 0, failed: 0, gaps: 0 },
+});
+const CHECK = { check: '1' };
+const draftTitle = async (query: Query = {}): Promise<unknown> =>
+  (await draftPage.generateMetadata(pageOf(ID, query))).title;
+const textOf = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+// The names and the values of the controls of the form of an action.
+function formOf(html: string, action: string): { form: string; values: Record<string, string> } {
+  const form =
+    Array.from(html.matchAll(/<form.*?<\/form>/gs), (match) => match[0]).find((text) =>
+      text.includes(`name="action" value="${action}"`),
+    ) ?? '';
+  const values: Record<string, string> = {};
+  for (const [input] of form.matchAll(/<input[^>]*>/g)) {
+    const at = (name: string): string | undefined =>
+      new RegExp(` ${name}="([^"]*)"`).exec(input)?.[1];
+    if (at('type') === 'radio' && !input.includes(' checked=""')) continue;
+    values[at('name') ?? ''] = at('value') ?? '';
+  }
+  return { form, values };
+}
+// The text of the error of a field.
+const errorAt = (html: string, field: string): string =>
+  (
+    new RegExp(`<p class="rb-error-msg" id="${field}-error">(.*?)</p>`).exec(html)?.[1] ?? ''
+  ).replace(/<[^>]*>/g, '');
+
+describe('the forms of a draft', () => {
+  it('TC-R1-108-47 (forms) 1 form for each part, with its token, the revision and the values', async () => {
+    const html = await draftHtml();
+    expect(html.match(/<form/g)).toHaveLength(5);
+    for (const action of ['names', 'dates', 'edit-window', 'posts', 'fees'] as const) {
+      const { form, values } = formOf(html, action);
+      expect(form).toContain(`action="/drives/config-drafts/${ID}/act"`);
+      expect(form).toContain('noValidate=""');
+      expect(values).toMatchObject({ token: draftTokenOf(SESSION, ID, action), revision: '1' });
+      // The link of an error and the answer of a save go to the section: it can take the focus.
+      expect(html).toMatch(new RegExp(`<h2 id="${action}" tabindex="-1"[^>]*>`, 'i'));
+    }
+    expect(formOf(html, 'names').values).toMatchObject({
+      'names-nameEn': 'KP &lt;b&gt;Constable&lt;/b&gt;',
+      'names-nameBn': 'কলকাতা পুলিশ',
+      'names-advertisementNo': 'KPCONS2024',
+    });
+    expect(formOf(html, 'dates').values).toMatchObject({
+      'dates-opensAt': '2024-03-01T00:00:01',
+      'dates-closesAt': '2024-03-29T23:59:59',
+      'dates-ageReferenceDate-day': '01',
+      'dates-ageReferenceDate-month': '01',
+      'dates-ageReferenceDate-year': '2024',
+    });
+    // The input shows a time in the way of the browser, so the saved time is there as text too.
+    expect(formOf(html, 'dates').form).toContain('1 March 2024, 12:00:01 am IST');
+    expect(formOf(html, 'edit-window').values).toMatchObject({
+      'edit-window-enabled': 'true',
+      'edit-window-opensAt': '2024-04-01T00:00:00',
+      'edit-window-closesAt': '2024-04-07T23:59:59',
+      'edit-window-maxEdits': '1',
+    });
+    expect(formOf(html, 'posts').values).toMatchObject({
+      rows: '1',
+      'post-0-from': '0',
+      'post-0-code': 'si',
+      'post-0-nameEn': 'Sub-Inspector',
+      'post-0-nameBn': 'সাব-ইন্সপেক্টর',
+      'post-0-total': '1200',
+    });
+    expect(formOf(html, 'fees').values).toMatchObject({
+      rows: '1',
+      'fees-enabled': 'true',
+      'fees-chargePaise': '23',
+      'fee-0-id': 'fee_full',
+      'fee-0-applicationFee': '150',
+      'fee-0-processingCharge': '20.50',
+    });
+    // The state and the last writer stay for each reader.
+    expect(detailsOf(html)).toMatchObject({ State: 'Open', 'Last writer': 'TAPAS GHOSH' });
+  });
+
+  it('TC-R1-108-48 (page) Enter saves: the first submit button of the posts is the save', async () => {
+    const steps = (html: string): string[] =>
+      Array.from(
+        formOf(html, 'posts').form.matchAll(/<button[^>]*name="step"[^>]*value="([^"]*)"/g),
+        (match) => match[1] ?? '',
+      );
+    expect(steps(await draftHtml())).toEqual(['save', 'add-row', 'remove-0']);
+    // A typed text goes to the server as it is: no number input.
+    expect(await draftHtml()).not.toContain('type="number"');
+    show({ ...DRAFT, basic: { ...DRAFT.basic, posts: [], editWindow: null } });
+    const html = await draftHtml();
+    expect(steps(html)).toEqual(['add-row']);
+    expect(formOf(html, 'posts').values).toMatchObject({ rows: '0' });
+    expect(formOf(html, 'edit-window').values).toMatchObject({
+      'edit-window-enabled': 'false',
+      'edit-window-opensAt': '',
+    });
+  });
+
+  it('TC-R1-108-47 (notice) the notice of a save is in the section of the save', async () => {
+    const html = await draftHtml({ notice: 'dates-saved' });
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html.indexOf('The dates are saved.')).toBeGreaterThan(html.indexOf('id="dates"'));
+    expect(html.indexOf('The dates are saved.')).toBeLessThan(html.indexOf('id="edit-window"'));
+  });
+
+  it('TC-R1-108-54 (closed) a draft that is not open has no form and no check', async () => {
+    show({ ...DRAFT, state: 'discarded' });
+    const html = await draftHtml(CHECK);
+    expect(html).not.toMatch(/<(form|input|button)/);
+    expect(html).not.toContain('check=1');
+    expect(getDraftCheck).not.toHaveBeenCalled();
+  });
+});
+
+describe('the warnings and the corrigendum of a draft', () => {
+  it('TC-R1-108-52 (page) each warning has a sentence', async () => {
+    expect(await draftHtml()).not.toContain('rb-notice-warning');
+    show({
+      ...DRAFT,
+      warnings: [
+        { code: 'closes_in_past' },
+        { code: 'edit_window_no_fields' },
+        { code: 'source_years' },
+      ],
+    });
+    const html = await draftHtml();
+    expect(html).toContain('The closing time is in the past.');
+    expect(html).toContain('The edit window names no field, so a candidate cannot change');
+    expect(html).toContain('can have fixed years of the source');
+  });
+
+  it('TC-R1-108-53 (page) the corrigendum steps only for a version above 1', async () => {
+    const sentence = 'The system cannot yet apply a corrigendum to the applications (R1-54).';
+    expect(await draftHtml()).not.toContain(sentence);
+    show({ ...DRAFT, version: 2 });
+    for (const person of [SA1, PA1]) {
+      signedIn(person);
+      const html = await draftHtml();
+      expect(html).toContain(sentence);
+      expect(html).toContain('<ol');
+    }
+  });
+});
+
+describe('the check of a draft', () => {
+  it('TC-R1-108-44 (page) no result with no check, and a result names its revision', async () => {
+    const plain = await draftHtml({ notice: 'names-saved' });
+    expect(plain).toContain(`href="/drives/config-drafts/${ID}?check=1#check"`);
+    expect(plain).not.toContain('This result is for revision');
+    expect(plain).not.toContain('The check passed');
+    expect(getDraftCheck).not.toHaveBeenCalled();
+
+    checked({});
+    const html = await draftHtml(CHECK);
+    expect(html).toContain('The check passed');
+    expect(html).toContain('This result is for revision 1 of the draft.');
+    expect(detailsOf(html)).toMatchObject({
+      'Candidates in the test': '195',
+      Passed: '195',
+      Failed: '0',
+    });
+    expect(html).not.toContain('A person must accept each changed result.');
+    expect(await draftTitle(CHECK)).toBe('Draft of kp_cons_2027 – WBPRB Admin Console');
+    // The same URL with a fragment does not load the page again.
+    expect(html).toContain(`href="/drives/config-drafts/${ID}?check=1"`);
+  });
+
+  it('TC-R1-108-44 (page, changed) a result of another revision is not shown', async () => {
+    checked({ revision: 2, ...invalid(configError('names.bn', 'missing_label')) });
+    const html = await draftHtml(CHECK);
+    expect(html).toContain('The draft changed during the check.');
+    expect(html).not.toContain('This result is for revision');
+    expect(html).not.toContain('rb-error-msg');
+  });
+
+  it('TC-R1-108-41 (page) a failed check says that a person must accept each changed result', async () => {
+    checked({ status: 'failed', candidates: { total: 195, passed: 49, failed: 146, gaps: 0 } });
+    for (const person of [SA1, PA1]) {
+      signedIn(person);
+      const html = await draftHtml(CHECK);
+      expect(html).toContain(
+        'A person must accept each changed result. This step is not built yet.',
+      );
+      expect(detailsOf(html)).toMatchObject({ Passed: '49', Failed: '146' });
+    }
+  });
+
+  it('TC-R1-108-44 (page, no answer) the forms stay when the check gives no answer', async () => {
+    vi.mocked(getDraftCheck).mockResolvedValue({ status: 'unavailable' });
+    const html = await draftHtml(CHECK);
+    expect(html).toContain('The check cannot be done now.');
+    expect(html.match(/<form/g)).toHaveLength(5);
+  });
+
+  it('TC-R1-108-36 (page) a total error is at the post that the matrix entry names', async () => {
+    const post = (code: string) => ({ code, nameEn: code, nameBn: 'পদ', total: 100 });
+    show({
+      ...DRAFT,
+      basic: { ...DRAFT.basic, posts: [post('si'), post('lsi')], seatMatrixPosts: ['lsi', 'si'] },
+    });
+    checked(
+      invalid(
+        configError('seatMatrix.posts[0].vertical', 'seat_total_mismatch', {
+          expected: 101,
+          actual: 100,
+        }),
+      ),
+    );
+    const html = await draftHtml(CHECK);
+    expect(errorAt(html, 'post-1-total')).toContain('The total of the post is 101');
+    expect(errorAt(html, 'post-0-total')).toBe('');
+    expect(html).toMatch(/<input[^>]*id="post-1-total"[^>]*aria-invalid="true"/);
+    expect(html).toMatch(/<a href="#post-1-total">Post 2: total – The total of the post is 101/);
+    expect(await draftTitle(CHECK)).toBe('Error: Draft of kp_cons_2027 – WBPRB Admin Console');
+  });
+
+  it('TC-R1-108-45 (page) each error is at its field and in the list, an equal one 1 time', async () => {
+    checked(
+      invalid(
+        configError('advertisementNo', 'invalid_value'),
+        configError('ageReferenceDate', 'invalid_date'),
+        configError('editWindow.maxEdits', 'invalid_value'),
+        configError('editWindow.opensAt', 'edit_before_close'),
+        configError('names.bn', 'missing_label'),
+        configError('posts', 'invalid_value'),
+        configError('rules.age.referenceDate', 'invalid_date'),
+        configError('rules.fee.rows[0].applicationFee', 'invalid_value'),
+        configError('rules.form.fields[3].max', 'invalid_value'),
+      ),
+    );
+    const html = await draftHtml(CHECK);
+    const links = Array.from(html.matchAll(/<li><a href="#([^"]+)">/g), (match) => match[1]);
+    expect(links).toEqual([
+      'names-nameBn',
+      'names-advertisementNo',
+      'dates-ageReferenceDate-day',
+      'edit-window-opensAt',
+      'edit-window-maxEdits',
+      'posts',
+      'fee-0-applicationFee',
+    ]);
+    for (const link of links)
+      expect(html).toMatch(new RegExp(`<(input|h2)[^>]* id="${link ?? ''}"`));
+    for (const field of links.filter((link) => link !== 'dates-ageReferenceDate-day')) {
+      expect(errorAt(html, field ?? ''), field).not.toBe('');
+    }
+    expect(errorAt(html, 'dates-ageReferenceDate')).toBe('Enter a date that is in the calendar.');
+    // An error of another part: in the general list, with the place.
+    expect(textOf(html)).toContain('at rules.form.fields[3].max: The value is not valid.');
+    expect(html).toContain('The test candidates did not run.');
+
+    // A reader has no input to go to: the same errors as text.
+    signedIn(PA1);
+    const read = await draftHtml(CHECK);
+    expect(read).not.toContain('href="#');
+    expect(textOf(read)).toContain('Bengali name – Enter the text.');
+    expect(read).not.toMatch(/<(form|input|button)/);
+  });
+
+  it('TC-R1-108-46 (page) the same start of the application number is a warning', async () => {
+    checked({
+      warnings: [{ code: 'same_application_prefix', drive: 'kp_cons_2024', prefix: 'KC' }],
+    });
+    const html = await draftHtml(CHECK);
+    expect(html).toContain('kp_cons_2024');
+    expect(html).toContain('KC24');
+    expect(html).toContain('The check passed');
   });
 });
 
