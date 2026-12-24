@@ -22,6 +22,10 @@ const NAMES = [
   'BOT_CHECK_HMAC_KEY',
   'STAFF_SESSION_HMAC_KEY',
   'STAFF_TOTP_KEY',
+  'AUDIT_S3_ACCESS_KEY_ID',
+  'AUDIT_S3_SECRET_ACCESS_KEY',
+  'FILES_S3_ACCESS_KEY_ID',
+  'FILES_S3_SECRET_ACCESS_KEY',
 ];
 
 const EXAMPLE = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
