@@ -185,6 +185,39 @@ describe('R1-116 the staff lock in the database', () => {
     expect(await stateOf(account.id)).toEqual(NOT_LOCKED);
   });
 
+  it('TC-R1-116-03 the rights on the account are exact for each login (the full lists: TC-R1-117-05)', async () => {
+    const columns = await withAdmin(world, CENTRAL, async (c) => {
+      const result = await c.query<{ login: string; right: string; names: string[] }>(
+        "select l as login, p as right, array_agg(a.attname::text order by a.attnum) filter (where has_column_privilege(l, a.attrelid, a.attnum, p)) as names from unnest(array['prb_app', 'prb_admin', 'prb_read', 'prb_otp_dir']) as l cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) as p cross join pg_attribute a where a.attrelid = 'public.candidate_account'::regclass and a.attnum > 0 and not a.attisdropped group by 1, 2",
+      );
+      return new Map(result.rows.map((r) => [`${r.login} ${r.right}`, r.names]));
+    });
+    const account = [
+      ...['id', 'registration_no', 'name', 'date_of_birth', 'mobile', 'email', 'password_hash'],
+      ...['password_changed_at', 'created_at', 'updated_at'],
+    ];
+    const lock = Object.keys(NOT_LOCKED);
+    const change = ['mobile', 'email', 'password_hash', 'password_changed_at', 'updated_at'];
+    expect(Object.fromEntries(columns)).toEqual({
+      'prb_app SELECT': [...account, ...lock],
+      'prb_app INSERT': account,
+      'prb_app UPDATE': change,
+      'prb_app REFERENCES': null,
+      'prb_admin SELECT': [...account, ...lock],
+      'prb_admin INSERT': account,
+      'prb_admin UPDATE': [...change, ...lock],
+      'prb_admin REFERENCES': null,
+      'prb_read SELECT': account.filter((name) => name !== 'password_hash'),
+      'prb_read INSERT': null,
+      'prb_read UPDATE': null,
+      'prb_read REFERENCES': null,
+      'prb_otp_dir SELECT': null,
+      'prb_otp_dir INSERT': null,
+      'prb_otp_dir UPDATE': null,
+      'prb_otp_dir REFERENCES': null,
+    });
+  });
+
   it('TC-R1-116-04 the state is always whole, a second lock is refused, and no error text has the reason', async () => {
     const id = await seed();
     const long = 'x'.repeat(1001);
