@@ -3547,6 +3547,11 @@ against the table above.
 | `/duplicates/<id>`                               | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason.                                                   |
 | `/holds`                                         | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                             |
 | `/holds/<code>/<id>`                             | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                                                                        |
+| `/drives/config-drafts`                          | The open configuration drafts (`super_admin` and `prb_admin`, R1-108), the newest change first. `?notice=discarded` shows the notice of a discard.                                                                                                                                                                                                                |
+| `/drives/config-drafts/new`                      | The form that starts a draft from a recorded version (`?drive=<code>&version=<n>`, super admin only).                                                                                                                                                                                                                                                             |
+| `/drives/config-drafts/<id>`                     | 1 draft: its source, the warnings, the check (`?check=1`) and the basic data. A super admin has 5 forms (names, dates, edit window, posts, fees), a PRB admin reads the values.                                                                                                                                                                                   |
+| `/drives/config-drafts/<id>/other-parts`         | The parts that the console cannot change: the rules, the form, the documents, the declarations and the seat matrix.                                                                                                                                                                                                                                               |
+| `/drives/config-drafts/<id>/discard`             | The form that discards an open draft, with a reason (super admin only).                                                                                                                                                                                                                                                                                           |
 | `/master-data`                                   | The master data (`master.read`, R1-107): the links to the 5 lists, and the export of the masters file.                                                                                                                                                                                                                                                            |
 | `/master-data/<list>`                            | 1 list (`states`, `commissionerates`, `districts`, `subdivisions` or `police-stations`): the filter form, the rows by code, with "Next page" and "First page".                                                                                                                                                                                                    |
 | `/master-data/<list>/new`                        | The form to add a row (`master.manage`, super admin only).                                                                                                                                                                                                                                                                                                        |
@@ -4941,6 +4946,90 @@ eligibility for each vacancy type) is for R1-11 and R1-22.
 test candidates whose engine result differs from the legacy result (at most 10 ids, then the
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).
+
+## Configuration drafts in the console
+
+R1-108 (design §8.3, §8.4): a super admin makes a draft from a recorded version of a drive, changes
+its basic data in the console and checks it. The pages are under `/drives/config-drafts` (see
+[The pages of the console](#the-pages-of-the-console)). A PRB admin reads the drafts and runs the
+check.
+
+- A draft has 1 drive code and 1 version, and they never change. With the drive code of its source
+  the draft is for the next version of the drive. With a new code it is for version 1 of a new
+  drive. A drive code has at most 1 open draft.
+- The console changes the names, the advertisement number, the dates, the edit window, the posts and
+  the fee amounts. A technical person must change each other part in the file.
+- **The console does not record a version yet.** A draft changes no drive and no candidate sees it.
+  Use `drive-config record` (see [Make a new version](#make-a-new-version)) to record a version.
+- Each save sends the revision that the person read. When another person saved the draft before, the
+  console saves nothing and shows the present values and the typed values.
+- The check is the check of `drive-config record`: the loader, then the stored test candidates. It
+  is made new at each read, and it changes no draft.
+
+### The tables and the rights of the drafts
+
+The central migration `0037_drive_config_draft` adds 3 tables:
+
+| Table                         | Content                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------- |
+| `drive_config_draft`          | 1 row for each draft: the configuration, the source, the state and the revision       |
+| `drive_config_draft_test_set` | The test candidates and the open points of the draft, copied from the source at start |
+| `drive_config_draft_writer`   | Each person who made, saved or discarded the draft                                    |
+
+- Only the login `prb_admin` has rights on the 3 tables. No login can delete a row. A wrong draft
+  gets the state `discarded`.
+- The database writes the writer rows with the trigger `drive_config_draft_writer_set`. The trigger
+  refuses a change when the last writer is not the person of the audit context (SQLSTATE `42501`).
+- **Order of the migrations.** The migrations 0035 and 0036 (R1-115 and R1-116) must be in the
+  release before 0037, or in the same release. A database that already has 0037 refuses them later
+  with `migration_order`.
+- The login `prb_admin` must be there before the migration: run `cli bootstrap` first (runbook 27).
+- Each save writes the full old and new configuration (13 to 28 KB each) to `audit_change`. A start
+  also writes the test candidates.
+
+### The limits of a start
+
+- At most 20 drafts can be open at the same time (`config_draft_open_limit`).
+- 1 person can start at most 20 drafts in 24 hours (`config_draft_day_limit`). A discarded draft
+  counts.
+
+### Routes of the configuration drafts
+
+The routes are in the admin group. A role that is not in the table gets `403` and no audit event.
+The object of each event is `drive_config_draft`, with the ID of the draft.
+
+| Route                                     | Roles                      | Body                                                                                     | Audit action                   |
+| ----------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ |
+| `GET /admin/v1/drive-drafts`              | `super_admin`, `prb_admin` | None                                                                                     | `drive_config_draft.list_read` |
+| `GET /admin/v1/drive-drafts/:id`          | `super_admin`, `prb_admin` | None                                                                                     | `drive_config_draft.read`      |
+| `GET /admin/v1/drive-drafts/:id/check`    | `super_admin`, `prb_admin` | None                                                                                     | `drive_config_draft.checked`   |
+| `POST /admin/v1/drive-drafts`             | `super_admin`              | `{ "sourceDrive", "sourceVersion", "driveCode" }`                                        | `drive_config_draft.started`   |
+| `POST /admin/v1/drive-drafts/:id/basic`   | `super_admin`              | `{ "revision", "part", "<part>" }`: 1 of `names`, `dates`, `editWindow`, `posts`, `fees` | `drive_config_draft.saved`     |
+| `POST /admin/v1/drive-drafts/:id/discard` | `super_admin`              | `{ "revision", "reason" }`                                                               | `drive_config_draft.discarded` |
+
+A wrong value of a save (for example a closing time before the opening time) is stored: the check
+shows the error. A wrong form of the body gives `400`.
+
+| Error code                  | Status | Cause                                                                               |
+| --------------------------- | ------ | ----------------------------------------------------------------------------------- |
+| `config_draft_not_found`    | 404    | There is no draft with this ID                                                      |
+| `version_not_found`         | 404    | The source version is not recorded                                                  |
+| `config_draft_changed`      | 409    | Another person changed the draft. Read it again                                     |
+| `config_draft_closed`       | 409    | The draft is discarded                                                              |
+| `config_draft_exists`       | 409    | The drive code has an open draft. The body also has `draftId`                       |
+| `config_draft_open_limit`   | 409    | 20 drafts are open. Discard the drafts that nobody uses                             |
+| `drive_exists`              | 409    | The new drive code has a recorded version                                           |
+| `version_unreadable`        | 409    | The stored content of the source cannot be loaded; tell the technical team          |
+| `config_draft_code_invalid` | 422    | The drive code does not have the form of a drive code                               |
+| `config_draft_invalid`      | 422    | The post rows or the fee rows do not belong to the stored rows                      |
+| `config_draft_too_large`    | 422    | The configuration is larger than 1 MiB                                              |
+| `test_candidates_missing`   | 422    | The source has no stored test set. Run `record` for the same file again (runbook 9) |
+| `config_draft_day_limit`    | 429    | The person started 20 drafts in 24 hours. `Retry-After: 3600`                       |
+
+A discard also gives `reason_required` and `reason_too_long` (`422`). The log lines are
+`drive_draft_saved` and `drive_draft_discarded` (info: `accountId`, `draftId`, `requestId`, and the
+`part` of a save) and `drive_draft_error` (error: the answer is `500`). No line has a value of the
+draft or a reason.
 
 ## Telemetry
 
