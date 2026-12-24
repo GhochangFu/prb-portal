@@ -232,3 +232,35 @@ test('TC-R1-107-64 (keyboard) a filter and a corrected name work with the keyboa
     await page.context().close();
   }
 });
+
+test('TC-R1-107-64 (late script) the heading of the results does not take the focus back from the person', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await masters.m0();
+  const page = await staffPage(browser, world, 'SA1');
+  try {
+    // The scripts of the page wait until the person has moved the focus.
+    let release = (): void => undefined;
+    const moved = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/_next/static/**/*.js*', async (route) => {
+      await moved;
+      await route.continue();
+    });
+    await page.goto('/master-data/districts#results', { waitUntil: 'commit' });
+    const link = page.getByRole('link', { name: 'Open TD2', exact: true });
+    await link.focus();
+    await expect(link).toBeFocused();
+    release();
+    await hydrated(page, 'Apply filters');
+    // The effects of React run after the props: the load of the page is a later point.
+    await page.waitForLoadState('networkidle');
+    await expect(link).toBeFocused();
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.context().close();
+  }
+});
