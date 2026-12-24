@@ -197,6 +197,14 @@ const ROUTES: Record<string, RouteDecision> = {
     methods: { POST: 'session' },
     reason: 'an action on the contacts of a candidate',
   },
+  'apps/console/app/contact-changes/candidates/[candidateId]/lock/act/route.ts': {
+    methods: { POST: 'session' },
+    reason: 'the lock and the unlock of a candidate account',
+  },
+  'apps/console/app/contact-changes/candidates/[candidateId]/lock/renew/route.ts': {
+    methods: { POST: 'session' },
+    reason: 'the code step before the lock or the unlock of a candidate account',
+  },
   'apps/console/app/contact-changes/candidates/[candidateId]/renew/route.ts': {
     methods: { POST: 'session' },
     reason: 'the code step before an action on the contacts',

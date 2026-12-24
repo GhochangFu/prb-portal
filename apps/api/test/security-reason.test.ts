@@ -6,6 +6,7 @@ import { CODE } from '@prb/drive-config/test-support';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { dd, loggedIn, useDuplicateWorld, withE12, type StaffApiApp } from './duplicate-world.js';
+import { useContactAdminWorld } from './contact-request-admin-world.js';
 import { Z0, hd, useHoldWorld } from './hold-world.js';
 import {
   usePublishWorld,
@@ -108,6 +109,28 @@ describe('the held applications', () => {
     const res = await send(REASON);
     expect(res.status, res.text).toBe(200);
     expect((await w.counts(Z0)).events).toBe(events + 1);
+  });
+});
+
+describe('the staff lock of a candidate account', () => {
+  const world = useContactAdminWorld();
+
+  it('TC-R1-35-15 a reason with U+0000 is refused: the lock and the unlock of an account', async () => {
+    const w = world();
+    const { id } = await w.candidate('A1');
+    const m = await w.admin();
+    const { cookie } = await w.signedIn(m, 'SA1');
+    for (const kind of ['lock', 'unlock']) {
+      const send: Send = (reason) =>
+        m.send('post', `/admin/v1/candidate-locks/${id}/${kind}`, { cookie, body: { reason } });
+
+      await expectRefused(send, async () => [await w.accountRow(id), await w.auditCounts()]);
+
+      const events = (await w.auditCounts()).event;
+      const res = await send(REASON);
+      expect(res.status, res.text).toBe(204);
+      expect((await w.auditCounts()).event).toBeGreaterThan(events);
+    }
   });
 });
 

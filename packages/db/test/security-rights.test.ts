@@ -115,6 +115,9 @@ const ADMIN_ONLY = [
   ...insertColumns('subdivision', 'district_code'),
   ...insertColumns('police_station', 'subdivision_code', 'commissionerate_code'),
   ...update('police_station', 'commissionerate_code'),
+  // The staff lock of a candidate account (R1-116): prb_app only reads it.
+  ...update('candidate_account', 'staff_locked_at', 'staff_locked_by', 'staff_lock_reason'),
+  ...update('candidate_account', 'staff_access_ended_at'),
 ];
 
 const EXPECTED: Record<string, Record<string, string[]>> = {

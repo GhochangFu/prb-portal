@@ -259,6 +259,8 @@ describe('the routes of the admin group', () => {
     expect(names).toContain('POST /admin/v1/session');
     expect(names).toContain('POST /admin/v1/session/second-factor');
     expect(names).toContain('PUT /admin/v1/staff/:id/role');
+    expect(names).toContain('POST /admin/v1/candidate-locks/:candidateId/lock');
+    expect(names).toContain('POST /admin/v1/candidate-locks/:candidateId/unlock');
 
     const cookie = await bothCookies(m, sa1);
     const cookiePa1 = await bothCookies(m, pa1);
@@ -313,6 +315,7 @@ describe('the routes of the admin group', () => {
     const names = routes.map((route) => route.name);
     expect(names).toContain('GET /admin/v1/me');
     expect(names).toContain('GET /admin/v1/staff');
+    expect(names).toContain('GET /admin/v1/candidate-locks/:candidateId');
     expect(names).toContain('POST /admin/v1/staff');
 
     const { pending } = await w.step1(m, sa1);
