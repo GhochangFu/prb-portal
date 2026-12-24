@@ -9,6 +9,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DriveAction } from './admin-api.server';
 import type { DuplicateAction } from './duplicate-view';
+import type { MasterAction } from './master-view';
 import type { StaffAction } from './staff-view';
 
 // The constant-time compare of a given value with the expected token (a value that is not a text:
@@ -143,6 +144,32 @@ export function contactReviewTokenOk(
   given: unknown,
 ): boolean {
   return tokenOk(contactReviewTokenOf(sessionToken, requestId), given);
+}
+
+// The form token of the forms of the master data (R1-107): bound to the session, the list, the row
+// (no code for the add form) and the action. A code is case-sensitive.
+
+/** base64url(HMAC-SHA256(key = session token, 'master-act:<list>:<code or nothing>:<action>')). */
+export function masterTokenOf(
+  sessionToken: string,
+  list: string,
+  code: string | null,
+  action: MasterAction,
+): string {
+  return createHmac('sha256', sessionToken)
+    .update(`master-act:${list}:${code ?? ''}:${action}`)
+    .digest('base64url');
+}
+
+/** true only for a text that is the token of the session, the list, the row and the action. */
+export function masterTokenOk(
+  sessionToken: string,
+  list: string,
+  code: string | null,
+  action: MasterAction,
+  given: unknown,
+): boolean {
+  return tokenOk(masterTokenOf(sessionToken, list, code, action), given);
 }
 
 // The form token of the changes of a staff account (R1-106, decision L3): bound to the session, the

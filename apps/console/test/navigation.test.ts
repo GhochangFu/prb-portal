@@ -53,16 +53,17 @@ const REVOKED: MeLike = {
 const BOSS: MeLike = { role: 'boss', permissions: [grant('helpdesk.search', 'kpsi26')] };
 
 describe('console navigation', () => {
-  it('TC-R1-24-32 with all 12 keys built, shows only the functions of the role and the grants', () => {
+  it('TC-R1-24-32 with all 13 keys built, shows only the functions of the role and the grants', () => {
     expect(consoleNavigation(SA1, ALL_KEYS)).toEqual(ALL_KEYS);
     // R1-26: PA1 reads the duplicate queue (duplicate.read). R1-68: PA1 decides the holds
-    // (hold.decide).
+    // (hold.decide). R1-107: PA1 reads the master data (master.read).
     expect(consoleNavigation(PA1, ALL_KEYS)).toEqual([
       'dashboard',
       'drives',
       'duplicates',
       'holds',
       'contact-changes',
+      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, ALL_KEYS)).toEqual(['helpdesk']);
@@ -77,7 +78,8 @@ describe('console navigation', () => {
 
   it('TC-R1-24-33 with the built set, shows only the dashboard, the drive configuration, the duplicate check and the audit log', () => {
     // R1-28 adds the audit log, R1-26 the duplicate check, R1-25 the helpdesk search, R1-68 the
-    // held applications, R1-106 the staff accounts (staff.manage: only the super admin).
+    // held applications, R1-107 the master data, R1-106 the staff accounts (staff.manage: only the
+    // super admin).
     expect(BUILT_FUNCTIONS).toEqual([
       'dashboard',
       'drives',
@@ -86,6 +88,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'masters',
       'staff',
       'audit',
     ]);
@@ -97,6 +100,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'masters',
       'staff',
       'audit',
     ]);
@@ -106,6 +110,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
@@ -127,6 +132,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'masters',
       'staff',
       'audit',
     ]);
@@ -136,6 +142,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
@@ -156,7 +163,15 @@ describe('console navigation', () => {
       role: 'prb_user',
       permissions: [grant('duplicate.check', null, { revokedAt: '2026-12-15T09:00:00.000Z' })],
     };
-    const all = ['dashboard', 'drives', 'duplicates', 'holds', 'contact-changes', 'audit'];
+    const all = [
+      'dashboard',
+      'drives',
+      'duplicates',
+      'holds',
+      'contact-changes',
+      'masters',
+      'audit',
+    ];
     // R1-25: SA1 also has the helpdesk search; PU1 and PU4 of R1-24 have helpdesk.search.
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
@@ -166,6 +181,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'masters',
       'staff',
       'audit',
     ]);
@@ -212,6 +228,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'masters',
       'staff',
       'audit',
     ]);
@@ -223,6 +240,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'masters',
       'staff',
       'audit',
     ]);
@@ -233,6 +251,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
@@ -292,6 +311,29 @@ describe('console navigation', () => {
     const codes = vi.mocked(allows).mock.calls.map(([, , code]) => code);
     expect(codes).toContain('candidate.contact_change');
     expect(codes).toContain('candidate.contact_change_review');
+  });
+
+  it('TC-R1-107-63 (navigation) the function masters follows master.read', () => {
+    vi.mocked(allows).mockClear();
+    // A grant of master.read to a PRB user: the role cannot have it, so it gives nothing.
+    const forged: MeLike = { role: 'prb_user', permissions: [grant('master.read', null)] };
+    expect(BUILT_FUNCTIONS).toContain('masters');
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toContain('masters');
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toContain('masters');
+    for (const me of [PU1, PU2, PU4, forged, BOSS]) {
+      expect(consoleNavigation(me, BUILT_FUNCTIONS)).not.toContain('masters');
+    }
+    expect(CONSOLE_FUNCTIONS.find((f) => f.key === 'masters')).toEqual({
+      key: 'masters',
+      label: 'Master data',
+      href: '/master-data',
+    });
+    // The rule of the key is allows() of @prb/staff with master.read (no second copy).
+    expect(
+      vi
+        .mocked(allows)
+        .mock.calls.some(([role, , code]) => role === 'prb_admin' && code === 'master.read'),
+    ).toBe(true);
   });
 
   it('TC-R1-24-03 (first path) after the sign-in goes to the first function or the returnTo', () => {

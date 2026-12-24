@@ -36,6 +36,28 @@ export type {
   MasterLoadErrorCode,
   MasterLoadResult,
 } from './masters/loader.js';
+// The console functions of the masters (R1-107): the lists, the changes and the export.
+export {
+  MASTER_LISTS,
+  MASTER_VERSION_PATTERN,
+  isMasterList,
+  isMasterVersion,
+  parentListOf,
+  tableOfList,
+} from './masters/lists.js';
+export type { MasterList, MasterRef, MasterRow } from './masters/lists.js';
+export { MasterChangeError, MasterStateRefused } from './masters/errors.js';
+export type { MasterChangeErrorCode } from './masters/errors.js';
+export { listMasterRows, readMasterDetail } from './masters/browse.js';
+export type { MasterCount, MasterDetail, MasterListQuery, MasterPage } from './masters/browse.js';
+export {
+  addMasterRow,
+  renameMasterRow,
+  setMasterActive,
+  setPoliceStationUnit,
+} from './masters/manage.js';
+export type { MasterChange } from './masters/manage.js';
+export { exportMastersText } from './masters/export.js';
 export { runProfileCli } from './run-cli.js';
 // The profile row, the masters of a stored address, the write of a section and the profile view.
 export {

@@ -8,7 +8,7 @@
 // A status of 500 or more gives 500 internal_error and an error log line, except a
 // CodedHttpException with status 503 and the code recheck_unavailable (R1-29),
 // drive_unavailable (R1-14 review), storage_unavailable (R1-15), audit_database_unavailable
-// (R1-28) or notice_failed (R1-105): it keeps its status and code and writes no log line. The
+// (R1-28), notice_failed (R1-105) or masters_busy (R1-107): it keeps its status and code and writes no log line. The
 // service that throws it writes its own line. The codes of the final submit (R1-16) also have 1
 // list of IDs (sections, slots, rules or items).
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
@@ -161,7 +161,19 @@ export type HttpErrorCode =
   | 'request_not_found' // 404: no request with the ID
   | 'request_not_open' // 409: the request of the ID is not open
   | 'daily_limit_reached' // 429: with Retry-After
-  | 'notice_failed'; // 503: a warning did not come into the queue; the request is invalid
+  | 'notice_failed' // 503: a warning did not come into the queue; the request is invalid
+  // The codes of the master data (R1-107).
+  | 'master_not_found' // 404
+  | 'master_duplicate' // 409: a row with the code exists
+  | 'master_changed' // 409: the version of the body is not the version of the row
+  | 'master_in_use' // 409: a police station names the commissionerate
+  | 'master_wb_required' // 409: West Bengal must stay an active state
+  | 'master_code_invalid' // 422
+  | 'master_name_invalid' // 422
+  | 'master_parent_unknown' // 422
+  | 'master_commissionerate_unknown' // 422
+  | 'master_commissionerate_inactive' // 422
+  | 'masters_busy'; // 503: the lock of the master data is not free; try again later
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
 // for version_in_progress, limit only for export_too_large (R1-28), maxEdits only for
@@ -211,7 +223,7 @@ export interface HttpFieldError {
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
-// 500 and for the kept 503 codes, and the header Retry-After (whole seconds) when
+// 500 and for the kept 503 codes (KEPT_503), and the header Retry-After (whole seconds) when
 // retryAfterSeconds is given. The code is never a text of a caller. The filter writes fields only
 // for profile_invalid and draft_invalid, missingSections only for profile_incomplete, details
 // only for invalid_state and version_in_progress, and file (code and params) only for
@@ -295,13 +307,14 @@ const STATE_FORM = /^[a-z_]{1,32}$/;
 
 // The coded errors with a status of 500 or more: a service that is down for a short time. The
 // caller can try again. recheck_unavailable (R1-29): the re-check port. drive_unavailable (R1-14
-// review): the database of the drive.
+// review): the database of the drive. masters_busy (R1-107): the lock of the master data.
 const KEPT_503: readonly HttpErrorCode[] = [
   'recheck_unavailable',
   'drive_unavailable',
   'storage_unavailable',
   'audit_database_unavailable',
   'notice_failed',
+  'masters_busy',
 ];
 
 // The param keys that file_invalid can have. The filter drops any other key.

@@ -94,6 +94,14 @@ export async function lockMastersShared(trx: Transaction<unknown>): Promise<void
   );
 }
 
+// Takes the advisory lock of the masters in the exclusive form, until the end of the transaction.
+// Call it before each other lock of the transaction. It sets no time limit: the loader waits.
+export async function lockMastersExclusive(trx: Transaction<unknown>): Promise<void> {
+  await sql`select pg_catalog.pg_advisory_xact_lock(${MASTERS_LOCK[0]}, ${MASTERS_LOCK[1]})`.execute(
+    trx,
+  );
+}
+
 // The state, the district and the police station of 1 address in the master tables. A null
 // column: no row with the code. p_active is true only when the police station, its subdivision
 // and the district of the subdivision are active.

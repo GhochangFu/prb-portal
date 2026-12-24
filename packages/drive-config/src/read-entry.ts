@@ -13,3 +13,6 @@ export type {
   ReadVersionResult,
   ReadyDrive,
 } from './read.js';
+// R1-107: the versions whose rules name an area code.
+export { listVersionsOfArea } from './area-use.js';
+export type { AreaVersionUse } from './area-use.js';

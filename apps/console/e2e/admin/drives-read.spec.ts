@@ -53,7 +53,7 @@ test('TC-R1-29-72 the drive list is shown by permission', async ({ browser, worl
       const review = name === 'SA1' ? ['Contact change requests'] : [];
       // R1-106: only SA1 has the staff accounts.
       const staff = name === 'SA1' ? ['Staff accounts'] : [];
-      await expect(links).toHaveCount(6 + helpdesk.length + review.length + staff.length);
+      await expect(links).toHaveCount(7 + helpdesk.length + review.length + staff.length);
       await expect(links).toHaveText([
         'Dashboard',
         'Drive configuration',
@@ -62,6 +62,7 @@ test('TC-R1-29-72 the drive list is shown by permission', async ({ browser, worl
         'Held applications',
         'Contact changes',
         ...review,
+        'Master data',
         ...staff,
         'Audit log',
       ]);

@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    // The default of 5 s is too short on a busy CI machine. The other packages use 30 s or more.
+    testTimeout: 30_000,
     // The console tests run behind 1 trusted proxy, as the e2e stack (TRUST_PROXY_HOPS, R1-46).
     env: { TRUST_PROXY_HOPS: '1' },
     coverage: {

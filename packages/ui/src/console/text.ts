@@ -4,6 +4,7 @@
 /**
  * The functions of the console (design §11.2, and R1-68 "Held applications" of design §7 and owner
  * answer OQ10), in the order of the side navigation. R1-105: the 2 functions of the contact changes.
+ * R1-107: the master data.
  */
 export const CONSOLE_FUNCTIONS = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -20,6 +21,7 @@ export const CONSOLE_FUNCTIONS = [
     href: '/contact-changes/requests',
   },
   { key: 'templates', label: 'Templates', href: '/templates' },
+  { key: 'masters', label: 'Master data', href: '/master-data' },
   { key: 'staff', label: 'Staff accounts', href: '/staff' },
   { key: 'audit', label: 'Audit log', href: '/audit-log' },
 ] as const;

@@ -120,6 +120,18 @@ describe('TextField', () => {
     }
   });
 
+  it('TC-R1-107-59 (inputLang) the content can have another language than the label', () => {
+    for (const more of [{}, { success: undefined }] as const) {
+      const { root } = renderDom(
+        <TextField id="name-bn" label="Bengali name" inputLang="bn" required {...more} />,
+      );
+      expect(one(root, 'input#name-bn').getAttribute('lang')).toBe('bn');
+      expect(all(root, '[lang]')).toHaveLength(1);
+    }
+    const { root } = renderDom(<TextField id="name-en" label="English name" />);
+    expect(one(root, 'input#name-en').hasAttribute('lang')).toBe(false);
+  });
+
   it('TC-R1-38-45 (fixture) text-field shows the 3 cases in English and Bengali', () => {
     for (const lang of ['en', 'bn'] as const) {
       const fixture = formFixtures['text-field'];

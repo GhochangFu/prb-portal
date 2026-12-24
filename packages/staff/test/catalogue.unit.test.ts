@@ -261,10 +261,13 @@ describe('the decision function', () => {
       'hold.decide',
       // R1-105
       'candidate.contact_change',
+      // R1-107
+      'master.read',
     ]);
     // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th. R1-105 adds
     // candidate.contact_change and candidate.contact_change_review.
-    expect(Object.keys(PERMISSIONS)).toHaveLength(22);
+    // R1-107 adds master.read and master.manage.
+    expect(Object.keys(PERMISSIONS)).toHaveLength(24);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -343,6 +346,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'hold.decide',
       // R1-105
       'candidate.contact_change',
+      // R1-107
+      'master.read',
     ]);
     // (a) to (e)
     expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);
@@ -467,6 +472,8 @@ describe('the permission hold.decide (R1-68)', () => {
       'hold.decide',
       // R1-105
       'candidate.contact_change',
+      // R1-107
+      'master.read',
     ]);
     const target: Target = { kind: 'drive', driveCode: 't_nofee_2024' };
     const noDrive: GrantView = {
@@ -484,5 +491,51 @@ describe('the permission hold.decide (R1-68)', () => {
     ).toBe(false);
     expect(allows('prb_user', [noDrive], 'hold.decide', target), '(d)').toBe(false);
     expect(allows('vle_operator', [], 'hold.decide', target), '(e)').toBe(false);
+  });
+});
+
+describe('the permissions of the master data (R1-107)', () => {
+  it('TC-R1-107-05 master.read and master.manage: the roles, the scope all and no grant', () => {
+    const ALL: Target = { kind: 'all' };
+    const noDrive = (code: string): GrantView => ({
+      code,
+      driveCode: null,
+      boardCode: null,
+      venueCode: null,
+      revokedAt: null,
+    });
+    expect(PERMISSIONS['master.read' as PermissionCode]).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin', 'prb_admin'],
+    });
+    expect(PERMISSIONS['master.manage' as PermissionCode]).toStrictEqual({
+      scopes: ['all'],
+      roles: ['super_admin'],
+    });
+    expect(PRB_ADMIN_PERMISSIONS).toContain('master.read');
+    expect(PRB_ADMIN_PERMISSIONS).not.toContain('master.manage');
+    const expected: Record<string, readonly [boolean, boolean]> = {
+      super_admin: [true, true],
+      prb_admin: [true, false],
+      prb_user: [false, false],
+      vle_operator: [false, false],
+      boss: [false, false],
+    };
+    const codes = ['master.read', 'master.manage'] as const;
+    for (const [role, values] of Object.entries(expected)) {
+      codes.forEach((code, index) => {
+        // With no grant, and with 1 active grant of the code with no drive.
+        expect(allows(role, [], code, ALL), `${role} ${code}`).toBe(values[index]);
+        expect(allows(role, [noDrive(code)], code, ALL), `${role} ${code} grant`).toBe(
+          values[index],
+        );
+      });
+    }
+    const none = { driveCode: null, boardCode: null, venueCode: null };
+    for (const code of codes) {
+      expect(checkGrant('prb_user', code, none), code).toBe('permission_not_allowed');
+      expect(checkGrant('vle_operator', code, none), code).toBe('permission_not_allowed');
+      expect(checkGrant('prb_admin', code, none), code).toBe('role_takes_no_grants');
+    }
   });
 });

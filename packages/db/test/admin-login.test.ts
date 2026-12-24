@@ -110,6 +110,43 @@ function insertApplication(c: pg.Client, no: string): Promise<unknown> {
   return c.query('insert into application (application_no, name) values ($1, $2)', [no, 'Rahim']);
 }
 
+// R1-107 (0034_master_manage): each right on the 5 master tables that only prb_admin has.
+const columnRights = (table: string, right: string, columns: string[]) =>
+  columns.map((column) => `column ${table}.${column} ${right}`);
+const MASTER_RIGHTS = [
+  'table commissionerate SELECT',
+  ...columnRights('commissionerate', 'SELECT', [
+    'code',
+    'name_en',
+    'name_bn',
+    'active',
+    'created_at',
+    'updated_at',
+  ]),
+  ...['state', 'commissionerate', 'district'].flatMap((table) =>
+    columnRights(table, 'INSERT', ['code', 'name_en', 'name_bn', 'active']),
+  ),
+  ...columnRights('subdivision', 'INSERT', [
+    'code',
+    'district_code',
+    'name_en',
+    'name_bn',
+    'active',
+  ]),
+  ...columnRights('police_station', 'INSERT', [
+    'code',
+    'subdivision_code',
+    'commissionerate_code',
+    'name_en',
+    'name_bn',
+    'active',
+  ]),
+  ...['state', 'commissionerate', 'district', 'subdivision', 'police_station'].flatMap((table) =>
+    columnRights(table, 'UPDATE', ['name_en', 'name_bn', 'active', 'updated_at']),
+  ),
+  'column police_station.commissionerate_code UPDATE',
+];
+
 describe('R1-117 the role prb_admin', () => {
   it('TC-R1-117-01 bootstrap makes a login that is only a member of prb_app, also at a second run', async () => {
     await world.stateR();
@@ -177,6 +214,8 @@ describe('R1-117 the role prb_admin', () => {
     // 0033 gives a right to the login (R1-113), so bootstrap comes first.
     const { applied } = await migrateCentral({ url: world.migratorUrl });
     expect(applied).toContain('0033_notification_text');
+    // 0034 too (R1-107).
+    expect(applied).toContain('0034_master_manage');
     for (const database of [CENTRAL, DRIVE]) {
       const who = await withLogin(world, NEW, database, (c) =>
         c.query('select session_user::text as u'),
@@ -199,7 +238,7 @@ describe('R1-117 the role prb_admin', () => {
       expect(io.lines.join('\n')).not.toContain(secret);
   });
 
-  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages', async () => {
+  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages and writes the master data', async () => {
     await world.drives('drive_a');
     for (const database of [CENTRAL, DRIVE]) {
       await withAdmin(world, database, async (c) => {
@@ -216,6 +255,7 @@ describe('R1-117 the role prb_admin', () => {
             ? [
                 ...columns.rows.map((r) => `column notification_log.${r.name} SELECT`),
                 'table notification_log SELECT',
+                ...MASTER_RIGHTS,
               ]
             : [];
         expect(

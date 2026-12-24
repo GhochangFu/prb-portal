@@ -764,6 +764,43 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('TC-R1-107-05 (codes) each code of the master data keeps its status, with no extra key', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const codes: [number, HttpErrorCode][] = [
+      [404, 'master_not_found'],
+      [409, 'master_duplicate'],
+      [409, 'master_changed'],
+      [409, 'master_in_use'],
+      [409, 'master_wb_required'],
+      [422, 'master_code_invalid'],
+      [422, 'master_name_invalid'],
+      [422, 'master_parent_unknown'],
+      [422, 'master_commissionerate_unknown'],
+      [422, 'master_commissionerate_inactive'],
+      [503, 'masters_busy'],
+    ];
+    for (const [status, code] of codes) {
+      const { host, sent } = hostOf('req-107');
+      // The keys of other codes: the answer of a master code has none of them (no counts).
+      filter.catch(
+        new CodedHttpException(status, code, {
+          details: { state: 'published', version: 2, limit: 5, maxEdits: 3 },
+          fields: [{ path: 'code', code: 'x' }],
+          missingSections: ['personal'],
+          lists: { items: ['a'] },
+        }),
+        host,
+      );
+      expect(sent, code).toStrictEqual({
+        status,
+        headers: {},
+        body: { error: code, requestId: 'req-107' },
+      });
+    }
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-29-24 (filter) a coded 503 keeps its code', () => {
     const logs = new LogCapture();
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));

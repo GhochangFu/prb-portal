@@ -25,6 +25,8 @@ export interface TextFieldProps {
   defaultValue?: string | undefined;
   readOnly?: boolean | undefined;
   spellCheck?: boolean | undefined;
+  /** The language of the content of the box, when it is not the language of the page ("bn"). */
+  inputLang?: string | undefined;
   /** The type of the content, at the left side of the box (decoration: the label names the box). */
   icon?: IconName | undefined;
   /**
@@ -63,6 +65,7 @@ export function TextField(props: TextFieldProps): ReactElement {
     maxLength: props.maxLength,
     defaultValue: props.defaultValue,
     readOnly: props.readOnly,
+    lang: props.inputLang,
     'aria-invalid': error === undefined ? undefined : ('true' as const),
     'aria-describedby': describedBy(hintId, props.describedBy, errorId, successId),
   };

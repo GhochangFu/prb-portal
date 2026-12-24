@@ -8,6 +8,8 @@ import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
 import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
+import { MasterDataChangeService } from '../src/master-data/master-data-change.service.js';
+import { MasterDataService } from '../src/master-data/master-data.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -63,6 +65,9 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/helpdesk/candidates/:candidateId',
   'GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link',
+  'GET /admin/v1/master-data/:list',
+  'GET /admin/v1/master-data/:list/:code',
+  'GET /admin/v1/master-data/export',
   'GET /admin/v1/me',
   'GET /admin/v1/meta',
   'GET /admin/v1/probe/drives/:d/boards/:b/verification',
@@ -87,6 +92,10 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
   'POST /admin/v1/helpdesk/search',
+  'POST /admin/v1/master-data/:list',
+  'POST /admin/v1/master-data/:list/:code/active',
+  'POST /admin/v1/master-data/:list/:code/names',
+  'POST /admin/v1/master-data/police-stations/:code/unit',
   'POST /admin/v1/password-reset/complete',
   'POST /admin/v1/password-reset/otp',
   'POST /admin/v1/password-reset/verify',
@@ -124,6 +133,7 @@ function protectedCalls(): [string, Method, string, unknown][] {
   const id = randomUUID();
   const reason = 'Order 12/2026';
   const totp = code(newSecret(), 0);
+  const version = '2026-12-23T10:00:00.123456Z'; // of a row of the master data
   return [
     [
       'DELETE /admin/v1/staff/:id/permissions/:grantId',
@@ -207,6 +217,14 @@ function protectedCalls(): [string, Method, string, unknown][] {
       `/admin/v1/helpdesk/candidates/${id}/files/${D1}/photo/link`,
       undefined,
     ],
+    ['GET /admin/v1/master-data/:list', 'get', '/admin/v1/master-data/states', undefined],
+    [
+      'GET /admin/v1/master-data/:list/:code',
+      'get',
+      '/admin/v1/master-data/states/IN-WB',
+      undefined,
+    ],
+    ['GET /admin/v1/master-data/export', 'get', '/admin/v1/master-data/export', undefined],
     ['GET /admin/v1/me', 'get', ME, undefined],
     ['GET /admin/v1/probe/drives/:d/boards/:b/verification', 'get', PV(D1, 'B1'), undefined],
     ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
@@ -306,6 +324,30 @@ function protectedCalls(): [string, Method, string, unknown][] {
       '/admin/v1/helpdesk/search',
       { kind: 'mobile', value: '9876543210' },
     ],
+    [
+      'POST /admin/v1/master-data/:list',
+      'post',
+      '/admin/v1/master-data/states',
+      { code: 'IN-BR', nameEn: 'Bihar', nameBn: 'বিহার', reason },
+    ],
+    [
+      'POST /admin/v1/master-data/:list/:code/active',
+      'post',
+      '/admin/v1/master-data/states/IN-WB/active',
+      { active: false, version, reason },
+    ],
+    [
+      'POST /admin/v1/master-data/:list/:code/names',
+      'post',
+      '/admin/v1/master-data/states/IN-WB/names',
+      { nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', version, reason },
+    ],
+    [
+      'POST /admin/v1/master-data/police-stations/:code/unit',
+      'post',
+      '/admin/v1/master-data/police-stations/TP111/unit',
+      { commissionerate: null, version, reason },
+    ],
     ['POST /admin/v1/probe/write', 'post', PW, undefined],
     ['POST /admin/v1/session/enrol', 'post', ENROL, undefined],
     ['POST /admin/v1/session/enrol/verify', 'post', ENROL_VERIFY, { code: totp }],
@@ -373,6 +415,8 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(RecheckExportService)),
       ...spyAll(m.app.get(HelpdeskService)),
+      ...spyAll(m.app.get(MasterDataService)),
+      ...spyAll(m.app.get(MasterDataChangeService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),
