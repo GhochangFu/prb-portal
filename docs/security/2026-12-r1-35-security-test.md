@@ -115,35 +115,38 @@ This table names the kind of the problem only. The legacy system is still in use
 - **Candidate and admin group of the API.** The present lists are complete: TC-R1-06-58 and TC-R1-07-56 read all routes of the running
   application and fail for a route that is not in the list. TC-R1-07-55 stops the start of the admin group for a route with no
   access marker. No second list was written.
-- TC-R1-35-01 to TC-R1-35-03 also read the routes from the running application. They thus test a new route (for example of
-  R1-116 or R1-108) with no change of the test.
+- TC-R1-35-01 to TC-R1-35-03 also read the routes from the running application. They thus test a new route with no change of the test.
+- **R1-116 (staff lock of a candidate account)** came into `main` during this test. Its 3 admin routes (state, lock, unlock) are in the
+  walks above, and only a super admin can use them (TC-R1-116-06, TC-R1-116-09, TC-R1-116-10). A reason with U+0000 gives `400`
+  (TC-R1-35-15). The login guard refuses a locked account on each candidate route with a session, also when Redis keeps the session
+  (TC-R1-116-18, TC-R1-116-20), and no route works when PostgreSQL does not answer (TC-R1-116-23). Result: no finding.
 - **OTP service.** TC-R1-05-66.
 - **Portal and console.** New: TC-R1-35-22 has the route handlers of both web applications with their access decision.
 
 ## Repaired in this item
 
-| ID  | Severity | Finding                                                                                                    | Repair                                                                                | Test        |
-| --- | -------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------- |
-| F1  | Medium   | A service started in production with a key of `.env.example`, which is public in the repository            | The settings loaders refuse these keys when `NODE_ENV` is not `development` or `test` | TC-R1-35-16 |
-| F2  | Medium   | The file store accepted an `http:` address in production: the signed links and the files had no protection | `https:` is necessary when `NODE_ENV` is not `development` or `test`                  | TC-R1-35-17 |
-| F3  | Low      | The character U+0000 in the reason of a staff action gave `500` in 4 groups of routes                      | `400`, with no write                                                                  | TC-R1-35-15 |
-| F4  | Low      | The answers of the OTP service had no `Cache-Control: no-store`                                            | The same rule as the API                                                              | TC-R1-35-13 |
-| F5  | Low      | The portal had no `Permissions-Policy`                                                                     | The header switches off the camera, the microphone and the location                   | TC-R1-35-32 |
-| F6  | Low      | An error of PostgreSQL that no service handles could write a row value to the log                          | The logger hides the 4 fields of the error that can have a row value                  | TC-R1-35-18 |
-| F7  | Low      | The build program of the 5 Dockerfiles had a version without a digest                                      | A digest                                                                              | TC-R1-35-24 |
+| ID  | Severity | Finding                                                                                                    | Repair                                                                                                                                                                    | Test        |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| F1  | Medium   | A service started in production with a key of `.env.example`, which is public in the repository            | The settings loaders refuse the example HMAC, encryption and S3 keys when `NODE_ENV` is not `development` or `test`. The passwords of the database logins are not checked | TC-R1-35-16 |
+| F2  | Medium   | The file store accepted an `http:` address in production: the signed links and the files had no protection | `https:` is necessary when `NODE_ENV` is not `development` or `test`                                                                                                      | TC-R1-35-17 |
+| F3  | Low      | The character U+0000 in the reason of a staff action gave `500` in 4 groups of routes                      | `400`, with no write                                                                                                                                                      | TC-R1-35-15 |
+| F4  | Low      | The answers of the OTP service had no `Cache-Control: no-store`                                            | The same rule as the API                                                                                                                                                  | TC-R1-35-13 |
+| F5  | Low      | The portal had no `Permissions-Policy`                                                                     | The header switches off the camera, the microphone and the location                                                                                                       | TC-R1-35-32 |
+| F6  | Low      | An error of PostgreSQL that no service handles could write a row value to the log                          | The logger hides the 4 fields of the error that can have a row value                                                                                                      | TC-R1-35-18 |
+| F7  | Low      | The build program of the 5 Dockerfiles had a version without a digest                                      | A digest                                                                                                                                                                  | TC-R1-35-24 |
 
 ## Open findings: proposed roadmap rows
 
 The lead gives the numbers. The order is the severity.
 
-| ID  | Severity | Proposed row                                                                                                                                                                                                 | Reason not in this item                               |
-| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| P1  | Medium   | Scan the operating system packages of the 5 images in the CI, and add the ecosystem `docker` to Dependabot. Before the EFR go-live                                                                           | The CI file is the area of R1-123                     |
-| P2  | Low      | The worker and the OTP service refuse a database login that is not their own; the API refuses also the owner and the migration login. Do it with R1-118. Think about a separate login for the worker         | It changes the settings of 3 services; near R1-118    |
-| P3  | Low      | Password change and reset of a candidate: end the sessions before the write and again after it, as the staff reset does. Now a failure of Redis at that moment keeps the old sessions until their normal end | Area of R1-116                                        |
-| P4  | Low      | The password reset gives the same answer for each account text also when the queue Redis is down                                                                                                             | It changes the order of the steps in the OTP code     |
-| P5  | Low      | Digests for the PostgreSQL and Redis images of the tests (`packages/testing`)                                                                                                                                | Only the tests use them                               |
-| P6  | Low      | Security headers on the `308` answers of Next.js that remove a `/` at the end of a path. The answers have no page content, and the target stays on the site. The load balancer can add the headers (R1-32)   | Next.js sends them before the code of the application |
+| ID  | Severity | Proposed row                                                                                                                                                                                                 | Reason not in this item                                   |
+| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| P1  | Medium   | Scan the operating system packages of the 5 images in the CI, and add the ecosystem `docker` to Dependabot. Before the EFR go-live                                                                           | The CI file is the area of R1-123                         |
+| P2  | Low      | The worker and the OTP service refuse a database login that is not their own; the API refuses also the owner and the migration login. Do it with R1-118. Think about a separate login for the worker         | It changes the settings of 3 services; near R1-118        |
+| P3  | Low      | Password change and reset of a candidate: end the sessions before the write and again after it, as the staff reset does. Now a failure of Redis at that moment keeps the old sessions until their normal end | It changes 2 flows of the account that R1-116 changed now |
+| P4  | Low      | The password reset gives the same answer for each account text also when the queue Redis is down                                                                                                             | It changes the order of the steps in the OTP code         |
+| P5  | Low      | Digests for the PostgreSQL and Redis images of the tests (`packages/testing`)                                                                                                                                | Only the tests use them                                   |
+| P6  | Low      | Security headers on the `308` answers of Next.js that remove a `/` at the end of a path. The answers have no page content, and the target stays on the site. The load balancer can add the headers (R1-32)   | Next.js sends them before the code of the application     |
 
 ## Owner questions
 
@@ -171,7 +174,7 @@ TC-R1-35-31 reads the rights from the catalogue of PostgreSQL and compares them 
 | Login         | Used by                 | Result                                                                                                                                 |
 | ------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `prb_app`     | Candidate group, worker | No owner, no superuser, no `CREATE`, no delete of audit rows. It has the write rights below that only the admin functions use (R1-118) |
-| `prb_admin`   | Admin group             | The rights of `prb_app` and its own named rights (messages, master data)                                                               |
+| `prb_admin`   | Admin group             | The rights of `prb_app` and its own named rights (messages, master data, staff lock of a candidate)                                    |
 | `prb_read`    | SQL team                | Writes nothing. It cannot read the Aadhaar column, the password hashes, the TOTP secrets and the messages                              |
 | `prb_otp_dir` | OTP service             | Writes nothing. Its only right is to run `candidate_has_mobile`                                                                        |
 | `PUBLIC`      | Each login              | No right on a table, a column, a sequence or a database, and no `CREATE` on the schema (TC-R1-35-30)                                   |
