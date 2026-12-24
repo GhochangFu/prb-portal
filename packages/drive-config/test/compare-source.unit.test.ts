@@ -5,6 +5,7 @@ import { canonicalText } from '@prb/drives';
 import type { AreaCodes, Json } from '@prb/drives';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { changedOutsideEditor } from '../src/draft/compare-source.js';
+import { applySeatMatrix, draftSeatMatrix } from '../src/draft/matrix.js';
 import { acceptedCandidates, changedResults } from '../src/draft/results.js';
 import type { CheckInput, SourceTexts } from '../src/draft/results.js';
 import { applyBasicChange, draftBasic, startTexts } from '../src/draft/tree.js';
@@ -153,8 +154,14 @@ describe('the draft of the editor', () => {
           maxEdits: 2,
         },
       });
-      change(posts(post(null, 'a', 5)));
-      input = { ...input, config: edited(input.config, seatMatrixEdit) };
+      const withMatrix = edited(input.config, seatMatrixEdit);
+      change(posts(...draftBasic(withMatrix).posts.map((row) => ({ ...row, from: null }))));
+      const matrix = applySeatMatrix(input.config, draftSeatMatrix(withMatrix));
+      if (!matrix.ok) {
+        throw new Error(matrix.code);
+      }
+      input = { ...input, config: matrix.config };
+      expect(input.config).toBe(withMatrix);
       expect(diff(), 'seat matrix').toStrictEqual([]);
       accept();
       const esahaj = (enabled: boolean) =>

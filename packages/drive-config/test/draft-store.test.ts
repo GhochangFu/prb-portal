@@ -19,7 +19,7 @@ import {
   saveDraft,
   startDraft,
 } from '../src/draft-entry.js';
-import type { BasicChange, DraftRow, Trx } from '../src/draft-entry.js';
+import type { BasicChange, DraftRow, DraftState, Trx } from '../src/draft-entry.js';
 import type { CentralTables } from '../src/tables.js';
 import { corrigendum, sampleWithFee, seedPublishStaff } from '../src/test-support/index.js';
 import { FULL_FEE_16000, record, removeTrees, setFullFee, tree } from './support/record.js';
@@ -141,10 +141,14 @@ async function forced(fn: (client: pg.Client) => Promise<unknown>): Promise<void
   });
 }
 
-function discard(id: string): Promise<void> {
+function setState(id: string, state: DraftState): Promise<void> {
   return forced((client) =>
-    client.query("update drive_config_draft set state = 'discarded' where id = $1", [id]),
+    client.query('update drive_config_draft set state = $2 where id = $1', [id, state]),
   );
+}
+
+function discard(id: string): Promise<void> {
+  return setState(id, 'discarded');
 }
 
 interface Counts {
@@ -272,6 +276,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await forced(async (client) => {
+    await client.query('delete from drive_config_alert');
+    await client.query('delete from drive_config_record_request');
     await client.query('delete from drive_config_draft_writer');
     await client.query('delete from drive_config_draft_test_set');
     await client.query('delete from drive_config_draft');
@@ -310,7 +316,7 @@ describe('the start of a draft', () => {
       draft,
       candidates: files?.candidates,
       openPoints: r.openPoints,
-      sourceContent,
+      source: r,
     });
     expect(objectOf(files?.candidates ?? '')).toStrictEqual({
       ...objectOf(r.candidates),
@@ -332,6 +338,40 @@ describe('the start of a draft', () => {
     const other = '00000000-0000-4000-8000-000000000000';
     expect(await readDraft(first, other)).toBeUndefined();
     expect(await readDraftFiles(first, other)).toBeUndefined();
+  });
+
+  it('TC-R1-108-94 (store) a sent draft is a live draft, a recorded one is not', async () => {
+    const sent = await started();
+    await setState(sent.id, 'sent');
+    expect(await listOpenDrafts(first)).toStrictEqual([{ ...sent, state: 'sent' }]);
+    await refused(() => start(NEW_CODE, { actorId: sa2 }), {
+      code: 'config_draft_exists',
+      draftId: sent.id,
+    });
+    const limits = { open: 1, perDay: 99 };
+    await refused(() => start('kp_a_2027', { actorId: sa2, limits }), {
+      code: 'config_draft_open_limit',
+    });
+
+    await setState(sent.id, 'recorded');
+    expect(await listOpenDrafts(first)).toStrictEqual([]);
+    expect(await start(NEW_CODE, { limits })).toMatchObject({ ok: true });
+  });
+
+  it('TC-R1-108-101 (check, store) the 3 texts of the source of a draft', async () => {
+    const draft = await started();
+    await forced((client) =>
+      client.query(
+        "update drive_config_draft_test_set set candidates = '{}', open_points = null where draft_id = $1",
+        [draft.id],
+      ),
+    );
+    expect(await readDraftFiles(first, draft.id)).toStrictEqual({
+      draft,
+      candidates: '{}',
+      openPoints: null,
+      source: r,
+    });
   });
 
   it('TC-R1-108-10 (store) the same code gives the next version of the drive', async () => {
@@ -455,7 +495,7 @@ describe('the start of a draft', () => {
 
 describe('the limits of the start', () => {
   it('TC-R1-108-90 (open limit) the number of open drafts', async () => {
-    expect(DRAFT_LIMITS).toStrictEqual({ open: 20, perDay: 20 });
+    expect(DRAFT_LIMITS).toStrictEqual({ open: 20, perDay: 20, sendsPerDay: 20 });
     const limits = { open: 2, perDay: 99 };
     const one = await started('kp_a_2027', { actorId: sa2, limits });
     await started('kp_b_2027', { actorId: sa2, limits });

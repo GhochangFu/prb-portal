@@ -2,7 +2,7 @@
 // staff_recovery_code, as prb_app. Each write runs in withAudit with a system context; the audit
 // trigger writes a marker in place of password_hash, totp_secret_enc and code_hash.
 import { randomUUID } from 'node:crypto';
-import { withAudit } from '@prb/audit';
+import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
 import { rejection, withAdmin } from '@prb/test-world';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +13,7 @@ import {
   UNKNOWN_DRIVE_CONSTRAINT,
   activeGrants,
   activeGrantsOf,
+  activeSuperAdmins,
   clearTotp,
   countActiveSuperAdmins,
   enableTotp,
@@ -20,6 +21,7 @@ import {
   findStaffByEmail,
   findStaffById,
   findStaffNames,
+  findStaffRoleAndStatus,
   insertGrant,
   insertRecoveryCodes,
   insertStaffAccount,
@@ -125,6 +127,55 @@ describe('the staff store', () => {
     );
     expect(await findStaffNames(world.db, [])).toEqual(new Map());
     expect(await findStaffNames(world.db, ["' or 1=1--"])).toEqual(new Map());
+  });
+
+  it('TC-R1-108-119 (staff) activeSuperAdmins gives the ID and the e-mail of the active super admins only', async () => {
+    const [one, two, off] = [
+      await seedStaff(world, 'super_admin'),
+      await seedStaff(world, 'super_admin'),
+      await seedStaff(world, 'super_admin'),
+    ];
+    const others = [
+      await seedStaff(world, 'prb_admin'),
+      await seedStaff(world, 'prb_user'),
+      await seedStaff(world, 'vle_operator'),
+    ];
+    await withAudit(world.db, SEED_CONTEXT, (trx) =>
+      updateStaffStatus(trx, { id: off.id, from: 'active', to: 'disabled', now: T1 }),
+    );
+    const found = await activeSuperAdmins(world.db);
+    for (const { id, email } of [one, two]) {
+      expect(found.filter((row) => row.id === id)).toStrictEqual([{ id, email }]);
+    }
+    const ids = found.map(({ id }) => id);
+    for (const { id } of [off, ...others]) {
+      expect(ids).not.toContain(id);
+    }
+  });
+
+  it('TC-R1-108-95 (staff) findStaffRoleAndStatus reads with the few rights of prb_recorder', async () => {
+    const sa = await seedStaff(world, 'super_admin');
+    const off = await seedStaff(world, 'prb_admin');
+    await withAudit(world.db, SEED_CONTEXT, (trx) =>
+      updateStaffStatus(trx, { id: off.id, from: 'active', to: 'disabled', now: T1 }),
+    );
+    const recorder = openDatabase<unknown>(parseConnectionUrl(world.pg.recorderUrl), 1);
+    expect(await findStaffRoleAndStatus(recorder, sa.id)).toStrictEqual({
+      id: sa.id,
+      role: 'super_admin',
+      status: 'active',
+    });
+    expect(await findStaffRoleAndStatus(recorder, off.id)).toStrictEqual({
+      id: off.id,
+      role: 'prb_admin',
+      status: 'disabled',
+    });
+    for (const id of [randomUUID(), 'abc', '', "' or 1=1--"]) {
+      expect(await findStaffRoleAndStatus(recorder, id)).toBeUndefined();
+    }
+    // The read of a full account needs columns that this login does not have.
+    expect(await rejection(findStaffById(recorder, sa.id))).toMatchObject({ code: '42501' });
+    await recorder.destroy();
   });
 
   it('TC-R1-07-69 (store) a second account with the same e-mail in another case gives StaffConflictError', async () => {
