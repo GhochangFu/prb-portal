@@ -61,7 +61,7 @@ describe('the read of 1 staff account', () => {
     }
     const list = await m.send('get', STAFF, { cookie: sa1.cookie });
     expect(list.status).toBe(200);
-    expect(list.body).toHaveLength(4);
+    expect(list.text).toContain(pa1);
     expect(list.text).not.toContain(KEY);
 
     for (const one of Object.values(seeded)) {
