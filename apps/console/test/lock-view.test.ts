@@ -55,11 +55,22 @@ describe('the staff lock page', () => {
   });
 
   it('TC-R1-116-45 (notice) the notice of the query is a closed list', () => {
-    for (const notice of ['locked', 'unlocked', 'already-locked', 'not-locked']) {
-      expect(readLockNotice({ notice })).toBe(notice);
+    for (const notice of ['locked', 'already-locked']) {
+      expect(readLockNotice({ notice }, true)).toBe(notice);
+    }
+    for (const notice of ['unlocked', 'not-locked']) {
+      expect(readLockNotice({ notice }, false)).toBe(notice);
     }
     for (const notice of ['x', 'toString', undefined, ['locked']]) {
-      expect(readLockNotice({ notice })).toBeUndefined();
+      expect(readLockNotice({ notice }, true)).toBeUndefined();
+      expect(readLockNotice({ notice }, false)).toBeUndefined();
+    }
+    // A reload after another super admin changed the state: no notice against the state.
+    for (const notice of ['locked', 'already-locked']) {
+      expect(readLockNotice({ notice }, false)).toBeUndefined();
+    }
+    for (const notice of ['unlocked', 'not-locked']) {
+      expect(readLockNotice({ notice }, true)).toBeUndefined();
     }
     expect(readLockAction('lock')).toBe('lock');
     expect(readLockAction('unlock')).toBe('unlock');
