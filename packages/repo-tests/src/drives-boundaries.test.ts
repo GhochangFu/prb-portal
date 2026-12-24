@@ -205,6 +205,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'DRAFT_LIMITS',
       'applyBasicChange',
       'checkDraft',
+      'discardDraft',
       'draftBasic',
       'draftOtherParts',
       'draftWarnings',

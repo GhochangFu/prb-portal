@@ -37,6 +37,7 @@ const { getDraft, getDraftCheck, getDrafts, getVersion } =
 const listPage = await import('../app/drives/config-drafts/page.js');
 const startPage = await import('../app/drives/config-drafts/new/page.js');
 const draftPage = await import('../app/drives/config-drafts/[id]/page.js');
+const discardPage = await import('../app/drives/config-drafts/[id]/discard/page.js');
 const otherPartsPage = await import('../app/drives/config-drafts/[id]/other-parts/page.js');
 
 const SESSION = 'A'.repeat(43);
@@ -339,7 +340,13 @@ describe('the page of a draft', () => {
     show({ ...DRAFT, state: 'discarded' });
     const html = await draftHtml({ notice: 'closed' });
     expect(html).toContain('This draft is not open. Nothing changed.');
-    expect(detailsOf(html).State).toBe('Discarded');
+    // Who discarded it and when.
+    expect(detailsOf(html)).toMatchObject({
+      State: 'Discarded',
+      'Discarded by': 'TAPAS GHOSH',
+      'Discarded on': '8 December 2026, 2:40:00 pm IST',
+    });
+    expect(detailsOf(html)).not.toHaveProperty('Last writer');
   });
 
   it('TC-R1-108-55 (page) an ID that is not a UUID gives 404 with no call', async () => {
@@ -495,6 +502,68 @@ describe('the forms of a draft', () => {
     expect(html).not.toMatch(/<(form|input|button)/);
     expect(html).not.toContain('check=1');
     expect(getDraftCheck).not.toHaveBeenCalled();
+  });
+});
+
+describe('the discard page of a draft', () => {
+  const discardHtml = async (query: Query = {}): Promise<string> =>
+    renderToStaticMarkup(await discardPage.default(pageOf(ID, query)));
+  const title = async (query: Query = {}): Promise<unknown> =>
+    (await discardPage.generateMetadata(pageOf(ID, query))).title;
+  const LINK = `<a href="/drives/config-drafts/${ID}/discard">Discard this draft</a>`;
+
+  it('TC-R1-108-59 (link) only a writer of an open draft sees the link', async () => {
+    expect(await draftHtml()).toContain(LINK);
+    signedIn(PA1);
+    expect(await draftHtml()).not.toContain('/discard');
+    signedIn(SA1);
+    show({ ...DRAFT, state: 'discarded' });
+    expect(await draftHtml()).not.toContain('/discard');
+  });
+
+  it('TC-R1-108-59 (page) the form has the reason, the revision and its token', async () => {
+    show({ ...DRAFT, revision: 7 });
+    const html = await discardHtml();
+    expect(html).toContain(`action="/drives/config-drafts/${ID}/act"`);
+    expect(html).toContain('<input type="hidden" name="action" value="discard"/>');
+    expect(html).toContain('<input type="hidden" name="revision" value="7"/>');
+    expect(html).toContain(`name="token" value="${draftTokenOf(SESSION, ID, 'discard')}"`);
+    expect(html).toMatch(/<textarea[^>]*name="reason"/);
+    expect(html).not.toContain('aria-invalid');
+    expect(html).toContain('Draft of kp_cons_2027');
+    expect(await title()).toBe('Discard this draft – WBPRB Admin Console');
+  });
+
+  it('TC-R1-108-59 (error) a missing reason of the closed list is at the field', async () => {
+    const html = await discardHtml({ error: 'reason_required' });
+    expect(html).toContain('<a href="#discard-reason">Enter the reason</a>');
+    expect(html).toMatch(/<textarea[^>]*id="discard-reason"[^>]*aria-invalid="true"/);
+    expect(await title({ error: 'reason_required' })).toMatch(/^Error: Discard this draft/);
+    for (const error of ['<b>x</b>', 'reason_too_long', ['reason_required', 'x']]) {
+      expect(await discardHtml({ error })).not.toContain('aria-invalid');
+      expect(await title({ error })).toMatch(/^Discard this draft/);
+    }
+  });
+
+  it('TC-R1-108-59 (closed) a draft that is not open has the text and no form', async () => {
+    show({ ...DRAFT, state: 'discarded' });
+    const html = await discardHtml({ error: 'reason_required' });
+    expect(html).toContain('This draft is not open. You cannot discard it.');
+    expect(html).not.toMatch(/<(form|input|textarea|button)/);
+    expect(await title({ error: 'reason_required' })).toMatch(/^Discard this draft/);
+  });
+
+  it('TC-R1-108-59 (access) no write right: 403 with no call; a bad ID: 404', async () => {
+    await expect(discardPage.default(pageOf('new'))).rejects.toThrow('notFound');
+    await expect(discardPage.generateMetadata(pageOf('new'))).rejects.toThrow('notFound');
+    signedIn(PA1);
+    await expect(discardHtml()).rejects.toThrow('forbidden');
+    await title();
+    expect(getDraft).not.toHaveBeenCalled();
+    signedIn(SA1);
+    vi.mocked(getDraft).mockResolvedValue({ status: 'not_found' });
+    await expect(discardHtml()).rejects.toThrow('notFound');
+    await expect(title()).rejects.toThrow('notFound');
   });
 });
 

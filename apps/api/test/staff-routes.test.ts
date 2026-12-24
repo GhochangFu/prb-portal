@@ -87,6 +87,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/contact-requests/find',
   'POST /admin/v1/drive-drafts',
   'POST /admin/v1/drive-drafts/:id/basic',
+  'POST /admin/v1/drive-drafts/:id/discard',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
   'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
@@ -287,6 +288,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
         part: 'names',
         names: { nameEn: 'KP Constable', nameBn: 'কনস্টেবল', advertisementNo: 'KPC/2027' },
       },
+    ],
+    [
+      'POST /admin/v1/drive-drafts/:id/discard',
+      'post',
+      `/admin/v1/drive-drafts/${id}/discard`,
+      { revision: 1, reason: 'Wrong source version' },
     ],
     [
       'POST /admin/v1/drives/:driveCode/holds/:id/decision',

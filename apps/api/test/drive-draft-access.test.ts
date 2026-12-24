@@ -9,6 +9,7 @@ import {
   basicOf,
   checkOf,
   d1,
+  discardOf,
   draftOf,
   names,
   nothingWritten,
@@ -40,7 +41,8 @@ beforeEach(() => {
   finds.ids.length = 0;
 });
 
-// A call of each of the 5 routes with a valid body.
+// A call of each of the 6 routes with a valid body, in an order that can run: the save gives the
+// revision 2 of the discard.
 const callsOf = (id: string) =>
   [
     ['get', DRAFTS, undefined],
@@ -48,6 +50,7 @@ const callsOf = (id: string) =>
     ['get', checkOf(id), undefined],
     ['post', DRAFTS, startBody({ driveCode: 'kp_cons_2028' })],
     ['post', basicOf(id), { revision: 1, ...names('KP Constable 2027') }],
+    ['post', discardOf(id), { revision: 2, reason: 'Wrong source version' }],
   ] as const;
 
 describe('the access to the configuration drafts', () => {
@@ -166,7 +169,7 @@ describe('the access to the configuration drafts', () => {
     const draft = await d1(w);
     const cookie = await w.cookie('SA1');
     const writes = callsOf(draft.id).slice(3);
-    expect(writes).toHaveLength(2);
+    expect(writes).toHaveLength(3);
     const before = await stateOf(w);
     for (const [method, path, body] of writes) {
       for (const origin of [null, EVIL_ORIGIN]) {

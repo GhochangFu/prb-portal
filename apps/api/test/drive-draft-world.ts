@@ -33,6 +33,7 @@ export const DRAFTS = '/admin/v1/drive-drafts';
 export const draftOf = (id: string): string => `${DRAFTS}/${id}`;
 export const checkOf = (id: string): string => `${draftOf(id)}/check`;
 export const basicOf = (id: string): string => `${draftOf(id)}/basic`;
+export const discardOf = (id: string): string => `${draftOf(id)}/discard`;
 
 export const NEW_CODE = 'kp_cons_2027';
 export const SEAT_CODE = 'kp_si_2023';
@@ -129,6 +130,16 @@ export function save(
   options: SendOptions = {},
 ): Promise<request.Response> {
   return w.send(name, 'post', basicOf(id), { ...options, body });
+}
+
+export function discard(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return w.send(name, 'post', discardOf(id), { ...options, body });
 }
 
 // A draft with its present revision: each save must give 200.

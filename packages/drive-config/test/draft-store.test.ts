@@ -9,6 +9,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   DRAFT_LIMITS,
+  discardDraft,
   draftBasic,
   draftWarnings,
   listDriveOpenings,
@@ -611,6 +612,51 @@ describe('the save of 1 part', () => {
     ).rejects.toMatchObject({ code: '42501' });
     expect(await counts()).toStrictEqual(before);
     expect(await draftOf(draft.id)).toStrictEqual(draft);
+  });
+});
+
+describe('the discard of a draft', () => {
+  const discarded = (id: string, revision: number, actorId = sa1, db?: Kysely<CentralTables>) =>
+    step(actorId, (trx) => discardDraft(trx, { id, revision, actorId }), db);
+
+  it('TC-R1-108-58 (store) the draft is closed, and only its state and last writer change', async () => {
+    const draft = await started();
+    await refused(() => discarded('00000000-0000-4000-8000-000000000000', 1), {
+      code: 'config_draft_not_found',
+    });
+    await refused(() => discarded(draft.id, 9), { code: 'config_draft_changed' });
+
+    const result = await discarded(draft.id, 1, sa2);
+    if (!result.ok) {
+      throw new Error(result.code);
+    }
+    const { before, after } = result;
+    expect(before).toStrictEqual(draft);
+    expect(result.sourceContent).toBe(r.content);
+    expect(after).toStrictEqual({
+      ...draft,
+      state: 'discarded',
+      revision: 2,
+      updatedBy: sa2,
+      updatedAt: after.updatedAt,
+      writers: [sa1, sa2],
+    });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(draft.updatedAt.getTime());
+    expect(await draftOf(draft.id)).toStrictEqual(after);
+
+    await refused(() => discarded(draft.id, 2), { code: 'config_draft_closed' });
+    await refused(() => save(draft.id, 2, names('A')), { code: 'config_draft_closed' });
+    expect((await started()).id).not.toBe(draft.id);
+  });
+
+  it('TC-R1-108-58 (store, race) 2 discards at the same time: exactly 1 is stored', async () => {
+    const { id } = await started();
+    const results = await Promise.all([discarded(id, 1), discarded(id, 1, sa2, second)]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toStrictEqual([
+      { ok: false, code: 'config_draft_closed' },
+    ]);
+    expect(await draftOf(id)).toMatchObject({ state: 'discarded', revision: 2 });
   });
 });
 
