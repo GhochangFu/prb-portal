@@ -36,6 +36,7 @@ export const PERMISSION_TEXT: Readonly<Record<string, string>> = {
   'corrigendum.approve': 'Approve a corrigendum',
   'candidate.contact_change': 'Open a request to change lost contact details',
   'candidate.contact_change_review': 'See and cancel contact change requests',
+  'candidate.account_lock': 'Lock and unlock a candidate account',
   'master.read': 'Read the master data',
   'master.manage': 'Change the master data',
 };

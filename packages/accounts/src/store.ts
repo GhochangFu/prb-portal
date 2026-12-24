@@ -8,6 +8,7 @@ import type { Channel } from '@prb/notify';
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import { registrationNumber } from './registration-number.js';
 import type { LoginId } from './rules/login.js';
+import type { AccountAccess } from './staff-lock.js';
 
 export interface CandidateAccount {
   id: string;
@@ -18,6 +19,8 @@ export interface CandidateAccount {
   email: string;
   passwordHash: string;
   passwordChangedAt: Date;
+  // R1-116: the staff lock. A code that checks passwordHash also uses passwordEnded(account).
+  access: AccountAccess;
 }
 
 // A unique key refused the write (SQLSTATE 23505 of the key of mobile or of email). The message is
@@ -58,6 +61,8 @@ interface AccountRow {
   email: string;
   password_hash: string;
   password_changed_at: Date;
+  staff_locked: boolean;
+  staff_access_ended_at: Date | null;
 }
 
 // The objectType of the audit rows of an account (the name of its table). Only this package names
@@ -72,7 +77,7 @@ const CONFLICT_KEYS: Readonly<Record<string, 'mobile' | 'email'>> = {
 
 const COLUMNS = sql`id::text as id, registration_no, name,
   pg_catalog.to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth, mobile, email, password_hash,
-  password_changed_at`;
+  password_changed_at, staff_locked_at is not null as staff_locked, staff_access_ended_at`;
 
 function toAccount(row: AccountRow): CandidateAccount {
   return {
@@ -84,6 +89,7 @@ function toAccount(row: AccountRow): CandidateAccount {
     email: row.email,
     passwordHash: row.password_hash,
     passwordChangedAt: row.password_changed_at,
+    access: { locked: row.staff_locked, endedAt: row.staff_access_ended_at },
   };
 }
 
@@ -344,8 +350,10 @@ export async function insertAccount(
 }
 
 // Call it inside withAudit. Changes the row only when each given expected value is the stored
-// value. Returns true when 1 row changed. setChangedAt is false only for a rehash. updated_at
-// always changes.
+// value, and only when the account has no staff lock (R1-116). Returns true when 1 row changed.
+// setChangedAt is false only for a rehash. updated_at always changes. password_changed_at is always
+// after the last lock or unlock, also when the clock of this server is late: else the new password
+// would be an ended password (passwordEnded).
 export async function updatePasswordHash(
   trx: Transaction<unknown>,
   input: {
@@ -357,14 +365,17 @@ export async function updatePasswordHash(
   },
 ): Promise<boolean> {
   if (!UUID_PATTERN.test(input.id)) return false;
-  const conditions = [sql`id = ${input.id}::uuid`];
+  const conditions = [sql`id = ${input.id}::uuid`, sql`staff_locked_at is null`];
   if (input.expected.mobile !== undefined) {
     conditions.push(sql`mobile = ${input.expected.mobile}`);
   }
   if (input.expected.passwordHash !== undefined) {
     conditions.push(sql`password_hash = ${input.expected.passwordHash}`);
   }
-  const changedAt = input.setChangedAt ? sql`, password_changed_at = ${input.now}` : sql``;
+  const changedAt = input.setChangedAt
+    ? sql`, password_changed_at = greatest(${input.now}::timestamptz,
+        staff_access_ended_at + interval '1 millisecond')`
+    : sql``;
   const result = await write(() =>
     sql<{ id: string }>`update public.candidate_account
     set password_hash = ${input.passwordHash}, updated_at = ${input.now}${changedAt}
@@ -374,22 +385,33 @@ export async function updatePasswordHash(
   return result.rows.length === 1;
 }
 
-// Call it inside withAudit. Changes mobile or email from oldValue to newValue. Returns true when 1
-// row changed. Throws AccountConflictError.
+// Call it inside withAudit. Changes mobile or email from oldValue to newValue. An account with a staff
+// lock (R1-116) does not change, except with alsoLocked: only the completion of a contact change
+// request of the staff sets it. Returns true when 1 row changed. Throws AccountConflictError.
 export async function updateContact(
   trx: Transaction<unknown>,
-  input: { id: string; channel: Channel; oldValue: string; newValue: string; now: Date },
+  input: {
+    id: string;
+    channel: Channel;
+    oldValue: string;
+    newValue: string;
+    now: Date;
+    alsoLocked?: true;
+  },
 ): Promise<boolean> {
   if (!UUID_PATTERN.test(input.id)) return false;
+  const alsoLocked = input.alsoLocked === true;
   const statement =
     input.channel === 'sms'
       ? sql<{ id: string }>`update public.candidate_account
         set mobile = ${input.newValue}, updated_at = ${input.now}
         where id = ${input.id}::uuid and mobile = ${input.oldValue}
+          and (staff_locked_at is null or ${alsoLocked}::boolean)
         returning id::text as id`
       : sql<{ id: string }>`update public.candidate_account
         set email = ${input.newValue}, updated_at = ${input.now}
         where id = ${input.id}::uuid and email = ${input.oldValue}
+          and (staff_locked_at is null or ${alsoLocked}::boolean)
         returning id::text as id`;
   const result = await write(() => statement.execute(trx));
   return result.rows.length === 1;
