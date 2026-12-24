@@ -12,14 +12,20 @@ const STATUS: Record<DraftRefusal['code'], number> = {
   config_draft_open_limit: 409,
   drive_exists: 409,
   version_unreadable: 409,
+  config_draft_version_free: 409,
+  config_draft_send_closed: 409,
   config_draft_code_invalid: 422,
   config_draft_invalid: 422,
   config_draft_too_large: 422,
   test_candidates_missing: 422,
+  config_draft_not_passed: 422,
+  config_draft_not_acceptable: 422,
+  config_draft_result_unknown: 422,
   config_draft_day_limit: 429,
+  config_draft_send_limit: 429,
 };
 
-// The Retry-After of the limit of a day. The filter has no default for this code.
+// The Retry-After of the 2 limits of a day. The filter has no default for these codes.
 const DAY_LIMIT_RETRY_SECONDS = 3600;
 
 export function draftNotFound(): CodedHttpException {
@@ -34,6 +40,6 @@ export function httpErrorOf(refusal: DraftRefusal): CodedHttpException {
   return new CodedHttpException(
     STATUS[code],
     code,
-    code === 'config_draft_day_limit' ? { retryAfterSeconds: DAY_LIMIT_RETRY_SECONDS } : {},
+    STATUS[code] === 429 ? { retryAfterSeconds: DAY_LIMIT_RETRY_SECONDS } : {},
   );
 }

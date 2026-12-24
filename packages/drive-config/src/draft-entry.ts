@@ -15,15 +15,20 @@ export type {
 export { checkDraft, draftWarnings } from './draft/check.js';
 export {
   DRAFT_LIMITS,
+  acceptResults,
   discardDraft,
   listDriveOpenings,
   listOpenDrafts,
+  moveDraftVersion,
   readDraft,
   readDraftFiles,
   saveDraft,
+  saveSeatMatrix,
   startDraft,
 } from './draft/store.js';
 export type { DraftOutcome, DraftRead, DraftRefusal, DraftRow } from './draft/store.js';
+export { cancelSend, readSend, sendDraft } from './draft/send.js';
+export type { SendView } from './draft/send.js';
 export type {
   BasicChange,
   DraftBasic,

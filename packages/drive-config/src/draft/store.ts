@@ -1,14 +1,19 @@
 // The store of the drive drafts for the prb_admin login (R1-108): the start of a draft from a
-// recorded version, the save of 1 part, the discard and the reads. The write functions take a
-// transaction of withAudit or withAuditContext (@prb/audit) with the option `{ isolationLevel:
-// 'read committed' }` and the `actorId` of the input: the trigger of 0037 writes the writer rows
-// and refuses another person (42501). A refusal is a result: the caller then throws in the
-// callback, so a refusal writes nothing. Each query is a fixed `sql` template with parameters.
+// recorded version, the save of 1 part or of the seat matrix, the accept of changed results, the
+// move to the next version, the discard and the reads. The write functions take a transaction of
+// withAudit or withAuditContext (@prb/audit) with the option `{ isolationLevel: 'read committed' }`
+// and the `actorId` of the input: the trigger of 0037 writes the writer rows and refuses another
+// person (42501). A refusal is a result: the caller then throws in the callback, so a refusal
+// writes nothing. Each query is a fixed `sql` template with parameters.
 import { DRIVE_CODE_PATTERN, DRIVE_LIMITS, encodeUtf8, sha256Hex } from '@prb/drives';
+import type { AreaCodes } from '@prb/drives';
 import { sql } from 'kysely';
 import type { Db, Trx } from '../publish/types.js';
-import type { SourceTexts } from './results.js';
-import { applyBasicChange, draftBasic, startTexts } from './tree.js';
+import { applySeatMatrix } from './matrix.js';
+import type { SeatMatrixInput } from './matrix.js';
+import { acceptedCandidates } from './results.js';
+import type { ChangedCandidate, SourceTexts } from './results.js';
+import { applyBasicChange, draftBasic, startTexts, withVersion } from './tree.js';
 import type { BasicChange, DraftState } from './types.js';
 
 /**
@@ -73,7 +78,13 @@ export type DraftRefusal =
         | 'config_draft_invalid'
         | 'config_draft_too_large'
         | 'config_draft_open_limit'
-        | 'config_draft_day_limit';
+        | 'config_draft_day_limit'
+        | 'config_draft_version_free'
+        | 'config_draft_not_acceptable'
+        | 'config_draft_result_unknown'
+        | 'config_draft_not_passed'
+        | 'config_draft_send_closed'
+        | 'config_draft_send_limit';
     }
   | { code: 'config_draft_exists'; draftId: string };
 
@@ -82,7 +93,7 @@ export type DraftOutcome<T> = ({ ok: true } & T) | ({ ok: false } & DraftRefusal
 type Refused = { ok: false } & DraftRefusal;
 type PlainCode = Exclude<DraftRefusal, { draftId: string }>['code'];
 
-function refuse(code: PlainCode): Refused {
+export function refuse(code: PlainCode): Refused {
   return { ok: false, code };
 }
 
@@ -147,7 +158,7 @@ export async function readDraft(db: Db, id: string): Promise<DraftRead | undefin
 }
 
 /** The read of a draft that this transaction wrote or locked. */
-async function presentDraft(trx: Trx, id: string): Promise<DraftRead> {
+export async function presentDraft(trx: Trx, id: string): Promise<DraftRead> {
   const read = await readDraft(trx, id);
   if (read === undefined) {
     // No login can delete a draft or a version.
@@ -224,18 +235,23 @@ interface SourceVersion {
   open_points: string | null;
 }
 
+/** The highest recorded version of a drive code, or 0. */
+async function highestVersion(trx: Trx, driveCode: string): Promise<number> {
+  const result = await sql<{
+    last: number | null;
+  }>`select max(version) as last from drive_config_version where drive_code = ${driveCode}`.execute(
+    trx,
+  );
+  return result.rows[0]?.last ?? 0;
+}
+
 /** The version that a new draft of a drive code is for. */
 async function targetVersion(
   trx: Trx,
   sourceDrive: string,
   driveCode: string,
 ): Promise<number | null> {
-  const result = await sql<{
-    last: number | null;
-  }>`select max(version) as last from drive_config_version where drive_code = ${driveCode}`.execute(
-    trx,
-  );
-  const last = result.rows[0]?.last ?? 0;
+  const last = await highestVersion(trx, driveCode);
   return driveCode === sourceDrive || last === 0 ? last + 1 : null;
 }
 
@@ -338,7 +354,7 @@ export async function startDraft(
 }
 
 /** Locks a draft for a change: it must be open, and the revision must be the present one. */
-async function lockDraft(
+export async function lockDraft(
   trx: Trx,
   id: string,
   revision: number,
@@ -360,34 +376,172 @@ async function lockDraft(
   return { ok: true, before, sourceContent };
 }
 
-/** Writes 1 change into an open draft, when the revision is the present one. */
-export async function saveDraft(
+/** The change of a draft: its rows before and after, and the content of its source version. */
+type Changed = DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>;
+
+function tooLong(text: string, limit: number): boolean {
+  return encodeUtf8(text).length > limit;
+}
+
+/** Writes the next revision of a draft that this transaction locked. */
+async function storeNext(
   trx: Trx,
-  input: { id: string; revision: number; actorId: string; change: BasicChange },
-): Promise<DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>> {
-  const { id, revision, actorId, change } = input;
-  const locked = await lockDraft(trx, id, revision);
-  if (!locked.ok) {
-    return locked;
-  }
-  const { before, sourceContent } = locked;
-  const changed = applyBasicChange(before.config, change, sourceContent);
-  if (!changed.ok) {
-    return refuse(changed.code);
-  }
-  if (encodeUtf8(changed.config).length > MAX_CONFIG_BYTES) {
+  before: DraftRow,
+  actorId: string,
+  next: { config: string; version: number },
+): Promise<DraftOutcome<{ after: DraftRow }>> {
+  const { id, revision } = before;
+  if (tooLong(next.config, MAX_CONFIG_BYTES)) {
     return refuse('config_draft_too_large');
   }
   const updated = await sql`update drive_config_draft
-    set config = ${changed.config}, revision = revision + 1, updated_by = ${actorId},
-      updated_at = now()
+    set config = ${next.config}, version = ${next.version}, revision = revision + 1,
+      updated_by = ${actorId}, updated_at = now()
     where id = ${id} and revision = ${revision} and state = 'open'
     returning id`.execute(trx);
   if (updated.rows.length === 0) {
     return refuse('config_draft_changed');
   }
   const { draft: after } = await presentDraft(trx, id);
-  return { ok: true, before, after, sourceContent };
+  return { ok: true, after };
+}
+
+/**
+ * Writes the candidate file of a draft that this transaction locked. The trigger of 0038 writes the
+ * writer row of the person.
+ */
+async function storeCandidates(trx: Trx, id: string, candidates: string): Promise<Refused | null> {
+  if (tooLong(candidates, MAX_CANDIDATES_BYTES)) {
+    return refuse('config_draft_too_large');
+  }
+  await sql`update drive_config_draft_test_set set candidates = ${candidates}
+    where draft_id = ${id}`.execute(trx);
+  return null;
+}
+
+/** The files of a draft that this transaction locked. */
+export async function lockedFiles(trx: Trx, id: string) {
+  const files = await readDraftFiles(trx, id);
+  if (files === undefined) {
+    // A start writes the draft and its test set in 1 transaction, and no login can delete them.
+    throw new Error('draft: no test set');
+  }
+  return files;
+}
+
+/** Writes 1 changed configuration into an open draft, when the revision is the present one. */
+async function saveConfig(
+  trx: Trx,
+  input: { id: string; revision: number; actorId: string },
+  change: (
+    config: string,
+    sourceContent: string,
+  ) => { ok: true; config: string } | { ok: false; code: 'config_draft_invalid' },
+): Promise<Changed> {
+  const locked = await lockDraft(trx, input.id, input.revision);
+  if (!locked.ok) {
+    return locked;
+  }
+  const { before, sourceContent } = locked;
+  const changed = change(before.config, sourceContent);
+  if (!changed.ok) {
+    return refuse(changed.code);
+  }
+  const { version } = before;
+  const stored = await storeNext(trx, before, input.actorId, { config: changed.config, version });
+  return stored.ok ? { ok: true, before, after: stored.after, sourceContent } : stored;
+}
+
+/** Writes 1 change into an open draft, when the revision is the present one. */
+export function saveDraft(
+  trx: Trx,
+  input: { id: string; revision: number; actorId: string; change: BasicChange },
+): Promise<Changed> {
+  return saveConfig(trx, input, (config, sourceContent) =>
+    applyBasicChange(config, input.change, sourceContent),
+  );
+}
+
+/** Writes the whole seat matrix into an open draft, when the revision is the present one. */
+export function saveSeatMatrix(
+  trx: Trx,
+  input: { id: string; revision: number; actorId: string; matrix: SeatMatrixInput },
+): Promise<Changed> {
+  return saveConfig(trx, input, (config) => applySeatMatrix(config, input.matrix));
+}
+
+/**
+ * Accepts all changed results of the given test candidates: the new results go into the candidate
+ * file of the draft. The revision also goes up, so 2 accepts at the same time give 1 (R9).
+ */
+export async function acceptResults(
+  trx: Trx,
+  input: {
+    id: string;
+    revision: number;
+    actorId: string;
+    ids: readonly string[];
+    areaCodes: AreaCodes;
+  },
+): Promise<DraftOutcome<{ before: DraftRow; after: DraftRow; accepted: ChangedCandidate[] }>> {
+  const { id, revision, actorId, ids, areaCodes } = input;
+  const locked = await lockDraft(trx, id, revision);
+  if (!locked.ok) {
+    return locked;
+  }
+  const { before } = locked;
+  const { driveCode, version, config } = before;
+  const { candidates, openPoints, source } = await lockedFiles(trx, id);
+  const result = acceptedCandidates(
+    { driveCode, version, config, candidates, openPoints, areaCodes, source },
+    ids,
+  );
+  if (!result.ok) {
+    return refuse(result.code);
+  }
+  const refusal = await storeCandidates(trx, id, result.candidates);
+  if (refusal !== null) {
+    return refusal;
+  }
+  const stored = await storeNext(trx, before, actorId, { config, version });
+  return stored.ok ? { ok: true, before, after: stored.after, accepted: result.accepted } : stored;
+}
+
+/**
+ * Moves an open draft to the version after the highest recorded one of its drive, when another
+ * version took its number. The content stays. A draft from another drive cannot move (R13): else
+ * the next version gets the rules of the other drive.
+ */
+export async function moveDraftVersion(
+  trx: Trx,
+  input: { id: string; revision: number; actorId: string },
+): Promise<DraftOutcome<{ before: DraftRow; after: DraftRow }>> {
+  const { id, revision, actorId } = input;
+  const locked = await lockDraft(trx, id, revision);
+  if (!locked.ok) {
+    return locked;
+  }
+  const { before } = locked;
+  const { driveCode, config } = before;
+  const highest = await highestVersion(trx, driveCode);
+  if (highest < before.version) {
+    return refuse('config_draft_version_free');
+  }
+  if (before.source.driveCode !== driveCode) {
+    return refuse('drive_exists');
+  }
+  const version = highest + 1;
+  if (version > MAX_VERSION) {
+    return refuse('config_draft_invalid');
+  }
+  const { candidates } = await lockedFiles(trx, id);
+  const texts = withVersion({ config, candidates }, { driveCode, version });
+  const refusal = await storeCandidates(trx, id, texts.candidates);
+  if (refusal !== null) {
+    return refusal;
+  }
+  const stored = await storeNext(trx, before, actorId, { config: texts.config, version });
+  return stored.ok ? { ok: true, before, after: stored.after } : stored;
 }
 
 /** Closes an open draft, when the revision is the present one. No row is deleted. */
