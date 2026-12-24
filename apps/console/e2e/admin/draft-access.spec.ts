@@ -134,6 +134,7 @@ test('TC-R1-108-51 the other parts are visible with their Bengali texts and have
   const page = await draftStaffPage(browser, world, 'SA1');
   try {
     const id = await drafts.startDraft(page, S1, 'kp_si_2027');
+    await drafts.addDocumentAndDeclaration(id);
     await page.goto(`${DRAFTS}/${id}`);
     await expect(page.getByText(TECHNICAL, { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Show the other parts', exact: true }).click();

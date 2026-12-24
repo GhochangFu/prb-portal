@@ -23,6 +23,9 @@ export const R: DraftSource = { code: 'kp_cons_2024', version: 1 };
 /** S1: kp_si_2023 with the posts and the seat matrix of SM1. open() records it as version 2. */
 export const S1: DraftSource = { code: 'kp_si_2023', version: 2 };
 
+const DOCUMENT = { id: 'photo', label: { en: 'Photograph', bn: 'ছবি' } };
+const DECLARATION = { id: 'truth', en: 'The data is true.', bn: 'তথ্য সত্য।' };
+
 export interface DraftWorld {
   /** No draft, no candidate file of a draft and no writer. */
   reset(): Promise<void>;
@@ -30,6 +33,8 @@ export interface DraftWorld {
   open(): Promise<void>;
   /** Starts a draft as the person of the page. Gives the ID. */
   startDraft(page: Page, source: DraftSource, code: string): Promise<string>;
+  /** Adds 1 document and 1 declaration to the draft: no drive file of the tests has them. */
+  addDocumentAndDeclaration(id: string): Promise<void>;
 }
 
 export function draftWorld(world: World): DraftWorld {
@@ -54,6 +59,23 @@ export function draftWorld(world: World): DraftWorld {
       }
       return ((await answer.json()) as { id: string }).id;
     },
+    addDocumentAndDeclaration: (id) =>
+      guardOff(async (c) => {
+        const { rows } = await c.query<{ config: string }>(
+          'select config from public.drive_config_draft where id = $1',
+          [id],
+        );
+        const config = JSON.parse(rows[0]?.config ?? '') as { rules: object };
+        const changed = {
+          ...config,
+          rules: { ...config.rules, documents: [DOCUMENT] },
+          declaration: { items: [DECLARATION] },
+        };
+        await c.query('update public.drive_config_draft set config = $2 where id = $1', [
+          id,
+          JSON.stringify(changed),
+        ]);
+      }),
   };
 }
 

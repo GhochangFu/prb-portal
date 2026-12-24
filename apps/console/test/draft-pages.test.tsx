@@ -238,7 +238,8 @@ describe('the start page of a draft', () => {
 });
 
 describe('the list of the drafts', () => {
-  const listHtml = async (): Promise<string> => renderToStaticMarkup(await listPage.default());
+  const listHtml = async (query: Query = {}): Promise<string> =>
+    renderToStaticMarkup(await listPage.default({ searchParams: Promise.resolve(query) }));
 
   it('TC-R1-108-54 (list) each reader sees the drafts, only a writer sees how to start one', async () => {
     const help = 'select &quot;Make a draft from this version&quot;';
@@ -250,6 +251,8 @@ describe('the list of the drafts', () => {
     expect(own).toContain('TAPAS GHOSH');
     expect(own).toContain('8 December 2026, 2:40:00 pm IST');
     expect(own).toContain(help);
+    // The act route sends a discard to the list.
+    expect(await listHtml({ notice: 'discarded' })).toContain('The draft is discarded.');
 
     signedIn(PA1);
     expect(await listHtml()).toContain('kp_cons_2027');
