@@ -127,9 +127,9 @@ function validIndexes(rows: readonly PostRow[], stored: number): boolean {
 
 /**
  * The entries of the seat matrix after a posts change (P7). `codes`: the old code of each stored
- * post. An entry follows its post only when 1 stored post has its code and 1 new row has the new
- * code: so 2 posts with the same code by mistake do not merge their seats. An entry of no stored
- * post stays.
+ * post. An entry follows its post only when 1 stored post has its code, 1 new row has the new code
+ * and no entry that stays has the new code: so 2 posts with the same code by mistake do not merge
+ * their seats. An entry of no stored post stays.
  */
 function matrixEntries(
   entries: readonly Json[],
@@ -137,13 +137,13 @@ function matrixEntries(
   rows: readonly PostRow[],
 ): Json[] {
   const newCodes = rows.map((row) => row.code.trim());
-  return entries.flatMap((entry): Json[] => {
+  const kept = entries.flatMap((entry): { entry: Json; to: string | null }[] => {
     if (!isTree(entry) || typeof entry.post !== 'string') {
-      return [entry];
+      return [{ entry, to: null }];
     }
     const indexes = codes.flatMap((code, index) => (code === entry.post ? [index] : []));
     if (indexes.length === 0) {
-      return [entry];
+      return [{ entry, to: null }];
     }
     const row = rows.find(({ from }) => from !== null && indexes.includes(from));
     if (row === undefined) {
@@ -151,8 +151,23 @@ function matrixEntries(
     }
     const code = row.code.trim();
     const moves = indexes.length === 1 && newCodes.filter((other) => other === code).length === 1;
-    return [moves ? { ...entry, post: code } : entry];
+    return [{ entry, to: moves ? code : null }];
   });
+  // An entry that stays can stop another one, and that one can stop the next.
+  for (;;) {
+    const stay = kept.flatMap(({ entry, to }) =>
+      to === null && isTree(entry) ? [entry.post] : [],
+    );
+    const stopped = kept.filter(({ to }) => to !== null && stay.includes(to));
+    if (stopped.length === 0) {
+      return kept.map(({ entry, to }) =>
+        to !== null && isTree(entry) ? { ...entry, post: to } : entry,
+      );
+    }
+    for (const move of stopped) {
+      move.to = null;
+    }
+  }
 }
 
 function changePosts(tree: Tree, rows: readonly PostRow[]): boolean {

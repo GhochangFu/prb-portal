@@ -151,7 +151,8 @@ these points:
   equal or 2 empty codes is thus always correctable (TC-R1-108-34). The matrix rules:
   - A stored post whose code is there 1 time in the stored posts: a changed code also changes
     `seatMatrix.posts[].post`; a removed post also removes its matrix entry.
-  - An entry moves to a new code only when 1 new row has that code; else it keeps its old code.
+  - An entry moves to a new code only when 1 new row has that code and no entry that stays has it;
+    else it keeps its old code.
   - A stored post whose code is there 2 or more times: no matrix entry moves. The entries with that
     code are removed only when each stored post with that code is removed.
   - A matrix entry whose `post` is the code of no stored post stays as it is.
