@@ -9,6 +9,7 @@ import { checkTranslations } from '../src/text/index.js';
 import { repoDir } from './support/css.js';
 import {
   R1_105_KEYS,
+  R1_121_KEYS,
   R1_97_ACCOUNT_KEYS,
   R1_97_DASH_KEYS,
   R1_97_EDIT_KEYS,
@@ -183,7 +184,10 @@ describe('the texts of R1-97', () => {
       ] as const) {
         // R1-105 came later.
         const old = Object.entries(messages)
-          .filter(([key]) => !pair.keys.includes(key) && !R1_105_KEYS.includes(key))
+          .filter(
+            ([key]) =>
+              !pair.keys.includes(key) && !R1_105_KEYS.includes(key) && !R1_121_KEYS.includes(key),
+          )
           .map(beforeR197);
         expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
           pair.sha256[lang],

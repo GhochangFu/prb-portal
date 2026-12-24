@@ -500,3 +500,6 @@ export const R1_105_KEYS: readonly string[] = [
   'contactRequest.gone.text',
   'contactRequest.gone.help',
 ];
+
+/** The new keys of R1-121 (the edit dates on the submitted page), in the order of the files. */
+export const R1_121_KEYS: readonly string[] = ['submitted.edit.one', 'submitted.edit.many'];
