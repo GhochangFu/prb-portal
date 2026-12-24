@@ -100,8 +100,20 @@ async function ensureSqlUser(): Promise<void> {
   });
 }
 
+// The SQLSTATE of 6 reads: the 4 new columns, 1 old column and the whole row.
+async function refusedReads(client: pg.Client): Promise<unknown[]> {
+  return [
+    await sqlState(client.query('select subject from notification_log')),
+    await sqlState(client.query('select message_text from notification_log')),
+    await sqlState(client.query('select recipient from notification_log')),
+    await sqlState(client.query('select expires_at from notification_log')),
+    await sqlState(client.query('select id from notification_log')),
+    await sqlState(client.query('select * from notification_log')),
+  ];
+}
+
 // The SQLSTATE of 2 updates, a delete and a truncate.
-async function refusedChanges(client: pg.Client, row: Row): Promise<(string | undefined)[]> {
+async function refusedChanges(client: pg.Client, row: Row): Promise<unknown[]> {
   const id = [row.job_id];
   return [
     await sqlState(
@@ -239,10 +251,7 @@ describe('migration 0033: the text of a message in notification_log', () => {
       await insert(client, row);
       const found = await client.query('select job_id from notification_log where job_id = $1', id);
       expect(found.rows).toEqual([{ job_id: row.job_id }]);
-      for (const what of ['subject', 'message_text', 'recipient', 'expires_at', 'id', '*']) {
-        const read = client.query(`select ${what} from notification_log where job_id = $1`, id);
-        expect(await sqlState(read), what).toBe('42501');
-      }
+      expect(await refusedReads(client)).toEqual(Array(6).fill('42501'));
       // A column in the condition is a read too.
       const guess = client.query(
         "select job_id from notification_log where message_text like '4%'",
@@ -251,11 +260,8 @@ describe('migration 0033: the text of a message in notification_log', () => {
       expect(await refusedChanges(client, row)).toEqual(['42501', '42501', '42501', '42501']);
     });
     await withLogin(world, SQL_USER_1, CENTRAL, async (client) => {
-      for (const what of ['subject', 'message_text', 'recipient', 'expires_at', 'job_id']) {
-        expect(await sqlState(client.query(`select ${what} from notification_log`)), what).toBe(
-          '42501',
-        );
-      }
+      expect(await refusedReads(client)).toEqual(Array(6).fill('42501'));
+      expect(await sqlState(client.query('select job_id from notification_log'))).toBe('42501');
     });
     await withAdmin(world, CENTRAL, async (client) => {
       expect(await rowOf(client, row.job_id)).toMatchObject({
