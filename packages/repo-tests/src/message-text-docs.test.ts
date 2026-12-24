@@ -59,5 +59,11 @@ it('TC-R1-113-27 the README, the store header and the design name the saved text
   expect(security).toMatch(
     /No secret in code, in configuration files or in tables \(exception: [^)]*D1/,
   );
-  expect(security).toMatch(/application login can select the text/);
+  // Only the login of the admin group reads the messages.
+  for (const text of [readme, security]) {
+    expect(text).toMatch(/`prb_app` can (only )?insert a row and select only the column `job_id`/);
+    expect(text).toMatch(/`prb_admin`[^.]* can select the (table|messages)/);
+  }
+  expect(security).not.toMatch(/Each application login can select the text/);
+  expect(header).toContain('SELECT of job_id only');
 });
