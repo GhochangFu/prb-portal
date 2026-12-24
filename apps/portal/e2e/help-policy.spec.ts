@@ -234,7 +234,7 @@ for (const path of PAGES) {
       const page = await context.newPage();
       for (const width of [375, 1366]) {
         await page.setViewportSize({ width, height: 800 });
-        await page.goto(`${BASE_URL}${path}`);
+        expect((await page.goto(`${BASE_URL}${path}`))?.status()).toBe(200);
         for (const summary of await page.locator('summary').all()) await summary.click();
         expect(await axeViolations(page), `${theme} ${String(width)}`).toEqual([]);
       }
@@ -244,7 +244,7 @@ for (const path of PAGES) {
       const context = await browser.newContext({ viewport: V375 });
       await setDisplayCookies(context, { size });
       const page = await context.newPage();
-      await page.goto(`${BASE_URL}${path}`);
+      expect((await page.goto(`${BASE_URL}${path}`))?.status()).toBe(200);
       for (const summary of await page.locator('summary').all()) await summary.click();
       for (const width of [320, 375, 768, 1024, 1366]) {
         await page.setViewportSize({ width, height: 800 });
