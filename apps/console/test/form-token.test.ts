@@ -1,6 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  draftTokenOf,
+  draftTokenOk,
   duplicateTokenOf,
   duplicateTokenOk,
   formTokenOf,
@@ -210,5 +212,32 @@ describe('the form token of the staff actions', () => {
     // The IDs are read in lower case.
     expect(staffTokenOf(SESSION, id.toUpperCase(), 'disable')).toBe(disable);
     expect(staffTokenOf(SESSION, id.toUpperCase(), 'revoke', g1.toUpperCase())).toBe(revoke);
+  });
+});
+
+describe('the form token of the configuration drafts', () => {
+  it('TC-R1-108-55 (token) the token is bound to the session, the draft and the action', () => {
+    const id = '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11';
+    const other = '9c1e2d3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+    const names = draftTokenOf(SESSION, id, 'names');
+    expect(names).toBe(
+      createHmac('sha256', SESSION).update(`drive-draft-act:${id}:names`).digest('base64url'),
+    );
+    expect(draftTokenOk(SESSION, id, 'names', names)).toBe(true);
+    expect(draftTokenOk(OTHER_SESSION, id, 'names', names)).toBe(false);
+    expect(draftTokenOk(SESSION, other, 'names', names)).toBe(false);
+    expect(draftTokenOk(SESSION, null, 'names', names)).toBe(false);
+    expect(draftTokenOk(SESSION, id, 'dates', names)).toBe(false);
+    // The ID is read in lower case.
+    expect(draftTokenOf(SESSION, id.toUpperCase(), 'names')).toBe(names);
+
+    const start = draftTokenOf(SESSION, null, 'start');
+    expect(start).toBe(
+      createHmac('sha256', SESSION).update('drive-draft-act::start').digest('base64url'),
+    );
+    expect(draftTokenOk(SESSION, null, 'start', start)).toBe(true);
+    for (const given of ['', undefined, null, 42, staffTokenOf(SESSION, id, 'disable')]) {
+      expect(draftTokenOk(SESSION, id, 'names', given), String(given)).toBe(false);
+    }
   });
 });
