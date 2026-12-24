@@ -6,7 +6,9 @@ import { BothWait } from '../components/contact/BothWait.js';
 import { ContactForm } from '../components/contact/ContactForm.js';
 import { HistoryTable } from '../components/contact/HistoryTable.js';
 import { RenewStep } from '../components/contact/RenewStep.js';
-import type { CandidateRequestView } from '../lib/contact-view.js';
+import { RequestDetail } from '../components/contact/RequestDetail.js';
+import { RequestTable } from '../components/contact/RequestTable.js';
+import type { CandidateRequestView, RequestDetailView } from '../lib/contact-view.js';
 import { CONTACT_TEXT } from '../lib/messages.js';
 
 const CANDIDATE = '0b7f3c1e-2d4a-4b5c-8d6e-7f8091a2b3c4';
@@ -117,5 +119,51 @@ describe('the contact change form', () => {
     const empty = renderToStaticMarkup(<HistoryTable requests={[]} />);
     expect(empty).toContain('This candidate has no contact change requests.');
     expect(empty).not.toContain('<table');
+  });
+});
+
+describe('a request that the disable of the staff account ended', () => {
+  it('TC-R1-115-23 the list, the detail and the history show the reason in clear words', () => {
+    const waiting: RequestDetailView = {
+      ...REFUSED,
+      state: 'waiting',
+      endedAt: null,
+      candidateId: CANDIDATE,
+      registrationNo: 'WBPRB26R0000001',
+      bothLost: true,
+      oldMobile: '******0001',
+      oldEmail: 'a***@example.test',
+      newMobile: '******1111',
+      newEmail: 'n***@example.test',
+      proofKind: 'madhyamik_admit',
+      proofReference: 'WB-REF-77812',
+      reason: 'Phone lost, ticket 4411',
+      endText: null,
+      endedByName: null,
+    };
+    const ended: RequestDetailView = {
+      ...waiting,
+      state: 'invalid',
+      endReason: 'staff_disabled',
+      endedAt: '2026-12-28T07:30:00.000Z',
+    };
+    const views: [string, (request: RequestDetailView) => string][] = [
+      [
+        'the list',
+        (request) =>
+          renderToStaticMarkup(<RequestTable items={[request]} caption="All requests" />),
+      ],
+      ['the detail', (request) => renderToStaticMarkup(<RequestDetail request={request} />)],
+      ['the history', (request) => renderToStaticMarkup(<HistoryTable requests={[request]} />)],
+    ];
+    for (const [name, render] of views) {
+      const html = render(ended);
+      expect(html, name).toContain('Not valid');
+      expect(html, name).toContain('<small>The staff account was disabled</small>');
+      expect(html, name).not.toMatch(/staff_disabled|Unknown/);
+      const open = render(waiting);
+      expect(open, name).toContain('Waiting');
+      expect(open, name).not.toMatch(/<small>|Unknown|Not valid/);
+    }
   });
 });
