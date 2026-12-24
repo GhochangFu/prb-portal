@@ -294,7 +294,8 @@ describe('the disable of a staff account against the steps of its requests', () 
         expect((await setStaffStatus(m, admin, target, 'enable')).status).toBe(200);
       }
       const cookie = await w.again(m, pa1);
-      const next = `98765${String(20_000 + run)}`;
+      // Not the range of `candidates` (98765 20001 and up): A4 has the first number of that range.
+      const next = `98765${String(50_000 + run)}`;
       const rm = await openFor(w, a1, 'mobile', { staffId: target, newMobile: next });
       const codes = await sendCodes(w, c, PERSON_1);
 
