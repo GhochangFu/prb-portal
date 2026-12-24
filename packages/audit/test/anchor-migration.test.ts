@@ -133,6 +133,7 @@ describe('migration 0006_audit_anchor', () => {
         '0032_admin_login',
         '0033_notification_text',
         '0034_master_manage',
+        '0037_drive_config_draft',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -164,6 +165,7 @@ describe('migration 0006_audit_anchor', () => {
       '0032_admin_login',
       '0033_notification_text',
       '0034_master_manage',
+      '0037_drive_config_draft',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

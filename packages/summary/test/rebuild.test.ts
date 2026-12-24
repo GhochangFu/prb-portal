@@ -1398,6 +1398,7 @@ describe('runSummaryRebuild', () => {
         '0032_admin_login',
         '0033_notification_text',
         '0034_master_manage',
+        '0037_drive_config_draft',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });
