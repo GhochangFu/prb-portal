@@ -4260,7 +4260,9 @@ While the lock is on:
 After the unlock, the sessions and the password from before the unlock do not work. No session works
 before the candidate has a new password, also when the clock of a server is ahead. The candidate sets
 a new password with the password reset; the old password gives `422` `password_same`. A reset or a change of the password that started before
-a lock or an unlock, and that writes after it, is refused (`422`). No message goes
+a lock or an unlock, and that writes after it, is refused (`422`). When the clock of a
+candidate server is behind the clock of an admin server, a new login can end at once until the clock
+passes the time of the unlock: keep the servers on 1 time source (NTP). No message goes
 to the candidate at a lock or an unlock.
 
 The central migration `0036_candidate_staff_lock` adds the columns `staff_locked_at`,
