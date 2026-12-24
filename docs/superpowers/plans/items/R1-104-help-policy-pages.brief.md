@@ -14,14 +14,17 @@ This item builds them in English and Bengali, in the orange and navy look. It bl
 1. One item builds all the pages.
 2. "Raise a query" and "Feedback" show the contact details of the Board. No online form in this item.
 3. **A policy page that the Board did not approve is not public, and no link to it shows.**
-4. The Board gets 1 document with all drafts: `deliverables/WBPRB-help-and-policy-drafts-v2.docx` on the
+4. The Board gets 1 document with all drafts: `deliverables/WBPRB-help-and-policy-drafts-v3.docx` on the
    PC of the owner. Its texts are the start texts; the approved version replaces them. The same texts are
    in `R1-104-help-policy-pages.texts.md` next to this brief; a part `[GAP: …]` waits for the owner or the Board.
 5. (2026-12-24) **No refund page and no text about refund or payment**: the portal takes no payment. Remove
    the refund link from the footer, the sitemap and the route list. When a drive has a fee, R1-18 adds the page.
 6. (2026-12-24) New page "About us" (`/about`), with a link in the footer. It has the same approval state
    as a policy.
-7. (2026-12-24) The owner gives the contact numbers. Do not use a number from the legacy portal.
+7. (2026-12-24) Contact details: the owner told the lead to take them from the official website prb.wb.gov.in and
+   the present application site. They are in the texts file. The office telephone, office hours and address are
+   official. The helpdesk numbers, their hours and the e-mail address wait for the confirmation of the owner: put them in
+   `site-settings.json` only after the lead tells you.
 
 ## Pages
 

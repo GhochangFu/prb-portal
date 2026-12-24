@@ -1,14 +1,15 @@
 # Help and policy pages of the new recruitment portal
 
-Draft texts, version 2, for approval by the West Bengal Police Recruitment Board
+Draft texts, version 3, for approval by the West Bengal Police Recruitment Board
 
 The new candidate portal has links to help and policy pages. This document has a draft for each page. **A policy page goes live only after its text is approved.**
 
 Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the approval table on the last page. The Bengali texts will be written after the English texts are approved.
 
-### What is new in version 2
+### What is new in versions 2 and 3
 
-- New page: About us. The old portal has an empty page.
+- New page: About us, from the official website of the Board (prb.wb.gov.in).
+- Contact details from the official website and from the present application site (24 December 2026).
 - New privacy policy. It keeps the promises of the old portal that are still correct, and it tells which data the new portal stores.
 - New copyright policy, from the 2 paragraphs in the old privacy page.
 - More questions and answers, in groups, about the application in the new portal.
@@ -16,24 +17,33 @@ Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the appro
 
 ### What is still necessary
 
-| No. | Point                                                                                                                                                         | Used on                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 1   | Contact numbers of the helpline                                                                                                                               | Help, footer, policies  |
-| 2   | Days and hours. The old FAQ says: Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM, not on statutory holidays. Is this still correct?     | Help, footer            |
-| 3   | E-mail address for candidates                                                                                                                                 | Help, footer, policies  |
-| 4   | Address. The old portal says "Police Records Bhavan, Araksha Bhavan". The new portal says "Araksha Bhaban (5th floor), 6th Cross Road". Which one is correct? | Help, footer, About us  |
-| 5   | Name or post of the officer for privacy questions and complaints                                                                                              | Privacy policy          |
-| 6   | How long the Board keeps the data of candidates and the records of changes                                                                                    | Privacy policy          |
-| 7   | Who gives permission to copy content of the portal                                                                                                            | Copyright policy        |
-| 8   | Year and government order that set up the Board, if the Board wants them on the page                                                                          | About us                |
-| 9   | Which proof the staff accept when a candidate lost the mobile number or the e-mail address                                                                    | FAQs                    |
-| 10  | Who does the official accessibility (GIGW) check, and when                                                                                                    | Accessibility statement |
+| No. | Point                                                                                                                                                                                     | Used on                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 1   | Helpdesk for application problems: 7044108689 / 7044109346, from the present application site. Do the same persons answer for the new portal?                                             | Help, footer            |
+| 2   | Hours of this helpdesk. The FAQ of 2024 says: Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM. The office of the Board is open Monday to Friday 10:00 AM to 6:00 PM. | Help, footer            |
+| 3   | E-mail address. The official website shows wbprb10@gmail.com. Is this also the address for the new portal, or is there an address on a government domain?                                 | Help, footer, policies  |
+| 4   | Name or post of the officer for privacy questions and complaints                                                                                                                          | Privacy policy          |
+| 5   | How long the Board keeps the data of candidates and the records of changes                                                                                                                | Privacy policy          |
+| 6   | Who gives permission to copy content of the portal                                                                                                                                        | Copyright policy        |
+| 7   | Which proof the staff accept when a candidate lost the mobile number or the e-mail address                                                                                                | FAQs                    |
+| 8   | Who does the official accessibility (GIGW) check, and when                                                                                                                                | Accessibility statement |
 
 > Note, not on the page: The legal officer of the Board must check the policy texts, and the privacy policy against the Digital Personal Data Protection Act, 2023. We wrote the drafts from the functions of the portal. They are not legal advice.
 
 ## 1. About us
 
-The West Bengal Police Recruitment Board (WBPRB) recruits candidates for police and other uniformed posts under the Government of West Bengal. `[GAP: The Board was set up in (year) by (government order).]`
+The West Bengal Police Recruitment Board (WBPRB) selects the best persons for police and other uniformed posts. The recruitment is fair, impartial, transparent and based on merit, and it uses modern technology.
+
+### How the Board started
+
+The Government of West Bengal set up the Board in July 2010, by Resolution No. 2624-PL of the Home (Police) Department. This followed the recommendations of the National Police Mission.
+
+### Posts that we recruit for
+
+- West Bengal Police: Constables, Sub-Inspectors and Lady Sub-Inspectors. This was the first task of the Board.
+- Kolkata Police: Constables, Lady Constables, Sub-Inspectors, Sub-Inspectresses and Sergeants
+- Wireless Supervisors and Wireless Operators
+- Other uniformed services: Excise, Correctional Administration, Forest, Disaster Management and Civil Defence
 
 ### What we do
 
@@ -53,32 +63,42 @@ The Board selects candidates only by the published rules. No person can get you 
 
 ### Our office
 
-West Bengal Police Recruitment Board, `[GAP: confirmed address]`, Kolkata 700091
+West Bengal Police Recruitment Board, Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata 700091
 
-> Note, not on the page: The old portal has no text for this page, and we found no official text about the start of the Board. So the sentence about the year and the order is a gap. Delete it if it is not necessary. Please also check the list "What we do".
+Official website of the Board: prb.wb.gov.in
+
+> Note, not on the page: The start of the Board and the list of posts come from the page About us of prb.wb.gov.in. Please check if the list is still complete, for example for the Eastern Frontier Rifles.
 
 ## 2. Help and contact
 
 ### Contact us
 
-- Helpline: `[GAP: contact numbers]`
+**Help with your application on this portal**
+
+- Helpdesk: `[GAP: 7044108689 / 7044109346]`
 - Hours: `[GAP: Monday to Friday 10:00 AM to 05:30 PM, Saturday 10:00 AM to 02:00 PM, not on statutory holidays]`
-- E-mail: `[GAP: address]`
-- Address: West Bengal Police Recruitment Board, `[GAP: confirmed address]`, Kolkata 700091
+
+**Office of the Board**
+
+- Telephone: 033 2321 4200 / 033 2321 4373
+- E-mail: `[GAP: wbprb10@gmail.com]`
+- Office hours: Monday to Friday 10:00 AM to 6:00 PM. Closed on Saturday and Sunday.
+- Address: West Bengal Police Recruitment Board, Araksha Bhaban (5th floor), 6th Cross Road, Block DJ, Sector II, Salt Lake City, Kolkata 700091
 
 ### Raise a query
 
 Call the helpline or send an e-mail. Give these details:
 
-- your name and your registration number
+- a clear subject, for example "Change of category"
+- your name, your registration number and your mobile number
 - the name of the recruitment, and your application number if you have one
 - your question, and the exact text of the error message if there is one
 
-Never send your password or an OTP. The Board never asks for them.
+The Board cannot answer an e-mail without these details. Never send your password or an OTP. The Board never asks for them.
 
 ### Feedback
 
-Tell us what we can improve on this portal. Send an e-mail to `[GAP: address]` with the subject "Portal feedback".
+Tell us what we can improve on this portal. Send an e-mail to `[GAP: wbprb10@gmail.com]` with the subject "Portal feedback".
 
 ## 3. How to apply
 
@@ -92,7 +112,7 @@ Tell us what we can improve on this portal. Send an e-mail to `[GAP: address]` w
 
 ## 4. Frequently asked questions
 
-> Note, not on the page: The candidates of the 2023 and 2024 recruitments had 20 to 28 questions in a PDF. We kept the questions that are still useful and wrote the answers again for the new portal. Rules, dates and documents of 1 recruitment are not here, because its advertisement gives them.
+> Note, not on the page: The candidates of the 2023 and 2024 recruitments had 20 to 28 questions in a PDF. We kept the questions that are still useful, added 2 points of the notice of the Board about e-mails (No. WBPRB/NOTICE-2024/22), and wrote the answers again for the new portal. Rules, dates and documents of 1 recruitment are not here, because its advertisement gives them.
 
 ### Account and log-in
 
@@ -197,6 +217,14 @@ Look in "My applications". If the state is "Submitted", your application is with
 ### Can I change my application after I submit it?
 
 Only if the advertisement has an edit window, and only on those dates. The advertisement also decides how many times you can edit and which answers you can change. You need a code from your mobile number and a code from your e-mail address.
+
+### I found an error after the edit window closed. Can the Board correct it?
+
+The Board does not correct personal details after the edit window. You can send a request only about your caste, category or community. So check the preview before you submit, and use the edit window if there is one.
+
+### Can the Board give me a higher age limit or another relaxation?
+
+No. The Board follows the recruitment rules of each post and cannot give a relaxation that is not in the rules.
 
 ### I changed my profile. Does my submitted application change?
 
