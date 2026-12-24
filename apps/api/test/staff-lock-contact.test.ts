@@ -54,6 +54,7 @@ const locks = useStaffLocks();
 
 const REFUSE = '/candidate/v1/account/contact-request/refuse';
 const RUNS = 20;
+const PERSON_3: Person = { registrationNo: 'WBPRB26R0000003', dateOfBirth: '1998-05-02' };
 
 const refuse = (c: ApiApp, cookie: string): Promise<request.Response> =>
   c.send('post', REFUSE, { cookie });
@@ -127,7 +128,7 @@ describe('the candidate with a locked account changes no contact value', () => {
     await w.startW();
     const c = await w.c();
     const o = sendOf(c);
-    for (let run = 0; run <= 5; run += 1) {
+    for (let run = 0; run <= RUNS; run += 1) {
       atSeconds(w, run * 3600);
       const account = await newAccount(w, run);
       const cookie = await forcedSession(c, account.id);
@@ -268,11 +269,17 @@ describe('the contact change request of the staff for a locked account', () => {
 
     // A request that ended by time during the lock.
     const rm = await openFor(w, a1, 'email', { newEmail: 'n2@example.test' });
-    const late = await sendCodes(w, c, PERSON_1, { ip: ipn(5) }).catch(() => undefined);
+    // The control: a request of the same time of an account with no lock. Its codes are as old, and
+    // they work 1 second before the end, so the end of the request gives the 422 and not the codes.
+    const a2 = await w.candidate('A2');
+    await openFor(w, a2, 'email', { newEmail: 'n3@example.test' });
+    atSeconds(w, DAY_SECONDS + LIFE - 100);
+    const late = await sendCodes(w, c, PERSON_1, { ip: ipn(5) });
+    const control = await sendCodes(w, c, PERSON_2, { ip: ipn(6) });
+    atSeconds(w, DAY_SECONDS + LIFE - 1);
+    expect((await postComplete(c, PERSON_2, control, { ip: ipn(6) })).status).toBe(204);
     atSeconds(w, DAY_SECONDS + LIFE);
-    expectInvalid(
-      await postComplete(c, PERSON_1, late ?? { mobileCode: '000000', emailCode: '000000' }),
-    );
+    expectInvalid(await postComplete(c, PERSON_1, late, { ip: ipn(5) }));
     expect((await requestState(w, rm.id)).state).toBe('waiting');
   });
 
@@ -280,6 +287,7 @@ describe('the contact change request of the staff for a locked account', () => {
     const w = world();
     const a1 = await w.candidate('A1');
     const a2 = await w.candidate('A2');
+    await w.candidate('A3'); // no request
     const c = await w.c();
     await openFor(w, a1, 'mobile');
     await openFor(w, a2, 'mobile', { newMobile: '9876522222' });
@@ -293,7 +301,7 @@ describe('the contact change request of the staff for a locked account', () => {
       recorder.stop();
     });
     const seen = [];
-    for (const [index, person] of [PERSON_1, PERSON_2].entries()) {
+    for (const [index, person] of [PERSON_1, PERSON_2, PERSON_3].entries()) {
       const ip = ipn(20 + index);
       const codes = await recorder.of(() => postCodes(c, person, { ip }));
       const complete = await recorder.of(() => postComplete(c, person, wrong, { ip }));
@@ -302,6 +310,7 @@ describe('the contact change request of the staff for a locked account', () => {
       seen.push([codes.res.text, withoutQueue(codes.before), withoutQueue(complete.before)]);
     }
     expect(seen[0]).toEqual(seen[1]);
+    expect(seen[2]).toEqual(seen[1]);
     const starts = [];
     for (const { mobile } of [a1, a2]) {
       const res = await c.send('post', REG_START, {

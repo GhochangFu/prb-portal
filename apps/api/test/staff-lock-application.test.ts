@@ -5,7 +5,7 @@ import { checkAuditChain } from '@prb/audit';
 import { driveDb, withAdmin } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import { expectError, type ApiApp } from './account-world.js';
-import { link, linkOf } from './files-world.js';
+import { link, linkOf, objectList } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import { forcedSession, useStaffLocks } from './staff-lock-world.js';
 import {
@@ -72,6 +72,24 @@ async function accountRows(w: ProfileWorld): Promise<Rows> {
   );
 }
 
+interface EventRow {
+  action: string;
+  object_type: string;
+  object_id: string;
+}
+
+async function eventIds(w: ProfileWorld): Promise<Map<string, EventRow>> {
+  const rows = await w.central(
+    async (client) =>
+      (
+        await client.query<EventRow & { id: string }>(
+          'select id::text as id, action, object_type, object_id from public.audit_event',
+        )
+      ).rows,
+  );
+  return new Map(rows.map(({ id, ...event }) => [id, event]));
+}
+
 describe('the applications of an account with a staff lock', () => {
   it('TC-R1-116-22 no save, submit, edit, upload or download', async () => {
     const w = world();
@@ -126,6 +144,9 @@ describe('the applications of an account with a staff lock', () => {
     const before = await Promise.all(databases.map((name) => allRows(w, name)));
 
     const accounts = await accountRows(w);
+    const objects = await objectList();
+    expect(objects.length).toBeGreaterThan(0);
+    const events = await eventIds(w);
 
     await locks.cycle(w, p1.id);
     const after = await Promise.all(databases.map((name) => allRows(w, name)));
@@ -140,6 +161,19 @@ describe('the applications of an account with a staff lock', () => {
       'staff_account',
     ]);
     expect(await accountRows(w)).toEqual(accounts);
+    expect(await objectList()).toEqual(objects);
+    // The audit log keeps each old event, and only the lock and the unlock of the account are new.
+    const now = await eventIds(w);
+    for (const [id, event] of events) expect(now.get(id)).toEqual(event);
+    const added = [...now].filter(([id]) => !events.has(id)).map(([, event]) => event);
+    const ofAccount = added.filter((event) => event.object_id === p1.id);
+    expect(ofAccount.map(({ action }) => action).sort()).toEqual([
+      'test.staff_lock',
+      'test.staff_unlock',
+    ]);
+    expect(
+      added.filter((event) => !ofAccount.includes(event)).map(({ object_type }) => object_type),
+    ).toEqual([]);
     for (const database of databases) {
       for (const table of ['audit_event', 'audit_change'] as const) {
         const result = await checkAuditChain({ url: w.pg.appUrl, database, table });

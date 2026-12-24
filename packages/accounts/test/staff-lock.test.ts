@@ -179,6 +179,31 @@ describe('the staff lock of an account (R1-116)', () => {
     expect(passwordEnded(await stored())).toBe(false);
   });
 
+  it('TC-R1-116-29 (clock) a password from a server with a clock that is ahead does not work after the unlock', async () => {
+    const passwordHash = await hashPassword(P2, PARAMS);
+    // The clock of the candidate group is 90 seconds ahead of the clock of the admin group.
+    const reset = await change((trx) =>
+      updatePasswordHash(trx, {
+        id: account.id,
+        passwordHash,
+        now: at(100),
+        expected: { mobile: account.mobile },
+        setChangedAt: true,
+      }),
+    );
+    expect(reset).toBe(true);
+    await lock(at(10));
+    expect(await findAccountAccess(world.db, account.id)).toEqual({
+      locked: true,
+      endedAt: at(100),
+    });
+    await unlock(at(20));
+    const found = await findAccountById(world.db, account.id);
+    if (found === undefined) throw new Error('no account');
+    expect(found).toMatchObject({ passwordHash, passwordChangedAt: at(100) });
+    expect(passwordEnded(found)).toBe(true);
+  });
+
   it('TC-R1-116-35 (store) a locked account refuses a change of a contact value, except for a staff request', async () => {
     const input = {
       id: account.id,

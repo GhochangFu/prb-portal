@@ -4,7 +4,8 @@
 // superuser with no trigger (a test seed). reset() of the profile world removes the account.
 import type { Page } from '@playwright/test';
 import pg from 'pg';
-import { axeViolations } from '../helpers';
+import { findReflowProblems } from '@prb/ui/testing';
+import { axeViolations, setDisplayCookies } from '../helpers';
 import { readState } from '../profile/state';
 import { A1, ORIGIN } from '../profile/world';
 import { textOf, type Lang } from './contact-request-world';
@@ -46,7 +47,7 @@ test('TC-R1-116-48 a locked candidate sees "Contact the WBPRB helpdesk" only aft
   world,
   accounts,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(180_000);
   const { id } = await world.seedAccount(A1);
   await world.logIn(page, A1);
   const rec = record(page.context());
@@ -77,7 +78,19 @@ test('TC-R1-116-48 a locked candidate sees "Contact the WBPRB helpdesk" only aft
     await expect(summary(page)).toContainText(LOCK_TEXT[lang]);
     await expect(main).not.toContainText(LOCK_REASON);
     await expect(main).not.toContainText(textOf(lang, 'account.error.loginLockedLater'));
-    expect(await axeViolations(page)).toEqual([]);
+    // TC-R1-116-49: the text of the lock in Light and Dark at 1366 px and 375 px.
+    for (const theme of ['light', 'dark'] as const) {
+      await setDisplayCookies(page.context(), { theme }, ORIGIN);
+      for (const width of [1366, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        expect(await logInStatus(page, A1.mobile, A1.password)).toBe(403);
+        await expect(summary(page)).toContainText(LOCK_TEXT[lang]);
+        const where = `${lang} ${theme} ${String(width)} px`;
+        expect(await axeViolations(page), where).toEqual([]);
+        expect(await page.evaluate(findReflowProblems, width), where).toEqual([]);
+      }
+    }
     const { origin, pathname } = new URL(page.url());
     expect(origin + pathname).toBe(`${ORIGIN}${path}`);
     for (const text of [page.url(), await storageOf(page)]) {

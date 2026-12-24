@@ -347,10 +347,17 @@ describe('the lock and the unlock of a candidate account', () => {
     const a1 = await w.candidate('A1');
     const m = await w.admin();
     const { cookie } = await w.signedIn(m, 'SA1');
+    await w.startW(); // the worker sends each job of the queue
+    const logRows = (): Promise<number | null> =>
+      w.central(
+        async (client) => (await client.query('select from public.notification_log')).rowCount,
+      );
     const jobs = await w.jobPayloads();
+    const rows = await logRows();
     expectDone(await post(m, cookie, a1.id, 'lock', { reason: REASON }));
     expectDone(await post(m, cookie, a1.id, 'unlock', { reason: DONE_REASON }));
     expect(await w.jobPayloads()).toEqual(jobs);
+    expect(await logRows()).toBe(rows);
     expect(w.fs.sent).toEqual([]);
     expect(w.fe.sent).toEqual([]);
   });

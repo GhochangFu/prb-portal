@@ -295,7 +295,7 @@ test('TC-R1-116-49 no axe violation and no cut text in each state of the lock pa
   }
 });
 
-test('TC-R1-116-49 a super admin locks an account with the keyboard only', async ({
+test('TC-R1-116-49 a super admin locks and unlocks an account with the keyboard only', async ({
   browser,
   world,
 }) => {
@@ -330,6 +330,17 @@ test('TC-R1-116-49 a super admin locks an account with the keyboard only', async
     await expect(page).toHaveURL(`${E2E_ORIGIN}${lockPage(ids.A1)}?notice=locked`);
     await expect(page.getByRole('status')).toBeFocused();
     expect(await lockedAt(world, ids.A1)).not.toBeNull();
+
+    await expect(page.getByRole('button', { name: UNLOCK, exact: true })).toBeEnabled();
+    await tabTo('#contact-reason');
+    await keyboard.type(REASON);
+    await tabTo('#confirm');
+    await keyboard.press('Space');
+    await tabTo('main button[type=submit]');
+    await keyboard.press('Enter');
+    await expect(page).toHaveURL(`${E2E_ORIGIN}${lockPage(ids.A1)}?notice=unlocked`);
+    await expect(page.getByRole('status')).toBeFocused();
+    expect(await lockedAt(world, ids.A1)).toBeNull();
   } finally {
     await page.context().close();
   }

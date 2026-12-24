@@ -110,7 +110,6 @@ describe('the password reset of an account with a staff lock', () => {
     const c = await w.c();
     const { hasher } = runtimeOf(c);
     const hash = hasher.hash.bind(hasher);
-    const outcomes = new Set<number>();
     for (let run = 0; run <= RUNS; run += 1) {
       const mobile = `98765${String(30_000 + run)}`;
       const account = await w.seedAccount({
@@ -131,6 +130,11 @@ describe('the password reset of an account with a staff lock', () => {
         });
         res = await completeReset(c, mobile, token, P2);
         expectError(res, 422, 'verification_invalid');
+      } else if (run === 1) {
+        // The reset commits before the lock.
+        res = await completeReset(c, mobile, token, P2);
+        expect(res.status, res.text).toBe(204);
+        await locks.lock(w, account.id);
       } else {
         const wait = (run % 5) * 8;
         [res] = await Promise.all([
@@ -138,7 +142,6 @@ describe('the password reset of an account with a staff lock', () => {
           new Promise((resolve) => setTimeout(resolve, wait)).then(() => locks.lock(w, account.id)),
         ]);
       }
-      outcomes.add(res.status);
       const after = await rowOf(w, account.id);
       if (res.status === 204) expect(after.password_hash).not.toBe(before.password_hash);
       else {
@@ -150,7 +153,6 @@ describe('the password reset of an account with a staff lock', () => {
         expectWrong401(await loginFrom(c, mobile, password, ipn(run + 1)));
       }
     }
-    expect(outcomes.has(422)).toBe(true);
   });
 
   it('TC-R1-116-32 after the unlock the candidate sets a new password that is not the old one', async () => {
