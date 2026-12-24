@@ -11,6 +11,8 @@ export const APP_PASSWORD = testPassword('app');
 // The login prb_admin of the admin group of the API (R1-117), not the superuser of the server.
 export const ADMIN_PASSWORD = testPassword('admin');
 export const OTP_DIR_PASSWORD = testPassword('otpdir');
+// The login prb_recorder of the process that records a version (R1-108).
+export const RECORDER_PASSWORD = testPassword('recorder');
 export const SQL_USER_1 = { user: 'sql_user_1', password: testPassword('sql') };
 export const SQL_WRITER_1 = { user: 'sql_writer_1', password: testPassword('sqlw') };
 export const PROBE = { user: 'prb_probe', password: testPassword('probe') };
@@ -73,6 +75,7 @@ export async function startWorld(): Promise<World> {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       });
     },
     async stateC() {
