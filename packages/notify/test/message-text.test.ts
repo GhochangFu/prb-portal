@@ -13,9 +13,14 @@ const SECONDS = 1000;
 const CODE = '482913';
 const MOBILE = '9876500001';
 const END = new Date(T0 + 600 * SECONDS);
-const TEXT_END =
+const EMAIL_END =
   ' is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone.';
-const SMS_TEXT = `${CODE}${TEXT_END} - WBPRB`;
+const SMS_TEXT = smsText(CODE);
+
+// The approved text with the end time of the job in Indian time (R1-110).
+function smsText(code: string): string {
+  return `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR`;
+}
 
 function smsJob(change: Partial<JobPayload> = {}): JobPayload {
   return {
@@ -90,7 +95,7 @@ describe('the saved text of a message', () => {
       {
         status: 'sent',
         subject: 'WBPRB: your OTP for registration',
-        message_text: `${CODE}${TEXT_END}`,
+        message_text: `${CODE}${EMAIL_END}`,
         recipient: 'known@example.test',
         expires_at: END,
       },
@@ -119,7 +124,7 @@ describe('the saved text of a message', () => {
     ]);
   });
 
-  it('TC-R1-113-11 a Bengali text is saved code point for code point', async () => {
+  it('TC-R1-113-11 a Bengali value is saved code point for code point', async () => {
     const w = world();
     const start =
       '\u09A1\u09BC \u09DC \u0995\u09CD\u200D\u09B7 \' " \\ $1 {{applicationNo}} \u{1F600} ';
@@ -138,7 +143,7 @@ describe('the saved text of a message', () => {
 
     const [sent] = w.fe.sent;
     const [row] = await rowsOf(w, id);
-    expect(sent?.text.startsWith(driveName)).toBe(true);
+    expect(sent?.text.includes(driveName)).toBe(true);
     expect(row).toMatchObject({ status: 'sent', expires_at: null });
     expect(row?.message_text === sent?.text).toBe(true);
     expect(row?.subject === sent?.subject).toBe(true);
@@ -297,7 +302,7 @@ describe('the saved text of a message', () => {
 
     expect(await rowsOf(w, first)).toMatchObject([{ recipient: MOBILE, message_text: SMS_TEXT }]);
     expect(await rowsOf(w, second)).toMatchObject([
-      { recipient: '9876500002', message_text: `735164${TEXT_END} - WBPRB` },
+      { recipient: '9876500002', message_text: smsText('735164') },
     ]);
   });
 
@@ -324,7 +329,7 @@ describe('the saved text of a message', () => {
     await w.until(async () => (await w.queue.getFailedCount()) === 1);
     dumps.push(await w.dump());
 
-    const code = text.slice(0, 6);
+    const code = / is ([0-9]{6}) valid upto /.exec(text)?.[1] ?? '';
     expect(code).toMatch(/^[0-9]{6}$/);
     const [job] = await w.queue.getFailed();
     if (job === undefined) throw new Error('no failed job');
@@ -339,7 +344,7 @@ describe('the saved text of a message', () => {
     for (const place of places) {
       // The code as a separate value: a time stamp can have the same 6 digits in it.
       expect(place.split(/[^0-9A-Za-z]+/).includes(code)).toBe(false);
-      for (const secret of [MOBILE, 'is your OTP for']) {
+      for (const secret of [MOBILE, 'Your OTP for mobile verification']) {
         expect(place.includes(secret)).toBe(false);
       }
     }

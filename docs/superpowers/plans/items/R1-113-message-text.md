@@ -15,7 +15,7 @@ and to the row. The rights, the triggers and `templates.ts` do not change.
 
 **Spec:** design §14, §16, §17.1, §18. The brief `R1-113-message-text.brief.md` (D1, points 1 to 5, L1
 to L9) wins over the present text of §16 and §18; Task 4 updates that text. Test cases:
-`R1-113-message-text.test-cases.md` (28 cases, referred to by ID; do not copy their text here).
+`R1-113-message-text.test-cases.md` (32 cases, referred to by ID; do not copy their text here).
 R1-114 is not in scope.
 
 ## Global Constraints

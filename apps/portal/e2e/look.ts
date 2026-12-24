@@ -12,6 +12,8 @@ const LANGS = ['en', 'bn'] as const;
 const NOTHING = ':not(*)';
 /** The height of 1 line of the text of a link at the smallest text size (90 %), in px. */
 const TEXT_LINE = 16.9;
+/** The same for a link in a hint or in the error summary: their text is smaller. */
+const HINT_LINE = 14.9;
 
 export interface LookOptions {
   /** The origin of the page, without a slash at the end. */
@@ -22,6 +24,8 @@ export interface LookOptions {
   readonly inverse: string;
   /** The bands, panels and tiles that must have a visible border in High contrast. */
   readonly bordered: string;
+  /** The check reads more texts, controls and icons than this number. An empty page has only a few. */
+  readonly morePaintsThan?: number;
   /**
    * The parts of an earlier item that do not follow a rule of LOOK. The page has all other checks for
    * them. With no value, each part of the page follows each rule.
@@ -31,8 +35,22 @@ export interface LookOptions {
     readonly lowLines?: string;
     /** Links in a text or in a list: they are 1 line of text high (`TEXT_LINE`). */
     readonly textLinks?: string;
+    /** Links in the smaller text of a hint or of the error summary: 1 line high (`HINT_LINE`). */
+    readonly hintLinks?: string;
     /** Marks with a ring that is a `box-shadow`, also in High contrast. */
     readonly rings?: string;
+    /** Buttons that look like a link: an underlined text with no border and no fill. */
+    readonly textButtons?: string;
+    /** Fields with an arrow that is a gradient, also in High contrast (`.rb-select`). */
+    readonly arrows?: string;
+    /** The stored values of the test data in Latin letters: a Bengali page shows them as they are. */
+    readonly stored?: readonly string[];
+    /** Texts that end with an ellipsis; the full text is in their `title`. */
+    readonly ellipsis?: string;
+    /** Separators with no meaning (`aria-hidden`): no text contrast. */
+    readonly separators?: string;
+    /** The origin of the file store: the previews of the uploaded files. */
+    readonly files?: string;
   };
   /** The steps to the state of the page, after each load (for a state that has no path). */
   readonly prepare?: (page: Page, lang: 'en' | 'bn') => Promise<void>;
@@ -61,6 +79,15 @@ function findTextProblems(lowLines: string): string[] {
     );
     const box = element.getBoundingClientRect();
     if (own.length === 0 || (box.width <= 1 && box.height <= 1)) continue;
+    // A visually hidden part (1 x 1 px), for example the head of a table on a phone.
+    let hidden = false;
+    for (
+      let node = element.parentElement;
+      node !== null && node !== main;
+      node = node.parentElement
+    )
+      hidden ||= node.clientWidth <= 1 && getComputedStyle(node).overflow === 'hidden';
+    if (hidden) continue;
     const text = element.textContent.trim().slice(0, 50);
     if (getComputedStyle(element).display !== 'inline') {
       if (element.scrollWidth > element.clientWidth + 1) problems.push(`cut width: ${text}`);
@@ -94,13 +121,30 @@ interface Target {
   height: number;
   mainButton: boolean;
   textLink: boolean;
+  hintLink: boolean;
+}
+
+/** The texts of findReflowProblems for the elements that end with an ellipsis and have a title. */
+function readEllipsis(ellipsis: string): string[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(ellipsis))
+    .filter((element) => element.title === element.textContent)
+    .map(
+      (element) =>
+        `${element.tagName.toLowerCase()}: text cut (scrollWidth ${String(element.scrollWidth)} > clientWidth ${String(element.clientWidth)})`,
+    );
 }
 
 /** Each visible link, button and field of the page, except the skip link that has no focus. */
-function readTargets(textLinks: string): Target[] {
+function readTargets([textLinks, hintLinks]: readonly [string, string]): Target[] {
   const out: Target[] = [];
   const all = document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea');
-  for (const element of Array.from(all)) {
+  // A click on the label of a radio button, a checkbox or a file field is a click on the field.
+  const targets = Array.from(all, (element) =>
+    element.matches('[type="radio"], [type="checkbox"], [type="file"]')
+      ? (element.closest('label') ?? element)
+      : element,
+  );
+  for (const element of targets) {
     const box = element.getBoundingClientRect();
     if (box.width <= 1 || box.height <= 1 || box.bottom + window.scrollY <= 0) continue;
     out.push({
@@ -109,6 +153,7 @@ function readTargets(textLinks: string): Target[] {
       height: box.height,
       mainButton: element.matches('main .rb-btn'),
       textLink: element.matches(textLinks),
+      hintLink: element.matches(hintLinks),
     });
   }
   return out;
@@ -124,7 +169,7 @@ interface Paint {
 }
 
 /** The colours of the texts, of the edges of the controls and of the icons of `main`. */
-function readPaints(): Paint[] {
+function readPaints([textButtons, separators]: readonly [string, string]): Paint[] {
   const clear = (colour: string): boolean =>
     colour === 'transparent' || /^rgba\(.*, 0\)$/.test(colour);
   const fillOf = (element: Element): string[] => {
@@ -155,11 +200,14 @@ function readPaints(): Paint[] {
     const own = Array.from(element.childNodes).some(
       (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
     );
-    if (own) add({ name, kind: 'text', colours: [style.color], grounds: groundOf(element) });
+    if (own && !element.matches(separators))
+      add({ name, kind: 'text', colours: [style.color], grounds: groundOf(element) });
     if (element.matches('svg')) {
       add({ name: 'icon', kind: 'edge', colours: [style.color], grounds: groundOf(element) });
     }
-    if (element.matches('.rb-btn, input, select, textarea')) {
+    if (element.matches('.rb-btn, input, select, textarea') && !element.matches(textButtons)) {
+      // A visually hidden file field: its label is the button.
+      if (element.clientWidth <= 1) continue;
       const border = parseFloat(style.borderTopWidth) > 0 ? [style.borderTopColor] : [];
       const colours = [...border, ...fillOf(element)].filter((colour) => !clear(colour));
       add({ name, kind: 'edge', colours, grounds: groundOf(element.parentElement) });
@@ -169,7 +217,7 @@ function readPaints(): Paint[] {
 }
 
 /** What `main` must not have in High contrast, and the bands, panels and tiles with no visible border. */
-function findContrastProblems([bordered, rings]: readonly [string, string]): {
+function findContrastProblems([bordered, rings, arrows]: readonly [string, string, string]): {
   effects: string[];
   borders: Paint[];
 } {
@@ -177,7 +225,8 @@ function findContrastProblems([bordered, rings]: readonly [string, string]): {
   for (const element of Array.from(document.querySelectorAll('main, main *'))) {
     const style = getComputedStyle(element);
     const name = `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`;
-    if (style.backgroundImage.includes('gradient')) effects.push(`${name}: gradient`);
+    if (style.backgroundImage.includes('gradient') && !element.matches(arrows))
+      effects.push(`${name}: gradient`);
     if (style.boxShadow !== 'none' && !element.matches(rings)) effects.push(`${name}: box-shadow`);
     if (style.textShadow !== 'none') effects.push(`${name}: text-shadow`);
   }
@@ -209,8 +258,10 @@ function expectContrast(paints: readonly Paint[], text: number, label: string): 
 }
 
 /** The visible texts and names with a Latin letter or digit that are not in [lang=en] or .rb-id. */
-function findLatin(): string[] {
+function findLatin(stored: readonly string[]): string[] {
   const found: string[] = [];
+  const isLatin = (text: string): boolean =>
+    /[A-Za-z0-9]/.test(stored.reduce((rest, value) => rest.replaceAll(value, ''), text));
   // A-, A and A+ are the signs of the buttons of the text size; their names are in Bengali. The name
   // of the candidate in the header stays as the candidate typed it.
   // The page with JavaScript does not show the text of a noscript.
@@ -219,11 +270,11 @@ function findLatin(): string[] {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     const text = (node.textContent ?? '').trim();
-    if (/[A-Za-z0-9]/.test(text) && node.parentElement?.closest(outside) === null) found.push(text);
+    if (isLatin(text) && node.parentElement?.closest(outside) === null) found.push(text);
   }
   for (const element of Array.from(document.querySelectorAll('main [aria-label], main [title]'))) {
     const text = `${element.getAttribute('aria-label') ?? ''}${element.getAttribute('title') ?? ''}`;
-    if (/[A-Za-z0-9]/.test(text) && element.closest(outside) === null) found.push(text);
+    if (isLatin(text) && element.closest(outside) === null) found.push(text);
   }
   return found;
 }
@@ -243,15 +294,27 @@ async function expectHeadings(page: Page, label: string): Promise<void> {
 /** Tab reaches each control of the page in the order of the page, and each has the correct ring. */
 async function expectFocus(page: Page, inverse: string, label: string): Promise<void> {
   const wanted = await page.evaluate(() => {
-    const selector = 'a[href], button, input, select, textarea, [tabindex="0"]';
+    const selector = 'a[href], button, input, select, textarea, summary, [tabindex="0"]';
     const list = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
-      (element) => element.getClientRects().length > 0 && !element.matches(':disabled'),
+      (element) =>
+        element.getClientRects().length > 0 &&
+        element.checkVisibility() &&
+        !element.matches(':disabled'),
     );
-    for (const [index, element] of list.entries()) element.dataset['look'] = String(index);
+    // Tab stops 1 time in a group of radio buttons: at the checked one, or at the first one.
+    const stops = list.filter((element) => {
+      if (!(element instanceof HTMLInputElement) || element.type !== 'radio') return true;
+      const group = list.filter(
+        (one): one is HTMLInputElement =>
+          one instanceof HTMLInputElement && one.type === 'radio' && one.name === element.name,
+      );
+      return element === (group.find((one) => one.checked) ?? group[0]);
+    });
+    for (const [index, element] of stops.entries()) element.dataset['look'] = String(index);
     // The next Tab starts at the top of the page.
     window.scrollTo(0, 0);
     (document.activeElement as HTMLElement | null)?.blur();
-    return list.map((element) => element.textContent.trim().slice(0, 40));
+    return stops.map((element) => (element.id || element.textContent.trim()).slice(0, 40));
   });
   for (const [index, name] of wanted.entries()) {
     await page.keyboard.press('Tab');
@@ -305,16 +368,25 @@ async function expectLayout(
   label: string,
   known: NonNullable<LookOptions['known']>,
 ): Promise<void> {
-  expect.soft(await page.evaluate(findReflowProblems, width), `${label} reflow`).toEqual([]);
+  const cut = await page.evaluate(readEllipsis, known.ellipsis ?? NOTHING);
+  const reflow = await page.evaluate(findReflowProblems, width);
+  expect
+    .soft(
+      reflow.filter((one) => !cut.includes(one)),
+      `${label} reflow`,
+    )
+    .toEqual([]);
   expect
     .soft(await page.evaluate(findTextProblems, known.lowLines ?? NOTHING), `${label} texts`)
     .toEqual([]);
   const least = width < 768 ? 43.9 : 24;
-  for (const target of await page.evaluate(readTargets, known.textLinks ?? NOTHING)) {
+  const links = [known.textLinks ?? NOTHING, known.hintLinks ?? NOTHING] as const;
+  for (const target of await page.evaluate(readTargets, links)) {
     const name = `${label} ${target.name}`;
+    const line = target.hintLink ? HINT_LINE : TEXT_LINE;
     expect
       .soft(Math.min(target.width, target.height), name)
-      .toBeGreaterThanOrEqual(target.textLink ? TEXT_LINE : least);
+      .toBeGreaterThanOrEqual(target.hintLink || target.textLink ? line : least);
     if (width >= 768 && size === '100' && target.mainButton) {
       expect.soft(target.height, `${name} height`).toBeCloseTo(38, 0);
     }
@@ -327,14 +399,22 @@ export async function expectLook(
   options: LookOptions,
   name: string,
 ): Promise<void> {
-  const { origin, path, inverse, bordered, known = {} } = options;
+  const { origin, path, inverse, bordered, morePaintsThan = 3, known = {} } = options;
   const rings = known.rings ?? NOTHING;
+  const arrows = known.arrows ?? NOTHING;
+  const textButtons = known.textButtons ?? NOTHING;
+  const separators = known.separators ?? NOTHING;
   const page = await context.newPage();
   const csp = collectCspMessages(page);
   const foreign: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
-    if (!url.startsWith(`${origin}/`) && !url.startsWith('data:')) foreign.push(url);
+    if (
+      !url.startsWith(`${origin}/`) &&
+      !url.startsWith('data:') &&
+      !(known.files !== undefined && url.startsWith(`${known.files}/`))
+    )
+      foreign.push(url);
   });
   const load = async (lang: 'en' | 'bn', label: string): Promise<void> => {
     const res = await page.goto(`${origin}${path(lang)}`);
@@ -358,20 +438,23 @@ export async function expectLook(
         await expectLayout(page, width, '100', label, known);
         await expectHeadings(page, label);
         await expectShell(page, label);
-        const paints = await page.evaluate(readPaints);
-        expect(paints.length, label).toBeGreaterThan(3);
+        const paints = await page.evaluate(readPaints, [textButtons, separators] as const);
+        expect(paints.length, label).toBeGreaterThan(morePaintsThan);
         expectContrast(paints, theme === 'contrast' ? 7 : 4.5, label);
         if (theme === 'contrast') {
           const { effects, borders } = await page.evaluate(findContrastProblems, [
             bordered,
             rings,
+            arrows,
           ] as const);
           expect.soft(effects, `${label} effects`).toEqual([]);
           expect(borders.length, label).toBeGreaterThan(0);
           expectContrast(borders, 7, `${label} border`);
         }
         if (lang === 'bn') {
-          expect.soft(await page.evaluate(findLatin), `${label} Latin`).toEqual([]);
+          expect
+            .soft(await page.evaluate(findLatin, known.stored ?? []), `${label} Latin`)
+            .toEqual([]);
         }
         // The document only: Next.js has a style in the shadow root of <next-route-announcer>.
         const styled = await page.evaluate(() =>
@@ -423,8 +506,9 @@ export async function expectLook(
     );
     expect.soft(moving, `${label} motion`).toEqual([]);
     const { borders, effects } = await page.evaluate(findContrastProblems, [
-      `main .rb-btn, ${bordered}`,
+      `main .rb-btn:not(${textButtons}), ${bordered}`,
       rings,
+      arrows,
     ] as const);
     expect
       .soft(

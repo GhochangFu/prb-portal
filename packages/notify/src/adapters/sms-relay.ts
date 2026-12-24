@@ -128,7 +128,7 @@ export function createSmsRelayAdapter(options: {
     provider: 'relay',
     timeoutMs,
     async send(message) {
-      if (message.header !== SMS_RELAY_HEADER) {
+      if (!message.registered || message.header !== SMS_RELAY_HEADER) {
         throw new PermanentSendError('sms_template_not_registered', 'sms_template_not_registered');
       }
       const number = relayNumber(message.to);

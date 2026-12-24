@@ -15,7 +15,8 @@ import {
   CONTACT_CHANGE,
   PASSWORD,
   RESET_COMPLETE,
-  SECURITY_DLT_ID,
+  OTP_DLT_ID,
+  PASSWORD_DLT_ID,
   contactToken,
   sendOf,
 } from './account-flows.js';
@@ -134,7 +135,7 @@ async function resetTokenOf(w: AccountWorld, mobile: string): Promise<string> {
   await w.idle();
   const message = w.fs.sent
     .slice(before)
-    .filter((m) => m.to === `+91${mobile}` && m.dltTemplateId !== SECURITY_DLT_ID)
+    .filter((m) => m.to === `+91${mobile}` && m.dltTemplateId === OTP_DLT_ID)
     .at(-1);
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the mobile number');
@@ -745,7 +746,7 @@ describe('the session', () => {
     expect(await sessionsOf(w, a1.id)).toEqual([]);
     await w.idle();
     // The notice of the reset and the notice of the change.
-    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(2);
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID)).toHaveLength(2);
 
     // (b) A change of mobile commits; before its rotation a reset of the new number commits.
     const k3 = await w.login(c, '9876500001', P4);

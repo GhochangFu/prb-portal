@@ -11,8 +11,10 @@ import {
   R1_105_KEYS,
   R1_97_ACCOUNT_KEYS,
   R1_97_DASH_KEYS,
+  R1_97_EDIT_KEYS,
   R1_97_HOME_KEYS,
   R1_97_KEYS,
+  beforeR197,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -150,6 +152,17 @@ const DASH_EN: Messages = {
   'dashboard.dates.unavailable': 'The dates are not available now. Try again in a few minutes.',
 };
 
+/** The texts of a drive with an edit window (owner answer Q10), in the order of the file. */
+const EDIT_EN: Messages = {
+  'preview.lockEdit.one':
+    'After you submit, you can change some answers 1 time, only in this period: {from} to {to}.',
+  'preview.lockEdit.many':
+    'After you submit, you can change some answers up to {count} times, only in this period: {from} to {to}.',
+  'preview.lockEdit.fields': 'Answers that you can change: {fields}.',
+  'submit.lockedEdit':
+    'You submitted this application. You can change some answers only in the edit window.',
+};
+
 /** The texts of the live password rule at sign-up (plan Task D0), in the order of the file. */
 const ACCOUNT_EN: Messages = {
   'account.password.rule.length': 'At least {min} characters',
@@ -169,9 +182,9 @@ describe('the texts of R1-97', () => {
         ['bn', bn],
       ] as const) {
         // R1-105 came later.
-        const old = Object.entries(messages).filter(
-          ([key]) => !pair.keys.includes(key) && !R1_105_KEYS.includes(key),
-        );
+        const old = Object.entries(messages)
+          .filter(([key]) => !pair.keys.includes(key) && !R1_105_KEYS.includes(key))
+          .map(beforeR197);
         expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(
           pair.sha256[lang],
         );
@@ -204,7 +217,7 @@ describe('the texts of R1-97', () => {
   it('TC-R1-97-58 (keys of B) the dashboard has each key of the plan, in order, in the 2 files', () => {
     expect(R1_97_DASH_KEYS).toEqual(Object.keys(DASH_EN));
     // In R1_97_KEYS: TC-R1-97-41 checks the languages, the placeholders and the forbidden words.
-    expect(R1_97_KEYS).toEqual([...R1_97_HOME_KEYS, ...R1_97_DASH_KEYS]);
+    expect(R1_97_KEYS).toEqual([...R1_97_HOME_KEYS, ...R1_97_DASH_KEYS, ...R1_97_EDIT_KEYS]);
     const en = readMessages('packages/ui/i18n/en.json');
     const bn = readMessages('packages/ui/i18n/bn.json');
     const isDash = (key: string): boolean => R1_97_DASH_KEYS.includes(key);
@@ -217,6 +230,21 @@ describe('the texts of R1-97', () => {
     }
     // No promise of an SMS: no data exists for it.
     for (const key of R1_97_DASH_KEYS) expect(en[key], key).not.toMatch(/\bSMS\b/i);
+  });
+
+  it('TC-R1-97-71 (keys of C) the texts of a drive with an edit window, in order, in the 2 files', () => {
+    expect(R1_97_EDIT_KEYS).toEqual(Object.keys(EDIT_EN));
+    const en = readMessages('packages/ui/i18n/en.json');
+    const bn = readMessages('packages/ui/i18n/bn.json');
+    const isEdit = (key: string): boolean => R1_97_EDIT_KEYS.includes(key);
+    expect(Object.fromEntries(Object.entries(en).filter(([key]) => isEdit(key)))).toEqual(EDIT_EN);
+    expect(Object.keys(bn).filter(isEdit)).toEqual(R1_97_EDIT_KEYS);
+    // The 2 texts of the limit have 1 meaning in the 2 languages: a period, never "cannot".
+    for (const key of ['preview.lockEdit.one', 'preview.lockEdit.many']) {
+      expect(bn[key], key).toContain('{from} থেকে {to}');
+      expect(bn[key], key).not.toContain('পারবেন না');
+      expect(en[key], key).not.toContain('cannot');
+    }
   });
 
   it('TC-R1-97-86 (keys of D) the account files have each key of the password rule, in order', () => {

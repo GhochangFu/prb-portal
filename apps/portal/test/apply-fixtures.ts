@@ -200,6 +200,8 @@ export function draftView(code = 'wbp_cons_2024', changes: Partial<DraftView> = 
     advertisementNo: file.advertisementNo,
     window: 'open',
     closesAt: file.closesAt,
+    // No drive of drives/ has a field that an edit can change.
+    editWindow: null,
     savedAt: null,
     form,
     values: { ...P1_FORM },

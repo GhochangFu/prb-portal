@@ -46,6 +46,8 @@ const DRAFT_KEYS = [
   'advertisementNo',
   'window',
   'closesAt',
+  // R1-97 (owner answer Q10): the edit after the submit, null for a drive with no edit.
+  'editWindow',
   'savedAt',
   'form',
   'values',

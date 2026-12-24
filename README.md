@@ -1243,15 +1243,15 @@ The OTP service adds 1 job `send` to the queue `notification` for each accepted 
 `{ v: 1, enc }`: the payload is encrypted with `NOTIFY_JOB_KEY` (AES-256-GCM, bound to the job ID).
 Only the OTP service and the worker can read it. An OTP job has the priority 1, another message 10.
 
-| Result of a send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What the worker does                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
-| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx; also a ZeptoMail connection error, time-out (10 s), answer 429 or 5xx; also an SMS relay connection error, time-out (10 s), answer 429 or 5xx), or `send_error` (an adapter error of another class)                                                                                                                                                                                                                                                                                                                                                                 | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
-| Permanent error: `permanent_send_error` (also an SMTP answer 5xx; also each other ZeptoMail answer 3xx or 4xx; also each other SMS relay answer 3xx or 4xx), `smtp_tls_required` (the server has no TLS, see [Adapters](#adapters)), `zeptomail_key_refused` (answer 401), `zeptomail_unexpected_answer` (a 2xx answer without the code `EM_104`), `sms_relay_ip_refused` (answer 403), `sms_relay_not_accepted` (a 2xx answer without the status `OK`), `sms_relay_number_failed` (the status `OK`, but a state of the number that is not `success`), `sms_template_not_registered` (the template has no registered header), or a template error (a `NotifyError` code) | No retry. 1 row `failed` with the code as `error_code`. Log `notification_failed`.                                                                                              |
-| The OTP expired before the send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
-| The job data cannot be read (`invalid_job_payload`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
-| A row for the job exists already                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | No send. Log `notification_duplicate`.                                                                                                                                          |
-| The log row cannot be written (`log_store_error`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Retry as a transient error.                                                                                                                                                     |
+| Result of a send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | What the worker does                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 1 row `sent`. Log `notification_sent`.                                                                                                                                          |
+| Transient error: `transient_send_error` (also an SMTP connection error, a time-out or an answer 4xx; also a ZeptoMail connection error, time-out (10 s), answer 429 or 5xx; also an SMS relay connection error, time-out (10 s), answer 429 or 5xx), or `send_error` (an adapter error of another class)                                                                                                                                                                                                                                                                                                                                                                                      | Retry after `NOTIFY_BACKOFF_MS`, then after 2 times, 4 times ... that wait, up to `NOTIFY_ATTEMPTS` attempts. Log `notification_retry`. After the last attempt: 1 row `failed`. |
+| Permanent error: `permanent_send_error` (also an SMTP answer 5xx; also each other ZeptoMail answer 3xx or 4xx; also each other SMS relay answer 3xx or 4xx), `smtp_tls_required` (the server has no TLS, see [Adapters](#adapters)), `zeptomail_key_refused` (answer 401), `zeptomail_unexpected_answer` (a 2xx answer without the code `EM_104`), `sms_relay_ip_refused` (answer 403), `sms_relay_not_accepted` (a 2xx answer without the status `OK`), `sms_relay_number_failed` (the status `OK`, but a state of the number that is not `success`), `sms_template_not_registered` (the text waits for approval, or the header is not `WBPRBR`), or a template error (a `NotifyError` code) | No retry. 1 row `failed` with the code as `error_code`. Log `notification_failed`.                                                                                              |
+| The OTP expired before the send                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | No send. 1 row `expired`. Log `notification_expired`.                                                                                                                           |
+| The job data cannot be read (`invalid_job_payload`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | No retry and no row (the recipient is not known). Log `notification_failed`.                                                                                                    |
+| A row for the job exists already                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | No send. Log `notification_duplicate`.                                                                                                                                          |
+| The log row cannot be written (`log_store_error`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Retry as a transient error.                                                                                                                                                     |
 
 A send is "1 time or more": if the row insert fails after a send, the retry sends the same code
 again. BullMQ keeps the last 1000 completed and the last 5000 failed jobs.
@@ -1282,8 +1282,8 @@ or `memory` sends no real message. The value must be exactly `true` or `false`; 
 the start. The OTP service does not read this setting.
 
 A production worker sets `SMS_ADAPTER=relay`, and `EMAIL_ADAPTER` to `zeptomail` or `smtp`. It
-starts without `NOTIFY_ALLOW_FAKE_SENDERS`. Until package 2 of R1-110, the relay adapter sends no
-portal SMS (see [SMS relay](#sms-relay)).
+starts without `NOTIFY_ALLOW_FAKE_SENDERS`. The relay adapter does not send an SMS text that waits
+for approval (see [SMS relay](#sms-relay)).
 
 A worker can also have neither `SMS_ADAPTER` nor `EMAIL_ADAPTER` (not set, or empty). Then the
 worker starts without the notification worker and reads no other notify setting (the 2 keys are not
@@ -1354,11 +1354,27 @@ The adapter sends `POST <SMS_RELAY_URL>/api/Notification/send-smsserv-php` as JS
 follows no redirect. The time limit of a call is 10 s, and the adapter reads at most 64 KiB of the
 answer.
 
-- **The guard.** The adapter sends only a message with the header `WBPRBR`. The present templates
-  have a test header, so each portal SMS gets 1 row `failed` with `sms_template_not_registered`,
-  with no request and no retry. The e-mail goes out, and the action of the candidate does not fail.
-  Do not use the relay for candidates before package 2 of R1-110: package 2 puts the approved texts
-  in the templates.
+- **The guard.** The adapter sends only a registered text with the header `WBPRBR`. It refuses each
+  other message with `sms_template_not_registered`, with no request and no retry. Today these are
+  the 3 codes of the text WBPRB_ACC_ALERT, which waits for approval (see
+  [DLT values](#dlt-values)): each SMS gets 1 row `failed`, and the action of the candidate does not
+  fail. A notice that also has an e-mail still goes out by e-mail. **A candidate who changes the
+  mobile number gets no notice at all,** because that change sends only SMS (see
+  [Notices](#notices)).
+- **Before each deploy,** run the check of the SMS templates (after `pnpm build`):
+
+  ```bash
+  pnpm --filter @prb/notify cli check-sms-templates
+  ```
+
+  In the worker container, use `node node_modules/@prb/notify/dist/cli.js check-sms-templates`. The
+  command needs no setting, no database and no network, and it sends nothing. It prints 1 JSON line
+  for each SMS template, with `code`, `approvedText`, `dltTemplateId` (`null` when the text is not
+  registered) and `registered`. The exit code 0 means that each template is registered. The
+  exit code 1 means that a template is not registered: the lines with `"registered":false` show
+  which one. The relay adapter does not send these SMS. The worker writes the same codes in the log
+  line `sms_templates_not_registered` at each start with `SMS_ADAPTER=relay`.
+
 - **The IP list.** The relay permits only the IP addresses on its list. The worker needs a
   fixed outgoing IP address (R1-32), and the company team puts it on the list.
 - **`sms_relay_ip_refused`:** the relay answered 403: the IP address of the worker is not on the
@@ -1430,6 +1446,8 @@ has the message, for questions of candidates and for queries:
   message itself has the code.
 - The text is null when it cannot be made (a template error, see `error_code`) or when it has the
   character U+0000, which PostgreSQL cannot store. The row is there all the same.
+- An SMS that is not sent because its text waits for approval (`sms_template_not_registered`) has a
+  `failed` row with its text.
 - A row from before this migration has no text and cannot get one later.
 - A `failed` or `expired` SMS whose template is not known has a null `dlt_template_id`.
 - The index `notification_log_recipient_idx` is for a search by recipient and time. The search page
@@ -1457,37 +1475,69 @@ has the message, for questions of candidates and for queries:
 No line holds a code, a token, a full recipient, a message text, a key or the message of an
 error. Only the row of `notification_log` has the text and the full recipient.
 
-| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                                                         |
-| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                                           |
-| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                                   |
-| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                                                |
-| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                                                     |
-| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                                              |
-| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                                               |
-| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                                                 |
-| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                                                      |
-| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).                              |
-| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. An adapter `fake` or `memory` sends no real message. Expected on a staging system only. |
+| Event                               | Level | Fields                                                                                                               | What it means and what to do                                                                                                                                      |
+| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `otp_request`                       | info  | `purpose`, `channel`, `recipientMasked`, `ip`, `result` (`accepted`, `limited`), `requestId`                         | OTP service. A request. Many `limited` lines from 1 `ip` can be an attack.                                                                                        |
+| `otp_verify`                        | info  | the same; `result` `verified`, `invalid` or `limited`                                                                | OTP service. A verify. Many `invalid` lines for 1 recipient can be a guess attack.                                                                                |
+| `otp_request_failed`                | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The request gave `500` (for example Redis does not answer). Check Redis.                                                                             |
+| `otp_verify_failed`                 | error | `errorName`, `errorCode`, `requestId`                                                                                | OTP service. The verify gave `500`. Check Redis.                                                                                                                  |
+| `notification_sent`                 | info  | `jobId`, `attempt`, `channel`, `templateCode`, `purpose`, `provider`                                                 | Worker. The message is sent. No action.                                                                                                                           |
+| `notification_retry`                | warn  | the same and `errorCode`                                                                                             | Worker. An attempt failed; BullMQ tries again. Check the provider when it comes often.                                                                            |
+| `notification_expired`              | warn  | the same                                                                                                             | Worker. The OTP expired in the queue. Many lines: the worker is too slow or stopped.                                                                              |
+| `notification_duplicate`            | warn  | the same                                                                                                             | Worker. The job ran again after its row was written. No action.                                                                                                   |
+| `notification_failed`               | error | `jobId`, `attempt`, `errorCode`, the payload fields when readable; `errorName` and `causeCode` for `log_store_error` | Worker. The message is not sent. Read `errorCode`. `invalid_job_payload` after a key change is expected (see Settings).                                           |
+| `notification_fake_senders_enabled` | warn  | `smsAdapter`, `emailAdapter`                                                                                         | Worker, at each start with `NOTIFY_ALLOW_FAKE_SENDERS=true`. An adapter `fake` or `memory` sends no real message. Expected on a staging system only.              |
+| `sms_templates_not_registered`      | warn  | `templateCodes`                                                                                                      | Worker, at each start with `SMS_ADAPTER=relay` when an SMS text waits for approval. The relay adapter does not send these templates. See [SMS relay](#sms-relay). |
 
 ### DLT values
 
-The SMS templates are in `packages/notify/src/templates.ts`: `otp_registration_sms`,
-`otp_password_reset_sms` and `otp_contact_change_sms`, with the header `WBPRBT`. The OTP service and the
-worker refuse to start when an SMS template has no valid DLT template ID (19 digits) or header.
-The entity ID, the header, the template IDs and the texts are **fake**. The Board registers the
-DLT entity, the header and the templates with its SMS provider, in English and Bengali (owner
-decision O6). Put the real values in the registry after the DLT registration. Do not copy a value
-or a secret of the legacy system into the repository.
+The SMS templates are in `packages/notify/src/templates.ts`. Each one sends exactly 1 of the 5
+approved texts of the Board, with the DLT template ID of that text and the header `WBPRBR`. 1 of
+the 5, WBPRB_ACC_ALERT, still waits for approval. Never change a word, a space or a point of a
+text. The texts are in English only, and no message has a password. A value has 1 to 30 characters.
 
-The OTP texts give the life of a code from `OTP_TTL_SECONDS` (owner review 2 M6):
-`Math.floor(OTP_TTL_SECONDS / 60)` minutes, at least 1, so a text never gives more time than the
-code has ("1 minute" for 1). The worker makes the texts from its own `OTP_TTL_SECONDS`
-(`templatesFor` of `@prb/notify`), so the OTP service, the candidate group and the worker must
-have the same value. With the default 600 the 3 SMS texts are, for example,
-`{#var#} is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB`.
-A DLT template text is fixed, so register the texts with the minutes of the value that you
-deploy. A change of `OTP_TTL_SECONDS` that changes the minutes needs new registered texts first.
+| Approved text        | Text                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WBPRB_OTP_VALIDATE` | `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is {#var#} valid upto {#var#}. Please do not share it with anyone. WBPRBR` |
+| `WBPRB_ACC_`         | `Your account creation is successful. UID: {#var#}, PWD: {#var#} for West Bengal Police Recruitment Board. Thank you.`                                          |
+| `WBPRB_APPLSUB`      | `Your Application form Sl.No - {#var#} is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB`  |
+| `WBPRB_newpwd`       | `Your new password for the UID : {#var#} is {#var#} for West Bengal Police Recruitment Board. Thank you.`                                                       |
+| `WBPRB_ACC_ALERT`    | `A change of your {#var#} for West Bengal Police Recruitment Board was {#var#}. If it was not you, contact the WBPRB helpdesk at once. WBPRB`                   |
+
+| SMS template code                | Approved text        | DLT template ID       | Values, in order                            |
+| -------------------------------- | -------------------- | --------------------- | ------------------------------------------- |
+| `otp_registration_sms`           | `WBPRB_OTP_VALIDATE` | `1207166005457296983` | the code; the end time                      |
+| `otp_password_reset_sms`         | `WBPRB_OTP_VALIDATE` | `1207166005457296983` | the code; the end time                      |
+| `otp_contact_change_sms`         | `WBPRB_OTP_VALIDATE` | `1207166005457296983` | the code; the end time                      |
+| `otp_application_edit_sms`       | `WBPRB_OTP_VALIDATE` | `1207166005457296983` | the code; the end time                      |
+| `otp_contact_request_sms`        | `WBPRB_OTP_VALIDATE` | `1207166005457296983` | the code; the end time                      |
+| `account_registered_sms`         | `WBPRB_ACC_`         | `1207166005430640863` | the registration number; `as chosen by you` |
+| `account_password_changed_sms`   | `WBPRB_newpwd`       | `1207166005406234130` | the registration number; `now active`       |
+| `account_security_notice_sms`    | `WBPRB_ACC_ALERT`    | waits for approval    | `contact details`; `completed`              |
+| `application_complete_sms_en`    | `WBPRB_APPLSUB`      | `1207166005441553170` | the application number                      |
+| `application_complete_sms_bn`    | `WBPRB_APPLSUB`      | `1207166005441553170` | the application number                      |
+| `application_edited_sms_en`      | `WBPRB_APPLSUB`      | `1207166005441553170` | the application number                      |
+| `application_edited_sms_bn`      | `WBPRB_APPLSUB`      | `1207166005441553170` | the application number                      |
+| `contact_request_warning_sms_en` | `WBPRB_ACC_ALERT`    | waits for approval    | `contact details`; `requested`              |
+| `contact_request_done_sms_en`    | `WBPRB_ACC_ALERT`    | waits for approval    | `contact details`; `completed`              |
+
+- **The `_bn` codes** (SMS and e-mail) give the English text. No new job uses them: they stay only
+  for a job that waits in the queue at the deploy.
+- **A text that waits for approval** has `registered: false` and a placeholder ID, because
+  `notification_log` needs 19 digits. The `fake` adapter sends it, and the `relay` adapter refuses
+  it (see [SMS relay](#sms-relay)). When the text has its DLT template ID, put the ID and
+  `registered: true` in `APPROVED_SMS_TEXTS` of `templates.ts`.
+- **The start check.** The OTP service and the worker refuse to start when an SMS template has no
+  valid DLT template ID (19 digits) or header, or when a registered text has a placeholder ID.
+- **The end time of an OTP SMS** is the time when the code expires, in Indian time, as
+  `dd/MM/yyyy HH:mm:ss`. It comes from the job, so it does not depend on the settings of the worker.
+- **The OTP e-mails** give the life of a code from `OTP_TTL_SECONDS` (owner review 2 M6):
+  `Math.floor(OTP_TTL_SECONDS / 60)` minutes, at least 1, so a text never gives more time than the
+  code has ("1 minute" for 1). The worker makes these texts from its own `OTP_TTL_SECONDS`
+  (`templatesFor` of `@prb/notify`), so the OTP service, the 2 groups of the API and the worker must
+  have the same value.
+
+Do not copy a secret of the legacy system into the repository.
 
 ### Dev emails (Mailpit)
 
@@ -1703,7 +1753,8 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`.                                                                                                        |
 
 `OTP_TTL_SECONDS` is 600 by default (10 minutes): see [OTP and notifications](#settings-1). The OTP
-texts give its whole minutes (see [DLT values](#dlt-values)).
+e-mails give its whole minutes, and an OTP SMS gives the end time of the code (see
+[DLT values](#dlt-values)).
 
 #### Aadhaar keys
 
@@ -2002,15 +2053,17 @@ commit of a change, the line has `changeCommitted: true`: the change is done, bu
 
 After a change the candidate group adds notice jobs to the queue `notification` (owner answer
 Q11); the worker sends them. An error of the queue does not fail the answer
-(`notice_enqueue_failed`). The DLT template IDs are **fake** until the DLT registration (see
-[DLT values](#dlt-values)).
+(`notice_enqueue_failed`). The texts of the SMS are in [DLT values](#dlt-values). An SMS text that
+waits for approval does not go out through the relay (see [SMS relay](#sms-relay)). Until then, a
+change of the mobile number gives no notice on any channel.
 
-| Template                        | Channel | DLT template ID       | When                                                                                                                                                                                                  |
-| ------------------------------- | ------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account_registered_sms`        | sms     | `1007000000000000014` | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
-| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                                                                         |
-| `account_security_notice_sms`   | sms     | `1007000000000000015` | After a password reset or a password change (to the mobile number); after a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
-| `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                                                                                             |
+| Template                        | Channel | DLT template ID       | When                                                                                                                              |
+| ------------------------------- | ------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `account_registered_sms`        | sms     | `1207166005430640863` | After a registration, with the variable `registrationNumber`.                                                                     |
+| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                     |
+| `account_password_changed_sms`  | sms     | `1207166005406234130` | After a password reset or a password change of a candidate (to the mobile number), with the variable `registrationNumber`.        |
+| `account_security_notice_sms`   | sms     | waits for approval    | After a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number). |
+| `account_security_notice_email` | email   | —                     | After a change of the e-mail address, to the old address.                                                                         |
 
 ## Candidate profile
 
@@ -2686,8 +2739,9 @@ completed job (for example a confirmation job that ran before the payment was co
 
 The confirmation goes out only for a complete application: `state = 'submitted'` and
 `payment_state` `not_required` (after R1-69) or `paid` (after R1-18). The job adds the SMS and the
-e-mail to the queue `notification` of R1-05 (templates `application_complete_sms_en|bn` and
-`application_complete_email_en|bn`) and then writes the 2 rows of `application_message`. A
+e-mail to the queue `notification` of R1-05 (templates `application_complete_sms_en` and
+`application_complete_email_en`, in English for each language of the candidate) and then writes the
+2 rows of `application_message`. A
 candidate with no e-mail address gets a row `skipped` for the e-mail.
 
 ### The object store
@@ -3878,7 +3932,7 @@ and the date of birth, then the 2 codes. The page is the same with and without a
 request. The values are only in the memory of the page: not in a URL, a cookie or a browser storage.
 While a request is open, `/profile` and `/dashboard` show a banner with the kind of the change, its
 first possible time and the button "This was not me", which ends the request after a question. The
-SMS and the e-mail are English only and name these 2 labels, so the Bengali pages show the English
+e-mails are English only and name these 2 labels, so the Bengali pages show the English
 label in brackets after the Bengali label.
 
 The risk: when both values are lost, each code goes to a value that 1 staff member entered. The
@@ -4024,22 +4078,24 @@ reason. An error line has `errorName` and `errorCode`. In `contact_review_error`
 
 ### Messages of the contact change requests
 
-The SMS and e-mail texts of this flow are in English only (owner decision of 2026-12-23). The DLT
-template IDs and the header are **placeholders** (see [DLT values](#dlt-values)). The message that
+The SMS and e-mail texts of this flow are in English only (owner decision of 2026-12-23). The SMS
+texts are approved texts (see [DLT values](#dlt-values)). The message that
 tells how to confirm has the portal address (`PORTAL_ORIGIN` of the admin group), so it goes only by
 e-mail: to the present address when only the mobile number is lost, else to the new address. No SMS
-has the address (owner answer of 2026-12-23). Before production, the Board must register a DLT
-text for each SMS, above all for the warning to the old number.
+has the address (owner answer of 2026-12-23). The text of the
+warning SMS and of the final SMS, WBPRB_ACC_ALERT, waits for approval: until it has its DLT template
+ID, these 2 SMS do not go out through the relay, and only the e-mails go out. Thus an old mobile
+number gets no warning (see [SMS relay](#sms-relay)).
 
 | Template                             | Channel | DLT template ID       | When                                                                                                  |
 | ------------------------------------ | ------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `otp_contact_request_sms`            | sms     | `1007000000000000021` | The code to the mobile number                                                                         |
+| `otp_contact_request_sms`            | sms     | `1207166005457296983` | The code to the mobile number                                                                         |
 | `otp_contact_request_email`          | email   | —                     | The code to the e-mail address                                                                        |
-| `contact_request_warning_sms_en`     | sms     | `1007000000000000022` | The create, to the old number                                                                         |
+| `contact_request_warning_sms_en`     | sms     | waits for approval    | The create, to the old number                                                                         |
 | `contact_request_warning_email`      | email   | —                     | The create, to the old address                                                                        |
 | `contact_request_message_email`      | email   | —                     | The create of `mobile` (to the present address) or `email` (to the new address), with `portalAddress` |
 | `contact_request_message_wait_email` | email   | —                     | The create of `both`, to the new address, with `portalAddress` and `completableFrom`                  |
-| `contact_request_done_sms_en`        | sms     | `1007000000000000028` | The completion, to the old and the present value                                                      |
+| `contact_request_done_sms_en`        | sms     | waits for approval    | The completion, to the old and the present value                                                      |
 | `contact_request_done_email`         | email   | —                     | The completion, to the old and the present value                                                      |
 
 ### Runbook: cancel a request ("this was not me")
@@ -4604,7 +4660,10 @@ ends.
   keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
   time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
 - The dashboard shows a part that does not load as not available and still answers `200`. It then
-  writes the log line `dashboard_part_failed` with the part and a code, and with no personal value.
+  writes the log line `dashboard_part_failed` with the part and a code, and with no personal value. When
+  the public list of the drives fails, the log line is `public_drives_failed`, as for the home page.
+- When the profile page cannot read the contact change request, it shows a notice and the profile. The
+  log line is `profile_part_failed` with the part `contact_request` and a code.
 
 ### The corrigendum re-check
 

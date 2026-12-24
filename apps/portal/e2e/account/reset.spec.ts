@@ -5,7 +5,7 @@ import type { Page, Request } from '@playwright/test';
 import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import { A1, ORIGIN, type World } from '../profile/world';
-import { logInOnPage, otpBoxes, typeOtp } from './flows';
+import { logInOnPage, otpBoxes, sendAndVerify, typeOtp } from './flows';
 import { record } from './recorder';
 import { type AccountWorld, codeFor, expect, NEWPW, test, wrongCode } from './support';
 
@@ -19,7 +19,8 @@ const SESSION = '/candidate/v1/session';
 const SESSION_COOKIE = '__Host-prb_session';
 const A1_SMS = `+91${A1.mobile}`;
 const A1_NUMBER = 'WBPRB26R0000001';
-const NOTICE = 'password or contact details were changed';
+const ALERT_DONE =
+  'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB';
 const MESSAGE_LIMIT_MS = 15_000;
 
 function textsOf(lang: 'en' | 'bn'): Texts {
@@ -166,12 +167,57 @@ test('TC-R1-44-55 a candidate resets the password with an OTP', async ({
     .poll(
       async () => {
         const sms = (await world.messages()).filter((m) => m.to === A1_SMS);
-        return sms.some((m) => m.text.includes(NOTICE));
+        const notice = `Your new password for the UID : ${account.registrationNo} is now active`;
+        return sms.some((m) => m.text.includes(notice));
       },
       { timeout: MESSAGE_LIMIT_MS },
     )
     .toBe(true);
   await rec.expectNoLeak(await accounts.logs());
+});
+
+test('TC-R1-110-101 the code of the approved OTP text works, and each change sends its approved text', async ({
+  page,
+  world,
+  accounts,
+}) => {
+  const { registrationNo } = await world.seedAccount(A1);
+  // The recipients of the SMS with the text, after the first `after` messages.
+  const recipientsOf = async (text: string, after: number) =>
+    (await world.messages())
+      .slice(after)
+      .filter((m) => m.channel === 'sms' && m.text === text)
+      .map((m) => m.to)
+      .sort();
+
+  const beforeReset = (await world.messages()).length;
+  await toPasswordStep(page, world);
+  expect(await resetPassword(page, NEWPW)).toBe(204);
+  const passwordText = `Your new password for the UID : ${registrationNo} is now active for West Bengal Police Recruitment Board. Thank you.`;
+  await expect
+    .poll(() => recipientsOf(passwordText, beforeReset), { timeout: MESSAGE_LIMIT_MS })
+    .toEqual([A1_SMS]);
+
+  await logInOnPage(page, A1.mobile, NEWPW);
+  await expect(page).toHaveURL(/\/profile$/);
+  const beforeChange = (await world.messages()).length;
+  await page.goto('/account/change-mobile');
+  const main = page.getByRole('main');
+  await main.locator('#new-value').fill('9876500021');
+  await mainButton(page, en['account.action.continue']).click();
+  // The resend cooldown of the number runs from the OTP of the reset.
+  await accounts.clearOtpCooldowns();
+  await sendAndVerify(page, world, A1_SMS);
+  await expect(
+    main.getByRole('heading', { name: en['account.contact.step2Mobile'] }),
+  ).toBeVisible();
+  await sendAndVerify(page, world, '+919876500021');
+  await mainButton(page, 'Change mobile number').click();
+  await expect(main.getByRole('status').filter({ hasText: 'changed' })).toBeVisible();
+  await expect
+    .poll(() => recipientsOf(ALERT_DONE, beforeChange), { timeout: MESSAGE_LIMIT_MS })
+    .toEqual([A1_SMS, '+919876500021']);
+  expect(await recipientsOf(passwordText, beforeReset)).toEqual([A1_SMS]);
 });
 
 test('TC-R1-44-56 the reset works with the registration number', async ({

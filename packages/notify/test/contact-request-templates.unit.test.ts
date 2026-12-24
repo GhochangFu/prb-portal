@@ -15,6 +15,12 @@ import {
 const WAIT_TIME = '29 Dec 2026, 12:00 IST';
 const BENGALI = /[\u0980-\u09FF]/;
 const CODE_TEMPLATES = ['otp_contact_request_sms', 'otp_contact_request_email'];
+const OTP_ID = '1207166005457296983';
+const ALERT_ID = '1007000000000000015';
+const ALERT_REQ =
+  'A change of your contact details for West Bengal Police Recruitment Board was requested. If it was not you, contact the WBPRB helpdesk at once. WBPRB';
+const otpText = (code: string, end: string) =>
+  `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto ${end}. Please do not share it with anyone. WBPRBR`;
 const PORTAL_ADDRESS = 'https://portal.prb.example.test';
 // The messages in English only (owner decision of 2026-12-23). The message to the candidate has the
 // portal address: it goes only by e-mail (owner answer Q13).
@@ -52,7 +58,7 @@ function rendered(message: string): string[] {
 }
 
 describe('R1-105 the templates of a contact change request', () => {
-  it('TC-R1-105-05 the registry is valid and each new SMS has its own DLT ID', () => {
+  it('TC-R1-105-05 the registry is valid and each new SMS has the ID of its approved text', () => {
     expect(() => {
       validateTemplates(TEMPLATES);
     }).not.toThrow();
@@ -63,10 +69,13 @@ describe('R1-105 the templates of a contact change request', () => {
     for (const code of codes) {
       const template = SMS_TEMPLATES.find((t) => t.code === code);
       expect(template, code).toBeDefined();
-      expect(template?.header, code).toBe('WBPRBT');
-      expect(template?.dltTemplateId, code).toMatch(/^[0-9]{19}$/);
+      expect(template?.header, code).toBe('WBPRBR');
+      // R1-110: a code shares the ID only with the codes of the same approved text.
+      const isCode = code === 'otp_contact_request_sms';
+      expect(template?.dltTemplateId, code).toBe(isCode ? OTP_ID : ALERT_ID);
+      expect(template?.registered, code).toBe(isCode);
       const same = SMS_TEMPLATES.filter((t) => t.dltTemplateId === template?.dltTemplateId);
-      expect(same, code).toHaveLength(1);
+      expect(same, code).toHaveLength(isCode ? 5 : 3);
     }
     // No other template of this item: each one is in the lists of this test.
     const emails = EMAIL_MESSAGES.map((message) => `${message}_email`);
@@ -78,10 +87,14 @@ describe('R1-105 the templates of a contact change request', () => {
     expect(PUBLIC_PURPOSES).not.toContain('contact_request');
   });
 
-  it('TC-R1-105-05 the 2 code templates say what the code is for', () => {
+  it('TC-R1-105-05 the code SMS is the approved text, and the e-mail says what the code is for', () => {
     const about = 'is your OTP for a staff change of your WBPRB contact details.';
-    const sms = renderer.renderSms('otp_contact_request_sms', { code: '482913' });
-    expect(sms.text).toContain(`482913 ${about}`);
+    const sms = renderer.renderSms(
+      'otp_contact_request_sms',
+      { code: '482913' },
+      new Date('2026-12-07T10:10:00.000Z'),
+    );
+    expect(sms.text).toBe(otpText('482913', '07/12/2026 15:40:00'));
     const email = renderer.renderEmail('otp_contact_request_email', { code: '482913' });
     expect(email.text).toContain(`482913 ${about}`);
     expect(email.subject).not.toContain('482913');
@@ -98,10 +111,12 @@ describe('R1-105 the templates of a contact change request', () => {
   });
 
   it('TC-R1-105-05 the warning says what to do', () => {
-    for (const text of rendered('contact_request_warning')) {
-      expect(text).toContain('select "This was not me"');
-      expect(text).toContain('contact the WBPRB helpdesk');
-    }
+    const email = emailOf('contact_request_warning');
+    expect(email).toContain('select "This was not me"');
+    expect(email).toContain('contact the WBPRB helpdesk');
+    const { text } = renderer.renderSms('contact_request_warning_sms_en', {});
+    expect(text).toBe(ALERT_REQ);
+    expect(text).toContain('contact the WBPRB helpdesk');
   });
 
   it('TC-R1-105-92 no SMS template has the portal address', () => {

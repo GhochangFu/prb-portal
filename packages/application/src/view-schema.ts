@@ -158,6 +158,15 @@ const draftView = z.object({
   advertisementNo: z.string(),
   window: z.enum(['open', 'upcoming', 'closed']),
   closesAt: z.iso.datetime({ offset: true }),
+  // No default: an answer with no fact of the edit is not a view (the preview states it).
+  editWindow: z
+    .object({
+      opensAt: z.iso.datetime({ offset: true }),
+      closesAt: z.iso.datetime({ offset: true }),
+      maxEdits: z.number().int().positive(),
+      fields: z.array(z.string()).min(1),
+    })
+    .nullable(),
   savedAt: z.iso.datetime({ offset: true }).nullable(),
   form: z.unknown(),
   values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),

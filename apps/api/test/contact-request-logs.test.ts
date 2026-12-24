@@ -460,7 +460,11 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
       );
       expect(rows).toHaveLength(jobs.length);
       for (const [name, code] of Object.entries({ m: sent.mobileCode, e: sent.emailCode })) {
-        const found = rows.filter((row) => String(row.message_text).startsWith(`${code} is your`));
+        // An SMS has the code in the approved text (R1-110), an e-mail at its start.
+        const found = rows.filter((row) => {
+          const text = String(row.message_text);
+          return text.startsWith(`${code} is your OTP`) || text.includes(` is ${code} valid upto `);
+        });
         expect(found.length, `the row of the code ${name}`).toBe(1);
       }
       const jobKey = Buffer.from(w.env.NOTIFY_JOB_KEY ?? '', 'base64');
@@ -476,7 +480,11 @@ describe('the logs, the traces and the metrics of the contact change by staff', 
         const own = decryptJobPayload(jobKey, String(row.job_id), job?.data);
         const text =
           own.channel === 'sms'
-            ? renderer.renderSms(own.templateCode, own.variables).text
+            ? renderer.renderSms(
+                own.templateCode,
+                own.variables,
+                own.expiresAt === null ? null : new Date(own.expiresAt),
+              ).text
             : renderer.renderEmail(own.templateCode, own.variables).text;
         expect(row.recipient === own.recipient, 'the recipient of its own job').toBe(true);
         expect(row.message_text === text, 'the text of its own job').toBe(true);

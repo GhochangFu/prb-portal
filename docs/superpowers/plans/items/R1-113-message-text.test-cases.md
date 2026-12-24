@@ -19,7 +19,8 @@ and its API) is not in scope. This file is written in ASD-STE100 Simplified Tech
 - **New columns:** `subject`, `message_text`, `recipient`, `expires_at`.
 - **SMS_JOB:** `otp_registration_sms`, channel `sms`, recipient `9876500001`, `code` `482913`, purpose
   `registration`, `queuedAt` T0, `expiresAt` T0 + 600 s.
-- **SMS_TEXT:** `482913 is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB`
+- **SMS_TEXT** (the approved text of R1-110, with the end time in Indian time):
+  `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is 482913 valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR`
 - **EMAIL_JOB:** as SMS_JOB, with `otp_registration_email`, channel `email`, recipient
   `known@example.test`.
 - **EMAIL_SUBJECT:** `WBPRB: your OTP for registration`
@@ -55,7 +56,7 @@ and its API) is not in scope. This file is written in ASD-STE100 Simplified Tech
 | TC-R1-113-06 | D1; Brief 1, 2; design §14 with O5 | integration | WORKER with SMS_JOB and EMAIL_JOB in the queue | Start the worker and wait for the end of the jobs. | 2 rows `sent`. `message_text`, `subject`, `recipient` and `expires_at` have the values of TC-R1-113-05. No audit row. |
 | TC-R1-113-07 | Brief 2 "for `sent` and `failed`" | unit | PROCESSOR with SMS_JOB. The adapter gives (a) `PermanentSendError` at attempt 1; (b) `TransientSendError` at attempt 4; (c) `TransientSendError` at attempt 1 | Run the job 1 time. | (a) 1 row `failed`, `attempts` 1, `permanent_send_error`. (b) 1 row `failed`, `attempts` 4, `transient_send_error`. The 2 rows have SMS_TEXT, `9876500001` and the end time. (c) No row. |
 | TC-R1-113-08 | L2 "An `expired` row has it too"; Brief 2 | unit | PROCESSOR with SMS_JOB and the clock at (a) T0 + 599.999 s; (b) T0 + 600 s; (c) T0 + 600 s, `attemptsMade` 1 (attempt 1 timed out) | Run the job. | (a) 1 send and a row `sent`. (b), (c) No send, the result `expired`, and a row `expired` with `otp_expired` and `attempts` 0 and 1. Each row has SMS_TEXT, `9876500001` and the end time. |
-| TC-R1-113-09 | Brief 1 "null for the others" | unit | PROCESSOR with a job with `expiresAt` null: (a) `account_registered_sms` with `registrationNumber` `WBPRB26R0000001`; (b) `account_security_notice_email` with no variable | Run the job. | `sent`. The end time of the row is null. (a) Text `Your WBPRB registration number is WBPRB26R0000001. Keep it for your login. - WBPRB`, subject null. (b) The subject and the text of the template, with no change. |
+| TC-R1-113-09 | Brief 1 "null for the others" | unit | PROCESSOR with a job with `expiresAt` null: (a) `account_registered_sms` with `registrationNumber` `WBPRB26R0000001`; (b) `account_security_notice_email` with no variable | Run the job. | `sent`. The end time of the row is null. (a) Text `Your account creation is successful. UID: WBPRB26R0000001, PWD: as chosen by you for West Bengal Police Recruitment Board. Thank you.`, subject null. (b) The subject and the text of the template, with no change. |
 | TC-R1-113-10 | L2; repeated request (retry) | integration | WORKER, `NOTIFY_BACKOFF_MS=100`. The adapter records each message. It gives `TransientSendError` 1 time, then it accepts | Add SMS_JOB. | The adapter got 2 messages with the same text. Exactly 1 row: `sent`, `attempts` 2, `message_text` SMS_TEXT. |
 | TC-R1-113-11 | Test rule for Bengali text; Brief 2 "exactly" | integration | WORKER with a job `application_complete_email_bn`, `applicationNo` `2600000001`, and `driveName` of 200 characters that has `ড়` as 2 code points (U+09A1 U+09BC), `ড়` as 1 code point (U+09DC), a zero-width joiner, `'`, `"`, `\`, `$1`, `{{applicationNo}}` and a character above U+FFFF | Run the job. | `sent`. `subject` and `message_text` are equal to the values that the adapter got, code point for code point. There is no normalization, and the value `{{applicationNo}}` in `driveName` stays as it is. |
 | TC-R1-113-12 | Brief 1 "the full recipient in normal form"; spelling variants | integration | WORKER. Through `requestOtp`: at T0 the mobile `+91 98765 00012` and the e-mail `Known.Row12@Example.TEST`; at T0 + 61 s (after the cooldown) the mobile `09876500012` | Run the 3 jobs, then select the rows by `recipient`. | `recipient` = `9876500012` gives 2 rows. `recipient` = `known.row12@example.test` gives 1 row. |
@@ -99,6 +100,16 @@ and its API) is not in scope. This file is written in ASD-STE100 Simplified Tech
 | ID | Source | Level | Given | When | Then |
 | --- | --- | --- | --- | --- | --- |
 | TC-R1-113-27 | Brief 5; delivery §3 "Docs" | unit | `README.md` (section "The table `notification_log`"), `packages/notify/src/log-store.ts`, and the design §16 and §18 | Read them. | The README section names the 4 new columns, the code in clear, `staff_password_reset` with `******`, the null text, and that old rows have no text. It does not say that no column holds a text. The header of `log-store.ts` does not have `never a text`. The design §16 and §18 name the saved text (D1), and that a code shows in the console only after it ended (D2). |
+
+## The approved SMS texts of R1-110 (added when main with #137 was taken in)
+
+<!-- prettier-ignore -->
+| ID | Source | Level | Given | When | Then |
+| --- | --- | --- | --- | --- | --- |
+| TC-R1-113-29 | D1; Brief 2; R1-110 | unit | PROCESSOR with 1 job for each SMS template of the registry, `account_password_changed_sms` too | Run each job with an adapter that (a) accepts; (b) gives `sms_template_not_registered`. | The text of the row is equal to the text that the adapter got, with no `{#var#}` and no `******`. (a) `sent`. (b) `failed`, `sms_template_not_registered`, with the same text. |
+| TC-R1-113-30 | L3; R1-110 | unit | PROCESSOR with SMS_JOB and `expiresAt` null | Run the job. | No send. 1 row `failed`, `missing_expiry_time`, with a null text, the recipient and a null end time. |
+| TC-R1-113-31 | Brief 2; R1-110 | integration | The worker with the relay adapter and a stub relay. A job `account_security_notice_sms`: its text waits for approval | Run the job. | The relay gets no request. 1 row `failed`, `sms_template_not_registered`, with the full text and the recipient. |
+| TC-R1-113-32 | D1; Brief 2; R1-110 | integration | The worker with the relay adapter and a stub relay. A job `account_password_changed_sms` | Run the job. | 1 row `sent`. Its text is the exact text of the request to the relay. It has the words `now active` and no password. |
 
 ## Points for the planner
 

@@ -4,6 +4,7 @@ export { DateOfBirth } from './DateOfBirth.js';
 export type { DateOfBirthProps } from './DateOfBirth.js';
 export { ErrorSummary } from './ErrorSummary.js';
 export type { ErrorSummaryProps } from './ErrorSummary.js';
+export { KeepUnits } from './KeepUnits.js';
 export { FileUpload } from './FileUpload.js';
 export type { FileUploadKind, FileUploadProps, FileUploadState } from './FileUpload.js';
 export { FormSection } from './FormSection.js';

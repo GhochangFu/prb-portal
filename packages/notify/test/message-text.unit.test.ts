@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NOTIFICATION_JOB,
   PermanentSendError,
+  SMS_TEMPLATES,
   TransientSendError,
   createFakeSmsAdapter,
   createMemoryEmailAdapter,
@@ -23,7 +24,8 @@ const TTL_MS = 600_000;
 const END = new Date(T0 + TTL_MS);
 const CODE = '482913';
 const MOBILE = '9876500001';
-const SMS_TEXT = `${CODE} is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB`;
+// The approved text with the end time of the job in Indian time (R1-110).
+const SMS_TEXT = `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${CODE} valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR`;
 const EMAIL_SUBJECT = 'WBPRB: your OTP for registration';
 const EMAIL_TEXT = `${CODE} is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone.`;
 const STAFF_SUBJECT = 'WBPRB Console: your code for password reset';
@@ -199,7 +201,7 @@ describe('the text of a message in its notification_log row', () => {
         status: 'sent',
         subject: null,
         messageText:
-          'Your WBPRB registration number is WBPRB26R0000001. Keep it for your login. - WBPRB',
+          'Your account creation is successful. UID: WBPRB26R0000001, PWD: as chosen by you for West Bengal Police Recruitment Board. Thank you.',
         expiresAt: null,
       },
       {
@@ -316,13 +318,65 @@ describe('the text of a message in its notification_log row', () => {
     expect(r.rows).toHaveLength(10);
     for (const row of r.rows) {
       expect(row.status).toBe('sent');
-      expect(row.messageText).toMatch(/^482913 is your OTP for /);
+      expect(row.messageText).toMatch(
+        row.channel === 'sms' ? / is 482913 valid upto / : /^482913 is your OTP for /,
+      );
       expect(row.messageText).not.toContain('******');
     }
     const texts = (channel: string) =>
       r.rows.filter((row) => row.channel === channel).map((row) => row.messageText);
     expect(texts('sms')).toEqual(r.fs.sent.map((message) => message.text));
     expect(texts('email')).toEqual(r.fe.sent.map((message) => message.text));
+  });
+
+  it('TC-R1-113-29 the row of each SMS template has the exact text of the adapter, also when it is refused', async () => {
+    const values: Record<string, string> = {
+      code: CODE,
+      registrationNumber: 'WBPRB26R0000001',
+      applicationNo: '2600000001',
+    };
+    expect(SMS_TEMPLATES.map((template) => template.code)).toContain(
+      'account_password_changed_sms',
+    );
+    for (const template of SMS_TEMPLATES) {
+      const job = {
+        ...SMS_JOB,
+        templateCode: template.code,
+        variables: Object.fromEntries(template.variables.map((name) => [name, values[name] ?? ''])),
+      };
+      const sent = rig();
+      expect(await sent.run(job), template.code).toEqual({ status: 'sent' });
+      const text = sent.fs.sent[0]?.text ?? '';
+      expect(text, template.code).not.toContain('{#var#}');
+      expect(text, template.code).not.toContain('******');
+      expect(sent.rows, template.code).toMatchObject([{ status: 'sent', messageText: text }]);
+
+      const refused = rig();
+      refused.fs.failNext(
+        1,
+        () => new PermanentSendError('refused', 'sms_template_not_registered'),
+      );
+      await caught(refused.run(job));
+      expect(refused.rows, template.code).toMatchObject([
+        { status: 'failed', errorCode: 'sms_template_not_registered', messageText: text },
+      ]);
+    }
+  });
+
+  it('TC-R1-113-30 an OTP SMS with no end time gives a failed row with no text', async () => {
+    const r = rig();
+    const error = await caught(r.run({ ...SMS_JOB, expiresAt: null }));
+    expect(error).toBeInstanceOf(UnrecoverableError);
+    expect(r.fs.calls).toBe(0);
+    expect(r.rows).toMatchObject([
+      {
+        status: 'failed',
+        errorCode: 'missing_expiry_time',
+        messageText: null,
+        recipient: MOBILE,
+        expiresAt: null,
+      },
+    ]);
   });
 
   it('TC-R1-113-21 a refused insert puts no text in a log line or a job error', async () => {
@@ -367,7 +421,8 @@ describe('the text of a message in its notification_log row', () => {
         inspect(error, { depth: 10 }),
         error.stack ?? '',
       ].join('\n');
-      for (const secret of [CODE, MOBILE, 'is your OTP for']) expect(seen).not.toContain(secret);
+      for (const secret of [CODE, MOBILE, 'Your OTP for mobile verification'])
+        expect(seen).not.toContain(secret);
     }
   });
 });

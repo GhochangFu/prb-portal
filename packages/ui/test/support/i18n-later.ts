@@ -408,8 +408,20 @@ export const R1_97_DASH_KEYS: readonly string[] = [
   'dashboard.dates.unavailable',
 ];
 
+/** The keys of package C of R1-97 (owner answer Q10: a drive with an edit window). */
+export const R1_97_EDIT_KEYS: readonly string[] = [
+  'preview.lockEdit.one',
+  'preview.lockEdit.many',
+  'preview.lockEdit.fields',
+  'submit.lockedEdit',
+];
+
 /** The keys of R1-97 in `packages/ui/i18n`: the page layouts of the orange and navy look. */
-export const R1_97_KEYS: readonly string[] = [...R1_97_HOME_KEYS, ...R1_97_DASH_KEYS];
+export const R1_97_KEYS: readonly string[] = [
+  ...R1_97_HOME_KEYS,
+  ...R1_97_DASH_KEYS,
+  ...R1_97_EDIT_KEYS,
+];
 
 /** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
 export const R1_97_ACCOUNT_KEYS: readonly string[] = [
@@ -418,6 +430,22 @@ export const R1_97_ACCOUNT_KEYS: readonly string[] = [
   'account.password.rule.notMet',
   'account.password.rule.announce',
 ];
+
+/**
+ * The 1 old text that R1-97 changes (owner answer 2026-12-23): the live rule says the length, so
+ * the hint of a new password has no longer this first sentence. The rest of the hint is the same.
+ */
+const R1_97_CUT: Readonly<Record<string, string>> = {
+  'Do not use your name, mobile number or date of birth. Do not use a password from another website.':
+    'At least 10 characters. ',
+  'আপনার নাম, মোবাইল নম্বর বা জন্ম তারিখ ব্যবহার করবেন না। অন্য কোনো ওয়েবসাইটের পাসওয়ার্ড ব্যবহার করবেন না।':
+    'অন্তত ১০টি অক্ষর। ',
+};
+
+/** The text of a key before R1-97: only the exact new hint of the password gets its old text. */
+export function beforeR197([key, text]: [string, string]): [string, string] {
+  return key === 'account.password.rules' ? [key, `${R1_97_CUT[text] ?? ''}${text}`] : [key, text];
+}
 
 /** The new keys of R1-105 (the contact change request in the portal), in the order of the files. */
 export const R1_105_KEYS: readonly string[] = [

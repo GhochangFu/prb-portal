@@ -119,10 +119,12 @@ export function createNotificationProcessor(
   // The message of a job, or the error of the renderer.
   function render(payload: JobPayload, variables = payload.variables): Outcome<Rendered> {
     const { channel, templateCode } = payload;
+    // An approved OTP text has the end time of its job (R1-110).
+    const expiresAt = payload.expiresAt === null ? null : new Date(payload.expiresAt);
     try {
       const value: Rendered =
         channel === 'sms'
-          ? { channel, message: renderer.renderSms(templateCode, variables) }
+          ? { channel, message: renderer.renderSms(templateCode, variables, expiresAt) }
           : { channel, message: renderer.renderEmail(templateCode, variables) };
       return { ok: true, value };
     } catch (error) {

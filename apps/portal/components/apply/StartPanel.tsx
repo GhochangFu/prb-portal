@@ -16,6 +16,7 @@ import {
 } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { rowsOf } from '../drives/rows';
+import { ruleText } from '../home/texts';
 import { ApplyHead } from './ApplyFrame';
 import { DocumentTitle } from './DocumentTitle';
 import { ProfileIncompleteNotice } from './ProfileIncompleteNotice';
@@ -36,7 +37,9 @@ export function StartPanel({
     return (
       <>
         <DocumentTitle parts={[title]} />
-        <PageHeader title={title} />
+        <div className="rb-inner-head">
+          <PageHeader title={title} />
+        </div>
         <Notice tone="info">{t(lang, 'apply.notOpen')}</Notice>
       </>
     );
@@ -46,30 +49,44 @@ export function StartPanel({
   const incomplete = overall === 'profile_incomplete';
   const profileHref = languageHref(PORTAL_ROUTES.profile, lang);
   // Layout A (R1-59, revamp §6.5): the title line with the strip (advertisement number, category,
-  // fee, last date), then 1 compact card with the eligibility table and the button.
+  // fee, last date), then 1 compact card with the eligibility table and the button. R1-97: the card
+  // has a head, a body and a foot, as a step card.
   return (
     <>
       <DocumentTitle parts={[startTitle, name]} />
       <ApplyHead lang={lang} name={name} strip={stripOfItem(item, lang)} />
-      <section className="rb-la-card rb-compact rb-stack" aria-labelledby="rb-apply-start">
+      <section className="rb-la-card rb-compact rb-start" aria-labelledby="rb-apply-start">
         <h2 id="rb-apply-start">{startTitle}</h2>
-        <p>{t(lang, 'apply.start.lead')}</p>
-        {incomplete ? (
-          <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
-        ) : (
-          <EligibilityTable lang={lang} rows={rowsOf(rules, lang)} />
-        )}
-        {overall === 'not_eligible' ? (
-          <Notice tone="danger" title={t(lang, 'drives.cannotApply')}>
-            <p>{t(lang, 'drives.cannotApplyHelp')}</p>
-            <p>
-              <Button variant="tertiary" href={profileHref}>
-                {t(lang, 'drives.editProfile')}
-              </Button>
-            </p>
-          </Notice>
+        <div className="rb-start-body">
+          <p>{t(lang, 'apply.start.lead')}</p>
+          {incomplete ? (
+            <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
+          ) : (
+            <EligibilityTable
+              lang={lang}
+              rows={rowsOf(rules, lang).map((row) => ({
+                ...row,
+                rule: ruleText(row.rule),
+                value: ruleText(row.value),
+              }))}
+            />
+          )}
+          {overall === 'not_eligible' ? (
+            <Notice tone="danger" title={t(lang, 'drives.cannotApply')}>
+              <p>{t(lang, 'drives.cannotApplyHelp')}</p>
+              <p>
+                <Button variant="tertiary" href={profileHref}>
+                  {t(lang, 'drives.editProfile')}
+                </Button>
+              </p>
+            </Notice>
+          ) : null}
+        </div>
+        {item.canStart ? (
+          <div className="rb-start-foot">
+            <StartButton lang={lang} driveCode={item.driveCode} />
+          </div>
         ) : null}
-        {item.canStart ? <StartButton lang={lang} driveCode={item.driveCode} /> : null}
       </section>
     </>
   );
@@ -85,7 +102,9 @@ export function UnavailablePanel({ lang }: { lang: Lang }): ReactElement {
   return (
     <>
       <DocumentTitle parts={[title]} />
-      <PageHeader title={title} />
+      <div className="rb-inner-head">
+        <PageHeader title={title} />
+      </div>
       <Notice tone="warning">{t(lang, 'apply.unavailable')}</Notice>
     </>
   );

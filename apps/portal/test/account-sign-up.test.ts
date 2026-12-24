@@ -274,7 +274,7 @@ describe('the registration flow', () => {
     const password = byId('password');
     const hint = byId('password-hint');
     expect(hint.textContent).toBe(
-      'At least 10 characters. Do not use your name, mobile number or date of birth. Do not use a password from another website.',
+      'Do not use your name, mobile number or date of birth. Do not use a password from another website.',
     );
     expect(hint.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(password.getAttribute('aria-describedby')?.split(' ')).toContain('password-hint');

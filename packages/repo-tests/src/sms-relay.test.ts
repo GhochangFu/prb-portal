@@ -92,7 +92,7 @@ describe('the SMS relay', () => {
       'When the relay does not answer',
       'can get the same SMS 2 times',
       'Accepted is not delivered',
-      'Do not use the relay for candidates before package 2',
+      'pnpm --filter @prb/notify cli check-sms-templates',
     ].filter((words) => !flat.includes(words));
     expect(missing).toEqual([]);
   });

@@ -1,6 +1,6 @@
 'use client';
-// The live rule "At least 10 characters" below the password box of the sign-up (R1-97 D-14). It
-// reads the box at each `input` event and keeps only if the rule is met, never the value. The check
+// The live rule "At least 10 characters" below the password box of the sign-up and of the reset page
+// (R1-97 D-14). It reads the box at each `input` event and keeps only if the rule is met, never the value. The check
 // at the submit and the check of the server do not change.
 import { PASSWORD_MIN } from '@prb/accounts/password';
 import { formatNumber, Icon, type Lang } from '@prb/ui';

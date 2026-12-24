@@ -68,9 +68,19 @@ function sizeText(bytes: number, limits: SlotLimits, lang: Lang): string {
 export function uploadErrorText(
   lang: Lang,
   code: string,
-  context: { title: string; limits: SlotLimits; sizeBytes?: number; expected?: string },
+  context: {
+    title: string;
+    limits: SlotLimits;
+    sizeBytes?: number;
+    expected?: string;
+    editLater?: boolean;
+  },
 ): string {
   const { title, limits } = context;
+  // The drive has an edit window: the lock text does not say that no change is possible.
+  if (code === 'application_submitted' && context.editLater === true) {
+    return t(lang, 'submit.lockedEdit');
+  }
   if (code === 'too_small' || code === 'too_large') {
     return t(lang, code === 'too_small' ? 'upload.error.too_small' : 'upload.error.too_large', {
       title,

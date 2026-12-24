@@ -179,7 +179,7 @@ export function useDraftSave(options: {
       case 'submitted':
         // The application was submitted in another window (R1-16): the page shows it. The
         // heading of the confirmation takes the focus and the live region reads the lock.
-        requestSettle(t(lang, 'submit.locked'));
+        requestSettle(t(lang, view.editWindow === null ? 'submit.locked' : 'submit.lockedEdit'));
         router.refresh();
         return true;
       case 'unauthorized':

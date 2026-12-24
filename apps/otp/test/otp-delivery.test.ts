@@ -20,8 +20,11 @@ import type { CandidateApp, OtpApiWorld, Row } from './otp-world.js';
 
 const world = useOtpApiWorld({ postgres: true });
 
-const SMS_TEXT =
-  ' is your OTP for WBPRB registration. It is valid for 10 minutes. Do not share it with anyone. - WBPRB';
+const OTP_ID = '1207166005457296983';
+const otpText = (code: string, end: string) =>
+  `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto ${end}. Please do not share it with anyone. WBPRBR`;
+// The code in an OTP SMS. It finds nothing in the end time.
+const CODE_IN_TEXT = /\b([0-9]{6})\b/;
 
 async function onlyJobId(w: OtpApiWorld): Promise<string> {
   const jobs = await w.jobs();
@@ -122,15 +125,16 @@ describe('delivery of an OTP', () => {
 
     expect(w.fs.sent).toHaveLength(1);
     const sent = w.fs.sent[0];
-    const code = sent?.text.slice(0, 6) ?? '';
+    const code = CODE_IN_TEXT.exec(sent?.text ?? '')?.[1] ?? '';
     expect(code).toMatch(/^[0-9]{6}$/);
     expect(sent).toStrictEqual({
       to: '+919876500001',
-      text: `${code}${SMS_TEXT}`,
-      dltTemplateId: '1007000000000000011',
-      header: 'WBPRBT',
+      text: otpText(code, '07/12/2026 15:40:00'),
+      dltTemplateId: OTP_ID,
+      header: 'WBPRBR',
       entityId: '1001000000000000001',
       unicode: false,
+      registered: true,
     });
     expect(w.fe.sent).toHaveLength(0);
     expect(await w.logRows()).toHaveLength(1);
@@ -183,7 +187,7 @@ describe('delivery of an OTP', () => {
     expect(res.text).toBe(ACC);
     await w.idle();
     const jobId = await onlyJobId(w);
-    const code = w.fs.sent[0]?.text.slice(0, 6) ?? '';
+    const code = CODE_IN_TEXT.exec(w.fs.sent[0]?.text ?? '')?.[1] ?? '';
 
     const rows = await w.logRows();
     expect(rows).toStrictEqual([
@@ -193,7 +197,7 @@ describe('delivery of an OTP', () => {
         purpose: 'registration',
         channel: 'sms',
         template_code: 'otp_registration_sms',
-        dlt_template_id: '1007000000000000011',
+        dlt_template_id: OTP_ID,
         recipient_masked: '98******01',
         status: 'sent',
         provider: 'fake',
@@ -204,7 +208,7 @@ describe('delivery of an OTP', () => {
         finished_at: expect.any(Date) as unknown,
         // R1-113 (owner decision D1): the text with its code, and the full recipient.
         subject: null,
-        message_text: `${code}${SMS_TEXT}`,
+        message_text: `Dear User, Your OTP for mobile verification in West Bengal Police Recruitment Board is ${code} valid upto 07/12/2026 15:40:00. Please do not share it with anyone. WBPRBR`,
         recipient: '9876500001',
         expires_at: new Date('2026-12-07T10:10:00.000Z'),
       },
@@ -405,6 +409,8 @@ describe('delivery of an OTP', () => {
       w.env.OTP_HMAC_KEY,
       w.env.NOTIFY_JOB_KEY,
       ' is your OTP for',
+      'Your OTP for mobile verification',
+      'valid upto',
     ]) {
       expect(text.includes(secret)).toBe(false);
     }
@@ -442,7 +448,7 @@ describe('delivery of an OTP', () => {
     expect(rows).toHaveLength(2);
     for (const [index, target] of targets.entries()) {
       const row = rows.find((r) => r.recipient === target.recipient);
-      expect(row?.message_text).toMatch(new RegExp(`^${codes[index] ?? 'x'} is your OTP for `));
+      expect(hasCode(String(row?.message_text), codes[index] ?? 'x')).toBe(true);
     }
     const audit = await w.central(async (c) => {
       const events = await c.query<Row>('select * from audit_event');
@@ -456,18 +462,23 @@ describe('delivery of an OTP', () => {
     ];
     for (const place of places) {
       for (const code of codes) expect(hasCode(place, code)).toBe(false);
-      for (const secret of ['9876500001', 'known@example.test', 'is your OTP for']) {
+      for (const secret of [
+        '9876500001',
+        'known@example.test',
+        'is your OTP for',
+        'Your OTP for mobile verification',
+      ]) {
         expect(place.includes(secret)).toBe(false);
       }
     }
   });
 
   it.each([
-    ['300', 5],
-    ['600', 10],
+    ['300', 5, '07/12/2026 15:35:00'],
+    ['600', 10, '07/12/2026 15:40:00'],
   ] as const)(
-    'TC-R1-06-123 with OTP_TTL_SECONDS=%s the SMS and the e-mail say %i minutes',
-    async (ttl, minutes) => {
+    'TC-R1-06-123 with OTP_TTL_SECONDS=%s the e-mail says %i minutes and the SMS the end time %s',
+    async (ttl, minutes, end) => {
       const w = world();
       w.configure({ OTP_TTL_SECONDS: ttl });
       await w.startW();
@@ -477,9 +488,8 @@ describe('delivery of an OTP', () => {
       expectAccepted(await app.post(REQUEST, email('m9876500003@example.test')), accepted);
       await w.idle();
       const valid = `It is valid for ${String(minutes)} minutes.`;
-      expect(w.fs.sent.map((m) => m.text.slice(6))).toEqual([
-        ` is your OTP for WBPRB registration. ${valid} Do not share it with anyone. - WBPRB`,
-      ]);
+      const code = CODE_IN_TEXT.exec(w.fs.sent[0]?.text ?? '')?.[1] ?? '';
+      expect(w.fs.sent.map((m) => m.text)).toEqual([otpText(code, end)]);
       expect(w.fe.sent.map((m) => m.text.slice(6))).toEqual([
         ` is your OTP for WBPRB registration. ${valid} Do not share it with anyone.`,
       ]);

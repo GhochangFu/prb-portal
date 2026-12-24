@@ -27,10 +27,12 @@ export function ApplicationsScreen({
   return (
     <>
       {/* With no application, the empty state has its own text. */}
-      <PageHeader
-        title={t(lang, 'nav.applications')}
-        {...(applications.length === 0 ? {} : { lead: t(lang, 'applications.intro') })}
-      />
+      <div className="rb-inner-head">
+        <PageHeader
+          title={t(lang, 'nav.applications')}
+          {...(applications.length === 0 ? {} : { lead: t(lang, 'applications.intro') })}
+        />
+      </div>
       {applications.length === 0 ? (
         <EmptyState
           headingLevel={2}
@@ -42,7 +44,7 @@ export function ApplicationsScreen({
           }}
         />
       ) : (
-        <div className="rb-stack">
+        <div className="rb-appcards">
           {applications.map((item) => (
             <ApplicationItemCard key={item.driveCode} lang={lang} item={item} />
           ))}

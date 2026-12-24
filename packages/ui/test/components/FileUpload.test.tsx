@@ -319,3 +319,25 @@ describe('FileUpload', () => {
     }
   });
 });
+
+describe('FileUpload (R1-97)', () => {
+  it('TC-R1-97-77 (error) a number and its unit stay together in the error of a picture card', () => {
+    const { root } = renderDom(
+      <FileUpload
+        {...BASE}
+        headless
+        state="error"
+        error="The photo must be 10 KB to 50 KB. Your file is 99.9 KB."
+      />,
+    );
+    const message = one(root, '.rb-error-msg');
+    // The message is a flex row: the text is 1 item beside the icon.
+    expect(message.children).toHaveLength(2);
+    expect(text(message)).toBe('The photo must be 10 KB to 50 KB. Your file is 99.9 KB.');
+    expect(all(message, '.rb-keep').map((node) => node.textContent)).toEqual([
+      '10 KB',
+      '50 KB.',
+      '99.9 KB.',
+    ]);
+  });
+});

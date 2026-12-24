@@ -27,6 +27,12 @@ const MESSAGE: SmsMessage = {
   header: 'WBPRBR',
   entityId: '',
   unicode: false,
+  registered: true,
+};
+// The text that waits for approval, with its placeholder ID.
+const ALERT = {
+  text: 'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB',
+  dltTemplateId: '1007000000000000015',
 };
 const RELAY_PATH = '/api/Notification/send-smsserv-php';
 const ACCEPTED = { providerMessageId: 'msg-1.A_b' };
@@ -161,6 +167,26 @@ describe('createSmsRelayAdapter: the request', () => {
       expectNoLeak(error, stub.url);
     },
   );
+
+  it.each([
+    ['(a) not registered', { registered: false, header: 'WBPRBR' }],
+    ['(b) another header', { registered: true, header: 'WBPRBT' }],
+  ])(
+    'TC-R1-110-86 a message that is not registered is refused before a request: %s',
+    async (_case, changes) => {
+      const stub = await start();
+      const error = await sendError(stub.url, { ...ALERT, ...changes });
+      expectPermanent(error, 'sms_template_not_registered', 'sms_template_not_registered');
+      expect(stub.requests).toHaveLength(0);
+      expectNoLeak(error, stub.url, [ALERT.text]);
+    },
+  );
+
+  it('TC-R1-110-86 (c) the same message with registered true gives 1 request', async () => {
+    const stub = await start();
+    await adapter(stub.url).send({ ...MESSAGE, ...ALERT, registered: true });
+    expect(stub.requests).toHaveLength(1);
+  });
 });
 
 describe('createSmsRelayAdapter: the errors', () => {

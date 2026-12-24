@@ -299,3 +299,58 @@ describe('the page My applications', () => {
     await expect(bn.default()).rejects.toThrow('redirect /bn/log-in?returnTo=%2Fbn%2Fapplications');
   });
 });
+
+describe('the condensed page My applications (R1-97)', () => {
+  const HELD: ApplicationListItem = { ...E1, state: 'held', nextAction: { kind: 'none' } };
+  const EDIT: ApplicationListItem = {
+    ...E1,
+    nextAction: {
+      kind: 'download',
+      href: '/candidate/v1/drives/wbp_cons_2024/application/pdf',
+      edit: '/drives/wbp_cons_2024/apply?section=edit',
+    },
+  };
+
+  it('TC-R1-97-74 (unit) a card has a head with the name, the state and the number, then 1 low bar', () => {
+    const view = show('en', [E1, E2, DRAFT, HELD]);
+    const all = cards(view);
+    expect(all).toHaveLength(4);
+    for (const [index, card] of all.entries()) {
+      expect(card.classList.contains('rb-appcard'), String(index)).toBe(true);
+      const [head, bar, ...rest] = Array.from(card.children);
+      expect(rest).toHaveLength(0);
+      expect(head?.querySelector('h2')).not.toBeNull();
+      expect(head?.querySelectorAll('.rb-badge')).toHaveLength(1);
+      expect(bar?.querySelector('.rb-dateline')).not.toBeNull();
+      expect(head?.querySelector('a, button')).toBeNull();
+    }
+    expect(all.map((card) => card.querySelectorAll('.rb-card-foot').length)).toEqual([1, 1, 0, 0]);
+    // No stage track (Q11 a): the data has only the state.
+    expect(view.container.querySelector('ol, .rb-stage, progress')).toBeNull();
+  });
+
+  it('TC-R1-97-74 (unit) the tick is only on a complete application', () => {
+    const view = show('en', [E1, E2, DRAFT, HELD, { ...HELD, state: 'cancelled' }]);
+    const icons = cards(view).map((card) => card.querySelectorAll('.rb-badge svg').length);
+    expect(icons).toEqual([1, 0, 0, 0, 0]);
+    expect(view.container.querySelector('.rb-badge svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('TC-R1-97-74 (unit) the download comes before the edit link, and only 1 is primary', () => {
+    const links = within(onlyCard(show('en', [EDIT]))).getAllByRole('link');
+    expect(links.map((link) => link.className)).toEqual([
+      'rb-btn rb-btn-primary',
+      'rb-btn rb-btn-secondary',
+    ]);
+    expect(links[1]?.getAttribute('href')).toBe('/drives/wbp_cons_2024/apply?section=edit');
+  });
+
+  it('TC-R1-97-74 (unit) a drive name breaks after its slash, a date line before the date or the time', () => {
+    const card = onlyCard(show('en', [E1]));
+    const parts = Array.from(card.querySelectorAll('h2 .rb-namepart'), (part) => part.textContent);
+    expect(parts).toEqual(['WBP Constable /', 'Lady Constable 2024']);
+    expect(card.querySelector('.rb-dateline')?.innerHTML).toBe(
+      'Last change: <wbr>10 March 2024, <wbr>12:00 pm',
+    );
+  });
+});

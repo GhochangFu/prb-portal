@@ -45,6 +45,12 @@ describe('EmptyState', () => {
     ).not.toBeNull();
   });
 
+  it('TC-R1-97-64 (body) no body: only the title, and no empty line', () => {
+    const host = markup(<EmptyState title={title} headingLevel={2} />);
+    expect(textOf(host.querySelector('.rb-empty'))).toBe(title);
+    expect(host.querySelector('p')).toBeNull();
+  });
+
   it('TC-R1-38-66 (fixture) the empty-state fixture', () => {
     const host = markup(contentFixtures['empty-state']?.render(fixtureQuery()) ?? null);
     expect(host.querySelector('.rb-empty h3')).not.toBeNull();

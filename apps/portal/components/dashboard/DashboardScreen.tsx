@@ -6,7 +6,6 @@
 import {
   languageHref,
   loadSiteSettings,
-  Notice,
   PageHeader,
   pageTitle,
   PORTAL_ROUTES,
@@ -18,9 +17,9 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
-import type { ContactRequestState, OpenContactRequest } from '../../lib/contact-request-view';
+import type { ContactRequestState } from '../../lib/contact-request-view';
 import { dashboardLogInHref } from '../../lib/dashboard-paths';
-import { ContactRequestBanner } from '../account/ContactRequestBanner';
+import { ContactRequestPart, type ContactRequestShown } from '../account/ContactRequestPart';
 import { ApplicationList } from './ApplicationList';
 import { loadContactRequestPart, loadDashboard, type DashboardData, type Part } from './data';
 import { Dates } from './Dates';
@@ -51,8 +50,7 @@ export async function dashboardPage(lang: Lang): Promise<ReactElement> {
   );
 }
 
-/** The open request; 'failed' when the read failed; undefined when there is no open request. */
-function bannerOf(part: Part<ContactRequestState>): OpenContactRequest | 'failed' | undefined {
+function bannerOf(part: Part<ContactRequestState>): ContactRequestShown {
   if (part.status !== 'ok') return 'failed';
   return part.value.open ? part.value : undefined;
 }
@@ -67,25 +65,17 @@ export function DashboardScreen({
   lang: Lang;
   data: DashboardData;
   action: NextAction;
-  contactRequest?: OpenContactRequest | 'failed' | undefined;
+  contactRequest?: ContactRequestShown;
 }): ReactElement {
   return (
     <div className="rb-dash-page">
       <PageHeader title={t(lang, 'nav.dashboard')} />
-      {contactRequest === 'failed' ? (
-        <div className="rb-contact-banner">
-          <Notice tone="warning">
-            <p>{t(lang, 'contactRequest.banner.unavailable')}</p>
-          </Notice>
-        </div>
-      ) : contactRequest === undefined ? null : (
-        <ContactRequestBanner
-          lang={lang}
-          request={contactRequest}
-          returnTo={languageHref(PORTAL_ROUTES.dashboard, lang)}
-          helpline={loadSiteSettings().helpline}
-        />
-      )}
+      <ContactRequestPart
+        lang={lang}
+        request={contactRequest}
+        returnTo={languageHref(PORTAL_ROUTES.dashboard, lang)}
+        helpline={contactRequest === undefined ? '' : loadSiteSettings().helpline}
+      />
       <NextActionBand lang={lang} data={data} action={action} />
       <Tiles lang={lang} data={data} action={action} />
       <div className="rb-dash-cols">

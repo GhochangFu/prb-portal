@@ -48,7 +48,7 @@ export interface NotificationWorkerDeps {
 export async function startNotificationWorker(
   deps: NotificationWorkerDeps,
 ): Promise<{ close(): Promise<void> }> {
-  // The OTP texts say the minutes of OTP_TTL_SECONDS of the settings (owner review 2 M6).
+  // The OTP e-mails say the minutes of OTP_TTL_SECONDS of the settings (owner review 2 M6).
   const templates = deps.templates ?? templatesFor(deps.config.otpTtlSeconds);
   validateTemplates(templates);
   const db = openDatabase<unknown>(parseConnectionUrl(deps.centralDatabaseUrl), LOG_POOL_MAX);

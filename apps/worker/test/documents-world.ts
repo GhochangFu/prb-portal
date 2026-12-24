@@ -68,6 +68,7 @@ export const FORBIDDEN_TEXTS = [
   'data:image',
   // Texts of the message templates.
   'is complete',
+  'successfully submitted',
   'সম্পূর্ণ হয়েছে',
 ];
 

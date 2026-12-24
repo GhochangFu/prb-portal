@@ -62,6 +62,8 @@ export interface UploadOptions {
   driveCode: string;
   /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
   closesAt: string;
+  /** true: the candidate can change some answers after the submit (R1-97). */
+  editLater: boolean;
   file: DraftFile;
   title: string;
   /** The name of a checked file of the view (R1-60 P18). The default is the title. */
@@ -99,6 +101,7 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     lang,
     driveCode,
     closesAt,
+    editLater,
     file,
     title,
     savedName,
@@ -128,6 +131,7 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     return uploadErrorText(lang, code, {
       title,
       limits: file.limits,
+      editLater,
       ...(size === undefined ? {} : { sizeBytes: size }),
       ...(typeof params.expected === 'string' ? { expected: params.expected } : {}),
     });
