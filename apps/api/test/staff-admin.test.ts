@@ -1152,7 +1152,11 @@ describe('the access to the management routes', () => {
 
     const one = await m.send('get', `${STAFF}/${pu2.account.id}`, { cookie });
     expect(one.status).toBe(200);
-    expect(one.body).toStrictEqual({ ...expected, loginLock: { lockedSeconds: 0, failures: 0 } });
+    expect(one.body).toStrictEqual({
+      ...expected,
+      loginLock: { lockedSeconds: 0, failures: 0 },
+      openContactRequests: 0,
+    });
 
     const secrets = (await staffRows(w)).flatMap((row) =>
       [row.password_hash, row.totp_secret_enc].filter(
@@ -1195,7 +1199,9 @@ describe('the access to the management routes', () => {
       const detail = await m.send('get', `${STAFF}/${id}`, { cookie });
       expect(detail.status).toBe(200);
       const view = detail.body as Record<string, unknown>;
-      expect(Object.keys(view).sort()).toEqual([...VIEW_KEYS, 'loginLock'].sort());
+      expect(Object.keys(view).sort()).toEqual(
+        [...VIEW_KEYS, 'loginLock', 'openContactRequests'].sort(),
+      );
       expect(view.firstPasswordExpiresAt).toBe(end);
       for (const text of [list.text, detail.text]) {
         expect(/password_hash|passwordHash|totp_secret|recovery/i.test(text)).toBe(false);
