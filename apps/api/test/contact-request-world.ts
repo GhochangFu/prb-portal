@@ -142,15 +142,21 @@ export async function seedStaff(w: AccountWorld): Promise<string> {
   return id;
 }
 
-// A request of a new staff member at the clock of the world, warned at the same time. warn false:
-// as after a stop of the process before the warnings.
+// A request of a new staff member (or of staffId) at the clock of the world, warned at the same time.
+// warn false: as after a stop of the process before the warnings.
 export async function openFor(
   w: AccountWorld,
   account: CandidateAccount,
   lost: Lost,
-  options: { newMobile?: string; newEmail?: string; replaces?: string; warn?: boolean } = {},
+  options: {
+    newMobile?: string;
+    newEmail?: string;
+    replaces?: string;
+    warn?: boolean;
+    staffId?: string;
+  } = {},
 ): Promise<ContactRequest> {
-  const staffId = await seedStaff(w);
+  const staffId = options.staffId ?? (await seedStaff(w));
   const now = w.now();
   return withAudit(appDb(w), seedContext(), async (trx) => {
     const opened = await openRequest(trx, {
