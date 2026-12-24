@@ -4223,14 +4223,30 @@ html[lang='bn'] .rb-portal .rb-submitted :is(dt, p) {
   line-height: 2.125rem;
   font-weight: 700;
 }
-.rb-portal .rb-submitted .rb-submitted-text {
+.rb-portal .rb-submitted :is(.rb-submitted-text, .rb-submitted-edit p) {
   color: var(--on-brand-deep);
   font-size: 1rem;
   line-height: 1.5rem;
 }
-html[lang='bn'] .rb-portal .rb-submitted .rb-submitted-text {
+html[lang='bn'] .rb-portal .rb-submitted :is(.rb-submitted-text, .rb-submitted-edit p) {
   font-size: 1.0625rem;
   line-height: 1.75rem;
+}
+/* The period in which some answers can change (R1-121): a date with its time is on 1 line, as in the
+ * lock text of the preview. */
+.rb-portal .rb-submitted-edit {
+  container-type: inline-size;
+}
+.rb-portal .rb-submitted .rb-submitted-edit p + p {
+  margin-top: 0.25rem;
+}
+.rb-portal .rb-submitted-edit time {
+  white-space: nowrap;
+}
+@container (width < 18rem) {
+  .rb-portal .rb-submitted-edit time {
+    white-space: normal;
+  }
 }
 /* An action and its text below it; the 2 actions are side by side when there is room. */
 .rb-portal .rb-submitted-actions {

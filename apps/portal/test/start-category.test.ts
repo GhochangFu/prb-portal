@@ -163,7 +163,8 @@ describe('the pair Category of the start page strip (R1-67)', () => {
 
   it('TC-R1-95-01 (portal) the EWS text is the text of the application form', () => {
     for (const code of [CODE, 'wbp_si_2024']) {
-      const categoryLabel = categoryLabelOf(driveFile(code).rules, 'EWS');
+      const rules = driveFile(code).rules as Parameters<typeof categoryLabelOf>[0];
+      const categoryLabel = categoryLabelOf(rules, 'EWS');
       const item = driveItem(CODE, { categoryLabel });
       for (const lang of LANGS) {
         expect(shownPairs(item, lang)[1]?.[1], `${code} ${lang}`).toBe(
