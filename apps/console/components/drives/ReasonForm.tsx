@@ -1,6 +1,7 @@
 'use client';
 // An action form of the drive configuration (R1-29) with a reason: the refusal of a version, the
-// approval or the refusal of a re-check, and the withdraw of an approved version (R1-56). A plain form POST to the act route with the hidden
+// approval or the refusal of a re-check, and the withdraw of an approved version (R1-56). Also the
+// discard of a configuration draft (R1-108). A plain form POST to the act route with the hidden
 // fields action and token, so that it works with no JavaScript (the act route then sends the
 // notice of a reason that is not valid back to the page, and this form shows it). With JavaScript
 // the form checks the reason first: the ErrorSummary takes the focus, the field has aria-invalid
@@ -36,10 +37,12 @@ export function ReasonForm({
   serverError,
   requiredMessage = TEXT.reasonRequired,
   hint,
+  revision,
 }: {
-  /** The act route of the version. */
+  /** The act route of the version or of the draft. */
   url: string;
-  action: Extract<DriveAction, 'refuse' | 'recheck-approve' | 'recheck-refuse' | 'withdraw'>;
+  action:
+    Extract<DriveAction, 'refuse' | 'recheck-approve' | 'recheck-refuse' | 'withdraw'> | 'discard';
   token: string;
   /** The id of the reason field (the link of the ErrorSummary). */
   id: string;
@@ -53,6 +56,8 @@ export function ReasonForm({
   requiredMessage?: string;
   /** A text under the label, linked to the field with aria-describedby. */
   hint?: string;
+  /** The revision of the draft that the person saw. */
+  revision?: number;
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -92,6 +97,9 @@ export function ReasonForm({
       <ErrorSummary key={errors.attempt} errors={summary} />
       <input type="hidden" name="action" value={action} />
       <input type="hidden" name="token" value={token} />
+      {revision === undefined ? null : (
+        <input type="hidden" name="revision" value={String(revision)} />
+      )}
       <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
         <label className="rb-label" htmlFor={id}>
           {fieldLabel}

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import { AuditViewService } from '../src/audit-view/audit-view.service.js';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
+import { DriveDraftService } from '../src/drive-draft/drive-draft.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
 import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
@@ -54,6 +55,9 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/contact-requests/candidates/:candidateId',
   'GET /admin/v1/dashboard/drives',
   'GET /admin/v1/dashboard/drives/:driveCode/statistics',
+  'GET /admin/v1/drive-drafts',
+  'GET /admin/v1/drive-drafts/:id',
+  'GET /admin/v1/drive-drafts/:id/check',
   'GET /admin/v1/drives',
   'GET /admin/v1/drives/:driveCode/compare',
   'GET /admin/v1/drives/:driveCode/holds',
@@ -84,6 +88,9 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/contact-requests',
   'POST /admin/v1/contact-requests/:id/cancel',
   'POST /admin/v1/contact-requests/find',
+  'POST /admin/v1/drive-drafts',
+  'POST /admin/v1/drive-drafts/:id/basic',
+  'POST /admin/v1/drive-drafts/:id/discard',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
   'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
@@ -179,6 +186,14 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'GET /admin/v1/dashboard/drives/:driveCode/statistics',
       'get',
       `/admin/v1/dashboard/drives/${D1}/statistics`,
+      undefined,
+    ],
+    ['GET /admin/v1/drive-drafts', 'get', '/admin/v1/drive-drafts', undefined],
+    ['GET /admin/v1/drive-drafts/:id', 'get', `/admin/v1/drive-drafts/${id}`, undefined],
+    [
+      'GET /admin/v1/drive-drafts/:id/check',
+      'get',
+      `/admin/v1/drive-drafts/${id}/check`,
       undefined,
     ],
     ['GET /admin/v1/drives', 'get', '/admin/v1/drives', undefined],
@@ -278,6 +293,28 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'post',
       '/admin/v1/contact-requests/find',
       { kind: 'mobile', value: '9876543210' },
+    ],
+    [
+      'POST /admin/v1/drive-drafts',
+      'post',
+      '/admin/v1/drive-drafts',
+      { sourceDrive: 'kp_cons_2024', sourceVersion: 1, driveCode: 'kp_cons_2027' },
+    ],
+    [
+      'POST /admin/v1/drive-drafts/:id/basic',
+      'post',
+      `/admin/v1/drive-drafts/${id}/basic`,
+      {
+        revision: 1,
+        part: 'names',
+        names: { nameEn: 'KP Constable', nameBn: 'কনস্টেবল', advertisementNo: 'KPC/2027' },
+      },
+    ],
+    [
+      'POST /admin/v1/drive-drafts/:id/discard',
+      'post',
+      `/admin/v1/drive-drafts/${id}/discard`,
+      { revision: 1, reason: 'Wrong source version' },
     ],
     [
       'POST /admin/v1/drives/:driveCode/holds/:id/decision',
@@ -433,6 +470,7 @@ describe('the routes of the admin group', () => {
     const spies = [
       ...spyAll(m.app.get(AuditViewService)),
       ...spyAll(m.app.get(DashboardService)),
+      ...spyAll(m.app.get(DriveDraftService)),
       ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(RecheckExportService)),
       ...spyAll(m.app.get(HelpdeskService)),

@@ -27,7 +27,8 @@ const GENERAL = { en: 'General', bn: 'সাধারণ' };
 const SC = { en: 'SC', bn: 'তফসিলি জাতি' };
 const ST = { en: 'ST', bn: 'তফসিলি উপজাতি' };
 const OBC = { en: 'OBC', bn: 'ওবিসি' };
-const EWS = { en: 'EWS', bn: 'আর্থিকভাবে দুর্বল শ্রেণি (ইডব্লিউএস)' };
+/** R1-95: the text of the application form (apply.categoryEws), not the label of an option. */
+const EWS = { en: 'EWS', bn: 'ইডব্লিউএস' };
 
 /** The 10 keys of the item on main, in their order. */
 const MAIN_KEYS = [
@@ -125,18 +126,14 @@ describe('the category text of the drive list (R1-67)', () => {
     }
   });
 
-  it('TC-R1-67-02 the category text for EWS: E, else G', async () => {
+  it('TC-R1-95-02 (TC-R1-67-02) the category text for EWS is EWS on each drive', async () => {
     const { w, c } = await start();
     const items = await itemsOf(c, await candOf(w, c, 'EWS'));
-    const of = (code: string) => items.find((entry) => entry.driveCode === code)?.categoryLabel;
-    expect(of('wbp_si_2024')).toStrictEqual(EWS);
-    expect(of('wbp_si_2024')).toStrictEqual(await optionLabel('wbp_si_2024', 'E'));
-    for (const code of ['wbp_cons_2024', 'kp_cons_2024']) {
-      expect(of(code), code).toStrictEqual(GENERAL);
-      expect(of(code), code).toStrictEqual(await optionLabel(code, 'G'));
-    }
+    const codes = items.map((entry) => entry.driveCode);
+    expect(codes).toEqual(expect.arrayContaining(['wbp_si_2024', 'wbp_cons_2024', 'kp_cons_2024']));
     for (const item of items) {
-      expect(item.categoryLabel?.bn, item.driveCode).not.toMatch(/[A-Za-z]/);
+      expect(item.categoryLabel, item.driveCode).toStrictEqual(EWS);
+      expect(item.categoryLabel?.bn).toBe(EWS.bn.normalize('NFC'));
     }
   });
 

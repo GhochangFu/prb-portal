@@ -87,7 +87,10 @@ describe('the category of the start page strip (R1-67)', () => {
           'open',
         );
         const { values } = profileFormValues(facts(category), drive.rules);
-        const view = draftView(code, { values, form: drive.rules.form });
+        // The draft has the category of the profile, as the server gives it (R1-93, R1-95: EWS).
+        const base = draftView(code, { values, form: drive.rules.form });
+        const personal = { ...base.profile.personal, category };
+        const view = { ...base, profile: { ...base.profile, personal } };
         for (const lang of LANGS) {
           const fromItem = stripOfItem(item, lang).category;
           const label = `${code} ${category} ${lang}`;

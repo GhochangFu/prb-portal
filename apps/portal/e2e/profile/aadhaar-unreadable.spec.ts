@@ -62,7 +62,7 @@ test('TC-R1-12-81 the read view shows an unreadable Aadhaar number with an actio
   );
   await expect(rowValue(page, 'personal', "Father's name")).toHaveText('SUBRATA MONDAL');
   await expect(rowValue(page, 'address', 'Permanent address')).toContainText('West Bengal');
-  await expect(page.locator('.rb-profile-meter')).toContainText('5 of 5 sections complete');
+  await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('5 of 5 sections complete');
   expect(await axeViolations(page)).toEqual([]);
   htmls.push(await page.content());
 

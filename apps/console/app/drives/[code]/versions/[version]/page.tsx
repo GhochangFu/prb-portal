@@ -22,6 +22,8 @@ import {
   type PersonView,
   type VersionView,
 } from '../../../../../lib/admin-api.server';
+import { DRAFT_TEXT } from '../../../../../lib/draft-messages';
+import { canWriteDrafts, startHref } from '../../../../../lib/draft-view';
 import { loadedValue, metadataNotFound, readVersion } from '../../../../../lib/drive-page.server';
 import {
   formErrorOf,
@@ -260,6 +262,11 @@ export default async function VersionPage({
       <p>
         <a href={`/drives/${code}`}>{DRIVE_TEXT.allVersions}</a>
       </p>
+      {canWriteDrafts(call.me) ? (
+        <p>
+          <a href={startHref(code, version)}>{DRAFT_TEXT.makeDraft}</a>
+        </p>
+      ) : null}
       <ReviewList title={DRIVE_TEXT.detailsTitle} rows={detailRows(view)} locked />
       <Controls
         view={view}

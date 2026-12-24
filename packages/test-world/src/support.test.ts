@@ -112,6 +112,7 @@ describe('the support of the test world', () => {
       '0034_master_manage',
       '0035_staff_disabled_requests',
       '0036_candidate_staff_lock',
+      '0037_drive_config_draft',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

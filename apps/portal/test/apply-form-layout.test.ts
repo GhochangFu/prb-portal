@@ -2,11 +2,13 @@
 // The form of a step in layout A (R1-59): the 2 groups of the step card, the span of each field
 // from its type (not from its field ID), the new field types of the drive files v2, and no
 // candidate value in a log. saveDraftSection and next/navigation are mocks.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { DraftView, FormModel } from '@prb/application/form';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { draftView, driveFile, driveItem } from './apply-fixtures.js';
+import { draftView, driveFile, driveItem, type DriveFile } from './apply-fixtures.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/headers', () => ({
@@ -32,7 +34,8 @@ const { ApplyLive } = await import('../components/apply/ApplyLive.js');
 const { SectionForm } = await import('../components/apply/SectionForm.js');
 const { ApplyScreen } = await import('../components/apply/ApplyScreen.js');
 const { StartPanel } = await import('../components/apply/StartPanel.js');
-const { spanOf } = await import('../components/apply/span.js');
+const { controlOf, inlineChoices, shownOptions, spanOf } =
+  await import('../components/apply/span.js');
 const saveHook = await import('../components/apply/useDraftSave.js');
 
 const CODE = 'wbp_cons_2024';
@@ -167,7 +170,7 @@ describe('the step card of a section', () => {
     let page = showForm(base, 'service', 2);
     const a = spans(page.container);
     expect(a).toEqual([
-      ['service_group', 'rb-span-2'],
+      ['service_group', 'rb-span-3'],
       ['service_years', 'rb-span-1'],
       ['service_months', 'rb-span-1'],
       ['service_days', 'rb-span-1'],
@@ -177,7 +180,7 @@ describe('the step card of a section', () => {
       ['msp_to', 'rb-span-1'],
     ]);
     checkClasses(page.container);
-    // TC-R1-59-27: a radio list of span 2 lays out its choices in rows, not 1 per line.
+    // TC-R1-59-27: a radio list of 5 or more choices lays out its choices in rows, not 1 per line.
     const group = page.container
       .querySelector('input[name="service_group"]')
       ?.closest('.rb-choices');
@@ -194,7 +197,7 @@ describe('the step card of a section', () => {
       ['birth_date', 'rb-span-1'],
       ['gender', 'rb-span-1'],
       ['tg_declaration', 'rb-span-1'],
-      ['category', 'rb-span-2'],
+      ['category', 'rb-span-3'],
       ['domicile_state', 'rb-span-1'],
       ['ews', 'rb-span-1'],
     ]);
@@ -215,6 +218,34 @@ describe('the step card of a section', () => {
     const profile = spans(page.container);
     expect(profile.find(([id]) => id === 'category')).toEqual(['category', 'rb-span-1']);
     checkClasses(page.container);
+  });
+
+  it('TC-R1-121-07 each list of each drive file: the full row only for 5 or more radios', () => {
+    const root = join(process.cwd(), '../../drives');
+    const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) =>
+      /v\d+\.json$/.test(name),
+    );
+    expect(files.length).toBeGreaterThanOrEqual(7);
+    const full: string[] = [];
+    for (const file of files) {
+      const { form } = (JSON.parse(readFileSync(join(root, file), 'utf8')) as DriveFile).rules;
+      const view = draftView(CODE, { form });
+      for (const field of form.fields.filter((item) => item.type === 'pick_list')) {
+        const profile = view.fromProfile.includes(field.id);
+        const choices = shownOptions(field, view).length;
+        const radios = !profile && controlOf(field, view) === 'radios';
+        const at = `${file} ${field.id}`;
+        expect(spanOf(field, view), at).toBe(radios && choices > 4 ? 3 : 1);
+        expect(inlineChoices(field, view) && !profile, at).toBe(radios && choices > 4);
+        if (spanOf(field, view) === 3) full.push(at.replaceAll('\\', '/'));
+      }
+    }
+    // The lists of today: no other list of a drive changes.
+    expect(full.sort()).toEqual([
+      'kp_si_2023/v1.json post_option',
+      'wbp_cons_2024/v1.json service_group',
+      'wbp_cons_2024/v2.json service_group',
+    ]);
   });
 
   it('TC-R1-59-25 new field types of v2 render with no new layout code', () => {
@@ -252,7 +283,7 @@ describe('the step card of a section', () => {
       ['t61', 'rb-span-2'],
       ['msp_area', 'rb-span-1'],
       ['p4', 'rb-span-1'],
-      ['p6', 'rb-span-2'],
+      ['p6', 'rb-span-3'],
       ['p7', 'rb-span-1'],
     ]);
     checkClasses(container);

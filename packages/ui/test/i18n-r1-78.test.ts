@@ -16,6 +16,7 @@ import {
   R1_97_KEYS,
   R1_105_KEYS,
   R1_116_ACCOUNT_KEYS,
+  R1_121_KEYS,
   beforeR197,
 } from './support/i18n-later.js';
 
@@ -75,6 +76,7 @@ describe('the texts of the profile in layout A', () => {
             !R1_97_KEYS.includes(key) &&
             !R1_105_KEYS.includes(key) &&
             !R1_116_ACCOUNT_KEYS.includes(key) &&
+            !R1_121_KEYS.includes(key) &&
             !R1_97_ACCOUNT_KEYS.includes(key),
         )
         .map(beforeR197);

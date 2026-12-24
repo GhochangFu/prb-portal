@@ -128,7 +128,14 @@ function categoryCodes(rules: RuleConfig, category: string): string[] {
 }
 
 /**
- * The label of the single category option of the drive for the profile category. null when no
+ * R1-95: the text of the profile category EWS on an advertisement: `apply.categoryEws` of @prb/ui,
+ * as in the application form (R1-93). A test of the portal compares the 2.
+ */
+const EWS_LABEL: LocalText = { en: 'EWS', bn: 'ইডব্লিউএস' };
+
+/**
+ * The label of the single category option of the drive for the profile category. EWS shows as EWS
+ * and not as the option of the drive (G or E; R1-95): the drive values do not change. null when no
  * code or 2 or more codes apply. A category that is not in CATEGORY_CODES gives null. Never throws.
  */
 export function categoryLabelOf(rules: RuleConfig, category: string): LocalText | null {
@@ -139,6 +146,9 @@ export function categoryLabelOf(rules: RuleConfig, category: string): LocalText 
   const field = fieldOf(rules, PROFILE_FIELDS.category);
   if (field?.type !== 'pick_list') {
     return null;
+  }
+  if (category === EWS_CATEGORY) {
+    return { ...EWS_LABEL };
   }
   const option = field.options.find((entry) => entry.code === codes[0]);
   return option === undefined ? null : { en: option.label.en, bn: option.label.bn };

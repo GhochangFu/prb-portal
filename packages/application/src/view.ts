@@ -173,10 +173,11 @@ function editWindowOf(
   rules: RuleConfig,
   values: Readonly<Record<string, unknown>>,
   visibleFields: readonly string[],
+  editsLeft: number,
   now: Date | undefined,
 ): DraftEditWindow | null {
   const window = facts.editWindow;
-  if (window === null) return null;
+  if (window === null || editsLeft === 0) return null;
   if (now !== undefined && editWindowStateOf(facts, now) === 'closed') return null;
   const category = ownValue(values, EDIT_PROFILE_FIELDS.category);
   const fields = rules.form.fields
@@ -189,8 +190,8 @@ function editWindowOf(
           window.categoryChanges.some((change) => change.from === category)),
     );
   if (fields.length === 0) return null;
-  const { opensAt, closesAt, maxEdits } = window;
-  return { opensAt, closesAt, maxEdits, fields };
+  const { opensAt, closesAt } = window;
+  return { opensAt, closesAt, maxEdits: editsLeft, fields };
 }
 
 export function buildDraftView(input: {
@@ -219,6 +220,8 @@ export function buildDraftView(input: {
     place: string;
     /** As stored in the application row (R1-69). */
     paymentState: PaymentState;
+    /** R1-121: the edits that the server still permits. None (the PDF job) or 0: no editWindow. */
+    editsLeft?: number;
   };
   /** The name of the account (planner decision P5). */
   applicantName: string;
@@ -231,6 +234,7 @@ export function buildDraftView(input: {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
     input;
   const { effective, result } = effectiveValues(rules, draft.fieldValues, profile);
+  const editsLeft = submitted === undefined ? facts.editWindow?.maxEdits : submitted.editsLeft;
   return {
     driveCode: facts.driveCode,
     configVersion: facts.version,
@@ -244,10 +248,14 @@ export function buildDraftView(input: {
     advertisementNo: facts.advertisementNo,
     window: input.window,
     closesAt: facts.closesAt,
-    editWindow:
-      submitted === undefined
-        ? editWindowOf(facts, rules, effective, result.visibleFields, input.now)
-        : null,
+    editWindow: editWindowOf(
+      facts,
+      rules,
+      effective,
+      result.visibleFields,
+      editsLeft ?? 0,
+      input.now,
+    ),
     savedAt: draft.version === 1 ? null : draft.updatedAt.toISOString(),
     form: JSON.parse(JSON.stringify(rules.form)) as FormModel,
     values: effective,

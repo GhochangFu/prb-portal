@@ -18,6 +18,10 @@
       "types": "./dist/publish-entry.d.ts",
       "default": "./dist/publish-entry.js"
     },
+    "./draft": {
+      "types": "./dist/draft-entry.d.ts",
+      "default": "./dist/draft-entry.js"
+    },
     "./test-support": {
       "types": "./dist/test-support/index.d.ts",
       "default": "./dist/test-support/index.js"
