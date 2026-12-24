@@ -12,7 +12,6 @@ import {
 } from '@prb/accounts';
 import { errorFields, withAudit } from '@prb/audit';
 import { maskEmail, maskMobile, requestsOf } from '@prb/contact-requests';
-import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
 import { FIELD_THRESHOLD, nameLevel } from '@prb/duplicates';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { findStaffNames } from '@prb/staff';
@@ -29,6 +28,7 @@ import {
 import type { StaffRuntime } from '../../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../../staff/tokens.js';
 import type { ContactCall } from './contact-call.js';
+import { closingDrivesOf, readDriveWindows, type ClosingDrive } from './drive-windows.js';
 import { candidateRequestOf, type CandidateRequest } from './request-view.js';
 
 const OBJECT_TYPE = 'candidate';
@@ -52,12 +52,6 @@ export interface FindItem {
 export interface FindAnswer {
   items: FindItem[];
   more: boolean;
-}
-
-export interface ClosingDrive {
-  driveCode: string;
-  name: string;
-  closesAt: string; // ISO 8601
 }
 
 export interface ContactCandidate extends FindItem {
@@ -216,26 +210,8 @@ export class ContactFinderService {
       (await readCandidateApplications(trx, candidateId)).map((row) => row.driveCode),
     );
     if (applied.size === 0) return [];
-    const closing: ClosingDrive[] = [];
-    for (const { driveCode, version } of await listReadyDrives(trx)) {
-      if (!applied.has(driveCode)) continue;
-      const read = await readConfigVersion(trx, driveCode, version);
-      if (!read.ok) {
-        this.logger.warn(
-          { event: 'drive_config_unreadable', driveCode, version, errorCode: read.code, requestId },
-          'drive config unreadable',
-        );
-        continue;
-      }
-      const end = Date.parse(read.facts.closesAtInstant);
-      if (end <= now.getTime() || end >= now.getTime() + CLOSING_MS) continue;
-      closing.push({
-        driveCode,
-        name: read.facts.names.en,
-        closesAt: new Date(end).toISOString(),
-      });
-    }
-    return closing.sort((a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt));
+    const windows = await readDriveWindows(trx, { logger: this.logger, requestId }, applied);
+    return closingDrivesOf(windows, now, CLOSING_MS);
   }
 
   // An HttpException goes to the caller. Each other error gives 1 log line (no value of a row and

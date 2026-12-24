@@ -9,6 +9,7 @@ import { PasswordResetModule } from './account/password-reset/password-reset.mod
 import { PasswordModule } from './account/password/password.module.js';
 import { RegistrationModule } from './account/registration/registration.module.js';
 import { AuditViewModule } from './audit-view/audit-view.module.js';
+import { CandidateLockModule } from './candidate-lock/candidate-lock.module.js';
 import { ContactRequestAdminModule } from './contact-request/admin/contact-request-admin.module.js';
 import { ContactRequestModule } from './contact-request/candidate/contact-request.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
@@ -54,6 +55,7 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     AuditViewModule,
     HoldModule,
     ContactRequestAdminModule,
+    CandidateLockModule,
     MasterDataModule,
   ],
 };

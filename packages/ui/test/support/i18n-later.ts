@@ -500,3 +500,6 @@ export const R1_105_KEYS: readonly string[] = [
   'contactRequest.gone.text',
   'contactRequest.gone.help',
 ];
+
+/** The new key of R1-116 (the staff lock of an account) in `apps/portal/i18n/account.*.json`. */
+export const R1_116_ACCOUNT_KEYS: readonly string[] = ['account.error.staffLocked'];

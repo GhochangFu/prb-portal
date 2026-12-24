@@ -17,6 +17,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
+import { countOpenOf } from '@prb/contact-requests';
 import { CodedHttpException, LOGGER, type HttpErrorCode } from '@prb/http';
 import {
   STAFF_OBJECT_TYPE,
@@ -83,7 +84,12 @@ export interface StaffView {
   permissions: StaffPermissionView[];
 }
 
-export type StaffDetailView = StaffView & { loginLock: LoginLockView };
+// openContactRequests: the open contact change requests of the account. A disable ends them (the
+// trigger of the migration 0035, R1-115).
+export type StaffDetailView = StaffView & {
+  loginLock: LoginLockView;
+  openContactRequests: number;
+};
 
 // The caller of a change or a read: the account that StaffGuard read for this request, the
 // builder of the audit context of the request (auditContextOf) and the request ID (for the log).
@@ -176,7 +182,8 @@ export class StaffAdminService {
   }
 
   // 404 staff_not_found (no audit row). The reads run in 1 withAudit with no data change: 1 audit
-  // event staff.read with the target as the object. Then the login lock from Redis (R1-46).
+  // event staff.read with the target as the object. The view has the number of the open contact
+  // change requests of the account (R1-115). Then the login lock from Redis (R1-46).
   get(call: AdminCall, id: string): Promise<StaffDetailView> {
     return this.guarded(call, async () => {
       const context = call.auditOf({
@@ -187,7 +194,10 @@ export class StaffAdminService {
       const view = await withAudit(this.runtime.db, context, async (trx) => {
         const account = await findStaffById(trx, id);
         if (account === undefined) throw staffNotFound();
-        return viewOf(account, await activeGrantsOf(trx, id));
+        return {
+          ...viewOf(account, await activeGrantsOf(trx, id)),
+          openContactRequests: await countOpenOf(trx, id, this.runtime.now()),
+        };
       });
       return { ...view, loginLock: await this.loginLockOf(id) };
     });
@@ -247,7 +257,8 @@ export class StaffAdminService {
 
   // 404, 409 self_change_refused, 409 no_change, 409 last_super_admin, 409 staff_email_taken (an
   // enable when another active account has the e-mail), 422 reason_required. A disable ends each
-  // session of the account.
+  // session of the account, and a trigger ends its open contact change requests in the same
+  // transaction (R1-115).
   setStatus(
     call: AdminCall,
     id: string,

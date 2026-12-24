@@ -4,7 +4,13 @@
 // masked, and only the read of 1 request has the proof reference and the reason. The state of an
 // answer is the state at the time of the read: no job ends a request by time. A refused request
 // writes no event. No log line has a contact value, the proof reference or a reason.
-import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { findAccountContacts } from '@prb/accounts';
 import { errorFields, withAudit } from '@prb/audit';
 import {
@@ -141,7 +147,8 @@ export class ContactReviewService {
   // Ends an open request. `id` in lower case. The recent second factor comes first, before any read:
   // 403 second_factor_required. The state function locks the row: of a cancel and
   // another end at the same time, 1 wins. No request: 404 request_not_found. A request that is not
-  // open (also when it ended by time only): 409 request_not_open. No message goes out (ruling R7).
+  // open (also when it ended by time only): 409 request_not_open. 401 when the staff account was
+  // disabled after the guard. No message goes out (ruling R7).
   cancel(call: ContactCall, id: string, reason: string): Promise<void> {
     return this.guarded(call, async () => {
       await call.requireRecentFactor(this.runtime);
@@ -164,8 +171,10 @@ export class ContactReviewService {
           });
         });
       } catch (error) {
-        if (error instanceof ContactRequestError && error.code === 'not_open') {
-          throw new CodedHttpException(409, 'request_not_open');
+        if (error instanceof ContactRequestError) {
+          if (error.code === 'not_open') throw new CodedHttpException(409, 'request_not_open');
+          // The account was disabled after the guard of the session (R1-115).
+          if (error.code === 'staff_not_found') throw new UnauthorizedException();
         }
         throw error;
       }

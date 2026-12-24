@@ -10,6 +10,7 @@ export { ContactRequestError, ContactRequestInputError } from './errors.js';
 export type { ContactRequestErrorCode } from './errors.js';
 export {
   completeRequest,
+  countOpenOf,
   endRequest,
   findRequest,
   findWaitingOf,

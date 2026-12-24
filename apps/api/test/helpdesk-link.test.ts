@@ -7,6 +7,7 @@ import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { fileRows, objectStore, setSigningClock } from './files-world.js';
 import {
+  G,
   CLOSED_DRIVE,
   L,
   call,
@@ -18,8 +19,10 @@ import {
   type StaffApiApp,
 } from './helpdesk-world.js';
 import { expectError } from './staff-world.js';
+import { useStaffLocks } from './staff-lock-world.js';
 
 const world = useHelpdeskWorld();
+const locks = useStaffLocks();
 
 interface FileLink {
   slot: string;
@@ -112,6 +115,18 @@ describe('the staff read link', () => {
         expect(line.includes(secret ?? 'no secret')).toBe(false);
       }
     }
+  });
+
+  it('TC-R1-116-41 (helpdesk) the detail and a file of a candidate with a staff lock are as before', async () => {
+    const { w, ids, m, cookie } = await signedIn('PU1');
+    const before = await G(m, cookie, ids.H1);
+    expect(before.status, before.text).toBe(200);
+    await locks.lock(w, ids.H1);
+    const after = await G(m, cookie, ids.H1);
+    expect(after.body).toStrictEqual(before.body);
+    // Only the super admin sees the lock (owner question 4).
+    expect(after.text).not.toMatch(/lock/i);
+    expect(linkOf(await L(m, cookie, ids.H1, 'kpsi26', 'photo')).slot).toBe('photo');
   });
 
   it('TC-R1-25-45 the link works until its end, only for GET, only as signed', async () => {

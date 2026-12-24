@@ -21,8 +21,10 @@ import {
 } from './duplicate-world.js';
 import { IPA, expectActor, expectError } from './staff-world.js';
 import { expectNotInText } from './helpers.js';
+import { useStaffLocks } from './staff-lock-world.js';
 
 const world = useDuplicateWorld();
+const locks = useStaffLocks();
 
 const CENTRAL = 'prb_central';
 const TABLES: readonly AuditTable[] = ['audit_event', 'audit_change'];
@@ -149,6 +151,16 @@ describe('the decision of an entry', () => {
       const result = await checkAuditChain({ url: w.pg.appUrl, database: CENTRAL, table });
       expect(result, table).toMatchObject({ status: 'ok', firstBrokenSeq: null, reason: null });
     }
+  });
+
+  it('TC-R1-116-41 (pair) a staff lock of an account does not stop the decision', async () => {
+    const w = world();
+    const { c1, e12 } = await withE12(w);
+    await locks.lock(w, c1.account.id);
+    const { m, cookie } = await loggedIn(w, 'PU4');
+    const res = await accepted(m, cookie, e12, 'duplicate');
+    expect(res.status, res.text).toBe(200);
+    expect(await w.links()).toHaveLength(1);
   });
 
   it('TC-R1-08-58 (path in capital letters) the answer, the event and the log have the stored ID', async () => {

@@ -221,6 +221,23 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
   // R1-105 (0031_contact_request, lead decision L2): a change of the mobile number or the e-mail
   // address ends the open request (after update of the 2 columns, when a value is different).
   candidate_account: [
+    // R1-116 (0036_candidate_staff_lock): the rules of the staff lock (before update of the 4
+    // columns, for each row).
+    {
+      name: 'candidate_staff_lock_guard',
+      enabled: 'O',
+      type: 19,
+      row: true,
+      before: true,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'candidate_staff_lock_guard',
+      qual: false,
+      columns: 4,
+      args: [],
+    },
     {
       name: 'contact_request_account_changed',
       enabled: 'O',
@@ -234,6 +251,24 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       fn: 'contact_request_account_changed',
       qual: true,
       columns: 2,
+      args: [],
+    },
+  ],
+  // R1-115 (0035_staff_disabled_requests): the disable of a staff account ends its open requests.
+  staff_account: [
+    {
+      name: 'contact_request_staff_disabled',
+      enabled: 'O',
+      type: 17,
+      row: true,
+      before: false,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'contact_request_staff_disabled',
+      qual: true,
+      columns: 1,
       args: [],
     },
   ],

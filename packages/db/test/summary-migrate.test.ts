@@ -117,6 +117,8 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0032_admin_login',
       '0033_notification_text',
       '0034_master_manage',
+      '0035_staff_disabled_requests',
+      '0036_candidate_staff_lock',
       '0037_drive_config_draft',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -207,6 +209,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0032_admin_login' &&
           r.name !== '0033_notification_text' &&
           r.name !== '0034_master_manage' &&
+          r.name !== '0035_staff_disabled_requests' &&
+          r.name !== '0036_candidate_staff_lock' &&
           r.name !== '0037_drive_config_draft',
       ),
     ).toEqual(historyBefore.central);

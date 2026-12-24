@@ -191,6 +191,18 @@ export async function requestsOf(db: Db, accountId: string): Promise<ContactRequ
   return result.rows.map(toRequest);
 }
 
+// The number of the requests of the staff member that are open at now (R1-115): the disable of the
+// staff account ends them. Not a UUID: 0.
+export async function countOpenOf(db: Db, staffId: string, now: Date): Promise<number> {
+  if (!UUID_PATTERN.test(staffId)) return 0;
+  const result = await sql<{ count: number }>`select count(*)::int as count
+    from public.contact_request
+    where requested_by = ${staffId}::uuid and state = 'waiting' and expires_at > ${now}`.execute(
+    db,
+  );
+  return result.rows[0]?.count ?? 0;
+}
+
 // The requests of all accounts, newest first (then the ID), after the position `after`. open true:
 // only the requests that are open at now. open false: only the others.
 export async function listRequests(

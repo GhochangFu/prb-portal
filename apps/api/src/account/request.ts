@@ -3,7 +3,7 @@
 // store found the token. The client IP address and the request ID come from @prb/http (pre-flight
 // ruling S8 (a)).
 import { UnauthorizedException } from '@nestjs/common';
-import { findAccountById, type CandidateAccount } from '@prb/accounts';
+import { findAccountById, sessionEnded, type CandidateAccount } from '@prb/accounts';
 import type { Request } from 'express';
 import type { Kysely } from 'kysely';
 import type { SessionRecord, SessionStore } from './session/session.store.js';
@@ -51,7 +51,8 @@ export async function endSessionOfMissingAccount(
 }
 
 // The session of the request and its account. The session of an account that is not there ends,
-// then 401 (endSessionOfMissingAccount). An error of the read or of Redis goes to the caller.
+// then 401 (endSessionOfMissingAccount). A staff lock or its unlock (R1-116) after the check of
+// LoginGuard gives 401 too. An error of the read or of Redis goes to the caller.
 export async function sessionAccountOf(
   deps: { db: Kysely<unknown>; sessions: SessionStore },
   req: Request,
@@ -59,5 +60,6 @@ export async function sessionAccountOf(
   const session = sessionOf(req);
   const account = await findAccountById(deps.db, session.record.accountId);
   if (account === undefined) return endSessionOfMissingAccount(deps.sessions, session.token);
+  if (sessionEnded(account.access, session.record.createdAt)) throw new UnauthorizedException();
   return { ...session, account };
 }
