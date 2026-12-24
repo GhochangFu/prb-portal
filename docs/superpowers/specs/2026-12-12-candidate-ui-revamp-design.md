@@ -164,7 +164,7 @@ target stays WCAG 2.1 AA; the 24 × 24 px minimum on a desktop is a project rule
 | --------------------------------------------------------------------- | -------------------- |
 | `text` with `maxLength` ≤ 60, `number`, `date`, `pick_list`, `yes_no` | 1                    |
 | `text` with `maxLength` > 60                                          | 2                    |
-| `pick_list` with more than 4 options shown as radios                  | 2                    |
+| `pick_list` with more than 4 options shown as radios (R1-121)         | 3 (full)             |
 | Address block, table (education), upload card                         | 3 (full)             |
 
 ### 6.5 Other candidate screens (after the application form)
