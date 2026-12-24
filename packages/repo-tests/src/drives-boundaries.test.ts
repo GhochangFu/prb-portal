@@ -236,7 +236,9 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     const names = Object.keys(draft).sort();
     expect(names).toEqual([
       'DRAFT_LIMITS',
+      'acceptResults',
       'applyBasicChange',
+      'cancelSend',
       'changedResults',
       'checkDraft',
       'discardDraft',
@@ -246,9 +248,13 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'draftWarnings',
       'listDriveOpenings',
       'listOpenDrafts',
+      'moveDraftVersion',
       'readDraft',
       'readDraftFiles',
+      'readSend',
       'saveDraft',
+      'saveSeatMatrix',
+      'sendDraft',
       'startDraft',
     ]);
     expect(names.filter((name) => /record|insert|create/i.test(name))).toEqual([]);
