@@ -4257,7 +4257,8 @@ While the lock is on:
 - The applications, the files, the audit records and the messages do not change. Staff continue the
   work on the submitted applications.
 
-After the unlock, the sessions and the password from before the unlock do not work. The candidate sets
+After the unlock, the sessions and the password from before the unlock do not work. No session works
+before the candidate has a new password, also when the clock of a server is ahead. The candidate sets
 a new password with the password reset; the old password gives `422` `password_same`. A reset or a change of the password that started before
 a lock or an unlock, and that writes after it, is refused (`422`). No message goes
 to the candidate at a lock or an unlock.

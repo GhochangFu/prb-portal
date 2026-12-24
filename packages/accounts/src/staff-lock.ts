@@ -11,9 +11,11 @@ type Db = Kysely<unknown> | Transaction<unknown>;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // What the candidate group needs to know. endedAt: the time of the last lock or unlock, or null.
+// passwordEnded: the stored password is from before that time.
 export interface AccountAccess {
   locked: boolean;
   endedAt: Date | null;
+  passwordEnded: boolean;
 }
 
 export interface StaffLock {
@@ -30,34 +32,45 @@ export interface AccountStaffLock {
 }
 
 // True when a session of the account does not work: the account is locked, or the session started at
-// or before the last lock or unlock. createdAt is in milliseconds.
+// or before the last lock or unlock, or the candidate has no new password after it. No right session
+// can start before the new password, so a session from a server with a clock that is ahead does not
+// work. createdAt is in milliseconds.
 export function sessionEnded(access: AccountAccess, createdAt: number): boolean {
-  return access.locked || (access.endedAt !== null && createdAt <= access.endedAt.getTime());
+  return (
+    access.locked ||
+    access.passwordEnded ||
+    (access.endedAt !== null && createdAt <= access.endedAt.getTime())
+  );
 }
 
 // True when the stored password is from before the last lock or unlock. Such a password never works,
 // also when it verifies: the candidate sets a new one with the password reset. Each check of a
 // password outside a session must also use this rule.
-export function passwordEnded(
-  account: Pick<CandidateAccount, 'access' | 'passwordChangedAt'>,
-): boolean {
-  const { endedAt } = account.access;
-  return endedAt !== null && account.passwordChangedAt.getTime() <= endedAt.getTime();
+export function passwordEnded(account: Pick<CandidateAccount, 'access'>): boolean {
+  return account.access.passwordEnded;
 }
 
 interface AccessRow {
   locked: boolean;
   ended_at: Date | null;
+  password_ended: boolean;
 }
 
 const toAccess = (row: AccessRow | undefined): AccountAccess | undefined =>
-  row === undefined ? undefined : { locked: row.locked, endedAt: row.ended_at };
+  row === undefined
+    ? undefined
+    : {
+        locked: row.locked,
+        endedAt: row.ended_at,
+        passwordEnded: row.password_ended,
+      };
 
 // The access of the account now. undefined: no account.
 export async function findAccountAccess(db: Db, id: string): Promise<AccountAccess | undefined> {
   if (!UUID_PATTERN.test(id)) return undefined;
   const result = await sql<AccessRow>`select staff_locked_at is not null as locked,
-      staff_access_ended_at as ended_at
+      staff_access_ended_at as ended_at,
+      coalesce(password_changed_at <= staff_access_ended_at, false) as password_ended
     from public.candidate_account where id = ${id}::uuid`.execute(db);
   return toAccess(result.rows[0]);
 }
@@ -70,7 +83,8 @@ export async function holdAccountAccess(
 ): Promise<AccountAccess | undefined> {
   if (!UUID_PATTERN.test(id)) return undefined;
   const result = await sql<AccessRow>`select staff_locked_at is not null as locked,
-      staff_access_ended_at as ended_at
+      staff_access_ended_at as ended_at,
+      coalesce(password_changed_at <= staff_access_ended_at, false) as password_ended
     from public.candidate_account where id = ${id}::uuid for share`.execute(trx);
   return toAccess(result.rows[0]);
 }
@@ -119,7 +133,7 @@ export interface SetStaffLockResult {
 }
 
 // Call it inside withAudit. Locks the account and ends its access. The end is never before the last
-// change of the password: the clock of another server can be ahead. The reason has 1 to 1000
+// change of the password, and each lock and unlock moves it: the clock of another server can be ahead. The reason has 1 to 1000
 // characters (the caller checks it).
 export async function setStaffLock(
   trx: Transaction<unknown>,
@@ -132,7 +146,8 @@ export async function setStaffLock(
     set staff_locked_at = ${input.now}, staff_locked_by = ${input.staffId}::uuid,
       staff_lock_reason = ${input.reason},
       staff_access_ended_at =
-        greatest(staff_access_ended_at, password_changed_at, ${input.now}::timestamptz)
+        greatest(staff_access_ended_at + interval '1 millisecond', password_changed_at,
+          ${input.now}::timestamptz)
     where id = ${input.id}::uuid`.execute(trx);
   return { status: 'locked' };
 }
@@ -151,7 +166,8 @@ export async function endStaffLock(
   if (found.lock === null) return { status: 'not_locked' };
   await sql`update public.candidate_account
     set staff_locked_at = null, staff_locked_by = null, staff_lock_reason = null,
-      staff_access_ended_at = greatest(staff_access_ended_at, ${input.now}::timestamptz)
+      staff_access_ended_at = greatest(staff_access_ended_at + interval '1 millisecond',
+        ${input.now}::timestamptz)
     where id = ${input.id}::uuid`.execute(trx);
   return { status: 'unlocked', before: found.lock };
 }

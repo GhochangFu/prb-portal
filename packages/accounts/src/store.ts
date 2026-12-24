@@ -63,6 +63,7 @@ interface AccountRow {
   password_changed_at: Date;
   staff_locked: boolean;
   staff_access_ended_at: Date | null;
+  staff_password_ended: boolean;
 }
 
 // The objectType of the audit rows of an account (the name of its table). Only this package names
@@ -77,7 +78,8 @@ const CONFLICT_KEYS: Readonly<Record<string, 'mobile' | 'email'>> = {
 
 const COLUMNS = sql`id::text as id, registration_no, name,
   pg_catalog.to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth, mobile, email, password_hash,
-  password_changed_at, staff_locked_at is not null as staff_locked, staff_access_ended_at`;
+  password_changed_at, staff_locked_at is not null as staff_locked, staff_access_ended_at,
+  coalesce(password_changed_at <= staff_access_ended_at, false) as staff_password_ended`;
 
 function toAccount(row: AccountRow): CandidateAccount {
   return {
@@ -89,7 +91,11 @@ function toAccount(row: AccountRow): CandidateAccount {
     email: row.email,
     passwordHash: row.password_hash,
     passwordChangedAt: row.password_changed_at,
-    access: { locked: row.staff_locked, endedAt: row.staff_access_ended_at },
+    access: {
+      locked: row.staff_locked,
+      endedAt: row.staff_access_ended_at,
+      passwordEnded: row.staff_password_ended,
+    },
   };
 }
 
