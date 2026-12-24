@@ -4258,7 +4258,8 @@ While the lock is on:
   work on the submitted applications.
 
 After the unlock, the sessions and the password from before the unlock do not work. The candidate sets
-a new password with the password reset; the old password gives `422` `password_same`. No message goes
+a new password with the password reset; the old password gives `422` `password_same`. A reset or a change of the password that started before
+a lock or an unlock, and that writes after it, is refused (`422`). No message goes
 to the candidate at a lock or an unlock.
 
 The central migration `0036_candidate_staff_lock` adds the columns `staff_locked_at`,

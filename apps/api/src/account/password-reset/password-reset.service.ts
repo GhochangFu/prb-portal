@@ -200,10 +200,13 @@ export class PasswordResetService {
             id: account.id,
             passwordHash,
             now: now(),
-            expected: { mobile: account.mobile },
+            expected: { mobile: account.mobile, accessEndedAt: account.access.endedAt },
             setChangedAt: true,
           });
-          if (!changed) throw new ResetRefused();
+          // A lock or an unlock after the read of the account refuses the reset: the check of the
+          // old password is not true any more. An unlock with a late clock keeps the end of the
+          // access, so an account that was locked at the read is refused in each case.
+          if (!changed || account.access.locked) throw new ResetRefused();
         });
       } catch (error) {
         if (error instanceof ResetRefused) throw verificationInvalid();

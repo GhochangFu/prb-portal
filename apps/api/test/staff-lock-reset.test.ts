@@ -175,12 +175,14 @@ describe('the password reset of an account with a staff lock', () => {
     const first = await completeReset(c, A1, await resetToken(w, A1), P1);
     expectError(first, 422, 'verification_invalid');
     expect(await rowOf(w, a1.id)).toEqual(row);
+    w.at(100); // the next code of the same number
     await locks.lock(w, a1.id);
     during(() => locks.unlock(w, a1.id));
     const second = await completeReset(c, A1, await resetToken(w, A1), P1);
     expectError(second, 422, 'verification_invalid');
     expect(await rowOf(w, a1.id)).toEqual(row);
     expectWrong401(await loginFrom(c, A1, P1, ipn(1)));
+    w.at(200);
     expect((await completeReset(c, A1, await resetToken(w, A1), P2)).status).toBe(204);
   });
 

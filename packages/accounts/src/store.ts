@@ -353,14 +353,15 @@ export async function insertAccount(
 // value, and only when the account has no staff lock (R1-116). Returns true when 1 row changed.
 // setChangedAt is false only for a rehash. updated_at always changes. password_changed_at is always
 // after the last lock or unlock, also when the clock of this server is late: else the new password
-// would be an ended password (passwordEnded).
+// would be an ended password (passwordEnded). expected.accessEndedAt is the end of the access that the
+// caller read with the account: a lock or an unlock after that read refuses the change.
 export async function updatePasswordHash(
   trx: Transaction<unknown>,
   input: {
     id: string;
     passwordHash: string;
     now: Date;
-    expected: { mobile?: string; passwordHash?: string };
+    expected: { mobile?: string; passwordHash?: string; accessEndedAt?: Date | null };
     setChangedAt: boolean;
   },
 ): Promise<boolean> {
@@ -371,6 +372,12 @@ export async function updatePasswordHash(
   }
   if (input.expected.passwordHash !== undefined) {
     conditions.push(sql`password_hash = ${input.expected.passwordHash}`);
+  }
+  if (input.expected.accessEndedAt !== undefined) {
+    // A Date has only milliseconds.
+    conditions.push(
+      sql`date_trunc('milliseconds', staff_access_ended_at) is not distinct from ${input.expected.accessEndedAt}::timestamptz`,
+    );
   }
   const changedAt = input.setChangedAt
     ? sql`, password_changed_at = greatest(${input.now}::timestamptz,

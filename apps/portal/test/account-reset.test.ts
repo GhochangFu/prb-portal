@@ -233,6 +233,7 @@ describe('the password reset screen', () => {
     });
     expect(describedText(input(container, 'password'))).toContain(
       accountErrorMessage('en', 'resetComplete', {
+        ok: false,
         kind: 'code',
         status: 422,
         code: 'password_same',

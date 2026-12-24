@@ -383,12 +383,17 @@ describe('the contact change request of the staff for a locked account', () => {
     expectWrong401(await loginFrom(c, N1, CANDIDATE_PASSWORD, ipn(2)));
     expectWrong401(await loginFrom(c, A1.mobile, CANDIDATE_PASSWORD, ipn(3)));
     // The real first step of the reset: the code goes only to the new number.
-    const jobs = (await w.jobPayloads()).length;
-    expect(
-      (await c.send('post', RESET_OTP, { body: { login: PERSON_1.registrationNo } })).status,
-    ).toBe(202);
-    const codes = (await w.jobPayloads()).slice(jobs);
-    expect(codes.map(({ recipient }) => recipient)).toEqual([N1]);
+    const resetCodes = async (): Promise<string[]> =>
+      (await w.jobPayloads())
+        .filter(({ templateCode }) => templateCode.startsWith('otp_password_reset'))
+        .map(({ recipient }) => recipient);
+    const known = (await resetCodes()).length;
+    const asked = await c.send('post', RESET_OTP, { body: { login: PERSON_1.registrationNo } });
+    expect(asked.status).toBe(202);
+    await vi.waitFor(async () => {
+      expect(await resetCodes()).toHaveLength(known + 1);
+    });
+    expect(new Set(await resetCodes())).toEqual(new Set([N1]));
     atSeconds(w, DAY_SECONDS + 300);
     const done = await completeReset(c, N1, await resetToken(w, N1), NEW_PASSWORD);
     expect(done.status, done.text).toBe(204);
