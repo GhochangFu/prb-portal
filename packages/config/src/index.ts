@@ -46,7 +46,7 @@ export function isExampleSecret(env: NodeJS.ProcessEnv, value: string | undefine
 }
 
 // The rule of PORTAL_ORIGIN for the 2 groups of the API and the OTP service (owner review 2 I2; 1 copy, item gate
-// run 4 G6): an origin with no path, no query and no fragment; https, or http when NODE_ENV is
+// run 4 G6), and of the 2 addresses of the file store (R1-35): an origin with no path, no query and no fragment; https, or http when NODE_ENV is
 // development or test.
 export function portalOriginSchema(env: NodeJS.ProcessEnv) {
   const httpAllowed = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
