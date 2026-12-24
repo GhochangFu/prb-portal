@@ -257,7 +257,7 @@ DEFINER` with `proconfig` `['search_path=public, pg_temp', 'TimeZone=UTC']` and 
       and `pnpm --filter @prb/repo-tests test`. Expected: all pass. Run the 2 race files 5 times: no result
       changes.
 - [ ] **Step 8: commit.** `feat(db): the disable of a staff account ends its open contact change requests
-    (0035)`. Push.
+(0035)`. Push.
 
 ## Task 2: The number of open requests in the read of 1 staff account
 
@@ -301,7 +301,7 @@ requests of 1 staff member`: 3 open, 1 `waiting` row after its `expires_at`, 1 `
 - [ ] **Step 5: run.** The commands of step 2, then `pnpm --filter @prb/repo-tests test` and
       `pnpm typecheck`. Expected: pass.
 - [ ] **Step 6: commit.** `feat(api): the read of 1 staff account gives the number of its open contact
-    change requests`. Push.
+change requests`. Push.
 
 ## Task 3: A create that loses against the disable answers 401
 
@@ -329,7 +329,7 @@ requests of 1 staff member`: 3 open, 1 `waiting` row after its `expires_at`, 1 `
       after the guard).
 - [ ] **Step 5: run.** The command of step 2, 3 times, then `pnpm --filter api test`. Expected: pass.
 - [ ] **Step 6: commit.** `fix(api): the create of a contact change request answers 401 when the staff
-    account was disabled`. Push.
+account was disabled`. Push.
 
 ## Task 4: Console texts and components
 
@@ -366,25 +366,25 @@ disabled.`), and the `enable`, `role` and `totp-reset` pages with 3, have none o
   - Add `openContactRequests: 0` to the fixtures (`staff-account.test.tsx` line 73, `staff-view.test.ts`
     line 87).
 - [ ] **Step 2: run.** `pnpm --filter console exec vitest run test/contact-components.test.tsx
-    test/staff-account.test.tsx`. Expected: `Unknown` in place of the reason, the list has no reason, and
+test/staff-account.test.tsx`. Expected: `Unknown` in place of the reason, the list has no reason, and
       the pages have no sentence.
 - [ ] **Step 3: commit.** `test(red): TC-R1-115-23, TC-R1-115-24`. Push.
 - [ ] **Step 4: code.** The 2 texts. `RequestTable`: `state: <StateText state={item.state}
-    endReason={item.endReason} />` (remove the import of `stateWord` if it has no other use).
+endReason={item.endReason} />` (remove the import of `stateWord` if it has no other use).
       `StaffActionForm`: when `action === 'disable'` and `openRequests !== undefined`, show
       `<p>{STAFF_TEXT.openRequests(openRequests)}</p>` after `Effect` and before the form. The page
       `app/staff/[id]/[action]/page.tsx` passes `openRequests={account.openContactRequests}` only when
       `action === 'disable'` and `already === undefined`.
 - [ ] **Step 5: run.** `pnpm --filter console test`, `pnpm lint`, `pnpm typecheck`. Expected: pass.
 - [ ] **Step 6: commit.** `feat(console): the end reason "staff account disabled" and the number of open
-    requests on the disable page`. Push.
+requests on the disable page`. Push.
 
 ## Task 5: Console end-to-end test
 
 - [ ] **Step 1: test.** `apps/console/e2e/admin/staff-disabled-requests.spec.ts`, `TC-R1-115-25`, with
       `contactWorld`, `createRequest` (`contact-world.ts`) and `openAction`, `confirm`, `noticeOf`
       (`staff-pages.ts`). `PA1` has 2 open requests. `SA1` opens `Disable the account`: the page has `2
-    open contact change requests of this account end now.`. `PA1` opens 1 more request. `SA1` enters
+open contact change requests of this account end now.`. `PA1` opens 1 more request. `SA1` enters
       the reason and confirms: the notice is `The account is disabled. Its sessions ended.`. The list of
       all requests shows the 3 requests with `Not valid` and `The staff account was disabled`, and the
       detail of 1 request shows the same. The filter for the open requests shows none of the 3.
