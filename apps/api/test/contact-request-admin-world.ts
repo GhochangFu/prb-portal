@@ -95,10 +95,11 @@ export const CANDIDATES: Record<ContactCandidate, Omit<AccountInput, 'password'>
   A4: { name: 'TAPAS GHOSH', dateOfBirth: '1997-03-09', mobile: '9876500004', email: '' },
 };
 
-export type ContactStaff = 'SA1' | 'PA1' | 'PA2' | 'PU1' | 'VO1';
+export type ContactStaff = 'SA1' | 'SA2' | 'PA1' | 'PA2' | 'PU1' | 'VO1';
 
 const STAFF_SEEDS: Record<ContactStaff, Omit<StaffAccountSeed, 'password'>> = {
   SA1: SEEDS.SA1,
+  SA2: SEEDS.SA2,
   PA1: SEEDS.PA1,
   PA2: {
     email: 'pa2@prb.example.test',

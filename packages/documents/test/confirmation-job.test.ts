@@ -171,6 +171,30 @@ describe('runConfirmation', () => {
     expect(lines(w, 'confirmation_queued')).toHaveLength(1);
   });
 
+  it('TC-R1-116-41 (confirmation) a staff lock of the account does not stop the messages', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ paymentState: 'not_required' });
+    const staffId = randomUUID();
+    await w.sql('prb_central', async (c) => {
+      await c.query(
+        "insert into public.staff_account (id, email, name, role, status, password_hash, password_must_change, created_at, updated_at) values ($1, $2, 'Staff One', 'super_admin', 'active', '$argon2id$v=19$m=19456,t=2,p=1$AAAA$AAAA', false, now(), now())",
+        [staffId, `${staffId}@prb.example.test`],
+      );
+      return c.query(
+        "update public.candidate_account set staff_locked_at = now(), staff_locked_by = $1, staff_lock_reason = 'Taken over', staff_access_ended_at = now()",
+        [staffId],
+      );
+    });
+    const { deps, notifier } = setup(w);
+    await expect(runConfirmation(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'queued',
+    });
+    expect(notifier.inputs.map(({ recipient }) => recipient)).toEqual([
+      '9876610001',
+      'ananya@example.test',
+    ]);
+  });
+
   it('TC-R1-17-40 an application that is not complete gets no message', async () => {
     const w = world();
     const ids: string[] = [];
