@@ -858,6 +858,44 @@ describe('@prb/http', () => {
     expect(logs.lines).toEqual([]);
   });
 
+  it('TC-R1-108-72 (codes) the codes of the send of a draft have no detail key', () => {
+    const logs = new LogCapture();
+    const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
+    const codes: [number, HttpErrorCode, number?][] = [
+      [403, 'approver_changed_draft'],
+      [409, 'config_draft_send_closed'],
+      [409, 'config_draft_version_free'],
+      [422, 'config_draft_not_passed'],
+      [422, 'config_draft_not_acceptable'],
+      [422, 'config_draft_result_unknown'],
+      [429, 'config_draft_send_limit', 3600],
+    ];
+    for (const [status, code, retryAfterSeconds] of codes) {
+      const { host, sent } = hostOf('req-108');
+      // The keys of other codes: the answer has none of them.
+      filter.catch(
+        new CodedHttpException(status, code, {
+          ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+          details: {
+            state: 'sent',
+            version: 2,
+            limit: 20,
+            draftId: '3f0c1a52-7b1e-4c55-9d0a-6a1b2c3d4e5f',
+          },
+          fields: [{ path: 'candidateIds', code: 'x' }],
+          lists: { items: ['a'] },
+        }),
+        host,
+      );
+      expect(sent, code).toStrictEqual({
+        status,
+        headers: retryAfterSeconds === undefined ? {} : { 'Retry-After': '3600' },
+        body: { error: code, requestId: 'req-108' },
+      });
+    }
+    expect(logs.lines).toEqual([]);
+  });
+
   it('TC-R1-29-24 (filter) a coded 503 keeps its code', () => {
     const logs = new LogCapture();
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
