@@ -6,7 +6,7 @@
 // rows as the edit service does. The drive is the seed drive with `editWindow.fields`
 // (category, class_x_year); the values are synthetic.
 import { openAuditDatabases } from '@prb/audit';
-import type { EnqueueInput, Notifier } from '@prb/notify';
+import { createTemplateRenderer, type EnqueueInput, type Notifier } from '@prb/notify';
 import { describe, expect, it } from 'vitest';
 import { readCurrentDocument } from '../src/index.js';
 import {
@@ -22,7 +22,7 @@ import {
 import { DocumentJobError } from '../src/jobs/errors.js';
 import { documentModelOf, sourceDigestOf } from '../src/model.js';
 import { createFakeRenderer, type FakeRenderer } from '../src/test-support/fake-renderer.js';
-import { A11, viewA1 } from '../src/test-support/seed.js';
+import { A10, A11, viewA1 } from '../src/test-support/seed.js';
 import {
   DATABASE,
   DRIVE,
@@ -473,6 +473,41 @@ describe('R1-22 the notice of each edit', () => {
     expect(sent.failed).toBe(0);
     expect(sent.sms).toHaveLength(2);
     expect(sent.email).toHaveLength(2);
+  });
+
+  it('TC-R1-110-100 2 runs of the edit notice at the same time give 2 rows and 1 audit event', async () => {
+    const w = world();
+    const { applicationId } = await w.seed(editSeed({ candidate: A10 }));
+    await editByOwner(w, applicationId, 1);
+    const notifier = fakeNotifier();
+    const data = { driveCode: DRIVE, applicationId, editNo: 1 };
+    const results = await Promise.all([
+      runEditNotice(noticeDeps(w, notifier), data, run('n-a')),
+      runEditNotice(noticeDeps(w, notifier), data, run('n-b')),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(['exists', 'queued']);
+    const rows = (await messageRows(w, applicationId)).filter((row) => row.kind === 'edit');
+    expect(rows.map((row) => row.template_code)).toEqual([
+      'application_edited_sms_en',
+      'application_edited_email_en',
+    ]);
+    // The queue keeps 1 job for each ID.
+    expect(new Set(notifier.inputs.map((input) => input.jobId)).size).toBe(2);
+    const renderer = createTemplateRenderer({ entityId: '1001000000000000001' });
+    for (const input of notifier.inputs) {
+      if (input.channel === 'sms') {
+        expect(input.templateCode).toBe('application_edited_sms_en');
+        expect(renderer.renderSms(input.templateCode, input.variables).text).toBe(
+          'Your Application form Sl.No - WC24000002 is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB',
+        );
+      } else {
+        expect(input.templateCode).toBe('application_edited_email_en');
+        expect(renderer.renderEmail(input.templateCode, input.variables).text).toBe(
+          'Your application WC24000002 was changed. Log in to the WBPRB portal to download the new application form.',
+        );
+      }
+    }
+    expect(await w.events('application.edit_notice_queued')).toHaveLength(1);
   });
 
   it('TC-R1-22-49 an edit notice job of an application with no edit does nothing', async () => {

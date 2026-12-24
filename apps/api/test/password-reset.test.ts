@@ -2,7 +2,7 @@
 // Q9 and Q12): the OTP request (with the bot check), the verify and the complete. The login text is
 // the mobile number or the registration number; the OTP goes only to the mobile number of the
 // account. No answer shows whether an account exists. The complete changes the hash 1 time for 1
-// token, writes the audit rows, ends all sessions, removes the lock and sends the security notice.
+// token, writes the audit rows, ends all sessions, removes the lock and sends the password notice.
 import { createHmac } from 'node:crypto';
 import { DEVICE_COOKIE, solveChallenge } from '@prb/bot-check';
 import { verifyPassword } from '@prb/accounts';
@@ -33,7 +33,7 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
-import { CODE_PATTERN } from './account-flows.js';
+import { CODE_PATTERN, OTP_DLT_ID, PASSWORD_DLT_ID } from './account-flows.js';
 import { runtimeOf } from './login-lock-world.js';
 import { withoutRequestId } from './registration-helpers.js';
 
@@ -52,8 +52,10 @@ const BOT_CHECK_DEFAULTS = {
   BOT_CHECK_DEVICE_FREE: '5',
 };
 const REDACTED_CHANGED = { redacted: true, changed: true };
-const SECURITY_DLT_ID = '1007000000000000015';
 const A1_TO = '+919876500001';
+// The approved text WBPRB_newpwd (R1-110) for A1. It has no password.
+const PWD_TEXT =
+  'Your new password for the UID : WBPRB26R0000001 is now active for West Bengal Police Recruitment Board. Thank you.';
 
 function resetOtp(
   app: ApiApp,
@@ -85,7 +87,7 @@ async function codeAfter(w: AccountWorld, before: number, to = A1_TO): Promise<s
   await w.idle();
   const message = w.fs.sent
     .slice(before)
-    .filter((m) => m.to === to && m.dltTemplateId !== SECURITY_DLT_ID)
+    .filter((m) => m.to === to && m.dltTemplateId === OTP_DLT_ID)
     .at(-1);
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the recipient');
@@ -249,9 +251,9 @@ describe('the password reset', () => {
     expect(change.old_row.password_hash).toEqual(REDACTED_CHANGED);
     expect(change.new_row.password_hash).toEqual(REDACTED_CHANGED);
 
-    // The security notice to the mobile number of A1.
+    // The password notice to the mobile number of A1.
     await w.idle();
-    const notices = w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID);
+    const notices = w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID);
     expect(notices).toHaveLength(1);
     expect(notices[0]?.to).toBe(A1_TO);
 
@@ -468,7 +470,7 @@ describe('the password reset', () => {
     });
     expect(await w.auditEvents('account.login_unlock')).toHaveLength(1);
     await w.idle();
-    expect(w.fs.sent.filter((m) => m.dltTemplateId === SECURITY_DLT_ID)).toHaveLength(1);
+    expect(w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID)).toHaveLength(1);
     expect(eventsOf(c, 'password_reset_completed')).toHaveLength(1);
     const failed = eventsOf(c, 'password_reset_failed');
     expect(failed).toHaveLength(1);
@@ -598,5 +600,40 @@ describe('the password reset', () => {
     });
     expect(c.logs.text).not.toContain('9876500001');
     expect(c.logs.text).not.toContain(code);
+  });
+
+  it('TC-R1-110-96 a password reset sends the password text with the registration number', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    expect(a1.registrationNo).toBe('WBPRB26R0000001');
+    await w.startW();
+    const c = await w.c();
+    const noticeJobs = async () =>
+      (await w.jobPayloads()).filter((p) => !p.templateCode.startsWith('otp_'));
+
+    const [, verify, done] = await resetFlow(w, c, '9876500001', P3);
+    expect(done?.status).toBe(204);
+    const jobs = await noticeJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      templateCode: 'account_password_changed_sms',
+      channel: 'sms',
+      recipient: '9876500001',
+      purpose: 'account_security_notice',
+    });
+    expect(jobs[0]?.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
+    await w.idle();
+    const messages = w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID);
+    expect(messages.map((m) => [m.to, m.text])).toEqual([[A1_TO, PWD_TEXT]]);
+
+    // The same complete request again: refused, with no new notice.
+    const { verificationToken } = verify?.body as { verificationToken: string };
+    const again = await complete(c, '9876500001', verificationToken, P3);
+    expectError(again, 422, 'verification_invalid');
+    await w.idle();
+    expect(await noticeJobs()).toHaveLength(1);
+    expect(await w.auditEvents('account.password_reset')).toHaveLength(1);
+    expectNoSecret(JSON.stringify([await w.jobPayloads(), w.fs.sent, w.fe.sent]), [P3]);
+    expectNoSecret(`${c.logs.text}\n${w.workerLog.text()}`, [P3]);
   });
 });

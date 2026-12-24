@@ -20,7 +20,6 @@ function messagesOf(person: SeedPerson, driveName = DRIVE_NAME): ConfirmationMes
     applicationId: '7',
     applicationNo: person.applicationNo,
     driveName,
-    language: person.language,
     mobile: person.mobile,
     email: person.email,
   });
@@ -77,12 +76,12 @@ describe('confirmationMessagesOf', () => {
 
     const a10 = messagesOf(A10, 'পশ্চিমবঙ্গ পুলিশে কনস্টেবল নিয়োগ, ২০২৪');
     expect(a10.map((message) => message.templateCode)).toEqual([
-      'application_complete_sms_bn',
-      'application_complete_email_bn',
+      'application_complete_sms_en',
+      'application_complete_email_en',
     ]);
     expect(a10.map((message) => message.input?.templateCode)).toEqual([
-      'application_complete_sms_bn',
-      'application_complete_email_bn',
+      'application_complete_sms_en',
+      'application_complete_email_en',
     ]);
     checkInputs(a10);
 

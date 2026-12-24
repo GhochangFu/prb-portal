@@ -4,8 +4,9 @@
 // application, the edit number and the channel, and then writes the 2 application_message rows of
 // kind 'edit' with the edit number. Thus a run after a stop adds no second message. The notice is
 // for the latest edit only (the edit_count of the row, not the editNo of the job data). The text
-// has the application number only: no changed value and no name. A log line has only the fields of
-// R1-17 L9: never a recipient, a number or a message text.
+// has the application number only: no changed value and no name. It is in English for each language
+// of the candidate (R1-110). A log line has only the fields of R1-17 L9: never a recipient, a number
+// or a message text.
 import { findAccountById } from '@prb/accounts';
 import { errorFields, openAuditDatabases, withAudit } from '@prb/audit';
 import { NotifyError, type EnqueueInput } from '@prb/notify';
@@ -45,26 +46,26 @@ interface EditNoticeMessage {
   input?: EnqueueInput;
 }
 
+const SMS_CODE = 'application_edited_sms_en';
+const EMAIL_CODE = 'application_edited_email_en';
+
 /** The 2 messages of an edit. The only variable is the application number. */
 function editNoticeMessagesOf(input: {
   driveCode: string;
   applicationId: string;
   applicationNo: string;
   editNo: number;
-  language: 'en' | 'bn';
   mobile: string;
   email: string;
 }): EditNoticeMessage[] {
   const { driveCode, applicationId, editNo } = input;
   const variables = { applicationNo: input.applicationNo };
-  const smsCode = `application_edited_sms_${input.language}`;
-  const emailCode = `application_edited_email_${input.language}`;
   const sms: EditNoticeMessage = {
     channel: 'sms',
     state: 'queued',
-    templateCode: smsCode,
+    templateCode: SMS_CODE,
     input: {
-      templateCode: smsCode,
+      templateCode: SMS_CODE,
       channel: 'sms',
       recipient: input.mobile,
       variables,
@@ -73,16 +74,16 @@ function editNoticeMessagesOf(input: {
     },
   };
   if (input.email === '') {
-    return [sms, { channel: 'email', state: 'skipped', templateCode: emailCode }];
+    return [sms, { channel: 'email', state: 'skipped', templateCode: EMAIL_CODE }];
   }
   return [
     sms,
     {
       channel: 'email',
       state: 'queued',
-      templateCode: emailCode,
+      templateCode: EMAIL_CODE,
       input: {
-        templateCode: emailCode,
+        templateCode: EMAIL_CODE,
         channel: 'email',
         recipient: input.email,
         variables,
@@ -179,8 +180,8 @@ async function runOnDrive(
   }
   const notifier = deps.notifier;
   if (notifier === null) throw new DocumentJobError('notify_disabled');
-  const language = languageOf(row.declaration);
-  fields.language = language;
+  // The language of the candidate: only for the log line.
+  fields.language = languageOf(row.declaration);
 
   // The contact of the account at the run time of the job: only the mobile and the e-mail.
   const account =
@@ -192,7 +193,6 @@ async function runOnDrive(
     applicationId: target.applicationId,
     applicationNo: row.applicationNo,
     editNo,
-    language,
     mobile: account.mobile,
     email: account.email,
   });

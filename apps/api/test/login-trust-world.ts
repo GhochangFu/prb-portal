@@ -16,7 +16,7 @@ import {
   RESET_COMPLETE,
   RESET_OTP,
   RESET_VERIFY,
-  SECURITY_DLT_ID,
+  OTP_DLT_ID,
 } from './account-flows.js';
 import { P2, SESSION, setCookiesOf, type AccountWorld, type ApiApp } from './account-world.js';
 import { ipn, runtimeOf } from './login-lock-world.js';
@@ -236,7 +236,7 @@ export async function resetOn(
   await w.idle();
   const message = w.fs.sent
     .slice(before)
-    .filter((m) => m.to === `+91${mobile}` && m.dltTemplateId !== SECURITY_DLT_ID)
+    .filter((m) => m.to === `+91${mobile}` && m.dltTemplateId === OTP_DLT_ID)
     .at(-1);
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the recipient');

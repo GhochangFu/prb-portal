@@ -88,7 +88,13 @@ describe('the OTP routes', () => {
     for (const res of answers) {
       expect([401, 404]).toContain(res.status);
       expect(Object.keys(res.body as object)).toEqual(['error', 'requestId']);
-      for (const text of [code, '98765', 'known@', ' is your OTP']) {
+      for (const text of [
+        code,
+        '98765',
+        'known@',
+        ' is your OTP',
+        'Your OTP for mobile verification',
+      ]) {
         expect(res.text).not.toContain(text);
       }
     }

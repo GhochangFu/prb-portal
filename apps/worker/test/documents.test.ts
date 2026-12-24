@@ -13,6 +13,9 @@ const world = useDocumentsWorld();
 
 // The names of drives/wbp_cons_2024/v1.json (the drive file of the seed).
 const DRIVE_NAME_EN = 'WBP Constable / Lady Constable 2024';
+const SUB_ID = '1207166005441553170';
+const subText = (no: string) =>
+  `Your Application form Sl.No - ${no} is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB`;
 
 async function sweep(w: DocumentsWorld): Promise<unknown> {
   const id = await w.addSweepJob();
@@ -156,10 +159,10 @@ describe('the queues documents and documents-sweep', () => {
     expect(w.sms.sent).toHaveLength(1);
     expect(w.sms.sent[0]).toMatchObject({
       to: '+919876610001',
-      dltTemplateId: '1007000000000000016',
-      header: 'WBPRBT',
+      dltTemplateId: SUB_ID,
+      header: 'WBPRBR',
       unicode: false,
-      text: 'Your application WC24000001 is complete. Download the application form from the WBPRB portal. - WBPRB',
+      text: subText('WC24000001'),
     });
     expect(w.email.sent).toHaveLength(1);
     const email = w.email.sent[0];
@@ -179,19 +182,20 @@ describe('the queues documents and documents-sweep', () => {
     expect(log.map((row) => row.job_id).sort()).toEqual(messages.map((row) => row.job_id).sort());
   });
 
-  it('TC-R1-17-48 the Bengali messages are byte-equal to the registered text', async () => {
+  it('TC-R1-17-48 a Bengali candidate gets the English texts', async () => {
     const w = world();
     await w.seed({ candidate: A10, paymentState: 'not_required' });
     await w.start();
     await sweep(w);
     expect(w.sms.sent).toHaveLength(1);
     const sms = w.sms.sent[0];
-    expect(sms?.dltTemplateId).toBe('1007000000000000017');
-    expect(sms?.unicode).toBe(true);
-    const expected =
-      'আপনার আবেদন WC24000002 সম্পূর্ণ হয়েছে। WBPRB পোর্টাল থেকে আবেদনপত্র ডাউনলোড করুন। - WBPRB';
+    expect(sms?.dltTemplateId).toBe(SUB_ID);
+    expect(sms?.unicode).toBe(false);
+    const expected = subText('WC24000002');
     expect(Buffer.from(sms?.text ?? '', 'utf8').equals(Buffer.from(expected, 'utf8'))).toBe(true);
-    expect(w.email.sent[0]?.subject).toBe('WBPRB: আবেদন WC24000002 সম্পূর্ণ হয়েছে');
+    expect(w.email.sent[0]?.subject).toBe('WBPRB: application WC24000002 is complete');
+    expect(w.email.sent[0]?.text).toContain(DRIVE_NAME_EN);
+    expect(w.email.sent[0]?.text).not.toMatch(/[\u0980-\u09FF]/);
   });
 
   it('TC-R1-17-45 a transient send error retries and sends 1 time', async () => {

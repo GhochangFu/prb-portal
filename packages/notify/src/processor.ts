@@ -93,7 +93,11 @@ export function createNotificationProcessor(
 
   async function send(payload: JobPayload, jobId: string): Promise<SendResult> {
     if (payload.channel === 'sms') {
-      const rendered = renderer.renderSms(payload.templateCode, payload.variables);
+      const rendered = renderer.renderSms(
+        payload.templateCode,
+        payload.variables,
+        payload.expiresAt === null ? null : new Date(payload.expiresAt),
+      );
       return deps.sms.send({ to: smsAddress(payload.recipient), ...rendered });
     }
     const rendered = renderer.renderEmail(payload.templateCode, payload.variables);

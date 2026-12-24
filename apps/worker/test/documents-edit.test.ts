@@ -175,8 +175,12 @@ describe('R1-22 the edit jobs in the worker', () => {
       returnvalue: { status: 'queued' },
     });
     await w.until(() => w.sms.sent.length === 2 && w.email.sent.length === 2);
-    expect(w.sms.sent[1]?.text).toContain('WC24000001');
-    expect(w.sms.sent[1]?.text).toContain('was changed');
+    expect(w.sms.sent[1]?.text).toBe(
+      'Your Application form Sl.No - WC24000001 is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB',
+    );
+    // The SMS is the same as the confirmation SMS. Only the e-mail shows that this is an edit.
+    expect(w.email.sent[0]?.text).not.toContain('was changed');
+    expect(w.email.sent[1]?.text).toContain('was changed');
 
     const again = await w.addJob(DOCUMENT_JOBS.applicationPdf, {
       driveCode: DRIVE,
@@ -218,6 +222,7 @@ describe('R1-22 the edit jobs in the worker', () => {
       'X-Amz-Signature',
       'sig=',
       'was changed',
+      'successfully submitted',
       'পরিবর্তন করা হয়েছে',
     ]) {
       expect(text, value).not.toContain(value);

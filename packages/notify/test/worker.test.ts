@@ -30,6 +30,8 @@ const world = useWorkerWorld();
 
 const ACCEPTED = { status: 'accepted', expiresInSeconds: 600, resendAfterSeconds: 60 };
 const SECONDS = 1000;
+// The DLT template ID of the 5 OTP codes.
+const OTP_ID = '1207166005457296983';
 
 // The next code of generateOtpCode.
 function nextCode(code: number): void {
@@ -152,9 +154,20 @@ describe('the notification worker', () => {
       .map((message) => [message.to, message.dltTemplateId])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     expect(sms).toEqual([
-      ['+919876500001', '1007000000000000011'],
-      ['+919876500002', '1007000000000000011'],
-      ['+919876500004', '1007000000000000013'],
+      ['+919876500001', OTP_ID],
+      ['+919876500002', OTP_ID],
+      ['+919876500004', OTP_ID],
+    ]);
+    // The 5 OTP codes have 1 ID: the row gives the purpose. The table has the rows of each test.
+    const jobIds = (await w.queue.getJobs()).map((job) => job.id);
+    const codes = (await w.logRows())
+      .filter((row) => row.channel === 'sms' && jobIds.includes(String(row.job_id)))
+      .map((row) => [String(row.recipient_masked), String(row.template_code)])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    expect(codes).toEqual([
+      ['98******01', 'otp_registration_sms'],
+      ['98******02', 'otp_registration_sms'],
+      ['98******04', 'otp_contact_change_sms'],
     ]);
     expect(w.fe.sent.map((message) => [message.to, message.subject])).toEqual([
       ['known@example.test', 'WBPRB: your OTP for password reset'],
@@ -181,7 +194,7 @@ describe('the notification worker', () => {
         purpose: 'registration',
         channel: 'sms',
         template_code: 'otp_registration_sms',
-        dlt_template_id: '1007000000000000011',
+        dlt_template_id: OTP_ID,
         recipient_masked: '98******01',
         status: 'sent',
         provider: 'fake',
