@@ -6,8 +6,9 @@
 import type { Browser, Page } from '@playwright/test';
 import { V1280 } from '../helpers';
 import { guardOff } from './candidate-seed';
+import { control } from './control';
 import { signInInBrowser } from './pages';
-import { UA } from './ports';
+import { T0, UA } from './ports';
 import { ORIGIN, type SeedName, type World } from './world';
 
 export const DRAFTS = '/drives/config-drafts';
@@ -29,7 +30,7 @@ const DECLARATION = { id: 'truth', en: 'The data is true.', bn: 'তথ্য �
 export interface DraftWorld {
   /** No draft, no candidate file of a draft and no writer. */
   reset(): Promise<void>;
-  /** The drives and the staff of drivesWorld(), and S1. */
+  /** The drives and the staff of drivesWorld(), and S1. The clock of M is at T0. */
   open(): Promise<void>;
   /** Starts a draft as the person of the page. Gives the ID. */
   startDraft(page: Page, source: DraftSource, code: string): Promise<string>;
@@ -46,6 +47,8 @@ export function draftWorld(world: World): DraftWorld {
         await c.query('delete from public.drive_config_draft');
       }),
     async open() {
+      // The warnings of a draft compare its dates with the time now.
+      await control.clock(T0);
       await world.drivesWorld();
       await world.recordEdited(S1.code, S1.version, 'SM2');
     },

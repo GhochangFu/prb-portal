@@ -117,7 +117,7 @@ test('TC-R1-108-49 the second person of a conflict sees the present and the type
     expect((await answer).status()).toBe(409);
     const main = sa1.getByRole('main');
     await expect(sa1.getByRole('heading', { level: 1 })).toHaveText(
-      'Another person changed this draft',
+      'This draft changed after you opened it',
     );
     await expect(main).toContainText(world.seeded('SA2').name);
     await expect(main).toContainText(/ (am|pm) IST/);

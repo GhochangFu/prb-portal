@@ -205,6 +205,33 @@ test('TC-R1-108-57 (read only) the pages of a PRB admin and a discarded draft', 
   }
 });
 
+test('TC-R1-108-57 (320 px) the pages of a draft do not scroll sideways', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(150_000);
+  const drafts = draftWorld(world);
+  await drafts.open();
+  const page = await draftStaffPage(browser, world, 'SA1');
+  try {
+    const { wrong, good } = await makeDrafts(page, drafts);
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const path of [
+      DRAFTS,
+      wrong,
+      `${wrong}?check=1`,
+      `${good}/other-parts`,
+      `${good}/discard`,
+    ]) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toHaveCount(1);
+      expect.soft(await page.evaluate(findReflowProblems, 320), path).toEqual([]);
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
 // The focused element: its ID or its text, and its outline.
 function focused(page: Page): Promise<{ id: string; text: string; ring: boolean }> {
   return page.evaluate(() => {

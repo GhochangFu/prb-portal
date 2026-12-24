@@ -63,7 +63,7 @@ export async function openConflict(page: Page, draft: string, other: Page = page
   await hydrated(page, 'Save the names');
   await page.getByRole('button', { name: 'Save the names', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Another person changed this draft',
+    'This draft changed after you opened it',
   );
 }
 
