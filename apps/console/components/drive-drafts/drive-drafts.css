@@ -22,6 +22,11 @@
   scroll-margin-top: var(--space-6);
 }
 
+/* A panel is not wider than the page at 320 px. */
+.draft-forms,
+.draft-result {
+  grid-template-columns: minmax(0, 1fr);
+}
 /* The gap of the panels is enough. */
 .draft-forms > .draft-help {
   margin: 0;
