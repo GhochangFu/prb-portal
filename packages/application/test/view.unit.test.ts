@@ -66,6 +66,8 @@ const VIEW_KEYS = [
   'advertisementNo',
   'window',
   'closesAt',
+  // R1-97 (owner answer Q10): the edit after the submit.
+  'editWindow',
   'savedAt',
   'form',
   'values',
@@ -107,6 +109,7 @@ interface ViewInput {
   declarations?: unknown;
   applicantName?: string;
   draftProfile?: DraftProfile;
+  now?: Date;
 }
 
 function view(input: ViewInput = {}): DraftView {
@@ -131,6 +134,7 @@ function view(input: ViewInput = {}): DraftView {
     applicantName: input.applicantName ?? 'ANANYA MONDAL',
     ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
     ...(input.submitted === undefined ? {} : { submitted: input.submitted }),
+    ...(input.now === undefined ? {} : { now: input.now }),
   });
 }
 
@@ -425,6 +429,69 @@ describe('the parts of R1-60', () => {
     ).toBeNull();
     const documents = json.documents as Record<string, unknown>[];
     expect(parseDraftView({ ...json, documents: [{ ...documents[0], needed: 'yes' }] })).toBeNull();
+  });
+});
+
+describe('the edit window of the draft view', () => {
+  const WINDOW = {
+    opensAt: '2024-04-08T00:00:00+05:30',
+    closesAt: '2024-04-14T23:59:59+05:30',
+    maxEdits: 2,
+  };
+  const withWindow = (extra: Record<string, unknown>) =>
+    editedDrive('wbp_cons_2024', (config) => {
+      config.editWindow = { ...WINDOW, ...extra };
+    });
+  const DRIVE = withWindow({
+    fields: ['category', 'service_years', 'class_x_year'],
+    categoryChanges: [{ from: 'G', to: ['O'] }],
+  });
+  const HOME_GUARD = { ...profileFormValues(P1_FACTS, CONS.rules).values, service_group: 'H' };
+
+  it('TC-R1-97-71 (view) the dates, the limit and the fields that the candidate can change', () => {
+    const draft = view({ drive: DRIVE, fieldValues: HOME_GUARD });
+    expect(draft.editWindow).toEqual({
+      ...WINDOW,
+      fields: ['category', 'service_years', 'class_x_year'],
+    });
+    // A field that does not show for the answers is not in the list.
+    expect(view({ drive: DRIVE }).editWindow?.fields).toEqual(['category', 'class_x_year']);
+    // The server refuses each change of a category with no pair (deny by default).
+    const profile = profileFormValues({ ...P1_FACTS, category: 'SC' }, CONS.rules);
+    expect(view({ drive: DRIVE, profile }).editWindow?.fields).toEqual(['class_x_year']);
+  });
+
+  it('TC-R1-97-71 (view) null when the candidate can change nothing', () => {
+    // No edit window; an edit window with no field (each drive file of 2024).
+    const none = editedDrive('wbp_cons_2024', (config) => {
+      Reflect.deleteProperty(config, 'editWindow');
+    });
+    expect(view({ drive: none }).editWindow).toBeNull();
+    expect(CONS.facts.editWindow).not.toBeNull();
+    expect(view().editWindow).toBeNull();
+    // Only a field that does not show.
+    expect(view({ drive: withWindow({ fields: ['service_years'] }) }).editWindow).toBeNull();
+    // The window of the version of the draft is over at the time of the read.
+    const at = (iso: string) => view({ drive: DRIVE, now: new Date(iso) }).editWindow;
+    expect(at('2024-04-14T18:29:59.999Z')).not.toBeNull();
+    expect(at('2024-04-14T18:30:00.000Z')).toBeNull();
+    // A submitted application: the routes of the edit give its facts.
+    const submitted = {
+      applicationNo: 'WC24000001',
+      submittedAt: UPDATED,
+      place: 'Kolkata',
+      paymentState: 'not_required' as const,
+    };
+    expect(view({ drive: DRIVE, submitted }).editWindow).toBeNull();
+  });
+
+  it('TC-R1-97-71 (schema) parseDraftView keeps the edit window; it is required', () => {
+    for (const draft of [view({ drive: DRIVE }), view()]) {
+      const json = JSON.parse(JSON.stringify(draft)) as Record<string, unknown>;
+      expect(parseDraftView(json)).toEqual(draft);
+      expect(parseDraftView({ ...json, editWindow: undefined })).toBeNull();
+      expect(parseDraftView({ ...json, editWindow: { ...WINDOW, fields: 'x' } })).toBeNull();
+    }
   });
 });
 

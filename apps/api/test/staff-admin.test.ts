@@ -22,6 +22,7 @@ import {
   SEEDS,
   STAFF,
   STAFF_COOKIE,
+  T0,
   code,
   eventsOf,
   expectActor,
@@ -44,6 +45,7 @@ const FIRST_PASSWORD = new RegExp(`^[${FIRST_PASSWORD_ALPHABET}]{20}$`);
 // The keys of an item of the staff list (StaffView).
 const VIEW_KEYS = [
   'email',
+  'firstPasswordExpiresAt',
   'id',
   'name',
   'passwordMustChange',
@@ -53,9 +55,15 @@ const VIEW_KEYS = [
   'totpEnabled',
 ];
 
+// The clock of R1-106 (2026-12-08T07:00:00.000Z) in seconds from T0, and the end of a first
+// password that is made at that time (72 h later).
+const NOW_S = (Date.parse('2026-12-08T07:00:00.000Z') - T0) / 1000;
+const FIRST_PASSWORD_END = '2026-12-11T07:00:00.000Z';
+
 interface Created {
   id: string;
   initialPassword: string;
+  firstPasswordExpiresAt: string;
 }
 
 function createBody(email: string, change: Record<string, unknown> = {}): Record<string, unknown> {
@@ -112,7 +120,7 @@ describe('create an account', () => {
     expect(res.status).toBe(201);
     expect(res.headers['cache-control']).toBe('no-store');
     const body = res.body as Created;
-    expect(Object.keys(body).sort()).toEqual(['id', 'initialPassword']);
+    expect(Object.keys(body).sort()).toEqual(['firstPasswordExpiresAt', 'id', 'initialPassword']);
     expect(body.initialPassword).toMatch(FIRST_PASSWORD);
 
     const row = await staffRow(w, body.id);
@@ -163,6 +171,39 @@ describe('create an account', () => {
     });
     expect(step1.status).toBe(200);
     expect(step1.body).toStrictEqual({ next: 'enrol' });
+  });
+
+  it('TC-R1-106-01 the create answer has the end of the first password', async () => {
+    const w = world();
+    w.at(NOW_S);
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1);
+    const reason = 'Order 12/2026: new duty';
+    const res = await m.send('post', STAFF, {
+      cookie,
+      body: createBody('pu4@prb.example.test', { reason }),
+    });
+    expect(res.status).toBe(201);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.body as Created;
+    expect(Object.keys(body).sort()).toEqual(['firstPasswordExpiresAt', 'id', 'initialPassword']);
+    expect(body.firstPasswordExpiresAt).toBe(FIRST_PASSWORD_END);
+    const row = await staffRow(w, body.id);
+    expect(row?.first_password_expires_at).toEqual(new Date(body.firstPasswordExpiresAt));
+
+    const events = await w.auditEvents('staff.create');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ object_id: body.id, reason });
+    expect(events[0]?.new_value).toStrictEqual({
+      email: 'pu4@prb.example.test',
+      name: 'NEW STAFF',
+      role: 'prb_user',
+    });
+    // The first password is only in the answer: not in the audit row and not in a log line.
+    expectNoSecret(JSON.stringify(events), [body.initialPassword]);
+    expect(m.logs.lines.length).toBeGreaterThan(0);
+    expectNoSecret(m.logs.lines.join('\n'), [body.initialPassword]);
   });
 
   it('TC-R1-07-68 the errors and the bounds of create', async () => {
@@ -335,6 +376,25 @@ describe('disable and enable', () => {
     expectError(await m.send('get', ME, { cookie: s1 }), 401, 'unauthorized');
     expectError(await m.send('get', ME, { cookie: s2 }), 401, 'unauthorized');
     expect((await m.send('get', ME, { cookie })).status).toBe(200);
+  });
+
+  it('TC-R1-117-22 a staff change has the database login prb_admin in the 2 audit tables', async () => {
+    const w = world();
+    const sa1 = await w.seed('SA1');
+    const pu1 = await w.seed('PU1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1, { ip: IPA });
+    const res = await m.send('post', `${STAFF}/${pu1.account.id}/disable`, {
+      cookie,
+      body: { reason: 'Left the board' },
+    });
+    expect(res.status).toBe(200);
+    expect((await w.auditEvents('staff.disable')).map((row) => row.db_user)).toEqual(['prb_admin']);
+    expect((await w.auditChanges('staff_account')).at(-1)).toMatchObject({
+      db_user: 'prb_admin',
+      actor_id: sa1.account.id,
+      new_row: { id: pu1.account.id, status: 'disabled' },
+    });
   });
 
   it('TC-R1-07-70 (retry) when the end of the sessions fails, a retry of the disable ends them', async () => {
@@ -1083,6 +1143,7 @@ describe('the access to the management routes', () => {
       status: 'active',
       totpEnabled: true,
       passwordMustChange: false,
+      firstPasswordExpiresAt: null,
       permissions: [
         { grantId, code: 'verification.work', driveCode: D1, boardCode: 'B1', venueCode: null },
       ],
@@ -1099,6 +1160,48 @@ describe('the access to the management routes', () => {
       ),
     );
     expectNoSecret(JSON.stringify([list.body, one.body]), [...secrets, '$argon2id$']);
+  });
+
+  it('TC-R1-106-02 the list and the detail have firstPasswordExpiresAt', async () => {
+    const w = world();
+    w.at(NOW_S);
+    const sa1 = await w.seed('SA1');
+    const m = await w.m();
+    const cookie = await w.login(m, sa1);
+    const created = await m.send('post', STAFF, {
+      cookie,
+      body: createBody('pa2@prb.example.test', { role: 'prb_admin' }),
+    });
+    expect(created.status).toBe(201);
+    const pa2 = created.body as Created;
+
+    const list = await m.send('get', STAFF, { cookie });
+    expect(list.status).toBe(200);
+    const items = list.body as Record<string, unknown>[];
+    expect(items).toHaveLength(2);
+    const secrets = (await staffRows(w)).flatMap((row) =>
+      [row.password_hash, row.totp_secret_enc].filter(
+        (value): value is string => typeof value === 'string',
+      ),
+    );
+    const expected: [string, string | null][] = [
+      [sa1.account.id, null],
+      [pa2.id, FIRST_PASSWORD_END],
+    ];
+    for (const [id, end] of expected) {
+      const item = items.find((one) => one.id === id) ?? {};
+      expect(Object.keys(item).sort()).toEqual(VIEW_KEYS);
+      expect(item.firstPasswordExpiresAt).toBe(end);
+      const detail = await m.send('get', `${STAFF}/${id}`, { cookie });
+      expect(detail.status).toBe(200);
+      const view = detail.body as Record<string, unknown>;
+      expect(Object.keys(view).sort()).toEqual([...VIEW_KEYS, 'loginLock'].sort());
+      expect(view.firstPasswordExpiresAt).toBe(end);
+      for (const text of [list.text, detail.text]) {
+        expect(/password_hash|passwordHash|totp_secret|recovery/i.test(text)).toBe(false);
+        expectNoSecret(text, [...secrets, pa2.initialPassword]);
+      }
+    }
   });
 
   it('TC-R1-07-52 a request that changes data with another Origin gives 403 and does not move the idle end', async () => {

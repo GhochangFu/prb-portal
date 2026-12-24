@@ -166,7 +166,8 @@ function SectionFields({
           errors={save.errors.map((error) => ({ field: error.field, message: error.message }))}
         />
         {profileFields.length === 0 ? null : (
-          <>
+          // The read card (R1-97): the values are texts, not boxes.
+          <div className="rb-readcard">
             <GroupHeading
               lang={lang}
               title={t(lang, 'apply.group.profile')}
@@ -179,7 +180,7 @@ function SectionFields({
                 </FieldGridItem>
               ))}
             </FieldGrid>
-          </>
+          </div>
         )}
         {answers.length === 0 ? null : (
           <>

@@ -112,7 +112,7 @@ describe('main.js', () => {
         NODE_ENV: 'test',
         API_GROUP: 'admin',
         PORT: '39125',
-        CENTRAL_DATABASE_URL: `postgres://prb_app:${DB_PASSWORD}@localhost:5432/prb_central`,
+        CENTRAL_DATABASE_URL: `postgres://prb_admin:${DB_PASSWORD}@localhost:5432/prb_central`,
         REDIS_URL: 'redis://localhost:6379',
         LOG_LEVEL: 'info',
         ...env,

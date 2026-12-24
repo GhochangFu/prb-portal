@@ -16,6 +16,8 @@ import { StaffPasswordResetService } from './password-reset/staff-password-reset
 import { StaffRouteCheck } from './route-check.js';
 import { EnrolmentController } from './session/enrolment.controller.js';
 import { EnrolmentService } from './session/enrolment.service.js';
+import { StaffSecondFactorController } from './session/second-factor.controller.js';
+import { StaffSecondFactorService } from './session/second-factor.service.js';
 import { StaffLoginService } from './session/staff-login.service.js';
 import { StaffSessionController } from './session/staff-session.controller.js';
 import { openStaffRuntime, type StaffAppOptions, type StaffConnections } from './staff.runtime.js';
@@ -36,6 +38,7 @@ export class StaffCoreModule {
       controllers: [
         MeController,
         StaffSessionController,
+        StaffSecondFactorController,
         EnrolmentController,
         StaffAdminController,
         StaffPasswordResetController,
@@ -48,6 +51,7 @@ export class StaffCoreModule {
         },
         StaffRouteCheck,
         StaffLoginService,
+        StaffSecondFactorService,
         EnrolmentService,
         StaffAdminService,
         StaffPasswordService,

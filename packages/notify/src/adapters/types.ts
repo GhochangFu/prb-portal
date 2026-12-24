@@ -10,6 +10,8 @@ export interface SmsMessage {
   entityId: string;
   // True when the text has a code point above U+007F.
   unicode: boolean;
+  // False: the DLT text waits for approval. The relay adapter refuses the message.
+  registered: boolean;
 }
 
 export interface EmailMessage {
@@ -17,6 +19,9 @@ export interface EmailMessage {
   from: string;
   subject: string;
   text: string;
+  // An own reference of the message (the job ID). An adapter can send it to the provider, so that
+  // the operator finds the message there. It is not a duplicate protection.
+  reference?: string;
 }
 
 export interface SendResult {

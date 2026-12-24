@@ -2,6 +2,7 @@
 // settings, the summary settings and the notify settings. A bad setting gives a ConfigError that
 // names the variables, never a value.
 import { ConfigError } from '@prb/config';
+import { loadOtpConfig } from '@prb/notify';
 import { loadTelemetryConfig } from '@prb/telemetry';
 import { notifyTestEnv, testPassword } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
@@ -455,6 +456,23 @@ describe('loadWorkerConfig', () => {
       smsAdapter: 'fake',
       emailAdapter: 'smtp',
       smtpUrl: 'smtp://127.0.0.1:1025',
+    });
+  });
+
+  it('TC-R1-110-07 only the worker reads the ZeptoMail settings', () => {
+    const key = testPassword('zeptomail');
+    const values = env({
+      EMAIL_ADAPTER: 'zeptomail',
+      ZEPTOMAIL_API_KEY: key,
+      ZEPTOMAIL_API_URL: 'https://zeptomail.example.test',
+    });
+    const otp = loadOtpConfig(values);
+    expect(Object.keys(otp)).not.toContain('zeptomailApiKey');
+    expect(Object.keys(otp)).not.toContain('zeptomailApiUrl');
+    expect(Object.values(otp)).not.toContain(key);
+    expect(loadWorkerConfig(values).notify).toMatchObject({
+      zeptomailApiKey: key,
+      zeptomailApiUrl: 'https://zeptomail.example.test',
     });
   });
 

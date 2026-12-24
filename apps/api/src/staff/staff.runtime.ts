@@ -1,4 +1,4 @@
-// The runtime of the staff accounts (R1-07): 1 pool to prb_central with the login prb_app, 1 Redis
+// The runtime of the staff accounts (R1-07): 1 pool to prb_central with the login prb_admin, 1 Redis
 // client, the password hasher, the HMAC key of the recovery codes, the session store, the pending
 // logins, the login limit of the password (R1-46: a delay per account and IP address and an account
 // lock, prefix staff:lim:) and its metric counters, the trusted devices (R1-70, prefix staff:trust:),
@@ -38,6 +38,7 @@ import { createStaffRecipientDirectory } from './password-reset/staff-directory.
 import { createStaffAttempts, type StaffAttempts } from './session/attempts.store.js';
 import { createStaffIpLimit, type StaffIpLimit } from './session/ip-limit.store.js';
 import { createPendingStore, type PendingStore } from './session/pending.store.js';
+import { createRecentFactorStore, type RecentFactorStore } from './session/recent-factor.store.js';
 import { createStaffSessionStore, type StaffSessionStore } from './session/staff-session.store.js';
 import { createTotpStepStore, type TotpStepStore } from './session/totp-step.store.js';
 
@@ -64,7 +65,7 @@ export interface AuditTimeouts {
 export interface StaffRuntime {
   config: StaffConfig;
   now: () => Date;
-  db: Kysely<unknown>; // prb_central as prb_app
+  db: Kysely<unknown>; // prb_central as prb_admin
   redis: Redis;
   queueRedis: Redis; // the Redis of the queue (REDIS_QUEUE_URL, R1-45)
   hasher: StaffPasswordHasher;
@@ -77,6 +78,7 @@ export interface StaffRuntime {
   secondFactorTries: StaffAttempts;
   ipLimit: StaffIpLimit;
   totpSteps: TotpStepStore;
+  recentFactor: RecentFactorStore; // R1-105: the time of the second factor of each session
   // R1-45: the OTP settings, the notifier of the queue `notification`, the OTP service of the staff
   // password reset (directory: the staff accounts that can reset) and the 2 limit sets of the reset
   // (the values of the login limit, STAFF_LOGIN_*).
@@ -254,6 +256,7 @@ export async function openStaffRuntime(
       now,
     }),
     totpSteps: createTotpStepStore({ redis, hmacKey }),
+    recentFactor: createRecentFactorStore({ redis, hmacKey, now }),
     otpConfig: otp,
     notifier,
     otp: createOtpService({

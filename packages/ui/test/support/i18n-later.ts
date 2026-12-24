@@ -312,3 +312,191 @@ export const R1_93_KEYS: readonly string[] = [
 
 /** The keys of R1-96 (owner decision 7 of 2026-12-22): the names of the show-password button. */
 export const R1_96_KEYS: readonly string[] = ['field.showPassword', 'field.hidePassword'];
+
+/** The keys of package A of R1-97 (the home page), in the order of the files. */
+export const R1_97_HOME_KEYS: readonly string[] = [
+  'home.hero.title',
+  'home.hero.lead',
+  'home.hero.dashboard',
+  'home.open.heading',
+  'home.open.pill',
+  'home.open.lastDate',
+  'home.open.timeLeft',
+  'home.open.fee',
+  'home.open.edit',
+  'home.open.see',
+  'home.open.seeLogIn',
+  'home.open.unavailable',
+  'home.soon.heading',
+  'home.soon.opens',
+  'home.fee.none',
+  'home.fee.range',
+  'home.edit.range',
+  'timeLeft.day',
+  'timeLeft.days',
+  'timeLeft.hour',
+  'timeLeft.hours',
+  'timeLeft.minute',
+  'timeLeft.minutes',
+  'timeLeft.underMinute',
+  'home.steps.heading',
+  'home.steps.1.title',
+  'home.steps.2.title',
+  'home.steps.3.title',
+  'home.steps.4.title',
+  'home.steps.1.body',
+  'home.steps.2.body',
+  'home.steps.3.body',
+  'home.steps.4.body',
+  'home.steps.4.bodyFee',
+  'home.steps.4.bodyFeeSome',
+  'home.ready.heading',
+  'home.ready.photo',
+  'home.ready.signature',
+  'home.ready.documents',
+  'home.ready.image',
+  'home.ready.file',
+  'home.ready.noRule',
+  'home.notices.heading',
+  'home.notices.none',
+  'home.notices.unavailable',
+  'home.notice.open',
+  'home.notice.near',
+  'home.notice.edit',
+  'home.notice.version',
+  'home.search.label',
+  'home.search.clear',
+  'home.search.none',
+  'home.search.count1',
+  'home.search.count',
+];
+
+/** The keys of package B of R1-97 (the dashboard), in the order of the files. */
+export const R1_97_DASH_KEYS: readonly string[] = [
+  'dashboard.next.heading',
+  'dashboard.next.continue',
+  'dashboard.next.progress',
+  'dashboard.next.nextStep',
+  'dashboard.next.profile',
+  'dashboard.next.profileAction',
+  'dashboard.next.edit',
+  'dashboard.next.start',
+  'dashboard.next.adverts',
+  'dashboard.next.unavailable',
+  'dashboard.next.noProgress',
+  'dashboard.tile.lastDate',
+  'dashboard.tile.timeLeft',
+  'dashboard.tile.profile',
+  'dashboard.tile.profileCount',
+  'dashboard.tile.profileNote',
+  'dashboard.tile.applications',
+  'dashboard.tile.applicationsCount',
+  'dashboard.tile.admit',
+  'dashboard.tile.noDate',
+  'dashboard.tile.unavailable',
+  'dashboard.apps.heading',
+  'dashboard.apps.seeAll',
+  'dashboard.apps.advertisement',
+  'dashboard.apps.date',
+  'dashboard.apps.status',
+  'dashboard.apps.unavailable',
+  'dashboard.dates.heading',
+  'dashboard.dates.lastDate',
+  'dashboard.dates.lastDateFee',
+  'dashboard.dates.editWindow',
+  'dashboard.dates.none',
+  'dashboard.dates.unavailable',
+];
+
+/** The keys of package C of R1-97 (owner answer Q10: a drive with an edit window). */
+export const R1_97_EDIT_KEYS: readonly string[] = [
+  'preview.lockEdit.one',
+  'preview.lockEdit.many',
+  'preview.lockEdit.fields',
+  'submit.lockedEdit',
+];
+
+/** The keys of R1-97 in `packages/ui/i18n`: the page layouts of the orange and navy look. */
+export const R1_97_KEYS: readonly string[] = [
+  ...R1_97_HOME_KEYS,
+  ...R1_97_DASH_KEYS,
+  ...R1_97_EDIT_KEYS,
+];
+
+/** The keys of R1-97 in `apps/portal/i18n/account.*.json`: the live password rule at sign-up. */
+export const R1_97_ACCOUNT_KEYS: readonly string[] = [
+  'account.password.rule.length',
+  'account.password.rule.met',
+  'account.password.rule.notMet',
+  'account.password.rule.announce',
+];
+
+/**
+ * The 1 old text that R1-97 changes (owner answer 2026-12-23): the live rule says the length, so
+ * the hint of a new password has no longer this first sentence. The rest of the hint is the same.
+ */
+const R1_97_CUT: Readonly<Record<string, string>> = {
+  'Do not use your name, mobile number or date of birth. Do not use a password from another website.':
+    'At least 10 characters. ',
+  'আপনার নাম, মোবাইল নম্বর বা জন্ম তারিখ ব্যবহার করবেন না। অন্য কোনো ওয়েবসাইটের পাসওয়ার্ড ব্যবহার করবেন না।':
+    'অন্তত ১০টি অক্ষর। ',
+};
+
+/** The text of a key before R1-97: only the exact new hint of the password gets its old text. */
+export function beforeR197([key, text]: [string, string]): [string, string] {
+  return key === 'account.password.rules' ? [key, `${R1_97_CUT[text] ?? ''}${text}`] : [key, text];
+}
+
+/** The new keys of R1-105 (the contact change request in the portal), in the order of the files. */
+export const R1_105_KEYS: readonly string[] = [
+  'contactRequest.link',
+  'contactRequest.title',
+  'contactRequest.person.h2',
+  'contactRequest.person.intro',
+  'contactRequest.person.wait',
+  'contactRequest.field.hint',
+  'contactRequest.send',
+  'contactRequest.sending',
+  'contactRequest.codes.h2',
+  'contactRequest.codes.sent',
+  'contactRequest.codes.sms',
+  'contactRequest.codes.smsHint',
+  'contactRequest.codes.email',
+  'contactRequest.codes.emailHint',
+  'contactRequest.codes.resendHint',
+  'contactRequest.codes.valid',
+  'contactRequest.codes.submit',
+  'contactRequest.codes.busy',
+  'contactRequest.done.h2',
+  'contactRequest.done.text',
+  'contactRequest.back',
+  'contactRequest.help',
+  'contactRequest.error.registrationNoRequired',
+  'contactRequest.error.registrationNo',
+  'contactRequest.error.smsCode',
+  'contactRequest.error.emailCode',
+  'contactRequest.error.codes',
+  'contactRequest.error.noTries',
+  'contactRequest.error.expired',
+  'contactRequest.error.unknown',
+  'contactRequest.banner.title',
+  'contactRequest.banner.mobile',
+  'contactRequest.banner.email',
+  'contactRequest.banner.both',
+  'contactRequest.banner.from',
+  'contactRequest.banner.notYet',
+  'contactRequest.banner.ask',
+  'contactRequest.banner.unavailable',
+  'contactRequest.refuse',
+  'contactRequest.confirm.title',
+  'contactRequest.confirm.text',
+  'contactRequest.confirm.yes',
+  'contactRequest.confirm.busy',
+  'contactRequest.confirm.no',
+  'contactRequest.ended.title',
+  'contactRequest.ended.text',
+  'contactRequest.ended.help',
+  'contactRequest.gone.title',
+  'contactRequest.gone.text',
+  'contactRequest.gone.help',
+];

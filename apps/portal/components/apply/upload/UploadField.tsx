@@ -62,6 +62,8 @@ export interface UploadFieldProps {
   driveCode: string;
   /** The last date of the drive: the text of the notice after a refusal drive_not_open. */
   closesAt: string;
+  /** true: the candidate can change some answers after the submit (R1-97). */
+  editLater: boolean;
   file: DraftFile;
   /** The error of "Save and continue" for a missing file: the field shows it too. */
   missing?: string | undefined;
@@ -95,6 +97,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     lang,
     driveCode,
     closesAt,
+    editLater,
     file,
     missing,
     queue,
@@ -110,6 +113,7 @@ export function UploadField(props: UploadFieldProps): ReactElement {
     lang,
     driveCode,
     closesAt,
+    editLater,
     file,
     title,
     queue,

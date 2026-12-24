@@ -1,6 +1,6 @@
 // R1-05 migration 0004, central part: the table notification_log, its grants and its audit
-// triggers. The table holds no message text, no code and no full recipient (lead change L1: no
-// recipient hash). Owner decision O5: a message writes only its notification_log row, so the
+// triggers. The columns of R1-113 (the text and the full recipient) have their own tests in
+// notification-text.test.ts. Owner decision O5: a message writes only its notification_log row, so the
 // table has the trigger audit_truncate and no trigger audit_row (lead change L9).
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
@@ -81,6 +81,11 @@ const COLUMNS: [string, string, boolean][] = [
   ['error_code', 'text', true],
   ['queued_at', 'timestamp with time zone', false],
   ['finished_at', 'timestamp with time zone', false],
+  // R1-113 (owner decision D1): the text of the message. Null in a row from before 0033.
+  ['subject', 'text', true],
+  ['message_text', 'text', true],
+  ['recipient', 'text', true],
+  ['expires_at', 'timestamp with time zone', true],
 ];
 
 // The values of a valid row. A test changes 1 value.
@@ -115,9 +120,9 @@ function validRow(change: Partial<Row> = {}): Row {
   };
 }
 
-function insertRow(client: pg.Client, row: Row): Promise<pg.QueryResult<{ id: string }>> {
-  return client.query<{ id: string }>(
-    'insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), now()) returning id::text as id',
+function insertRow(client: pg.Client, row: Row): Promise<pg.QueryResult<{ job_id: string }>> {
+  return client.query<{ job_id: string }>(
+    'insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), now()) returning job_id',
     [
       row.job_id,
       row.purpose,
@@ -159,7 +164,7 @@ describe('the central table notification_log', () => {
       );
       expect(columns.rows.map((r) => [r.column_name, r.type, r.nullable])).toEqual(COLUMNS);
       const names = columns.rows.map((r) => r.column_name);
-      for (const forbidden of ['text', 'body', 'code', 'otp', 'recipient', 'mobile']) {
+      for (const forbidden of ['text', 'body', 'code', 'otp', 'mobile']) {
         expect(names, forbidden).not.toContain(forbidden);
       }
 
@@ -179,6 +184,7 @@ describe('the central table notification_log', () => {
         ['notification_log_pkey', 'p'],
         ['notification_log_recipient_masked_check', 'c'],
         ['notification_log_status_check', 'c'],
+        ['notification_log_subject_check', 'c'],
       ]);
       const definitions = Object.fromEntries(constraints.rows.map((r) => [r.name, r.definition]));
       expect(definitions.notification_log_pkey).toBe('PRIMARY KEY (id)');
@@ -191,6 +197,7 @@ describe('the central table notification_log', () => {
       expect(indexes.rows.map((r) => r.name)).toEqual([
         'notification_log_job_id_key',
         'notification_log_pkey',
+        'notification_log_recipient_idx',
       ]);
 
       const owners = await client.query<{ relname: string; owner: string }>(
@@ -253,6 +260,10 @@ describe('the central table notification_log', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0031_contact_request',
+        '0032_admin_login',
+        '0033_notification_text',
+        '0034_master_manage',
       ],
     });
     await withClient(async (client) => {
@@ -348,11 +359,11 @@ describe('the central table notification_log', () => {
     }
   });
 
-  it('TC-R1-05-58 prb_app can only select and insert; prb_read has no right', async () => {
+  it('TC-R1-05-58 prb_app can only insert and select the job ID (R1-113); prb_read has no right', async () => {
     await world.stateC();
     await ensureSqlUser();
     const expected: Record<string, boolean[]> = {
-      prb_app: [true, true, false, false, false, false, false],
+      prb_app: [false, true, false, false, false, false, false],
       prb_read: [false, false, false, false, false, false, false],
     };
     await withClient(async (client) => {
@@ -385,7 +396,7 @@ describe('the central table notification_log', () => {
     const snapshot = (): Promise<unknown[]> =>
       withClient(async (client) => {
         const result = await client.query<Record<string, unknown>>(
-          'select * from notification_log where id = $1',
+          'select * from notification_log where job_id = $1',
           [n1],
         );
         return result.rows;
@@ -393,12 +404,12 @@ describe('the central table notification_log', () => {
     try {
       const inserted = await inTestActor(db, (trx) =>
         sql<{
-          id: string;
-        }>`insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) values (${row.job_id}, ${row.purpose}, ${row.channel}, ${row.template_code}, ${row.dlt_template_id}, ${row.recipient_masked}, ${row.status}, ${row.provider}, ${row.provider_message_id}, ${row.attempts}, ${row.error_code}, now(), now()) returning id::text as id`.execute(
+          job_id: string;
+        }>`insert into notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at) values (${row.job_id}, ${row.purpose}, ${row.channel}, ${row.template_code}, ${row.dlt_template_id}, ${row.recipient_masked}, ${row.status}, ${row.provider}, ${row.provider_message_id}, ${row.attempts}, ${row.error_code}, now(), now()) returning job_id`.execute(
           trx,
         ),
       );
-      n1 = inserted.rows[0]?.id ?? '';
+      n1 = inserted.rows[0]?.job_id ?? '';
       expect(n1).not.toBe('');
       const before = await snapshot();
       expect(before).toHaveLength(1);
@@ -406,9 +417,10 @@ describe('the central table notification_log', () => {
       const statements: [string, (trx: Transaction<unknown>) => Promise<unknown>][] = [
         [
           'update',
-          (trx) => sql`update notification_log set status = 'sent' where id = ${n1}`.execute(trx),
+          (trx) =>
+            sql`update notification_log set status = 'sent' where job_id = ${n1}`.execute(trx),
         ],
-        ['delete', (trx) => sql`delete from notification_log where id = ${n1}`.execute(trx)],
+        ['delete', (trx) => sql`delete from notification_log where job_id = ${n1}`.execute(trx)],
         ['truncate', (trx) => sql`truncate notification_log`.execute(trx)],
       ];
       for (const [label, statement] of statements) {

@@ -78,7 +78,7 @@
   "account.field.newPassword": "New password",
   "account.field.confirmNew": "Confirm new password",
   "account.field.login": "Mobile number or registration number",
-  "account.password.rules": "At least 10 characters. Do not use your name, mobile number or date of birth. Do not use a password from another website.",
+  "account.password.rules": "Do not use your name, mobile number or date of birth. Do not use a password from another website.",
   "account.signUp.title": "Sign up",
   "account.signUp.h1": "New applicant sign-up",
   "account.signUp.lead": "One account for all advertisements. Already have an account?",
@@ -144,5 +144,9 @@
   "account.session.title": "Your session ends in 2 minutes",
   "account.session.body": "Stay logged in to continue.",
   "account.session.stay": "Stay logged in",
-  "account.session.logOut": "Log out"
+  "account.session.logOut": "Log out",
+  "account.password.rule.length": "At least {min} characters",
+  "account.password.rule.met": "Met",
+  "account.password.rule.notMet": "Not met yet",
+  "account.password.rule.announce": "The password has {min} characters or more."
 }

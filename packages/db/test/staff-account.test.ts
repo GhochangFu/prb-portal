@@ -9,6 +9,8 @@ import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ADMIN_LOGIN_DRIVE_MIGRATION,
+  ADMIN_LOGIN_MIGRATION,
   auditRecordChangeSource,
   auditTriggerProblems,
   REDACTION_LISTS,
@@ -27,6 +29,12 @@ const CENTRAL = 'prb_central';
 const MIGRATOR = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 const TABLES = ['staff_account', 'staff_permission_grant', 'staff_recovery_code'];
 const CENTRAL_DIR = fileURLToPath(new URL('../migrations/central/', import.meta.url));
+
+// The function text of the list of a migration file.
+function sourceOf(migration: string): string {
+  const list = REDACTION_LISTS.find((l) => l.migration === migration);
+  return auditRecordChangeSource(list?.columns, list?.logins);
+}
 
 let world: World;
 
@@ -211,6 +219,10 @@ describe('R1-07 the central staff tables', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0031_contact_request',
+        '0032_admin_login',
+        '0033_notification_text',
+        '0034_master_manage',
       ],
     });
 
@@ -292,7 +304,7 @@ describe('R1-07 the central staff tables', () => {
     }
   });
 
-  it('TC-R1-07-06 (drive) a drive database keeps the list of 0006 and has 0 problems', async () => {
+  it('TC-R1-07-06 (drive) a drive database keeps the columns of 0006 and has 0 problems', async () => {
     await world.drives('drive_a');
     for (const database of [CENTRAL, driveDb('drive_a')]) {
       const db = open(adminUrl(database));
@@ -310,12 +322,16 @@ describe('R1-07 the central staff tables', () => {
       'staff_account.password_hash',
       'staff_account.totp_secret_enc',
       'staff_recovery_code.code_hash',
+      // R1-105 (0031_contact_request): the contact values and the proof reference.
+      'contact_request.old_mobile',
+      'contact_request.old_email',
+      'contact_request.new_mobile',
+      'contact_request.new_email',
+      'contact_request.proof_reference',
     ]);
     expect(pairsOf(drive)).toEqual(['candidate_account.password_hash']);
-    expect(oneSpace(central)).toBe(
-      oneSpace(auditRecordChangeSource(REDACTION_LISTS.at(-1)?.columns)),
-    );
-    expect(oneSpace(drive)).toBe(oneSpace(auditRecordChangeSource(REDACTION_LISTS[0]?.columns)));
+    expect(oneSpace(central)).toBe(oneSpace(sourceOf(ADMIN_LOGIN_MIGRATION)));
+    expect(oneSpace(drive)).toBe(oneSpace(sourceOf(ADMIN_LOGIN_DRIVE_MIGRATION)));
   });
 
   it('TC-R1-07-06 (runner) a file that puts the 0006 function back in the central database fails', async () => {
@@ -323,7 +339,7 @@ describe('R1-07 the central staff tables', () => {
     const old = `create or replace function audit_record_change() returns trigger
   language plpgsql security definer set search_path = public, pg_temp set timezone = 'UTC'
   set extra_float_digits = 1
-as $$${auditRecordChangeSource(REDACTION_LISTS[0]?.columns)}$$;`;
+as $$${auditRecordChangeSource(REDACTION_LISTS[0]?.columns, REDACTION_LISTS[0]?.logins)}$$;`;
     const dir = await testFolder('central', { '9401_test_old_redaction': old });
     const error = await rejection(migrateCentral({ url: world.migratorUrl, migrationsDir: dir }));
     expect(error).toBeInstanceOf(MigrationError);

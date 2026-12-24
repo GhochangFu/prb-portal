@@ -1,0 +1,13 @@
+/* The list of the staff accounts on a phone (R1-106, TC-R1-106-37): DataTable shows each row as a
+   list there, so a long name or e-mail address with no space wraps and the list needs no scroll to
+   the side. The width is the width of the stacked table of @prb/ui. */
+@media (max-width: 35rem) {
+  .staff-list-text {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Space between the filter form and the warning above it, and the search box below it. */
+.staff-filters {
+  margin-block: var(--space-6);
+}

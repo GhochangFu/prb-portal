@@ -19,11 +19,12 @@ import {
 } from '@prb/accounts';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import { ConfigError } from '@prb/config';
+import { requestsOf } from '@prb/contact-requests';
 import { FIELD_THRESHOLD, nameLevel } from '@prb/duplicates';
 import { FileStorageError, type FileStore } from '@prb/files';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import type { ProfileView } from '@prb/profile';
-import type { StaffAccount, StaffGrant } from '@prb/staff';
+import { findStaffNames, type StaffAccount, type StaffGrant } from '@prb/staff';
 import {
   FIND_BY_NO_LIMIT,
   findApplicationsByNo,
@@ -45,6 +46,10 @@ import { FileStoreHolder } from '../application/file-store.provider.js';
 import { readCheckedFiles, type FileRow } from '../application/file.store.js';
 import { DRIVE_CONNECTIONS, FILE_STORE } from '../application/tokens.js';
 import type { AuditAction } from '../audit/request-audit.js';
+import {
+  candidateRequestOf,
+  type CandidateRequest,
+} from '../contact-request/admin/request-view.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { searchAuditValue } from './audit-value.js';
@@ -109,6 +114,9 @@ export interface CandidateDetail {
   registeredAt: string; // ISO 8601
   profile: ProfileView; // the view of @prb/profile, with no change
   applications: ApplicationItem[];
+  // The staff changes of a lost contact value (R1-105), newest first: no contact value, no proof
+  // reference and no reason.
+  contactRequests: CandidateRequest[];
 }
 
 // The staff read link of 1 file (planner decision P9): the url is signed for the GET of the object
@@ -133,6 +141,7 @@ interface CentralDetail {
   profile: ProfileView;
   visible: CandidateApplicationRow[];
   labels: Map<string, Map<string, FileLabel>>; // the document labels of each visible drive
+  contactRequests: CandidateRequest[];
 }
 
 // The time limit of a read of a drive database passed.
@@ -238,7 +247,7 @@ export class HelpdeskService {
   // each with its checked files. No drive in the scope: 403. No account, or (a role of
   // GRANT_ROLES) no visible application: 404 candidate_not_found. 1 audit event
   // helpdesk.candidate_read with the drive codes of the answer. The reads of the central database
-  // (scope, account, rows, profile, document labels) are in 1 repeatable read transaction with the
+  // (scope, account, rows, profile, document labels, contact change requests) are in 1 repeatable read transaction with the
   // event: 1 snapshot. The drive databases are read after the commit (no central connection is
   // held while a drive answers late), and no error of a drive fails the request after its event.
   async candidate(call: HelpdeskCall, candidateId: string): Promise<CandidateDetail> {
@@ -266,7 +275,16 @@ export class HelpdeskService {
             if (!labels.has(row.driveCode))
               labels.set(row.driveCode, await labelsOf(trx, row.driveCode));
           }
-          return { account, profile, visible, labels };
+          const requests = await requestsOf(trx, account.id);
+          const names = await findStaffNames(
+            trx,
+            requests.map((request) => request.requestedBy),
+          );
+          const now = this.runtime.now();
+          const contactRequests = requests.map((request) =>
+            candidateRequestOf(request, names, now),
+          );
+          return { account, profile, visible, labels, contactRequests };
         },
         {
           isolationLevel: 'repeatable read',
@@ -276,7 +294,7 @@ export class HelpdeskService {
         },
       ),
     );
-    const { account, profile, visible, labels } = central;
+    const { account, profile, visible, labels, contactRequests } = central;
     const files = await Promise.all(
       visible.map((row) => this.checkedFilesOf(row.driveCode, account.id, call.requestId)),
     );
@@ -296,6 +314,7 @@ export class HelpdeskService {
           files: rows === null ? null : fileItemsOf(rows, labels.get(row.driveCode) ?? new Map()),
         };
       }),
+      contactRequests,
     };
   }
 

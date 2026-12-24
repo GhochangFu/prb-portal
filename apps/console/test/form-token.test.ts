@@ -7,6 +7,10 @@ import {
   formTokenOk,
   holdTokenOf,
   holdTokenOk,
+  masterTokenOf,
+  masterTokenOk,
+  staffTokenOf,
+  staffTokenOk,
 } from '../lib/form-token.server.js';
 
 const SESSION = 'A'.repeat(43);
@@ -131,5 +135,80 @@ describe('the form token of the hold decision', () => {
     }
     // Not the token of a duplicate action of the same ID.
     expect(token).not.toBe(duplicateTokenOf(SESSION, hold, 'confirm'));
+  });
+});
+
+describe('the form token of the master data', () => {
+  it('TC-R1-107-63 (token) the token is bound to the session, the list, the row and the action', () => {
+    const token = masterTokenOf(SESSION, 'districts', 'TD1', 'names');
+    expect(token).toBe(
+      createHmac('sha256', SESSION).update('master-act:districts:TD1:names').digest('base64url'),
+    );
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(masterTokenOk(SESSION, 'districts', 'TD1', 'names', token)).toBe(true);
+    // Another session, list, row or action.
+    expect(masterTokenOk(OTHER_SESSION, 'districts', 'TD1', 'names', token)).toBe(false);
+    expect(masterTokenOk(SESSION, 'subdivisions', 'TD1', 'names', token)).toBe(false);
+    expect(masterTokenOk(SESSION, 'districts', 'TD2', 'names', token)).toBe(false);
+    expect(masterTokenOk(SESSION, 'districts', 'TD1', 'active', token)).toBe(false);
+    // The add form has no code.
+    const add = masterTokenOf(SESSION, 'districts', null, 'add');
+    expect(add).toBe(
+      createHmac('sha256', SESSION).update('master-act:districts::add').digest('base64url'),
+    );
+    expect(masterTokenOk(SESSION, 'districts', null, 'add', add)).toBe(true);
+    expect(masterTokenOk(SESSION, 'states', null, 'add', add)).toBe(false);
+    expect(masterTokenOk(SESSION, 'districts', 'TD1', 'names', add)).toBe(false);
+    // A changed, empty or non-text value.
+    const changed = `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`;
+    for (const given of [changed, '', token.toUpperCase(), 42, null, undefined, {}]) {
+      expect(
+        masterTokenOk(SESSION, 'districts', 'TD1', 'names', given),
+        JSON.stringify(given),
+      ).toBe(false);
+    }
+  });
+});
+
+describe('the form token of the staff actions', () => {
+  it('TC-R1-106-20 the staff token is bound to the session, the account, the action and the grant', () => {
+    const id = '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11';
+    const other = '9c1e2d3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+    const g1 = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d';
+    const g2 = '2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e';
+    const disable = staffTokenOf(SESSION, id, 'disable');
+    expect(disable).toBe(
+      createHmac('sha256', SESSION).update(`staff-act:${id}:disable`).digest('base64url'),
+    );
+    expect(staffTokenOk(SESSION, id, 'disable', undefined, disable)).toBe(true);
+    expect(staffTokenOk(OTHER_SESSION, id, 'disable', undefined, disable)).toBe(false);
+    expect(staffTokenOk(SESSION, other, 'disable', undefined, disable)).toBe(false);
+    expect(staffTokenOk(SESSION, id, 'enable', undefined, disable)).toBe(false);
+
+    const revoke = staffTokenOf(SESSION, id, 'revoke', g1);
+    expect(revoke).toBe(
+      createHmac('sha256', SESSION).update(`staff-act:${id}:revoke:${g1}`).digest('base64url'),
+    );
+    expect(staffTokenOk(SESSION, id, 'revoke', g1, revoke)).toBe(true);
+    expect(staffTokenOk(SESSION, id, 'revoke', g2, revoke)).toBe(false);
+    // A revoke needs a grant, and no other action has a grant: also with the token of these values.
+    const noGrant = staffTokenOf(SESSION, id, 'revoke');
+    expect(staffTokenOk(SESSION, id, 'revoke', undefined, noGrant)).toBe(false);
+    const withGrant = staffTokenOf(SESSION, id, 'disable', g1);
+    expect(staffTokenOk(SESSION, id, 'disable', g1, withGrant)).toBe(false);
+
+    for (const [label, given] of [
+      ['hold', holdTokenOf(SESSION, 'kpsi26', id)],
+      ['drive', formTokenOf(SESSION, CODE, '2', 'approve')],
+      ['empty', ''],
+      ['none', undefined],
+      ['file', new File([disable], 'token.txt')],
+    ] as const) {
+      expect(staffTokenOk(SESSION, id, 'disable', undefined, given), label).toBe(false);
+    }
+
+    // The IDs are read in lower case.
+    expect(staffTokenOf(SESSION, id.toUpperCase(), 'disable')).toBe(disable);
+    expect(staffTokenOf(SESSION, id.toUpperCase(), 'revoke', g1.toUpperCase())).toBe(revoke);
   });
 });

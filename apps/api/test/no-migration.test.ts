@@ -10,16 +10,17 @@ import { LogCapture, testConfig } from './helpers.js';
 describe('the API does not migrate', () => {
   it('TC-R1-02-50 the API runs no migration when it starts', async () => {
     const pgContainer = await new PostgreSqlContainer('postgres:16-alpine').start();
-    const appPassword = testPassword('app');
+    const adminPassword = testPassword('admin');
     try {
       await bootstrapRoles(pgContainer.getConnectionUri(), {
         PRB_MIGRATOR_PASSWORD: testPassword('mig'),
-        PRB_APP_PASSWORD: appPassword,
+        PRB_APP_PASSWORD: testPassword('app'),
+        PRB_ADMIN_PASSWORD: adminPassword,
         PRB_OTP_DIR_PASSWORD: testPassword('otpdir'),
       });
       const appUrl = new URL(pgContainer.getConnectionUri());
-      appUrl.username = 'prb_app';
-      appUrl.password = appPassword;
+      appUrl.username = 'prb_admin';
+      appUrl.password = adminPassword;
       appUrl.pathname = '/prb_central';
 
       const app = await createApp(

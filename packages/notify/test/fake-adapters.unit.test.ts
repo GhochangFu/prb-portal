@@ -17,6 +17,7 @@ function sms(to: string): SmsMessage {
     header: 'WBPRBT',
     entityId: '1001000000000000001',
     unicode: false,
+    registered: true,
   };
 }
 
@@ -77,5 +78,20 @@ describe('the fake adapters', () => {
     expect(await fake.send(sms('+919876500001'))).toStrictEqual({
       providerMessageId: 'fake-sms-10006',
     });
+  });
+
+  it('TC-R1-110-87 the fake adapter sends a message that is not registered', async () => {
+    const fake = createFakeSmsAdapter();
+    const message: SmsMessage = {
+      to: '+919876500001',
+      text: 'A change of your contact details for West Bengal Police Recruitment Board was completed. If it was not you, contact the WBPRB helpdesk at once. WBPRB',
+      dltTemplateId: '1007000000000000015',
+      header: 'WBPRBR',
+      entityId: '1001000000000000001',
+      unicode: false,
+      registered: false,
+    };
+    expect(await fake.send(message)).toStrictEqual({ providerMessageId: 'fake-sms-1' });
+    expect(fake.sent).toStrictEqual([message]);
   });
 });

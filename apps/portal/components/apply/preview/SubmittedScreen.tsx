@@ -11,7 +11,6 @@ import { DocumentTitle } from '../DocumentTitle';
 import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
 import { ReadOnlyFiles } from '../upload/ReadOnlyFiles';
 import { declarationTextOf } from './declarationText';
-import { ApplicationPdfLink } from './ApplicationPdfLink';
 import { SubmittedPanel } from './SubmittedPanel';
 
 export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
@@ -19,34 +18,35 @@ export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView })
     <ApplyFrame lang={lang} view={view} current={PREVIEW_STEP} eligibility={[]}>
       <ApplyLive>
         <DocumentTitle parts={[t(lang, 'submitted.title'), view.names[lang]]} />
-        <SubmittedPanel lang={lang} view={view} />
-        <ApplicationPdfLink lang={lang} driveCode={view.driveCode} />
-        <ReadOnlyAnswers
-          lang={lang}
-          view={view}
-          sections={view.form.sections.map((section) => section.id)}
-        />
-        <ReadOnlyFiles lang={lang} view={view} />
-        <section className="rb-panel" aria-labelledby="rb-apply-declaration">
-          <div className="rb-panel-head">
-            <h2 id="rb-apply-declaration">{t(lang, 'preview.declaration.title')}</h2>
-          </div>
-          <div className="rb-panel-body">
-            <ol className="rb-declare-list">
-              {view.declaration.items.map((item) => (
-                <li key={item.id}>
-                  {declarationTextOf(lang, view.declaration, item, view.values)}
-                </li>
-              ))}
-            </ol>
-            <dl className="rb-kv">
-              <div>
-                <dt>{t(lang, 'preview.place')}</dt>
-                <dd>{view.place}</dd>
-              </div>
-            </dl>
-          </div>
-        </section>
+        <div className="rb-submitted-page">
+          <SubmittedPanel lang={lang} view={view} />
+          <ReadOnlyAnswers
+            lang={lang}
+            view={view}
+            sections={view.form.sections.map((section) => section.id)}
+          />
+          <ReadOnlyFiles lang={lang} view={view} />
+          <section className="rb-panel" aria-labelledby="rb-apply-declaration">
+            <div className="rb-panel-head">
+              <h2 id="rb-apply-declaration">{t(lang, 'preview.declaration.title')}</h2>
+            </div>
+            <div className="rb-panel-body">
+              <ol className="rb-declare-list">
+                {view.declaration.items.map((item) => (
+                  <li key={item.id}>
+                    {declarationTextOf(lang, view.declaration, item, view.values)}
+                  </li>
+                ))}
+              </ol>
+              <dl className="rb-kv">
+                <div>
+                  <dt>{t(lang, 'preview.place')}</dt>
+                  <dd>{view.place}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+        </div>
       </ApplyLive>
     </ApplyFrame>
   );

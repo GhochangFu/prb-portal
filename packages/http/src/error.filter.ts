@@ -4,13 +4,13 @@
 // field that fails. file_invalid (R1-15) also has code and params. profile_incomplete (R1-14)
 // also has missingSections.
 // invalid_state and version_in_progress (R1-29) and export_too_large (R1-28) also have 1 checked
-// detail key.
+// detail key. account_exists (R1-105) also has the name of the field, when the service gives it.
 // A status of 500 or more gives 500 internal_error and an error log line, except a
 // CodedHttpException with status 503 and the code recheck_unavailable (R1-29),
-// drive_unavailable (R1-14 review), storage_unavailable (R1-15) or audit_database_unavailable
-// (R1-28): it keeps its status and code and writes no log line. The codes of the final submit
-// (R1-16) also have 1 list of IDs (sections, slots, rules or items). The
-// service that throws it writes its own line.
+// drive_unavailable (R1-14 review), storage_unavailable (R1-15), audit_database_unavailable
+// (R1-28), notice_failed (R1-105) or masters_busy (R1-107): it keeps its status and code and writes no log line. The
+// service that throws it writes its own line. The codes of the final submit (R1-16) also have 1
+// list of IDs (sections, slots, rules or items).
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
@@ -45,6 +45,7 @@ export type HttpErrorCode =
   | 'unsupported_media_type' // 415: a request of the OTP service that changes data has no JSON body
   // The codes of the staff accounts (R1-07).
   | 'password_change_required' // 403: a staff account must change its first password
+  | 'second_factor_required' // 403: no recent second factor of the session (R1-105)
   | 'second_factor_invalid' // 401: the code of the second factor is wrong, used or not in the window
   | 'enrolment_required' // 409
   | 'enrolment_started' // 409
@@ -151,17 +152,41 @@ export type HttpErrorCode =
   | 'audit_event_not_found' // 404
   | 'export_too_large' // 422: the body also has the limit
   | 'audit_export_in_progress' // 429: an export of the same database runs; with Retry-After
-  | 'audit_database_unavailable'; // 503: the audit database does not answer; try again later
+  | 'audit_database_unavailable' // 503: the audit database does not answer; try again later
+  // The codes of the staff change of a lost contact value (R1-105). account_exists (above) also has
+  // the field there.
+  | 'account_on_hold' // 409: an application of the candidate has an open hold
+  | 'account_linked' // 409: the account has an active duplicate link
+  | 'request_open' // 409: the account has an open request
+  | 'request_not_found' // 404: no request with the ID
+  | 'request_not_open' // 409: the request of the ID is not open
+  | 'daily_limit_reached' // 429: with Retry-After
+  | 'notice_failed' // 503: a warning did not come into the queue; the request is invalid
+  // The codes of the master data (R1-107).
+  | 'master_not_found' // 404
+  | 'master_duplicate' // 409: a row with the code exists
+  | 'master_changed' // 409: the version of the body is not the version of the row
+  | 'master_in_use' // 409: a police station names the commissionerate
+  | 'master_wb_required' // 409: West Bengal must stay an active state
+  | 'master_code_invalid' // 422
+  | 'master_name_invalid' // 422
+  | 'master_parent_unknown' // 422
+  | 'master_commissionerate_unknown' // 422
+  | 'master_commissionerate_inactive' // 422
+  | 'masters_busy'; // 503: the lock of the master data is not free; try again later
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
-// for version_in_progress, limit only for export_too_large (R1-28) and maxEdits only for
-// edit_limit_reached (R1-22), and only a value that passes its check.
+// for version_in_progress, limit only for export_too_large (R1-28), maxEdits only for
+// edit_limit_reached (R1-22) and field only for account_exists (R1-105), and only a value that
+// passes its check.
 export type HttpErrorDetails = {
   state?: string;
   version?: number;
   limit?: number;
   /** R1-22: the edit count of the version of edit_limit_reached (1 to 10). */
   maxEdits?: number;
+  /** R1-105: the new value of account_exists that another account has. */
+  field?: 'mobile' | 'email';
 };
 
 // The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
@@ -198,7 +223,7 @@ export interface HttpFieldError {
 }
 
 // An HttpException with a fixed code. The filter writes this code for a status below
-// 500 and for the 3 kept 503 codes, and the header Retry-After (whole seconds) when
+// 500 and for the kept 503 codes (KEPT_503), and the header Retry-After (whole seconds) when
 // retryAfterSeconds is given. The code is never a text of a caller. The filter writes fields only
 // for profile_invalid and draft_invalid, missingSections only for profile_incomplete, details
 // only for invalid_state and version_in_progress, and file (code and params) only for
@@ -243,6 +268,7 @@ interface ErrorBody {
   version?: number;
   limit?: number;
   maxEdits?: number;
+  field?: string;
   code?: string;
   params?: Record<string, string | number | string[]>;
   sections?: string[];
@@ -281,12 +307,14 @@ const STATE_FORM = /^[a-z_]{1,32}$/;
 
 // The coded errors with a status of 500 or more: a service that is down for a short time. The
 // caller can try again. recheck_unavailable (R1-29): the re-check port. drive_unavailable (R1-14
-// review): the database of the drive.
+// review): the database of the drive. masters_busy (R1-107): the lock of the master data.
 const KEPT_503: readonly HttpErrorCode[] = [
   'recheck_unavailable',
   'drive_unavailable',
   'storage_unavailable',
   'audit_database_unavailable',
+  'notice_failed',
+  'masters_busy',
 ];
 
 // The param keys that file_invalid can have. The filter drops any other key.
@@ -386,6 +414,7 @@ export class SafeErrorFilter implements ExceptionFilter {
       | 'version'
       | 'limit'
       | 'maxEdits'
+      | 'field'
       | 'code'
       | 'params'
       | 'sections'
@@ -435,6 +464,10 @@ export class SafeErrorFilter implements ExceptionFilter {
         maxEdits <= 10
       ) {
         detail = { maxEdits };
+      }
+      const field = exception.details?.field;
+      if (error === 'account_exists' && (field === 'mobile' || field === 'email')) {
+        detail = { field };
       }
     }
     if (error === 'file_invalid' && exception instanceof CodedHttpException && status === 422) {

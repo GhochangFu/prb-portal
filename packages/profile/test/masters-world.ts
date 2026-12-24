@@ -1,5 +1,5 @@
 // The test world of the masters loader: 1 PostgreSQL server with all files (state A of
-// @prb/test-world), a pool for prb_migrator and a pool for prb_app on prb_central, and the helper
+// @prb/test-world), a pool for prb_migrator, prb_app and prb_admin on prb_central, and the helper
 // run(args), which calls the CLI function with a recorder for stdout and stderr, and the helper
 // seedAccount(), which adds a candidate account for the tests of the profile row.
 import { randomBytes } from 'node:crypto';
@@ -7,9 +7,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hashPassword, insertAccount } from '@prb/accounts';
-import { openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
+import { openDatabase, parseConnectionUrl, withAudit, withAuditContext } from '@prb/audit';
 import { startAuditWorld, withAdmin, type AuditWorld } from '@prb/test-world';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { runProfileCli } from '../src/run-cli.js';
 
 export const CENTRAL = 'prb_central';
@@ -54,10 +54,44 @@ export interface AuditCount {
   change: number;
 }
 
+// The master rows, their times and the numbers of audit rows: equal before and after means "no
+// write".
+export interface MastersState {
+  rows: MasterRow[];
+  updatedAt: Record<string, string>;
+  counts: AuditCount;
+}
+
+// The super admin of the console changes (R1-107).
+export const STAFF_ACTOR = {
+  actorId: '0f6f3a52-6a55-4a8e-9a51-1f0f7a2b9c01',
+  actorRole: 'super_admin',
+  ip: '203.0.113.9',
+  device: null,
+  reason: 'R1-107 test change',
+  requestId: '7c2f8f0e-2a53-4b0f-8d68-0a5a4c1d9e02',
+} as const;
+
+// P127 of R1-107: a file with 120 more active police stations, ZP001 to ZP120, in TS21.
+export function withP127(file: MasterFile): MasterFile {
+  for (let n = 1; n <= 120; n += 1) {
+    const number = String(n).padStart(3, '0');
+    file.policeStations.push({
+      code: `ZP${number}`,
+      subdivisionCode: 'TS21',
+      nameEn: `Sample PS ${number}`,
+      nameBn: `নমুনা থানা ${number}`,
+      active: true,
+    });
+  }
+  return file;
+}
+
 export interface MastersWorld {
   world: AuditWorld;
   migratorDb: Kysely<unknown>;
-  appDb: Kysely<unknown>;
+  appDb: Kysely<unknown>; // prb_app: the candidate group and the worker
+  adminDb: Kysely<unknown>; // prb_admin: the admin group (the master data screens of R1-107)
   m0Text: string;
   m0(): MasterFile; // a new copy of M0 for each call
   file(content: MasterFile | string): Promise<string>; // the path of a new file
@@ -69,6 +103,11 @@ export interface MastersWorld {
   rows(): Promise<MasterRow[]>;
   updatedAt(): Promise<Record<string, string>>;
   counts(): Promise<AuditCount>;
+  state(): Promise<MastersState>;
+  // 1 transaction of prb_admin with the actor context of STAFF_ACTOR and no audit_event row.
+  asAdmin<T>(fn: (trx: Transaction<unknown>) => Promise<T>): Promise<T>;
+  // Waits until exactly n sessions wait for the advisory lock of the masters (7266, 1).
+  untilLockWaiters(n: number): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -127,6 +166,7 @@ export async function startMastersWorld(): Promise<MastersWorld> {
   await world.stateA();
   const migratorDb = openDatabase<unknown>(parseConnectionUrl(world.migratorUrl), 4);
   const appDb = world.appDb(CENTRAL);
+  const adminDb = openDatabase<unknown>(parseConnectionUrl(world.adminGroupUrl), 4);
   const dir = await mkdtemp(join(tmpdir(), 'prb-masters-'));
   const m0Text = await readFile(FIXTURE, 'utf8');
   let files = 0;
@@ -136,6 +176,7 @@ export async function startMastersWorld(): Promise<MastersWorld> {
     world,
     migratorDb,
     appDb,
+    adminDb,
     m0Text,
     m0: () => JSON.parse(m0Text) as MasterFile,
     async file(content) {
@@ -220,8 +261,28 @@ export async function startMastersWorld(): Promise<MastersWorld> {
         if (row === undefined) throw new Error('no count');
         return row;
       }),
+    state: async () => ({
+      rows: await self.rows(),
+      updatedAt: await self.updatedAt(),
+      counts: await self.counts(),
+    }),
+    asAdmin: (fn) =>
+      withAuditContext(adminDb, STAFF_ACTOR, fn, { isolationLevel: 'read committed' }),
+    untilLockWaiters: (n) =>
+      withAdmin(world, CENTRAL, async (admin) => {
+        const end = Date.now() + 10_000;
+        for (;;) {
+          const result = await admin.query<{ n: number }>(
+            "select count(*)::int as n from pg_locks where locktype = 'advisory' and classid = 7266 and objid = 1 and objsubid = 2 and not granted",
+          );
+          if (result.rows[0]?.n === n) return;
+          if (Date.now() > end) throw new Error(`not ${String(n)} sessions wait for the lock`);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      }),
     async stop() {
       await migratorDb.destroy();
+      await adminDb.destroy();
       await world.stop();
       await rm(dir, { recursive: true, force: true });
     },

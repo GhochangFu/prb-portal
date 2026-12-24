@@ -3,7 +3,7 @@ What a list shows when it has nothing yet: no applications, no admit cards, no r
 ## What you provide
 
 - `title` — a plain statement: "You have not applied for any post yet".
-- `body` — what will appear here and when.
+- `body` — what will appear here and when. It can be absent when the title says all.
 - One action that fills it, when there is one: "See open advertisements".
 
 ## Rules

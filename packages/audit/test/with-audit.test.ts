@@ -183,8 +183,11 @@ describe('withAudit', () => {
         // R1-12: the same for candidate_profile (TC-R1-12-08 in @prb/db checks the columns).
         candidate_profile: both,
         candidate_summary: ['SELECT', 'INSERT', 'UPDATE'],
-        // R1-12: no right on commissionerate (no code of the API reads it).
+        // R1-12: no right on commissionerate. R1-107: only prb_admin has the rights of the master data
+        // screens (TC-R1-107-57 and TC-R1-107-67 in @prb/db).
         commissionerate: [],
+        // R1-105: each change goes through a state function (TC-R1-105-70 in @prb/db).
+        contact_request: ['SELECT'],
         district: ['SELECT'],
         // R1-29: UPDATE only on the state columns of the publish and the re-check (TC-R1-29-60 in
         // @prb/db). No write on the test set.
@@ -200,7 +203,8 @@ describe('withAudit', () => {
         duplicate_entry: both,
         // R1-68: UPDATE only on processed_at (TC-R1-68-15 in @prb/db).
         hold_check_work: both,
-        notification_log: both,
+        // R1-113 (central 0033): the login reads only the column job_id.
+        notification_log: ['INSERT'],
         police_station: ['SELECT'],
         schema_migration: [],
         // R1-07: UPDATE only on some columns of the staff tables (TC-R1-07-07 in @prb/db).
@@ -225,6 +229,8 @@ describe('withAudit', () => {
         candidate_profile: [],
         candidate_summary: [],
         commissionerate: ['SELECT'],
+        // R1-105: column rights only: no contact value, no proof reference and no free text.
+        contact_request: [],
         district: ['SELECT'],
         drive_config_publish: [],
         drive_config_recheck: [],

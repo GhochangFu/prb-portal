@@ -7,7 +7,9 @@ import { codeLinesOf } from './code-lines.js';
 import { repoRoot } from './paths.js';
 
 const PROFILE_SOURCE = 'packages/profile/src';
-const DIRS = [PROFILE_SOURCE, 'apps/api/src/profile', 'apps/api/src/masters'];
+// R1-107: the routes of the master data in the admin group (planner decision P8).
+const MASTER_DATA = 'apps/api/src/master-data';
+const DIRS = [PROFILE_SOURCE, 'apps/api/src/profile', 'apps/api/src/masters', MASTER_DATA];
 const FORBIDDEN = [
   'candidate_account',
   'summary_outbox',
@@ -199,12 +201,21 @@ describe('the boundaries of the profile code', () => {
     expect(withTables.filter((file) => !file.startsWith(`${PROFILE_SOURCE}/`))).toEqual([]);
   });
 
-  it('TC-R1-12-102 (unit) only the loader reads the commissionerate', () => {
+  it('TC-R1-12-102 (unit) only the loader and the master data of the admin group read the commissionerate', () => {
     const word = /commissionerate/i;
-    // No source of apps/api/src has the text (any letter case).
-    const api = sourcesOf('apps/api/src').filter((file) => word.test(text(file)));
-    expect(sourcesOf('apps/api/src').length).toBeGreaterThan(0);
-    expect(api).toEqual([]);
+    // No source of apps/api/src has the text (any letter case), apart from the folder of the
+    // master data of the admin group (R1-107, P8).
+    const others = sourcesOf('apps/api/src').filter((file) => !file.startsWith(`${MASTER_DATA}/`));
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.filter((file) => word.test(text(file)))).toEqual([]);
+    // Only the list of the groups imports from that folder, so no candidate code uses it.
+    expect(others.filter((file) => /['"`][^'"`\n]*\/master-data\//.test(text(file)))).toEqual([
+      'apps/api/src/groups.ts',
+    ]);
+    const groups = text('apps/api/src/groups.ts');
+    const candidate = /candidate: \[([^\]]*)\]/.exec(groups)?.[1] ?? '';
+    expect(candidate).toContain('MastersModule');
+    expect(candidate).not.toContain('MasterDataModule');
     // The profile view and store and the masters store do not read it.
     for (const file of [
       `${PROFILE_SOURCE}/profile/view.ts`,

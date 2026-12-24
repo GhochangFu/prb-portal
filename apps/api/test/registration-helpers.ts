@@ -160,7 +160,7 @@ export function withoutRequestId(res: request.Response): string {
 
 // The DLT template ID of the SMS with the registration number, and the subject of the e-mail with
 // the registration number (TC-R1-06-29).
-export const REGISTERED_DLT_ID = '1007000000000000014';
+export const REGISTERED_DLT_ID = '1207166005430640863';
 export const REGISTERED_SUBJECT = 'WBPRB: your registration number';
 
 // The messages with the registration number that the worker sent.

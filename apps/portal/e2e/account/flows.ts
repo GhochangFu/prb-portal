@@ -76,8 +76,8 @@ async function openUnlessOn(page: Page, path: string): Promise<void> {
   if (current !== path && current !== `/bn${path}`) await page.goto(path);
 }
 
-// Send OTP, the code of the message of W to `to`, Verify.
-async function sendAndVerify(page: Page, world: World, to: string): Promise<void> {
+/** Send OTP, the code of the message of W to `to`, Verify. */
+export async function sendAndVerify(page: Page, world: World, to: string): Promise<void> {
   const before = (await world.messages()).length;
   await button(page, 'account.action.sendOtp').click();
   await expect(otpBoxes(page)).toHaveCount(6);

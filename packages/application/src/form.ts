@@ -31,6 +31,7 @@ export type {
   DeclarationView,
   DraftAddress,
   DraftDocument,
+  DraftEditWindow,
   DraftMaster,
   DraftProfile,
   DraftFile,

@@ -75,7 +75,7 @@ async function slowRead(res: IncomingMessage, started: number, step: number): Pr
 async function appSessions(w: AuditViewWorld, state: string, text?: string): Promise<number> {
   return w.central(async (c) => {
     const result = await c.query<{ n: number }>(
-      "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and state = $1 and ($2::text is null or query like '%' || $2::text || '%')",
+      "select count(*)::int as n from pg_stat_activity where usename = 'prb_admin' and state = $1 and ($2::text is null or query like '%' || $2::text || '%')",
       [state, text ?? null],
     );
     return result.rows[0]?.n ?? -1;
@@ -196,7 +196,7 @@ describe('the stream of the CSV export', () => {
           for (let i = 0; i < 100 && waiting === 0; i += 1) {
             await sleep(50);
             const result = await c.query<{ n: number }>(
-              "select count(*)::int as n from pg_stat_activity where usename = 'prb_app' and wait_event_type = 'Lock'",
+              "select count(*)::int as n from pg_stat_activity where usename = 'prb_admin' and wait_event_type = 'Lock'",
             );
             waiting = result.rows[0]?.n ?? 0;
           }

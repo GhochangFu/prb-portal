@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIT_REDACTED_COLUMNS,
   auditFunctionDigest,
   auditRecordChangeSource,
   CANDIDATE_PROFILE_MIGRATION,
@@ -52,16 +51,16 @@ function hexTexts(text: string): string[] {
 describe('the redaction list of the staff file', () => {
   it('TC-R1-07-08 (source) the list, the function text of the staff file and its digest are the same', () => {
     expect(STAFF_ACCOUNT_MIGRATION).toBe('0009_staff_account');
-    const staff = REDACTION_LISTS.at(-1);
+    // R1-105: the contact request list comes after the list of this file.
+    // R1-117: the list of the login prb_admin comes after it, with the same columns.
+    const staff = REDACTION_LISTS.find((list) => list.migration === STAFF_ACCOUNT_MIGRATION);
     expect(staff?.migration).toBe(STAFF_ACCOUNT_MIGRATION);
     expect(staff?.columns).toEqual(STAFF_COLUMNS);
-    expect(AUDIT_REDACTED_COLUMNS).toEqual(STAFF_COLUMNS);
     // The list of the staff file contains each pair of the list before it.
     const profile = REDACTION_LISTS.find((list) => list.migration === CANDIDATE_PROFILE_MIGRATION);
     for (const pair of profile?.columns ?? []) expect(STAFF_COLUMNS).toContainEqual(pair);
 
-    const source = auditRecordChangeSource(STAFF_COLUMNS);
-    expect(auditRecordChangeSource()).toBe(source);
+    const source = auditRecordChangeSource(STAFF_COLUMNS, staff?.logins);
     expect(oneSpace(replacedBody(FILE, 'audit_record_change'))).toBe(oneSpace(source));
     const digest = auditFunctionDigest(source);
     expect(staff?.digest).toBe(digest);

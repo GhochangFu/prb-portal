@@ -164,3 +164,16 @@ describe('ApplicationStrip (R1-69)', () => {
     ]);
   });
 });
+
+describe('ApplicationStrip (R1-97)', () => {
+  it('TC-R1-97-77 (strip) the date and the time of the last date are 2 parts that do not break', () => {
+    const parts = (lang: 'en' | 'bn'): (string | null)[] =>
+      [
+        ...markup(<ApplicationStrip lang={lang} category="General" {...STRIP} />).querySelectorAll(
+          '.rb-strip-warning .rb-strip-value > .rb-keep',
+        ),
+      ].map((node) => node.textContent);
+    expect(parts('en')).toEqual(['15 January 2027,', '11:59 pm']);
+    expect(parts('bn')).toEqual(['১৫ জানুয়ারি ২০২৭,', 'রাত ১১:৫৯']);
+  });
+});

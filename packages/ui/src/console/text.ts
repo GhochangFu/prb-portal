@@ -3,7 +3,8 @@
 
 /**
  * The functions of the console (design §11.2, and R1-68 "Held applications" of design §7 and owner
- * answer OQ10), in the order of the side navigation.
+ * answer OQ10), in the order of the side navigation. R1-105: the 2 functions of the contact changes.
+ * R1-107: the master data.
  */
 export const CONSOLE_FUNCTIONS = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -13,7 +14,14 @@ export const CONSOLE_FUNCTIONS = [
   { key: 'payments', label: 'Payment reconciliation', href: '/payments' },
   { key: 'duplicates', label: 'Duplicate check', href: '/duplicates' },
   { key: 'holds', label: 'Held applications', href: '/holds' },
+  { key: 'contact-changes', label: 'Contact changes', href: '/contact-changes' },
+  {
+    key: 'contact-requests',
+    label: 'Contact change requests',
+    href: '/contact-changes/requests',
+  },
   { key: 'templates', label: 'Templates', href: '/templates' },
+  { key: 'masters', label: 'Master data', href: '/master-data' },
   { key: 'staff', label: 'Staff accounts', href: '/staff' },
   { key: 'audit', label: 'Audit log', href: '/audit-log' },
 ] as const;

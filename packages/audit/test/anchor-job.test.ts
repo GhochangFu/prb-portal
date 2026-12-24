@@ -18,6 +18,7 @@ import {
   APP_PASSWORD,
   CTX1,
   MIGRATOR,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   driveDb,
@@ -745,6 +746,7 @@ describe('runAuditAnchor', () => {
       await bootstrapRoles(s2.adminUrl, {
         PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
         PRB_APP_PASSWORD: APP_PASSWORD,
+        PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
       });
       await world.stateA('drive_c');

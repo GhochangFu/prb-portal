@@ -1,4 +1,4 @@
-// The 5 roles and the central database (design §16: the application login is not the owner).
+// The 6 roles and the central database (design §16: the application login is not the owner).
 // This file writes nothing to stdout, stderr or a logger, and passwords reach PostgreSQL only as
 // parameters.
 import { ConfigError } from '@prb/config';
@@ -9,6 +9,7 @@ import { sqlStateOf } from './migration-runner.js';
 export interface RolePasswords {
   PRB_MIGRATOR_PASSWORD: string;
   PRB_APP_PASSWORD: string;
+  PRB_ADMIN_PASSWORD: string; // the login of the admin group of the API (R1-117)
   PRB_OTP_DIR_PASSWORD: string; // the login of the recipient directory of apps/otp
 }
 
@@ -42,6 +43,11 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
         create role prb_app login;
       end if;
     end $$`.execute(db);
+    await sql`do $$ begin
+      if not exists (select from pg_roles where rolname = 'prb_admin') then
+        create role prb_admin login;
+      end if;
+    end $$`.execute(db);
     // The login of the recipient directory of apps/otp (R1-06, owner answer Q2). Central migration
     // 0007 gives it EXECUTE on candidate_has_mobile(text) only.
     await sql`do $$ begin
@@ -62,13 +68,20 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
     await sql`alter role prb_app login nosuperuser nocreatedb nocreaterole noreplication nobypassrls`.execute(
       db,
     );
+    await sql`alter role prb_admin login nosuperuser nocreatedb nocreaterole noreplication nobypassrls`.execute(
+      db,
+    );
     await sql`alter role prb_otp_dir login nosuperuser nocreatedb nocreaterole noreplication nobypassrls`.execute(
       db,
     );
     await sql`grant prb_owner to prb_migrator`.execute(db);
-    // Least privilege (design §16): the only membership of a project role is prb_migrator in
-    // prb_owner. Any other membership (an earlier setup, a grant by hand) is removed, for each
-    // grantor. The names come from pg_auth_members and are quoted with %I.
+    // Least privilege (design §16): a project role has only 2 memberships, prb_migrator in prb_owner
+    // and prb_admin in prb_app (below). Any other membership (an earlier setup, a grant by hand) is
+    // removed, for each grantor. The names come from pg_auth_members and are quoted with %I.
+    // R1-117: prb_admin has each right of prb_app, in each database of the server and also from
+    // later migrations. A right of the admin group only is a grant to prb_admin. The membership is
+    // made again in the same statement, so a running admin group does not lose a right, and no
+    // other grantor or option (SET ROLE, ADMIN) stays.
     await sql`do $$ declare m record; begin
       for m in
         select r.rolname as role, u.rolname as member, g.rolname as grantor
@@ -76,11 +89,12 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
           join pg_roles r on r.oid = a.roleid
           join pg_roles u on u.oid = a.member
           join pg_roles g on g.oid = a.grantor
-         where u.rolname in ('prb_owner', 'prb_read', 'prb_migrator', 'prb_app', 'prb_otp_dir')
+         where u.rolname in ('prb_owner', 'prb_read', 'prb_migrator', 'prb_app', 'prb_admin', 'prb_otp_dir')
            and not (u.rolname = 'prb_migrator' and r.rolname = 'prb_owner')
       loop
         execute format('revoke %I from %I granted by %I cascade', m.role, m.member, m.grantor);
       end loop;
+      grant prb_app to prb_admin with inherit true, set false, admin false;
     end $$`.execute(db);
 
     // ALTER ROLE takes no parameter: the passwords go in as parameters of set_config, then format
@@ -97,12 +111,16 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
       await sql`select set_config('prb.app_password', ${passwords.PRB_APP_PASSWORD}, true)`.execute(
         trx,
       );
+      await sql`select set_config('prb.admin_password', ${passwords.PRB_ADMIN_PASSWORD}, true)`.execute(
+        trx,
+      );
       await sql`select set_config('prb.otp_dir_password', ${passwords.PRB_OTP_DIR_PASSWORD}, true)`.execute(
         trx,
       );
       await sql`do $$ begin
         execute format('alter role prb_migrator password %L', current_setting('prb.migrator_password'));
         execute format('alter role prb_app password %L', current_setting('prb.app_password'));
+        execute format('alter role prb_admin password %L', current_setting('prb.admin_password'));
         execute format('alter role prb_otp_dir password %L', current_setting('prb.otp_dir_password'));
       exception when others or query_canceled then
         raise exception using errcode = sqlstate, message = 'alter role failed';

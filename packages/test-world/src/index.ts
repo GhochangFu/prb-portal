@@ -1,6 +1,8 @@
 // The test world of R1-03: one PostgreSQL server for a test file and the states of the test cases,
 // on the public functions of @prb/db (plan change P3). For tests only.
 export {
+  ADMIN,
+  ADMIN_PASSWORD,
   APP,
   APP_PASSWORD,
   CTX1,

@@ -277,7 +277,7 @@ async function start(
     FILES_S3_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
     // R1-25: M opens the drive databases (the files of the helpdesk detail) with the login of this
     // setting, read from process.env at the first use (drive-connections.provider.ts).
-    CENTRAL_DATABASE_URL: audit.appUrl,
+    CENTRAL_DATABASE_URL: audit.adminGroupUrl,
   });
   await audit.stateA(...READY_DRIVES);
   // The registry of E. No row goes through a trigger (a test set-up, not a change of the portal).
@@ -339,13 +339,13 @@ async function start(
     PORT: String(API_PORT),
     TRUST_PROXY_HOPS: '1',
     CONSOLE_ORIGIN: E2E_ORIGIN,
-    CENTRAL_DATABASE_URL: audit.appUrl,
+    CENTRAL_DATABASE_URL: audit.adminGroupUrl,
     REDIS_URL: redis.url,
     LOG_LEVEL: 'info',
   };
   // R1-68: the drive connections of M (DriveConnectionsHolder of the hold module) read
   // CENTRAL_DATABASE_URL of the process environment, not of the settings of createApp.
-  process.env.CENTRAL_DATABASE_URL = audit.appUrl;
+  process.env.CENTRAL_DATABASE_URL = audit.adminGroupUrl;
   const apiLog = join(dir, 'api.log');
   await writeFile(apiLog, '');
 

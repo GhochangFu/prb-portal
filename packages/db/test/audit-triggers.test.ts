@@ -204,6 +204,7 @@ const KEYS: Record<string, string[]> = {
   candidate_link: ['id'],
   duplicate_check_work: ['id'],
   hold_check_work: ['id'],
+  contact_request: ['id'],
   drive_config_test_set: ['drive_code', 'version'],
   drive_config_publish: ['drive_code', 'version'],
   drive_config_recheck: ['id'],
@@ -214,6 +215,25 @@ const KEYS: Record<string, string[]> = {
 // The triggers of a data table that are not audit triggers (R1-04: the version trigger and the
 // outbox trigger of application), in name order after the audit triggers.
 const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
+  // R1-105 (0031_contact_request, lead decision L2): a change of the mobile number or the e-mail
+  // address ends the open request (after update of the 2 columns, when a value is different).
+  candidate_account: [
+    {
+      name: 'contact_request_account_changed',
+      enabled: 'O',
+      type: 17,
+      row: true,
+      before: false,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'contact_request_account_changed',
+      qual: true,
+      columns: 2,
+      args: [],
+    },
+  ],
   // R1-16 (0011_application_submit, planner decision P9): no update of a submitted draft (before
   // update, for each row).
   application_draft: [
@@ -771,6 +791,7 @@ describe('the data triggers', () => {
           'candidate_link',
           'duplicate_check_work',
           'hold_check_work',
+          'contact_request',
           'drive_config_test_set',
           'drive_config_publish',
           'drive_config_recheck',
@@ -787,6 +808,7 @@ describe('the data triggers', () => {
           'candidate_profile',
           'candidate_summary',
           'commissionerate',
+          'contact_request',
           'district',
           'drive_config_publish',
           'drive_config_recheck',

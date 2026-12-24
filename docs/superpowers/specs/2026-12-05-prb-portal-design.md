@@ -336,7 +336,40 @@ Rules:
   accounts as linked. In each drive, only the first complete application stays valid. The system
   holds the others for a decision by the PRB admin. (My call.)
 - DigiLocker integration is an option for a later release, if the client approves.
-- A change of mobile number or email needs OTP on the old and the new value. (My call.)
+- A candidate changes the mobile number or email with an OTP on the old and the new value. (My
+  call.)
+- A lost mobile number, a lost email or both change through a staff request (R1-105; owner decisions
+  1 to 5 of 2026-12-23):
+  1. 1 PRB admin alone opens the request, with a proof and a reason. No second person approves it.
+  2. The candidate confirms it in the portal with 2 codes: 1 to the mobile number and 1 to the email,
+     the new value for a lost one. Staff never see, hear or enter a code.
+  3. The old number and the old email get a warning at once.
+  4. When both are lost, the process is the same: the PRB admin checks copies of the documents and
+     enters both new values.
+  5. When both are lost, the change waits 24 hours after the warning. When 1 is lost, it does not
+     wait.
+- The proof (owner answer of 2026-12-23) is a Madhyamik admit card, Aadhaar card, voter ID card, PAN
+  card, driving licence or passport. The Board confirms the list before the go-live. For each one
+  except the Madhyamik admit card, staff enter only the last 4 characters of the number: the system
+  refuses a longer reference, and never saves a full ID number.
+- The message that tells the candidate how to confirm has the portal address. It goes only by e-mail
+  (owner answer of 2026-12-23): to the present email when only the mobile number is lost, else to the
+  new email. No SMS has the portal address.
+- A request is `waiting`, `completed`, `cancelled` (super admin), `refused` (the candidate selects
+  "This was not me"), `expired` (72 hours after the create) or `invalid` (a new request replaced it,
+  a value of the account changed, or a check failed). An account has at most 1 open request. A
+  request for an account that is on hold or linked as a duplicate is refused until that case is
+  decided.
+- The risk of these decisions: when both are lost, all codes go to values that 1 staff member
+  entered. So 1 dishonest staff member, or 1 who accepts false documents, can move an account to
+  another person. The system cannot remove this risk. It makes it visible and limits it: the
+  warnings to both old values, the list for the super admin with "both lost" marked and the cancel
+  of an open request, a daily limit for each PRB admin, the audit log of each step, and the refusal
+  for a hold or a link.
+- A SQL exception to the package boundaries (only the accounts package names `candidate_account`,
+  and only the staff package reads the staff tables): the functions and the trigger of central
+  migration `0031_contact_request.sql` touch `candidate_account` and read `staff_account`. The
+  reason: the database is the last guard of the 1 open request and of the changed value.
 - **Social login is not in release 1.** (My call, open item 9.) Registration always starts with the
   mobile OTP, because the board must contact each candidate and the duplicate check needs identity
   data. A Google login proves only that the person controls an email account, and accounts on a
@@ -585,18 +618,20 @@ The copy of the verification result into `DAT_DataForAdmit` is also not in the c
 
 ## 10. Roles and permissions
 
-| Role         | Functions                                                                                                                                                                                                                                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Candidate    | Register, apply, pay, edit in an edit window, submit a caste change, upload documents, download admit cards, see results. The portal opens the functions stage by stage.                                                                                                                                               |
-| Super admin  | Configure drives and stages, freeze the application data, allocate the verification work, lock the verification, run the centre and venue allocation, generate the admit cards, import data, run calculations, approve stage moves, manage staff accounts.                                                             |
-| PRB admin    | See the dashboards of all drives, confirm stage results, read the audit log, remove a wrong link of 2 candidate accounts with a reason code and a reason text (§7; owner answer Q3 A of 2026-12-10, R1-50).                                                                                                            |
-| VLE operator | Register a candidate and fill the application at an e-Sahaj kiosk, with an OTP to the candidate (§8.7). Only in drives that switch on the e-Sahaj channel.                                                                                                                                                             |
-| PRB user     | Only the tasks that the super admin gives: application verification at one level of the chain and in one scope (§9.5), helpdesk search, document check, interview marks, payment reconciliation, caste-change review, duplicate check. Each permission applies to one drive, and when necessary to one board or venue. |
+| Role         | Functions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate    | Register, apply, pay, edit in an edit window, submit a caste change, upload documents, download admit cards, see results. The portal opens the functions stage by stage.                                                                                                                                                                                                                                                                                                                 |
+| Super admin  | Configure drives and stages, freeze the application data, allocate the verification work, lock the verification, run the centre and venue allocation, generate the admit cards, import data, run calculations, approve stage moves, manage staff accounts, open, see and cancel the requests to change a lost mobile number or e-mail address (R1-105), keep the master data: the states and the areas (R1-107).                                                                         |
+| PRB admin    | See the dashboards of all drives, confirm stage results, read the audit log, remove a wrong link of 2 candidate accounts with a reason code and a reason text (§7; owner answer Q3 A of 2026-12-10, R1-50), find a candidate (name, date of birth and masked contact values) and open a request to change a lost mobile number or e-mail address (R1-105). A new request can replace the open request of the candidate, also one of another staff member. Read the master data (R1-107). |
+| VLE operator | Register a candidate and fill the application at an e-Sahaj kiosk, with an OTP to the candidate (§8.7). Only in drives that switch on the e-Sahaj channel.                                                                                                                                                                                                                                                                                                                               |
+| PRB user     | Only the tasks that the super admin gives: application verification at one level of the chain and in one scope (§9.5), helpdesk search, document check, interview marks, payment reconciliation, caste-change review, duplicate check. Each permission applies to one drive, and when necessary to one board or venue.                                                                                                                                                                   |
 
 My calls:
 
 - Each staff member has a personal account. No shared accounts.
 - Each staff login uses a second factor from an authenticator app. No fixed OTP.
+- The create and the cancel of a contact change request (R1-105) need a second factor of the last
+  300 s.
 - A PRB user sees only the data that the task needs.
 - The API checks each permission on the server for each request. It does not trust IDs from the browser.
 
@@ -633,6 +668,8 @@ Release 1 must support all of them.
 8. Audit log view and export.
 9. The template editor and the PDF renderers, for the application PDF (§12.2, §12.3). Release 2
    uses the same parts for the admit cards and the venue documents.
+10. Master data: the states and the areas. A super admin adds and changes them, with a reason and
+    the audit log. A PRB admin reads them (R1-107; owner answer Q8 A of 2026-12-23).
 
 ### 11.3 Order of work inside release 1 (my call)
 
@@ -878,9 +915,21 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 - Passwords are stored as hashes (Argon2id or bcrypt). The password reset uses OTP.
 - OTPs come from a cryptographic random source. The server never sends an OTP back to the browser.
   An OTP expires, has a limit on tries, and is valid one time.
+- The text of each SMS and email is saved in `notification_log` of the central database, with the
+  full recipient. An OTP is saved with its code in clear, as in the legacy system (owner decision
+  D1 of 2026-12-23, after the risk was given). The code of a staff password reset is not saved (owner decision D3 of 2026-12-24). No
+  log line, job error, audit event, metric or API answer has the text, the code or the full
+  recipient, and the job data in Redis is encrypted.
+- Staff search the messages in the admin console. An OTP code shows there only after it ended, and
+  each search goes to the audit log (owner decision D2 of 2026-12-23, R1-114). Of all persons, only
+  the database operator can read the text of a live OTP. The login `prb_app` of the candidate group
+  and the worker cannot read a message: `prb_app` can insert a row and select only the column `job_id`.
+  The login `prb_admin` of the admin group can select the messages, so the API of R1-114 must hide the
+  code of a live OTP.
 - No fixed OTP and no master password.
-- No secret in code, in configuration files or in tables. All secrets are in the secret manager
-  of the cloud (Azure Key Vault or AWS Secrets Manager).
+- No secret in code, in configuration files or in tables (exception: the OTP code in the text of a
+  message, owner decision D1). All secrets are in the secret manager of the cloud (Azure Key Vault
+  or AWS Secrets Manager).
 - The application database login has only the permissions it needs. It is not the owner.
 - Error pages show no technical details.
 - Aadhaar and other sensitive fields are encrypted in the database.
@@ -943,6 +992,12 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 SMS and email go through interfaces with one adapter for each provider. The worker service sends
 them from the queue. The SMS templates must meet the DLT rules. (My call. The providers are not
 chosen yet.)
+
+The worker writes one row of `notification_log` for each message: the time, the channel, the
+template, the status, the provider ID, and since R1-113 the subject, the text, the full recipient
+and the end time of an OTP (owner decision D1 of 2026-12-23, §16). The rows are for questions of
+candidates and for queries. Staff search them in the admin console, where an OTP code shows only
+after it ended (owner decision D2, R1-114). The retention period is open item 3 (§19).
 
 ## 19. Open items
 

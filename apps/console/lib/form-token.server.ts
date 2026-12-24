@@ -9,6 +9,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DriveAction } from './admin-api.server';
 import type { DuplicateAction } from './duplicate-view';
+import type { MasterAction } from './master-view';
+import type { StaffAction } from './staff-view';
 
 // The constant-time compare of a given value with the expected token (a value that is not a text:
 // false).
@@ -99,4 +101,107 @@ export function holdTokenOk(
   given: unknown,
 ): boolean {
   return tokenOk(holdTokenOf(sessionToken, drive, holdId), given);
+}
+
+// The form tokens of the contact change pages (R1-105): bound to the session and to the use, and
+// the forms of a candidate or of a request also to its ID (read in lower case). A token has no
+// state. A second create with the same token opens no second request: the admin group permits 1
+// open request for a candidate (409 request_open), and a replace names the 1 request that it ends.
+
+function contactToken(sessionToken: string, use: string): string {
+  return createHmac('sha256', sessionToken).update(use).digest('base64url');
+}
+
+/** base64url(HMAC-SHA256(key = session token, 'contact-find')). */
+export function contactFindTokenOf(sessionToken: string): string {
+  return contactToken(sessionToken, 'contact-find');
+}
+
+/** true only for a text that is the finder token of the session. */
+export function contactFindTokenOk(sessionToken: string, given: unknown): boolean {
+  return tokenOk(contactFindTokenOf(sessionToken), given);
+}
+
+/** base64url(HMAC-SHA256(key = session token, 'contact-change:<candidate id in lower case>')). */
+export function contactTokenOf(sessionToken: string, candidateId: string): string {
+  return contactToken(sessionToken, `contact-change:${candidateId.toLowerCase()}`);
+}
+
+/** true only for a text that is the token of the session and the candidate. */
+export function contactTokenOk(sessionToken: string, candidateId: string, given: unknown): boolean {
+  return tokenOk(contactTokenOf(sessionToken, candidateId), given);
+}
+
+/** base64url(HMAC-SHA256(key = session token, 'contact-review:<request id in lower case>')). */
+export function contactReviewTokenOf(sessionToken: string, requestId: string): string {
+  return contactToken(sessionToken, `contact-review:${requestId.toLowerCase()}`);
+}
+
+/** true only for a text that is the review token of the session and the request. */
+export function contactReviewTokenOk(
+  sessionToken: string,
+  requestId: string,
+  given: unknown,
+): boolean {
+  return tokenOk(contactReviewTokenOf(sessionToken, requestId), given);
+}
+
+// The form token of the forms of the master data (R1-107): bound to the session, the list, the row
+// (no code for the add form) and the action. A code is case-sensitive.
+
+/** base64url(HMAC-SHA256(key = session token, 'master-act:<list>:<code or nothing>:<action>')). */
+export function masterTokenOf(
+  sessionToken: string,
+  list: string,
+  code: string | null,
+  action: MasterAction,
+): string {
+  return createHmac('sha256', sessionToken)
+    .update(`master-act:${list}:${code ?? ''}:${action}`)
+    .digest('base64url');
+}
+
+/** true only for a text that is the token of the session, the list, the row and the action. */
+export function masterTokenOk(
+  sessionToken: string,
+  list: string,
+  code: string | null,
+  action: MasterAction,
+  given: unknown,
+): boolean {
+  return tokenOk(masterTokenOf(sessionToken, list, code, action), given);
+}
+
+// The form token of the changes of a staff account (R1-106, decision L3): bound to the session, the
+// account, the action and, for a revoke, the grant. The IDs are read in lower case.
+
+/**
+ * base64url(HMAC-SHA256(key = session token,
+ * 'staff-act:<account id in lower case>:<action>[:<grant id in lower case>]')).
+ */
+export function staffTokenOf(
+  sessionToken: string,
+  accountId: string,
+  action: StaffAction,
+  grantId?: string,
+): string {
+  const grant = grantId === undefined ? '' : `:${grantId.toLowerCase()}`;
+  return createHmac('sha256', sessionToken)
+    .update(`staff-act:${accountId.toLowerCase()}:${action}${grant}`)
+    .digest('base64url');
+}
+
+/**
+ * true only for a text that is the token of the session, the account, the action and the grant. A
+ * revoke with no grant and a grant with another action: false.
+ */
+export function staffTokenOk(
+  sessionToken: string,
+  accountId: string,
+  action: StaffAction,
+  grantId: string | undefined,
+  given: unknown,
+): boolean {
+  if ((action === 'revoke') !== (grantId !== undefined)) return false;
+  return tokenOk(staffTokenOf(sessionToken, accountId, action, grantId), given);
 }

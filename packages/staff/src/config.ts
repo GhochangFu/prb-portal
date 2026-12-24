@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 export interface StaffConfig {
   consoleOrigin: string; // CONSOLE_ORIGIN
+  // R1-105: the portal address in the e-mail that tells a candidate how to confirm a request.
+  portalOrigin: string; // PORTAL_ORIGIN
   sessionHmacKey: string; // STAFF_SESSION_HMAC_KEY, 32 characters or more
   totpKey: Buffer; // STAFF_TOTP_KEY: standard base64 of exactly 32 bytes
   sessionIdleSeconds: number; // 300 to 3600, default 900
@@ -26,6 +28,9 @@ export interface StaffConfig {
   loginIpLimit: number; // 5 to 1000, default 20
   loginIpWindowSeconds: number; // 60 to 3600, default 600
   firstPasswordTtlSeconds: number; // 3600 to 604800, default 259200 (72 h)
+  // R1-105: the requests for a change of a lost mobile number or e-mail address that 1 staff
+  // member can open in 1 day.
+  contactChangeDailyLimit: number; // 1 to 100, default 10
   argon2: Argon2Params;
 }
 
@@ -58,6 +63,7 @@ function staffSchema(env: NodeJS.ProcessEnv) {
   return z.object({
     // https, or http in development and test; no path, no query and no fragment (@prb/config).
     CONSOLE_ORIGIN: portalOriginSchema(env),
+    PORTAL_ORIGIN: portalOriginSchema(env),
     STAFF_SESSION_HMAC_KEY: z.string().min(32),
     // 43 characters and '=' are always exactly 32 bytes.
     STAFF_TOTP_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
@@ -75,6 +81,7 @@ function staffSchema(env: NodeJS.ProcessEnv) {
     STAFF_LOGIN_IP_LIMIT: wholeNumber(5, 1000, 20),
     STAFF_LOGIN_IP_WINDOW_SECONDS: wholeNumber(60, 3600, 600),
     ...firstPasswordShape,
+    CONTACT_CHANGE_DAILY_LIMIT: wholeNumber(1, 100, 10),
     ...argon2Shape,
   });
 }
@@ -143,6 +150,7 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
   }
   return {
     consoleOrigin: s.CONSOLE_ORIGIN,
+    portalOrigin: s.PORTAL_ORIGIN,
     sessionHmacKey: s.STAFF_SESSION_HMAC_KEY,
     totpKey: Buffer.from(s.STAFF_TOTP_KEY, 'base64'),
     sessionIdleSeconds: s.STAFF_SESSION_IDLE_SECONDS,
@@ -159,6 +167,7 @@ export function loadStaffConfig(env: NodeJS.ProcessEnv): StaffConfig {
     loginIpLimit: s.STAFF_LOGIN_IP_LIMIT,
     loginIpWindowSeconds: s.STAFF_LOGIN_IP_WINDOW_SECONDS,
     firstPasswordTtlSeconds: s.STAFF_FIRST_PASSWORD_TTL_SECONDS,
+    contactChangeDailyLimit: s.CONTACT_CHANGE_DAILY_LIMIT,
     argon2: {
       memoryKib: s.ARGON2_MEMORY_KIB,
       timeCost: s.ARGON2_TIME_COST,

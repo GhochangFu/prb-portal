@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   changePassword,
   completePasswordReset,
+  createStaff,
   extendSession,
   loadMe,
   loadStatistics,
@@ -367,5 +368,47 @@ describe('admin-api.client (password reset, R1-45)', () => {
     });
     stubFetch(() => json(200, { verified: true }));
     expect((await verifyPasswordReset(EMAIL, '123456')).status).toBe('error');
+  });
+});
+
+describe('admin-api.client (the new staff account)', () => {
+  it('TC-R1-106-27 (client) the create sends the 4 fields and gives only the 3 named fields', async () => {
+    const body = {
+      email: 'new.one@prb.example.test',
+      name: 'MITA ROY',
+      role: 'prb_user',
+      reason: 'Order 12/2026: new duty',
+    };
+    const answer = {
+      id: '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11',
+      initialPassword: 'fake-first-value',
+      firstPasswordExpiresAt: '2026-12-11T07:00:00.000Z',
+    };
+    let sent = stubFetch(() => json(201, { ...answer, extra: 'x' }));
+    const result = await createStaff(body);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toBe('/admin/v1/staff');
+    expect(sent[0]?.init.method).toBe('POST');
+    expect(JSON.parse(bodyText(sent[0]))).toEqual(body);
+    // The compares give true or false: no message has the first password.
+    expect(result.status).toBe('ok');
+    const value = result.status === 'ok' ? result.value : undefined;
+    expect(Object.keys(value ?? {}).sort()).toEqual([
+      'firstPasswordExpiresAt',
+      'id',
+      'initialPassword',
+    ]);
+    expect(value?.initialPassword === answer.initialPassword).toBe(true);
+    expect(value?.id).toBe(answer.id);
+    expect(value?.firstPasswordExpiresAt).toBe(answer.firstPasswordExpiresAt);
+
+    sent = stubFetch(() => json(201, { ...answer, initialPassword: undefined }));
+    expect(await createStaff(body)).toEqual({
+      status: 'error',
+      http: 201,
+      code: undefined,
+      retryAfterSeconds: undefined,
+    });
+    expect(sent).toHaveLength(1);
   });
 });

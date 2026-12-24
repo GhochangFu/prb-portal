@@ -21,6 +21,7 @@ describe('DriveConnections with a fake registry', () => {
                 port: 5432,
                 databaseName: 'prb_drive_drive_a',
                 state: 'ready',
+                schemaVersion: null,
               }
             : undefined,
         ),

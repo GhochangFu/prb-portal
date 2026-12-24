@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { formFixtures } from '../../src/fixtures/form.js';
 import { TextField } from '../../src/form/index.js';
@@ -91,6 +93,43 @@ describe('TextField', () => {
     const plain = renderDom(<TextField id="pin" label="PIN code" width="sm" />).root;
     expect(one(plain, 'input#pin').className).toBe('rb-input rb-w-sm');
     expect(one(plain, 'input#pin').getAttribute('type')).toBe('text');
+  });
+
+  it('TC-R1-97-99 TextField describes the box with 1 more element', () => {
+    const describedBy = (element: ReactElement): string | null =>
+      one(renderDom(element).root, 'input#pw').getAttribute('aria-describedby');
+    const base = { id: 'pw', label: 'Password', type: 'password' } as const;
+    for (const showPassword of [undefined, true]) {
+      const props = { ...base, showPassword };
+      // The order is hint, the other element, error, success. `one` reads the server markup.
+      expect(
+        describedBy(<TextField {...props} hint="Hint" error="Error" describedBy="rule" />),
+      ).toBe('pw-hint rule pw-error');
+      expect(describedBy(<TextField {...props} hint="Hint" describedBy="rule" />)).toBe(
+        'pw-hint rule',
+      );
+      expect(describedBy(<TextField {...props} describedBy="rule" />)).toBe('rule');
+      expect(describedBy(<TextField {...props} success="Good" describedBy="rule" />)).toBe(
+        'rule pw-success',
+      );
+      // No new element and no other class: only the attribute is different.
+      const withRule = renderToStaticMarkup(<TextField {...props} describedBy="rule" />);
+      const without = renderToStaticMarkup(<TextField {...props} />);
+      expect(withRule.replace(' aria-describedby="rule"', '')).toBe(without);
+      expect(without).not.toContain('aria-describedby');
+    }
+  });
+
+  it('TC-R1-107-59 (inputLang) the content can have another language than the label', () => {
+    for (const more of [{}, { success: undefined }] as const) {
+      const { root } = renderDom(
+        <TextField id="name-bn" label="Bengali name" inputLang="bn" required {...more} />,
+      );
+      expect(one(root, 'input#name-bn').getAttribute('lang')).toBe('bn');
+      expect(all(root, '[lang]')).toHaveLength(1);
+    }
+    const { root } = renderDom(<TextField id="name-en" label="English name" />);
+    expect(one(root, 'input#name-en').hasAttribute('lang')).toBe(false);
   });
 
   it('TC-R1-38-45 (fixture) text-field shows the 3 cases in English and Bengali', () => {

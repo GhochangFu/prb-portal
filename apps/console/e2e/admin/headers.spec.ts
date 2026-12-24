@@ -51,6 +51,14 @@ test('TC-R1-24-68 each page has no-store, DENY, a CSP with a nonce and only the 
     const res = await second.get('/sign-in/code', NO_REDIRECT);
     expect(res.status()).toBe(200);
     expectPageHeaders(res, '/sign-in/code');
+
+    // R1-106: the staff account pages, which only the super admin can open.
+    await world.logIn({ request: second }, 'SA1');
+    for (const path of ['/staff', '/staff/new']) {
+      const page = await second.get(path, NO_REDIRECT);
+      expect(page.status(), path).toBe(200);
+      expectPageHeaders(page, path);
+    }
   } finally {
     await second.dispose();
   }

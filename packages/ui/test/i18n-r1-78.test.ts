@@ -7,7 +7,16 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkTranslations } from '../src/text/index.js';
 import { repoDir } from './support/css.js';
-import { R1_22_KEYS, R1_65_KEYS, R1_93_KEYS, R1_96_KEYS } from './support/i18n-later.js';
+import {
+  R1_22_KEYS,
+  R1_65_KEYS,
+  R1_93_KEYS,
+  R1_96_KEYS,
+  R1_97_ACCOUNT_KEYS,
+  R1_97_KEYS,
+  R1_105_KEYS,
+  beforeR197,
+} from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
 
@@ -55,13 +64,18 @@ describe('the texts of the profile in layout A', () => {
     for (const name of Object.keys(FILES) as (keyof typeof FILES)[]) {
       // R1-22, R1-65 and R1-43 keys came later to main (merge of main); they are not keys of main
       // before R1-78.
-      const entries = Object.entries(messages[name]).filter(
-        ([key]) =>
-          !R1_22_KEYS.includes(key) &&
-          !R1_65_KEYS.includes(key) &&
-          !R1_93_KEYS.includes(key) &&
-          !R1_96_KEYS.includes(key),
-      );
+      const entries = Object.entries(messages[name])
+        .filter(
+          ([key]) =>
+            !R1_22_KEYS.includes(key) &&
+            !R1_65_KEYS.includes(key) &&
+            !R1_93_KEYS.includes(key) &&
+            !R1_96_KEYS.includes(key) &&
+            !R1_97_KEYS.includes(key) &&
+            !R1_105_KEYS.includes(key) &&
+            !R1_97_ACCOUNT_KEYS.includes(key),
+        )
+        .map(beforeR197);
       expect(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), name).toBe(
         MAIN_SHA256[name],
       );

@@ -7,6 +7,7 @@ import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ADMIN_LOGIN_DRIVE_MIGRATION } from '../src/audit-triggers.js';
 import { createDriveDatabase, migrateAllDrives } from '../src/index.js';
 import { withTestActor } from './support/actor.js';
 import { driveDb, historyOf, withAdmin, withLogin } from './support/clients.js';
@@ -169,7 +170,7 @@ describe('R1-22 the drive migration 0018_application_edit', () => {
     // The runner accepts the gap of the reserved number 0017 (as the gap of 0013).
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: [MIGRATION] }],
+      drives: [{ code: 'drive_a', applied: [MIGRATION, ADMIN_LOGIN_DRIVE_MIGRATION] }],
     });
     await withAdmin(world, DRIVE, async (client) => {
       const row = await client.query<{ edit_count: number }>(
@@ -178,7 +179,7 @@ describe('R1-22 the drive migration 0018_application_edit', () => {
       );
       expect(row.rows).toEqual([{ edit_count: 0 }]);
       const names = (await historyOf(client)).map((r) => r.name);
-      expect(names.at(-1)).toBe(MIGRATION);
+      expect(names.slice(-2)).toEqual([MIGRATION, ADMIN_LOGIN_DRIVE_MIGRATION]);
     });
     const tooMany = asApp((client) =>
       client.query('update application set edit_count = 11 where id = $1', [old]),
@@ -393,9 +394,9 @@ describe('R1-22 the drive migration 0018_application_edit', () => {
     });
   });
 
-  it('TC-R1-22-88 (migration) the new drive file is 0018_application_edit, the last file, and the only file of the edit', async () => {
+  it('TC-R1-22-88 (migration) the new drive file is 0018_application_edit, the last file before R1-117, and the only file of the edit', async () => {
     const files = (await readdir(DRIVE_DIR)).filter((file) => file.endsWith('.sql')).sort();
-    expect(files.at(-1)).toBe(`${MIGRATION}.sql`);
+    expect(files.slice(-2)).toEqual([`${MIGRATION}.sql`, `${ADMIN_LOGIN_DRIVE_MIGRATION}.sql`]);
     expect(files.filter((file) => file.startsWith('0018_'))).toEqual([`${MIGRATION}.sql`]);
     // The number 0017 is reserved for R1-76: no file of this item takes it.
     expect(files.filter((file) => file.startsWith('0017_') && file.includes('edit'))).toEqual([]);

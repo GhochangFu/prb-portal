@@ -157,7 +157,7 @@ export async function startServices(svc: SvcWorld): Promise<Services> {
     NODE_ENV: 'test',
     API_GROUP: 'admin',
     PORT: '3000',
-    CENTRAL_DATABASE_URL: w.pg.appUrl,
+    CENTRAL_DATABASE_URL: w.pg.adminGroupUrl,
     REDIS_URL: w.ra.url,
     LOG_LEVEL: w.env.LOG_LEVEL ?? 'info',
     TRUST_PROXY_HOPS: '1',

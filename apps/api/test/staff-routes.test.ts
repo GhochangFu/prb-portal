@@ -8,6 +8,8 @@ import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
 import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
+import { MasterDataChangeService } from '../src/master-data/master-data-change.service.js';
+import { MasterDataService } from '../src/master-data/master-data.service.js';
 import { StaffAdminService } from '../src/staff/admin/staff-admin.service.js';
 import { StaffPasswordService } from '../src/staff/me/password.service.js';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
@@ -46,6 +48,9 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/audit/events',
   'GET /admin/v1/audit/events/:id',
   'GET /admin/v1/audit/export',
+  'GET /admin/v1/contact-requests',
+  'GET /admin/v1/contact-requests/:id',
+  'GET /admin/v1/contact-requests/candidates/:candidateId',
   'GET /admin/v1/dashboard/drives',
   'GET /admin/v1/dashboard/drives/:driveCode/statistics',
   'GET /admin/v1/drives',
@@ -60,6 +65,9 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/duplicates/:id',
   'GET /admin/v1/helpdesk/candidates/:candidateId',
   'GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link',
+  'GET /admin/v1/master-data/:list',
+  'GET /admin/v1/master-data/:list/:code',
+  'GET /admin/v1/master-data/export',
   'GET /admin/v1/me',
   'GET /admin/v1/meta',
   'GET /admin/v1/probe/drives/:d/boards/:b/verification',
@@ -70,6 +78,9 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/staff',
   'GET /admin/v1/staff/:id',
   'GET /health',
+  'POST /admin/v1/contact-requests',
+  'POST /admin/v1/contact-requests/:id/cancel',
+  'POST /admin/v1/contact-requests/find',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
   'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
@@ -81,6 +92,10 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/duplicates/:id/decision',
   'POST /admin/v1/duplicates/:id/unlink',
   'POST /admin/v1/helpdesk/search',
+  'POST /admin/v1/master-data/:list',
+  'POST /admin/v1/master-data/:list/:code/active',
+  'POST /admin/v1/master-data/:list/:code/names',
+  'POST /admin/v1/master-data/police-stations/:code/unit',
   'POST /admin/v1/password-reset/complete',
   'POST /admin/v1/password-reset/otp',
   'POST /admin/v1/password-reset/verify',
@@ -90,6 +105,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/session/enrol/verify',
   'POST /admin/v1/session/extend',
   'POST /admin/v1/session/second-factor',
+  'POST /admin/v1/session/second-factor/renew',
   'POST /admin/v1/staff',
   'POST /admin/v1/staff/:id/disable',
   'POST /admin/v1/staff/:id/enable',
@@ -117,6 +133,7 @@ function protectedCalls(): [string, Method, string, unknown][] {
   const id = randomUUID();
   const reason = 'Order 12/2026';
   const totp = code(newSecret(), 0);
+  const version = '2026-12-23T10:00:00.123456Z'; // of a row of the master data
   return [
     [
       'DELETE /admin/v1/staff/:id/permissions/:grantId',
@@ -128,6 +145,14 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['GET /admin/v1/audit/events', 'get', '/admin/v1/audit/events', undefined],
     ['GET /admin/v1/audit/events/:id', 'get', '/admin/v1/audit/events/1', undefined],
     ['GET /admin/v1/audit/export', 'get', '/admin/v1/audit/export', undefined],
+    ['GET /admin/v1/contact-requests', 'get', '/admin/v1/contact-requests', undefined],
+    ['GET /admin/v1/contact-requests/:id', 'get', `/admin/v1/contact-requests/${id}`, undefined],
+    [
+      'GET /admin/v1/contact-requests/candidates/:candidateId',
+      'get',
+      `/admin/v1/contact-requests/candidates/${id}`,
+      undefined,
+    ],
     ['GET /admin/v1/dashboard/drives', 'get', '/admin/v1/dashboard/drives', undefined],
     [
       'GET /admin/v1/dashboard/drives/:driveCode/statistics',
@@ -192,6 +217,14 @@ function protectedCalls(): [string, Method, string, unknown][] {
       `/admin/v1/helpdesk/candidates/${id}/files/${D1}/photo/link`,
       undefined,
     ],
+    ['GET /admin/v1/master-data/:list', 'get', '/admin/v1/master-data/states', undefined],
+    [
+      'GET /admin/v1/master-data/:list/:code',
+      'get',
+      '/admin/v1/master-data/states/IN-WB',
+      undefined,
+    ],
+    ['GET /admin/v1/master-data/export', 'get', '/admin/v1/master-data/export', undefined],
     ['GET /admin/v1/me', 'get', ME, undefined],
     ['GET /admin/v1/probe/drives/:d/boards/:b/verification', 'get', PV(D1, 'B1'), undefined],
     ['GET /admin/v1/probe/drives/:d/dashboard', 'get', PD(D1), undefined],
@@ -200,6 +233,31 @@ function protectedCalls(): [string, Method, string, unknown][] {
     ['GET /admin/v1/session', 'get', SESSION, undefined],
     ['GET /admin/v1/staff', 'get', STAFF, undefined],
     ['GET /admin/v1/staff/:id', 'get', `${STAFF}/${id}`, undefined],
+    [
+      'POST /admin/v1/contact-requests',
+      'post',
+      '/admin/v1/contact-requests',
+      {
+        candidateId: id,
+        lost: 'mobile',
+        newMobile: '9876543210',
+        proofKind: 'madhyamik_admit',
+        proofReference: 'REF-1',
+        reason,
+      },
+    ],
+    [
+      'POST /admin/v1/contact-requests/:id/cancel',
+      'post',
+      `/admin/v1/contact-requests/${id}/cancel`,
+      { reason },
+    ],
+    [
+      'POST /admin/v1/contact-requests/find',
+      'post',
+      '/admin/v1/contact-requests/find',
+      { kind: 'mobile', value: '9876543210' },
+    ],
     [
       'POST /admin/v1/drives/:driveCode/holds/:id/decision',
       'post',
@@ -266,11 +324,41 @@ function protectedCalls(): [string, Method, string, unknown][] {
       '/admin/v1/helpdesk/search',
       { kind: 'mobile', value: '9876543210' },
     ],
+    [
+      'POST /admin/v1/master-data/:list',
+      'post',
+      '/admin/v1/master-data/states',
+      { code: 'IN-BR', nameEn: 'Bihar', nameBn: 'বিহার', reason },
+    ],
+    [
+      'POST /admin/v1/master-data/:list/:code/active',
+      'post',
+      '/admin/v1/master-data/states/IN-WB/active',
+      { active: false, version, reason },
+    ],
+    [
+      'POST /admin/v1/master-data/:list/:code/names',
+      'post',
+      '/admin/v1/master-data/states/IN-WB/names',
+      { nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', version, reason },
+    ],
+    [
+      'POST /admin/v1/master-data/police-stations/:code/unit',
+      'post',
+      '/admin/v1/master-data/police-stations/TP111/unit',
+      { commissionerate: null, version, reason },
+    ],
     ['POST /admin/v1/probe/write', 'post', PW, undefined],
     ['POST /admin/v1/session/enrol', 'post', ENROL, undefined],
     ['POST /admin/v1/session/enrol/verify', 'post', ENROL_VERIFY, { code: totp }],
     ['POST /admin/v1/session/extend', 'post', `${SESSION}/extend`, {}],
     ['POST /admin/v1/session/second-factor', 'post', SECOND_FACTOR, { code: totp }],
+    [
+      'POST /admin/v1/session/second-factor/renew',
+      'post',
+      `${SECOND_FACTOR}/renew`,
+      { code: totp },
+    ],
     [
       'POST /admin/v1/staff',
       'post',
@@ -327,6 +415,8 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(DrivePublishService)),
       ...spyAll(m.app.get(RecheckExportService)),
       ...spyAll(m.app.get(HelpdeskService)),
+      ...spyAll(m.app.get(MasterDataService)),
+      ...spyAll(m.app.get(MasterDataChangeService)),
       ...spyAll(m.app.get(StaffAdminService)),
       ...spyAll(m.app.get(StaffPasswordService)),
       ...spyAll(m.app.get(EnrolmentService)),

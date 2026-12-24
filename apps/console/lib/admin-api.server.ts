@@ -3,6 +3,7 @@
 // and the client address of the browser (D8), with no cache and a time limit. The console decides
 // no permission: the admin group checks each call.
 import 'server-only';
+import type { CandidateRequestView } from './contact-view';
 import { consoleEnv, consoleFilesOrigin } from './console-env';
 import {
   ENTRY_ID,
@@ -20,7 +21,24 @@ import {
 } from './hold-view';
 import { arrayElements, objectMembers } from './json-text';
 import { log } from './log';
+import {
+  MASTER_LIST_META,
+  masterListOf,
+  masterQueryText,
+  type MasterAction,
+  type MasterDetailAnswer,
+  type MasterListKey,
+  type MasterPageAnswer,
+  type MasterQuery,
+  type MasterRow,
+} from './master-view';
 import { STAFF_COOKIE, type Forward } from './request-info';
+import {
+  STAFF_ID,
+  type StaffAccountView,
+  type StaffAction,
+  type StaffDetailAnswer,
+} from './staff-view';
 
 export const ADMIN_API_TIMEOUT_MS = 10_000;
 
@@ -85,7 +103,7 @@ function callHeaders(token: string, forward: Forward): Record<string, string> {
 
 // 1 GET of the admin group, or undefined after a time-out, a network error or a bad ADMIN_API_URL
 // (1 log line). The log line has the path only: the query (the filter values) is not in it.
-async function get(
+export async function get(
   path: string,
   query: string,
   token: string,
@@ -113,7 +131,7 @@ async function get(
 
 // The Loaded value of an answer. A 200 body that is not JSON throws (the error page). Each other
 // status gives unavailable and 1 log line (the path only).
-async function loadedOf<T>(
+export async function loadedOf<T>(
   res: Response | undefined,
   path: string,
   forward: Forward,
@@ -128,7 +146,7 @@ async function loadedOf<T>(
 }
 
 // 1 GET of the admin group with no query.
-async function load<T>(path: string, token: string, forward: Forward): Promise<Loaded<T>> {
+export async function load<T>(path: string, token: string, forward: Forward): Promise<Loaded<T>> {
   return loadedOf<T>(await get(path, '', token, forward), path, forward);
 }
 
@@ -424,28 +442,49 @@ export async function act(
   return post(`${base}/versions/${version}/${ACTION_ROUTE[action]}`, token, forward, body);
 }
 
-// 1 POST of the admin group. The body is the JSON of the given keys. The Origin header is the one
-// of the browser request (never a made value; none when the browser sent none). A network error
-// or a time-out gives { network: true } and 1 log line; a body that is not JSON gives a null body.
-async function post(
+/** The answer of a POST: the status, the body and the wait of a 429, or no answer. */
+export type PostAnswer =
+  { status: number; body: unknown; retryAfterSeconds?: number } | { network: true };
+
+// 1 POST of the admin group with send().
+export function post(
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
-  body: Record<string, string>,
-): Promise<{ status: number; body: unknown } | { network: true }> {
+  body: Record<string, string | boolean | null>,
+): Promise<PostAnswer> {
+  return send('POST', path, token, forward, body);
+}
+
+// 1 change of the admin group. The body is the JSON of the given keys. The Origin header is the one
+// of the browser request (never a made value; none when the browser sent none). A network error
+// or a time-out gives { network: true } and 1 log line; a body that is not JSON gives a null body.
+// retryAfterSeconds: only when the answer has the header Retry-After in seconds.
+async function send(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  token: string,
+  forward: Forward & { origin: string | null },
+  body: Record<string, string | boolean | null>,
+): Promise<PostAnswer> {
   try {
     const headers = { ...callHeaders(token, forward), 'content-type': 'application/json' };
     const withOrigin: Record<string, string> =
       forward.origin === null ? headers : { ...headers, origin: forward.origin };
     const res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
-      method: 'POST',
+      method,
       headers: withOrigin,
       body: JSON.stringify(body),
       cache: 'no-store',
       signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
     });
     const parsed: unknown = await res.json().catch(() => null);
-    return { status: res.status, body: parsed };
+    const wait = res.headers.get('retry-after');
+    return {
+      status: res.status,
+      body: parsed,
+      ...(wait !== null && /^[0-9]{1,9}$/.test(wait) ? { retryAfterSeconds: Number(wait) } : {}),
+    };
   } catch (error) {
     log({
       event: 'admin_api_unavailable',
@@ -573,6 +612,7 @@ export interface HelpdeskCandidateAnswer {
   registeredAt: string;
   profile: unknown; // the ProfileView of the admin group, shown with profileGroups()
   applications: HelpdeskApplication[];
+  contactRequests: CandidateRequestView[]; // R1-105: newest first, with no contact value
 }
 
 /** GET /admin/v1/helpdesk/candidates/:id. An id that fails CANDIDATE_ID makes no call: not_found. */
@@ -742,6 +782,63 @@ export function actHold(
     decision: body.decision,
     reason: body.reason,
   });
+}
+
+// ---- The staff accounts (R1-106). ----
+
+const STAFF_PATH = '/admin/v1/staff';
+
+/** GET /admin/v1/staff: all accounts. Each read writes 1 audit event. */
+export function getStaffList(token: string, forward: Forward): Promise<Loaded<StaffAccountView[]>> {
+  return load(STAFF_PATH, token, forward);
+}
+
+/** GET /admin/v1/staff/:id. An id that is not a UUID makes no call and gives not_found. */
+export function getStaffAccount(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<StaffDetailAnswer>> {
+  if (!STAFF_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${STAFF_PATH}/${id.toLowerCase()}`, token, forward);
+}
+
+// The closed map of the actions to the method and the end of the route. A revoke also has the ID
+// of the grant at the end.
+const STAFF_ROUTE: Readonly<
+  Record<StaffAction, { method: 'POST' | 'PUT' | 'DELETE'; end: string }>
+> = {
+  disable: { method: 'POST', end: 'disable' },
+  enable: { method: 'POST', end: 'enable' },
+  role: { method: 'PUT', end: 'role' },
+  'totp-reset': { method: 'POST', end: 'totp-reset' },
+  'login-unlock': { method: 'POST', end: 'login-unlock' },
+  grant: { method: 'POST', end: 'permissions' },
+  revoke: { method: 'DELETE', end: 'permissions' },
+};
+
+/**
+ * 1 change of a staff account. The IDs go in lower case: the admin group compares the own ID as a
+ * text. A bad ID, an action that is not known, or a revoke with no good grant ID makes no call and
+ * gives { status: 404, body: null }.
+ */
+export function actStaff(
+  token: string,
+  forward: Forward & { origin: string | null },
+  id: string,
+  action: StaffAction,
+  body: Record<string, string>,
+  grantId?: string,
+): Promise<ActAnswer> {
+  const none = { status: 404, body: null };
+  if (!STAFF_ID.test(id) || !Object.hasOwn(STAFF_ROUTE, action)) return Promise.resolve(none);
+  const { method, end } = STAFF_ROUTE[action];
+  let path = `${STAFF_PATH}/${id.toLowerCase()}/${end}`;
+  if (action === 'revoke') {
+    if (grantId === undefined || !STAFF_ID.test(grantId)) return Promise.resolve(none);
+    path = `${path}/${grantId.toLowerCase()}`;
+  }
+  return send(method, path, token, forward, body);
 }
 
 // ---- The audit log view (R1-28). ----
@@ -1139,6 +1236,182 @@ export async function openRecheckExport(
   await res.body?.cancel().catch(() => undefined);
   const known = RECHECK_STATUS[res.status];
   if (known !== undefined) return { status: known };
+  logUnavailable(forward, path, { status: res.status });
+  return { status: 'unavailable' };
+}
+
+// ---- The master data (R1-107): the 5 area lists. The console calls only the admin group. ----
+
+const MASTERS_PATH = '/admin/v1/master-data';
+
+/** The session token and the values of the browser request of a read (a PageCall has them). */
+export interface MasterCall {
+  token: string;
+  forward: Forward;
+}
+
+/** The values of a change: also the Origin header of the browser request. */
+export interface MasterActCall {
+  token: string;
+  forward: Forward & { origin: string | null };
+}
+
+// The path of a list, or undefined for a name that is not one of the 5 lists.
+function masterListPath(list: string): string | undefined {
+  const known = masterListOf(list);
+  return known === undefined ? undefined : `${MASTERS_PATH}/${known}`;
+}
+
+// The path of a row, or undefined for a bad list or a code that fails the pattern of the list.
+function masterRowPath(list: string, code: string): string | undefined {
+  const known = masterListOf(list);
+  if (known === undefined || !MASTER_LIST_META[known].codePattern.test(code)) return undefined;
+  return `${MASTERS_PATH}/${known}/${code}`;
+}
+
+/** GET /admin/v1/master-data/:list with the filters that are set. The log line has no query. */
+export async function getMasterRows(
+  list: MasterListKey,
+  query: MasterQuery,
+  call: MasterCall,
+): Promise<Loaded<MasterPageAnswer> | { status: 'bad_request' }> {
+  const path = masterListPath(list);
+  if (path === undefined) return { status: 'not_found' };
+  const res = await get(path, masterQueryText(query), call.token, call.forward);
+  if (res?.status === 400) {
+    await res.body?.cancel().catch(() => undefined);
+    return { status: 'bad_request' };
+  }
+  return loadedOf<MasterPageAnswer>(res, path, call.forward);
+}
+
+/**
+ * The rows of a list for a select (planner decision P15): 1 call with limit=100. null: the list has
+ * more than 100 rows, so the form has a field for the code.
+ */
+export async function getMasterOptions(
+  list: MasterListKey,
+  filter: { active?: true },
+  call: MasterCall,
+): Promise<Loaded<MasterRow[] | null>> {
+  const path = masterListPath(list);
+  if (path === undefined) return { status: 'not_found' };
+  const query = filter.active === true ? 'limit=100&active=true' : 'limit=100';
+  const res = await get(path, query, call.token, call.forward);
+  const loaded = await loadedOf<MasterPageAnswer>(res, path, call.forward);
+  if (loaded.status !== 'ok') return loaded;
+  return { status: 'ok', value: loaded.value.nextCursor === null ? loaded.value.items : null };
+}
+
+/** GET /admin/v1/master-data/:list/:code. A bad list or code makes no call and gives not_found. */
+export function getMasterRow(
+  list: MasterListKey,
+  code: string,
+  call: MasterCall,
+): Promise<Loaded<MasterDetailAnswer>> {
+  const path = masterRowPath(list, code);
+  if (path === undefined) return Promise.resolve({ status: 'not_found' });
+  return load(path, call.token, call.forward);
+}
+
+// The path of a change: the list for an add (no code), else the row and the action. Only a police
+// station has a commissionerate.
+function masterActPath(
+  list: MasterListKey,
+  code: string | null,
+  action: MasterAction,
+): string | undefined {
+  if (code === null) return action === 'add' ? masterListPath(list) : undefined;
+  const row = masterRowPath(list, code);
+  if (row === undefined) return undefined;
+  switch (action) {
+    case 'names':
+    case 'active':
+      return `${row}/${action}`;
+    case 'unit':
+      return MASTER_LIST_META[list].hasUnit ? `${row}/unit` : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * 1 POST of a change. The body is the JSON of the given keys. A bad list, code or action makes no
+ * call and gives { status: 404, body: null }.
+ */
+export function actMaster(
+  target: { list: MasterListKey; code: string | null; action: MasterAction },
+  body: Record<string, string | boolean | null>,
+  call: MasterActCall,
+): Promise<ActAnswer> {
+  const path = masterActPath(target.list, target.code, target.action);
+  if (path === undefined) return Promise.resolve({ status: 404, body: null });
+  return post(path, call.token, call.forward, body);
+}
+
+export type MasterExportOpened =
+  | {
+      status: 'ok';
+      contentType: string;
+      contentDisposition: string;
+      body: ReadableStream<Uint8Array>;
+    }
+  /** 409 master_wb_required: the tables have no active row of West Bengal. */
+  | { status: 'load_first' }
+  | { status: 'unauthorized' }
+  | { status: 'forbidden' }
+  | { status: 'unavailable' };
+
+const JSON_TYPE = 'application/json; charset=utf-8';
+const MASTERS_FILE = /^masters-\d{8}T\d{6}Z\.json$/;
+const ATTACHMENT = /^attachment; filename="([^"]+)"$/;
+
+/**
+ * GET /admin/v1/master-data/export: the answer headers, then the body as a stream (as
+ * openAuditExport). ok only for 200 with the Content-Type and the file name of the admin group.
+ */
+export async function openMasterExport(
+  call: MasterCall,
+  signal: AbortSignal,
+): Promise<MasterExportOpened> {
+  const path = `${MASTERS_PATH}/export`;
+  const { token, forward } = call;
+  const headersLimit = new AbortController();
+  const timer = setTimeout(() => {
+    headersLimit.abort();
+  }, ADMIN_API_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, consoleEnv().adminApiUrl), {
+      headers: callHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, headersLimit.signal]),
+    });
+  } catch (error) {
+    logUnavailable(forward, path, { errorName: error instanceof Error ? error.name : 'unknown' });
+    return { status: 'unavailable' };
+  } finally {
+    clearTimeout(timer);
+  }
+  const contentType = res.headers.get('content-type');
+  const contentDisposition = res.headers.get('content-disposition');
+  const fileName = ATTACHMENT.exec(contentDisposition ?? '')?.[1];
+  if (
+    res.status === 200 &&
+    res.body !== null &&
+    contentType === JSON_TYPE &&
+    contentDisposition !== null &&
+    fileName !== undefined &&
+    MASTERS_FILE.test(fileName)
+  ) {
+    return { status: 'ok', contentType, contentDisposition, body: res.body };
+  }
+  if (res.status === 409 && (await errorBody(res)).code === 'master_wb_required') {
+    return { status: 'load_first' };
+  }
+  await res.body?.cancel().catch(() => undefined);
+  if (res.status === 401) return { status: 'unauthorized' };
+  if (res.status === 403) return { status: 'forbidden' };
   logUnavailable(forward, path, { status: res.status });
   return { status: 'unavailable' };
 }

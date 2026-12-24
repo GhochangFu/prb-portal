@@ -44,8 +44,14 @@ const NO_STORE_PAGES = [
   '/reset-password',
   '/account/change-mobile',
   '/account/change-email',
+  '/contact-request',
 ];
-const NO_STORE_PATHS = new Set(NO_STORE_PAGES.flatMap((page) => [page, `/bn${page}`]));
+const NO_STORE_PATHS = new Set([
+  // The home page (R1-97): its header has the name of the session.
+  '/',
+  '/bn',
+  ...NO_STORE_PAGES.flatMap((page) => [page, `/bn${page}`]),
+]);
 // The application page of a drive (R1-14) shows profile values: /drives/<code>/apply.
 const NO_STORE_PATTERNS = [/^(?:\/bn)?\/drives\/[^/]+\/apply$/];
 

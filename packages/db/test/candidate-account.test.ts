@@ -20,6 +20,7 @@ import { testFolder } from './support/folders.js';
 import { createLogin } from './support/sql.js';
 import {
   APP_PASSWORD,
+  ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
   SQL_USER_1,
@@ -143,6 +144,10 @@ describe('R1-06 the central table candidate_account', () => {
         '0026_summary_application_no_index',
         '0029_audit_anchor_run',
         '0030_profile_residence_state',
+        '0031_contact_request',
+        '0032_admin_login',
+        '0033_notification_text',
+        '0034_master_manage',
       ],
     });
 
@@ -187,6 +192,8 @@ describe('R1-06 the central table candidate_account', () => {
         { name: 'audit_delete_guard', enabled: 'O', args: '' },
         { name: 'audit_row', enabled: 'O', args: 'id\\000' },
         { name: 'audit_truncate', enabled: 'O', args: '' },
+        // R1-105 (0031_contact_request): a change of the contact values ends the open request.
+        { name: 'contact_request_account_changed', enabled: 'O', args: '' },
       ]);
 
       const problems = await client.query(
@@ -422,6 +429,7 @@ describe('R1-06 the central table candidate_account', () => {
     await bootstrapRoles(world.adminUrl, {
       PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
       PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: newPassword,
     });
     await withLogin(world, { user: 'prb_otp_dir', password: newPassword }, CENTRAL, async (c) => {

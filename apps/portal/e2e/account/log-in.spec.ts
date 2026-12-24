@@ -140,7 +140,7 @@ test.describe('the log-in page', () => {
     expect(posts).toEqual([]);
   });
 
-  test('TC-R1-44-44 the log-in lock shows the wait', async ({ page, browser, world }) => {
+  test('TC-R1-44-44 the log-in lock shows the wait', async ({ page, browser, world, accounts }) => {
     // Changed by R1-46: the 6th try from 1 IP address waits 60 s (the pair delay), not 900 s.
     await world.seedAccount(A1);
     const retryAfter: string[] = [];
@@ -149,6 +149,8 @@ test.describe('the log-in page', () => {
         retryAfter.push(res.headers()['retry-after'] ?? '');
       }
     });
+    // The 6th log-in below must get 428 first.
+    await accounts.waitForBotCheckWindow();
     for (let index = 0; index < 5; index += 1) {
       expect(await logInStatus(page, '9876500001', WRONG)).toBe(401);
       await expect(summary(page)).toContainText(LOGIN_FAILED);

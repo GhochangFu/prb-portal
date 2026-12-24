@@ -4,7 +4,7 @@
 // (@prb/documents). A bad setting gives 1 ConfigError that names the variables of all, never a
 // value. When SMS_ADAPTER and EMAIL_ADAPTER are both not set, the notification worker
 // is off: `notify` is null and no other notify setting is read. Thus the audit and summary jobs
-// also run where no real adapter exists yet (open point O7).
+// also run where no adapter is set (open point O7).
 import { ConfigError, loadConfig, type AppConfig } from '@prb/config';
 import { loadAuditJobsConfig, type AuditJobsConfig } from '@prb/audit';
 import { loadDocumentsConfig, type DocumentsConfig } from '@prb/documents';

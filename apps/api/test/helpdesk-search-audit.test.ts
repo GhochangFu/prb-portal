@@ -56,7 +56,7 @@ describe('the audit of the helpdesk search', () => {
     await w.central(async (client) => {
       await client.query('revoke connect on database prb_central from prb_app');
       await client.query(
-        "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'prb_app' and datname = 'prb_central'",
+        "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'prb_admin' and datname = 'prb_central'",
       );
     });
     try {

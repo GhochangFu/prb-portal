@@ -274,11 +274,41 @@ describe('the registration flow', () => {
     const password = byId('password');
     const hint = byId('password-hint');
     expect(hint.textContent).toBe(
-      'At least 10 characters. Do not use your name, mobile number or date of birth. Do not use a password from another website.',
+      'Do not use your name, mobile number or date of birth. Do not use a password from another website.',
     );
     expect(hint.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(password.getAttribute('aria-describedby')?.split(' ')).toContain('password-hint');
     expect(byId('confirm').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('TC-R1-97-86 (flow) the rule line is below the password box and in its description', async () => {
+    await toStep3();
+    const line = byId('password-rule');
+    expect(line.textContent).toBe('At least 10 characters Not met yet');
+    expect(line.previousElementSibling).toBe(byId('password').closest('.rb-field'));
+    expect(line.compareDocumentPosition(byId('confirm')) & 4).toBeTruthy();
+    expect(byId('password').getAttribute('aria-describedby')).toBe('password-hint password-rule');
+    expect(byId('confirm').getAttribute('aria-describedby')).toBeNull();
+    fireEvent.input(byId('password'), { target: { value: 'Abcdefgh1' } });
+    await click('Create account');
+    expect(byId('password').getAttribute('aria-describedby')).toBe(
+      'password-hint password-rule password-error',
+    );
+  });
+
+  it('TC-R1-97-84 (flow) after a refused password the boxes are empty and the rule is not met', async () => {
+    await toStep3();
+    const word = () => byId('password-rule').querySelector('.rb-pwrule-state')?.textContent;
+    fireEvent.input(byId('password'), { target: { value: 'Kantha-Stitch-2027' } });
+    fireEvent.input(byId('confirm'), { target: { value: 'Kantha-Stitch-2027' } });
+    expect(word()).toBe('Met');
+    api.completeRegistration.mockResolvedValueOnce(failure(422, 'password_personal_data'));
+    await click('Create account');
+    expect(byId('password').value).toBe('');
+    expect(byId('confirm').value).toBe('');
+    expect(word()).toBe('Not met yet');
+    fireEvent.input(byId('password'), { target: { value: 'Abcdefgh12' } });
+    expect(word()).toBe('Met');
   });
 
   it('TC-R1-44-32 (flow) a double submit of Create account sends 1 request', async () => {

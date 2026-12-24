@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 describe('the upload body of R1-59', () => {
-  it('TC-R1-59-41 the upload body has the markup of main', async () => {
+  it('TC-R1-59-41 TC-R1-97-76 the upload body has the markup of main', async () => {
     const { container } = render(
       createElement(
         ApplyLive,

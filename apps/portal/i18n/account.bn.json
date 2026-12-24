@@ -78,7 +78,7 @@
   "account.field.newPassword": "নতুন পাসওয়ার্ড",
   "account.field.confirmNew": "নতুন পাসওয়ার্ড আবার লিখুন",
   "account.field.login": "মোবাইল নম্বর বা নিবন্ধন নম্বর",
-  "account.password.rules": "অন্তত ১০টি অক্ষর। আপনার নাম, মোবাইল নম্বর বা জন্ম তারিখ ব্যবহার করবেন না। অন্য কোনো ওয়েবসাইটের পাসওয়ার্ড ব্যবহার করবেন না।",
+  "account.password.rules": "আপনার নাম, মোবাইল নম্বর বা জন্ম তারিখ ব্যবহার করবেন না। অন্য কোনো ওয়েবসাইটের পাসওয়ার্ড ব্যবহার করবেন না।",
   "account.signUp.title": "সাইন আপ",
   "account.signUp.h1": "নতুন আবেদনকারীর সাইন আপ",
   "account.signUp.lead": "সব বিজ্ঞপ্তির জন্য একটিই অ্যাকাউন্ট। আগে থেকেই অ্যাকাউন্ট আছে?",
@@ -144,5 +144,9 @@
   "account.session.title": "২ মিনিট পরে আপনার সেশন শেষ হবে",
   "account.session.body": "চালিয়ে যেতে লগ ইন থাকুন।",
   "account.session.stay": "লগ ইন থাকুন",
-  "account.session.logOut": "লগ আউট"
+  "account.session.logOut": "লগ আউট",
+  "account.password.rule.length": "অন্তত {min}টি অক্ষর",
+  "account.password.rule.met": "পূরণ হয়েছে",
+  "account.password.rule.notMet": "এখনও পূরণ হয়নি",
+  "account.password.rule.announce": "পাসওয়ার্ডে {min}টি বা তার বেশি অক্ষর আছে।"
 }

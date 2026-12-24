@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
 // The settings of R1-01.
+// R1-117: the admin group has its own login.
+const ADMIN_URL = 'postgres://prb_admin@localhost:5432/prb_central';
 const R1_01 = {
   NODE_ENV: 'test',
   PORT: '3000',
@@ -23,7 +25,7 @@ function s1(): Record<string, string> {
 
 // S7: the admin group with the staff settings, with new keys at each call.
 function s7(): Record<string, string> {
-  return { ...R1_01, API_GROUP: 'admin', ...adminTestEnv() };
+  return { ...R1_01, API_GROUP: 'admin', CENTRAL_DATABASE_URL: ADMIN_URL, ...adminTestEnv() };
 }
 
 // [name, lowest, highest, field]
@@ -134,7 +136,8 @@ describe('loadApiConfig, TRUST_PROXY_HOPS in production', () => {
 });
 
 // The setting names of the candidate group on main before R1-72 (written from the result of
-// Object.keys(loadApiConfig(S1).candidate).sort()). R1-72 adds no setting.
+// Object.keys(loadApiConfig(S1).candidate).sort()). R1-72 adds no setting. R1-97 adds the 2
+// publicDrives settings: they are not settings of the login limit.
 const CANDIDATE_SETTINGS = [
   'aadhaarKeys',
   'argon2',
@@ -149,6 +152,8 @@ const CANDIDATE_SETTINGS = [
   'loginTrustSeconds',
   'otp',
   'portalOrigin',
+  'publicDrivesCacheSeconds',
+  'publicDrivesIpLimit',
   'registrationDraftTtlSeconds',
   'sessionAbsoluteSeconds',
   'sessionHmacKey',

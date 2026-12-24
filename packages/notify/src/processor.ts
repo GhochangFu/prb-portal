@@ -1,11 +1,19 @@
 // The processor of a notification job (design 16, 18). It decrypts the job, sends 1 message
 // through the adapter of the channel and writes 1 row of notification_log. A transient error gives
 // a retry (BullMQ), a permanent error or a bad job stops the job, and an expired OTP is not sent.
+// The row has the text that the adapter got (R1-113, owner decision D1).
 // No log line and no job error holds a recipient, a text, a code or the message of an adapter
-// error: a job error is a clean error whose message is a code.
+// error: a job error is a clean error whose message is a code. The e-mail adapter gets the job ID as
+// `reference`: a retry sends the same reference.
 import { errorFields } from '@prb/audit';
 import { UnrecoverableError } from 'bullmq';
-import type { EmailAdapter, SendResult, SmsAdapter } from './adapters/types.js';
+import type {
+  EmailAdapter,
+  EmailMessage,
+  SendResult,
+  SmsAdapter,
+  SmsMessage,
+} from './adapters/types.js';
 import type { NotifyConfig } from './config.js';
 import { NotifyError, PermanentSendError, TransientSendError } from './errors.js';
 import { NOTIFICATION_JOB, decryptJobPayload } from './job.js';
@@ -46,6 +54,10 @@ const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const INVALID_JOB = 'invalid_job_payload';
 const EXPIRED = 'otp_expired';
 const STORE_ERROR = 'log_store_error';
+// The row of a staff password reset has no code (R1-113): a person who reads the database could use
+// it against a staff account. The message has the code.
+const HIDDEN_CODE_PURPOSE = 'staff_password_reset';
+const HIDDEN_CODE = '******';
 
 // The fields of the log lines of 1 job. The payload fields only when the payload is readable.
 interface JobFields {
@@ -58,6 +70,20 @@ interface JobFields {
 }
 
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: unknown };
+
+// The rendered message of a job, without its recipient.
+type Rendered =
+  | { channel: 'sms'; message: Omit<SmsMessage, 'to'> }
+  | { channel: 'email'; message: Pick<EmailMessage, 'subject' | 'text'> };
+
+type SavedText = Pick<NotificationLogRow, 'subject' | 'messageText'>;
+const NO_TEXT: SavedText = { subject: null, messageText: null };
+
+// PostgreSQL cannot store U+0000. Null in its place: an insert that fails after the send gives a
+// retry, thus a second message.
+function storable(text: string): string | null {
+  return text.includes('\u0000') ? null : text;
+}
 
 // The value or the error of a call. The caller makes a clean error from it: the error of an
 // adapter or of the database never goes to a log line or to a job error.
@@ -90,13 +116,47 @@ export function createNotificationProcessor(
     );
   }
 
-  async function send(payload: JobPayload): Promise<SendResult> {
-    if (payload.channel === 'sms') {
-      const rendered = renderer.renderSms(payload.templateCode, payload.variables);
-      return deps.sms.send({ to: smsAddress(payload.recipient), ...rendered });
+  // The message of a job, or the error of the renderer.
+  function render(payload: JobPayload, variables = payload.variables): Outcome<Rendered> {
+    const { channel, templateCode } = payload;
+    // An approved OTP text has the end time of its job (R1-110).
+    const expiresAt = payload.expiresAt === null ? null : new Date(payload.expiresAt);
+    try {
+      const value: Rendered =
+        channel === 'sms'
+          ? { channel, message: renderer.renderSms(templateCode, variables, expiresAt) }
+          : { channel, message: renderer.renderEmail(templateCode, variables) };
+      return { ok: true, value };
+    } catch (error) {
+      return { ok: false, error };
     }
-    const rendered = renderer.renderEmail(payload.templateCode, payload.variables);
-    return deps.email.send({ to: payload.recipient, from: config.emailFrom, ...rendered });
+  }
+
+  // The subject and the text for the row: as the adapter gets them, but with no code for a staff
+  // password reset. Null when there is no text.
+  function savedText(payload: JobPayload, rendered: Outcome<Rendered>): SavedText {
+    const hide =
+      payload.purpose === HIDDEN_CODE_PURPOSE && Object.hasOwn(payload.variables, 'code');
+    const saved =
+      rendered.ok && hide ? render(payload, { ...payload.variables, code: HIDDEN_CODE }) : rendered;
+    if (!saved.ok) return NO_TEXT;
+    const { channel, message } = saved.value;
+    return {
+      subject: channel === 'email' ? storable(message.subject) : null,
+      messageText: storable(message.text),
+    };
+  }
+
+  function send(payload: JobPayload, rendered: Rendered, jobId: string): Promise<SendResult> {
+    if (rendered.channel === 'sms') {
+      return deps.sms.send({ to: smsAddress(payload.recipient), ...rendered.message });
+    }
+    return deps.email.send({
+      to: payload.recipient,
+      from: config.emailFrom,
+      ...rendered.message,
+      reference: jobId,
+    });
   }
 
   return async (job) => {
@@ -141,6 +201,8 @@ export function createNotificationProcessor(
       else logger.warn({ event: 'notification_retry', ...line }, 'notification retry');
       throw new Error(STORE_ERROR);
     };
+    const rendered = render(payload);
+    const text = savedText(payload, rendered);
     const row = (
       status: NotificationLogRow['status'],
       attempts: number,
@@ -160,6 +222,9 @@ export function createNotificationProcessor(
       errorCode,
       queuedAt: new Date(payload.queuedAt),
       finishedAt: now(),
+      ...text,
+      recipient: payload.recipient,
+      expiresAt: payload.expiresAt === null ? null : new Date(payload.expiresAt),
     });
     const duplicate = (): NotificationResult => {
       logger.warn({ event: 'notification_duplicate', ...fields }, 'notification duplicate');
@@ -179,7 +244,9 @@ export function createNotificationProcessor(
       return { status: 'expired' };
     }
 
-    const outcome = await settle(() => send(payload));
+    const outcome = rendered.ok
+      ? await settle(() => send(payload, rendered.value, jobId))
+      : rendered;
     if (!outcome.ok) {
       const error = outcome.error;
       if (error instanceof NotifyError || error instanceof PermanentSendError) {

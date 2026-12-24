@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('the paths of the account screens', () => {
-  it('TC-R1-44-81 (shell) isFlowPath is true only for the sign-up, log-in and reset pages', () => {
+  it('TC-R1-44-81 (shell) isFlowPath is true only for the sign-up, log-in, reset and contact request pages', () => {
     for (const path of [
       '/sign-up',
       '/bn/sign-up',
@@ -24,6 +24,8 @@ describe('the paths of the account screens', () => {
       '/bn/log-in',
       '/reset-password',
       '/bn/reset-password',
+      '/contact-request',
+      '/bn/contact-request',
     ]) {
       expect(isFlowPath(path), path).toBe(true);
     }
@@ -53,7 +55,7 @@ describe('the paths of the account screens', () => {
     expect(parseNotice(undefined)).toBeUndefined();
   });
 
-  it('TC-R1-44-77 (paths) isAccountPath names the 7 account pages in each language', () => {
+  it('TC-R1-44-77 (paths) isAccountPath names the 8 account pages in each language', () => {
     const pages = [
       '/sign-up',
       '/sign-up/done',
@@ -62,6 +64,7 @@ describe('the paths of the account screens', () => {
       '/reset-password',
       '/account/change-mobile',
       '/account/change-email',
+      '/contact-request',
     ];
     for (const path of [...pages, ...pages.map((p) => `/bn${p}`)]) {
       expect(isAccountPath(path), path).toBe(true);
@@ -73,7 +76,7 @@ describe('the paths of the account screens', () => {
 
   it('TC-R1-44-77 (paths) the no-store list, the flow pages and the return path agree with ACCOUNT_ROUTES', () => {
     const routes = Object.values(ACCOUNT_ROUTES);
-    expect(routes).toHaveLength(7);
+    expect(routes).toHaveLength(8);
     for (const route of routes) {
       for (const lang of ['en', 'bn'] as const) {
         const path = lang === 'bn' ? `/bn${route}` : route;
@@ -89,6 +92,7 @@ describe('the paths of the account screens', () => {
       ACCOUNT_ROUTES.logIn,
       ACCOUNT_ROUTES.logOut,
       ACCOUNT_ROUTES.resetPassword,
+      ACCOUNT_ROUTES.contactRequest,
     ];
     for (const route of routes) {
       const refused = flows.includes(route);

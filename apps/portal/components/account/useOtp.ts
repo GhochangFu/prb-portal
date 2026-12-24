@@ -9,7 +9,7 @@ import { formatWait } from '../../lib/account-format';
 import { initialOtpState, otpReducer, type OtpState, retryAfterSeconds } from '../../lib/otp-state';
 import { accountErrorKey, at, type AccountErrorMessage } from './messages';
 
-const CODE = /^[0-9]{6}$/;
+const DIGITS = /^[0-9]+$/;
 
 export interface OtpControl {
   state: OtpState;
@@ -26,7 +26,7 @@ export interface OtpControl {
   resendNotice: string;
   /** Sends a code (first send and resend). No request while a request runs. True when accepted. */
   send(): Promise<boolean>;
-  /** Verifies. No request for a code that is not 6 digits, with no tries left, or after the expiry. */
+  /** Verifies. No request for a code of another length, with no tries left, or after the expiry. */
   verify(code: string): Promise<void>;
   reset(): void;
 }
@@ -35,6 +35,8 @@ export function useOtp(options: {
   lang: Lang;
   channel: 'sms' | 'email';
   maxTries: number;
+  /** The digits of `verify`: 6 (the default), or 12 for the 2 codes of a contact request (R1-105). */
+  digits?: number;
   /** The host wraps it in withBotCheck if needed, and gives onSolving to withBotCheck. */
   send: (onSolving: (solving: boolean) => void) => Promise<ApiResult<OtpSent>>;
   verify: (code: string) => Promise<ApiResult<Verified>>;
@@ -144,7 +146,7 @@ export function useOtp(options: {
   const verify = useCallback(
     async (code: string): Promise<void> => {
       const { state: now, options: current } = latest.current;
-      if (busy.current || !CODE.test(code)) return;
+      if (busy.current || !DIGITS.test(code) || code.length !== (current.digits ?? 6)) return;
       if (now.phase !== 'sent' || now.triesLeft <= 0 || now.expired) return;
       busy.current = true;
       setVerifying(true);

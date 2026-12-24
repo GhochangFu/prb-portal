@@ -4,7 +4,7 @@ import { htmlDisplayAttributes, loadSiteSettings, PortalShell, t } from '@prb/ui
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
-import { loadSessionUser } from '../lib/account-api.server';
+import { homeSessionUser, loadSessionUser } from '../lib/account-api.server';
 import { isFlowPath } from '../lib/account-paths';
 import { SESSION_COOKIE } from '../lib/candidate-api.server';
 import { requestShellContext } from '../lib/request-context';
@@ -15,7 +15,7 @@ import { currentNavMatchOf, currentNavOf } from '../lib/shell-context';
 export const dynamic = 'force-dynamic';
 
 // The date of the last change of the content (GIGW), in the footer.
-const LAST_UPDATED = '2026-12-07';
+const LAST_UPDATED = '2026-12-23';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lang } = await requestShellContext();
@@ -29,10 +29,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The sign-up, log-in and reset pages have only the brand in the header (planner decision P3),
   // so they need no user. Each other page shows the user of the session cookie (decision P2):
   // with no cookie, 401 or an error of C, the header has no user and the page still shows.
+  // The home page waits 2 s or less for the user and shares the request with its header (R1-97 D-9).
   const flow = isFlowPath(path);
-  const user = flow
-    ? undefined
-    : await loadSessionUser((await cookies()).get(SESSION_COOKIE)?.value);
+  const loadUser = currentNavOf(path) === 'home' ? homeSessionUser : loadSessionUser;
+  const user = flow ? undefined : await loadUser((await cookies()).get(SESSION_COOKIE)?.value);
   return (
     <html lang={lang} {...htmlDisplayAttributes(display)}>
       <body>

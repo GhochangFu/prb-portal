@@ -1,9 +1,10 @@
 // The job `confirmation` (R1-17 Task 8) on a real PostgreSQL, with a fake notifier, and for
 // TC-R1-17-43 and TC-R1-17-44 with the real notifier on a BullMQ queue of an own Redis.
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { openAuditDatabases } from '@prb/audit';
 import { loadDriveConfigText } from '@prb/drives';
-import { NotifyError, type EnqueueInput, type Notifier } from '@prb/notify';
+import { NotifyError, createTemplateRenderer, type EnqueueInput, type Notifier } from '@prb/notify';
 import { auditCounts } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import {
@@ -369,21 +370,89 @@ describe('runConfirmation', () => {
     expect(await todo()).toEqual([]);
   });
 
-  it('TC-R1-17-48 the messages are in the language of the candidate', async () => {
+  it('TC-R1-17-48 the messages of a Bengali candidate are in English', async () => {
     const w = world();
     const { applicationId } = await w.seed({ candidate: A10, paymentState: 'not_required' });
     const { deps, notifier } = setup(w);
     await runConfirmation(deps, job(applicationId), run());
     expect(notifier.inputs.map((input) => input.templateCode)).toEqual([
-      'application_complete_sms_bn',
-      'application_complete_email_bn',
+      'application_complete_sms_en',
+      'application_complete_email_en',
     ]);
     const driveName = notifier.inputs[1]?.variables.driveName ?? '';
-    expect(Buffer.from(driveName, 'utf8').equals(Buffer.from(driveNames().bn, 'utf8'))).toBe(true);
+    expect(Buffer.from(driveName, 'utf8').equals(Buffer.from(driveNames().en, 'utf8'))).toBe(true);
     expect((await w.messages(applicationId)).map((row) => row.template_code)).toEqual([
-      'application_complete_sms_bn',
-      'application_complete_email_bn',
+      'application_complete_sms_en',
+      'application_complete_email_en',
     ]);
+  });
+
+  it('TC-R1-110-99 a Bengali candidate gets the English codes and the English drive name', async () => {
+    const w = world();
+    const { applicationId } = await w.seed({ candidate: A10, paymentState: 'not_required' });
+    const { deps, notifier } = setup(w);
+    await expect(runConfirmation(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'queued',
+    });
+    const codes = ['application_complete_sms_en', 'application_complete_email_en'];
+    expect(notifier.inputs.map((input) => input.templateCode)).toEqual(codes);
+    const [sms, email] = notifier.inputs;
+    if (sms === undefined || email === undefined) throw new Error('no inputs');
+    expect(email.variables.driveName).toBe(driveNames().en);
+    expect(email.variables.driveName).not.toMatch(/[\u0980-\u09FF]/);
+    const renderer = createTemplateRenderer({ entityId: '1001000000000000001' });
+    expect(renderer.renderSms(sms.templateCode, sms.variables).text).toBe(
+      'Your Application form Sl.No - WC24000002 is successfully submitted for West Bengal Police Recruitment Board. Refer this no for any further communication. WBPRB',
+    );
+    expect(renderer.renderEmail(email.templateCode, email.variables).text).toBe(
+      `Your application WC24000002 for ${driveNames().en} is complete. Log in to the WBPRB portal to download the application form.`,
+    );
+    expect((await w.messages(applicationId)).map((row) => row.template_code)).toEqual(codes);
+    const events = await w.events('application.confirmation_queued');
+    expect(events).toHaveLength(1);
+    // The language is the language of the candidate; the messages are in English.
+    expect(events[0]?.new_value).toEqual({
+      language: 'bn',
+      channels: [
+        { channel: 'sms', state: 'queued', templateCode: 'application_complete_sms_en' },
+        { channel: 'email', state: 'queued', templateCode: 'application_complete_email_en' },
+      ],
+    });
+    await expect(runConfirmation(deps, job(applicationId), run())).resolves.toEqual({
+      status: 'exists',
+    });
+    expect(notifier.inputs).toHaveLength(2);
+
+    // An application with the 2 rows of the _bn codes from before: no change and no message.
+    const before = await w.seed({
+      candidate: {
+        ...A10,
+        applicationNo: 'WC24000012',
+        mobile: '9876610012',
+        email: 'rahul12@example.test',
+      },
+      paymentState: 'not_required',
+    });
+    const rows = () =>
+      w.sql(DATABASE, (client) =>
+        client.query(
+          'select * from application_message where application_id = $1::bigint order by id',
+          [before.applicationId],
+        ),
+      );
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into application_message (application_id, kind, edit_no, channel, state, job_id, template_code, queued_at) values ($1::bigint, 'confirmation', 0, 'sms', 'queued', $2::uuid, 'application_complete_sms_bn', now()), ($1::bigint, 'confirmation', 0, 'email', 'queued', $3::uuid, 'application_complete_email_bn', now())",
+        [before.applicationId, randomUUID(), randomUUID()],
+      ),
+    );
+    const old = await rows();
+    expect(old).toHaveLength(2);
+    await expect(runConfirmation(deps, job(before.applicationId), run())).resolves.toEqual({
+      status: 'exists',
+    });
+    expect(await rows()).toEqual(old);
+    expect(notifier.inputs).toHaveLength(2);
   });
 
   it('TC-R1-17-52 the recipient is the contact of the account at the run time', async () => {

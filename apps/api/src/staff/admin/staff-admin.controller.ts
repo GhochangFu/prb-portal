@@ -14,6 +14,7 @@ import {
   Post,
   Put,
   Req,
+  type ArgumentMetadata,
 } from '@nestjs/common';
 import { requestIdOf } from '@prb/http';
 import type { StaffStatus } from '@prb/staff';
@@ -37,6 +38,16 @@ function callOf(req: Request): AdminCall {
   };
 }
 
+// The UUID of a path as PostgreSQL stores it (small letters, R1-112). ParseUUIDPipe also accepts
+// capital letters; the own-account check, the Redis keys, the audit events and the log lines of the
+// service need the stored form. Use this pipe for each ID in a path of this controller.
+class StoredUuidPipe extends ParseUUIDPipe {
+  override async transform(value: string, metadata: ArgumentMetadata): Promise<string> {
+    await super.transform(value, metadata); // not a UUID: 400
+    return value.toLowerCase();
+  }
+}
+
 @Controller('admin/v1/staff')
 export class StaffAdminController {
   constructor(@Inject(StaffAdminService) private readonly admin: StaffAdminService) {}
@@ -49,7 +60,10 @@ export class StaffAdminController {
 
   @RequirePermission('staff.manage', { kind: 'all' })
   @Get(':id')
-  get(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request): Promise<StaffDetailView> {
+  get(
+    @Param('id', new StoredUuidPipe()) id: string,
+    @Req() req: Request,
+  ): Promise<StaffDetailView> {
     return this.admin.get(callOf(req), id);
   }
 
@@ -60,7 +74,7 @@ export class StaffAdminController {
   create(
     @Body() body: CreateStaffDto,
     @Req() req: Request,
-  ): Promise<{ id: string; initialPassword: string }> {
+  ): Promise<{ id: string; initialPassword: string; firstPasswordExpiresAt: string }> {
     return this.admin.create(callOf(req), body);
   }
 
@@ -68,7 +82,7 @@ export class StaffAdminController {
   @Post(':id/disable')
   @HttpCode(200)
   disable(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('id', new StoredUuidPipe()) id: string,
     @Body() body: ReasonDto,
     @Req() req: Request,
   ): Promise<{ status: StaffStatus }> {
@@ -79,7 +93,7 @@ export class StaffAdminController {
   @Post(':id/enable')
   @HttpCode(200)
   enable(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('id', new StoredUuidPipe()) id: string,
     @Body() body: ReasonDto,
     @Req() req: Request,
   ): Promise<{ status: StaffStatus }> {
@@ -90,7 +104,7 @@ export class StaffAdminController {
   @Put(':id/role')
   @HttpCode(200)
   async role(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('id', new StoredUuidPipe()) id: string,
     @Body() body: StaffRoleDto,
     @Req() req: Request,
   ): Promise<{ role: string }> {
@@ -102,7 +116,7 @@ export class StaffAdminController {
   @Post(':id/permissions')
   @HttpCode(201)
   grant(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('id', new StoredUuidPipe()) id: string,
     @Body() body: GrantDto,
     @Req() req: Request,
   ): Promise<{ grantId: string }> {
@@ -113,8 +127,8 @@ export class StaffAdminController {
   @Delete(':id/permissions/:grantId')
   @HttpCode(204)
   revoke(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('grantId', new ParseUUIDPipe()) grantId: string,
+    @Param('id', new StoredUuidPipe()) id: string,
+    @Param('grantId', new StoredUuidPipe()) grantId: string,
     @Body() body: ReasonDto,
     @Req() req: Request,
   ): Promise<void> {
@@ -125,7 +139,7 @@ export class StaffAdminController {
   @Post(':id/totp-reset')
   @HttpCode(204)
   resetTotp(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('id', new StoredUuidPipe()) id: string,
     @Body() body: ReasonDto,
     @Req() req: Request,
   ): Promise<void> {
@@ -137,7 +151,7 @@ export class StaffAdminController {
   @Post(':id/login-unlock')
   @HttpCode(204)
   loginUnlock(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('id', new StoredUuidPipe()) id: string,
     @Body() body: ReasonDto,
     @Req() req: Request,
   ): Promise<void> {
