@@ -1,9 +1,9 @@
 // The store of the drive drafts for the prb_admin login (R1-108): the start of a draft from a
-// recorded version, the save of 1 part and the reads. The write functions take a transaction of
-// withAudit or withAuditContext (@prb/audit) with the option `{ isolationLevel: 'read committed' }`
-// and the `actorId` of the input: the trigger of 0037 writes the writer rows and refuses another
-// person (42501). A refusal is a result: the caller then throws in the callback, so a refusal
-// writes nothing. Each query is a fixed `sql` template with parameters.
+// recorded version, the save of 1 part, the discard and the reads. The write functions take a
+// transaction of withAudit or withAuditContext (@prb/audit) with the option `{ isolationLevel:
+// 'read committed' }` and the `actorId` of the input: the trigger of 0037 writes the writer rows
+// and refuses another person (42501). A refusal is a result: the caller then throws in the
+// callback, so a refusal writes nothing. Each query is a fixed `sql` template with parameters.
 import { DRIVE_CODE_PATTERN, encodeUtf8, sha256Hex } from '@prb/drives';
 import { sql } from 'kysely';
 import type { Db, Trx } from '../publish/types.js';
@@ -316,12 +316,12 @@ export async function startDraft(
   return { ok: true, ...(await presentDraft(trx, id)) };
 }
 
-/** Writes 1 change into an open draft, when the revision is the present one. */
-export async function saveDraft(
+/** Locks a draft for a change: it must be open, and the revision must be the present one. */
+async function lockDraft(
   trx: Trx,
-  input: { id: string; revision: number; actorId: string; change: BasicChange },
-): Promise<DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>> {
-  const { id, revision, actorId, change } = input;
+  id: string,
+  revision: number,
+): Promise<DraftOutcome<{ before: DraftRow; sourceContent: string }>> {
   // The lock first: the read after it sees the save that this one waited for.
   const locked = await sql`select 1 from drive_config_draft where id = ${id} for update`.execute(
     trx,
@@ -336,6 +336,20 @@ export async function saveDraft(
   if (before.revision !== revision) {
     return refuse('config_draft_changed');
   }
+  return { ok: true, before, sourceContent };
+}
+
+/** Writes 1 change into an open draft, when the revision is the present one. */
+export async function saveDraft(
+  trx: Trx,
+  input: { id: string; revision: number; actorId: string; change: BasicChange },
+): Promise<DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>> {
+  const { id, revision, actorId, change } = input;
+  const locked = await lockDraft(trx, id, revision);
+  if (!locked.ok) {
+    return locked;
+  }
+  const { before, sourceContent } = locked;
   const changed = applyBasicChange(before.config, change, sourceContent);
   if (!changed.ok) {
     return refuse(changed.code);
@@ -353,4 +367,25 @@ export async function saveDraft(
   }
   const { draft: after } = await presentDraft(trx, id);
   return { ok: true, before, after, sourceContent };
+}
+
+/** Closes an open draft, when the revision is the present one. No row is deleted. */
+export async function discardDraft(
+  trx: Trx,
+  input: { id: string; revision: number; actorId: string },
+): Promise<DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>> {
+  const { id, revision, actorId } = input;
+  const locked = await lockDraft(trx, id, revision);
+  if (!locked.ok) {
+    return locked;
+  }
+  const updated = await sql`update drive_config_draft
+    set state = 'discarded', revision = revision + 1, updated_by = ${actorId}, updated_at = now()
+    where id = ${id} and revision = ${revision} and state = 'open'
+    returning id`.execute(trx);
+  if (updated.rows.length === 0) {
+    return refuse('config_draft_changed');
+  }
+  const { draft: after } = await presentDraft(trx, id);
+  return { ok: true, before: locked.before, after, sourceContent: locked.sourceContent };
 }

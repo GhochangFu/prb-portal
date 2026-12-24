@@ -1,8 +1,8 @@
 // The configuration drafts of the admin group (R1-108, design §8.3, §8.4, §10, §14): the list, 1
-// draft, its check, the start from a recorded version and the save of 1 part. The store of
-// the drive-config package reads and changes the tables (no SQL here). Each read is 1 withAudit with
-// no data change, and each change is 1 transaction with the isolation read committed. A refusal
-// throws in the callback, so it writes nothing.
+// draft, its check, the start from a recorded version, the save of 1 part and the discard. The
+// store of the drive-config package reads and changes the tables (no SQL here). Each read is 1
+// withAudit with no data change, and each change is 1 transaction with the isolation read
+// committed. A refusal throws in the callback, so it writes nothing.
 import {
   ForbiddenException,
   HttpException,
@@ -20,6 +20,7 @@ import {
 } from '@prb/audit';
 import {
   checkDraft,
+  discardDraft,
   draftBasic,
   draftOtherParts,
   draftWarnings,
@@ -34,14 +35,16 @@ import {
   type DraftRead,
   type DraftRow,
 } from '@prb/drive-config/draft';
-import { LOGGER } from '@prb/http';
+import { CodedHttpException, LOGGER } from '@prb/http';
 import { listAreaMasters } from '@prb/profile';
 import { PERMISSIONS, findStaffNames, type StaffAccount } from '@prb/staff';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
+import { checkReason } from '../duplicate/reason.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import type {
+  DiscardDraftDto,
   DraftBody,
   DraftCheckBody,
   DraftListBody,
@@ -279,6 +282,51 @@ export class DriveDraftService {
           requestId: call.requestId,
         },
         'drive draft saved',
+      );
+      return answer;
+    });
+  }
+
+  // The answer is the discarded draft. The reason is only in the audit event.
+  discard(call: DraftCall, id: string, body: DiscardDraftDto): Promise<DraftBody> {
+    const { revision } = body;
+    return this.guarded(call, WRITE_ROLES, async () => {
+      const checked = checkReason(body.reason);
+      if ('error' in checked) throw new CodedHttpException(422, checked.error);
+      const { body: answer } = await withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config_draft.discarded',
+          objectType: OBJECT_TYPE,
+          objectId: id,
+          reason: checked.reason,
+          reasonRequired: true,
+          // The store refuses each other state and each other revision.
+          oldValue: { state: 'open', revision },
+        }),
+        async (trx) => {
+          const outcome = await discardDraft(trx.$extendTables<Tables>(), {
+            id,
+            revision,
+            actorId: call.actor.id,
+          });
+          if (!outcome.ok) throw httpErrorOf(outcome);
+          const { after, sourceContent } = outcome;
+          return { after, body: await this.bodyOf(trx, { draft: after, sourceContent }) };
+        },
+        {
+          isolationLevel: 'read committed',
+          newValue: ({ after }) => ({ state: after.state, revision: after.revision }),
+        },
+      );
+      this.logger.info(
+        {
+          event: 'drive_draft_discarded',
+          accountId: call.actor.id,
+          draftId: id,
+          requestId: call.requestId,
+        },
+        'drive draft discarded',
       );
       return answer;
     });

@@ -9,6 +9,7 @@ import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
 import {
+  DiscardDraftDto,
   DraftIdPipe,
   SaveBasicDto,
   StartDraftDto,
@@ -65,5 +66,17 @@ export class DriveDraftController {
     @Req() req: Request,
   ): Promise<DraftBody> {
     return this.drafts.save(callOf(req), id, body);
+  }
+
+  // The draft gets the state discarded. No row is deleted.
+  @StaffSession()
+  @Post(':id/discard')
+  @HttpCode(200)
+  discard(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: DiscardDraftDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.discard(callOf(req), id, body);
   }
 }

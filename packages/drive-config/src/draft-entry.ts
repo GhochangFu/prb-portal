@@ -5,6 +5,7 @@ export { applyBasicChange, draftBasic, draftOtherParts } from './draft/tree.js';
 export { checkDraft, draftWarnings } from './draft/check.js';
 export {
   DRAFT_LIMITS,
+  discardDraft,
   listDriveOpenings,
   listOpenDrafts,
   readDraft,

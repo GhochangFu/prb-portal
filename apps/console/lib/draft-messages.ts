@@ -50,6 +50,8 @@ export const DRAFT_TEXT = {
   driveCodeLabel: 'Drive code',
   state: 'State',
   states: { open: 'Open', discarded: 'Discarded' },
+  discardedBy: 'Discarded by',
+  discardedOn: 'Discarded on',
   unknown: 'Unknown',
   notSet: 'Not set',
   namesHeading: 'Names and advertisement number',
@@ -138,6 +140,13 @@ export const DRAFT_TEXT = {
   basicErrors: 'Errors in the basic data',
   samePrefix: (drive: string, start: string) =>
     `The application numbers of this drive and of ${drive} both start with ${start}, so 2 applications can have the same number. The start comes from the drive code and the year of the opening time.`,
+  // The discard of a draft.
+  discardLink: 'Discard this draft',
+  discardLead:
+    'A discarded draft is closed. You cannot change it or open it again. The drive code is then free for a new draft.',
+  discardButton: 'Discard the draft',
+  discardReasonHint: 'The audit log keeps the reason.',
+  discardClosed: 'This draft is not open. You cannot discard it.',
   // The parts with no form.
   otherPartsHeading: 'Other parts of the draft',
   otherPartsLink: 'Show the other parts',

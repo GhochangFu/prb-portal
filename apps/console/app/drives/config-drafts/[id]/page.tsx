@@ -61,6 +61,8 @@ export async function generateMetadata({
 
 function detailRows(draft: DraftView): { label: string; value: ReactNode }[] {
   const { source, updatedBy } = draft;
+  // The last change of a discarded draft is the discard.
+  const gone = draft.state === 'discarded';
   return [
     { label: DRAFT_TEXT.driveCodeLabel, value: draft.driveCode },
     { label: DRAFT_TEXT.versionLabel, value: String(draft.version) },
@@ -68,10 +70,13 @@ function detailRows(draft: DraftView): { label: string; value: ReactNode }[] {
     { label: DRAFT_TEXT.sourceLabel, value: DRAFT_TEXT.sourceOf(source.driveCode, source.version) },
     { label: DRAFT_TEXT.state, value: DRAFT_TEXT.states[draft.state] },
     {
-      label: DRAFT_TEXT.lastWriter,
+      label: gone ? DRAFT_TEXT.discardedBy : DRAFT_TEXT.lastWriter,
       value: <LangText text={updatedBy.name || DRAFT_TEXT.unknown} />,
     },
-    { label: DRAFT_TEXT.lastChange, value: formatIstDateTime(draft.updatedAt) },
+    {
+      label: gone ? DRAFT_TEXT.discardedOn : DRAFT_TEXT.lastChange,
+      value: formatIstDateTime(draft.updatedAt),
+    },
   ];
 }
 
@@ -134,6 +139,11 @@ export default async function DraftPage({
           <a href={`${path}/other-parts`}>{DRAFT_TEXT.otherPartsLink}</a>
         </p>
       </section>
+      {editable ? (
+        <p>
+          <a href={`${path}/discard`}>{DRAFT_TEXT.discardLink}</a>
+        </p>
+      ) : null}
     </>
   );
 }

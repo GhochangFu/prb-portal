@@ -22,6 +22,7 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
   Max,
   Min,
   NotContains,
@@ -237,6 +238,19 @@ export function changeOf(body: SaveBasicDto): BasicChange {
     return { part, esahaj: fees.esahaj, rows: fees.rows };
   }
   throw new BadRequestException();
+}
+
+// checkReason gives the 422 of a reason that is absent, empty or longer than 1000 code points.
+export class DiscardDraftDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  @IsOptional()
+  @IsString()
+  @NotContains('\u0000')
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
 }
 
 // ---- The answers. ----
