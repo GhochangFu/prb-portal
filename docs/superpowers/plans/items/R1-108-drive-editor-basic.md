@@ -151,6 +151,7 @@ these points:
   equal or 2 empty codes is thus always correctable (TC-R1-108-34). The matrix rules:
   - A stored post whose code is there 1 time in the stored posts: a changed code also changes
     `seatMatrix.posts[].post`; a removed post also removes its matrix entry.
+  - An entry moves to a new code only when 1 new row has that code; else it keeps its old code.
   - A stored post whose code is there 2 or more times: no matrix entry moves. The entries with that
     code are removed only when each stored post with that code is removed.
   - A matrix entry whose `post` is the code of no stored post stays as it is.
@@ -831,12 +832,12 @@ These files import only `@prb/drives`, `@prb/rules` and local files. No `kysely`
   - `TC-R1-108-52 (warnings)`: the 3 warnings of `draftWarnings` for the 2 drafts of the case; a
     `sourceContent` `'x'` gives no throw.
 - [ ] **Step 2: Run** `pnpm --filter @prb/drive-config exec vitest run test/draft-tree.unit.test.ts
-    test/draft-check.unit.test.ts`. Expected: FAIL, the modules do not exist.
+  test/draft-check.unit.test.ts`. Expected: FAIL, the modules do not exist.
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-08, -26 to -36, -38 to -43, -51, -52 (pure)`.
 - [ ] **Step 4: Write** `types.ts`, `tree.ts` and `check.ts` with the signatures and the rules
       above.
 - [ ] **Step 5: Run** the 2 files and `pnpm --filter @prb/drive-config exec vitest run
-    test/check.unit.test.ts`. Expected: PASS. Commit
+  test/check.unit.test.ts`. Expected: PASS. Commit
       `feat(drive-config): the tree changes and the check of a draft`.
 
 ## Task 3: The draft store and the subpath `/draft`
@@ -1011,20 +1012,20 @@ updated_by = $, updated_at = now() where id = $ and revision = $ and state = 'op
 - [ ] **Step 2: Run** `pnpm --filter @prb/drive-config exec vitest run test/draft-store.test.ts`.
       Expected: FAIL, `store.ts` does not exist.
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-08, -10 to -15, -17 to -19, -23, -24, -46, -52, -90
-    (store)`.
+  (store)`.
 - [ ] **Step 4: Write** the table types, `store.ts`, `draft-entry.ts` and the export `"./draft"` in
       `package.json` (`./dist/draft-entry.d.ts`, `./dist/draft-entry.js`).
 - [ ] **Step 5: Run** `pnpm --filter @prb/drive-config test`. Expected: PASS. Commit
       `feat(drive-config): the draft store and the subpath /draft`.
 - [ ] **Step 6: The boundary test** (1 small commit). In `drives-boundaries.test.ts`:
       `FULL_IMPORT` becomes `/@prb\/drive-config(?!\/(?:read|publish|draft)['"`])/`; the self-check
-    gets `@prb/drive-config/draft`in the allowed list and`@prb/drive-config/drafts`in the
-    refused list; a new test`TC-R1-108-05 (exports)`pins the exact export list of`/draft`and
-    that no name matches`/record|insert|create/i`; a new test `TC-R1-108-05 (sources)`: no source
-    file outside `packages/drive-config/src`and`packages/db`matches
-   `/\b(?:from|into|update|join|table)\s+(?:public\.)?drive_config_draft/i`. Run
-    `pnpm --filter @prb/repo-tests exec vitest run src/drives-boundaries.test.ts`. Expected:
-    PASS. Commit `test(repo): the boundary rules know the subpath /draft`.
+  gets `@prb/drive-config/draft`in the allowed list and`@prb/drive-config/drafts`in the
+  refused list; a new test`TC-R1-108-05 (exports)`pins the exact export list of`/draft`and
+  that no name matches`/record|insert|create/i`; a new test `TC-R1-108-05 (sources)`: no source
+  file outside `packages/drive-config/src`and`packages/db`matches
+ `/\b(?:from|into|update|join|table)\s+(?:public\.)?drive_config_draft/i`. Run
+  `pnpm --filter @prb/repo-tests exec vitest run src/drives-boundaries.test.ts`. Expected:
+  PASS. Commit `test(repo): the boundary rules know the subpath /draft`.
 
 ## Task 4: The error codes
 
@@ -1042,8 +1043,8 @@ seconds. Add `draftId?: string` to `HttpErrorDetails` and to `ErrorBody`. The fi
 `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 
 - [ ] **Step 1: Write the failing tests:** `TC-R1-108-15 (filter)`: `new CodedHttpException(409,
-    'config_draft_exists', { details: { draftId } })` gives the body `{ error, draftId, requestId
-    }`; a `draftId` that is not a UUID is left out; another code with `draftId` has no such key.
+  'config_draft_exists', { details: { draftId } })` gives the body `{ error, draftId, requestId
+  }`; a `draftId` that is not a UUID is left out; another code with `draftId` has no such key.
       `TC-R1-108-90 (filter)`: `config_draft_day_limit` gives 429, the body `{ error, requestId }`
       and the header `Retry-After`.
 - [ ] **Step 2: Run** `pnpm --filter @prb/http exec vitest run`. Expected: FAIL (a type error or no
@@ -1051,7 +1052,7 @@ seconds. Add `draftId?: string` to `HttpErrorDetails` and to `ErrorBody`. The fi
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-15, -90 (filter)`.
 - [ ] **Step 4: Write** the codes and the detail key.
 - [ ] **Step 5: Run** again. Expected: PASS. Commit `feat(http): the codes of a configuration
-    draft`.
+  draft`.
 
 ## Task 5: The API module `drive-draft`
 
@@ -1171,15 +1172,15 @@ findStaffNames(db: Db, ids: readonly string[]): Promise<Map<string, string>>  //
   - `TC-R1-108-22 (start)`: with `withBlockedAudit(w, 'drive_config_draft.started', ...)`: 500
     `internal_error`, no draft row.
 - [ ] **Step 2: Run** `pnpm --filter api exec vitest run test/drive-draft-access.test.ts
-    test/drive-draft-start.test.ts`. Expected: FAIL, 404 for each route.
+  test/drive-draft-start.test.ts`. Expected: FAIL, 404 for each route.
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-01, -03, -08 to -15, -21, -22, -90`.
 - [ ] **Step 4: Write** the module with `list`, `get`, `check` and `start`. Add `DriveDraftModule`
       to `GROUP_MODULES.admin` in `groups.ts` (1 line, own commit `feat(api): the admin group has
-    the drive draft module`). Add the routes, 1 valid call for each and the service spies to
+  the drive draft module`). Add the routes, 1 valid call for each and the service spies to
       `staff-routes.test.ts` (own commit).
 - [ ] **Step 5: Run** the 2 files, `test/staff-routes.test.ts` and
       `test/staff-route-check.test.ts`. Expected: PASS. Commit `feat(api): start, read and check a
-    configuration draft`.
+  configuration draft`.
 - [ ] **Step 6: Write the failing tests of the save** (`drive-draft-save.test.ts`,
       `drive-draft-basic.test.ts`, `drive-draft-check.test.ts`):
   - `TC-R1-108-02`: start `kp_cons_2028`, then the names of D1: SA1 201 and 200; PA1 and PU1 403;
@@ -1243,11 +1244,11 @@ revision: 2 }`, `expectActor(row, SA1, IPA, res)`.
     the save and of `GET` have the warning `source_years`.
 - [ ] **Step 7: Run** the 3 files. Expected: FAIL, 404 for the save route.
 - [ ] **Step 8: Commit** `test(red): TC-R1-108-02, -04, -06, -07, -16 to -20, -22 to -36, -38 to
-    -44, -46, -52`.
+  -44, -46, -52`.
 - [ ] **Step 9: Write** `save` and its DTOs; add the route to `staff-routes.test.ts`.
 - [ ] **Step 10: Run** `pnpm --filter api test` and `pnpm --filter @prb/repo-tests test`. Expected:
       PASS, coverage of the folder 80 % or more. Commit `feat(api): save the basic data of a
-    configuration draft`.
+  configuration draft`.
 
 ## Task 6: The console libraries and the act routes
 
@@ -1487,8 +1488,8 @@ error: 'not_a_number' }]`; with `x` in `edit-window-maxEdits`: `[{ field:
     a number to `/admin/v1/drive-drafts/<id>/basic` with the `Origin` of the browser; an ID that is
     not a UUID makes no `fetch`.
 - [ ] **Step 2: Run** `pnpm --filter console exec vitest run test/draft-view.test.ts
-    test/draft-act-route.test.ts test/draft-api.test.ts test/form-token.test.ts
-    test/status-page.test.ts`. Expected: FAIL, the modules do not exist.
+  test/draft-act-route.test.ts test/draft-api.test.ts test/form-token.test.ts
+  test/status-page.test.ts`. Expected: FAIL, the modules do not exist.
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-37, -45, -48 to -50, -55, -56, -91 (unit)`.
 - [ ] **Step 4: Write** the files. The changes of `admin-api.server.ts`, of
       `form-token.server.ts` and of `status-page.ts` are 3 small commits with only the new lines
@@ -1564,7 +1565,7 @@ for the query, the title prefix "Error: ", the notice only with no form error.
       `drives-read.spec.ts`, `drives-actions.spec.ts`, `drives-a11y.spec.ts` and
       `seat-matrix.spec.ts` (the 2 new links can break an exact assertion; correct only the
       expected lists). Expected: PASS. Commit `feat(console): the list, the start and the read
-    only view of the configuration drafts`. Push.
+  only view of the configuration drafts`. Push.
 
 ## Task 7b: The forms, the conflict and the check result
 
@@ -1637,12 +1638,12 @@ for the query, the title prefix "Error: ", the notice only with no form error.
       `pnpm turbo run build --filter=console` and the 2 spec files with the Playwright command.
       Expected: FAIL (the draft page has no form and no check result).
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-36, -41, -44, -47 to -50, -52, -53, -56, -91
-    (pages)`.
+  (pages)`.
 - [ ] **Step 4: Write** the components and the changes of the draft page with the present parts of
       `@prb/ui`. No `style=` attribute (CSP).
 - [ ] **Step 5: Build and run** the unit file, the 2 spec files and `draft-access.spec.ts`.
       Expected: PASS. Commit `feat(console): the forms and the check result of a configuration
-    draft`. Push.
+  draft`. Push.
 
 ## Task 8: Accessibility, screenshots and documents
 
@@ -1666,7 +1667,7 @@ for the query, the title prefix "Error: ", the notice only with no form error.
     database writes the writer rows, the 2 start limits, that pull request 1 records nothing, and
     the migration order note for 0035, 0036 and 0037.
 - [ ] **Step 2: Run** the spec and `pnpm --filter @prb/repo-tests exec vitest run
-    src/draft-docs.test.ts`. Expected: FAIL.
+  src/draft-docs.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Commit** `test(red): TC-R1-108-57`.
 - [ ] **Step 4: Repair** each finding in the components of Tasks 7a and 7b. Write the README
       section (1 small commit). Write `draft-shots.spec.ts` as a copy of `master-shots.spec.ts`
@@ -1676,10 +1677,10 @@ for the query, the title prefix "Error: ", the notice only with no form error.
       screens says that the 2 plain pages have no theme, so their Light and Dark pictures are
       equal.
 - [ ] **Step 5: Run** the spec, the docs test and `pnpm lint && pnpm typecheck && pnpm
-    format:check`. Expected: PASS. Run the screenshots:
+  format:check`. Expected: PASS. Run the screenshots:
       `R1_108_SCREENS=1 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm --filter console
-    test:e2e --project=admin e2e/admin/draft-shots.spec.ts`. Commit `feat(console): the draft
-    pages pass WCAG 2.1 AA` and `docs: the configuration drafts`.
+  test:e2e --project=admin e2e/admin/draft-shots.spec.ts`. Commit `feat(console): the draft
+  pages pass WCAG 2.1 AA` and `docs: the configuration drafts`.
 
 ## Task 9: Discard a draft (TC-R1-108-58 and -59; an addition to the scope, owner question Q6)
 

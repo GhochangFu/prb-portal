@@ -127,14 +127,16 @@ function validIndexes(rows: readonly PostRow[], stored: number): boolean {
 
 /**
  * The entries of the seat matrix after a posts change (P7). `codes`: the old code of each stored
- * post. An entry follows its post only when 1 stored post has its code. An entry of no stored post
- * stays.
+ * post. An entry follows its post only when 1 stored post has its code and 1 new row has the new
+ * code: so 2 posts with the same code by mistake do not merge their seats. An entry of no stored
+ * post stays.
  */
 function matrixEntries(
   entries: readonly Json[],
   codes: readonly (Json | undefined)[],
   rows: readonly PostRow[],
 ): Json[] {
+  const newCodes = rows.map((row) => row.code.trim());
   return entries.flatMap((entry): Json[] => {
     if (!isTree(entry) || typeof entry.post !== 'string') {
       return [entry];
@@ -147,7 +149,9 @@ function matrixEntries(
     if (row === undefined) {
       return [];
     }
-    return [indexes.length === 1 ? { ...entry, post: row.code.trim() } : entry];
+    const code = row.code.trim();
+    const moves = indexes.length === 1 && newCodes.filter((other) => other === code).length === 1;
+    return [moves ? { ...entry, post: code } : entry];
   });
 }
 
