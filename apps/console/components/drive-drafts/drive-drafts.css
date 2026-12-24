@@ -1,0 +1,13 @@
+/* The pages of the configuration drafts (R1-108). A long name or code with no space wraps in the
+   lists of values. */
+.draft-values {
+  overflow-wrap: anywhere;
+}
+
+/* The list of the drafts on a phone: DataTable shows each row as a list there. The width is the
+   width of the stacked table of @prb/ui. */
+@media (max-width: 35rem) {
+  .draft-list-text {
+    overflow-wrap: anywhere;
+  }
+}

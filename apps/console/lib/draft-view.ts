@@ -142,6 +142,11 @@ export function canWriteDrafts(me: MeLike | undefined): boolean {
   return me?.role === 'super_admin';
 }
 
+/** The start page of a draft for a version. */
+export function startHref(drive: string, version: string): string {
+  return `/drives/config-drafts/new?drive=${encodeURIComponent(drive)}&version=${encodeURIComponent(version)}`;
+}
+
 // ---- The amounts, the numbers and the times. ----
 
 const RUPEES = /^(0|[1-9][0-9]{0,6})(?:\.([0-9]{1,2}))?$/;
