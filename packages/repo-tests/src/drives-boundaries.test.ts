@@ -189,6 +189,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'approveVersion',
       'collectRecheck',
       'compareVersions',
+      'draftWritersOf',
       'findRecheckExport',
       'labelsOf',
       'listDriveStates',
@@ -205,6 +206,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'runTestCandidates',
       'seatMatrixView',
       'storeRecheck',
+      'versionOrigin',
       'withdrawVersion',
     ]);
     expect(names.filter((name) => /record|insert|create/i.test(name))).toEqual([]);

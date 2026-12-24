@@ -1,4 +1,4 @@
-// Tests of the publish store `@prb/drive-config/publish` for the prb_app login (R1-29, design §8.3,
+// Tests of the publish store `@prb/drive-config/publish` for the prb_admin login (R1-29, design §8.3,
 // §8.4): prepare, approve, refuse, the first publish, the re-check list of a corrigendum and its
 // approval, and the drive list with the published version. Each store call runs in withAudit with a
 // test context; a refusal throws in the callback, so it writes nothing.
@@ -78,9 +78,9 @@ const ZERO_HASH = '0'.repeat(64);
 const REFUSAL = 'The fee row does not match the order';
 
 let world: ConfigWorld;
-/** A Kysely of the prb_app login on prb_central. */
+/** A Kysely of the prb_admin login on prb_central: the admin group of the API. */
 let app: Kysely<CentralTables>;
-/** The same login, for the test support functions. */
+/** The prb_app login, for the test support functions. */
 let plain: Kysely<unknown>;
 let staff: { preparer: string; approver: string; prbAdmin: string };
 let fake: ReturnType<typeof fakeApplicationSource>;
@@ -384,7 +384,7 @@ beforeAll(async () => {
       ],
     );
   });
-  app = openDatabase<CentralTables>(parseConnectionUrl(world.appUrl), 4);
+  app = openDatabase<CentralTables>(parseConnectionUrl(world.adminGroupUrl), 4);
   plain = openDatabase<unknown>(parseConnectionUrl(world.appUrl), 2);
   staff = await seedPublishStaff(plain, NOW);
 }, 600_000);

@@ -316,7 +316,7 @@ async function start(
     ),
   );
   const store: Kysely<CentralTables> = openDatabase<CentralTables>(
-    parseConnectionUrl(audit.appUrl),
+    parseConnectionUrl(audit.adminGroupUrl),
     2,
   );
   stops.unshift(() => store.destroy());

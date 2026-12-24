@@ -39,7 +39,7 @@ const NOW = new Date('2026-12-10T10:00:00.000Z');
 let world: ConfigWorld;
 /** A Kysely of the prb_app login on prb_central. */
 let app: Kysely<unknown>;
-/** The same login with the table types of the publish store. */
+/** The prb_admin login, for the steps of the publish store. */
 let store: Kysely<CentralTables>;
 let staff: { preparer: string; approver: string; prbAdmin: string };
 /** The drives root with kp_cons_2024 v1, the corrigendum v2 and v3. */
@@ -149,7 +149,7 @@ beforeAll(async () => {
     }
   });
   app = openDatabase<unknown>(parseConnectionUrl(world.appUrl), 2);
-  store = openDatabase<CentralTables>(parseConnectionUrl(world.appUrl), 2);
+  store = openDatabase<CentralTables>(parseConnectionUrl(world.adminGroupUrl), 2);
   staff = await seedPublishStaff(app, NOW);
 }, 600_000);
 

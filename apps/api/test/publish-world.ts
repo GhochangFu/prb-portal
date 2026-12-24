@@ -4,8 +4,8 @@
 // `drive-config record` does), with the versions 2 (`corrigendum()`) and 3 (`thirdVersion()`) of
 // kp_cons_2024, and the test drives t_empty (ready, no version), t_creating and t_failed (version
 // 1) are rows that the superuser puts in. Before each test: no publish row and no re-check row, no
-// draft row (R1-108), no version above the versions of `G`, the fake port with `APPS`, the accounts
-// of the test-case file, and the admin group M with the fake port.
+// draft row, no request and no alert (R1-108), no version above the versions of `G`, the fake port
+// with `APPS`, the accounts of the test-case file, and the admin group M with the fake port.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
@@ -127,7 +127,7 @@ const PUBLISH_SEEDS: Record<PublishName, StaffAccountSeed> = {
   },
 };
 
-// The rows of the 7 tables of "Nothing changed" (each row as a text) and the audit counts.
+// The rows of the 9 tables of "Nothing changed" (each row as a text) and the audit counts.
 export interface PublishSnapshot {
   tables: Record<string, string[]>;
   audit: { event: number; change: number };
@@ -193,7 +193,7 @@ export interface PublishWorld extends StaffWorld {
   // Puts another test candidate file in place of the stored file of a version, with no trigger.
   replaceTestSet(code: string, version: number, candidates: string): Promise<void>;
   snapshot(): Promise<PublishSnapshot>;
-  // "Nothing changed": the 7 tables are byte-equal to the snapshot and the audit counts are the
+  // "Nothing changed": the 9 tables are byte-equal to the snapshot and the audit counts are the
   // same. The fake port has only the method page, so it can get no other call.
   nothingChanged(before: PublishSnapshot): Promise<void>;
   // The PostgreSQL server log. The first call sets log_statement = 'all' for the server.
@@ -356,6 +356,8 @@ export function usePublishWorld(): () => PublishWorld {
         await c.query('delete from public.drive_config_recheck_item');
         await c.query('delete from public.drive_config_recheck');
         await c.query('delete from public.drive_config_publish');
+        await c.query('delete from public.drive_config_alert');
+        await c.query('delete from public.drive_config_record_request');
         await c.query('delete from public.drive_config_draft_writer');
         await c.query('delete from public.drive_config_draft_test_set');
         await c.query('delete from public.drive_config_draft');
@@ -595,6 +597,11 @@ export function usePublishWorld(): () => PublishWorld {
           type Text = { row: string };
           const texts = (result: { rows: Text[] }): string[] => result.rows.map((row) => row.row);
           return {
+            drive_config_alert: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_alert t order by 1',
+              ),
+            ),
             drive_config_draft: texts(
               await c.query<Text>(
                 'select t::text as row from public.drive_config_draft t order by 1',
@@ -613,6 +620,11 @@ export function usePublishWorld(): () => PublishWorld {
             drive_config_publish: texts(
               await c.query<Text>(
                 'select t::text as row from public.drive_config_publish t order by 1',
+              ),
+            ),
+            drive_config_record_request: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_record_request t order by 1',
               ),
             ),
             drive_config_recheck: texts(

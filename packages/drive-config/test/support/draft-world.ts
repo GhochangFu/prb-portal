@@ -7,6 +7,7 @@ import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type pg from 'pg';
 import { expect } from 'vitest';
+import { recordDriveConfig } from '../../src/index.js';
 import { readDraft, readDraftFiles, saveDraft, startDraft } from '../../src/draft-entry.js';
 import type { BasicChange, DraftRow, Trx } from '../../src/draft-entry.js';
 import { DEFAULT_MASTERS_FILE, readAreaCodes } from '../../src/files.js';
@@ -14,8 +15,8 @@ import type { CentralTables } from '../../src/tables.js';
 import { seedPublishStaff } from '../../src/test-support/index.js';
 import { sourceOf } from './draft.js';
 import type { SourceTexts } from './draft.js';
-import { record } from './record.js';
-import { CODE, REPO_DRIVES_ROOT } from './trees.js';
+import { ACTOR, REASON, record } from './record.js';
+import { CODE, REPO_DRIVES_ROOT, configPath } from './trees.js';
 import { startConfigWorld, withClient } from './world.js';
 
 export const NEW_CODE = 'kp_cons_2027';
@@ -58,7 +59,7 @@ export async function startDraftWorld() {
   const app = openDatabase<unknown>(parseConnectionUrl(world.appUrl), 1);
   const staff = await seedPublishStaff(app, new Date('2026-12-10T10:00:00.000Z'));
   await app.destroy();
-  const { preparer: sa1, approver: sa2 } = staff;
+  const { preparer: sa1, approver: sa2, prbAdmin: pa1 } = staff;
   const target = parseConnectionUrl(world.adminGroupUrl);
   /** 2 pools of the prb_admin login: 2 requests at the same time use 2 connections. */
   const first = openDatabase<CentralTables>(target, 2);
@@ -159,6 +160,40 @@ export async function startDraftWorld() {
     );
   }
 
+  /**
+   * Records the version of a sent draft. The command stands for the recorder: the version row and
+   * the content hash are the same. Then the request has the state `request`.
+   */
+  async function recorded(
+    id: string,
+    request: 'running' | 'recorded' = 'recorded',
+  ): Promise<{ version: number; contentHash: string }> {
+    const { draft, candidates, openPoints } = await filesOf(id);
+    const { driveCode, version, config } = draft;
+    const result = await recordDriveConfig({
+      files: {
+        configPath: configPath(REPO_DRIVES_ROOT, driveCode, version),
+        config: encodeUtf8(config),
+        candidates: encodeUtf8(candidates),
+        openPoints: openPoints === null ? null : encodeUtf8(openPoints),
+      },
+      actor: ACTOR,
+      reason: REASON,
+      url: world.migratorUrl,
+    });
+    expect(result).toMatchObject({ ok: true, recorded: true });
+    await forced(async (client) => {
+      await client.query(
+        "update drive_config_record_request set state = $2, attempts = 1, claimed_at = now(), finished_at = case when $2 = 'recorded' then now() end where draft_id = $1 and state = 'queued'",
+        [id, request],
+      );
+      if (request === 'recorded') {
+        await client.query("update drive_config_draft set state = 'recorded' where id = $1", [id]);
+      }
+    });
+    return { version, contentHash: hashOf(config) };
+  }
+
   /** The row of a drive in the drive list, with its state. */
   function setDrive(code: string, driveState: string): Promise<unknown> {
     return superuser(async (client) => {
@@ -195,6 +230,13 @@ export async function startDraftWorld() {
       await client.query('delete from drive_config_draft_writer');
       await client.query('delete from drive_config_draft_test_set');
       await client.query('delete from drive_config_draft');
+      await client.query('delete from drive_config_recheck_item');
+      await client.query('delete from drive_config_recheck');
+      await client.query('delete from drive_config_publish');
+      await client.query(
+        'delete from drive_config_test_set where drive_code <> $1 or version > 1',
+        [CODE],
+      );
       await client.query('delete from drive_config_version where drive_code <> $1 or version > 1', [
         CODE,
       ]);
@@ -213,6 +255,8 @@ export async function startDraftWorld() {
     areaCodes,
     sa1,
     sa2,
+    pa1,
+    migratorUrl: world.migratorUrl,
     first,
     second,
     step,
@@ -225,6 +269,7 @@ export async function startDraftWorld() {
     draftOf,
     filesOf,
     addVersion,
+    recorded,
     setDrive,
     lockWait,
     clean,
