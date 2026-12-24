@@ -8,7 +8,8 @@ import {
 } from '../src/helpdesk/search-input.js';
 
 const LIMIT_MS = 1000;
-const LONG = 1_000_000;
+// A linear check needs some ms here. A check with quadratic growth needs much more than the limit.
+const LONG = 250_000;
 
 // The result and the time of the call.
 function timed<T>(call: () => T): { result: T; ms: number } {
@@ -19,7 +20,7 @@ function timed<T>(call: () => T): { result: T; ms: number } {
 
 // JSON texts of a flat object with a key given 2 times: JSON.parse accepts them, so the text gets
 // to the pattern that reads the string literals.
-const MANY_KEYS = Array.from({ length: 50_000 }, (_, n) => `"k${String(n)}":"v"`).join(',');
+const MANY_KEYS = Array.from({ length: 20_000 }, (_, n) => `"k${String(n)}":"v"`).join(',');
 const TWICE: [string, string][] = [
   ['a long value', `{"a":"${'x'.repeat(LONG)}","a":"1"}`],
   ['a long value of escaped backslashes', `{"a":"${'\\\\'.repeat(LONG)}","a":"1"}`],

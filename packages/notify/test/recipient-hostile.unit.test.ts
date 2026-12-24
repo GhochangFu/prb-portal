@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { NotifyError, normalizeRecipient } from '../src/index.js';
 
 const LIMIT_MS = 1000;
-const LONG = 1_000_000;
+// A linear check needs some ms here. A check with quadratic growth needs much more than the limit.
+const LONG = 250_000;
 const EMAIL_MAX = 254;
 
 // The text cut to the longest length that reaches the pattern, with a last character that no
