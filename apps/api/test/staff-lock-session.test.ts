@@ -3,6 +3,7 @@
 // no route works when the state of the account is not known.
 import { UnauthorizedException } from '@nestjs/common';
 import type express from 'express';
+import { pino } from 'pino';
 import type request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -17,6 +18,7 @@ import {
   useAccountWorld,
   type ApiApp,
 } from './account-world.js';
+import { AccountController } from '../src/account/account.controller.js';
 import { attachSession, sessionAccountOf } from '../src/account/request.js';
 import { PASSWORD } from './account-flows.js';
 import { loginOn, jar, lock as loginLock } from './login-trust-world.js';
@@ -141,10 +143,15 @@ describe('the staff lock ends the access', () => {
     // LoginGuard found the session, and then the lock and the unlock commit.
     const req = { headers: {} } as express.Request;
     attachSession(req, token, record);
+    const runtime = runtimeOf(c);
+    const controller = new AccountController(runtime, pino({ enabled: false }));
     expect((await sessionAccountOf({ db, sessions }, req)).account.id).toBe(a1.id);
+    expect((await controller.account(req)).mobile).toBe(A1);
     await locks.lock(w, a1.id);
+    await expect(controller.account(req)).rejects.toThrow(UnauthorizedException);
     await expect(sessionAccountOf({ db, sessions }, req)).rejects.toThrow(UnauthorizedException);
     await locks.unlock(w, a1.id);
+    await expect(controller.account(req)).rejects.toThrow(UnauthorizedException);
     await expect(sessionAccountOf({ db, sessions }, req)).rejects.toThrow(UnauthorizedException);
   });
 
