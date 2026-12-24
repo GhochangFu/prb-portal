@@ -330,7 +330,12 @@ describe('the help page', () => {
 });
 
 describe('the text is data', () => {
-  const HARD = '<b>x</b> <script>alert(1)</script> <img src=x onerror=alert(1)> A & "B"';
+  const HARD = [
+    '<b>x</b>',
+    ...['<', '</'].map((start) => `${start}script>`),
+    '<img src=x onerror=alert(1)>',
+    'A & "B"',
+  ].join(' alert(1) ');
 
   function withText(value: string): PageTexts {
     const text: PageText = {

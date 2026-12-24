@@ -30,11 +30,10 @@ function section(name: TextName, id: string): string {
 
 /** The default of a setting of the candidate API: the third value of wholeNumber(). */
 function apiDefault(name: string): number {
-  const found = new RegExp(`${name}: wholeNumber\\(\\d+, \\d+, (\\d+)\\)`).exec(
-    read('apps/api/src/config.ts'),
-  );
-  expect(found, name).not.toBeNull();
-  return Number(found?.[1]);
+  const [, after] = read('apps/api/src/config.ts').split(`${name}: wholeNumber(`);
+  const values = (after ?? '').split(')', 1)[0]?.split(',') ?? [];
+  expect(values, name).toHaveLength(3);
+  return Number(values[2]);
 }
 
 describe('the facts of the texts', () => {
