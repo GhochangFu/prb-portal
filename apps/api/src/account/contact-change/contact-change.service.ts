@@ -334,11 +334,16 @@ export class ContactChangeService {
         cookie = rotation;
       }
     }
-    // A change of mobile: the old and the new number. A change of e-mail: the mobile number of
+    // A change of mobile: the old and the new number, and the e-mail address of the account
+    // (R1-120; a legacy account can have no address: ''). A change of e-mail: the mobile number of
     // the account and the old address.
     const notices =
       channel === 'sms'
-        ? [securityNotice('sms', oldValue), securityNotice('sms', newValue)]
+        ? [
+            securityNotice('sms', oldValue),
+            securityNotice('sms', newValue),
+            ...(account.email === '' ? [] : [securityNotice('email', account.email)]),
+          ]
         : [securityNotice('sms', account.mobile), securityNotice('email', oldValue)];
     await sendNotices(this.runtime, this.logger, notices, requestId);
     this.logger.info(
