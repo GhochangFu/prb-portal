@@ -15,6 +15,7 @@ import {
   checkPasswordRules,
   findAccountByLogin,
   normalizePassword,
+  passwordEnded,
   updatePasswordHash,
   type CandidateAccount,
   type LoginId,
@@ -148,7 +149,8 @@ export class PasswordResetService {
   // with the data of the account; the use of the token; the write. Thus a wrong token never shows
   // the data of an account (TC-R1-06-104), and a password that a rule refuses keeps the token.
   // Throws CodedHttpException: 422 password_too_short | password_too_long |
-  // password_personal_data, 422 verification_invalid.
+  // password_personal_data, 422 password_same (only after a staff lock), 422 verification_invalid
+  // (also for an account with a staff lock).
   complete(input: CompleteInput, req: Request): Promise<void> {
     const requestId = requestIdOf(req);
     const password = applyPasswordRules(() => normalizePassword(input.newPassword));
@@ -167,6 +169,15 @@ export class PasswordResetService {
       applyPasswordRules(() => {
         checkPasswordRules(password, account);
       });
+      // R1-116: after a staff lock and its unlock the old password must not come back. Only a person
+      // with a right token sees this answer, and the token stays valid for another password.
+      if (
+        !account.access.locked &&
+        passwordEnded(account) &&
+        (await hasher.verify(account.passwordHash, password))
+      ) {
+        throw new CodedHttpException(422, 'password_same');
+      }
       // The context is made before the consume: a bad req.ip (400) uses up no token.
       const context = anonymousAuditContextOf(req, {
         action: 'account.password_reset',
@@ -189,10 +200,13 @@ export class PasswordResetService {
             id: account.id,
             passwordHash,
             now: now(),
-            expected: { mobile: account.mobile },
+            expected: { mobile: account.mobile, accessEndedAt: account.access.endedAt },
             setChangedAt: true,
           });
-          if (!changed) throw new ResetRefused();
+          // A lock or an unlock after the read of the account refuses the reset: the check of the
+          // old password is not true any more. An unlock with a late clock keeps the end of the
+          // access, so an account that was locked at the read is refused in each case.
+          if (!changed || account.access.locked) throw new ResetRefused();
         });
       } catch (error) {
         if (error instanceof ResetRefused) throw verificationInvalid();

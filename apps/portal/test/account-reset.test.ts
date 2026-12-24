@@ -18,6 +18,8 @@ vi.mock('../lib/account-api.client', () => api);
 
 const { ResetFlow } = await import('../components/account/ResetFlow.js');
 
+const { accountErrorMessage } = await import('../components/account/messages.js');
+
 const SENT: ApiResult<OtpSent> = {
   ok: true,
   value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
@@ -218,6 +220,28 @@ describe('the password reset screen', () => {
       expect(text.toLowerCase()).not.toContain(words);
     }
     expect(input(container, 'login').readOnly).toBe(true);
+  });
+
+  it('TC-R1-116-32 (page) the old password after a staff unlock is an error of the password field', async () => {
+    api.completeReset.mockResolvedValueOnce(failure(422, 'password_same'));
+    const container = open();
+    await sendCode(container);
+    await verifyCode(container);
+    await submitPassword(container, 'Monsoon-Window-88');
+    await waitFor(() => {
+      expect(input(container, 'password').getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(describedText(input(container, 'password'))).toContain(
+      accountErrorMessage('en', 'resetComplete', {
+        ok: false,
+        kind: 'code',
+        status: 422,
+        code: 'password_same',
+        retryAfter: null,
+      }),
+    );
+    expect(input(container, 'password').value).toBe('');
+    expect(input(container, 'confirm').value).toBe('');
   });
 
   it('TC-R1-44-59 (flow) a refused password keeps the token and the step', async () => {

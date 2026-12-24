@@ -23,8 +23,10 @@ import {
   type HoldWorld,
   type Row,
 } from './hold-world.js';
+import { useStaffLocks } from './staff-lock-world.js';
 
 const world = useHoldWorld();
+const locks = useStaffLocks();
 const ROUNDS_63 = 20;
 const ROUNDS_64 = 5; // plan edit E5
 
@@ -123,6 +125,16 @@ describe('the decision of a hold', () => {
       const result = await checkAuditChain({ url: w.pg.appUrl, database: driveDb(Z0), table });
       expect(result, table).toMatchObject({ status: 'ok' });
     }
+  });
+
+  it('TC-R1-116-41 (hold) a staff lock of the account does not stop the decision', async () => {
+    const w = world();
+    const { a2, h2 } = await w.given();
+    await locks.lock(w, a2.id);
+    const { m, cookie } = await w.staff('PA1');
+    ok(await hd(m, Z0, h2, { decision: 'release', reason: RD }, { cookie }));
+    expect(await w.holdOf(a2)).toMatchObject({ status: 'released' });
+    expect(await w.app(a2)).toMatchObject({ state: 'submitted' });
   });
 
   it('TC-R1-117-22 (drive) a decision has the database login prb_admin in the audit tables of the drive', async () => {

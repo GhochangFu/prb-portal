@@ -177,7 +177,8 @@ describe('withAudit', () => {
         audit_event: both,
         // R1-06 final wave A5: UPDATE only on the columns of the account store, not on the table
         // (TC-R1-06-06 checks the columns).
-        candidate_account: both,
+        // R1-116: INSERT and UPDATE only on columns (TC-R1-06-06 in @prb/db).
+        candidate_account: ['SELECT'],
         // R1-08: no UPDATE on a link; column rights on the 2 other tables (TC-R1-08-01 in @prb/db).
         candidate_link: both,
         // R1-12: the same for candidate_profile (TC-R1-12-08 in @prb/db checks the columns).

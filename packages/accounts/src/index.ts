@@ -40,6 +40,16 @@ export type {
   AccountIdentity,
   CandidateAccount,
 } from './store.js';
+export {
+  endStaffLock,
+  findAccountAccess,
+  findStaffLock,
+  holdAccountAccess,
+  passwordEnded,
+  sessionEnded,
+  setStaffLock,
+} from './staff-lock.js';
+export type { AccountAccess, AccountStaffLock, StaffLock } from './staff-lock.js';
 export { createAccountRecipientDirectory, createStoreRecipientDirectory } from './directory.js';
 export {
   LOGIN_LIMIT_CLEAN_UP_SECONDS,
