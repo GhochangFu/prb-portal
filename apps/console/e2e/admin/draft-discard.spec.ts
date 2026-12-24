@@ -5,6 +5,8 @@ import { expectNoAxeViolations } from '../helpers';
 import { DRAFTS, draftStaffPage, draftWorld, R } from './draft-world';
 import { expect, test } from './fixtures';
 import { expectNotice, hydrated, valueOf } from './master-world';
+import { UA } from './ports';
+import { ORIGIN } from './world';
 
 const LINK = 'Discard this draft';
 const BUTTON = 'Discard the draft';
@@ -31,9 +33,20 @@ test('TC-R1-108-59 a super admin discards a draft with no script', async ({ brow
     await expect(pa1.getByRole('heading', { level: 1 })).toHaveText('Draft of kp_cons_2027');
     await expect(pa1.getByRole('link', { name: LINK })).toHaveCount(0);
     expect((await pa1.goto(`${draft}/discard`))?.status()).toBe(403);
-    await expect(pa1.getByRole('heading', { level: 1 })).toHaveText(
+    await expect(pa1.locator('form, textarea, button')).toHaveCount(0);
+    // Next.js writes the text of each 403 page of the console with a script only: the same session
+    // in a browser with a script.
+    const scripted = await browser.newContext({
+      baseURL: ORIGIN,
+      userAgent: UA,
+      storageState: await pa1.context().storageState(),
+    });
+    const page = await scripted.newPage();
+    expect((await page.goto(`${draft}/discard`))?.status()).toBe(403);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'You do not have access to this page',
     );
+    await scripted.close();
 
     const urls: string[] = [];
     sa1.on('request', (request) => urls.push(request.url()));
@@ -41,7 +54,6 @@ test('TC-R1-108-59 a super admin discards a draft with no script', async ({ brow
     await sa1.getByRole('link', { name: LINK, exact: true }).click();
     await expect(sa1).toHaveURL(`${draft}/discard`);
     await expect(sa1.getByRole('heading', { level: 1 })).toHaveText(LINK);
-    await expectNoAxeViolations(sa1);
 
     await press(sa1);
     await expect(sa1).toHaveURL(`${draft}/discard?error=reason_required`);
@@ -49,7 +61,6 @@ test('TC-R1-108-59 a super admin discards a draft with no script', async ({ brow
     const reason = sa1.getByLabel('Reason');
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(sa1.locator('#discard-reason-error')).toHaveText('Enter the reason');
-    await expectNoAxeViolations(sa1);
     await sa1.getByRole('link', { name: 'Enter the reason', exact: true }).click();
     await expect(reason).toBeFocused();
     await pa1.goto(draft);
@@ -86,6 +97,13 @@ test('TC-R1-108-59 (script) the form checks the reason before it sends', async (
   const page = await draftStaffPage(browser, world, 'SA1');
   try {
     const path = `${DRAFTS}/${await drafts.startDraft(page, R, 'kp_cons_2027')}/discard`;
+    await page.goto(path);
+    await hydrated(page, BUTTON);
+    // axe needs a script. The page with the error of the act route is the same as with no script.
+    await expectNoAxeViolations(page);
+    await page.goto(`${path}?error=reason_required`);
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    await expectNoAxeViolations(page);
     await page.goto(path);
     await hydrated(page, BUTTON);
     const reason = page.getByLabel('Reason');
