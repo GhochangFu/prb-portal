@@ -22,7 +22,9 @@ import {
 } from '@nestjs/common';
 import {
   ACCOUNT_OBJECT_TYPE,
+  findAccountById,
   findAccountByLogin,
+  passwordEnded,
   updatePasswordHash,
   type CandidateAccount,
   type LoginId,
@@ -89,7 +91,8 @@ export class LoginService {
   ) {}
 
   // Throws UnauthorizedException (401) for an unknown login and for a wrong password, and
-  // CodedHttpException (429 too_many_requests, with Retry-After) for a locked login. An error of
+  // CodedHttpException (429 too_many_requests, with Retry-After) for a locked login, and (403
+  // account_staff_locked) for the right password of an account with a staff lock. An error of
   // the store or of Redis gives 1 log line (the name and the code of the error) and
   // InternalServerErrorException (500): its message never goes to the error filter.
   async login(input: LoginInput): Promise<LoginResult> {
@@ -147,8 +150,12 @@ export class LoginService {
       account === undefined
         ? { id: loginSubject(input.login), passwordHash: hasher.dummyHash }
         : { id: account.id, passwordHash: account.passwordHash };
+    // A trust from before a staff lock (R1-116) never opens a login lock. The check still runs.
+    const oldPassword = account !== undefined && passwordEnded(account);
     const trusted =
-      input.trustToken !== undefined && (await loginTrust.check(input.trustToken, trustAccount));
+      input.trustToken !== undefined &&
+      (await loginTrust.check(input.trustToken, trustAccount)) &&
+      !oldPassword;
     // The try is taken on the 2 layers before the hash. A refused login verifies the dummy hash:
     // the same hash work as the other paths. A trusted take is not refused by an account lock only.
     const take = await takeLayers(loginLimit, subjects, input.ip, { trusted });
@@ -185,10 +192,13 @@ export class LoginService {
     const record = () =>
       this.recordLocks(take.locks, subjects.hidden, account?.id, input, limitFields);
     try {
-      const verified =
+      const matches =
         account === undefined
           ? await hasher.verify(hasher.dummyHash, password).then(() => false)
           : await hasher.verify(account.passwordHash, password);
+      // R1-116: after the unlock, a password from before the lock is a wrong password. During the
+      // lock the right password gives 403 below.
+      const verified = matches && (!oldPassword || account.access.locked);
       if (account === undefined || !verified) {
         this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
         loginMetrics.failure('password');
@@ -208,6 +218,7 @@ export class LoginService {
       if (!settled) await record().catch(() => undefined);
       throw error;
     }
+    if (account.access.locked) throw this.staffLocked(account.id, fields);
     const storedHash = await this.rehash(account, password, input);
     const created = await sessions.create(account.id, generation);
     if (created === undefined) {
@@ -221,6 +232,14 @@ export class LoginService {
       throw new UnauthorizedException();
     }
     const { token } = created;
+    // A staff lock (R1-116) that committed after the read of the account: the database is read
+    // again after the session exists, so this login or the guard sees each lock.
+    const now = await findAccountById(this.runtime.db, account.id);
+    if (now === undefined || now.access.locked || passwordEnded(now)) {
+      await sessions.end(token);
+      if (now?.access.locked === true) throw this.staffLocked(account.id, fields);
+      throw new UnauthorizedException();
+    }
     await this.endPrevious(input);
     const trustValue = await this.issueTrust(
       { id: account.id, passwordHash: storedHash },
@@ -233,6 +252,13 @@ export class LoginService {
       registrationNumber: account.registrationNo,
       ...(trustValue === undefined ? {} : { trustValue }),
     };
+  }
+
+  // The answer of a login with the right password of an account with a staff lock (R1-116). It has
+  // no reason, name or time. It is not the login delay (login_locked).
+  private staffLocked(accountId: string, fields: Record<string, unknown>): CodedHttpException {
+    this.logger.info({ event: 'login_staff_locked', accountId, ...fields }, 'login staff locked');
+    return new CodedHttpException(403, 'account_staff_locked');
   }
 
   // 1 wrong password with a valid trust. The trust ends at the maxFailures-th call in the window.

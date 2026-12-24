@@ -832,8 +832,9 @@ describe('R1-105 the migration of contact_request', () => {
     await seed();
     const accounts = () =>
       withAdmin(world, CENTRAL, async (client) => {
+        // Without the nulls: the columns of 0036 (R1-116) are new and null here.
         const result = await client.query<{ row: Row }>(
-          'select to_jsonb(a) as row from candidate_account a order by id',
+          'select jsonb_strip_nulls(to_jsonb(a)) as row from candidate_account a order by id',
         );
         return result.rows;
       });

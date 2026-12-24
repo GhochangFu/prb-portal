@@ -94,6 +94,11 @@ const COLUMNS: [string, string, boolean][] = [
   ['password_changed_at', 'timestamp with time zone', false],
   ['created_at', 'timestamp with time zone', false],
   ['updated_at', 'timestamp with time zone', false],
+  // R1-116 (0036_candidate_staff_lock).
+  ['staff_locked_at', 'timestamp with time zone', true],
+  ['staff_locked_by', 'uuid', true],
+  ['staff_lock_reason', 'text', true],
+  ['staff_access_ended_at', 'timestamp with time zone', true],
 ];
 
 const CONSTRAINTS: [string, string][] = [
@@ -108,6 +113,14 @@ const CONSTRAINTS: [string, string][] = [
     "CHECK ((registration_no ~ '^WBPRB[0-9]{2}R[0-9]{7}$'::text))",
   ],
   ['candidate_account_registration_no_key', 'UNIQUE (registration_no)'],
+  [
+    'candidate_account_staff_lock_check',
+    'CHECK ((((staff_locked_at IS NULL) = (staff_locked_by IS NULL)) AND ((staff_locked_at IS NULL) = (staff_lock_reason IS NULL)) AND ((char_length(staff_lock_reason) >= 1) AND (char_length(staff_lock_reason) <= 1000)) AND ((staff_locked_at IS NULL) OR (staff_access_ended_at IS NOT NULL))))',
+  ],
+  [
+    'candidate_account_staff_locked_by_fkey',
+    'FOREIGN KEY (staff_locked_by) REFERENCES staff_account(id)',
+  ],
 ];
 
 describe('R1-06 the central table candidate_account', () => {
@@ -149,6 +162,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0033_notification_text',
         '0034_master_manage',
         '0035_staff_disabled_requests',
+        '0036_candidate_staff_lock',
       ],
     });
 
@@ -193,6 +207,8 @@ describe('R1-06 the central table candidate_account', () => {
         { name: 'audit_delete_guard', enabled: 'O', args: '' },
         { name: 'audit_row', enabled: 'O', args: 'id\\000' },
         { name: 'audit_truncate', enabled: 'O', args: '' },
+        // R1-116 (0036_candidate_staff_lock): the rules of the staff lock.
+        { name: 'candidate_staff_lock_guard', enabled: 'O', args: '' },
         // R1-105 (0031_contact_request): a change of the contact values ends the open request.
         { name: 'contact_request_account_changed', enabled: 'O', args: '' },
       ]);
@@ -262,7 +278,8 @@ describe('R1-06 the central table candidate_account', () => {
       );
       expect(rights.rows.map((r) => [r.privilege, r.ok])).toEqual([
         ['SELECT', true],
-        ['INSERT', true],
+        // R1-116: INSERT only on the columns of the registration (below).
+        ['INSERT', false],
         ['UPDATE', false],
         ['DELETE', false],
         ['TRUNCATE', false],
@@ -277,6 +294,13 @@ describe('R1-06 the central table candidate_account', () => {
         columns.rows.filter((r) => r.ok).map((r) => r.name),
         'UPDATE columns',
       ).toEqual(['mobile', 'email', 'password_hash', 'password_changed_at', 'updated_at']);
+      const inserts = await client.query<{ name: string }>(
+        "select attname::text as name from pg_attribute where attrelid = 'public.candidate_account'::regclass and attnum > 0 and not attisdropped and has_column_privilege('prb_app', 'public.candidate_account', attname, 'INSERT') order by attnum",
+      );
+      expect(
+        inserts.rows.map((r) => r.name),
+        'INSERT columns',
+      ).toEqual(COLUMNS.map(([name]) => name).filter((name) => !name.startsWith('staff_')));
       const sequence = await client.query<{ privilege: string; ok: boolean }>(
         "select p as privilege, has_sequence_privilege('prb_app', 'public.candidate_registration_no_seq', p) as ok from unnest(array['USAGE', 'SELECT', 'UPDATE']) as p",
       );

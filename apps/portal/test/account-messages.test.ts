@@ -53,6 +53,11 @@ const MSG: Row[] = [
     call: { context: 'login', failure: code(429, 'too_many_requests') },
   },
   {
+    key: 'account.error.staffLocked',
+    english: 'You cannot log in to this account now. Contact the WBPRB helpdesk.',
+    call: { context: 'login', failure: code(403, 'account_staff_locked') },
+  },
+  {
     key: 'account.error.otpWrongSms',
     english: 'The code is wrong or expired. Check the SMS and try again. Tries left: 4.',
     call: { context: 'otpVerifySms', failure: code(422, 'otp_invalid'), triesLeft: 4 },
@@ -212,6 +217,18 @@ function paramsFor(lang: 'en' | 'bn'): Record<string, string> {
 }
 
 describe('the messages of the account screens', () => {
+  it('TC-R1-116-48 (text) the staff lock has its own text, not the text of the login delay', () => {
+    for (const [lang, name] of [
+      ['en', 'WBPRB helpdesk'],
+      ['bn', 'WBPRB হেল্পডেস্ক'],
+    ] as const) {
+      const text = accountErrorMessage(lang, 'login', code(403, 'account_staff_locked'));
+      expect(text).toContain(name);
+      const delay = accountErrorMessage(lang, 'login', code(429, 'too_many_requests'));
+      expect(text).not.toBe(delay);
+    }
+  });
+
   it('TC-R1-44-01 (a) each row of MSG gives its English text', () => {
     for (const row of MSG) {
       if (row.call === undefined) {

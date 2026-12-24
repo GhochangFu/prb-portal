@@ -1399,6 +1399,7 @@ describe('runSummaryRebuild', () => {
         '0033_notification_text',
         '0034_master_manage',
         '0035_staff_disabled_requests',
+        '0036_candidate_staff_lock',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

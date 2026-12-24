@@ -22,6 +22,12 @@ export interface Recorded {
   before: Work; // the work before the answer
 }
 
+// The work with no command of the job queue: a job has a new ID and a new ciphertext, and it goes into
+// the queue before or after the answer.
+export function withoutQueue(work: Work): Work {
+  return { sql: work.sql, redis: work.redis.filter((line) => !line.includes(':notification')) };
+}
+
 export interface WorkRecorder {
   // Sends 1 request and gives its work. Only 1 request at a time.
   of(send: () => Promise<request.Response>): Promise<Recorded>;

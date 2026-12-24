@@ -9,6 +9,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { DriveAction } from './admin-api.server';
 import type { DuplicateAction } from './duplicate-view';
+import type { LockAction } from './lock-view';
 import type { MasterAction } from './master-view';
 import type { StaffAction } from './staff-view';
 
@@ -144,6 +145,24 @@ export function contactReviewTokenOk(
   given: unknown,
 ): boolean {
   return tokenOk(contactReviewTokenOf(sessionToken, requestId), given);
+}
+
+/**
+ * R1-116, the staff lock of an account: base64url(HMAC-SHA256(key = session token,
+ * 'account-lock:<candidate id in lower case>:<action>')).
+ */
+export function lockTokenOf(sessionToken: string, candidateId: string, action: LockAction): string {
+  return contactToken(sessionToken, `account-lock:${candidateId.toLowerCase()}:${action}`);
+}
+
+/** true only for a text that is the token of the session, the candidate and the action. */
+export function lockTokenOk(
+  sessionToken: string,
+  candidateId: string,
+  action: LockAction,
+  given: unknown,
+): boolean {
+  return tokenOk(lockTokenOf(sessionToken, candidateId, action), given);
 }
 
 // The form token of the forms of the master data (R1-107): bound to the session, the list, the row

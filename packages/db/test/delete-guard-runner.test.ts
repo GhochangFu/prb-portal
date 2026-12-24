@@ -347,6 +347,7 @@ describe('R1-42 the migration runner', () => {
         '0033_notification_text',
         '0034_master_manage',
         '0035_staff_disabled_requests',
+        '0036_candidate_staff_lock',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

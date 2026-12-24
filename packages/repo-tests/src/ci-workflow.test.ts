@@ -2,39 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { packagesOfParts, testCiPackages, type Step, type Workflow } from './ci-parts.js';
 import { repoRoot } from './paths.js';
-
-interface Step {
-  name?: string;
-  uses?: string;
-  run?: string;
-  if?: string;
-  env?: Record<string, string>;
-  with?: Record<string, string>;
-}
-// 1 entry of the matrix of the test job: a group of packages (`filter`), or a part of the browser
-// tests (`e2e`, and `shard` for the portal).
-interface Group {
-  group: string;
-  filter?: string;
-  e2e?: string;
-  shard?: string;
-}
-interface Job {
-  name?: string;
-  permissions?: Record<string, string>;
-  services?: Record<string, { image: string }>;
-  env?: Record<string, string>;
-  strategy?: {
-    'fail-fast'?: boolean;
-    matrix?: { app?: string[]; include?: Group[] };
-  };
-  steps?: Step[];
-}
-interface Workflow {
-  permissions?: Record<string, string>;
-  jobs: Record<string, Job>;
-}
 
 // The parallel run of the packages of 1 group of the test job: the root script test:ci with the
 // filter of the group.
@@ -207,35 +176,6 @@ describe('the lint run in CI', () => {
   });
 });
 
-// The name of each package of apps/* and packages/* that has a test:ci script.
-function testCiPackages(): string[] {
-  const names: string[] = [];
-  for (const group of ['apps', 'packages']) {
-    for (const entry of readdirSync(`${repoRoot}${group}`, { withFileTypes: true })) {
-      const file = `${repoRoot}${group}/${entry.name}/package.json`;
-      if (!entry.isDirectory() || !existsSync(file)) continue;
-      const pkg = JSON.parse(readFileSync(file, 'utf8')) as {
-        name: string;
-        scripts?: Record<string, string>;
-      };
-      if (pkg.scripts?.['test:ci'] !== undefined) names.push(pkg.name);
-    }
-  }
-  return names.sort();
-}
-
-// The packages that a filter of turbo selects. Only `--filter=<name>` (these packages) or only
-// `--filter=!<name>` (all packages except these) are allowed: no paths, globs or `...`.
-function selected(filter: string, all: readonly string[]): string[] {
-  const words = filter.split(/\s+/).filter((word) => word !== '');
-  for (const word of words) expect(word).toMatch(/^--filter=!?(@prb\/)?[a-z][a-z0-9-]*$/);
-  const names = words.map((word) => word.slice('--filter='.length));
-  const out = names.filter((name) => name.startsWith('!'));
-  if (out.length === 0) return [...names].sort();
-  expect(out).toHaveLength(names.length);
-  return all.filter((name) => !out.includes(`!${name}`));
-}
-
 describe('the parallel test jobs in CI', () => {
   it('TC-R1-01-53 the test job runs in parallel groups that take their packages by name', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
@@ -250,34 +190,41 @@ describe('the parallel test jobs in CI', () => {
       'audit',
       'db',
       'apps',
+      'api-1',
+      'api-2',
+      'api-3',
       'e2e-pages',
       'e2e-portal-1',
       'e2e-portal-2',
       'e2e-console',
     ]);
 
-    // Each package with a test:ci script runs in exactly 1 group. The group `apps` takes each
-    // package that no other group names, so a new package needs no change of the workflow.
+    // Each package with a test:ci script runs in exactly 1 group, and the API suite in its own
+    // parts (R1-123). The group `apps` takes each package that no other group names, so a new
+    // package needs no change of the workflow.
     const all = testCiPackages();
     expect(all.length).toBeGreaterThan(15);
-    const byGroup = Object.fromEntries(
-      groups
-        .filter((g) => g.e2e === undefined)
-        .map((g) => [g.group, selected(g.filter ?? '', all)]),
-    );
+    const byGroup = packagesOfParts(groups, all);
     for (const names of Object.values(byGroup)) {
       for (const name of names) expect(all).toContain(name);
     }
-    expect(Object.values(byGroup).flat().sort()).toEqual(all);
+    const apiParts = groups.filter((g) => g.api !== undefined).map((g) => g.group);
+    expect(apiParts).toEqual(['api-1', 'api-2', 'api-3']);
+    const once = groups.filter((g) => !apiParts.includes(g.group)).map((g) => byGroup[g.group]);
+    expect([...once.flatMap((names) => names ?? []), 'api'].sort()).toEqual(all);
     expect(byGroup.audit).toEqual(['@prb/audit']);
     expect(groups.find((g) => g.group === 'apps')?.filter).not.toMatch(/--filter=[^!]/);
-    // An entry is a group of packages or a part of the browser tests, not both and not nothing.
-    for (const g of groups) expect(g.filter === undefined, g.group).toBe(g.e2e !== undefined);
+    // An entry is a group of packages, a part of the API suite or a part of the browser tests:
+    // exactly 1 of the 3.
+    for (const g of groups) {
+      const kinds = [g.filter, g.api, g.e2e].filter((kind) => kind !== undefined);
+      expect(kinds, g.group).toHaveLength(1);
+    }
 
-    // The parallel run takes the filter of its group; the e2e parts have no parallel run.
+    // The parallel run takes the filter of its group; the other parts have no parallel run.
     const steps = job?.steps ?? [];
     const parallel = steps.find((st) => st.run?.trim() === PARALLEL_RUN);
-    expect(parallel?.if).toBe('!matrix.e2e');
+    expect(parallel?.if).toBe('matrix.filter');
     expect(parallel?.env).toEqual({ FILTER: '${{ matrix.filter }}' });
 
     // The timing runs are in the group of their packages, after its parallel run (TC-R1-01-51).
@@ -288,8 +235,13 @@ describe('the parallel test jobs in CI', () => {
       'pnpm --filter worker test:timing:ci',
       'pnpm --filter @prb/rules test:timing:ci',
     ]);
-    for (const st of timing) expect(st.if).toBe("matrix.group == 'apps'");
-    expect(byGroup.apps).toEqual(expect.arrayContaining(['otp', 'api', 'worker', '@prb/rules']));
+    expect(timing.map((st) => st.if)).toEqual([
+      "matrix.group == 'apps'",
+      "matrix.group == 'api-1'",
+      "matrix.group == 'apps'",
+      "matrix.group == 'apps'",
+    ]);
+    expect(byGroup.apps).toEqual(expect.arrayContaining(['otp', 'worker', '@prb/rules']));
     for (const kind of ['pages', 'portal', 'console']) {
       const e2e = steps.find((st) => st.name === `e2e ${kind} (Playwright)`);
       expect(e2e?.if).toBe(`matrix.e2e == '${kind}'`);

@@ -207,7 +207,7 @@ export class PasswordService {
       return normal;
     });
     const passwordHash = await hasher.hash(password);
-    if (await this.write(req, account.id, passwordHash, account.passwordHash)) return passwordHash;
+    if (await this.write(req, account, passwordHash, account.passwordHash)) return passwordHash;
     // The stored hash changed after the check (gate run 3 G1). A login rehash of the same password
     // also changes it: the account is read again, and when the given current password verifies
     // against the new stored hash, the write runs 1 more time with that hash as the expected hash.
@@ -215,7 +215,7 @@ export class PasswordService {
     if (
       fresh !== undefined &&
       (await hasher.verify(fresh.passwordHash, current)) &&
-      (await this.write(req, account.id, passwordHash, fresh.passwordHash))
+      (await this.write(req, account, passwordHash, fresh.passwordHash))
     ) {
       return passwordHash;
     }
@@ -224,11 +224,12 @@ export class PasswordService {
     throw currentPasswordWrong();
   }
 
-  // The write of the new hash, in withAudit, only when the stored hash is still `expected`. Gives
-  // false when no row changed (the audit row rolls back too).
+  // The write of the new hash, in withAudit, only when the stored hash is still `expected`, and
+  // only with no lock and no unlock (R1-116) after the first read of the account. Gives false when no
+  // row changed (the audit row rolls back too).
   private async write(
     req: Request,
-    id: string,
+    account: CandidateAccount,
     passwordHash: string,
     expected: string,
   ): Promise<boolean> {
@@ -236,18 +237,19 @@ export class PasswordService {
     const context = auditContextOf(req, {
       action: 'account.password_change',
       objectType: ACCOUNT_OBJECT_TYPE,
-      objectId: id,
+      objectId: account.id,
     });
     try {
       await withAudit(db, context, async (trx) => {
         const changed = await updatePasswordHash(trx, {
-          id,
+          id: account.id,
           passwordHash,
           now: now(),
-          expected: { passwordHash: expected },
+          expected: { passwordHash: expected, accessEndedAt: account.access.endedAt },
           setChangedAt: true,
         });
-        if (!changed) throw new ChangeRefused();
+        // An unlock with a late clock keeps the end of the access.
+        if (!changed || account.access.locked) throw new ChangeRefused();
       });
       return true;
     } catch (error) {

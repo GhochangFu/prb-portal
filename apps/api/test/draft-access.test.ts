@@ -274,7 +274,16 @@ describe('the access checks of the application draft routes', () => {
       );
     }
 
-    // (b) The central database refuses each connection of prb_app.
+    // (b) prb_app cannot read the registry of the drives in the central database.
+    await w.central((client) => client.query('revoke select on drive_database from prb_app'));
+    try {
+      await failed(c);
+    } finally {
+      await w.central((client) => client.query('grant select on drive_database to prb_app'));
+    }
+
+    // (b) The central database refuses each connection of prb_app. The login guard cannot read the
+    // staff lock of the account (R1-116), so it stops the request before the handler.
     await w.central(async (client) => {
       await client.query('revoke connect on database prb_central from prb_app');
       await client.query(
@@ -282,19 +291,32 @@ describe('the access checks of the application draft routes', () => {
       );
     });
     try {
-      await failed(c);
+      for (const res of await Promise.all(both(c))) {
+        expectError(res, 500, 'internal_error');
+        const lines = eventsOf(c, 'session_check_failed').filter(
+          (line) => line.requestId === res.headers['x-request-id'],
+        );
+        expect(lines).toHaveLength(1);
+        expect(typeof lines[0]?.errorName).toBe('string');
+        const line = JSON.stringify(lines[0]);
+        for (const part of [...forbidden, p1.cookie]) {
+          expect(res.text).not.toContain(part);
+          expect(line).not.toContain(part);
+        }
+      }
     } finally {
       await w.central((client) => client.query('grant connect on database prb_central to prb_app'));
     }
 
     // (c) Redis is stopped.
     await expectNothingWritten(w, async () => {
+      const before = eventsOf(c, 'session_check_failed').length;
       await w.ra.stopServer();
       try {
         for (const res of await Promise.all(both(c))) {
           expectError(res, 500, 'internal_error');
         }
-        expect(eventsOf(c, 'session_check_failed')).toHaveLength(2);
+        expect(eventsOf(c, 'session_check_failed')).toHaveLength(before + 2);
       } finally {
         await w.ra.startServer();
       }

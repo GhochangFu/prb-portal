@@ -8,6 +8,7 @@
   "account.error.loginFailed": "The mobile number, registration number or password is wrong. Check them and try again.",
   "account.error.loginLocked": "Too many wrong tries. Try again in {time}.",
   "account.error.loginLockedLater": "Too many wrong tries. Try again later.",
+  "account.error.staffLocked": "You cannot log in to this account now. Contact the WBPRB helpdesk.",
   "account.error.otpWrongSms": "The code is wrong or expired. Check the SMS and try again. Tries left: {n}.",
   "account.error.otpWrongEmail": "The code is wrong or expired. Check the email and try again. Tries left: {n}.",
   "account.error.otpNoTries": "You have no tries left for this code. Get a new code.",
