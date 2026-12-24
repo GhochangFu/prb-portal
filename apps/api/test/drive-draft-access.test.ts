@@ -6,16 +6,20 @@ import supertest from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DRAFTS,
+  basicOf,
   checkOf,
   d1,
   draftOf,
+  names,
   nothingWritten,
+  save,
+  start,
   startBody,
   stateOf,
   useDraftWorld,
   withCandidateApp,
 } from './drive-draft-world.js';
-import { SESSION, STAFF_COOKIE, expectError } from './staff-world.js';
+import { CONSOLE_ORIGIN, SESSION, STAFF_COOKIE, expectError } from './staff-world.js';
 
 const finds = vi.hoisted(() => ({ ids: [] as string[] }));
 vi.mock('@prb/staff', async (importOriginal) => {
@@ -30,18 +34,20 @@ vi.mock('@prb/staff', async (importOriginal) => {
 });
 
 const world = useDraftWorld();
+const EVIL_ORIGIN = 'https://evil.example';
 
 beforeEach(() => {
   finds.ids.length = 0;
 });
 
-// A call of each route with a valid body.
+// A call of each of the 5 routes with a valid body.
 const callsOf = (id: string) =>
   [
     ['get', DRAFTS, undefined],
     ['get', draftOf(id), undefined],
     ['get', checkOf(id), undefined],
     ['post', DRAFTS, startBody({ driveCode: 'kp_cons_2028' })],
+    ['post', basicOf(id), { revision: 1, ...names('KP Constable 2027') }],
   ] as const;
 
 describe('the access to the configuration drafts', () => {
@@ -100,6 +106,26 @@ describe('the access to the configuration drafts', () => {
     expect(read.body).toMatchObject({ updatedBy: { id: gone, name: '' } });
   });
 
+  it('TC-R1-108-02 only a super admin starts and saves a draft', async () => {
+    const w = world();
+    const draft = await d1(w);
+    const body = { revision: 1, ...names('KP Constable 2027') };
+    const next = startBody({ driveCode: 'kp_cons_2028' });
+    for (const name of ['SA1', 'PA1', 'PU1', 'VO1'] as const) await w.cookie(name);
+    const before = await stateOf(w);
+    for (const [name, status, error] of [
+      ['PA1', 403, 'forbidden'],
+      ['PU1', 403, 'forbidden'],
+      ['VO1', 401, 'unauthorized'],
+    ] as const) {
+      expectError(await start(w, next, name), status, error);
+      expectError(await save(w, draft.id, body, name), status, error);
+    }
+    await nothingWritten(w, before);
+    expect((await start(w, next)).status).toBe(201);
+    expect((await save(w, draft.id, body)).status).toBe(200);
+  });
+
   it('TC-R1-108-03 each route needs a staff session, and the candidate group has no route', async () => {
     const w = world();
     const draft = await d1(w);
@@ -133,5 +159,32 @@ describe('the access to the configuration drafts', () => {
       }
       await nothingWritten(w, before);
     });
+  });
+
+  it('TC-R1-108-04 a write from another origin or with another content type is refused', async () => {
+    const w = world();
+    const draft = await d1(w);
+    const cookie = await w.cookie('SA1');
+    const writes = callsOf(draft.id).slice(3);
+    expect(writes).toHaveLength(2);
+    const before = await stateOf(w);
+    for (const [method, path, body] of writes) {
+      for (const origin of [null, EVIL_ORIGIN]) {
+        const res = await w.M.send(method, path, { cookie, origin, body });
+        expect(res.status, `${path} ${String(origin)}`).toBe(403);
+      }
+      const res = await w.M.send(method, path, {
+        cookie,
+        origin: CONSOLE_ORIGIN,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'revision=1&part=names&driveCode=kp_cons_2028',
+      });
+      expectError(res, 415, 'unsupported_media_type');
+    }
+    await nothingWritten(w, before);
+    for (const [method, path, body] of writes) {
+      const res = await w.M.send(method, path, { cookie, body });
+      expect(res.status, res.text).toBeLessThan(300);
+    }
   });
 });

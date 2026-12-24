@@ -240,10 +240,11 @@ export async function putSource(
   if (input.testSet === false) return;
   const candidates = JSON.parse(decode(files.candidates)) as JsonObject;
   candidates.driveCode = code;
+  const openPoints = files.openPoints === null ? null : decode(files.openPoints);
   await w.pg.guardOff(CENTRAL, (c) =>
     c.query(
-      'insert into public.drive_config_test_set (drive_code, version, candidates, open_points) values ($1, $2, $3, null)',
-      [code, version, JSON.stringify(candidates)],
+      'insert into public.drive_config_test_set (drive_code, version, candidates, open_points) values ($1, $2, $3, $4)',
+      [code, version, JSON.stringify(candidates), openPoints],
     ),
   );
 }
