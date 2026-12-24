@@ -230,7 +230,7 @@ describe('the parts of a package', () => {
     expect(readParts(join(repoRoot, 'packages/repo-tests/does-not-exist'))).toEqual([]);
   });
 
-  it('TC-R1-123-04 each API test file is in exactly 1 part, also a new file', async () => {
+  it('TC-R1-123-04 each API test file is in exactly 1 part, also a new file', () => {
     // The same file names and configurations, and 1 more test file. vitest reads no file to make
     // the list, so the files are empty.
     const real = listTestFiles(API);
@@ -282,8 +282,10 @@ describe('the configuration of the API parts', () => {
   it('TC-R1-123-12 a part differs from the whole run only in the limits and the coverage report', async () => {
     const whole = await configOf('vitest.config.ts');
     const part = await configOf('vitest.part.config.ts');
-    const { thresholds: _limits, reporter: _reporter, ...coverage } = whole.test.coverage;
-    expect(part.test).toEqual({ ...whole.test, coverage: { ...coverage, reporter: [] } });
+    expect(part.test).toEqual({
+      ...whole.test,
+      coverage: { ...whole.test.coverage, thresholds: {}, reporter: [] },
+    });
     // No retry, no run without tests, no `only`, and no option that hides a failure.
     for (const name of ['retry', 'passWithNoTests', 'allowOnly', 'bail']) {
       expect(whole.test).not.toHaveProperty(name);
