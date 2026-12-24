@@ -3827,6 +3827,9 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 .rb-portal :is(.rb-start-body, .rb-drive-card) .rb-notice p > .rb-btn-tertiary {
   padding-left: 0;
 }
+.rb-portal .rb-inner-head + .rb-notice p > .rb-btn-tertiary {
+  padding-left: 0;
+}
 .rb-portal .rb-start-foot {
   display: flex;
   flex-wrap: wrap;

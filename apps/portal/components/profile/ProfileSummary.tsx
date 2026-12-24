@@ -1,7 +1,7 @@
 // The summary strip of p08 in layout A (R1-78, revamp §6.5): a compact row with the initials, the
-// name, the registration number, the 2 verified contacts, and the count of complete sections with
-// a progress bar. The count leaves out a section
-// that misses a value of the final submit (R1-61 P19); the text "You can apply" keeps the start
+// name, the registration number, the 2 verified contacts, and the progress bar of the complete
+// sections. The count shows as text in the page head only (R1-121); here it is the name of the bar.
+// It leaves out a section that misses a value of the final submit (R1-61 P19); the text "You can apply" keeps the start
 // rule (each of the 5 sections in completeSections).
 import { Icon, Identifier, formatNumber, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
@@ -52,13 +52,8 @@ export function ProfileSummary({
         </p>
       </div>
       <div className="rb-profile-meter">
-        <p>
-          <strong>{complete}</strong>
-          {canApply ? <span>{t(lang, 'profile.canApply')}</span> : null}
-        </p>
-        <progress max={SECTION_COUNT} value={completeCount} aria-label={complete}>
-          {complete}
-        </progress>
+        {canApply ? <p>{t(lang, 'profile.canApply')}</p> : null}
+        <progress max={SECTION_COUNT} value={completeCount} aria-label={complete} />
       </div>
     </div>
   );
