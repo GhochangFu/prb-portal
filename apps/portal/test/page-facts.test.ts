@@ -1,0 +1,115 @@
+// R1-104: a fact in a help or policy text is equal to the constant or to the default setting of the
+// product. When a default changes, change the text and ask the Board about a policy text.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { PASSWORD_MIN } from '@prb/accounts/password';
+import { DEVICE_COOKIE_MAX_AGE_SECONDS } from '@prb/bot-check';
+import { loadOtpConfig } from '@prb/notify';
+import { resolveDisplayPost, t, TEXT_SIZES, THEMES } from '@prb/ui';
+import { describe, expect, it } from 'vitest';
+import account from '../i18n/account.en.json' with { type: 'json' };
+import { committedTexts, type Block, type TextName } from '../lib/page-texts.js';
+
+const TEXTS = committedTexts();
+const root = new URL('../../../', import.meta.url);
+const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, root)), 'utf8');
+
+function answer(start: string): string {
+  const blocks: Block[] = TEXTS.help.en.sections.flatMap((section) => [...section.blocks]);
+  const all = blocks.flatMap((b) => (typeof b === 'object' && 'questions' in b ? b.questions : []));
+  const found = all.filter((q) => q.question.startsWith(start));
+  expect(found, start).toHaveLength(1);
+  return found[0]?.answer ?? '';
+}
+
+function section(name: TextName, id: string): string {
+  const found = TEXTS[name].en.sections.find((s) => s.id === id);
+  expect(found, `${name} ${id}`).toBeDefined();
+  return JSON.stringify(found);
+}
+
+/** The default of a setting of the candidate API: the third value of wholeNumber(). */
+function apiDefault(name: string): number {
+  const found = new RegExp(`${name}: wholeNumber\\(\\d+, \\d+, (\\d+)\\)`).exec(
+    read('apps/api/src/config.ts'),
+  );
+  expect(found, name).not.toBeNull();
+  return Number(found?.[1]);
+}
+
+describe('the facts of the texts', () => {
+  it('TC-R1-104-32 the times and the limit of the codes', () => {
+    const otp = loadOtpConfig({
+      OTP_HMAC_KEY: 'x'.repeat(32),
+      NOTIFY_JOB_KEY: Buffer.alloc(32).toString('base64'),
+    });
+    const text = answer('I did not get the OTP');
+    expect(text).toContain(`Wait ${String(otp.resendCooldownSeconds)} seconds`);
+    expect(text).toContain(`A code is valid for ${String(otp.otpTtlSeconds / 60)} minutes.`);
+    expect(otp.recipientWindowSeconds).toBe(3600);
+    expect(text).toContain(`at most ${String(otp.recipientLimit)} codes in 1 hour`);
+  });
+
+  it('TC-R1-104-33 the password, the session, the cookies and the display settings', () => {
+    expect(answer('Which password')).toContain(`at least ${String(PASSWORD_MIN)} characters`);
+    const idle = `${String(apiDefault('SESSION_IDLE_SECONDS') / 60)} minutes with no activity`;
+    const longest = `${String(apiDefault('SESSION_ABSOLUTE_SECONDS') / 3600)} hours`;
+    const cookies = section('privacy', 'cookies');
+    for (const text of [answer('Why did the portal log me out'), cookies]) {
+      expect(text).toContain(idle);
+      expect(text).toContain(longest);
+    }
+    const days = String(apiDefault('LOGIN_TRUST_SECONDS') / 86400);
+    expect(cookies).toContain(`It stays for ${days} days.`);
+    expect(DEVICE_COOKIE_MAX_AGE_SECONDS).toBe(365 * 86400);
+    expect(cookies).toContain('It stays for up to 1 year.');
+    expect(cookies).toContain('until you close the browser');
+    const { setCookies } = resolveDisplayPost(
+      { theme: 'dark', size: '120', returnTo: '/' },
+      { secure: true },
+    );
+    expect(setCookies).toHaveLength(1);
+    expect(setCookies.join('\n')).not.toMatch(/max-age|expires/i);
+
+    const names = [
+      t('en', 'shell.themeLight'),
+      t('en', 'shell.themeDark'),
+      t('en', 'shell.themeContrast'),
+    ];
+    expect(names).toHaveLength(THEMES.length);
+    expect(JSON.stringify(TEXTS.accessibility.en)).toContain(
+      `${String(TEXT_SIZES.length)} text sizes and ${String(THEMES.length)} colour themes: ` +
+        `${String(names[0])}, ${String(names[1])} and ${String(names[2])}.`,
+    );
+  });
+
+  it('TC-R1-104-42 the names of the controls are those of the screens', () => {
+    const forgot = answer('I forgot my password');
+    expect(forgot).toContain(`"${account['account.logIn.forgot']}"`);
+    const change = answer('How can I change my mobile');
+    expect(change).toContain(`"${account['account.contact.changeMobile']}"`);
+    expect(change).toContain(`"${account['account.contact.changeEmail']}"`);
+    const submitted = answer('How do I know that my application');
+    expect(submitted).toContain(`"${t('en', 'submitted.title')}"`);
+    expect(submitted).toContain(`"${t('en', 'nav.applications')}"`);
+    expect(submitted).toContain(`"${t('en', 'status.submitted')}"`);
+  });
+
+  it('TC-R1-104-34 the data is kept for 10 years, in the policy and in the design', () => {
+    expect(section('privacy', 'how-long-we-keep-it')).toContain(
+      'We keep the data of an application, and the records of changes, for 10 years after the end of the recruitment.',
+    );
+    const design = read('docs/superpowers/specs/2026-12-05-prb-portal-design.md');
+    const lines = design.split('\n');
+    const retention = design.slice(design.indexOf('5. **Retention.**')).split('\n\n')[0] ?? '';
+    const messages = design.slice(
+      design.indexOf('The worker writes one row of `notification_log`'),
+    );
+    const row = lines.find((line) => line.startsWith('| 3 ')) ?? '';
+    for (const part of [retention, messages.split('\n\n')[0] ?? '', row]) {
+      expect(part).toMatch(/10\s+years/);
+      expect(part).toContain('2026-12-24');
+      expect(part).not.toMatch(/is an open item|is open item/);
+    }
+  });
+});
