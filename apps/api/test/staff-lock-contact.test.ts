@@ -227,8 +227,9 @@ describe('the change of the password and an unlock', () => {
       cookie,
       body: { currentPassword: CANDIDATE_PASSWORD, newPassword: NEW_PASSWORD },
     });
-    expect(res.status, res.text).toBe(422);
+    expectError(res, 422, 'current_password_wrong');
     expect(await rowOf(w, account.id)).toEqual(before);
+    expect(await w.auditEvents('account.password_change')).toEqual([]);
     expectWrong401(await loginFrom(c, account.mobile, NEW_PASSWORD, ipn(1)));
   });
 });

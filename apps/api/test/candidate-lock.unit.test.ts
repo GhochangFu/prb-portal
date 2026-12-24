@@ -50,7 +50,7 @@ describe('the staff lock with no database', () => {
     for (const action of ['account.login_locked', 'account.login_unlock']) {
       expect(Object.values(LOCK_ACTIONS)).not.toContain(action);
     }
-    // The log events and the error codes: a line of the login that names 1 kind never names the other.
+    // The log events and the error codes in the sources have their own names.
     const read = (path: string): string =>
       readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
     const lockService = read('candidate-lock/candidate-lock.service.ts');

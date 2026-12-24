@@ -74,6 +74,8 @@ const context = (action: string): AuditContext => ({
   ip: '203.0.113.7',
   reason: REASON,
 });
+// The ends move by 1 ms when the clock is late.
+const later = (date: Date, ms: number): Date => new Date(date.getTime() + ms);
 const lock = (now: Date, reason = REASON) =>
   withAudit(admin, context('account.staff_lock'), (trx) =>
     setStaffLock(trx, { id: account.id, staffId, reason, now }),
@@ -103,7 +105,7 @@ describe('the staff lock of an account (R1-116)', () => {
     expect(await findStaffLock(admin, account.id)).toEqual({ ...view, lock: null });
     expect(await findAccountById(world.db, account.id)).toEqual({
       ...account,
-      access: { locked: false, endedAt: at(60) },
+      access: { locked: false, endedAt: at(60), passwordEnded: true },
     });
     // No account.
     const none = randomUUID();
@@ -118,28 +120,32 @@ describe('the staff lock of an account (R1-116)', () => {
     });
   });
 
-  it('TC-R1-116-08 (clock) the end of the access never goes back when the clock of a server is late', async () => {
+  it('TC-R1-116-08 (clock) the end of the access always moves, also when the clock of a server is late', async () => {
     await lock(at(100));
     await unlock(at(50));
     expect(await findAccountAccess(world.db, account.id)).toEqual({
       locked: false,
-      endedAt: at(100),
+      endedAt: later(at(100), 1),
+      passwordEnded: true,
     });
     expect(await lock(at(60))).toEqual({ status: 'locked' });
     expect(await findAccountAccess(world.db, account.id)).toEqual({
       locked: true,
-      endedAt: at(100),
+      endedAt: later(at(100), 2),
+      passwordEnded: true,
     });
   });
 
   it('TC-R1-116-17 (rule) a session that started at or before the end of the access does not work', async () => {
-    const open = { locked: false, endedAt: null };
+    const open = { locked: false, endedAt: null, passwordEnded: false };
     expect(sessionEnded(open, 0)).toBe(false);
-    const ended = { locked: false, endedAt: at(60) };
+    const ended = { locked: false, endedAt: at(60), passwordEnded: false };
     expect(sessionEnded(ended, at(60).getTime() - 1)).toBe(true);
     expect(sessionEnded(ended, at(60).getTime())).toBe(true);
     expect(sessionEnded(ended, at(60).getTime() + 1)).toBe(false);
-    expect(sessionEnded({ locked: true, endedAt: at(60) }, at(90).getTime())).toBe(true);
+    expect(sessionEnded({ ...ended, locked: true }, at(90).getTime())).toBe(true);
+    // No session is right before the candidate has a new password, also from a clock that is ahead.
+    expect(sessionEnded({ ...ended, passwordEnded: true }, at(90).getTime())).toBe(true);
     expect(await findAccountAccess(world.db, account.id)).toEqual(open);
     expect(await findAccountAccess(world.db, randomUUID())).toBeUndefined();
     expect(await findAccountAccess(world.db, 'x')).toBeUndefined();
@@ -196,6 +202,7 @@ describe('the staff lock of an account (R1-116)', () => {
     expect(await findAccountAccess(world.db, account.id)).toEqual({
       locked: true,
       endedAt: at(100),
+      passwordEnded: true,
     });
     await unlock(at(20));
     const found = await findAccountById(world.db, account.id);
@@ -218,7 +225,7 @@ describe('the staff lock of an account (R1-116)', () => {
     expect(await change((trx) => updateContact(trx, { ...input, alsoLocked: true }))).toBe(true);
     expect(await findAccountById(world.db, account.id)).toMatchObject({
       mobile: '9876533333',
-      access: { locked: true, endedAt: at(10) },
+      access: { locked: true, endedAt: at(10), passwordEnded: true },
     });
   });
 
@@ -226,7 +233,11 @@ describe('the staff lock of an account (R1-116)', () => {
     let locked: Promise<unknown> | undefined;
     let done = false;
     await change(async (trx) => {
-      expect(await holdAccountAccess(trx, account.id)).toEqual({ locked: false, endedAt: null });
+      expect(await holdAccountAccess(trx, account.id)).toEqual({
+        locked: false,
+        endedAt: null,
+        passwordEnded: false,
+      });
       locked = lock(at(10)).then(() => {
         done = true;
       });
@@ -236,7 +247,11 @@ describe('the staff lock of an account (R1-116)', () => {
     await locked;
     expect(done).toBe(true);
     await change(async (trx) => {
-      expect(await holdAccountAccess(trx, account.id)).toEqual({ locked: true, endedAt: at(10) });
+      expect(await holdAccountAccess(trx, account.id)).toEqual({
+        locked: true,
+        endedAt: at(10),
+        passwordEnded: true,
+      });
       expect(await holdAccountAccess(trx, randomUUID())).toBeUndefined();
       expect(await holdAccountAccess(trx, 'x')).toBeUndefined();
     });

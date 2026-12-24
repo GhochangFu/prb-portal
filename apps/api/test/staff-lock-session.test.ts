@@ -1,6 +1,8 @@
 // The staff lock ends the access of the candidate (R1-116, rule 3): the database is the authority. A
 // session or a trust from before the lock or the unlock does not work, also when Redis keeps it, and
 // no route works when the state of the account is not known.
+import { UnauthorizedException } from '@nestjs/common';
+import type express from 'express';
 import type request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -15,9 +17,17 @@ import {
   useAccountWorld,
   type ApiApp,
 } from './account-world.js';
+import { attachSession, sessionAccountOf } from '../src/account/request.js';
+import { PASSWORD } from './account-flows.js';
 import { loginOn, jar, lock as loginLock } from './login-trust-world.js';
 import { ipn, runtimeOf } from './login-lock-world.js';
-import { useStaffLocks } from './staff-lock-world.js';
+import {
+  completeReset,
+  forcedSession,
+  resetToken,
+  rowOf,
+  useStaffLocks,
+} from './staff-lock-world.js';
 import { proxyOf } from './tcp-proxy.js';
 
 const world = useAccountWorld();
@@ -93,6 +103,49 @@ describe('the staff lock ends the access', () => {
     const res = await loginOn(c, device, A1, P1, ipn(90));
     expectError(res, 429, 'too_many_requests');
     expect(eventsOf(c, 'login_lock_trusted')).toEqual([]);
+  });
+
+  it('TC-R1-116-19 (clock) a session from a clock that is ahead does not work after the unlock, before the new password', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    // The candidate group is 100 seconds ahead of the admin group.
+    w.at(100);
+    const cookie = await w.login(c, A1, P1);
+    w.at(10);
+    await locks.lock(w, a1.id);
+    w.at(20);
+    await locks.unlock(w, a1.id);
+    const row = await rowOf(w, a1.id);
+    const change = await c.send('put', PASSWORD, {
+      cookie,
+      body: { currentPassword: P1, newPassword: P2 },
+    });
+    expectError(change, 401, 'unauthorized');
+    expectError(await read(c, await forcedSession(c, a1.id)), 401, 'unauthorized');
+    expect(await rowOf(w, a1.id)).toEqual(row);
+    expect((await completeReset(c, A1, await resetToken(w, A1), P2)).status).toBe(204);
+    w.at(30);
+    expect((await read(c, await w.login(c, A1, P2))).status).toBe(200);
+  });
+
+  it('TC-R1-116-19 (reads) a lock and an unlock between the check of the session and the read of the account give 401', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    w.at(1);
+    const { db, sessions } = runtimeOf(c);
+    const token = (await forcedSession(c, a1.id)).split('=')[1] ?? '';
+    const record = await sessions.use(token, { touch: false });
+    if (record === undefined) throw new Error('no session');
+    // LoginGuard found the session, and then the lock and the unlock commit.
+    const req = { headers: {} } as express.Request;
+    attachSession(req, token, record);
+    expect((await sessionAccountOf({ db, sessions }, req)).account.id).toBe(a1.id);
+    await locks.lock(w, a1.id);
+    await expect(sessionAccountOf({ db, sessions }, req)).rejects.toThrow(UnauthorizedException);
+    await locks.unlock(w, a1.id);
+    await expect(sessionAccountOf({ db, sessions }, req)).rejects.toThrow(UnauthorizedException);
   });
 
   it('TC-R1-116-23 PostgreSQL does not answer: no route works, and the same session works after the repair', async () => {

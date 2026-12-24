@@ -182,6 +182,7 @@ describe('the password reset of an account with a staff lock', () => {
     expectError(second, 422, 'verification_invalid');
     expect(await rowOf(w, a1.id)).toEqual(row);
     expectWrong401(await loginFrom(c, A1, P1, ipn(1)));
+    expect(await w.auditEvents('account.password_reset')).toEqual([]);
     w.at(200);
     expect((await completeReset(c, A1, await resetToken(w, A1), P2)).status).toBe(204);
   });
