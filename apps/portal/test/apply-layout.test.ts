@@ -234,67 +234,74 @@ function withSectionCount(n: number, states: readonly State[]): DraftView {
 }
 
 describe('the head and the stepper of the condensed application steps', () => {
-  it('TC-R1-97-65 the stepper has the sections of the file and 2 more steps', () => {
-    for (const lang of ['en', 'bn'] as const) {
+  // 1 test for each language and count: the whole matrix in 1 test was too slow on a busy runner.
+  it.each([
+    ['en', 1],
+    ['en', 3],
+    ['en', 5],
+    ['bn', 1],
+    ['bn', 3],
+    ['bn', 5],
+  ] as const)(
+    'TC-R1-97-65 the stepper has the sections of the file and 2 more steps (%s, %i sections)',
+    (lang, n) => {
       const stateWords = ['completed', 'inProgress', 'notStarted'].map((state) =>
         t(lang, `frame.${state as 'completed' | 'inProgress' | 'notStarted'}`),
       );
-      for (const n of [1, 3, 5]) {
-        for (const at of new Set([0, Math.floor(n / 2), n - 1])) {
-          // The sections before the current step are complete, the others are not started.
-          const states = Array.from({ length: n }, (_, index): State =>
-            index < at ? 'complete' : 'not_started',
-          );
-          const view = withSectionCount(n, states);
-          const label = `${lang} ${String(n)} sections, step ${String(at + 1)}`;
-          const { container } = screen(view, lang, view.form.sections[at]?.id);
-          const items = [...container.querySelectorAll('.rb-hstepper-list > li')];
-          expect(
-            items.map((item) => textOf(item.querySelector('.rb-hstep-name'))),
-            label,
-          ).toEqual([
-            ...view.form.sections.map((section) => section.title[lang]),
-            t(lang, 'upload.stepTitle'),
-            t(lang, 'apply.step.preview'),
-          ]);
-          const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
-          expect(current, label).toEqual([items[at]]);
-          for (const [index, item] of items.entries()) {
-            const word = textOf(item.querySelector('.rb-hstep-state'));
-            const link = item.querySelector('a')?.getAttribute('href') ?? undefined;
-            const where = `${label} item ${String(index + 1)}`;
-            // The upload step is complete in this draft (the files and the 2 declarations).
-            const done = index < at || index === n;
-            const id = index === n ? 'uploads' : view.form.sections[index]?.id;
-            const prefix = lang === 'bn' ? '/bn' : '';
-            expect(link, where).toBe(done ? `${prefix}${H(id ?? '')}` : undefined);
-            if (index === n + 1) expect(word, where).toBe(t(lang, 'stepper.locked'));
-            else expect(word, where).toBe(stateWords[done ? 0 : index === at ? 1 : 2]);
-          }
-          const [step, total] = [formatNumber(at + 1, lang), formatNumber(n + 2, lang)];
-          expect(textOf(container.querySelector('.rb-stepcard-step')), label).toBe(
-            t(lang, 'frame.stepOf', { n: step, total }),
-          );
-          expect(textOf(container.querySelector('.rb-hstepper-line > span')), label).toBe(
-            t(lang, 'frame.progress', {
-              n: step,
-              total,
-              step: view.form.sections[at]?.title[lang] ?? '',
-            }),
-          );
-          cleanup();
-        }
-        // Each section is complete: the preview is not locked, and it is not a link as before.
-        const done = withSectionCount(n, []);
-        const last = screen(done, lang, done.form.sections[0]?.id).container.querySelector(
-          '.rb-hstepper-list > li:last-child',
+      for (const at of new Set([0, Math.floor(n / 2), n - 1])) {
+        // The sections before the current step are complete, the others are not started.
+        const states = Array.from({ length: n }, (_, index): State =>
+          index < at ? 'complete' : 'not_started',
         );
-        expect(textOf(last?.querySelector('.rb-hstep-state'))).toBe(t(lang, 'frame.notStarted'));
-        expect(last?.querySelector('a')).toBeNull();
+        const view = withSectionCount(n, states);
+        const label = `${lang} ${String(n)} sections, step ${String(at + 1)}`;
+        const { container } = screen(view, lang, view.form.sections[at]?.id);
+        const items = [...container.querySelectorAll('.rb-hstepper-list > li')];
+        expect(
+          items.map((item) => textOf(item.querySelector('.rb-hstep-name'))),
+          label,
+        ).toEqual([
+          ...view.form.sections.map((section) => section.title[lang]),
+          t(lang, 'upload.stepTitle'),
+          t(lang, 'apply.step.preview'),
+        ]);
+        const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
+        expect(current, label).toEqual([items[at]]);
+        for (const [index, item] of items.entries()) {
+          const word = textOf(item.querySelector('.rb-hstep-state'));
+          const link = item.querySelector('a')?.getAttribute('href') ?? undefined;
+          const where = `${label} item ${String(index + 1)}`;
+          // The upload step is complete in this draft (the files and the 2 declarations).
+          const done = index < at || index === n;
+          const id = index === n ? 'uploads' : view.form.sections[index]?.id;
+          const prefix = lang === 'bn' ? '/bn' : '';
+          expect(link, where).toBe(done ? `${prefix}${H(id ?? '')}` : undefined);
+          if (index === n + 1) expect(word, where).toBe(t(lang, 'stepper.locked'));
+          else expect(word, where).toBe(stateWords[done ? 0 : index === at ? 1 : 2]);
+        }
+        const [step, total] = [formatNumber(at + 1, lang), formatNumber(n + 2, lang)];
+        expect(textOf(container.querySelector('.rb-stepcard-step')), label).toBe(
+          t(lang, 'frame.stepOf', { n: step, total }),
+        );
+        expect(textOf(container.querySelector('.rb-hstepper-line > span')), label).toBe(
+          t(lang, 'frame.progress', {
+            n: step,
+            total,
+            step: view.form.sections[at]?.title[lang] ?? '',
+          }),
+        );
         cleanup();
       }
-    }
-  });
+      // Each section is complete: the preview is not locked, and it is not a link as before.
+      const done = withSectionCount(n, []);
+      const last = screen(done, lang, done.form.sections[0]?.id).container.querySelector(
+        '.rb-hstepper-list > li:last-child',
+      );
+      expect(textOf(last?.querySelector('.rb-hstep-state'))).toBe(t(lang, 'frame.notStarted'));
+      expect(last?.querySelector('a')).toBeNull();
+      cleanup();
+    },
+  );
 
   it('TC-R1-97-66 (unit) the values of the profile are in 1 read card, the answers are not', () => {
     const base = draftView(CODE);
