@@ -17,6 +17,7 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { accountHasEmail, accountHasMobile, findAccountContacts } from '@prb/accounts';
 import { endOfIstDay, errorFields, istClock, istDay, withAudit } from '@prb/audit';
@@ -87,6 +88,9 @@ function refusalOf(error: ContactRequestError, now: Date): HttpException {
       return new CodedHttpException(404, 'candidate_not_found');
     case 'bad_input':
       return new BadRequestException();
+    // The account was disabled after the guard of the session (R1-115): the answer of the guard.
+    case 'staff_not_found':
+      return new UnauthorizedException();
     default:
       throw error;
   }
@@ -135,7 +139,9 @@ export class ContactRequestService {
   // The recent second factor comes first, before any read: 403 second_factor_required.
   // 400, 404 candidate_not_found, 409 account_exists (with the field), account_on_hold,
   // account_linked, request_open, request_not_open and email_required, 429 daily_limit_reached (no
-  // row, no audit event and no job), and 503 notice_failed (the request is invalid).
+  // row, no audit event and no job), and 503 notice_failed (the request is invalid). 401 when the
+  // staff account was disabled after the guard. A disable after transaction 1 ends the request: 409
+  // request_not_open.
   create(call: ContactCall, input: CreateInput): Promise<CreateAnswer> {
     return this.guarded(call, async () => {
       await call.requireRecentFactor(this.runtime);
