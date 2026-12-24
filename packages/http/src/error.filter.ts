@@ -162,6 +162,10 @@ export type HttpErrorCode =
   | 'request_not_open' // 409: the request of the ID is not open
   | 'daily_limit_reached' // 429: with Retry-After
   | 'notice_failed' // 503: a warning did not come into the queue; the request is invalid
+  // The codes of the staff lock of a candidate account (R1-116). They are not the login delay.
+  | 'account_staff_locked' // 403: the right password of an account with a staff lock
+  | 'already_locked' // 409: the account has a staff lock
+  | 'not_locked' // 409: the account has no staff lock
   // The codes of the master data (R1-107).
   | 'master_not_found' // 404
   | 'master_duplicate' // 409: a row with the code exists

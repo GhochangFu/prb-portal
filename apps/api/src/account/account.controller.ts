@@ -7,8 +7,9 @@ import {
   Inject,
   InternalServerErrorException,
   Req,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { findAccountById, type CandidateAccount } from '@prb/accounts';
+import { findAccountById, sessionEnded, type CandidateAccount } from '@prb/accounts';
 import { errorFields } from '@prb/audit';
 import { LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
@@ -49,6 +50,8 @@ export class AccountController {
       throw new InternalServerErrorException();
     }
     if (account === undefined) return this.endSession(req, token);
+    // A staff lock (R1-116) after the check of LoginGuard.
+    if (sessionEnded(account.access, record.createdAt)) throw new UnauthorizedException();
     return {
       registrationNumber: account.registrationNo,
       name: account.name,

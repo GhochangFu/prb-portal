@@ -34,27 +34,9 @@ import {
   sendOf,
 } from './account-flows.js';
 import { routesOf } from './helpers.js';
+import { PUBLIC_ROUTES } from './public-routes.js';
 
 const world = useAccountWorld();
-
-// The routes that need no session (TC-R1-06-58).
-const PUBLIC_ROUTES = [
-  'GET /health',
-  'GET /candidate/v1/meta',
-  'POST /candidate/v1/bot-check/challenge',
-  'POST /candidate/v1/registration/start',
-  'POST /candidate/v1/registration/email',
-  'POST /candidate/v1/registration/complete',
-  'POST /candidate/v1/session',
-  'POST /candidate/v1/password-reset/otp',
-  'POST /candidate/v1/password-reset/verify',
-  'POST /candidate/v1/password-reset/complete',
-  // R1-105: the codes and the completion of a contact change request of the staff.
-  'POST /candidate/v1/contact-request/codes',
-  'POST /candidate/v1/contact-request/complete',
-  // R1-97: the public facts of the published drives.
-  'GET /candidate/v1/public/drives',
-].sort();
 
 // All routes of the candidate group: the public routes and the routes with a session. Pre-flight
 // ruling S5: the list has 18 routes (10 + 8); a new route makes the test fail on purpose. R1-12

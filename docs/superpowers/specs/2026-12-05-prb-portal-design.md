@@ -348,6 +348,11 @@ Rules:
      enters both new values.
   5. When both are lost, the change waits 24 hours after the warning. When 1 is lost, it does not
      wait.
+- A super admin locks and unlocks a candidate account that another person took over, with a reason
+  and the audit log (R1-116; owner answer Q15 of 2026-12-23). The lock ends the sessions. A locked
+  account cannot log in or refuse a contact change request, but the candidate can complete that
+  request with the 2 codes. After the unlock, the candidate sets a new password with the password
+  reset.
 - The proof (owner answer of 2026-12-23) is a Madhyamik admit card, Aadhaar card, voter ID card, PAN
   card, driving licence or passport. The Board confirms the list before the go-live. For each one
   except the Madhyamik admit card, staff enter only the last 4 characters of the number: the system
@@ -624,7 +629,7 @@ The copy of the verification result into `DAT_DataForAdmit` is also not in the c
 | Role         | Functions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Candidate    | Register, apply, pay, edit in an edit window, submit a caste change, upload documents, download admit cards, see results. The portal opens the functions stage by stage.                                                                                                                                                                                                                                                                                                                 |
-| Super admin  | Configure drives and stages, freeze the application data, allocate the verification work, lock the verification, run the centre and venue allocation, generate the admit cards, import data, run calculations, approve stage moves, manage staff accounts, open, see and cancel the requests to change a lost mobile number or e-mail address (R1-105), keep the master data: the states and the areas (R1-107).                                                                         |
+| Super admin  | Configure drives and stages, freeze the application data, allocate the verification work, lock the verification, run the centre and venue allocation, generate the admit cards, import data, run calculations, approve stage moves, manage staff accounts, open, see and cancel the requests to change a lost mobile number or e-mail address (R1-105), lock and unlock a candidate account with a reason (R1-116), keep the master data: the states and the areas (R1-107).             |
 | PRB admin    | See the dashboards of all drives, confirm stage results, read the audit log, remove a wrong link of 2 candidate accounts with a reason code and a reason text (§7; owner answer Q3 A of 2026-12-10, R1-50), find a candidate (name, date of birth and masked contact values) and open a request to change a lost mobile number or e-mail address (R1-105). A new request can replace the open request of the candidate, also one of another staff member. Read the master data (R1-107). |
 | VLE operator | Register a candidate and fill the application at an e-Sahaj kiosk, with an OTP to the candidate (§8.7). Only in drives that switch on the e-Sahaj channel.                                                                                                                                                                                                                                                                                                                               |
 | PRB user     | Only the tasks that the super admin gives: application verification at one level of the chain and in one scope (§9.5), helpdesk search, document check, interview marks, payment reconciliation, caste-change review, duplicate check. Each permission applies to one drive, and when necessary to one board or venue.                                                                                                                                                                   |
@@ -633,8 +638,8 @@ My calls:
 
 - Each staff member has a personal account. No shared accounts.
 - Each staff login uses a second factor from an authenticator app. No fixed OTP.
-- The create and the cancel of a contact change request (R1-105) need a second factor of the last
-  300 s.
+- The create and the cancel of a contact change request (R1-105), and the lock and the unlock of a
+  candidate account (R1-116), need a second factor of the last 300 s.
 - A PRB user sees only the data that the task needs.
 - The API checks each permission on the server for each request. It does not trust IDs from the browser.
 

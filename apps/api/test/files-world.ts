@@ -9,6 +9,7 @@
 import {
   DeleteObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -323,6 +324,13 @@ export async function rootPut(key: string, bytes: Uint8Array, contentType: strin
 }
 
 // The store has an object at the key (HeadObject with the root keys).
+// The key and the ETag (a digest of the bytes) of each object of the files bucket.
+export async function objectList(): Promise<string[]> {
+  const listed = await rootClient().send(new ListObjectsV2Command({ Bucket: store().filesBucket }));
+  if (listed.IsTruncated === true) throw new Error('more than 1 page of objects');
+  return (listed.Contents ?? []).map(({ Key, ETag }) => `${Key ?? ''} ${ETag ?? ''}`).sort();
+}
+
 export async function objectExists(key: string): Promise<boolean> {
   try {
     await rootClient().send(new HeadObjectCommand({ Bucket: store().filesBucket, Key: key }));

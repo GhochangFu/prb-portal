@@ -111,6 +111,7 @@ describe('the support of the test world', () => {
       '0033_notification_text',
       '0034_master_manage',
       '0035_staff_disabled_requests',
+      '0036_candidate_staff_lock',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

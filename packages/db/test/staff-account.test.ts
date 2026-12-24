@@ -224,6 +224,7 @@ describe('R1-07 the central staff tables', () => {
         '0033_notification_text',
         '0034_master_manage',
         '0035_staff_disabled_requests',
+        '0036_candidate_staff_lock',
       ],
     });
 

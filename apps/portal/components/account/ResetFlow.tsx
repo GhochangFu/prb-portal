@@ -34,6 +34,7 @@ const PASSWORD_CODES: Readonly<Record<string, AccountMessageKey>> = {
   password_too_short: 'account.error.passwordTooShort',
   password_too_long: 'account.error.passwordTooLong',
   password_personal_data: 'account.error.passwordPersonalData',
+  password_same: 'account.error.passwordSame',
 };
 
 function valueOf(form: HTMLFormElement, name: string): string {

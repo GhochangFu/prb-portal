@@ -137,6 +137,8 @@ export function accountErrorKey(
       return { key: 'account.error.currentPasswordWrong' };
     case 'password_same':
       return { key: 'account.error.passwordSame' };
+    case 'account_staff_locked':
+      return { key: 'account.error.staffLocked' };
     default:
       return { key: 'account.error.server' };
   }

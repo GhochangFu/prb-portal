@@ -1054,6 +1054,58 @@ export const CONTACT_TEXT = {
   },
 } as const;
 
+// The staff lock of a candidate account (R1-116). It is not the sign-in delay of R1-46.
+export const LOCK_TEXT = {
+  title: 'Account lock – WBPRB Admin Console',
+  heading: 'Account lock',
+  backToCandidate: 'Back to the candidate',
+  state: 'Lock state',
+  locked: 'Locked',
+  notLocked: 'Not locked',
+  lockedAt: 'Locked since',
+  lockedBy: 'Locked by',
+  lockReason: 'Reason of the lock',
+  unreadable: 'The lock state cannot be shown now. Load the page again.',
+  drivesTitle: 'A drive closes soon',
+  drivesLead:
+    'A candidate with a locked account cannot submit an application. These drives close in the next 72 hours:',
+  reason: 'Reason',
+  reasonHint:
+    'For example the ticket number. Do not write a contact value or the number of a document.',
+  confirmLegend: 'Confirm',
+  lock: {
+    heading: 'Lock this account',
+    lead: [
+      'The candidate is logged out on each device. The candidate cannot log in, reset the password, change a contact value, save, submit or edit until a super admin unlocks the account.',
+      'Submitted applications do not change, and staff can continue to work on them. A contact change request stays possible. The candidate gets no message.',
+    ],
+    enterReason: 'Enter the reason of the lock',
+    confirmLabel: 'I want to lock this account',
+    confirmError: 'Confirm that you want to lock this account',
+    submit: 'Lock this account',
+    renewed: 'The code is correct. Lock the account again.',
+  },
+  unlock: {
+    heading: 'Unlock this account',
+    lead: [
+      'Unlock the account only when the contact values are the values of the candidate: the password reset sends its codes to them.',
+      'The old password does not work after the unlock. The candidate must set a new password with the password reset. The candidate gets no message.',
+    ],
+    enterReason: 'Enter the reason of the unlock',
+    confirmLabel: 'I want to unlock this account',
+    confirmError: 'Confirm that you want to unlock this account',
+    submit: 'Unlock this account',
+    renewed: 'The code is correct. Unlock the account again.',
+  },
+  notices: {
+    locked: 'The account is locked. The candidate gets no message.',
+    unlocked:
+      'The account is not locked now. The old password does not work. The candidate must set a new password with the password reset. The candidate gets no message.',
+    'already-locked': 'The account was locked before. The page shows its current state.',
+    'not-locked': 'The account was not locked any more. The page shows its current state.',
+  },
+} as const;
+
 // The texts of the master data pages (R1-107).
 export const MASTER_TEXT = {
   title: 'Master data – WBPRB Admin Console',

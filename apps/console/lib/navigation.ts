@@ -95,6 +95,11 @@ export function allowsInDrive(me: MeLike, code: string, driveCode: string): bool
   return allows(me.role, grantsOf(me), code, { kind: 'drive', driveCode });
 }
 
+/** The same as allowsInDrive for a permission that is only for all drives. */
+export function allowsAll(me: MeLike, code: string): boolean {
+  return allows(me.role, grantsOf(me), code, { kind: 'all' });
+}
+
 const ROLE_LABELS: Readonly<Record<string, string>> = {
   super_admin: 'Super admin',
   prb_admin: 'PRB admin',
