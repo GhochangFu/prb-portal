@@ -45,13 +45,16 @@ export async function makeDrafts(page: Page, drafts: DraftWorld): Promise<DraftP
   return { wrong, good: `${DRAFTS}/${good}` };
 }
 
-/** The plain page of a conflict: another client saved the names after the page was read. */
-export async function openConflict(page: Page, draft: string): Promise<void> {
+/**
+ * The plain page of a conflict: another client saved the names after the page was read. `other` is a
+ * page of the person who saved them.
+ */
+export async function openConflict(page: Page, draft: string, other: Page = page): Promise<void> {
   await page.goto(draft);
   const form = page.locator('form', { has: page.locator('[id="names-nameEn"]') });
   const revision = Number(await form.locator('input[name="revision"]').inputValue());
   const names = { nameEn: 'KP Constable 2027', nameBn: 'কেপি কনস্টেবল ২০২৭' };
-  await saveByApi(page, draft, {
+  await saveByApi(other, draft, {
     revision,
     part: 'names',
     names: { ...names, advertisementNo: 'KP/01/2027' },

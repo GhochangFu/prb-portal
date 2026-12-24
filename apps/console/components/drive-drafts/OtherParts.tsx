@@ -7,6 +7,7 @@ import { DRAFT_TEXT } from '../../lib/draft-messages';
 import type { DraftOtherParts } from '../../lib/draft-view';
 import { SeatMatrixTable } from '../drives/SeatMatrixTable';
 import { LangText } from '../drives/VersionTable';
+import './drive-drafts.css';
 
 const ID: DataTableColumn = { key: 'id', label: DRAFT_TEXT.idColumn };
 const CONDITION: DataTableColumn = { key: 'condition', label: DRAFT_TEXT.condition };
@@ -49,7 +50,7 @@ function Part({
 
 export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement {
   return (
-    <>
+    <div className="draft-other-parts">
       <Part
         title={DRAFT_TEXT.ageBands}
         none={DRAFT_TEXT.noAgeBands}
@@ -126,6 +127,6 @@ export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement 
       ) : (
         <SeatMatrixTable seatMatrix={parts.seatMatrix} />
       )}
-    </>
+    </div>
   );
 }

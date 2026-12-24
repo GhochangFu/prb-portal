@@ -32,14 +32,33 @@
   margin: 0;
 }
 .draft-points,
+.draft-forms,
 .draft-result {
   margin-bottom: var(--space-6);
+}
+.draft-result > :is(.rb-errsum, .rb-review) {
+  margin-bottom: 0;
+}
+/* The bullets of a list in a notice start at its text. */
+:is(.draft-points, .draft-result) .rb-notice ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* The tables of the seat matrix have a gap. */
+.draft-other-parts .rb-table-wrap + .rb-table-wrap {
+  margin-top: var(--space-6);
 }
 
 /* The rows of the posts and of the fees. */
 .draft-row {
   border-top: var(--border-card) solid var(--line);
   padding-top: var(--space-5);
+}
+/* The head of the panel has its own line. */
+.draft-row:first-of-type {
+  border-top: 0;
+  padding-top: 0;
 }
 /* A legend is on the border of its fieldset, not in the padding. */
 .draft-row > legend {
