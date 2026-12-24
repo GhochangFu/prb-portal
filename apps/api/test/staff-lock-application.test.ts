@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { expectError, type ApiApp } from './account-world.js';
 import { link, linkOf, objectList } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
-import { forcedSession, useStaffLocks } from './staff-lock-world.js';
+import {
+  completeReset,
+  forcedSession,
+  resetToken,
+  rowOf,
+  useStaffLocks,
+} from './staff-lock-world.js';
 import {
   APP,
   B0,
@@ -18,6 +24,7 @@ import {
   draftD4,
   driveRows,
   fillDraft,
+  readDraft,
   setClock,
   submit,
   useSubmitWorld,
@@ -130,6 +137,24 @@ describe('the applications of an account with a staff lock', () => {
     }
     expect(await stateOf(w)).toEqual(before);
     expect(await w.jobPayloads()).toEqual(jobs);
+  });
+
+  it('TC-R1-116-32 (draft) after the unlock and the new password the draft is there', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    const p1 = await draftD4(w, c);
+    const before = await readDraft(c, p1.cookie, DBW);
+    expect(before.status, before.text).toBe(200);
+    await locks.cycle(w, p1.id);
+    expectError(await readDraft(c, p1.cookie, DBW), 401, 'unauthorized');
+    setClock(w, new Date(new Date(T1).getTime() + 60_000).toISOString());
+    const { mobile } = await rowOf(w, p1.id);
+    const done = await completeReset(c, mobile, await resetToken(w, mobile), 'Monsoon-Window-88');
+    expect(done.status, done.text).toBe(204);
+    const after = await readDraft(c, await forcedSession(c, p1.id), DBW);
+    expect(after.status, after.text).toBe(200);
+    expect(after.body).toEqual(before.body);
   });
 
   it('TC-R1-116-40 the lock and the unlock change only the lock data', async () => {

@@ -10,7 +10,14 @@ import {
   type AccountWorld,
   type ApiApp,
 } from './account-world.js';
-import { CONTACT_CHANGE, PASSWORD, REG_START, contactToken, sendOf } from './account-flows.js';
+import {
+  CONTACT_CHANGE,
+  PASSWORD,
+  REG_START,
+  RESET_OTP,
+  contactToken,
+  sendOf,
+} from './account-flows.js';
 import {
   CANDIDATE_PASSWORD,
   CONTACT_REQUESTS,
@@ -208,6 +215,24 @@ describe('the candidate with a locked account changes no contact value', () => {
   });
 });
 
+describe('the change of the password and an unlock', () => {
+  it('TC-R1-116-35 (c) a change that started before a lock does not commit after its unlock', async () => {
+    const w = world();
+    const c = await w.c();
+    const account = await newAccount(w, 0);
+    const cookie = await forcedSession(c, account.id);
+    const before = await rowOf(w, account.id);
+    beforeWrite(c, () => locks.cycle(w, account.id));
+    const res = await c.send('put', PASSWORD, {
+      cookie,
+      body: { currentPassword: CANDIDATE_PASSWORD, newPassword: NEW_PASSWORD },
+    });
+    expect(res.status, res.text).toBe(422);
+    expect(await rowOf(w, account.id)).toEqual(before);
+    expectWrong401(await loginFrom(c, account.mobile, NEW_PASSWORD, ipn(1)));
+  });
+});
+
 describe('the contact change request of the staff for a locked account', () => {
   it.each(['mobile', 'email', 'both'] as const)(
     'TC-R1-116-36 a request for %s is opened and completed with the 2 codes during the lock',
@@ -221,6 +246,11 @@ describe('the contact change request of the staff for a locked account', () => {
       const locked = await w.accountRow(a1.id);
       const made = await create(m, pa1.cookie, createBody(a1.id, lost));
       expect(made.status, made.text).toBe(201);
+      // TC-R1-116-37: the warnings go to the 2 old values at once, also during the lock.
+      const warned = (await w.jobPayloads()).filter((job) =>
+        job.templateCode.startsWith('contact_request_warning_'),
+      );
+      expect(warned.map(({ recipient }) => recipient).sort()).toEqual([A1.mobile, A1.email].sort());
       atSeconds(w, lost === 'both' ? DAY_SECONDS : 60);
       const pair = await sendCodes(w, c, PERSON_1);
       const done = await postComplete(c, PERSON_1, pair);
@@ -352,6 +382,14 @@ describe('the contact change request of the staff for a locked account', () => {
     await locks.unlock(w, a1.id);
     expectWrong401(await loginFrom(c, N1, CANDIDATE_PASSWORD, ipn(2)));
     expectWrong401(await loginFrom(c, A1.mobile, CANDIDATE_PASSWORD, ipn(3)));
+    // The real first step of the reset: the code goes only to the new number.
+    const jobs = (await w.jobPayloads()).length;
+    expect(
+      (await c.send('post', RESET_OTP, { body: { login: PERSON_1.registrationNo } })).status,
+    ).toBe(202);
+    const codes = (await w.jobPayloads()).slice(jobs);
+    expect(codes.map(({ recipient }) => recipient)).toEqual([N1]);
+    atSeconds(w, DAY_SECONDS + 300);
     const done = await completeReset(c, N1, await resetToken(w, N1), NEW_PASSWORD);
     expect(done.status, done.text).toBe(204);
     expect((await loginFrom(c, N1, NEW_PASSWORD, ipn(4))).status).toBe(200);

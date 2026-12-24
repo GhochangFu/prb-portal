@@ -1,5 +1,6 @@
 // The parts of the staff lock with no database (R1-116): the drives of the warning, the names that
 // are not the names of the login delay of R1-46, and the markers of the 3 routes.
+import { readFileSync } from 'node:fs';
 import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +50,16 @@ describe('the staff lock with no database', () => {
     for (const action of ['account.login_locked', 'account.login_unlock']) {
       expect(Object.values(LOCK_ACTIONS)).not.toContain(action);
     }
+    // The log events and the error codes: a line of the login that names 1 kind never names the other.
+    const read = (path: string): string =>
+      readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+    const lockService = read('candidate-lock/candidate-lock.service.ts');
+    const names = [...lockService.matchAll(/'(candidate_staff_\w+|already_locked|not_locked)'/g)];
+    expect(names.length).toBeGreaterThan(0);
+    expect(lockService).not.toMatch(/'(login_locked|login_refused|too_many_requests)'/);
+    const login = read('account/session/login.service.ts');
+    expect(login).toContain("event: 'login_staff_locked'");
+    expect(login).toContain("'account_staff_locked'");
   });
 
   it('TC-R1-116-09 (markers) each route needs the permission candidate.account_lock for all drives', async () => {

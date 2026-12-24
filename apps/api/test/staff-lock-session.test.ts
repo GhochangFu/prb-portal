@@ -63,7 +63,7 @@ describe('the staff lock ends the access', () => {
     expect((await loginOn(c, other, A2, P2, ipn(90))).status).toBe(200);
   });
 
-  it('TC-R1-116-18 and 19 the old sessions and the old trust do not work when Redis keeps them, also after the unlock', async () => {
+  it('TC-R1-116-18, TC-R1-116-19 the old sessions and the old trust do not work when Redis keeps them, also after the unlock', async () => {
     const w = world();
     w.configure({ BOT_CHECK_IP_FREE: '1000', BOT_CHECK_DEVICE_FREE: '1000' });
     const a1 = await w.seedA1();

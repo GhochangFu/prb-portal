@@ -155,6 +155,35 @@ describe('the password reset of an account with a staff lock', () => {
     }
   });
 
+  it('TC-R1-116-30 (unlock) a reset that started before the unlock does not set the old password again', async () => {
+    const w = world();
+    w.configure(BOT_FREE);
+    const a1 = await w.seedA1();
+    const c = await w.c();
+    const { hasher } = runtimeOf(c);
+    const hash = hasher.hash.bind(hasher);
+    // The change of the state commits between the read of the account and the write.
+    const during = (change: () => Promise<void>): void => {
+      vi.spyOn(hasher, 'hash').mockImplementationOnce(async (password) => {
+        await change();
+        return hash(password);
+      });
+    };
+    const row = await rowOf(w, a1.id);
+    // A lock and its unlock, then the unlock alone.
+    during(() => locks.cycle(w, a1.id));
+    const first = await completeReset(c, A1, await resetToken(w, A1), P1);
+    expectError(first, 422, 'verification_invalid');
+    expect(await rowOf(w, a1.id)).toEqual(row);
+    await locks.lock(w, a1.id);
+    during(() => locks.unlock(w, a1.id));
+    const second = await completeReset(c, A1, await resetToken(w, A1), P1);
+    expectError(second, 422, 'verification_invalid');
+    expect(await rowOf(w, a1.id)).toEqual(row);
+    expectWrong401(await loginFrom(c, A1, P1, ipn(1)));
+    expect((await completeReset(c, A1, await resetToken(w, A1), P2)).status).toBe(204);
+  });
+
   it('TC-R1-116-32 after the unlock the candidate sets a new password that is not the old one', async () => {
     const w = world();
     w.configure(BOT_FREE);

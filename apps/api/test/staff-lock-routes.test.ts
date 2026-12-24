@@ -70,7 +70,7 @@ function rowsOf(w: AccountWorld): Promise<unknown[]> {
 }
 
 describe('each candidate route with a session refuses a locked account', () => {
-  it('TC-R1-116-20 and 21 the walk of the routes of the running application', async () => {
+  it('TC-R1-116-20, TC-R1-116-21 the walk of the routes of the running application', async () => {
     const w = world();
     const a1 = await w.seedA1();
     const a2 = await w.seedA2();
