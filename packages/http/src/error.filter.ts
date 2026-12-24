@@ -189,7 +189,15 @@ export type HttpErrorCode =
   | 'config_draft_code_invalid' // 422: not the form of a drive code
   | 'config_draft_invalid' // 422
   | 'config_draft_too_large' // 422
-  | 'config_draft_day_limit'; // 429: too many starts of the person in 24 hours; with Retry-After
+  | 'config_draft_day_limit' // 429: too many starts of the person in 24 hours; with Retry-After
+  // The codes of the send of a draft (R1-108).
+  | 'approver_changed_draft' // 403: the person changed or sent the draft of the version
+  | 'config_draft_send_closed' // 409: the request is not queued, or it is not the newest one
+  | 'config_draft_version_free' // 409: the version of the draft is free: no move is necessary
+  | 'config_draft_not_passed' // 422: the check of the send is not passed
+  | 'config_draft_not_acceptable' // 422: a loader error, a file error or a gap
+  | 'config_draft_result_unknown' // 422: an ID that is not in the list of the changed results
+  | 'config_draft_send_limit'; // 429: too many sends of the person in 24 hours; with Retry-After
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
 // for version_in_progress, limit only for export_too_large (R1-28), maxEdits only for
