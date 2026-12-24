@@ -6,6 +6,13 @@ import 'server-only';
 import type { CandidateRequestView } from './contact-view';
 import { consoleEnv, consoleFilesOrigin } from './console-env';
 import {
+  DRAFT_ID,
+  type DraftAction,
+  type DraftCheckView,
+  type DraftList,
+  type DraftView,
+} from './draft-view';
+import {
   ENTRY_ID,
   type DuplicateAction,
   type DuplicatePairAnswer,
@@ -442,6 +449,11 @@ export async function act(
   return post(`${base}/versions/${version}/${ACTION_ROUTE[action]}`, token, forward, body);
 }
 
+/** A JSON value and the JSON body of a change. */
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type JsonBody = Record<string, JsonValue>;
+
 /** The answer of a POST: the status, the body and the wait of a 429, or no answer. */
 export type PostAnswer =
   { status: number; body: unknown; retryAfterSeconds?: number } | { network: true };
@@ -451,7 +463,7 @@ export function post(
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
-  body: Record<string, string | boolean | null>,
+  body: JsonBody,
 ): Promise<PostAnswer> {
   return send('POST', path, token, forward, body);
 }
@@ -465,7 +477,7 @@ async function send(
   path: string,
   token: string,
   forward: Forward & { origin: string | null },
-  body: Record<string, string | boolean | null>,
+  body: JsonBody,
 ): Promise<PostAnswer> {
   try {
     const headers = { ...callHeaders(token, forward), 'content-type': 'application/json' };
@@ -1414,4 +1426,59 @@ export async function openMasterExport(
   if (res.status === 403) return { status: 'forbidden' };
   logUnavailable(forward, path, { status: res.status });
   return { status: 'unavailable' };
+}
+
+// ---- The configuration drafts (R1-108). ----
+
+const DRAFTS_PATH = '/admin/v1/drive-drafts';
+
+// The closed map of the actions of a draft to the end of the route. The start has no draft.
+const DRAFT_ROUTE: Readonly<Record<Exclude<DraftAction, 'start'>, string>> = {
+  names: 'basic',
+  dates: 'basic',
+  'edit-window': 'basic',
+  posts: 'basic',
+  fees: 'basic',
+  discard: 'discard',
+};
+
+/** GET /admin/v1/drive-drafts: the open drafts. */
+export function getDrafts(token: string, forward: Forward): Promise<Loaded<DraftList>> {
+  return load(DRAFTS_PATH, token, forward);
+}
+
+/** GET /admin/v1/drive-drafts/:id. An id that is not a UUID makes no call and gives not_found. */
+export function getDraft(token: string, forward: Forward, id: string): Promise<Loaded<DraftView>> {
+  if (!DRAFT_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${DRAFTS_PATH}/${id.toLowerCase()}`, token, forward);
+}
+
+/** GET /admin/v1/drive-drafts/:id/check: the check of the present state of the draft. */
+export function getDraftCheck(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<DraftCheckView>> {
+  if (!DRAFT_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${DRAFTS_PATH}/${id.toLowerCase()}/check`, token, forward);
+}
+
+/**
+ * 1 POST of an action: the start (no id), a part of the basic data or the discard. An id that is
+ * not a UUID, or an action that does not fit, makes no call and gives { status: 404, body: null }.
+ */
+export function actDraft(
+  target: { id: string | null; action: DraftAction },
+  body: JsonBody,
+  call: { token: string; forward: Forward & { origin: string | null } },
+): Promise<PostAnswer> {
+  const { id, action } = target;
+  let path: string | undefined;
+  if (action === 'start') {
+    if (id === null) path = DRAFTS_PATH;
+  } else if (id !== null && DRAFT_ID.test(id) && Object.hasOwn(DRAFT_ROUTE, action)) {
+    path = `${DRAFTS_PATH}/${id.toLowerCase()}/${DRAFT_ROUTE[action]}`;
+  }
+  if (path === undefined) return Promise.resolve({ status: 404, body: null });
+  return post(path, call.token, call.forward, body);
 }

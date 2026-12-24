@@ -135,6 +135,53 @@ describe('the confirmation', () => {
     expect(bn).not.toMatch(/10 March|12:00/);
   });
 
+  it('TC-R1-121-04 the dates in which some answers can still change, in the band', () => {
+    const EDIT = {
+      opensAt: '2024-04-08T00:00:00+05:30',
+      closesAt: '2024-04-14T23:59:59+05:30',
+      maxEdits: 1,
+      fields: ['service_years', 'class_x_year'],
+    };
+    const show = (editWindow: DraftView['editWindow'], lang: 'en' | 'bn' = 'en') => {
+      cleanup();
+      return render(createElement(SubmittedScreen, { lang, view: submitted({ editWindow }) }))
+        .container;
+    };
+    const controls = (root: HTMLElement) =>
+      [...root.querySelectorAll('a, button, input')].map((item) => textOf(item));
+    const none = show(null);
+    const plain = textOf(none);
+    const before = controls(none);
+    expect(plain).not.toContain('only in this period');
+
+    let page = show(EDIT);
+    const band = page.querySelector('section.rb-submitted');
+    const text =
+      'You can still change some answers 1 time, only in this period: ' +
+      '8 April 2024, 12:00 am to 14 April 2024, 11:59 pm.';
+    expect(textOf(band)).toContain(text);
+    expect(textOf(band)).toMatch(/Answers that you can change: Service: years, [^.]+\./);
+    expect(
+      [...page.querySelectorAll('.rb-submitted time')].map((x) => x.getAttribute('datetime')),
+    ).toEqual(['2024-04-07T18:30:00.000Z', '2024-04-14T18:29:59.000Z']);
+    // Before the actions; no new control and no Edit link.
+    const part = page.querySelector('.rb-submitted time');
+    const actions = page.querySelector('.rb-submitted-actions');
+    if (part === null || actions === null) throw new Error('no dates or no actions');
+    expect(part.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(controls(page)).toEqual(before);
+
+    page = show({ ...EDIT, maxEdits: 2 });
+    expect(textOf(page)).toContain('You can still change some answers up to 2 times, only in');
+
+    page = show({ ...EDIT, maxEdits: 2 }, 'bn');
+    const bn = textOf(page.querySelector('.rb-submitted'));
+    expect(bn).toContain('সর্বাধিক ২ বার');
+    expect(bn).toContain('৮ এপ্রিল ২০২৪');
+    expect(bn).toContain('১৪ এপ্রিল ২০২৪');
+    expect(bn).toContain('যে উত্তরগুলি সংশোধন করা যাবে: ');
+  });
+
   it('TC-R1-16-50 (unit) the form is read-only after the submit', async () => {
     for (const sectionParam of [
       undefined,

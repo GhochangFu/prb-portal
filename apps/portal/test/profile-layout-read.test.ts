@@ -258,7 +258,6 @@ describe('the read view of the profile in layout A', () => {
       REG,
       'Mobile number verified',
       'Email ID verified',
-      '5 of 5 sections complete',
       'You can apply to open advertisements.',
     ];
     const all = a.textContent;
@@ -282,7 +281,7 @@ describe('the read view of the profile in layout A', () => {
 
     // (b) 3 of 5, can apply.
     const b = summaryOf('en', 3, true);
-    expect(b.textContent).toContain('3 of 5 sections complete');
+    expect(one(b, 'progress').getAttribute('aria-label')).toBe('3 of 5 sections complete');
     expect(one(b, 'progress').getAttribute('value')).toBe('3');
     expect(b.textContent).toContain(t('en', 'profile.canApply'));
     expect(b.querySelectorAll('h1, h2')).toHaveLength(0);
@@ -290,7 +289,9 @@ describe('the read view of the profile in layout A', () => {
 
     // (c) 1 of 5, cannot apply, bn.
     const c = summaryOf('bn', 1, false);
-    expect(c.textContent).toContain(t('bn', 'profile.sectionsComplete', { n: '১' }));
+    expect(one(c, 'progress').getAttribute('aria-label')).toBe(
+      t('bn', 'profile.sectionsComplete', { n: '১' }),
+    );
     expect(c.textContent).not.toContain(t('bn', 'profile.canApply'));
     expect(one(c, '.rb-id').textContent).toBe(REG);
     expect(c.querySelectorAll('h1, h2')).toHaveLength(0);
@@ -375,7 +376,7 @@ describe('the read view of the profile in layout A', () => {
     }
   });
 
-  it('TC-R1-97-60 (unit) the page head has the count, and 1 section of the list is the current one', () => {
+  it('TC-R1-97-60, TC-R1-121-09 (unit) the page head has the count, and 1 section of the list is the current one', () => {
     const count = (lang: Lang, n: number) =>
       t(lang, 'profile.sectionsComplete', { n: lang === 'bn' ? '০১২৩৪৫'.charAt(n) : String(n) });
     for (const lang of LANGS) {
@@ -393,8 +394,12 @@ describe('the read view of the profile in layout A', () => {
         // The tick and the green colour are only for a complete profile.
         expect(pill.querySelectorAll('svg')).toHaveLength(n === 5 ? 1 : 0);
         expect(pill.classList.contains('rb-badge-success')).toBe(n === 5);
-        // The strip has the same count and its progress bar.
-        expect(one(root, '.rb-profile-meter').textContent).toContain(count(lang, n));
+        // TC-R1-121-09: the count shows 1 time. The progress bar of the strip has it as its name.
+        expect(root.textContent.split(count(lang, n)), `${lang} ${String(n)}`).toHaveLength(2);
+        const bar = one(root, '.rb-profile-meter progress');
+        expect(bar.textContent).toBe('');
+        expect(bar.getAttribute('aria-label')).toBe(count(lang, n));
+        expect(bar.getAttribute('value')).toBe(String(n));
 
         const ticks = [...root.querySelectorAll('nav.rb-secnav a')].filter(
           (link) => link.querySelector('svg') !== null,

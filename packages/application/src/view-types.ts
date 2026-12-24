@@ -147,7 +147,7 @@ export interface DraftEditWindow {
   /** The first and the last moment, as written in the drive file (IST). */
   opensAt: string;
   closesAt: string;
-  /** The number of edits that the server permits. */
+  /** The number of edits that the server permits. After the submit: the edits that are left. */
   maxEdits: number;
   /** The visible form fields that the candidate can change, in the order of the form. */
   fields: string[];
@@ -171,7 +171,7 @@ export interface DraftView {
   advertisementNo: string;
   window: 'open' | 'upcoming' | 'closed';
   closesAt: string;
-  /** null: the candidate can change nothing after the submit. Also null after the submit. */
+  /** null: the candidate can change nothing after the submit, or (after the submit) nothing more. */
   editWindow: DraftEditWindow | null;
   savedAt: string | null;
   form: FormModel;

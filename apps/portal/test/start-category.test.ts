@@ -3,12 +3,12 @@
 // list item has a category text, 3 pairs when it has none, in StartPanel and in
 // ProfileNeededPanel, in English and Bengali. The 2 API files are mocks, as in
 // apply-layout.test.ts.
-import { parseDriveListResponse, type DriveListItem } from '@prb/eligibility';
+import { categoryLabelOf, parseDriveListResponse, type DriveListItem } from '@prb/eligibility';
 import { t, type Lang } from '@prb/ui';
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { driveItem } from './apply-fixtures.js';
+import { driveFile, driveItem } from './apply-fixtures.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/headers', () => ({
@@ -158,6 +158,19 @@ describe('the pair Category of the start page strip (R1-67)', () => {
       for (const spy of spies) expect(spy).toHaveBeenCalledTimes(0);
     } finally {
       for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  it('TC-R1-95-01 (portal) the EWS text is the text of the application form', () => {
+    for (const code of [CODE, 'wbp_si_2024']) {
+      const rules = driveFile(code).rules as Parameters<typeof categoryLabelOf>[0];
+      const categoryLabel = categoryLabelOf(rules, 'EWS');
+      const item = driveItem(CODE, { categoryLabel });
+      for (const lang of LANGS) {
+        expect(shownPairs(item, lang)[1]?.[1], `${code} ${lang}`).toBe(
+          t(lang, 'apply.categoryEws'),
+        );
+      }
     }
   });
 });

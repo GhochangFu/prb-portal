@@ -849,6 +849,8 @@
   "preview.lockEdit.many": "After you submit, you can change some answers up to {count} times, only in this period: {from} to {to}.",
   "preview.lockEdit.fields": "Answers that you can change: {fields}.",
   "submit.lockedEdit": "You submitted this application. You can change some answers only in the edit window.",
+  "submitted.edit.one": "You can still change some answers 1 time, only in this period: {from} to {to}.",
+  "submitted.edit.many": "You can still change some answers up to {count} times, only in this period: {from} to {to}.",
   "text.draftTitle": "Draft",
   "text.draftBody": "The Board has not approved this text yet. This page is not public.",
   "text.onlyEnglish": "This text is only in English now.",

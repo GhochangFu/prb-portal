@@ -13,7 +13,7 @@ import {
 } from '@prb/application/form';
 import type { DriveListItem } from '@prb/eligibility';
 
-interface DriveFile {
+export interface DriveFile {
   driveCode: string;
   names: { en: string; bn: string };
   advertisementNo: string;

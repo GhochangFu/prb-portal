@@ -5,6 +5,7 @@
 // also has missingSections.
 // invalid_state and version_in_progress (R1-29) and export_too_large (R1-28) also have 1 checked
 // detail key. account_exists (R1-105) also has the name of the field, when the service gives it.
+// config_draft_exists (R1-108) also has the ID of the open draft.
 // A status of 500 or more gives 500 internal_error and an error log line, except a
 // CodedHttpException with status 503 and the code recheck_unavailable (R1-29),
 // drive_unavailable (R1-14 review), storage_unavailable (R1-15), audit_database_unavailable
@@ -177,12 +178,23 @@ export type HttpErrorCode =
   | 'master_parent_unknown' // 422
   | 'master_commissionerate_unknown' // 422
   | 'master_commissionerate_inactive' // 422
-  | 'masters_busy'; // 503: the lock of the master data is not free; try again later
+  | 'masters_busy' // 503: the lock of the master data is not free; try again later
+  // The codes of the configuration drafts (R1-108).
+  | 'config_draft_not_found' // 404
+  | 'config_draft_changed' // 409: the revision of the body is not the revision of the draft
+  | 'config_draft_exists' // 409: the body also has the draftId of the open draft
+  | 'config_draft_closed' // 409: the draft is not open
+  | 'config_draft_open_limit' // 409: too many open drafts
+  | 'drive_exists' // 409: the drive code of a new drive has a recorded version
+  | 'config_draft_code_invalid' // 422: not the form of a drive code
+  | 'config_draft_invalid' // 422
+  | 'config_draft_too_large' // 422
+  | 'config_draft_day_limit'; // 429: too many starts of the person in 24 hours; with Retry-After
 
 // The detail keys of a coded error. The filter writes state only for invalid_state, version only
 // for version_in_progress, limit only for export_too_large (R1-28), maxEdits only for
-// edit_limit_reached (R1-22) and field only for account_exists (R1-105), and only a value that
-// passes its check.
+// edit_limit_reached (R1-22), field only for account_exists (R1-105) and draftId only for
+// config_draft_exists (R1-108), and only a value that passes its check.
 export type HttpErrorDetails = {
   state?: string;
   version?: number;
@@ -191,6 +203,8 @@ export type HttpErrorDetails = {
   maxEdits?: number;
   /** R1-105: the new value of account_exists that another account has. */
   field?: 'mobile' | 'email';
+  /** R1-108: the ID of the open draft of config_draft_exists. */
+  draftId?: string;
 };
 
 // The ID lists of the codes of the final submit (R1-16 P12): section IDs, slot names, rule IDs,
@@ -273,6 +287,7 @@ interface ErrorBody {
   limit?: number;
   maxEdits?: number;
   field?: string;
+  draftId?: string;
   code?: string;
   params?: Record<string, string | number | string[]>;
   sections?: string[];
@@ -308,6 +323,7 @@ function listOf(exception: CodedHttpException): Partial<Record<string, string[]>
 }
 
 const STATE_FORM = /^[a-z_]{1,32}$/;
+const DRAFT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // The coded errors with a status of 500 or more: a service that is down for a short time. The
 // caller can try again. recheck_unavailable (R1-29): the re-check port. drive_unavailable (R1-14
@@ -419,6 +435,7 @@ export class SafeErrorFilter implements ExceptionFilter {
       | 'limit'
       | 'maxEdits'
       | 'field'
+      | 'draftId'
       | 'code'
       | 'params'
       | 'sections'
@@ -472,6 +489,10 @@ export class SafeErrorFilter implements ExceptionFilter {
       const field = exception.details?.field;
       if (error === 'account_exists' && (field === 'mobile' || field === 'email')) {
         detail = { field };
+      }
+      const draftId = exception.details?.draftId;
+      if (error === 'config_draft_exists' && draftId !== undefined && DRAFT_ID.test(draftId)) {
+        detail = { draftId };
       }
     }
     if (error === 'file_invalid' && exception instanceof CodedHttpException && status === 422) {

@@ -409,7 +409,7 @@ test.describe('the read view of the profile in layout A', () => {
         const item = nav.getByRole('link', { name: `${name} (Complete)`, exact: true });
         await expect(item.locator('svg'), name).toHaveCount(1);
       }
-      await expect(page.locator('.rb-profile-meter')).toContainText('3 of 5 sections complete');
+      await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('3 of 5 sections complete');
       await expect(page.locator('.rb-profile-card')).toContainText(
         'You can apply to open advertisements.',
       );

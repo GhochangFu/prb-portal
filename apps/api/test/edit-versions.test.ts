@@ -24,7 +24,7 @@ import {
   submittedOn,
 } from './edit-world.js';
 import type { ProfileWorld } from './profile-world.js';
-import { useSubmitWorld } from './submit-world.js';
+import { readDraft, useSubmitWorld } from './submit-world.js';
 
 const world = useSubmitWorld();
 
@@ -116,5 +116,27 @@ describe('the version of the application', () => {
     await moveApplication(w, DE, a.id, 2);
     const token = await editToken(w, c, a, DE);
     expect(statusOf(await save(c, a.cookie, DE, B1(token))), 'after the move').toBe(200);
+  });
+
+  it('TC-R1-121-03 the edit dates of the submitted page are those of the version of the application', async () => {
+    const { w, c } = await setup();
+    const a = await submittedOn(w, c, DE, E1);
+    await seedVersion(w, {
+      code: DE,
+      version: 2,
+      edit: laterVersion((config) => {
+        windowOf(config).closesAt = '2024-04-16T23:59:59+05:30';
+        windowOf(config).maxEdits = 2;
+      }),
+    });
+    await moveTo(w, c, a, E_MID);
+    const shown = async () => {
+      const res = await readDraft(c, a.cookie, DE);
+      expect(res.status, res.text).toBe(200);
+      return (res.body as { editWindow: unknown }).editWindow;
+    };
+    expect(await shown()).toMatchObject({ closesAt: '2024-04-14T23:59:59+05:30', maxEdits: 1 });
+    await moveApplication(w, DE, a.id, 2);
+    expect(await shown()).toMatchObject({ closesAt: '2024-04-16T23:59:59+05:30', maxEdits: 2 });
   });
 });

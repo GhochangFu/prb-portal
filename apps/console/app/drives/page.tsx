@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { LangText } from '../../components/drives/VersionTable';
 import { getDrives, type DriveList } from '../../lib/admin-api.server';
+import { DRAFT_TEXT } from '../../lib/draft-messages';
 import { loadedValue, pageCall } from '../../lib/drive-page.server';
 import { stateWord } from '../../lib/drive-view';
 import { DRIVE_TEXT } from '../../lib/messages';
@@ -43,6 +44,9 @@ export default async function DrivesPage(): Promise<ReactElement> {
   return (
     <>
       <PageHeader title={DRIVE_TEXT.listHeading} />
+      <p>
+        <a href="/drives/config-drafts">{DRAFT_TEXT.listHeading}</a>
+      </p>
       {list.drives.length === 0 ? (
         <p>{DRIVE_TEXT.noDriveInScope}</p>
       ) : (

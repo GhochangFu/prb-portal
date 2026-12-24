@@ -105,6 +105,7 @@ interface ViewInput {
     submittedAt: Date;
     place: string;
     paymentState: 'pending' | 'not_required' | 'paid';
+    editsLeft?: number;
   };
   declarations?: unknown;
   applicantName?: string;
@@ -475,7 +476,7 @@ describe('the edit window of the draft view', () => {
     const at = (iso: string) => view({ drive: DRIVE, now: new Date(iso) }).editWindow;
     expect(at('2024-04-14T18:29:59.999Z')).not.toBeNull();
     expect(at('2024-04-14T18:30:00.000Z')).toBeNull();
-    // A submitted application: the routes of the edit give its facts.
+    // A submitted application with no count of the edits (the PDF job).
     const submitted = {
       applicationNo: 'WC24000001',
       submittedAt: UPDATED,
@@ -483,6 +484,33 @@ describe('the edit window of the draft view', () => {
       paymentState: 'not_required' as const,
     };
     expect(view({ drive: DRIVE, submitted }).editWindow).toBeNull();
+  });
+
+  it('TC-R1-121-01 a submitted application: the window with the edits that are left', () => {
+    const submitted = {
+      applicationNo: 'WC24000001',
+      submittedAt: UPDATED,
+      place: 'Kolkata',
+      paymentState: 'not_required' as const,
+    };
+    const after = (editsLeft: number, drive = DRIVE, now?: Date) =>
+      view({
+        drive,
+        fieldValues: HOME_GUARD,
+        submitted: { ...submitted, editsLeft },
+        ...(now === undefined ? {} : { now }),
+      }).editWindow;
+    const fields = ['category', 'service_years', 'class_x_year'];
+    // The count is the count that is left, not the limit of the drive (2).
+    expect(after(2)).toEqual({ ...WINDOW, maxEdits: 2, fields });
+    expect(after(1)).toEqual({ ...WINDOW, maxEdits: 1, fields });
+    expect(after(0)).toBeNull();
+    // The window is over; no window with a field (each drive file of 2024).
+    expect(after(1, DRIVE, new Date('2024-04-14T18:29:59.999Z'))).not.toBeNull();
+    expect(after(1, DRIVE, new Date('2024-04-14T18:30:00.000Z'))).toBeNull();
+    expect(after(1, CONS)).toBeNull();
+    const draft = view({ drive: DRIVE, submitted: { ...submitted, editsLeft: 1 } });
+    expect(parseDraftView(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
   });
 
   it('TC-R1-97-71 (schema) parseDraftView keeps the edit window; it is required', () => {

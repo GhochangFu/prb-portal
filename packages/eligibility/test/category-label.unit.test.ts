@@ -92,7 +92,8 @@ const GENERAL = { en: 'General', bn: 'সাধারণ' };
 const SC = { en: 'SC', bn: 'তফসিলি জাতি' };
 const ST = { en: 'ST', bn: 'তফসিলি উপজাতি' };
 const OBC = { en: 'OBC', bn: 'ওবিসি' };
-const EWS = { en: 'EWS', bn: 'আর্থিকভাবে দুর্বল শ্রেণি (ইডব্লিউএস)' };
+/** R1-95: the text of the application form (apply.categoryEws), not the label of the option E. */
+const EWS = { en: 'EWS', bn: 'ইডব্লিউএস' };
 
 describe('categoryLabel of the drive item (R1-67)', () => {
   it('TC-R1-67-01 (unit) the label of each category is the option label of the drive file', () => {
@@ -108,7 +109,17 @@ describe('categoryLabel of the drive item (R1-67)', () => {
     const si = itemOf(repoDrive('wbp_si_2024'), full('EWS'));
     expect(si.categoryLabel).toStrictEqual(EWS);
     expect(si.categoryLabel?.bn).toBe(EWS.bn.normalize('NFC'));
-    expect(itemOf(repoDrive('wbp_cons_2024'), full('EWS')).categoryLabel).toStrictEqual(GENERAL);
+  });
+
+  it('TC-R1-95-01 the profile category EWS shows as EWS, with and without the option E', () => {
+    for (const code of ['wbp_cons_2024', 'kp_cons_2024', 'kp_si_2023', 'wbp_si_2024']) {
+      expect(itemOf(repoDrive(code), full('EWS')).categoryLabel, code).toStrictEqual(EWS);
+      // The other candidates of the same option keep its label.
+      expect(itemOf(repoDrive(code), full('UR')).categoryLabel, code).toStrictEqual(GENERAL);
+    }
+    const [a, b] = ['EWS', 'EWS'].map((c) => itemOf(repoDrive('wbp_cons_2024'), full(c)));
+    // Each answer has its own object.
+    expect(a?.categoryLabel).not.toBe(b?.categoryLabel);
   });
 
   it('TC-R1-67-03 (unit) OBC on a past drive with A and B and no O: null', () => {

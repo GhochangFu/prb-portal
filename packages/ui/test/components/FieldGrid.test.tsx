@@ -10,7 +10,7 @@ function options(count: number): string[] {
 }
 
 describe('fieldSpan', () => {
-  it('TC-R1-58-31 span by field type, with the boundaries', () => {
+  it('TC-R1-58-31, TC-R1-121-06 span by field type, with the boundaries', () => {
     expect([1, 60, 61, 500].map((maxLength) => fieldSpan({ type: 'text', maxLength }))).toEqual([
       1, 1, 2, 2,
     ]);
@@ -20,12 +20,17 @@ describe('fieldSpan', () => {
     expect(fieldSpan({ type: 'yes_no' })).toBe(1);
     expect(fieldSpan({ type: 'pick_list', options: options(12) })).toBe(1);
     expect(fieldSpan({ type: 'pick_list', control: 'radios', options: options(4) })).toBe(1);
-    expect(fieldSpan({ type: 'pick_list', control: 'radios', options: options(5) })).toBe(2);
+    expect(fieldSpan({ type: 'pick_list', control: 'radios', options: options(5) })).toBe(3);
     expect(fieldSpan({ type: 'pick_list', control: 'select', options: options(5) })).toBe(1);
     expect(fieldSpan({ type: 'address' })).toBe(3);
     expect(fieldSpan({ type: 'table' })).toBe(3);
     expect(fieldSpan({ type: 'upload' })).toBe(3);
     expect(fieldSpan({ type: 'x' })).toBe(3);
+    // TC-R1-121-06: 5 or more radios take the full row; 4 or fewer do not change.
+    const radios = [1, 4, 5, 6].map((n) =>
+      fieldSpan({ type: 'pick_list', control: 'radios', options: options(n) }),
+    );
+    expect(radios).toEqual([1, 1, 3, 3]);
     // A `span` key of the drive file is not read: the type sets the span.
     expect(fieldSpan({ type: 'number', span: 3 } as SpanField)).toBe(1);
     expect(fieldSpan({ type: 'address', span: 1 } as SpanField)).toBe(3);

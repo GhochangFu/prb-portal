@@ -5,6 +5,7 @@
 // 500 and 503 answers. The page has no script, no style and no technical detail (design §16):
 // the text and the request ID only.
 import { TEXT } from './messages';
+import { langOf } from './navigation';
 
 export const UNAVAILABLE_TITLE = 'The console is not available now';
 
@@ -17,12 +18,8 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * A plain HTML document with a title, 1 text and the request ID: the 503 page of proxy.ts, and the
- * pages of the action route of the drive configuration (403, 404, 500, 503). The title and the
- * text come only from the messages of the console, never from an answer of the admin group.
- */
-export function plainPage(title: string, text: string | undefined, requestId: string): string {
+// The frame of each plain page. `body` is HTML: each value in it went through escapeHtml().
+function documentOf(title: string, body: readonly string[], requestId: string): string {
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
@@ -35,7 +32,7 @@ export function plainPage(title: string, text: string | undefined, requestId: st
     '<body>',
     '<main>',
     `<h1>${escapeHtml(title)}</h1>`,
-    ...(text === undefined ? [] : [`<p>${escapeHtml(text)}</p>`]),
+    ...body,
     `<p>Request ID: ${escapeHtml(requestId)}</p>`,
     '<p><a href="/">Go to the home page</a></p>',
     '</main>',
@@ -43,6 +40,64 @@ export function plainPage(title: string, text: string | undefined, requestId: st
     '</html>',
     '',
   ].join('\n');
+}
+
+/**
+ * A plain HTML document with a title, 1 text and the request ID: the 503 page of proxy.ts, and the
+ * pages of the action route of the drive configuration (403, 404, 500, 503). The title and the
+ * text come only from the messages of the console, never from an answer of the admin group.
+ */
+export function plainPage(title: string, text: string | undefined, requestId: string): string {
+  const body = text === undefined ? [] : [`<p>${escapeHtml(text)}</p>`];
+  return documentOf(title, body, requestId);
+}
+
+export interface ValuesPageInput {
+  /** A fixed text. */
+  title: string;
+  /** A fixed text; for a conflict, with the name of a person and a time. */
+  lead: string;
+  /** Empty for a conflict. */
+  errors: { label: string; text: string }[];
+  /** present: null for a page with no column of present values (a refused save). */
+  rows: { label: string; present: string | null; typed: string }[];
+  /** href: a path of the console, made by the caller. */
+  back: { href: string; text: string };
+  requestId: string;
+}
+
+/**
+ * A plain page with the values that a person typed (R1-108, decisions P6 and P17): the errors, a
+ * table with the typed values and, for a conflict, the present values, and a link back.
+ */
+export function valuesPage(input: ValuesPageInput): string {
+  const { title, lead, errors, rows, back, requestId } = input;
+  const withPresent = rows.some((row) => row.present !== null);
+  const headers = ['Field', ...(withPresent ? ['Value now'] : []), 'Your value'];
+  const cell = (text: string): string =>
+    `<td${langOf(text) === 'bn' ? ' lang="bn"' : ''}>${escapeHtml(text)}</td>`;
+  const body = [
+    `<p>${escapeHtml(lead)}</p>`,
+    ...(errors.length === 0
+      ? []
+      : [
+          '<ul>',
+          ...errors.map(({ label, text }) => `<li>${escapeHtml(label)}: ${escapeHtml(text)}</li>`),
+          '</ul>',
+        ]),
+    '<table>',
+    '<caption>The values of the form</caption>',
+    `<thead><tr>${headers.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead>`,
+    '<tbody>',
+    ...rows.map(
+      ({ label, present, typed }) =>
+        `<tr><th scope="row">${escapeHtml(label)}</th>${withPresent ? cell(present ?? '') : ''}${cell(typed)}</tr>`,
+    ),
+    '</tbody>',
+    '</table>',
+    `<p><a href="${escapeHtml(back.href)}">${escapeHtml(back.text)}</a></p>`,
+  ];
+  return documentOf(title, body, requestId);
 }
 
 /** The HTML document of the 503 page with the request ID. */
