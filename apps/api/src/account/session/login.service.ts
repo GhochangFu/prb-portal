@@ -198,7 +198,7 @@ export class LoginService {
           : await hasher.verify(account.passwordHash, password);
       // R1-116: after the unlock, a password from before the lock is a wrong password. During the
       // lock the right password gives 403 below.
-      const verified = matches && (!oldPassword || account?.access.locked === true);
+      const verified = matches && (!oldPassword || account.access.locked);
       if (account === undefined || !verified) {
         this.logger.info({ event: 'login_failed', ...fields }, 'login failed');
         loginMetrics.failure('password');
