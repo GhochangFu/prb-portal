@@ -284,7 +284,9 @@ export class ContactRequestPublicService {
         ): Promise<void> => {
           if (newValue === null) return;
           const input = { id: account.id, channel, oldValue, newValue, now: time };
-          if (!(await updateContact(trx, input))) throw new CompletionRefused('value_changed');
+          // An account with a staff lock too (R1-116): the change gives the account back.
+          if (!(await updateContact(trx, { ...input, alsoLocked: true })))
+            throw new CompletionRefused('value_changed');
         };
         await update('sms', oldMobile, newMobile);
         await update('email', oldEmail, newEmail);

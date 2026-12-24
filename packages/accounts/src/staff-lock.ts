@@ -118,7 +118,8 @@ export interface SetStaffLockResult {
   status: 'locked' | 'already_locked' | 'not_found';
 }
 
-// Call it inside withAudit. Locks the account and ends its access. The reason has 1 to 1000
+// Call it inside withAudit. Locks the account and ends its access. The end is never before the last
+// change of the password: the clock of another server can be ahead. The reason has 1 to 1000
 // characters (the caller checks it).
 export async function setStaffLock(
   trx: Transaction<unknown>,
@@ -130,7 +131,8 @@ export async function setStaffLock(
   await sql`update public.candidate_account
     set staff_locked_at = ${input.now}, staff_locked_by = ${input.staffId}::uuid,
       staff_lock_reason = ${input.reason},
-      staff_access_ended_at = greatest(staff_access_ended_at, ${input.now}::timestamptz)
+      staff_access_ended_at =
+        greatest(staff_access_ended_at, password_changed_at, ${input.now}::timestamptz)
     where id = ${input.id}::uuid`.execute(trx);
   return { status: 'locked' };
 }

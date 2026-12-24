@@ -228,7 +228,7 @@ describe('the contact change request of the staff for a locked account', () => {
         mobile: lost === 'email' ? A1.mobile : N1,
         email: lost === 'mobile' ? A1.email : E1,
       });
-      expect(await w.auditEvents('contact_request.open')).toHaveLength(1);
+      expect(await w.auditEvents('contact_request.create')).toHaveLength(1);
       expect(await w.auditEvents('account.contact_change')).toHaveLength(1);
       // The lock stays (owner question 2, option (a)).
       const after = await w.accountRow(a1.id);

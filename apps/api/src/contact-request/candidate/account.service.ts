@@ -3,7 +3,14 @@
 // the candidate as the actor. The state function locks the row of the request, so of a refuse and a
 // completion at the same time, 1 wins. The log lines have only IDs, the event name and the name and
 // the code of an error.
-import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { holdAccountAccess, sessionEnded } from '@prb/accounts';
 import { errorFields, withAudit } from '@prb/audit';
 import {
   CONTACT_REQUEST_OBJECT_TYPE,
@@ -61,7 +68,7 @@ export class ContactRequestAccountService {
   refuse(req: Request): Promise<void> {
     return this.guarded(req, async () => {
       const { db, now } = this.runtime;
-      const { account } = await sessionAccountOf(this.runtime, req);
+      const { account, record } = await sessionAccountOf(this.runtime, req);
       const request = await this.openOf(account.id);
       if (request === undefined) throw new CodedHttpException(409, 'request_not_open');
       const { id } = request;
@@ -71,9 +78,14 @@ export class ContactRequestAccountService {
         objectId: id,
       });
       try {
-        await withAudit(db, context, (trx) =>
-          endRequest(trx, { id, state: 'refused', now: now() }),
-        );
+        await withAudit(db, context, async (trx) => {
+          // R1-116: no refuse commits after a staff lock of the account.
+          const access = await holdAccountAccess(trx, account.id);
+          if (access === undefined || sessionEnded(access, record.createdAt)) {
+            throw new UnauthorizedException();
+          }
+          await endRequest(trx, { id, state: 'refused', now: now() });
+        });
       } catch (error) {
         if (error instanceof ContactRequestError && error.code === 'not_open') {
           throw new CodedHttpException(409, 'request_not_open');

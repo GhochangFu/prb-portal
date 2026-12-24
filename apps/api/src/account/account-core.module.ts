@@ -2,6 +2,7 @@
 // login, and the session, account and bot-check routes. createApp adds it only to the candidate
 // group. It is global: the feature modules of the group inject ACCOUNT_RUNTIME.
 import { type DynamicModule, Module } from '@nestjs/common';
+import { findAccountAccess } from '@prb/accounts';
 import type { CandidateConfig } from '../config.js';
 import { AccountController } from './account.controller.js';
 import {
@@ -37,6 +38,11 @@ export class AccountCoreModule {
           useFactory: (runtime: AccountRuntime): SessionCheck => ({
             sessions: runtime.sessions,
             portalOrigin: config.portalOrigin,
+            accessOf: (accountId) => findAccountAccess(runtime.db, accountId),
+            async endAccess(accountId) {
+              await runtime.sessions.endAll(accountId);
+              await runtime.loginTrust.revokeAll(accountId);
+            },
           }),
           inject: [ACCOUNT_RUNTIME],
         },

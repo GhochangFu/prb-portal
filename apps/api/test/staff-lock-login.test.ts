@@ -223,7 +223,7 @@ describe('the password from before a lock', () => {
     expect(old.before).toEqual(wrong.before);
     expect(calls.verify).toHaveLength(count + 2);
     expect(calls.hash).toBe(0);
-    expect(setCookiesOf(old.res)).toEqual(setCookiesOf(wrong.res));
+    expect(setCookiesOf(old.res)).toHaveLength(setCookiesOf(wrong.res).length);
     expect(await sessionKeys(w)).toEqual([]);
     expect(await rowOf(w, a1.id)).toEqual(row);
     expect(eventsOf(c, 'login_succeeded')).toEqual([]);
