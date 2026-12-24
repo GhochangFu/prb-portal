@@ -131,7 +131,8 @@ describe('the row values of a database error', () => {
     const { logger, logs } = capture();
     logger.error({ err: wrap(make()) }, 'job failed');
     logger.error(wrap(make()));
-    expect(logs.text.trimEnd().split('\n')).toHaveLength(2);
+    logger.error({ err: wrap(make()) });
+    expect(logs.text.trimEnd().split('\n')).toHaveLength(3);
     expect(logs.text).toContain('job failed');
     expect(logs.text).toContain('[Redacted]');
     expect(logs.text).toContain('error-detail.test.ts');
