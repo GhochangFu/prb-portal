@@ -24,6 +24,8 @@ This item builds them in English and Bengali, in the orange and navy look. It bl
 7. (2026-12-24) Contact details: the owner told the lead to take them from the official website prb.wb.gov.in and
    the present application site. They are in the texts file. The owner confirmed on 2026-12-24 that the helpdesk
    numbers and the e-mail address can show on the new portal: put them in `site-settings.json`.
+8. (2026-12-24) The Board keeps the data of an application and the records of changes for **10 years**. Write it
+   also in the design document, open item 3 (§19) and the 2 lines that name this open item. No delete job in this item.
 
 ## Pages
 

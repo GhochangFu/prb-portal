@@ -20,10 +20,9 @@ Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the appro
 | No. | Point                                                                                      | Used on                 |
 | --- | ------------------------------------------------------------------------------------------ | ----------------------- |
 | 1   | Name or post of the officer for privacy questions and complaints                           | Privacy policy          |
-| 2   | How long the Board keeps the data of candidates and the records of changes                 | Privacy policy          |
-| 3   | Who gives permission to copy content of the portal                                         | Copyright policy        |
-| 4   | Which proof the staff accept when a candidate lost the mobile number or the e-mail address | FAQs                    |
-| 5   | Who does the official accessibility (GIGW) check, and when                                 | Accessibility statement |
+| 2   | Who gives permission to copy content of the portal                                         | Copyright policy        |
+| 3   | Which proof the staff accept when a candidate lost the mobile number or the e-mail address | FAQs                    |
+| 4   | Who does the official accessibility (GIGW) check, and when                                 | Accessibility statement |
 
 > Note, not on the page: The legal officer of the Board must check the policy texts, and the privacy policy against the Digital Personal Data Protection Act, 2023. We wrote the drafts from the functions of the portal. They are not legal advice.
 
@@ -294,7 +293,7 @@ Only authorised staff can see your data, and only for their work. Companies that
 
 ### How long we keep it
 
-We keep the data of an application for `[GAP: period]` after the end of the recruitment. We keep the records of changes for `[GAP: period]`.
+We keep the data of an application, and the records of changes, for 10 years after the end of the recruitment.
 
 ### Cookies
 
