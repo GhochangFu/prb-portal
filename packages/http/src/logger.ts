@@ -54,17 +54,23 @@ function isSensitive(key: string): boolean {
   );
 }
 
-function redactDeep(value: unknown, depth = 0): unknown {
+// The fields of an error of PostgreSQL that can hold the values of a row or the text of a query
+// (R1-35), for example detail "Key (mobile)=(...) already exists.". They are hidden in each error,
+// also in an error inside another error. The code, the message and the constraint name stay.
+const ERROR_VALUE_KEYS = new Set(['detail', 'where', 'hint', 'internalquery']);
+
+function redactDeep(value: unknown, depth = 0, inError = false): unknown {
   if (value === null || typeof value !== 'object') return value;
   // An error is written as a plain object (message, stack, own fields), then redacted too.
-  if (value instanceof Error) return redactDeep(pino.stdSerializers.err(value), depth);
+  if (value instanceof Error) return redactDeep(pino.stdSerializers.err(value), depth, true);
   // A Date has no own fields: write it as JSON does (an ISO string, or null for a bad date).
   if (value instanceof Date) return value.toJSON();
   if (depth >= MAX_DEPTH) return REDACTED;
-  if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1));
+  if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1, inError));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
-    out[key] = isSensitive(key) ? REDACTED : redactDeep(v, depth + 1);
+    const hidden = isSensitive(key) || (inError && ERROR_VALUE_KEYS.has(key.toLowerCase()));
+    out[key] = hidden ? REDACTED : redactDeep(v, depth + 1, inError);
   }
   return out;
 }
