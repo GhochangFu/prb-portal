@@ -32,12 +32,45 @@ const T0 = '2026-12-28T06:30:00.000Z';
 const T1 = '2026-12-28T06:31:00.000Z';
 const REASON = 'False contact change, ticket 5120';
 
+// 1 statement with a fixed text (design §16).
+type Run = (client: pg.Client) => Promise<pg.QueryResult<Record<string, unknown>>>;
 const LOCK =
-  'update candidate_account set staff_locked_at = $2, staff_locked_by = $3, staff_lock_reason = $4, staff_access_ended_at = $5 where id = $1';
+  (values: unknown[]): Run =>
+  (c) =>
+    c.query(
+      'update candidate_account set staff_locked_at = $2, staff_locked_by = $3, staff_lock_reason = $4, staff_access_ended_at = $5 where id = $1',
+      values,
+    );
 const UNLOCK =
-  'update candidate_account set staff_locked_at = null, staff_locked_by = null, staff_lock_reason = null, staff_access_ended_at = $2 where id = $1';
-const STATE =
-  'select staff_locked_at, staff_locked_by::text as staff_locked_by, staff_lock_reason, staff_access_ended_at from candidate_account where id = $1';
+  (values: unknown[]): Run =>
+  (c) =>
+    c.query(
+      'update candidate_account set staff_locked_at = null, staff_locked_by = null, staff_lock_reason = null, staff_access_ended_at = $2 where id = $1',
+      values,
+    );
+const setLockedAt =
+  (values: unknown[]): Run =>
+  (c) =>
+    c.query('update candidate_account set staff_locked_at = $2 where id = $1', values);
+const setLockedBy =
+  (values: unknown[]): Run =>
+  (c) =>
+    c.query('update candidate_account set staff_locked_by = $2 where id = $1', values);
+const setReason =
+  (values: unknown[]): Run =>
+  (c) =>
+    c.query('update candidate_account set staff_lock_reason = $2 where id = $1', values);
+const setEnded =
+  (values: unknown[]): Run =>
+  (c) =>
+    c.query('update candidate_account set staff_access_ended_at = $2 where id = $1', values);
+const readState =
+  (id: string): Run =>
+  (c) =>
+    c.query(
+      'select staff_locked_at, staff_locked_by::text as staff_locked_by, staff_lock_reason, staff_access_ended_at from candidate_account where id = $1',
+      [id],
+    );
 const NOT_LOCKED = {
   staff_locked_at: null,
   staff_locked_by: null,
@@ -76,11 +109,7 @@ async function seed(account = a1()): Promise<string> {
 }
 
 const stateOf = (id: string): Promise<Record<string, unknown> | undefined> =>
-  withAdmin(
-    world,
-    CENTRAL,
-    async (c) => (await c.query<Record<string, unknown>>(STATE, [id])).rows[0],
-  );
+  withAdmin(world, CENTRAL, async (c) => (await readState(id)(c)).rows[0]);
 
 // The SQLSTATE and all text of a refused statement.
 async function failure(run: Promise<unknown>): Promise<{ code: unknown; text: string }> {
@@ -90,8 +119,8 @@ async function failure(run: Promise<unknown>): Promise<{ code: unknown; text: st
   return { code, text: `${message} ${JSON.stringify(error)}` };
 }
 
-const asAdmin = (text: string, values: unknown[]): Promise<unknown> =>
-  withLogin(world, ADMIN, CENTRAL, (c) => withTestActor(c, () => c.query(text, values)));
+const asAdmin = (run: Run): Promise<unknown> =>
+  withLogin(world, ADMIN, CENTRAL, (c) => withTestActor(c, () => run(c)));
 
 describe('R1-116 the staff lock in the database', () => {
   beforeEach(async () => {
@@ -105,30 +134,30 @@ describe('R1-116 the staff lock in the database', () => {
       if (found.rows.length === 0) await createLogin(admin, SQL_USER_1, 'prb_read');
       await admin.query('grant connect on database prb_central to sql_user_1');
     });
-    const writes: [string, unknown[]][] = [
-      [LOCK, [id, T0, staffId, REASON, T0]],
-      [UNLOCK, [id, T1]],
-      ['update candidate_account set staff_locked_at = $2 where id = $1', [id, T0]],
-      ['update candidate_account set staff_locked_by = $2 where id = $1', [id, staffId]],
-      ['update candidate_account set staff_lock_reason = $2 where id = $1', [id, REASON]],
-      ['update candidate_account set staff_access_ended_at = $2 where id = $1', [id, T0]],
+    const writes: [string, Run][] = [
+      ['the lock', LOCK([id, T0, staffId, REASON, T0])],
+      ['the unlock', UNLOCK([id, T1])],
+      ['staff_locked_at', setLockedAt([id, T0])],
+      ['staff_locked_by', setLockedBy([id, staffId])],
+      ['staff_lock_reason', setReason([id, REASON])],
+      ['staff_access_ended_at', setEnded([id, T0])],
     ];
     const refused = async (label: string): Promise<void> => {
       const before = await stateOf(id);
       for (const login of [APP, SQL_USER_1, OTP_DIR]) {
-        for (const [text, values] of writes) {
+        for (const [name, run] of writes) {
           const result = await failure(
-            withLogin(world, login, CENTRAL, (c) => withTestActor(c, () => c.query(text, values))),
+            withLogin(world, login, CENTRAL, (c) => withTestActor(c, () => run(c))),
           );
-          expect(result.code, `${label}: ${login.user}: ${text}`).toBe('42501');
+          expect(result.code, `${label}: ${login.user}: ${name}`).toBe('42501');
         }
       }
       expect(await stateOf(id), label).toEqual(before);
     };
     await refused('not locked');
-    await asAdmin(LOCK, [id, T0, staffId, REASON, T0]);
+    await asAdmin(LOCK([id, T0, staffId, REASON, T0]));
     await refused('locked');
-    const seen = await withLogin(world, APP, CENTRAL, (c) => c.query(STATE, [id]));
+    const seen = await withLogin(world, APP, CENTRAL, readState(id));
     expect(seen.rows).toEqual([
       {
         staff_locked_at: new Date(T0),
@@ -138,45 +167,47 @@ describe('R1-116 the staff lock in the database', () => {
       },
     ]);
     // A SQL user (prb_read) reads no column of the lock.
-    for (const column of Object.keys(NOT_LOCKED)) {
-      const read = await failure(
-        withLogin(world, SQL_USER_1, CENTRAL, (c) =>
-          c.query(`select ${column} from candidate_account`),
-        ),
-      );
+    const reads: Record<keyof typeof NOT_LOCKED, Run> = {
+      staff_locked_at: (c) => c.query('select staff_locked_at from candidate_account'),
+      staff_locked_by: (c) => c.query('select staff_locked_by from candidate_account'),
+      staff_lock_reason: (c) => c.query('select staff_lock_reason from candidate_account'),
+      staff_access_ended_at: (c) => c.query('select staff_access_ended_at from candidate_account'),
+    };
+    for (const [column, run] of Object.entries(reads)) {
+      const read = await failure(withLogin(world, SQL_USER_1, CENTRAL, run));
       expect(read.code, column).toBe('42501');
     }
-    await asAdmin(UNLOCK, [id, T1]);
+    await asAdmin(UNLOCK([id, T1]));
     expect(await stateOf(id)).toEqual({ ...NOT_LOCKED, staff_access_ended_at: new Date(T1) });
   });
 
   it('TC-R1-116-02 prb_app cannot add a locked account, and the registration still works', async () => {
     await seed();
     const account = a2();
-    const values = [
-      account.id,
-      account.registration_no,
-      account.name,
-      account.date_of_birth,
-      account.mobile,
-      account.email,
-      account.password_hash,
-    ];
-    for (const [column, value] of [
-      ['staff_locked_at', T0],
-      ['staff_locked_by', staffId],
-      ['staff_lock_reason', REASON],
-      ['staff_access_ended_at', T0],
-    ] as const) {
+    const { id } = account;
+    // prb_app has the right on the ID, so the refusal is about the column of the lock.
+    const inserts: Record<keyof typeof NOT_LOCKED, Run> = {
+      staff_locked_at: (c) =>
+        c.query('insert into candidate_account (id, staff_locked_at) values ($1, $2)', [id, T0]),
+      staff_locked_by: (c) =>
+        c.query('insert into candidate_account (id, staff_locked_by) values ($1, $2)', [
+          id,
+          staffId,
+        ]),
+      staff_lock_reason: (c) =>
+        c.query('insert into candidate_account (id, staff_lock_reason) values ($1, $2)', [
+          id,
+          REASON,
+        ]),
+      staff_access_ended_at: (c) =>
+        c.query('insert into candidate_account (id, staff_access_ended_at) values ($1, $2)', [
+          id,
+          T0,
+        ]),
+    };
+    for (const [column, run] of Object.entries(inserts)) {
       const result = await failure(
-        withLogin(world, APP, CENTRAL, (c) =>
-          withTestActor(c, () =>
-            c.query(
-              `insert into candidate_account (id, registration_no, name, date_of_birth, mobile, email, password_hash, password_changed_at, created_at, updated_at, ${column}) values ($1, $2, $3, $4, $5, $6, $7, now(), now(), now(), $8)`,
-              [...values, value],
-            ),
-          ),
-        ),
+        withLogin(world, APP, CENTRAL, (c) => withTestActor(c, () => run(c))),
       );
       expect(result.code, column).toBe('42501');
     }
@@ -233,35 +264,33 @@ describe('R1-116 the staff lock in the database', () => {
       ['a staff ID with no account', [id, T0, randomUUID(), REASON, T0]],
     ];
     for (const [label, values] of bad) {
-      const result = await failure(asAdmin(LOCK, values));
+      const result = await failure(asAdmin(LOCK(values)));
       expect(['P0001', '23503'], label).toContain(result.code);
       expect(result.text, label).not.toContain(REASON);
       expect(result.text, label).not.toContain(long);
       expect(result.text, label).not.toContain('9876500001');
     }
     // An unlock of an account that is not locked, also only of the time.
-    expect((await failure(asAdmin(UNLOCK, [id, T1]))).code).toBe('P0001');
+    expect((await failure(asAdmin(UNLOCK([id, T1])))).code).toBe('P0001');
     expect(await stateOf(id)).toEqual(NOT_LOCKED);
 
-    await asAdmin(LOCK, [id, T0, staffId, REASON, T0]);
+    await asAdmin(LOCK([id, T0, staffId, REASON, T0]));
     const locked = await stateOf(id);
-    const again: [string, unknown[]][] = [
-      [LOCK, [id, T1, staffId, 'Another text', T1]],
-      ['update candidate_account set staff_lock_reason = $2 where id = $1', [id, 'Another text']],
-      ['update candidate_account set staff_access_ended_at = $2 where id = $1', [id, T1]],
+    const again: [string, Run][] = [
+      ['a second lock', LOCK([id, T1, staffId, 'Another text', T1])],
+      ['another reason', setReason([id, 'Another text'])],
+      ['another end', setEnded([id, T1])],
       // The end of the access never goes back, and never goes away.
-      [UNLOCK, [id, '2026-12-28T06:29:59.999Z']],
-      [UNLOCK, [id, null]],
+      ['an end that goes back', UNLOCK([id, '2026-12-28T06:29:59.999Z'])],
+      ['no end', UNLOCK([id, null])],
     ];
-    for (const [text, values] of again) {
-      const result = await failure(asAdmin(text, values));
-      expect(result.code, `${text} ${String(values[1])}`).toBe('P0001');
+    for (const [label, run] of again) {
+      const result = await failure(asAdmin(run));
+      expect(result.code, label).toBe('P0001');
       expect(result.text).not.toContain(REASON);
     }
     // With no audit context.
-    const noContext = await failure(
-      withLogin(world, ADMIN, CENTRAL, (c) => c.query(UNLOCK, [id, T1])),
-    );
+    const noContext = await failure(withLogin(world, ADMIN, CENTRAL, UNLOCK([id, T1])));
     expect(noContext.text).toContain('audit_context_missing');
     expect(await stateOf(id)).toEqual(locked);
   });

@@ -37,7 +37,9 @@ async function lockAccount(accountId: string): Promise<void> {
 
 // The text of the local storage and of the session storage of the page.
 const storageOf = (page: Page): Promise<string> =>
-  page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  page.evaluate(() =>
+    JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
+  );
 
 test('TC-R1-116-48 a locked candidate sees "Contact the WBPRB helpdesk" only after the right password', async ({
   page,

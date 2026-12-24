@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { openDatabase, parseConnectionUrl, withAudit, type AuditContext } from '@prb/audit';
 import { withAdmin } from '@prb/test-world';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   endStaffLock,
@@ -45,7 +45,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await resetAccountsWorld(world);
-  admin = openDatabase(parseConnectionUrl(world.pg.adminGroupUrl));
+  admin = openDatabase(parseConnectionUrl(world.pg.adminGroupUrl), 4);
   staffId = randomUUID();
   await withAdmin(world.pg, CENTRAL, async (c) => {
     await c.query('set session_replication_role = replica');
@@ -82,7 +82,7 @@ const unlock = (now: Date) =>
   withAudit(admin, context('account.staff_unlock'), (trx) =>
     endStaffLock(trx, { id: account.id, now }),
   );
-const change = <T>(run: Parameters<typeof withAudit<T>>[2]) =>
+const change = <T>(run: (trx: Transaction<unknown>) => Promise<T>) =>
   withAudit(
     world.db,
     { ...context('account.contact_change'), actorRole: 'candidate', actorId: account.id },
