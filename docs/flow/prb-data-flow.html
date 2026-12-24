@@ -666,7 +666,7 @@ pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-
 <div><h3>Application log</h3><p>Each action of each user: the user, the role, the action, the object, the old and the new value, the time, the IP address, the device, and the reason or order number when the action needs one.</p></div>
 <div><h3>Database log</h3><p>Triggers on all data tables write each change to a history table, also changes made with SQL. <code>pgaudit</code> logs the statements of the SQL logins.</p></div>
 <div><h3>No change to the log</h3><p>The audit tables accept INSERT only. No login can do UPDATE or DELETE on them, the application login included. Each record holds a hash of the record before it.</p></div>
-<div><h3>Write-once copy</h3><p>Each day, the worker copies the log to S3 Object Lock or immutable Blob storage. Each hour, it also writes the last hash of each audit chain there. The retention period is an open item.</p></div>
+<div><h3>Write-once copy</h3><p>Each day, the worker copies the log to S3 Object Lock or immutable Blob storage. Each hour, it also writes the last hash of each audit chain there. The Board keeps the log for 10 years after the end of the recruitment.</p></div>
 </div>
 </div>
 </section>

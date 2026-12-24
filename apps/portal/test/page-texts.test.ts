@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadSiteSettings } from '@prb/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { contactValues, partsOf } from '../lib/contact-text.js';
 import {
   committedTexts,
   gapsOf,
@@ -309,7 +310,56 @@ describe('the gaps and the content', () => {
     ]);
     const steps = blocks.flatMap((b) => (typeof b === 'object' && 'steps' in b ? b.steps : []));
     expect(steps).toHaveLength(7);
+    // The start texts, with no note and no mark of Markdown.
+    const start = readFileSync(
+      `${root}/docs/superpowers/plans/items/R1-104-help-policy-pages.texts.md`,
+      'utf8',
+    );
+    const chapter = (title: string): string[] =>
+      (start.split(`. ${title}\n`)[1]?.split('\n## ')[0] ?? '')
+        .split('\n')
+        .filter((line) => line !== '' && !line.startsWith('>'));
+    const questions = blocks.flatMap((b) =>
+      typeof b === 'object' && 'questions' in b ? b.questions.map((q) => q.question) : [],
+    );
+    const names = groups.filter((group) => typeof group === 'string');
+    expect(questions).toEqual(
+      chapter('Frequently asked questions')
+        .filter((line) => line.startsWith('### '))
+        .map((line) => line.slice(4))
+        .filter((line) => !names.includes(line)),
+    );
+    // Each word of the 7 texts, in the same order.
+    const values = contactValues(loadSiteSettings(), 'en');
+    const words = (value: unknown): string => {
+      if (typeof value === 'string') return value;
+      if (Array.isArray(value)) return value.map(words).join(' ');
+      const { label } = value as Record<string, unknown>;
+      const text = Object.entries(value as Record<string, unknown>)
+        .filter(([key]) => !['id', 'needs', 'label'].includes(key))
+        .map(([, part]) => words(part))
+        .join(' ');
+      return typeof label === 'string' ? `${label}: ${text}` : text;
+    };
+    const titles = {
+      about: 'About us',
+      website: 'Website policy',
+      privacy: 'Privacy policy',
+      terms: 'Terms of use',
+      hyperlink: 'Hyperlink policy',
+      copyright: 'Copyright policy',
+      accessibility: 'Accessibility statement',
+    };
     for (const name of GATED) {
+      const { intro, sections } = TEXTS[name].en;
+      const text = partsOf(words([intro, sections]))
+        .map((part) => ('name' in part ? values[part.name] : part.text))
+        .join('');
+      const expected = chapter(titles[name])
+        .map((line) => line.replace(/^(- |### )/, '').replaceAll('`', ''))
+        .join(' ');
+      expect(expected.length, name).toBeGreaterThan(200);
+      expect(text.trim(), name).toBe(expected);
       expect(pathOf(name)).toMatch(/^\//);
       expect(gapsOf({ ...TEXTS }).join('\n')).not.toMatch(/^(terms|about) /m);
       expect(TEXTS[name].en.intro.length, name).toBeGreaterThan(0);

@@ -436,6 +436,7 @@ describe('the structure of the pages', () => {
     for (const lang of LANGS) {
       page('help', lang);
       sitemap(lang, []);
+      for (const name of GATED) page(name, lang, { texts: F_ALL });
     }
     expect(spy).not.toHaveBeenCalled();
     expect(SOURCES.length).toBeGreaterThan(10);

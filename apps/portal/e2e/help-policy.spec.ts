@@ -257,22 +257,21 @@ for (const path of PAGES) {
   test(`TC-R1-104-43 ${path} with the keyboard`, async ({ page }) => {
     await page.setViewportSize(V375);
     await page.goto(path);
-    const order = page.locator('main :is(a, summary)');
+    // The links of the page and of the footer, in the order of the page.
+    const order = page.locator(':is(main, footer) :is(a, summary)');
     const count = await order.count();
     expect(count).toBeGreaterThan(5);
     // The last control before the main content.
-    await page.locator('header :is(a, button)').last().focus();
-    await order.first().focus();
+    await page.locator('header :is(a, button):visible').last().focus();
+    await page.keyboard.press('Tab');
     for (let index = 0; index < count; index += 1) {
       const control = order.nth(index);
       await expect(control).toBeFocused();
-      if (index > 0) {
-        const ring = await control.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth);
-        });
-        expect(ring, `${path} ${String(index)}`).toBeGreaterThanOrEqual(2);
-      }
+      const ring = await control.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth);
+      });
+      expect(ring, `${path} ${String(index)}`).toBeGreaterThanOrEqual(2);
       await page.keyboard.press('Tab');
     }
   });
