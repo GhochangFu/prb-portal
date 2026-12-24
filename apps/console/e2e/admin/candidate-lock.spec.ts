@@ -22,6 +22,7 @@ import { helpdeskWorld } from './helpdesk-world';
 import { E2E_ORIGIN } from './ports';
 import type { World } from './world';
 
+const SA1_NAME = 'RINA DAS';
 const REASON = 'Taken over, ticket 7120';
 const LOCK = 'Lock this account';
 const UNLOCK = 'Unlock this account';
@@ -79,7 +80,7 @@ test('TC-R1-116-43 only a super admin sees the lock state, with the reason as te
     await expect(page.getByRole('heading', { level: 2, name: 'Account lock' })).toBeVisible();
     await expect(valueOf(page, 'Lock state')).toHaveText('Locked');
     await expect(valueOf(page, 'Locked since')).toHaveText('28 Dec 2026, 12:00 IST');
-    await expect(valueOf(page, 'Locked by')).toHaveText(world.seeded('SA1').account.name);
+    await expect(valueOf(page, 'Locked by')).toHaveText(SA1_NAME);
     await expect(valueOf(page, 'Reason of the lock')).toHaveText(reason);
     // The contact change stays possible for a locked account.
     await expect(page.getByRole('button', { name: 'Open the request' })).toBeEnabled();
@@ -138,7 +139,9 @@ test('TC-R1-116-44 the lock needs a reason and a new code, and the code step kee
     expect(await lockedAt(world, ids.A1)).toBeNull();
     await field(page, 'Code').fill(await world.code('SA1'));
     await press(page, 'Check the code');
-    await expect(page.getByText('The code is correct.')).toBeFocused();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'The code is correct.' }),
+    ).toBeFocused();
     await expect(field(page, 'Reason')).toHaveValue(REASON);
     await press(page, LOCK);
 

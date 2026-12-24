@@ -6,7 +6,7 @@
 import { proofOf, referenceAllowed } from '@prb/contact-requests/proofs';
 import { CANDIDATE_ID, formatTime, validateSearch } from './helpdesk-view';
 import { HOLD_ID } from './hold-view';
-import { CONTACT_TEXT, TEXT, tooManyTriesMessage, wordOf } from './messages';
+import { CONTACT_TEXT, LOCK_TEXT, TEXT, tooManyTriesMessage, wordOf } from './messages';
 
 export { CANDIDATE_ID };
 /** The ID of a request in a path or a body. */
@@ -152,7 +152,8 @@ function normalEmail(text: string): string | null {
   return labels.some((label) => label.startsWith('-') || label.endsWith('-')) ? null : email;
 }
 
-function lengthOf(text: string): number {
+/** The code points of a text. */
+export function lengthOf(text: string): number {
   return Array.from(text).length;
 }
 
@@ -239,6 +240,8 @@ export type ContactErrorCode =
   | 'request_not_open'
   | 'daily_limit_reached'
   | 'notice_failed'
+  | 'already_locked' // R1-116: the staff lock
+  | 'not_locked'
   | 'second_factor_invalid'
   | 'enrolment_required'
   | 'too_many_requests'
@@ -258,6 +261,8 @@ export type ContactOutcome =
   | { kind: 'created'; completableFrom: string; expiresAt: string }
   | { kind: 'renewed' }
   | { kind: 'cancelled' }
+  | { kind: 'locked' } // R1-116: the staff lock
+  | { kind: 'unlocked' }
   | { kind: 'renew' } // the action needs a new code of the authenticator app
   | { kind: 'open'; open: OpenRequestView | null } // the candidate has an open request
   | { kind: 'ended' } // the session ended
@@ -270,6 +275,8 @@ export const OUTCOME_KINDS: readonly ContactOutcome['kind'][] = [
   'created',
   'renewed',
   'cancelled',
+  'locked',
+  'unlocked',
   'renew',
   'open',
   'ended',
@@ -300,12 +307,15 @@ const CODES: Readonly<Record<number, readonly ContactErrorCode[]>> = {
     'email_required',
     'request_not_open',
     'enrolment_required',
+    'already_locked',
+    'not_locked',
   ],
   429: ['daily_limit_reached', 'too_many_requests'],
   503: ['notice_failed'],
 };
 
-function refusalOf(answer: ContactAnswer): ContactOutcome {
+/** The outcome of an answer that is not a success. */
+export function refusalOf(answer: ContactAnswer): ContactOutcome {
   if (!('status' in answer)) return UNAVAILABLE;
   const { status, retryAfterSeconds } = answer;
   const body = isObject(answer.body) ? answer.body : {};
@@ -407,6 +417,10 @@ export function contactErrorOf(
       return whole(CONTACT_TEXT.dailyLimit);
     case 'notice_failed':
       return whole(replacing ? CONTACT_TEXT.noticeFailedReplace : CONTACT_TEXT.noticeFailed);
+    case 'already_locked':
+      return whole(LOCK_TEXT.notices['already-locked']);
+    case 'not_locked':
+      return whole(LOCK_TEXT.notices['not-locked']);
     case 'unavailable':
       return whole(CONTACT_TEXT.unavailable);
   }
