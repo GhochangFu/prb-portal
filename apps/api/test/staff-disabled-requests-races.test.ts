@@ -7,12 +7,15 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { sessionKeys } from './account-world.js';
 import {
   CANDIDATE_PASSWORD,
+  CONTACT_REQUESTS,
   atSeconds,
+  codeOf,
   create,
   createBody,
   setStaffStatus,
   useContactAdminWorld,
   type ContactAdminWorld,
+  type StaffApiApp,
 } from './contact-request-admin-world.js';
 import {
   A1,
@@ -32,6 +35,7 @@ const world = useContactAdminWorld();
 
 const TD = 3600;
 const LIMIT_MS = 5000;
+const RUNS = 20;
 const STAFF_DISABLED = { state: 'invalid', endReason: 'staff_disabled' };
 const WRONG = { mobileCode: '000000', emailCode: '000000' };
 
@@ -102,6 +106,33 @@ async function lockWait(w: ContactAdminWorld): Promise<void> {
     },
     { timeout: LIMIT_MS, interval: 20 },
   );
+}
+
+async function deadlocks(w: ContactAdminWorld): Promise<string | undefined> {
+  return w.central(
+    async (c) =>
+      (
+        await c.query<{ deadlocks: string }>(
+          'select deadlocks::text from pg_stat_database where datname = current_database()',
+        )
+      ).rows[0]?.deadlocks,
+  );
+}
+
+// Holds the next check of the recent second factor: after the guard of the session, and before the
+// first transaction of the step.
+function holdFactorCheck(m: StaffApiApp): Gate {
+  const hold = gate();
+  const { recentFactor } = m.runtime();
+  const isRecent = recentFactor.isRecent.bind(recentFactor);
+  vi.spyOn(recentFactor, 'isRecent').mockImplementationOnce(async (token) => {
+    await hold.pass();
+    return isRecent(token);
+  });
+  onTestFinished(() => {
+    hold.open();
+  });
+  return hold;
 }
 
 describe('the disable of a staff account against the steps of its requests', () => {
@@ -192,4 +223,108 @@ describe('the disable of a staff account against the steps of its requests', () 
     await expectNoNewCodes(w);
     expectInvalid(await postComplete(c, PERSON_1, WRONG));
   });
+
+  it('TC-R1-115-08 (api) a create that loses against the disable gives 401 and no request', async () => {
+    const w = world();
+    const a1 = await w.candidate('A1');
+    const m = await w.admin();
+    atSeconds(w, TD);
+    const pa1 = await w.signedIn(m, 'PA1');
+    const sa1 = await w.signedIn(m, 'SA1');
+    const hold = holdFactorCheck(m);
+    const creating = create(m, pa1.cookie, createBody(a1.id, 'mobile')).then((res) => res);
+    await hold.reached;
+    const disabled = await setStaffStatus(m, sa1.cookie, pa1.seeded.account.id, 'disable');
+    expect(disabled.status, disabled.text).toBe(200);
+    hold.open();
+
+    expectError(await creating, 401, 'unauthorized');
+    expect(await w.requests()).toEqual([]);
+    expect(await w.auditEvents('contact_request.create')).toEqual([]);
+    expect(await w.jobPayloads()).toEqual([]);
+    expect(eventsOf(m, 'contact_request_admin_error')).toEqual([]);
+  });
+
+  it('TC-R1-115-08 (cancel) a cancel of a super admin whose account was disabled gives 401', async () => {
+    const w = world();
+    const a1 = await w.candidate('A1');
+    const m = await w.admin();
+    atSeconds(w, TD);
+    const pa1 = await w.staff('PA1');
+    const sa1 = await w.signedIn(m, 'SA1');
+    const sa2 = await w.signedIn(m, 'SA2');
+    const [rm = ''] = await w.seedRequests(pa1.account.id, [a1.id]);
+    const hold = holdFactorCheck(m);
+    const cancelling = m
+      .send('post', `${CONTACT_REQUESTS}/${rm}/cancel`, {
+        cookie: sa2.cookie,
+        body: { reason: 'Wrong person' },
+      })
+      .then((res) => res);
+    await hold.reached;
+    const disabled = await setStaffStatus(m, sa1.cookie, sa2.seeded.account.id, 'disable');
+    expect(disabled.status, disabled.text).toBe(200);
+    hold.open();
+
+    expectError(await cancelling, 401, 'unauthorized');
+    expect(await requestState(w, rm)).toEqual({ state: 'waiting', endReason: null });
+    expect(await w.auditEvents('contact_request.cancel')).toEqual([]);
+    expect(eventsOf(m, 'contact_review_error')).toEqual([]);
+  });
+
+  it(`TC-R1-115-14 the disable, a complete and a create at the same time, ${String(RUNS)} times`, async () => {
+    const w = world();
+    const a1 = await w.candidate('A1');
+    const [a4] = await w.candidates(1);
+    const m = await w.admin();
+    const c = await w.c();
+    const pa1 = await w.staff('PA1');
+    const sa1 = await w.staff('SA1');
+    const target = pa1.account.id;
+    const before = await deadlocks(w);
+    let present = A1.mobile;
+    for (let run = 1; run <= RUNS; run += 1) {
+      // Each run is in its own hour: the limits of the codes count for 1 hour.
+      atSeconds(w, run * TD);
+      await w.clearRequests();
+      const admin = await w.again(m, sa1);
+      if (run > 1) {
+        expect((await setStaffStatus(m, admin, target, 'enable')).status).toBe(200);
+      }
+      const cookie = await w.again(m, pa1);
+      const next = `98765${String(20_000 + run)}`;
+      const rm = await openFor(w, a1, 'mobile', { staffId: target, newMobile: next });
+      const codes = await sendCodes(w, c, PERSON_1);
+
+      const [disabled, completed, created] = await Promise.all([
+        setStaffStatus(m, admin, target, 'disable'),
+        postComplete(c, PERSON_1, codes),
+        create(m, cookie, createBody(a4?.id ?? '', 'mobile')),
+      ]);
+      const label = `run ${String(run)}: ${completed.text} ${created.text}`;
+      expect(disabled.status, label).toBe(200);
+      expect(
+        [
+          [201, undefined],
+          [401, 'unauthorized'],
+          [409, 'request_not_open'],
+        ],
+        label,
+      ).toContainEqual(codeOf(created));
+      const rows = await w.requests();
+      expect(
+        rows.filter((row) => row.state === 'waiting'),
+        label,
+      ).toEqual([]);
+      if (completed.status === 204) {
+        expect((await requestState(w, rm.id)).state, label).toBe('completed');
+        present = next;
+      } else {
+        expectInvalid(completed);
+        expect(await requestState(w, rm.id), label).toEqual(STAFF_DISABLED);
+      }
+      expect((await contactOf(w, a1.id)).mobile, label).toBe(present);
+    }
+    expect(await deadlocks(w)).toBe(before);
+  }, 120_000);
 });
