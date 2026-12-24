@@ -347,6 +347,26 @@ describe('the changes of the basic data', () => {
     expect(entryCodes(changed(stray, posts(post(1, 'wsi')), s1))).toStrictEqual(['zz', 'wsi']);
   });
 
+  it('TC-R1-108-36 (tree, same new code) the entries do not merge, and the code can be put back', () => {
+    const cells = verticals(ds1);
+    for (const [first, second] of [
+      ['si', 'si'],
+      ['wsi', ' wsi'],
+      ['', ' '],
+    ] as const) {
+      const same = changed(ds1, posts(post(0, first, 100), post(1, second, 20)), s1);
+      expect(codesOf(same)).toStrictEqual([first, first]);
+      expect(entryCodes(same)).toStrictEqual(['si', 'lsi']);
+      expect(verticals(same)).toStrictEqual(cells);
+      const back = changed(same, posts(post(0, 'si', 100), post(1, 'lsi', 20)), s1);
+      expect(codesOf(back)).toStrictEqual(['si', 'lsi']);
+      expect(objectOf(back).seatMatrix).toStrictEqual(objectOf(ds1).seatMatrix);
+    }
+    // The code of a new post counts too.
+    const added = changed(ds1, posts(post(0, 'si'), post(1, 'asi'), post(null, 'asi')), s1);
+    expect(entryCodes(added)).toStrictEqual(['si', 'lsi']);
+  });
+
   it('TC-R1-108-36 (tree) a wrong index of a row is refused', () => {
     for (const from of [2, -1, 1.5, Number.NaN]) {
       expect(applyBasicChange(ds1, posts(post(from, 'si')), s1.content)).toStrictEqual(REFUSED);
