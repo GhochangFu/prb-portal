@@ -236,7 +236,7 @@ export const DRAFT_TEXT = {
   saveRefusedTitle: 'The values are not saved',
   saveRefused:
     'The system did not accept the values. Nothing is saved. This page shows each value that you typed.',
-  conflictTitle: 'Another person changed this draft',
+  conflictTitle: 'This draft changed after you opened it',
   conflict: (name: string, time: string) =>
     `${name} changed this draft on ${time}. Your values are not saved. Compare the values, then open the draft and type your changes again.`,
   conflictUnknown:

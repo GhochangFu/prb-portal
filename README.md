@@ -5014,7 +5014,7 @@ shows the error. A wrong form of the body gives `400`.
 | --------------------------- | ------ | ----------------------------------------------------------------------------------- |
 | `config_draft_not_found`    | 404    | There is no draft with this ID                                                      |
 | `version_not_found`         | 404    | The source version is not recorded                                                  |
-| `config_draft_changed`      | 409    | Another person changed the draft. Read it again                                     |
+| `config_draft_changed`      | 409    | The draft changed after it was read. Read it again                                  |
 | `config_draft_closed`       | 409    | The draft is discarded                                                              |
 | `config_draft_exists`       | 409    | The drive code has an open draft. The body also has `draftId`                       |
 | `config_draft_open_limit`   | 409    | 20 drafts are open. Discard the drafts that nobody uses                             |
