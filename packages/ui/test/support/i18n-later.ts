@@ -503,3 +503,33 @@ export const R1_105_KEYS: readonly string[] = [
 
 /** The new key of R1-116 (the staff lock of an account) in `apps/portal/i18n/account.*.json`. */
 export const R1_116_ACCOUNT_KEYS: readonly string[] = ['account.error.staffLocked'];
+
+/** The new keys of R1-104 (the help and policy pages), in the order of the files. */
+export const R1_104_KEYS: readonly string[] = [
+  'footer.linkAbout',
+  'text.draftTitle',
+  'text.draftBody',
+  'text.onlyEnglish',
+  'text.sections',
+  'sitemap.lead',
+  'sitemap.start',
+];
+
+/** The 1 old text that R1-104 removes (owner decision of 2026-12-24): the portal takes no payment. */
+const R1_104_REMOVED = {
+  en: 'Refund and cancellation policy',
+  bn: 'ফেরত ও বাতিল নীতি',
+} as const;
+
+/** The messages before R1-104: with no new key, and with the removed text in its old place. */
+export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
+  const before: Record<string, string> = {};
+  for (const [key, text] of Object.entries(messages)) {
+    if (R1_104_KEYS.includes(key)) continue;
+    before[key] = text;
+    if (key === 'footer.policyTerms') {
+      before['footer.policyRefund'] = R1_104_REMOVED[text === 'Terms of use' ? 'en' : 'bn'];
+    }
+  }
+  return before;
+}

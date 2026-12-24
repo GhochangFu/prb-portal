@@ -16,6 +16,7 @@ import {
   R1_97_KEYS,
   R1_105_KEYS,
   R1_68_KEYS,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -49,7 +50,7 @@ describe('the text of a cancelled application', () => {
     ] as const) {
       // R1-17, R1-61 and R1-62 keys came later to main (merges of main); they are not keys of main at
       // c6fd37d.
-      const old = Object.entries(messages).filter(
+      const old = Object.entries(beforeR1104(messages)).filter(
         ([key]) =>
           key !== KEY &&
           !R1_17_KEYS.includes(key) &&

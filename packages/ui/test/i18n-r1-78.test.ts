@@ -17,6 +17,7 @@ import {
   R1_105_KEYS,
   R1_116_ACCOUNT_KEYS,
   beforeR197,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -65,7 +66,7 @@ describe('the texts of the profile in layout A', () => {
     for (const name of Object.keys(FILES) as (keyof typeof FILES)[]) {
       // R1-22, R1-65 and R1-43 keys came later to main (merge of main); they are not keys of main
       // before R1-78.
-      const entries = Object.entries(messages[name])
+      const entries = Object.entries(beforeR1104(messages[name]))
         .filter(
           ([key]) =>
             !R1_22_KEYS.includes(key) &&

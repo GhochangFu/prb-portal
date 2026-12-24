@@ -17,6 +17,7 @@ import {
   R1_68_KEYS,
   R1_69_KEYS,
   R1_22_KEYS,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -76,7 +77,7 @@ describe('the texts of the page My applications', () => {
       ['bn', bn],
     ] as const) {
       // R1-69, R1-17 and R1-68 keys came later to main; they are not keys of main at 521bd5d1.
-      const old = Object.entries(messages).filter(
+      const old = Object.entries(beforeR1104(messages)).filter(
         ([key]) =>
           !NEW.includes(key) &&
           !R1_17_KEYS.includes(key) &&
