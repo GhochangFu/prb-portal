@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocumentsConfig } from '../src/config.js';
 import { K1 } from '../src/test-support/legacy-seed.js';
 
+const CHECKSUM_KEY = 'APPLICATION_PDF_CHECKSUM_KEY';
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 function configError(env: NodeJS.ProcessEnv): ConfigError {
@@ -114,17 +116,20 @@ describe('loadDocumentsConfig', () => {
   it('TC-R1-35-16 (documents) an example key is refused outside development and test', () => {
     const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
     // The line is a comment in the file: the setting is optional.
-    const value = /^# APPLICATION_PDF_CHECKSUM_KEY=(\S+)$/m.exec(example)?.[1] ?? '';
+    const mark = `# ${CHECKSUM_KEY}=`;
+    const line = example.split('\n').find((text) => text.startsWith(mark)) ?? '';
+    const value = line.slice(mark.length).trimEnd();
+    const ownKey = randomBytes(32).toString('hex');
     expect(value.length).toBeGreaterThanOrEqual(32);
     for (const env of [{ NODE_ENV: 'production' }, {}, { NODE_ENV: '' }, { NODE_ENV: 'staging' }]) {
-      const error = configError({ ...env, APPLICATION_PDF_CHECKSUM_KEY: value });
-      expect(error.variables).toEqual(['APPLICATION_PDF_CHECKSUM_KEY']);
+      const error = configError({ ...env, [CHECKSUM_KEY]: value });
+      expect(error.variables).toEqual([CHECKSUM_KEY]);
       expect(error.message).not.toContain(value);
-      const own = loadDocumentsConfig({ ...env, APPLICATION_PDF_CHECKSUM_KEY: 'k'.repeat(32) });
-      expect(own.checksumKey).toBe('k'.repeat(32));
+      const own = loadDocumentsConfig({ ...env, [CHECKSUM_KEY]: ownKey });
+      expect(own.checksumKey).toBe(ownKey);
     }
     for (const NODE_ENV of ['development', 'test']) {
-      const config = loadDocumentsConfig({ NODE_ENV, APPLICATION_PDF_CHECKSUM_KEY: value });
+      const config = loadDocumentsConfig({ NODE_ENV, [CHECKSUM_KEY]: value });
       expect(config.checksumKey).toBe(value);
     }
   });
