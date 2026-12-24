@@ -140,19 +140,21 @@ async function rowOf(id: string): Promise<Row> {
   return row;
 }
 
-async function valueOf(text: string, values: unknown[] = []): Promise<unknown> {
-  return withAdmin(world, CENTRAL, async (client) => {
-    const result = await client.query<{ value: unknown }>(text, values);
-    return result.rows[0]?.value;
-  });
+// The column `value` of the first row, read by the superuser.
+async function valueOf(
+  read: (client: pg.Client) => Promise<{ rows: { value: unknown }[] }>,
+): Promise<unknown> {
+  return (await withAdmin(world, CENTRAL, read)).rows[0]?.value;
 }
 
 const changeRows = (): Promise<unknown> =>
-  valueOf("select count(*)::int as value from audit_change where table_name = 'contact_request'");
+  valueOf((c) =>
+    c.query("select count(*)::int as value from audit_change where table_name = 'contact_request'"),
+  );
 const statusOf = (id: string): Promise<unknown> =>
-  valueOf('select status as value from staff_account where id = $1', [id]);
+  valueOf((c) => c.query('select status as value from staff_account where id = $1', [id]));
 const mobileOf = (id: string): Promise<unknown> =>
-  valueOf('select mobile as value from candidate_account where id = $1', [id]);
+  valueOf((c) => c.query('select mobile as value from candidate_account where id = $1', [id]));
 
 async function insertStaff(client: pg.Client, name: string, role: string): Promise<string> {
   const id = randomUUID();
@@ -215,9 +217,8 @@ async function insertEnded(): Promise<void> {
 async function waitsForLock(pid: number): Promise<void> {
   const end = Date.now() + STEP_MS;
   while (Date.now() < end) {
-    const type = await valueOf(
-      'select wait_event_type as value from pg_stat_activity where pid = $1',
-      [pid],
+    const type = await valueOf((c) =>
+      c.query('select wait_event_type as value from pg_stat_activity where pid = $1', [pid]),
     );
     if (type === 'Lock') return;
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -236,7 +237,7 @@ async function race(
   return withLogin(world, ADMIN, CENTRAL, (one) =>
     withLogin(world, ADMIN, CENTRAL, async (two) => {
       for (const client of [one, two]) {
-        await client.query(`set lock_timeout = ${String(STEP_MS)}`);
+        await client.query("select set_config('lock_timeout', $1, false)", [String(STEP_MS)]);
         await client.query('begin');
         await setTestActor(client);
       }
@@ -253,7 +254,7 @@ async function race(
         },
       );
       await waitsForLock(pid.rows[0]?.pid ?? 0);
-      await one.query(end);
+      await (end === 'commit' ? one.query('commit') : one.query('rollback'));
       return other;
     }),
   );
@@ -304,14 +305,14 @@ describe('R1-115 the disable of a staff account ends its open requests', () => {
     const id = await open();
     const before = await rowOf(id);
     const changes = await changeRows();
-    for (const set of [
-      "role = 'prb_user'",
-      `password_hash = '${fakeHash()}'`,
-      "totp_secret_enc = 'v1:x'",
-      "status = 'active', updated_at = now()",
-    ]) {
-      await as(ADMIN, (c) => c.query(`update staff_account set ${set} where id = $1`, [PA1]));
-    }
+    const steps: Run[] = [
+      (c) => c.query("update staff_account set role = 'prb_user' where id = $1", [PA1]),
+      (c) =>
+        c.query('update staff_account set password_hash = $2 where id = $1', [PA1, fakeHash()]),
+      (c) => c.query("update staff_account set totp_secret_enc = 'v1:x' where id = $1", [PA1]),
+      setStatus(PA1, 'active'),
+    ];
+    for (const step of steps) await as(ADMIN, step);
     expect(await rowOf(id)).toEqual(before);
     expect(await changeRows()).toBe(changes);
     // The disable of the same account ends it.
@@ -441,12 +442,13 @@ describe('R1-115 the rights and the migration', () => {
         ),
       );
       expect((bad as Error).message, login.user).toBe('contact_request_bad_input');
-      for (const text of [
-        'insert into contact_request select * from contact_request',
-        "update contact_request set state = 'completed'",
-        'delete from contact_request',
-      ]) {
-        expect(await sqlState(as(login, (c) => c.query(text))), login.user).toBe('42501');
+      const writes: Run[] = [
+        (c) => c.query('insert into contact_request select * from contact_request'),
+        (c) => c.query("update contact_request set state = 'completed'"),
+        (c) => c.query('delete from contact_request'),
+      ];
+      for (const write of writes) {
+        expect(await sqlState(as(login, write)), login.user).toBe('42501');
       }
     }
     expect((await rowOf(id)).state).toBe('waiting');
