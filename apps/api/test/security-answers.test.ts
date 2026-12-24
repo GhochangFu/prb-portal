@@ -140,7 +140,7 @@ describe.each(['candidate', 'admin'] as const)('the answers of the group %s', (g
 
     // Control: the same requests see the headers of an app with CORS on.
     const other = await start(group, (made) => {
-      made.enableCors();
+      made.enableCors({ origin: EVIL });
     });
     for (const res of await answersOf(other.app, other.server)) {
       expect(corsHeadersOf(res)).toContain('access-control-allow-origin');

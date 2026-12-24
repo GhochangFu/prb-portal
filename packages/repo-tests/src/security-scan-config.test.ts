@@ -70,7 +70,7 @@ function osvProblems(config: string): string[] {
   }
   for (const { name, lines } of tables) {
     const value = (key: string): string | undefined =>
-      lines.find((line) => new RegExp(`^${key}\\s*=`).test(line))?.replace(/^[^=]*=\s*/, '');
+      lines.find((line) => line.split('=')[0]?.trim() === key)?.replace(/^[^=]*=\s*/, '');
     const id = value('id') ?? '(no id)';
     // PackageOverrides can ignore each vulnerability of a package, with no ID.
     if (name !== 'IgnoredVulns') problems.push(`${name}: not allowed`);

@@ -9,8 +9,9 @@ import { loadApiConfig } from '../src/config.js';
 const EXAMPLE = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
 
 function exampleValue(name: string): string {
-  const value = new RegExp(`^${name}=(.+)$`, 'm').exec(EXAMPLE)?.[1];
-  if (value === undefined) throw new Error(`.env.example has no ${name}`);
+  const line = EXAMPLE.split('\n').find((text) => text.startsWith(`${name}=`));
+  const value = line?.slice(name.length + 1).trimEnd() ?? '';
+  if (value === '') throw new Error(`.env.example has no ${name}`);
   return value;
 }
 
