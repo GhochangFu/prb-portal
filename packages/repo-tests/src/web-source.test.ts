@@ -76,8 +76,17 @@ function unsafeWeb(tree: ts.SourceFile): string[] {
   return out;
 }
 
-// The only file that makes an HTML document of a text: plainPage of the console.
+// The only file that makes an HTML document of a text: plainPage and valuesPage of the console.
 const HTML_MAKER = 'apps/console/lib/status-page.ts';
+// The parts of its HTML that are not 1 call of escapeHtml. Each one is a fixed text, or a cell whose
+// text goes through escapeHtml in the function `cell`.
+const HTML_PARTS = [
+  `langOf(text) === 'bn' ? ' lang="bn"' : ''`,
+  'headers.map((name) => `<th scope="col">${name}</th>`).join(\'\')',
+  'name', // of headers: 3 fixed texts
+  "withPresent ? cell(present ?? '') : ''",
+  'cell(typed)',
+];
 // The files that answer with an HTML text. Each one takes the text from plainPage or
 // unavailablePage (with the title and the text of the messages, and the request ID).
 const HTML_ANSWERS = [
@@ -89,6 +98,7 @@ const HTML_ANSWERS = [
   'apps/console/app/holds/[drive]/[id]/act/route.ts',
   'apps/console/app/master-data/export/route.ts',
   'apps/console/app/staff/[id]/[action]/act/route.ts',
+  'apps/console/lib/draft-act.server.ts',
   'apps/console/lib/master-act.server.ts',
   'apps/console/proxy.ts',
 ];
@@ -117,7 +127,13 @@ describe('raw HTML and scripts of the web source', () => {
       .filter((node) => hasTag(literalText(node)))
       .flatMap((node) => node.templateSpans.map((span) => span.expression.getText()));
     expect(spans.length).toBeGreaterThanOrEqual(4);
-    for (const span of spans) expect(span).toMatch(/^escapeHtml\(\w+\)$/);
+    expect(
+      [...new Set(spans.filter((span) => !/^escapeHtml\(\w+(\.\w+)?\)$/.test(span)))].sort(),
+      'Put the value through escapeHtml.',
+    ).toEqual([...HTML_PARTS].sort());
+    expect(text(HTML_MAKER)).toContain(
+      "const headers = ['Field', ...(withPresent ? ['Value now'] : []), 'Your value'];",
+    );
     for (const entity of ['&amp;', '&lt;', '&gt;', '&quot;', '&#39;']) {
       expect(text(HTML_MAKER)).toContain(`'${entity}'`);
     }
@@ -221,6 +237,14 @@ const ROUTES: Record<string, RouteDecision> = {
     methods: { POST: 'session' },
     reason: 'the code step before the decision of a contact request',
   },
+  'apps/console/app/drives/config-drafts/[id]/act/route.ts': {
+    methods: { POST: 'session' },
+    reason: 'an action on a draft of a drive configuration',
+  },
+  'apps/console/app/drives/config-drafts/act/route.ts': {
+    methods: { POST: 'session' },
+    reason: 'the start of a draft of a drive configuration',
+  },
   'apps/console/app/drives/[code]/versions/[version]/act/route.ts': {
     methods: { POST: 'session' },
     reason: 'an action on a version of a drive',
@@ -267,12 +291,13 @@ const HOW_TO_ROUTE =
   'Decide who can call the route handler, then add an entry to ROUTES in ' +
   'packages/repo-tests/src/web-source.test.ts: the file, each exported method with `public` or ' +
   '`session`, and a short reason. A `session` handler of the console reads STAFF_COOKIE and tests it with ' +
-  'TOKEN_PATTERN before any call, or uses readContactPost or masterAct.';
+  'TOKEN_PATTERN before any call, or uses readContactPost, masterAct or draftAct.';
 
 // The shared functions that check the session for a route handler.
 const SHARED_CHECKS: Record<string, string> = {
   readContactPost: 'apps/console/lib/contact-route.server.ts',
   masterAct: 'apps/console/lib/master-act.server.ts',
+  draftAct: 'apps/console/lib/draft-act.server.ts',
 };
 
 type Handler = ts.FunctionDeclaration;
@@ -329,7 +354,7 @@ function sessionCheckEnd(fn: Handler): number | undefined {
     }
     if (ts.isReturnStatement(statement) && statement.expression !== undefined) {
       const result = statement.expression;
-      if (flat(result).startsWith('masterAct(')) return statement.end;
+      if (/^(masterAct|draftAct)\(/.test(flat(result))) return statement.end;
       // return post instanceof Response ? post : <the answer for the checked request>
       if (
         ts.isConditionalExpression(result) &&

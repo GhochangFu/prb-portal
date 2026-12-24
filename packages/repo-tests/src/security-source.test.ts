@@ -268,6 +268,7 @@ const FIXED_CODE_SETTING =
 // The uses of such a number that are not a code: the largest version number of a drive.
 const FIXED_ALLOWED = [
   'apps/console/lib/drive-view.ts: value <= 999_999',
+  'packages/drive-config/src/draft/store.ts: MAX_VERSION = 999_999',
   'packages/drive-config/src/publish/store.ts: MAX_VERSION = 999_999',
   'packages/drive-config/src/read.ts: MAX_VERSION = 999_999',
   'packages/drives/src/limits.ts: maxVersion: 999_999',

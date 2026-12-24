@@ -123,6 +123,12 @@ const ADMIN_ONLY = [
   // The staff lock of a candidate account (R1-116): prb_app only reads it.
   ...update('candidate_account', 'staff_locked_at', 'staff_locked_by', 'staff_lock_reason'),
   ...update('candidate_account', 'staff_access_ended_at'),
+  // The drafts of a drive configuration (R1-108). No right to write a writer row: a trigger does it.
+  ...insertColumns('drive_config_draft', 'drive_code', 'version', 'config', 'source_drive_code'),
+  ...insertColumns('drive_config_draft', 'source_version', 'source_content_hash'),
+  ...insertColumns('drive_config_draft', 'created_by', 'updated_by'),
+  ...update('drive_config_draft', 'config', 'revision', 'state', 'updated_by', 'updated_at'),
+  ...insertColumns('drive_config_draft_test_set', 'draft_id', 'candidates', 'open_points'),
 ];
 
 const EXPECTED: Record<string, Record<string, string[]>> = {
