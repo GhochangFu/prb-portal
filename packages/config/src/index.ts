@@ -37,6 +37,14 @@ export function namesOf(load: () => unknown): string[] {
   }
 }
 
+// True for a key of .env.example (R1-35): each one starts with 'fake-' or with the standard base64 of
+// that text. The keys are in the repository, so a service that is not a development or test
+// environment must not start with one. A missing or other NODE_ENV counts as production.
+export function isExampleSecret(env: NodeJS.ProcessEnv, value: string | undefined): boolean {
+  if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') return false;
+  return value !== undefined && (value.startsWith('fake-') || value.startsWith('ZmFrZS'));
+}
+
 // The rule of PORTAL_ORIGIN for the 2 groups of the API and the OTP service (owner review 2 I2; 1 copy, item gate
 // run 4 G6): an origin with no path, no query and no fragment; https, or http when NODE_ENV is
 // development or test.

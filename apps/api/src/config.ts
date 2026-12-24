@@ -11,6 +11,7 @@ import { loadBotCheckConfig, type BotCheckConfig } from '@prb/bot-check';
 import {
   type AppConfig,
   ConfigError,
+  isExampleSecret,
   loadConfig,
   namesOf,
   portalOriginSchema,
@@ -108,7 +109,11 @@ function wholeNumber(min: number, max: number, fallback: number) {
 // The settings of the candidate group, in the order of their names in a ConfigError.
 function candidateSchema(env: NodeJS.ProcessEnv) {
   return z.object({
-    SESSION_HMAC_KEY: z.string().min(32),
+    // Not a key of .env.example outside development and test (R1-35).
+    SESSION_HMAC_KEY: z
+      .string()
+      .min(32)
+      .refine((value) => !isExampleSecret(env, value)),
     SESSION_IDLE_SECONDS: wholeNumber(300, 7200, 1800),
     SESSION_ABSOLUTE_SECONDS: wholeNumber(3600, 86400, 28800),
     LOGIN_MAX_FAILURES: wholeNumber(3, 10, 5),
