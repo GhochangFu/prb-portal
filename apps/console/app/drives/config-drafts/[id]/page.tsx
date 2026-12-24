@@ -1,0 +1,149 @@
+// 1 configuration draft (R1-108): its source, its last writer, the check, the basic data and the link
+// to the parts that a technical person must change. A writer of an open draft gets the forms, each
+// other reader the values as text. The drive code never changes (decision P5). The admin group
+// checks the role again and writes the audit event of the read. The notice of an action comes from
+// the query (a closed list). With check=1 the page also runs the check of the present state.
+import { PageHeader, ReviewList } from '@prb/ui';
+import type { Metadata } from 'next';
+import type { ReactElement, ReactNode } from 'react';
+import { CheckResult, type ShownCheck } from '../../../../components/drive-drafts/CheckResult';
+import type { DraftFormFrame } from '../../../../components/drive-drafts/DraftForm';
+import { DraftForms } from '../../../../components/drive-drafts/DraftForms';
+import { DraftNotice } from '../../../../components/drive-drafts/DraftNotice';
+import { Corrigendum, DraftWarnings } from '../../../../components/drive-drafts/DraftPoints';
+import { ReadOnlyBasic } from '../../../../components/drive-drafts/ReadOnlyBasic';
+import { LangText } from '../../../../components/drives/VersionTable';
+import { DRAFT_TEXT } from '../../../../lib/draft-messages';
+import { draftIdOfPath, readDraft, readDraftCheck } from '../../../../lib/draft-page.server';
+import {
+  canWriteDrafts,
+  placedErrors,
+  readDraftNotice,
+  type DraftView,
+} from '../../../../lib/draft-view';
+import { loadedValue, metadataNotFound } from '../../../../lib/drive-page.server';
+import { formatIstDateTime } from '../../../../lib/drive-view';
+import { draftTokenOf } from '../../../../lib/form-token.server';
+import type { SearchParams } from '../../../../lib/search-params';
+
+type Params = Promise<{ id: string }>;
+
+type Query = Awaited<SearchParams>;
+
+// The check of the state that the page shows. A check with no answer does not hide the draft.
+async function shownCheck(path: string, draft: DraftView, query: Query): Promise<ShownCheck> {
+  if (query.check !== '1' || draft.state !== 'open') return { kind: 'none' };
+  const { loaded } = await readDraftCheck(path, draft.id);
+  if (loaded.status === 'unavailable') return { kind: 'unavailable' };
+  const check = loadedValue(loaded, path);
+  if (check.revision !== draft.revision) return { kind: 'changed' };
+  return { kind: 'result', check, errors: placedErrors(check.errors, draft.basic) };
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const id = draftIdOfPath((await params).id);
+  const path = `/drives/config-drafts/${id}`;
+  const { loaded } = await readDraft(path, id);
+  metadataNotFound(loaded);
+  if (loaded.status !== 'ok') return { title: DRAFT_TEXT.pageTitle(DRAFT_TEXT.listHeading) };
+  const shown = await shownCheck(path, loaded.value, await searchParams);
+  const prefix =
+    shown.kind === 'result' && shown.check.errors.length > 0 ? DRAFT_TEXT.errorPrefix : '';
+  const name = DRAFT_TEXT.draftHeading(loaded.value.driveCode);
+  return { title: `${prefix}${DRAFT_TEXT.pageTitle(name)}` };
+}
+
+function detailRows(draft: DraftView): { label: string; value: ReactNode }[] {
+  const { source, updatedBy } = draft;
+  // The last change of a discarded draft is the discard.
+  const gone = draft.state === 'discarded';
+  return [
+    { label: DRAFT_TEXT.driveCodeLabel, value: draft.driveCode },
+    { label: DRAFT_TEXT.versionLabel, value: String(draft.version) },
+    { label: DRAFT_TEXT.revision, value: String(draft.revision) },
+    { label: DRAFT_TEXT.sourceLabel, value: DRAFT_TEXT.sourceOf(source.driveCode, source.version) },
+    { label: DRAFT_TEXT.state, value: DRAFT_TEXT.states[draft.state] },
+    {
+      label: gone ? DRAFT_TEXT.discardedBy : DRAFT_TEXT.lastWriter,
+      value: <LangText text={updatedBy.name || DRAFT_TEXT.unknown} />,
+    },
+    {
+      label: gone ? DRAFT_TEXT.discardedOn : DRAFT_TEXT.lastChange,
+      value: formatIstDateTime(draft.updatedAt),
+    },
+  ];
+}
+
+export default async function DraftPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}): Promise<ReactElement> {
+  const id = draftIdOfPath((await params).id);
+  const path = `/drives/config-drafts/${id}`;
+  const { call, loaded } = await readDraft(path, id);
+  const draft = loadedValue(loaded, path);
+  const query = await searchParams;
+  const notice = readDraftNotice(query);
+  const shown = await shownCheck(path, draft, query);
+  const editable = canWriteDrafts(call.me) && draft.state === 'open';
+  const token = (action: keyof DraftFormFrame['tokens']): string =>
+    draftTokenOf(call.token, id, action);
+  // The form of a part shows the notice of its save.
+  const inForm = editable && notice?.endsWith('-saved') === true;
+  return (
+    <>
+      <PageHeader title={DRAFT_TEXT.draftHeading(draft.driveCode)} />
+      {notice === undefined || inForm ? null : <DraftNotice notice={notice} />}
+      <p>
+        <a href="/drives/config-drafts">{DRAFT_TEXT.backToList}</a>
+      </p>
+      <DraftWarnings warnings={draft.warnings} />
+      <ReviewList title={DRAFT_TEXT.detailsHeading} rows={detailRows(draft)} locked />
+      {draft.version > 1 ? <Corrigendum /> : null}
+      {draft.state === 'open' ? (
+        <CheckResult path={path} shown={shown} opensAt={draft.basic.opensAt} editable={editable} />
+      ) : null}
+      {editable ? (
+        <DraftForms
+          basic={draft.basic}
+          frame={{
+            url: `${path}/act`,
+            revision: draft.revision,
+            tokens: {
+              names: token('names'),
+              dates: token('dates'),
+              'edit-window': token('edit-window'),
+              posts: token('posts'),
+              fees: token('fees'),
+            },
+            notice,
+            errors: shown.kind === 'result' ? shown.errors.fields : [],
+          }}
+        />
+      ) : (
+        <ReadOnlyBasic basic={draft.basic} />
+      )}
+      <section aria-labelledby="other-parts-heading">
+        <h2 id="other-parts-heading">{DRAFT_TEXT.otherPartsHeading}</h2>
+        <p>{DRAFT_TEXT.otherPartsRule}</p>
+        <p>
+          <a href={`${path}/other-parts`}>{DRAFT_TEXT.otherPartsLink}</a>
+        </p>
+      </section>
+      {editable ? (
+        <p>
+          <a href={`${path}/discard`}>{DRAFT_TEXT.discardLink}</a>
+        </p>
+      ) : null}
+    </>
+  );
+}

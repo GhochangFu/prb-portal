@@ -1,0 +1,96 @@
+/* The pages of the configuration drafts (R1-108). A long name or code with no space wraps in the
+   lists of values. */
+.draft-values {
+  overflow-wrap: anywhere;
+}
+
+/* The list of the drafts on a phone: DataTable shows each row as a list there. The width is the
+   width of the stacked table of @prb/ui. */
+@media (max-width: 35rem) {
+  .draft-list-text {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The forms and the check have the width of the other forms. The answer of a save goes to the
+   heading of its part: it is not at the edge of the window. */
+.draft-forms,
+.draft-check {
+  max-width: calc(var(--form-max) + 2 * var(--space-6));
+}
+.draft-part h2[id] {
+  scroll-margin-top: var(--space-6);
+}
+
+/* A panel is not wider than the page at 320 px. */
+.draft-forms,
+.draft-result {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The gap of the panels is enough. */
+.draft-forms > .draft-help {
+  margin: 0;
+}
+.draft-points,
+.draft-forms,
+.draft-result {
+  margin-bottom: var(--space-6);
+}
+div.draft-result > * {
+  margin-bottom: 0;
+}
+/* The bullets of a list in a notice start at its text. */
+.draft-points-list {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* The tables of the seat matrix have a gap. */
+.draft-other-parts > section > div + div {
+  margin-top: var(--space-6);
+}
+
+/* The rows of the posts and of the fees. */
+.draft-row {
+  border-top: var(--border-card) solid var(--line);
+  padding-top: var(--space-5);
+}
+/* The head of the panel has its own line. */
+.draft-row:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+/* A legend is on the border of its fieldset, not in the padding. */
+.draft-row > legend {
+  float: left;
+  width: 100%;
+}
+.draft-row > div {
+  clear: both;
+}
+.draft-list-error {
+  margin-bottom: var(--space-5);
+}
+.draft-remove {
+  margin-top: var(--space-6);
+}
+.draft-remove > div {
+  margin-top: var(--space-3);
+}
+
+/* With "No" for the edit window its fields go away, also with no script. Their values are not
+   used. */
+form:has(input[name='edit-window-enabled'][value='false']:checked) .draft-window {
+  display: none;
+}
+
+/* The keyboard focus goes through the parts of a datetime-local field, and last to its calendar
+   button, where Chromium gives the field no focus ring: as audit-form.css. */
+.draft-time:focus-within {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* The calendar button of the browser is black: on a dark field it must be light. */
+html:is([data-theme='dark'], [data-theme='contrast']) .draft-time {
+  color-scheme: dark;
+}

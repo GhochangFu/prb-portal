@@ -190,6 +190,10 @@ describe('withAudit', () => {
         // R1-105: each change goes through a state function (TC-R1-105-70 in @prb/db).
         contact_request: ['SELECT'],
         district: ['SELECT'],
+        // R1-108: only prb_admin has rights on the draft tables (TC-R1-108-05 in @prb/db).
+        drive_config_draft: [],
+        drive_config_draft_test_set: [],
+        drive_config_draft_writer: [],
         // R1-29: UPDATE only on the state columns of the publish and the re-check (TC-R1-29-60 in
         // @prb/db). No write on the test set.
         drive_config_publish: both,
@@ -233,6 +237,9 @@ describe('withAudit', () => {
         // R1-105: column rights only: no contact value, no proof reference and no free text.
         contact_request: [],
         district: ['SELECT'],
+        drive_config_draft: [],
+        drive_config_draft_test_set: [],
+        drive_config_draft_writer: [],
         drive_config_publish: [],
         drive_config_recheck: [],
         drive_config_recheck_item: [],

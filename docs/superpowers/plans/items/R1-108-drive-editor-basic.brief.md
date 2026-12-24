@@ -1,7 +1,17 @@
 # Lead brief: R1-108 Drive editor, basic part
 
-Date: 2026-12-23. The owner gave the start word on 2026-12-23. Work on the branch `item/R1-108-drive-editor-basic`, cut from `main` at
-`f29167c7`.
+Date: 2026-12-23, updated on 2026-12-24. The owner gave the start word for this cloud session on 2026-12-24, with dynamic
+workflows. Work on the branch `item/R1-108-drive-editor-basic`. It has `main` at `bd5c33ef` in it.
+
+## Changes in `main` since the first text of this brief
+
+- **R1-117:** the admin group of the API uses the login `prb_admin`, and the candidate group uses `prb_app`. Give the rights on
+  the draft table only to `prb_admin`. `prb_app` gets no right on it. Extend the exact rights lists in
+  `packages/db/test/admin-login.test.ts` and `packages/audit/test/with-audit.test.ts`; do not make them wider.
+- **R1-107:** the master data pages (`apps/console/app/master-data/`, `apps/api/src/master-data/`) are an example of an editor
+  with a reason, the audit log and a check against a parallel change.
+- **R1-97:** the orange and navy look is complete. Use the present parts of `packages/ui`.
+- The unit test limit of the console and the portal is 30 s. Keep each test small all the same.
 
 ## Goal
 
@@ -57,16 +67,27 @@ form fields, the documents and the declarations. R1-109 has the print templates.
 Build in 2 or more pull requests: first the draft, the basic data and the check; then the seat matrix, the test candidates and the
 record process.
 
-## Parallel items
+## Parallel items: do not hamper them
 
-These items run at the same time: R1-97 (draft #127), R1-105, R1-106, R1-107, R1-108. To avoid conflicts:
+Three small items for the EFR go-live run at the same time. **They have priority and merge first.**
 
-- Shared files are the console menu (`packages/ui/src/console/text.ts`, `apps/console/lib/navigation.ts`), the
-  permission catalogue (`packages/staff/src/catalogue.ts`), the i18n files, `ROADMAP.md` and the design document. Change
-  them in small, separate commits, and only in the lines of this item.
-- Take the next free number of a central migration only when the pull request is ready. If another item merges
-  first with the same number, take `main` in with a merge commit and rename the migration.
-- Do not change files of the other items if there is another way.
+| Item   | Its area. Do not change these files.                                                                            | Migration |
+| ------ | --------------------------------------------------------------------------------------------------------------- | --------- |
+| R1-115 | `packages/contact-requests`, `apps/api/src/staff/admin`, `apps/api/src/contact-request`, contact change pages   | 0035      |
+| R1-116 | `packages/accounts`, `apps/api/src/account`, `apps/api/src/contact-request`, the candidate pages of the console | 0036      |
+| R1-120 | `apps/api/src/account/contact-change`                                                                           | none      |
+
+- Your area: `packages/drive-config`, `apps/api/src/drive-publish` (and a new folder for the draft), `apps/console/app/drives`,
+  `apps/console/app/seat-matrix`, and the new process for the record.
+- Your central migration number is **0037** (then 0038). Until 0035 and 0036 are in `main`, the numbers have a gap on your branch.
+  If the runner or a test refuses the gap, use the next free number and rename the file when you take `main` in.
+- Shared files: `packages/staff/src/catalogue.ts` and its tests, `packages/ui/src/console/text.ts`, `apps/console/lib/navigation.ts`, the
+  i18n files, the README, `ROADMAP.md`, the design document, and the lists of applied migrations in the tests. Change them late, in
+  small, separate commits, and only in the lines of this item.
+- When the lead tells you that one of the 3 items is merged, take `main` in with a merge commit.
+- Do not change the format of a drive file or the result of the loader: the official EFR file is made by hand from the present
+  format. Its content hash must stay the same.
+- Do not write to the branch of another item.
 
 ## Dynamic workflow (owner decision of 2026-12-23)
 

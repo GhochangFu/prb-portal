@@ -1,7 +1,7 @@
 // R1-10 (design §16, C10): only the command `drive-config record` with the migration login creates
 // a drive or records a configuration version. The API, OTP and worker sources use at most the
-// subpaths `@prb/drive-config/read` and `@prb/drive-config/publish` (R1-29). The rule package
-// `@prb/drives` does not use the database.
+// subpaths `@prb/drive-config/read`, `@prb/drive-config/publish` (R1-29) and
+// `@prb/drive-config/draft` (R1-108). The rule package `@prb/drives` does not use the database.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { loadConfig } from '@prb/config';
@@ -19,8 +19,8 @@ const FORBIDDEN_WORDS = [
   'MIGRATION_DATABASE_URL',
 ];
 
-// An import of @prb/drive-config without the subpath /read or /publish (also another subpath).
-const FULL_IMPORT = /@prb\/drive-config(?!\/(?:read|publish)['"`])/;
+// An import of @prb/drive-config without the subpath /read, /publish or /draft (also another subpath).
+const FULL_IMPORT = /@prb\/drive-config(?!\/(?:read|publish|draft)['"`])/;
 
 // The route decorators of NestJS and the text in their brackets.
 const ROUTE_DECORATOR = /@(?:Controller|Get|Post|Put|Patch|Delete|All|Options|Head)\(([^)]*)\)/g;
@@ -111,8 +111,12 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
     expect(typeof read.listVersionsOfArea).toBe('function');
   });
 
-  it('TC-R1-29-59 (a, self-check) the import rule allows /read and /publish and refuses the other entries', () => {
-    for (const name of ['@prb/drive-config/read', '@prb/drive-config/publish']) {
+  it('TC-R1-29-59 (a, self-check) the import rule allows /read, /publish and /draft and refuses the other entries', () => {
+    for (const name of [
+      '@prb/drive-config/read',
+      '@prb/drive-config/publish',
+      '@prb/drive-config/draft',
+    ]) {
       for (const quote of ["'", '"', '`']) {
         expect(`import { x } from ${quote}${name}${quote};`, name).not.toMatch(FULL_IMPORT);
       }
@@ -123,6 +127,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       '@prb/drive-config/publisher',
       '@prb/drive-config/reader',
       '@prb/drive-config/publish/store',
+      '@prb/drive-config/drafts',
     ];
     for (const name of refused) {
       expect(`import { x } from '${name}';`, name).toMatch(FULL_IMPORT);
@@ -191,6 +196,42 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
         /drive_config_publish|drive_config_recheck|drive_config_test_set/,
       );
     }
+  });
+
+  it('TC-R1-108-05 (exports) the subpath @prb/drive-config/draft has an exact export list', async () => {
+    const draft: Record<string, unknown> = await import('@prb/drive-config/draft');
+    const names = Object.keys(draft).sort();
+    expect(names).toEqual([
+      'DRAFT_LIMITS',
+      'applyBasicChange',
+      'checkDraft',
+      'discardDraft',
+      'draftBasic',
+      'draftOtherParts',
+      'draftWarnings',
+      'listDriveOpenings',
+      'listOpenDrafts',
+      'readDraft',
+      'readDraftFiles',
+      'saveDraft',
+      'startDraft',
+    ]);
+    expect(names.filter((name) => /record|insert|create/i.test(name))).toEqual([]);
+  });
+
+  it('TC-R1-108-05 (sources) only packages/drive-config/src has SQL of the draft tables', () => {
+    // The name alone is not enough: the audit actions are `drive_config_draft.*`.
+    const draftSql = /\b(?:from|into|update|join|table)\s+(?:public\.)?drive_config_draft/i;
+    const folders = ['apps', 'packages'].flatMap((group) =>
+      readdirSync(join(repoRoot, group)).map((name) => `${group}/${name}/src`),
+    );
+    const files = folders
+      .flatMap(sourceFiles)
+      .filter((file) => !file.startsWith('packages/db/') && !/\.test\.tsx?$/.test(file));
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((file) => draftSql.test(textOf(file)))).toEqual([
+      'packages/drive-config/src/draft/store.ts',
+    ]);
   });
 
   it('TC-R1-10-07 (repo) @prb/drives does not use the database', () => {
