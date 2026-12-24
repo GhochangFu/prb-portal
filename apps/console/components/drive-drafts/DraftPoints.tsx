@@ -11,7 +11,7 @@ export function DraftWarnings({ warnings }: Pick<DraftView, 'warnings'>): ReactN
   return (
     <div className="draft-points">
       <Notice tone="warning" title={DRAFT_TEXT.warningsTitle}>
-        <ul>
+        <ul className="draft-points-list">
           {warnings.map(({ code }) => (
             <li key={code}>{DRAFT_TEXT.warnings[code]}</li>
           ))}

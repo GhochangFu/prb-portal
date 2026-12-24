@@ -42,7 +42,7 @@ function TextList({ title, texts }: { title: string; texts: readonly string[] })
   if (texts.length === 0) return null;
   return (
     <Notice tone="danger" title={title}>
-      <ul>
+      <ul className="draft-points-list">
         {texts.map((text) => (
           <li key={text}>{text}</li>
         ))}

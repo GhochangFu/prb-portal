@@ -36,17 +36,17 @@
 .draft-result {
   margin-bottom: var(--space-6);
 }
-.draft-result > :is(.rb-errsum, .rb-review) {
+div.draft-result > * {
   margin-bottom: 0;
 }
 /* The bullets of a list in a notice start at its text. */
-:is(.draft-points, .draft-result) .rb-notice ul {
+.draft-points-list {
   margin: 0;
   padding-left: var(--space-5);
 }
 
 /* The tables of the seat matrix have a gap. */
-.draft-other-parts .rb-table-wrap + .rb-table-wrap {
+.draft-other-parts > section > div + div {
   margin-top: var(--space-6);
 }
 
