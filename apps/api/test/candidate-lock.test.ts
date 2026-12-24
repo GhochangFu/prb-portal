@@ -362,13 +362,13 @@ describe('the warning of the drives that close soon', () => {
     const a1 = await w.candidate('A1');
     const m = await w.admin();
     const { cookie } = await w.signedIn(m, 'SA1');
-    await closingDrive(w, 'wbp_cons_2024', '2026-12-31T11:59:59+05:30');
-    await closingDrive(w, 'wbp_si_2024', '2026-12-31T12:00:00+05:30');
+    await closingDrive(w, 't_soon', '2026-12-31T11:59:59+05:30');
+    await closingDrive(w, 't_later', '2026-12-31T12:00:00+05:30');
     const res = await read(m, cookie, a1.id);
     const { closingDrives } = res.body as { closingDrives: Row[] };
     expect(closingDrives).toHaveLength(1);
     expect(closingDrives[0]).toMatchObject({
-      driveCode: 'wbp_cons_2024',
+      driveCode: 't_soon',
       closesAt: iso(3 * DAY_SECONDS - 1),
     });
     expect(typeof closingDrives[0]?.name).toBe('string');
