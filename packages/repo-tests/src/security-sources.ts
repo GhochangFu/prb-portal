@@ -54,6 +54,12 @@ export function treeOf(file: string): ts.SourceFile {
   return tree;
 }
 
+// The files whose text has a word of the pattern. The parse of all files takes long on a busy
+// machine, so a scan gives the words without which it cannot have a hit, and parses only these files.
+export function filesWith(files: readonly string[], words: RegExp): string[] {
+  return files.filter((file) => words.test(text(file)));
+}
+
 // The node and each node below it, in the order of the text.
 export function nodesOf(node: ts.Node): ts.Node[] {
   const out: ts.Node[] = [];

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allProductSources,
   calledName,
+  filesWith,
   constValue,
   literalText,
   nodesOf,
@@ -73,6 +74,9 @@ const HOW_TO =
 // The shared builders: trustCookieText calls cookieText (checked below).
 const BUILDERS = ['cookieText', 'trustCookieText'];
 const COOKIE_ATTRIBUTE = /;\s*(HttpOnly|Secure|SameSite\s*=|Path\s*=|Max-Age\s*=)/i;
+
+// Each hit of cookieSets, COOKIE_ATTRIBUTE and otherSets has one of these words.
+const COOKIE_WORDS = /cookie|;\s*(HttpOnly|Secure|SameSite|Path|Max-Age)/i;
 
 // The cookie text that a call sets, for each call of the file that sets a cookie.
 function cookieSets(tree: ts.SourceFile): (ts.Expression | undefined)[] {
@@ -147,14 +151,15 @@ describe('the source of the cookies', () => {
 
   it('TC-R1-35-20 only the files of the fixed list set a cookie', () => {
     expect(products.length).toBeGreaterThan(500);
-    const files = products.filter(
+    const candidates = filesWith(products, COOKIE_WORDS);
+    const files = candidates.filter(
       (file) =>
         cookieSets(treeOf(file)).length > 0 ||
         literalTextsBelow(treeOf(file)).some((part) => COOKIE_ATTRIBUTE.test(part)),
     );
     expect(files, HOW_TO).toEqual(Object.keys(COOKIE_FILES).sort());
     expect(
-      products.flatMap((file) => otherSets(treeOf(file)).map((use) => `${file}: ${use}`)),
+      candidates.flatMap((file) => otherSets(treeOf(file)).map((use) => `${file}: ${use}`)),
       HOW_TO,
     ).toEqual([]);
   });

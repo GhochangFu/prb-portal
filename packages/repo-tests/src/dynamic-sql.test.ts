@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allProductSources,
   calledName,
+  filesWith,
   literalText,
   nodesOf,
   parseText,
@@ -49,6 +50,9 @@ const ALLOWED: Record<string, string> = {
 const HOW_TO =
   'Use a parameter of the sql template. If that is not possible, check the text with a closed ' +
   'pattern and add `<function> in <file>` with the reason to ALLOWED in dynamic-sql.test.ts.';
+
+// Each hit of sqlUses has one of these words.
+const SQL_WORDS = new RegExp(`\\b(sql|${CLIENT_FUNCTIONS.join('|')})\\b`);
 
 // The uses in a file. An alias of `sql` gives a use too: the scan could not follow it.
 function sqlUses(tree: ts.SourceFile): string[] {
@@ -119,6 +123,7 @@ const LUA_FILES: Record<string, string> = {
   'packages/notify/src/otp/pair.scripts.ts': 'the 2 codes of a contact request',
   'packages/notify/src/otp/scripts.ts': 'the OTP',
 };
+const LUA_WORDS = /\bredis\b|\b(defineCommand|eval|evalsha|eval_ro|script)\b|_LUA\b/;
 const LUA_CALL = /\bredis\.p?call\s*\(/;
 
 describe('dynamic SQL and dynamic Lua', () => {
@@ -126,7 +131,7 @@ describe('dynamic SQL and dynamic Lua', () => {
 
   it('TC-R1-35-19 only the files of the fixed list put text into SQL with no parameter', () => {
     expect(products.length).toBeGreaterThan(500);
-    const uses = products.flatMap((file) =>
+    const uses = filesWith(products, SQL_WORDS).flatMap((file) =>
       sqlUses(treeOf(file)).map((use) => `${use} in ${file}`),
     );
     expect(uses.sort(), HOW_TO).toEqual(Object.keys(ALLOWED).sort());
@@ -169,7 +174,7 @@ describe('dynamic SQL and dynamic Lua', () => {
       expect(sql, 'v_args has 1 source').not.toMatch(/\bv_args\s*:?=/);
     }
 
-    const inSource = products.flatMap((file) =>
+    const inSource = filesWith(products, /\bexecute\b/i).flatMap((file) =>
       nodesOf(treeOf(file))
         .filter((node) => ts.isTaggedTemplateExpression(node))
         .filter((node) => (literalText(node.template)?.match(PLPGSQL_EXECUTE) ?? []).length > 0)
@@ -191,7 +196,14 @@ describe('dynamic SQL and dynamic Lua', () => {
     const scripts = new Map<string, ts.Expression[]>(); // the values of each const of the products
     const files = new Set<string>();
     const used: { file: string; script: ts.Expression | undefined }[] = [];
-    for (const file of products) {
+    // The files with a script or a call of one, and each file with a number constant of a script. A
+    // constant that is not found makes the test fail (isConstant).
+    const names = filesWith(products, LUA_WORDS).flatMap((file) =>
+      [...text(file).matchAll(/\bString\(([A-Z][A-Z0-9_]*)\)/g)].map((match) => match[1] ?? ''),
+    );
+    expect(names.length).toBeGreaterThan(0);
+    const words = new RegExp(`${LUA_WORDS.source}|\\b(${[...new Set(names)].join('|')})\\b`);
+    for (const file of filesWith(products, words)) {
       for (const node of nodesOf(treeOf(file))) {
         if (LUA_CALL.test(literalText(node) ?? '')) files.add(file);
         if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
@@ -249,7 +261,12 @@ describe('dynamic SQL and dynamic Lua', () => {
   });
 
   it('TC-R1-35-19 (checks) the scan finds each kind of problem', () => {
-    const uses = (source: string): string[] => sqlUses(parseText('sample.ts', source));
+    const uses = (source: string): string[] => {
+      const hits = sqlUses(parseText('sample.ts', source));
+      // The word filter lets each problem through.
+      if (hits.length > 0) expect(source).toMatch(SQL_WORDS);
+      return hits;
+    };
     expect(uses('await sql.raw(`select ${name}`).execute(db);')).toEqual(['sql.raw']);
     expect(uses('sql`select * from ${sql.table(name)}`;')).toEqual(['sql.table']);
     expect(uses("import { sql as q } from 'kysely';")).toEqual(['an alias of sql']);

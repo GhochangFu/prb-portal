@@ -9,6 +9,7 @@ import { repoRoot } from './paths.js';
 import {
   allProductSources,
   calledName,
+  filesWith,
   literalText,
   literalTexts,
   nodesOf,
@@ -97,8 +98,9 @@ describe('the payment', () => {
     // A comment line of SQL is not code.
     const sqlOf = (file: string): string => text(file).replace(/--.*$/gm, '');
 
+    const candidates = filesWith(products, /paid/);
     const named = [
-      ...products.filter((file) => literalTexts(treeOf(file)).some((t) => PAID_WORD.test(t))),
+      ...candidates.filter((file) => literalTexts(treeOf(file)).some((t) => PAID_WORD.test(t))),
       ...migrations.filter((file) => PAID_WORD.test(sqlOf(file))),
     ];
     // The words of a message ("not paid") are not the state: the state is a text of its own.
@@ -107,7 +109,7 @@ describe('the payment', () => {
         file.endsWith('.sql') ||
         literalTexts(treeOf(file)).some((t) => t === 'paid' || t.includes("'paid'")),
     );
-    const keys = products.filter((file) =>
+    const keys = candidates.filter((file) =>
       nodesOf(treeOf(file)).some(
         (node) => ts.isPropertyAssignment(node) && node.name.getText() === 'paid',
       ),
@@ -117,7 +119,7 @@ describe('the payment', () => {
     );
 
     expect(
-      products.flatMap((file) => paidWrites(treeOf(file)).map((write) => `${file}: ${write}`)),
+      candidates.flatMap((file) => paidWrites(treeOf(file)).map((write) => `${file}: ${write}`)),
       HOW_TO_PAID,
     ).toEqual([]);
     expect(migrations.filter((file) => SQL_SET_PAID.test(sqlOf(file)))).toEqual([]);
@@ -275,6 +277,9 @@ const FIXED_ALLOWED = [
   'packages/http/src/error.filter.ts: version <= 999999',
 ];
 
+// Each hit of fixedCodes has 4 digits (with or without _) or the name of a setting.
+const CODE_WORDS = new RegExp(`(\\d_?){4}|${FIXED_CODE_SETTING.source}`, 'i');
+
 // Each use of a fixed code in a file, and each name of a setting for one.
 function fixedCodes(tree: ts.SourceFile): string[] {
   const out: string[] = [];
@@ -312,7 +317,9 @@ describe('a fixed OTP', () => {
       ]),
     );
     expect(
-      files.flatMap((file) => fixedCodes(treeOf(file)).map((use) => `${file}: ${use}`)),
+      filesWith(files, CODE_WORDS).flatMap((file) =>
+        fixedCodes(treeOf(file)).map((use) => `${file}: ${use}`),
+      ),
       'No code of the product knows an OTP. A number that is not a code: FIXED_ALLOWED.',
     ).toEqual(FIXED_ALLOWED);
     // The other half is still read by TC-R1-05-05.
@@ -358,7 +365,12 @@ describe('a fixed OTP', () => {
   });
 
   it('TC-R1-35-29 (checks) the scan finds each kind of fixed code', () => {
-    const codes = (source: string): number => fixedCodes(parseText('sample.ts', source)).length;
+    const codes = (source: string): number => {
+      const count = fixedCodes(parseText('sample.ts', source)).length;
+      // The word filter lets each problem through.
+      if (count > 0) expect(source).toMatch(CODE_WORDS);
+      return count;
+    };
     expect(codes("if (code === '123456') return true;")).toBe(1);
     expect(codes('if (code === 666666) return true;')).toBe(1);
     expect(codes("if (code === '1234') return true;")).toBe(1);

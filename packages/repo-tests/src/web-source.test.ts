@@ -8,6 +8,7 @@ import { repoRoot } from './paths.js';
 import {
   allProductSources,
   calledName,
+  filesWith,
   literalText,
   literalTexts,
   nodesOf,
@@ -41,6 +42,17 @@ const HTML_TAG = /<\/?[a-z!][^>]*>?/i;
 function hasTag(value: string | undefined): boolean {
   return HTML_TAG.test((value ?? '').replaceAll('<time>', ''));
 }
+
+// Each hit of unsafeWeb has one of these words.
+const UNSAFE_WORDS = new RegExp(
+  [
+    ...RAW_HTML_NAMES,
+    ...[...OUTSIDE_ELEMENTS].map((name) => `<\\s*${name}`),
+    ...['javascript:', 'next/script', 'importScripts', 'createElement', 'document\\s*\\.\\s*write'],
+    ...['\\bFunction\\b', '\\beval\\b', 'setTimeout', 'setInterval'],
+  ].join('|'),
+  'i',
+);
 
 // The raw HTML, the code from a text and the scripts of a file.
 function unsafeWeb(tree: ts.SourceFile): string[] {
@@ -114,7 +126,9 @@ describe('raw HTML and scripts of the web source', () => {
       expect(files.filter((file) => file.startsWith(`${dir}/`)).length, dir).toBeGreaterThan(50);
     }
     expect(
-      files.flatMap((file) => unsafeWeb(treeOf(file)).map((use) => `${file}: ${use}`)),
+      filesWith(files, UNSAFE_WORDS).flatMap((file) =>
+        unsafeWeb(treeOf(file)).map((use) => `${file}: ${use}`),
+      ),
       'Render text with React. It escapes the text, and the CSP allows no outside script.',
     ).toEqual([]);
   });
@@ -157,7 +171,12 @@ describe('raw HTML and scripts of the web source', () => {
   });
 
   it('TC-R1-35-21 (checks) the scan finds each kind of problem', () => {
-    const found = (source: string): string[] => unsafeWeb(parseText('sample.tsx', source));
+    const found = (source: string): string[] => {
+      const uses = unsafeWeb(parseText('sample.tsx', source));
+      // The word filter lets each problem through.
+      if (uses.length > 0) expect(source).toMatch(UNSAFE_WORDS);
+      return uses;
+    };
     expect(found('<p dangerouslySetInnerHTML={{ __html: text }} />')).toEqual([
       'dangerouslySetInnerHTML',
     ]);
@@ -165,6 +184,7 @@ describe('raw HTML and scripts of the web source', () => {
     expect(found("node['outerHTML'] = text;")).toEqual(['outerHTML']);
     expect(found('eval(text);')).toEqual(['eval()']);
     expect(found('new Function(text);')).toEqual(['new Function']);
+    expect(found('document.write(text);')).toEqual(['document.write']);
     expect(found("setTimeout('run()', 1);")).toEqual(['setTimeout(text)']);
     expect(found('setTimeout(run, 1);')).toEqual([]);
     expect(found('<script src="https://example.test/a.js" />')).toEqual(['<script>']);
