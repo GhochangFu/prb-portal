@@ -126,7 +126,7 @@ test('TC-R1-104-15 each link of the public pages has a page and an anchor', asyn
         );
       expect(found.length, full).toBeGreaterThan(0);
       // The language links of the "Page not found" page go to the same missing page.
-      for (const link of found) if (!link.endsWith('/no-such-page')) links.add(link);
+      for (const link of found) if (!link.includes('/no-such-page')) links.add(link);
     }
   }
   expect([...links]).toContain('/help');

@@ -17,6 +17,7 @@ export default defineConfig({
         'components/**/*.{ts,tsx}',
         'lib/**/*.{ts,tsx}',
         'proxy.ts',
+        'instrumentation.ts',
         'next.config.ts',
       ],
       reporter: ['text', 'json-summary', 'lcov'],
