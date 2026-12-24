@@ -4,7 +4,7 @@
 // active span has the trace fields trace_id, span_id and trace_flags (design §17.1).
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { type DestinationStream, type Logger, pino } from 'pino';
+import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { traceLogFields } from '@prb/telemetry';
 
@@ -56,21 +56,50 @@ function isSensitive(key: string): boolean {
 
 // The fields of an error of PostgreSQL that can hold the values of a row or the text of a query
 // (R1-35), for example detail "Key (mobile)=(...) already exists.". They are hidden in each error,
-// also in an error inside another error. The code, the message and the constraint name stay.
+// also in an error inside another error. The code and the constraint name stay. The message stays too,
+// except for a data error (see dataErrorTexts).
 const ERROR_VALUE_KEYS = new Set(['detail', 'where', 'hint', 'internalquery']);
 
-function redactDeep(value: unknown, depth = 0, inError = false): unknown {
+// The messages of the data errors of PostgreSQL (class 22) in an error, in its causes and in its
+// fields. Such a message has the bad value, for example: invalid input syntax for type uuid: "...".
+// The serializer of pino joins the message of a cause to the message and the stack of the outer
+// error, so the logger replaces the text in each string of the error.
+const DATA_ERROR = /^22[0-9A-Z]{3}$/;
+
+function dataErrorTexts(value: unknown, seen = new Set<unknown>()): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => dataErrorTexts(item, seen));
+  if (!(value instanceof Error) || seen.has(value)) return [];
+  seen.add(value);
+  const { code } = value as { code?: unknown };
+  const own = typeof code === 'string' && DATA_ERROR.test(code) && value.message !== '';
+  // cause and errors are not enumerable.
+  const fields: unknown[] = Object.values(value);
+  const inner = [value.cause, (value as { errors?: unknown }).errors, ...fields];
+  return [...(own ? [value.message] : []), ...inner.flatMap((item) => dataErrorTexts(item, seen))];
+}
+
+function withoutTexts(text: string, texts: readonly string[]): string {
+  return texts.reduce((left, part) => left.replaceAll(part, REDACTED), text);
+}
+
+// texts: undefined outside an error, else the texts to replace in the strings of the error.
+function redactDeep(value: unknown, depth = 0, texts?: readonly string[]): unknown {
+  if (typeof value === 'string') return withoutTexts(value, texts ?? []);
   if (value === null || typeof value !== 'object') return value;
   // An error is written as a plain object (message, stack, own fields), then redacted too.
-  if (value instanceof Error) return redactDeep(pino.stdSerializers.err(value), depth, true);
+  if (value instanceof Error) {
+    const all = [...(texts ?? []), ...dataErrorTexts(value)];
+    return redactDeep(pino.stdSerializers.err(value), depth, all);
+  }
   // A Date has no own fields: write it as JSON does (an ISO string, or null for a bad date).
   if (value instanceof Date) return value.toJSON();
   if (depth >= MAX_DEPTH) return REDACTED;
-  if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1, inError));
+  if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1, texts));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
-    const hidden = isSensitive(key) || (inError && ERROR_VALUE_KEYS.has(key.toLowerCase()));
-    out[key] = hidden ? REDACTED : redactDeep(v, depth + 1, inError);
+    const hidden =
+      isSensitive(key) || (texts !== undefined && ERROR_VALUE_KEYS.has(key.toLowerCase()));
+    out[key] = hidden ? REDACTED : redactDeep(v, depth + 1, texts);
   }
   return out;
 }
@@ -106,11 +135,22 @@ export interface LoggerSettings {
 }
 
 export function createLogger(settings: LoggerSettings, stream?: DestinationStream): Logger {
-  const options = {
+  const options: LoggerOptions = {
     level: settings.logLevel,
     base: settings.base,
     formatters: { log: redactLogObject },
     serializers: SAFE_SERIALIZERS,
+    hooks: {
+      // For an error with no text, pino writes the message of the error as the text of the line.
+      logMethod(args, method) {
+        const [first, text] = args as unknown[];
+        const given =
+          first instanceof Error && text === undefined
+            ? [first, withoutTexts(first.message, dataErrorTexts(first))]
+            : args;
+        Reflect.apply(method, this, given);
+      },
+    },
     // The trace fields of the active span; none outside a span.
     mixin: () => traceLogFields(),
   };

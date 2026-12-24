@@ -2,7 +2,7 @@
 // legacy application PDF (R1-76). A bad setting names the variable and never shows a value
 // (design §16).
 import { isAbsolute } from 'node:path';
-import { ConfigError } from '@prb/config';
+import { ConfigError, isExampleSecret } from '@prb/config';
 import { z } from 'zod';
 
 export interface DocumentsConfig {
@@ -49,10 +49,7 @@ export function loadDocumentsConfig(env: NodeJS.ProcessEnv): DocumentsConfig {
   // Only the paths of the issues: an issue can hold the received value.
   const names = result.success ? [] : result.error.issues.map((issue) => String(issue.path[0]));
   // A test key never signs a real PDF (R1-76 planner decision P10).
-  const key = env[CHECKSUM_KEY];
-  if (env.NODE_ENV === 'production' && key !== undefined && key.startsWith('fake-')) {
-    names.push(CHECKSUM_KEY);
-  }
+  if (isExampleSecret(env, env[CHECKSUM_KEY])) names.push(CHECKSUM_KEY);
   if (!result.success || names.length > 0) throw new ConfigError([...new Set(names)]);
   const config = {
     chromiumPath: result.data.PDF_CHROMIUM_PATH,
