@@ -131,6 +131,11 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/public/drives',
   'PATCH /candidate/v1/public/drives',
   'DELETE /candidate/v1/public/drives',
+  // R1-103: the same for the public advertisements.
+  'POST /candidate/v1/public/advertisements',
+  'PUT /candidate/v1/public/advertisements',
+  'PATCH /candidate/v1/public/advertisements',
+  'DELETE /candidate/v1/public/advertisements',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
