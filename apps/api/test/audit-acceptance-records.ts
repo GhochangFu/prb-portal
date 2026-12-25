@@ -1,6 +1,7 @@
 // What the event of each action holds (R1-36, design 14.1): the type of the object, and the parts that
 // each event of the action has. A change of an event that loses its object, its reason or its old or
-// new value fails the acceptance test. This file is test support (no test).
+// new value fails the acceptance test. Some actions have no value here, for example a new password: the
+// change row of the same request has the old and the new row. This file is test support (no test).
 
 /** `id`: the ID of the object. `old`, `new`: the values. */
 export type Part = 'id' | 'old' | 'new' | 'reason';

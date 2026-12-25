@@ -38,22 +38,34 @@ old and new values. The file `audit-acceptance-records.ts` says which of these p
 
 ## What the log misses
 
-| Function                                                                                                                                                | What happens now                                                                        | Decision                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Candidate reads the own account, contact request, profile, drives, applications, application and edit page; "Stay signed in"                            | No event                                                                                | **Q1**                                           |
-| Candidate opens an own uploaded file                                                                                                                    | No event. The PDF download has one                                                      | **Q2**                                           |
-| Steps before a change: OTP request and check, start of a registration, code of a password reset, contact change or edit; code of a staff password reset | A service log line. A sent message is in `notification_log`. The last step has an event | **Q3**                                           |
-| Job `drive-alert`; commands `create-drive` and `migrate`                                                                                                | The change of the table shows, with no event                                            | **Q4**                                           |
-| The recorder takes a request (`state`, `attempts`)                                                                                                      | The change row shows, with no event. The end of the request has an event                | R1-108 rule R19                                  |
-| Job `notification-send`                                                                                                                                 | Writes `notification_log`, with no change row                                           | R1-05 decision O5, and **Q5**                    |
-| Log-in, failed log-in and log out of a candidate                                                                                                        | A service log line                                                                      | Owner decision of R1-06 (README "Audit actions") |
-| Staff: first step of the log-in, and the read of the own session                                                                                        | No event. The second step writes `staff.login`                                          | R1-07 item plan                                  |
-| Health, `meta`, bot check, master lists, public pages, session state                                                                                    | No event                                                                                | No data of a person and no change                |
-| Jobs `audit-link`, `system-ping`, `file-print-sweep`, `documents-sweep`                                                                                 | No event                                                                                | No change of a data table                        |
-| Commands `bootstrap`, `check`, `open-points`, `check-sms-templates`                                                                                     | No event                                                                                | No change of a data table                        |
+| Function                                                                                                                                                | What happens now                                                                          | Decision                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Candidate reads the own account, contact request, profile, drives, applications, application and edit page; "Stay signed in"                            | No event                                                                                  | **Q1**                                           |
+| Candidate opens an own uploaded file                                                                                                                    | No event. The PDF download has one                                                        | **Q2**                                           |
+| Steps before a change: OTP request and check, start of a registration, code of a password reset, contact change or edit; code of a staff password reset | A service log line. A sent message is in `notification_log`. The last step has an event   | **Q3**                                           |
+| Job `drive-alert`; commands `create-drive` and `migrate`                                                                                                | The change of the table shows, with no event                                              | **Q4**                                           |
+| The recorder takes a request (`state`, `attempts`)                                                                                                      | The change row shows, with no event. The end of the request has an event                  | R1-108 rule R19                                  |
+| Job `notification-send`                                                                                                                                 | Writes `notification_log`, with no change row                                             | R1-05 decision O5, and **Q5**                    |
+| Log-in, failed log-in and log out of a candidate                                                                                                        | A service log line. A locked log-in and the renewal of an old password hash have an event | Owner decision of R1-06 (README "Audit actions") |
+| Staff: first step of the log-in, and the read of the own session                                                                                        | No event. The second step writes `staff.login`                                            | R1-07 item plan                                  |
+| Health, `meta`, bot check, master lists, public pages, session state                                                                                    | No event                                                                                  | No data of a person and no change                |
+| Jobs `audit-link`, `system-ping`, `file-print-sweep`, `documents-sweep`                                                                                 | No event                                                                                  | No change of a data table                        |
+| Commands `bootstrap`, `check`, `open-points`, `check-sms-templates`                                                                                     | No event                                                                                  | No change of a data table                        |
 
 Note: `migrate` writes the schema version of each ready drive in `drive_database`, also when no migration is new. A migration that
 changes rows of a data table shows as change rows of `prb_migrator`, also with no event.
+
+## Events with less content
+
+- `contact_request.cancel`, `contact_request.refuse` and the password and second factor resets have no old and new value in the event. The
+  change row of the same request has the old and the new row.
+- `staff.totp_reset_cli` and `staff.bootstrap_super_admin` (commands) name no person and no reason. See Q4.
+
+## Rare events that this suite does not run
+
+The tests of their own items show them: `account.password_rehash`, `staff.password_rehash`, `application.hold_lifted`,
+`application.hold_changed`, `application.file_print_copy_skipped`, `application.file_print_copy_failed`,
+`drive_config_draft.record_refused`, `drive_config.test_set_recorded`.
 
 ## Direct SQL
 
@@ -107,7 +119,7 @@ staff have an event.
 **Q4. Must the system work with only a change row get an event?** These are the job `drive-alert` and the commands `create-drive` and `migrate`.
 
 - a) Add an event to `create-drive` and `migrate`, not to `drive-alert`. **Recommended**: a person starts the 2 commands, but the log shows only the login
-  `prb_migrator`. The alert is automatic and its change row is enough.
+  `prb_migrator`. The 2 `staff` commands then get the options `--actor` and `--reason` too. The alert is automatic and its change row is enough.
 - b) Add an event to all 3.
 - c) No change.
 

@@ -30,6 +30,8 @@ interface EntryCommon {
   tables?: string[];
   /** The actions of a refused call that is still in the log, for example a wrong password. */
   refusals?: string[];
+  /** Other actions that a call can write. This suite does not run them: another test does. */
+  also?: string[];
 }
 
 export interface AuditedEntry extends EntryCommon {
@@ -37,8 +39,6 @@ export interface AuditedEntry extends EntryCommon {
   actor: Actor;
   /** Each successful call writes 1 or more of these actions. The test shows each action. */
   actions: string[];
-  /** Actions that a successful call can also write. Another test of the repository shows them. */
-  also?: string[];
   /** Actions that the system adds in the call of the person, as the automatic hold of R1-68. */
   bySystem?: string[];
   /** Why a successful call that changes nothing writes no event. */
@@ -70,7 +70,7 @@ const SAME_VALUES = 'A save of the values that are already stored changes nothin
 
 // The groups of misses. Each one is in the report and, with "Q", an owner question.
 const LOGIN: Pick<UnloggedEntry, 'why' | 'decision'> = {
-  why: 'The log-in and the log out of a candidate write only a line of the service log.',
+  why: 'The log-in and the log out of a candidate write a line of the service log. An event comes only when the log-in renews an old password hash.',
   decision: 'README "Audit actions": owner decision of R1-06, sessions are in Redis',
 };
 const EXTEND: Pick<UnloggedEntry, 'why' | 'decision'> = {
@@ -114,7 +114,7 @@ function audited(
   return { kind: 'audited', area, actor, actions: [actions].flat(), ...more };
 }
 
-// The paths that answer each wrong method with 404 or 405: the methods that have a function.
+// The paths that answer each wrong method with 404: the methods that have a function.
 const GUARDED: Record<string, string[]> = {
   [`${C}/applications`]: ['GET'],
   [`${C}/drives`]: ['GET'],
@@ -154,13 +154,18 @@ const ACCOUNT_ROUTES: Record<string, Entry> = {
   [`POST ${C}/registration/complete`]: audited('account', 'anonymous', 'account.register', {
     tables: ['candidate_account'],
   }),
-  [`POST ${C}/session`]: { ...unlogged('account', LOGIN), refusals: ['account.login_locked'] },
+  [`POST ${C}/session`]: {
+    ...unlogged('account', LOGIN),
+    refusals: ['account.login_locked'],
+    also: ['account.password_rehash'],
+  },
   [`GET ${C}/session`]: unlogged('account', NO_DATA),
   [`POST ${C}/session/extend`]: unlogged('account', EXTEND),
   [`DELETE ${C}/session`]: unlogged('account', LOGIN),
   [`GET ${C}/account`]: unlogged('account', OWN_READ),
   [`PUT ${C}/account/password`]: audited('account', 'candidate', 'account.password_change', {
     tables: ['candidate_account'],
+    also: ['account.login_locked'],
   }),
   [`POST ${C}/password-reset/otp`]: unlogged('account', CODE_STEP),
   [`POST ${C}/password-reset/verify`]: unlogged('account', CODE_STEP),
@@ -279,7 +284,11 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
     'application',
     'candidate',
     'application.file_added',
-    { tables: ['application_file'], quiet: 'A second confirm of the same upload changes nothing.' },
+    {
+      tables: ['application_file'],
+      also: ['application.file_refused'],
+      quiet: 'A second confirm of the same upload changes nothing.',
+    },
   ),
   [`POST ${APPLICATION}/edit`]: audited('application', 'candidate', 'application.edited', {
     bySystem: ['application.held'],
@@ -295,19 +304,24 @@ const STAFF_ROUTES: Record<string, Entry> = {
     why: 'A right password opens no session. The second factor does, and it writes staff.login.',
     decision: 'R1-07 item plan: the event is at the end of the log-in',
     refusals: ['staff.login_failed', 'staff.login_locked'],
+    also: ['staff.password_rehash'],
   },
   [`GET ${A}/session`]: unlogged('staff', OWN_ACCOUNT),
   [`POST ${A}/session/second-factor`]: audited(
     'staff',
     'staff',
     ['staff.login', 'staff.recovery_code_used'],
-    { refusals: ['staff.second_factor_failed'], tables: ['staff_recovery_code'] },
+    {
+      refusals: ['staff.second_factor_failed'],
+      also: ['staff.login_locked'],
+      tables: ['staff_recovery_code'],
+    },
   ),
   [`POST ${A}/session/second-factor/renew`]: audited(
     'staff',
     'staff',
     'staff.second_factor_renewed',
-    { refusals: ['staff.second_factor_failed'] },
+    { refusals: ['staff.second_factor_failed'], also: ['staff.login_locked'] },
   ),
   [`POST ${A}/session/enrol`]: audited('staff', 'staff', 'staff.totp_enrol_started', {
     tables: ['staff_account'],
@@ -322,6 +336,7 @@ const STAFF_ROUTES: Record<string, Entry> = {
   [`PUT ${A}/me/password`]: audited('staff', 'staff', 'staff.password_change', {
     tables: ['staff_account'],
     refusals: ['staff.password_change_failed'],
+    also: ['staff.login_locked'],
   }),
   [`POST ${A}/password-reset/otp`]: audited('staff', 'anonymous', 'staff.password_reset_requested'),
   [`POST ${A}/password-reset/verify`]: unlogged('staff', CODE_STEP),
@@ -528,8 +543,11 @@ export const CATALOG: Record<string, Entry> = {
 };
 
 // The work of the jobs. The queue job and the function that the worker calls have the same name.
-const job = (actions: string | string[], tables: string[] = []): AuditedEntry =>
-  audited('jobs', 'system', actions, { tables });
+const job = (
+  actions: string | string[],
+  tables: string[] = [],
+  also: string[] = [],
+): AuditedEntry => audited('jobs', 'system', actions, { tables, also });
 
 const ADDS_JOBS: Miss = {
   why: 'It only finds the work that is left and adds jobs. Each of these jobs has its own event.',
@@ -573,8 +591,13 @@ export const PROCESSES: Record<string, Entry> = {
   'job hold-check': job(
     ['hold.check', 'application.held'],
     ['application', 'application_hold', 'hold_check_work', 'summary_outbox'],
+    ['application.hold_lifted', 'application.hold_changed'],
   ),
-  'job print-copy': job('application.file_print_copy_made', ['application_file']),
+  'job print-copy': job(
+    'application.file_print_copy_made',
+    ['application_file'],
+    ['application.file_print_copy_skipped', 'application.file_print_copy_failed'],
+  ),
   'job file-print-sweep': unlogged('jobs', ADDS_JOBS),
   'job application-pdf': job('application.pdf_made', ['application_document', 'document_todo']),
   'job confirmation': job('application.confirmation_queued', [
@@ -601,6 +624,7 @@ export const PROCESSES: Record<string, Entry> = {
         'drive_config_alert',
         'drive_config_test_set',
       ],
+      also: ['drive_config_draft.record_refused'],
     },
   ),
   'command db bootstrap': unlogged('commands', TECHNICAL),
@@ -613,6 +637,7 @@ export const PROCESSES: Record<string, Entry> = {
   'command drive-config open-points': unlogged('commands', TECHNICAL),
   'command drive-config record': audited('commands', 'system', 'drive_config.recorded', {
     tables: ['drive_config_version', 'drive_config_test_set', 'drive_config_alert'],
+    also: ['drive_config.test_set_recorded'],
   }),
   'command notify send-test-email': audited('commands', 'system', 'notification.test_email'),
   'command notify send-test-sms': audited('commands', 'system', 'notification.test_sms'),

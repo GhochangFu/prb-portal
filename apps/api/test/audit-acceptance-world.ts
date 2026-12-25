@@ -289,10 +289,20 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
     changes.forEach(expectValues);
     // A change of a table with no event would hide who did what.
     if (changes.length > 0) expect(events.length, `${route}: change, no event`).toBeGreaterThan(0);
-    const { refusals = [] } = entry;
+    const { refusals = [], also = [], tables = [] } = entry;
     if (status >= 400) {
-      expect(refusals, `${route} ${String(status)}`).toEqual(expect.arrayContaining(actions));
+      expect([...refusals, ...also], `${route} ${String(status)}`).toEqual(
+        expect.arrayContaining(actions),
+      );
       if (actions.length === 0) return;
+      const person = route.includes(' /admin/') ? 'staff' : 'candidate';
+      const actor = entry.kind === 'audited' ? entry.actor : person;
+      events.forEach((event) => {
+        expectRecord(event, answered, actor);
+      });
+      expect(tables, `${route}: the tables of a refused call`).toEqual(
+        expect.arrayContaining(changes.map((change) => change.tableName)),
+      );
       const proof = proofOf(`${route} refused`);
       actions.forEach((action) => proof.actions.add(action));
       return;
@@ -305,7 +315,10 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
     changes.forEach((change) => proof.tables.add(change.tableName));
     if (entry.kind === 'unlogged') {
       // The miss is in the fixed list. When a later item adds the event, the catalog must say so.
-      expect(actions, `${route}: has an event now`).toEqual([]);
+      expect(
+        actions.filter((action) => !also.includes(action)),
+        `${route}: has an event now`,
+      ).toEqual([]);
       return;
     }
     checkEvents(entry, answered, events);
@@ -313,21 +326,24 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
 
   // The users of the events are accounts, and the change rows of the request have the same user.
   async function checkUsers(done: Answered[], rows: AuditRows): Promise<void> {
-    const ids = new Map<string, string>();
+    const people = new Map<string, FoundEvent>();
     for (const event of rows.events) {
       if (event.requestId === null || event.actorId === null || event.actorRole === 'system')
         continue;
       if (done.some((one) => one.requestId === event.requestId)) {
-        ids.set(event.requestId, event.actorId);
+        people.set(event.requestId, event);
       }
     }
-    if (ids.size === 0) return;
+    if (people.size === 0) return;
     for (const change of rows.changes) {
-      const actorId = ids.get(change.requestId ?? '');
-      if (actorId === undefined || change.actorId === null) continue;
-      expect(change.actorId, `${change.tableName}: the user of the change`).toBe(actorId);
+      const event = people.get(change.requestId ?? '');
+      // The system can add a change of its own in the request, as the automatic hold of R1-68.
+      if (event === undefined || change.actorRole === 'system') continue;
+      const name = `${event.action} ${change.tableName}`;
+      expect(change.actorId, `${name}: the user of the change`).toBe(event.actorId);
+      expect(change.actorRole, `${name}: the role of the change`).toBe(event.actorRole);
     }
-    const users = [...new Set(ids.values())];
+    const users = [...new Set([...people.values()].map((event) => event.actorId))];
     const found = await withAdmin(world(), 'prb_central', (client) =>
       client.query(
         'select id from public.candidate_account where id::text = any ($1::text[]) union select id from public.staff_account where id::text = any ($1::text[])',
@@ -402,7 +418,7 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
       if (entry.kind === 'audited') {
         expect(rows.events.length, `${name}: no event`).toBeGreaterThan(0);
         for (const event of rows.events) {
-          expect(entry.actions, name).toContain(event.action);
+          expect([...entry.actions, ...(entry.also ?? [])], name).toContain(event.action);
           expect(event.actorRole, `${name} ${event.action}`).toBe(entry.actor);
           expectParts(event);
           const { jobs = [] } = RECORDS[event.action] ?? {};
