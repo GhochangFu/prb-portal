@@ -49,6 +49,8 @@ export interface DriveConfigPublishTable {
   withdrawn_by: string | null;
   withdrawn_at: Date | null;
   withdrawal_reason: string | null;
+  /** All persons who ever prepared, approved or published the version (0038). */
+  persons: ColumnType<string[], never, never>;
 }
 
 /** Each re-check list of a corrigendum (`drive_config_recheck`, R1-29). */
@@ -88,7 +90,7 @@ export interface DriveConfigRecheckItemTable {
 }
 
 /** The state of a draft (R1-108). */
-export type DraftState = 'open' | 'discarded';
+export type DraftState = 'open' | 'sent' | 'recorded' | 'discarded';
 
 /** The drafts of a drive configuration (`drive_config_draft`, R1-108). */
 export interface DriveConfigDraftTable {
@@ -107,7 +109,7 @@ export interface DriveConfigDraftTable {
   updated_at: ColumnType<Date, never, Date>;
 }
 
-/** The test candidate file of each draft (`drive_config_draft_test_set`, insert only). */
+/** The test candidate file of each draft (`drive_config_draft_test_set`). */
 export interface DriveConfigDraftTestSetTable {
   draft_id: string;
   candidates: string;
@@ -121,6 +123,60 @@ export interface DriveConfigDraftWriterTable {
   added_at: ColumnType<Date, never, never>;
 }
 
+/** The state of a request to record a version (R1-108). */
+export type RequestState = 'queued' | 'running' | 'recorded' | 'refused' | 'failed' | 'cancelled';
+
+/** Why a request is `refused` or `failed`: the closed list of 0038. */
+export type ResultCode =
+  | 'draft_not_sent'
+  | 'content_too_large'
+  | 'content_changed'
+  | 'requester_not_allowed'
+  | 'drive_code_reserved'
+  | 'not_editable_changed'
+  | 'invalid_config'
+  | 'test_candidates_missing'
+  | 'test_candidates_failed'
+  | 'check_timeout'
+  | 'drive_not_found'
+  | 'drive_not_ready'
+  | 'version_conflict'
+  | 'version_gap'
+  | 'too_many_attempts';
+
+/** Each send of a draft (`drive_config_record_request`). The admin group writes only the state. */
+export interface DriveConfigRecordRequestTable {
+  id: ColumnType<string, never, never>;
+  draft_id: ColumnType<string, string, never>;
+  drive_code: ColumnType<string, string, never>;
+  version: ColumnType<number, number, never>;
+  draft_revision: ColumnType<number, number, never>;
+  content_hash: ColumnType<string, string, never>;
+  candidates_hash: ColumnType<string, string, never>;
+  open_points_hash: ColumnType<string | null, string | null, never>;
+  requested_by: ColumnType<string, string, never>;
+  requested_at: ColumnType<Date, never, never>;
+  reason: ColumnType<string, string, never>;
+  state: ColumnType<RequestState, never, RequestState>;
+  attempts: ColumnType<number, never, number>;
+  next_attempt_at: ColumnType<Date, never, Date>;
+  claimed_at: ColumnType<Date | null, never, Date | null>;
+  finished_at: ColumnType<Date | null, never, Date | null>;
+  result_code: ColumnType<ResultCode | null, never, ResultCode | null>;
+  expected_version: ColumnType<number | null, never, number | null>;
+}
+
+/** 1 row for each alert and each super admin (`drive_config_alert`): triggers insert it. */
+export interface DriveConfigAlertTable {
+  id: ColumnType<string, never, never>;
+  kind: ColumnType<'recorded' | 'published', never, never>;
+  drive_code: ColumnType<string, never, never>;
+  version: ColumnType<number, never, never>;
+  staff_id: ColumnType<string, never, never>;
+  created_at: ColumnType<Date, never, never>;
+  processed_at: ColumnType<Date | null, never, Date>;
+}
+
 export interface CentralTables {
   drive_database: DriveDatabaseTable;
   drive_config_version: DriveConfigVersionTable;
@@ -131,4 +187,6 @@ export interface CentralTables {
   drive_config_draft: DriveConfigDraftTable;
   drive_config_draft_test_set: DriveConfigDraftTestSetTable;
   drive_config_draft_writer: DriveConfigDraftWriterTable;
+  drive_config_record_request: DriveConfigRecordRequestTable;
+  drive_config_alert: DriveConfigAlertTable;
 }

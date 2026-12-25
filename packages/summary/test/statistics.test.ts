@@ -14,6 +14,7 @@ import {
   ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   SQL_USER_1,
   addUnreadyDrives,
   auditCounts,
@@ -603,6 +604,7 @@ describe('runDriveStatistics', () => {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       });
       await sw.stateB1();
       await createDriveDatabase(

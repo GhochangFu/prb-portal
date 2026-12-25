@@ -31,6 +31,7 @@ import {
   APP_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   startWorld,
   type World,
 } from './support/world.js';
@@ -44,6 +45,7 @@ const PASSWORDS = {
   PRB_APP_PASSWORD: APP_PASSWORD,
   PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
   PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+  PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
 };
 
 let world: World;
@@ -154,8 +156,9 @@ const MASTER_RIGHTS = [
   'column police_station.commissionerate_code UPDATE',
 ];
 
-// R1-108 (0037_drive_config_draft): each right on the 3 draft tables that only prb_admin has. It
-// only reads the writer table.
+// R1-108 (0037_drive_config_draft, 0038_drive_config_record): each right on the 3 draft tables and on
+// the request table that only prb_admin has. It only reads the writer table. The 2 logins have the
+// same rights on drive_config_alert.
 const DRAFT_COLUMNS = {
   drive_config_draft: [
     'id',
@@ -174,6 +177,26 @@ const DRAFT_COLUMNS = {
   ],
   drive_config_draft_test_set: ['draft_id', 'candidates', 'open_points'],
   drive_config_draft_writer: ['draft_id', 'staff_id', 'added_at'],
+  drive_config_record_request: [
+    'id',
+    'draft_id',
+    'drive_code',
+    'version',
+    'draft_revision',
+    'content_hash',
+    'candidates_hash',
+    'open_points_hash',
+    'requested_by',
+    'requested_at',
+    'reason',
+    'state',
+    'attempts',
+    'next_attempt_at',
+    'claimed_at',
+    'finished_at',
+    'result_code',
+    'expected_version',
+  ],
 };
 const DRAFT_RIGHTS = [
   ...Object.entries(DRAFT_COLUMNS).flatMap(([table, columns]) => [
@@ -196,12 +219,26 @@ const DRAFT_RIGHTS = [
     'state',
     'updated_by',
     'updated_at',
+    'version',
   ]),
   ...columnRights('drive_config_draft_test_set', 'INSERT', [
     'draft_id',
     'candidates',
     'open_points',
   ]),
+  'column drive_config_draft_test_set.candidates UPDATE',
+  ...columnRights('drive_config_record_request', 'INSERT', [
+    'draft_id',
+    'drive_code',
+    'version',
+    'draft_revision',
+    'content_hash',
+    'candidates_hash',
+    'open_points_hash',
+    'requested_by',
+    'reason',
+  ]),
+  'column drive_config_record_request.state UPDATE',
 ];
 
 describe('R1-117 the role prb_admin', () => {
@@ -275,6 +312,8 @@ describe('R1-117 the role prb_admin', () => {
     expect(applied).toContain('0034_master_manage');
     // 0036 too (R1-116).
     expect(applied).toContain('0036_candidate_staff_lock');
+    // 0038 too (R1-108), and it needs the login prb_recorder.
+    expect(applied).toContain('0038_drive_config_record');
     for (const database of [CENTRAL, DRIVE]) {
       const who = await withLogin(world, NEW, database, (c) =>
         c.query('select session_user::text as u'),
@@ -297,7 +336,7 @@ describe('R1-117 the role prb_admin', () => {
       expect(io.lines.join('\n')).not.toContain(secret);
   });
 
-  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages and writes the master data, the staff lock and the configuration drafts', async () => {
+  it('TC-R1-117-05 the 2 logins have the same rights on each object, but only prb_admin reads the messages and writes the master data, the staff lock, the configuration drafts and the record requests', async () => {
     await world.drives('drive_a');
     for (const database of [CENTRAL, DRIVE]) {
       await withAdmin(world, database, async (c) => {

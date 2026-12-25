@@ -190,6 +190,9 @@ describe('withAudit', () => {
         // R1-105: each change goes through a state function (TC-R1-105-70 in @prb/db).
         contact_request: ['SELECT'],
         district: ['SELECT'],
+        // R1-108: only triggers insert an alert; UPDATE only on processed_at (TC-R1-108-108 in
+        // @prb/db).
+        drive_config_alert: ['SELECT'],
         // R1-108: only prb_admin has rights on the draft tables (TC-R1-108-05 in @prb/db).
         drive_config_draft: [],
         drive_config_draft_test_set: [],
@@ -199,6 +202,8 @@ describe('withAudit', () => {
         drive_config_publish: both,
         drive_config_recheck: both,
         drive_config_recheck_item: both,
+        // R1-108: only the 2 logins prb_admin and prb_recorder (TC-R1-108-108 in @prb/db).
+        drive_config_record_request: [],
         drive_config_test_set: ['SELECT'],
         drive_config_version: ['SELECT'],
         drive_database: ['SELECT'],
@@ -237,12 +242,14 @@ describe('withAudit', () => {
         // R1-105: column rights only: no contact value, no proof reference and no free text.
         contact_request: [],
         district: ['SELECT'],
+        drive_config_alert: [],
         drive_config_draft: [],
         drive_config_draft_test_set: [],
         drive_config_draft_writer: [],
         drive_config_publish: [],
         drive_config_recheck: [],
         drive_config_recheck_item: [],
+        drive_config_record_request: [],
         drive_config_test_set: [],
         drive_config_version: [],
         drive_database: [],

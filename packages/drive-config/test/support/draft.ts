@@ -3,17 +3,14 @@
 import { join } from 'node:path';
 import { canonicalText } from '@prb/drives';
 import type { Json } from '@prb/drives';
+import type { SourceTexts } from '../../src/draft/results.js';
 import { applyBasicChange, startTexts } from '../../src/draft/tree.js';
 import type { BasicChange, DraftBasic } from '../../src/draft/types.js';
 import { readDriveFiles } from '../../src/files.js';
 import { REPO_DRIVES_ROOT } from './trees.js';
 import type { JsonObject } from './trees.js';
 
-export interface SourceTexts {
-  content: string;
-  candidates: string;
-  openPoints: string | null;
-}
+export type { SourceTexts };
 
 /** The texts of a committed version as the tables hold them, after an optional edit. */
 export async function sourceOf(

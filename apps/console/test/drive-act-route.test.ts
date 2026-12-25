@@ -182,6 +182,27 @@ describe('POST /drives/:code/versions/:version/act', () => {
     expect(refuse.headers.get('location')).toBe(`${PAGE}/recheck?notice=reason_too_long`);
   });
 
+  it('TC-R1-108-136 (route) a person of the version goes back to the re-check page', async () => {
+    actMock.mockResolvedValueOnce({ status: 403, body: { error: 'approver_took_part' } });
+    const res = await post(form('recheck-approve'));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${PAGE}/recheck?notice=took_part`);
+  });
+
+  it('TC-R1-108-130 (route) a writer of the draft goes back to the page of the form', async () => {
+    const refused = { status: 403, body: { error: 'approver_changed_draft' } };
+    for (const [fields, target] of [
+      [form('recheck-approve'), `${PAGE}/recheck`],
+      [form('approve', { contentHash: HASH }), PAGE],
+      [form('refuse', { reason: 'No' }), PAGE],
+    ] as const) {
+      actMock.mockResolvedValueOnce(refused);
+      const res = await post(fields);
+      expect(res.status).toBe(303);
+      expect(res.headers.get('location')).toBe(`${target}?notice=changed_draft`);
+    }
+  });
+
   it('TC-R1-29-79 (route) each answer of M maps to a page with no detail', async () => {
     const redirects: [unknown, number, string][] = [
       [{ error: 'invalid_state', state: 'approved' }, 409, `${PAGE}?notice=changed`],

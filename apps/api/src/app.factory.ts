@@ -25,6 +25,7 @@ import { AccountCoreModule } from './account/account-core.module.js';
 import type { AccountAppOptions } from './account/account.runtime.js';
 import { AppModule } from './app.module.js';
 import type { ApiConfig } from './config.js';
+import { seatMatrixBody } from './drive-draft/matrix-body.js';
 import { HelpdeskModule } from './helpdesk/helpdesk.module.js';
 import { HELPDESK_SEARCH_PATH, helpdeskSearchBody } from './helpdesk/raw-body.js';
 import { StaffCoreModule } from './staff/staff-core.module.js';
@@ -131,6 +132,7 @@ export async function createApp(
     // The raw body of the helpdesk search only (R1-25 P4, lead ruling F12: no rawBody for the
     // whole admin group). It runs before the JSON parser of Nest, which then skips the request.
     app.use(HELPDESK_SEARCH_PATH, helpdeskSearchBody);
+    app.use(seatMatrixBody);
   }
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),

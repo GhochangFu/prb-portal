@@ -25,6 +25,7 @@ const CODE_L = 'test_layout_stored';
 const NOW = new Date('2026-12-22T10:00:00.000Z');
 
 let world: ConfigWorld;
+/** The prb_admin login: the admin group of the API. */
 let app: Kysely<CentralTables>;
 let staff: { preparer: string; approver: string; prbAdmin: string };
 /** The content hash of the stored version 2. */
@@ -93,7 +94,7 @@ beforeAll(async () => {
       [CODE_L, hash2, content, `${CODE_L}.v2`],
     ),
   );
-  app = openDatabase<CentralTables>(parseConnectionUrl(world.appUrl), 2);
+  app = openDatabase<CentralTables>(parseConnectionUrl(world.adminGroupUrl), 2);
   staff = await seedPublishStaff(app as unknown as Kysely<unknown>, NOW);
 }, 600_000);
 

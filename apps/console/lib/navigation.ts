@@ -9,6 +9,7 @@ import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
 export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
   'dashboard',
   'drives',
+  'seats',
   'helpdesk',
   'duplicates',
   'holds',

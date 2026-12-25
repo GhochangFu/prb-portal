@@ -156,6 +156,20 @@ export class DrivePublishController {
     return this.publish.recheck(callOf(req), driveCode, version);
   }
 
+  // Route 14 (R1-108): 1 of the 3 files of a recorded version for git. The service writes the answer.
+  @RequirePermission('config.read', { kind: 'drive', drive: 'driveCode' })
+  @Get(':driveCode/versions/:version/files/:name')
+  async file(
+    @Param('driveCode') driveCode: string,
+    @Param('version') version: string,
+    @Param('name') name: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    noQuery(req);
+    await this.publish.file(callOf(req), driveCode, version, name, res);
+  }
+
   // Route 12 (R1-55): the CSV file of 1 full list of the newest re-check list. The service writes
   // the answer (a stream).
   @RequirePermission('config.read', { kind: 'drive', drive: 'driveCode' })

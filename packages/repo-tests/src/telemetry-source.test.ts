@@ -42,7 +42,8 @@ function checkedFiles(): string[] {
         return false;
       }
     });
-  return ['apps/api/src', 'apps/otp/src', 'apps/worker/src', ...packages].flatMap(sourceFiles);
+  const apps = ['apps/api/src', 'apps/otp/src', 'apps/worker/src', 'apps/recorder/src'];
+  return [...apps, ...packages].flatMap(sourceFiles);
 }
 
 // The code of a file without its comments, as 1 text.
@@ -136,6 +137,7 @@ describe('the telemetry source', () => {
     const names = files.map((file) => relative(repoRoot, file).split(sep).join('/'));
     expect(names).toContain(LOGGER_FILE);
     expect(names).toContain('packages/telemetry/src/bullmq.ts');
+    expect(names).toContain('apps/recorder/src/main.ts');
     expect(names.some((name) => name.startsWith('packages/testing/'))).toBe(false);
     expect(names.some((name) => name.endsWith('.test.ts'))).toBe(false);
     const problems: string[] = [];

@@ -5,6 +5,7 @@ import { canonicalText, encodeUtf8, runDrive } from '@prb/drives';
 import type { AreaCodes, Json, RunnerReport } from '@prb/drives';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkDraft, draftWarnings } from '../src/draft/check.js';
+import { acceptedCandidates, changedResults } from '../src/draft/results.js';
 import { draftBasic, startTexts } from '../src/draft/tree.js';
 import type { DraftCheckResult } from '../src/draft/types.js';
 import { DEFAULT_MASTERS_FILE, readAreaCodes } from '../src/files.js';
@@ -40,6 +41,7 @@ function check(config: string, more: Partial<Parameters<typeof checkDraft>[0]> =
     candidates: d1.candidates,
     openPoints: r.openPoints,
     areaCodes,
+    source: r,
     ...more,
   });
 }
@@ -162,6 +164,37 @@ describe('the check of a draft', () => {
       },
     ]);
     expect(check(config, draft)).toMatchObject({ status: 'passed', errors: [] });
+  });
+
+  it('TC-R1-108-101 (check) an amount with no test is a changed result', () => {
+    const esahaj = (config: string, enabled: boolean, chargePaise: number) =>
+      changed(config, { ...feesOf(draftBasic(config)), esahaj: { enabled, chargePaise } }, r);
+    const input = (config: string) => ({
+      driveCode: CODE,
+      version: 1,
+      config,
+      candidates: d1.candidates,
+      openPoints: r.openPoints,
+      areaCodes,
+      source: r,
+    });
+    const off = esahaj(d1.config, false, 2300);
+    const ids = (changedResults(input(off)).changed ?? []).map(({ id }) => id);
+    const accepted = acceptedCandidates(input(off), ids);
+    if (!accepted.ok) {
+      throw new Error(accepted.code);
+    }
+    const { candidates } = accepted;
+    expect(check(off, { candidates }).status).toBe('passed');
+
+    const on = esahaj(off, true, 3000);
+    const result = check(on, { candidates });
+    expect(result).toStrictEqual({
+      status: 'failed',
+      contentHash: reportOf(on).contentHash,
+      errors: [],
+      candidates: { total: 195, passed: 2, failed: 193, gaps: 0 },
+    });
   });
 
   it('a fault in the candidate file and in the open points', () => {
@@ -320,6 +353,7 @@ describe('the loader errors of the basic data', () => {
       check(changed(start.config, posts(...rows), s1), {
         driveCode: 'kp_si_2027',
         candidates: start.candidates,
+        source: s1,
       });
     expect(errorsOf(post(0, 'si', 100), post(1, 'wsi', 20)).errors).toStrictEqual([]);
     expect(errorsOf(post(0, 'si', 101), post(1, 'lsi', 20)).errors).toStrictEqual([

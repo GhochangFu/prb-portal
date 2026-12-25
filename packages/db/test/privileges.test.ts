@@ -30,7 +30,7 @@ async function isMember(admin: pg.Client, member: string, role: string): Promise
 }
 
 describe('privileges', () => {
-  it('TC-R1-02-51 prb_app, prb_read and prb_otp_dir are members of no other project role', async () => {
+  it('TC-R1-02-51 prb_app, prb_read, prb_otp_dir and prb_recorder are members of no other project role', async () => {
     await withAdmin(world, DRIVE, async (admin) => {
       for (const role of ['prb_owner', 'prb_migrator', 'prb_read']) {
         expect(await isMember(admin, 'prb_app', role)).toBe(false);
@@ -41,6 +41,10 @@ describe('privileges', () => {
       // R1-06: the login of the recipient directory is a member of no project role.
       for (const role of ['prb_owner', 'prb_migrator', 'prb_app', 'prb_read']) {
         expect(await isMember(admin, 'prb_otp_dir', role)).toBe(false);
+      }
+      // R1-108: nor is the login of the process that records a version.
+      for (const role of ['prb_owner', 'prb_migrator', 'prb_app', 'prb_read']) {
+        expect(await isMember(admin, 'prb_recorder', role)).toBe(false);
       }
       const row = await admin.query(
         "select rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls from pg_roles where rolname = 'prb_app'",

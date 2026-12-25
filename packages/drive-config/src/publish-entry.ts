@@ -1,5 +1,5 @@
 // The subpath `@prb/drive-config/publish`: the publish store of the configuration versions for the
-// prb_app login (R1-29). The API imports this subpath and `/read` only, so it does not get the code
+// prb_admin login (R1-29, R1-108). The API imports this subpath and `/read` only, so it does not get the code
 // of `record` (design §16).
 export {
   approveRecheck,
@@ -12,6 +12,7 @@ export {
   publishFirst,
   readRecheck,
   readVersionConfig,
+  recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
   runTestCandidates,
@@ -24,6 +25,10 @@ export {
   readRecheckExportItems,
 } from './publish/recheck-export.js';
 export type { RecheckExportItem, RecheckExportList } from './publish/recheck-export.js';
+export { draftWritersOf, versionOrigin } from './draft/writers.js';
+export type { VersionKey } from './draft/writers.js';
+export { readVersionFile } from './publish/files.js';
+export type { VersionFileName } from './publish/files.js';
 export { labelsOf } from './publish/labels.js';
 export type { ConfigLabels, LabelText } from './publish/labels.js';
 export { seatMatrixView } from './publish/seat-matrix-view.js';

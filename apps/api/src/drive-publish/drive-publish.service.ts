@@ -11,6 +11,7 @@
 // line and 500 with no detail. The service reads the application port (the re-check of a
 // corrigendum) only outside a transaction, so a slow port holds no lock and no connection; the
 // store compares the result of the port with the rows again under the lock.
+import { createHash } from 'node:crypto';
 import {
   ForbiddenException,
   HttpException,
@@ -27,6 +28,7 @@ import {
   approveVersion,
   collectRecheck,
   compareVersions,
+  draftWritersOf,
   labelsOf,
   listDriveStates,
   listVersions,
@@ -36,12 +38,15 @@ import {
   readRecheck,
   readRecheckMarker,
   readVersionConfig,
+  readVersionFile,
+  recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
   withdrawVersion,
   runTestCandidates,
   seatMatrixView,
   storeRecheck,
+  versionOrigin,
   type ApplicationSource,
   type CentralTables,
   type Db,
@@ -55,10 +60,20 @@ import {
   type Refusal,
   type Trx,
   type VersionEntry,
+  type VersionFileName,
+  type VersionKey,
 } from '@prb/drive-config/publish';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { CodedHttpException, LOGGER } from '@prb/http';
-import { PERMISSIONS, allows, findStaffById, type StaffAccount, type StaffGrant } from '@prb/staff';
+import {
+  PERMISSIONS,
+  activeSuperAdmins,
+  allows,
+  findStaffById,
+  type StaffAccount,
+  type StaffGrant,
+} from '@prb/staff';
+import type { Response } from 'express';
 import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
@@ -77,6 +92,7 @@ import {
   type RecheckSummary,
   type StateBody,
   type VersionBody,
+  type VersionDecision,
   type VersionItem,
   type VersionListBody,
 } from './drive-publish.dto.js';
@@ -91,6 +107,21 @@ const MAX_REASON = 1000;
 const READ_ROLES: readonly string[] = PERMISSIONS[PERMISSION].roles;
 // The most entries of each list of the re-check answer (route 9, planner decision P9).
 const RECHECK_LIST_LIMIT = 1000;
+
+// The files of a recorded version that can go out (R1-108): a closed list.
+const FILE_NAMES: readonly string[] = [
+  'config',
+  'candidates',
+  'open-points',
+] satisfies VersionFileName[];
+
+function isFileName(name: string): name is VersionFileName {
+  return FILE_NAMES.includes(name);
+}
+
+function fileNotFound(): CodedHttpException {
+  return new CodedHttpException(404, 'file_not_found');
+}
 
 // The plan of the publish of a version after a published version.
 type CorrigendumPlan = Extract<PublishPlan, { kind: 'corrigendum' | 'renew' }>;
@@ -108,6 +139,8 @@ const STATUS: Record<Refusal['code'], number> = {
   version_not_found: 404,
   recheck_not_found: 404,
   approver_is_preparer: 403,
+  approver_changed_draft: 403,
+  approver_took_part: 403,
   invalid_state: 409,
   version_in_progress: 409,
   version_not_newer: 409,
@@ -244,7 +277,8 @@ export class DrivePublishService {
   }
 
   // Route 3: 1 version with the result of its stored test candidates, its newest re-check list in
-  // short (null when the version has no re-check list), the labels of the fields and the
+  // short (null when the version has no re-check list), the decision that the caller can make and the
+  // source of its draft (R1-108), the labels of the fields and the
   // documents of its configuration (empty maps when the content cannot be loaded) and its seat
   // matrix (R1-11; null when it has none or the content cannot be loaded). 1 audit event
   // drive_config.version_read.
@@ -265,6 +299,9 @@ export class DrivePublishService {
           if (item === undefined) throw coded('version_not_found');
           const testCandidates = await runTestCandidates(trx, driveCode, version);
           const recheck = await this.recheckSummary(trx, call, driveCode, version);
+          const key = { driveCode, version, contentHash: item.contentHash };
+          const decision = await this.decisionOf(trx, call, item, key);
+          const origin = await versionOrigin(trx, key);
           const config = await readVersionConfig(trx, driveCode, version);
           return {
             driveCode,
@@ -273,6 +310,8 @@ export class DrivePublishService {
             ...item,
             testCandidates,
             recheck,
+            decision,
+            origin,
             labels: config.ok ? labelsOf(config.config) : { fields: {}, documents: {} },
             seatMatrix: config.ok ? seatMatrixView(config.config) : null,
           };
@@ -533,7 +572,9 @@ export class DrivePublishService {
   // different marker changes nothing (409 recheck_stale, planner decision P1). The published version
   // goes into the audit event: the service reads it before the transaction, and the store gives the
   // version of the list again under the lock; a difference gives 409 invalid_state. A drive that is
-  // not ready gives 409 drive_not_ready before the port is read.
+  // not ready gives 409 drive_not_ready before the port is read. A person who wrote the draft of the
+  // version, prepared, approved or published it gets 403 before both (R1-108, owner answers Q1 and
+  // Q9); the store checks the person again under the lock.
   recheckApprove(
     call: PublishCall,
     driveCode: string,
@@ -549,6 +590,8 @@ export class DrivePublishService {
       const entry = list.versions.find((item) => item.version === version);
       if (entry === undefined) throw coded('version_not_found');
       if (entry.state !== 'awaiting_recheck') throw invalidState(entry.state);
+      const refusal = await recheckApproverRefusal(this.central, driveCode, entry, call.actor.id);
+      if (refusal !== null) throw coded(refusal);
       // A drive that is not ready: 409 before the port, so no page of the applications is read.
       // Only this refusal of the plan counts here; the store checks the drive again under the lock.
       const plan = await planPublish(this.central, { driveCode, version });
@@ -618,6 +661,52 @@ export class DrivePublishService {
       );
       return { driveCode, version, state: 'recheck_refused' };
     });
+  }
+
+  // Route 14 (R1-108, owner answer Q3 (a)): 1 file of a recorded version, for git. A name outside the
+  // closed list, or a version with no such file: 404 file_not_found. 1 audit event
+  // drive_config.file_downloaded, which is committed before the first byte goes out.
+  async file(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    name: string,
+    res: Response,
+  ): Promise<void> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    if (!isFileName(name)) throw fileNotFound();
+    const { fileName, bytes } = await this.guarded(call, driveCode, version, () =>
+      withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config.file_downloaded',
+          ...objectOf(driveCode, version),
+        }),
+        async (trx) => {
+          const file = await readVersionFile(trx, { driveCode, version, name });
+          if (file !== undefined) return file;
+          const list = await listVersions(trx, driveCode);
+          if (!list.ok) throw this.refused(call, list, driveCode, version);
+          throw list.versions.some((entry) => entry.version === version)
+            ? fileNotFound()
+            : coded('version_not_found');
+        },
+        {
+          newValue: (file) => ({
+            name,
+            sha256: createHash('sha256').update(file.bytes).digest('hex'),
+          }),
+        },
+      ),
+    );
+    res.status(200);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Content-Length', bytes.byteLength);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(bytes);
   }
 
   // The publish of a corrigendum, after the plan: the re-check list through the port, then the store
@@ -718,6 +807,28 @@ export class DrivePublishService {
       notEligible: view.notEligibleCount,
       feeChanged: view.feeChangedCount,
       otherVersion: view.otherVersionCount,
+    };
+  }
+
+  // Why the caller cannot decide on a prepared version, and whether an active super admin is left who
+  // can (R1-108, owner answer Q1 (a)). null: the version is not prepared.
+  private async decisionOf(
+    db: Transaction<unknown>,
+    call: PublishCall,
+    item: VersionItem,
+    key: VersionKey,
+  ): Promise<VersionDecision | null> {
+    if (item.state !== 'prepared') return null;
+    const writers = await draftWritersOf(db, key);
+    const preparer = item.preparedBy?.id;
+    const mine = (id: string): VersionDecision['mine'] => {
+      if (id === preparer) return 'preparer';
+      return writers.has(id) ? 'writer' : null;
+    };
+    const admins = await activeSuperAdmins(db);
+    return {
+      mine: mine(call.actor.id),
+      anySuperAdminLeft: admins.some((admin) => mine(admin.id) === null),
     };
   }
 

@@ -9,6 +9,7 @@ import {
   TEMPLATES,
   createFakeSmsAdapter,
   createTemplateRenderer,
+  formatIndianTime,
   loadOtpConfig,
   templatesFor,
   validateTemplates,
@@ -185,6 +186,9 @@ const EMAIL_SUBJECTS: Record<string, string> = {
   contact_request_done_email: 'WBPRB: your contact details were changed',
   // R1-45: the staff password reset (its own test is TC-R1-45-01 below).
   otp_staff_password_reset_email: 'WBPRB Console: your code for password reset',
+  // R1-108: the alerts to the super admins (their own test is TC-R1-108-119 below).
+  staff_config_recorded_email: 'WBPRB: a configuration version was recorded',
+  staff_config_published_email: 'WBPRB: a configuration version was published',
 };
 
 const BN_TEXT = 'আপনার পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ OTP হল {#var#}। এটি ৫ মিনিট বৈধ।';
@@ -380,6 +384,8 @@ describe('the template registry', () => {
       if (template.code.startsWith('contact_request_')) continue;
       // R1-45: the staff reset e-mail has no SMS template of the same purpose (TC-R1-45-01).
       if (template.code === 'otp_staff_password_reset_email') continue;
+      // R1-108: these 2 have 3 variables (TC-R1-108-119).
+      if (template.code.startsWith('staff_config_')) continue;
       compared.push(template.code);
       const name = template.variables[0] ?? 'code';
       expect(template.text).toBe(EMAIL_TEXTS[template.code]);
@@ -417,9 +423,9 @@ describe('the template registry', () => {
     // R1-22 adds 3 SMS (the OTP and the edit notice) and 3 e-mail templates (the OTP and the edit
     // notice); R1-45 adds 1 e-mail template (the staff password reset). R1-105 adds 3 SMS and
     // 5 e-mail templates (the staff change of contact details). R1-110 adds 1 SMS template (the
-    // password notice).
+    // password notice). R1-108 adds 2 e-mail templates (the alerts to the super admins).
     expect(SMS_TEMPLATES).toHaveLength(14);
-    expect(EMAIL_TEMPLATES).toHaveLength(16);
+    expect(EMAIL_TEMPLATES).toHaveLength(18);
     const ids = Object.fromEntries(SMS_TEMPLATES.map((t) => [t.code, t.dltTemplateId]));
     expect(ids.account_registered_sms).toBe(ACC_ID);
     expect(ids.account_security_notice_sms).toBe(ALERT_ID);
@@ -517,5 +523,24 @@ describe('the staff password reset (R1-45)', () => {
     const email = TEMPLATES.email.find((item) => item.code === 'otp_password_reset_email');
     expect(sms).toStrictEqual(CANDIDATE_RESET_SMS);
     expect(email).toStrictEqual(CANDIDATE_RESET_EMAIL);
+  });
+});
+
+describe('the alerts to the super admins (R1-108)', () => {
+  it('TC-R1-108-119 (template) and TC-R1-108-120 (template) the subject and the text of each alert', () => {
+    const renderer = createTemplateRenderer({ entityId: ENTITY_ID });
+    const time = `${formatIndianTime(END)} IST`;
+    expect(time).toBe('07/12/2026 15:40:00 IST');
+    const variables = { driveCode: 'kp_cons_2027', version: '1', time };
+    expect(renderer.renderEmail('staff_config_recorded_email', variables)).toStrictEqual({
+      subject: 'WBPRB: a configuration version was recorded',
+      text: 'Version 1 of the drive kp_cons_2027 was recorded on 07/12/2026 15:40:00 IST. You get this message because you are a super admin. If you do not know this change, open the version in the admin console and tell the technical team at once. Do not approve it.',
+    });
+    expect(renderer.renderEmail('staff_config_published_email', variables)).toStrictEqual({
+      subject: 'WBPRB: a configuration version was published',
+      text: 'Version 1 of the drive kp_cons_2027 was published on 07/12/2026 15:40:00 IST. Candidates see it now. You get this message because you are a super admin. If you do not know this change, tell the technical team at once.',
+    });
+    // E-mail only: a staff account has no mobile number.
+    expect(SMS_TEMPLATES.filter((item) => item.code.startsWith('staff_'))).toEqual([]);
   });
 });

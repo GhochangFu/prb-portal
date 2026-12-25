@@ -1,5 +1,5 @@
-// The attributes of the 6 project roles (TC-R1-02-01, -02, -51). R1-06 adds the login prb_otp_dir and R1-117
-// the login prb_admin.
+// The attributes of the 7 project roles (TC-R1-02-01, -02, -51). R1-06 adds the login prb_otp_dir R1-117
+// the login prb_admin and R1-108 the login prb_recorder.
 export const ROLE_ATTRIBUTES = [
   {
     rolname: 'prb_admin',
@@ -49,6 +49,15 @@ export const ROLE_ATTRIBUTES = [
   {
     rolname: 'prb_read',
     rolcanlogin: false,
+    rolsuper: false,
+    rolcreatedb: false,
+    rolcreaterole: false,
+    rolreplication: false,
+    rolbypassrls: false,
+  },
+  {
+    rolname: 'prb_recorder',
+    rolcanlogin: true,
     rolsuper: false,
     rolcreatedb: false,
     rolcreaterole: false,

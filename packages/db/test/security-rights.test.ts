@@ -8,7 +8,7 @@ import { startWorld, type World } from './support/world.js';
 const CENTRAL = 'prb_central';
 const DRIVE = driveDb('drive_a');
 const DATABASES = [CENTRAL, DRIVE];
-const LOGINS = ['prb_admin', 'prb_app', 'prb_otp_dir', 'prb_read'];
+const LOGINS = ['prb_admin', 'prb_app', 'prb_otp_dir', 'prb_read', 'prb_recorder'];
 const DECIDE =
   'The rights in the database differ from the list of this test. A new right needs a decision, add it here.';
 
@@ -98,6 +98,8 @@ const APP_CENTRAL = [
   ...insert('candidate_summary', 'drive_statistic', 'drive_statistic_run'),
   ...updateAll('candidate_summary', 'drive_statistic', 'drive_statistic_run'),
   'DELETE drive_statistic',
+  // The worker marks a sent alert (R1-108). No right to add an alert: a trigger does it.
+  ...update('drive_config_alert', 'processed_at'),
 ];
 const APP_DRIVE = [
   `CONNECT database ${DRIVE}`,
@@ -129,6 +131,27 @@ const ADMIN_ONLY = [
   ...insertColumns('drive_config_draft', 'created_by', 'updated_by'),
   ...update('drive_config_draft', 'config', 'revision', 'state', 'updated_by', 'updated_at'),
   ...insertColumns('drive_config_draft_test_set', 'draft_id', 'candidates', 'open_points'),
+  // The accept of a test result, the move to a later version, the send and its cancel (R1-108).
+  ...update('drive_config_draft', 'version'),
+  ...update('drive_config_draft_test_set', 'candidates'),
+  ...insertColumns('drive_config_record_request', 'draft_id', 'drive_code', 'version'),
+  ...insertColumns('drive_config_record_request', 'draft_revision', 'content_hash'),
+  ...insertColumns('drive_config_record_request', 'candidates_hash', 'open_points_hash'),
+  ...insertColumns('drive_config_record_request', 'requested_by', 'reason'),
+  ...update('drive_config_record_request', 'state'),
+];
+
+// ---- The rights of the process that records a sent draft (R1-108, migration 0038). ----
+const RECORDER = [
+  'CONNECT database prb_central',
+  ...insertColumns('drive_config_version', 'drive_code', 'version', 'content_hash', 'content'),
+  ...insertColumns('drive_config_version', 'rules_version'),
+  ...insertColumns('drive_config_test_set', 'drive_code', 'version', 'candidates', 'open_points'),
+  // Its own audit event. The audit triggers write the change rows with the rights of the owner.
+  ...insert('audit_event'),
+  ...update('drive_config_record_request', 'state', 'attempts', 'next_attempt_at', 'claimed_at'),
+  ...update('drive_config_record_request', 'finished_at', 'result_code', 'expected_version'),
+  ...update('drive_config_draft', 'state'),
 ];
 
 const EXPECTED: Record<string, Record<string, string[]>> = {
@@ -137,12 +160,14 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     prb_admin: ADMIN_ONLY,
     prb_otp_dir: ['CONNECT database prb_central', ...execute('candidate_has_mobile(text)')],
     prb_read: [],
+    prb_recorder: RECORDER,
   },
   [DRIVE]: {
     prb_app: [...APP_DRIVE, ...R1_118_DRIVE],
     prb_admin: [],
     prb_otp_dir: [],
     prb_read: [],
+    prb_recorder: [],
   },
 };
 
@@ -237,7 +262,7 @@ describe('rights in the database (R1-35)', () => {
     }
   });
 
-  it('TC-R1-35-31 each right of the 4 roles to change something is in the fixed list', async () => {
+  it('TC-R1-35-31 each right of the 5 roles to change something is in the fixed list', async () => {
     for (const database of DATABASES) {
       await withAdmin(world, database, async (admin) => {
         const grants = await grantsOf(admin);
@@ -257,7 +282,8 @@ describe('rights in the database (R1-35)', () => {
         ).toEqual([]);
 
         // The effective rights too (a membership or PUBLIC can give a right with no own grant):
-        // prb_read and prb_otp_dir write nothing. Control: prb_app and prb_admin do.
+        // prb_read and prb_otp_dir write nothing, and prb_recorder writes only in the central database.
+        // Control: prb_app and prb_admin do.
         const writers = await admin.query<{ role: string }>(
           "select distinct r.role from unnest($1::text[]) r(role) cross join pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p') and (has_any_column_privilege(r.role, c.oid, 'INSERT, UPDATE') or has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE, TRIGGER')) order by 1",
           [LOGINS],
@@ -265,7 +291,7 @@ describe('rights in the database (R1-35)', () => {
         expect(
           writers.rows.map((r) => r.role),
           database,
-        ).toEqual(['prb_admin', 'prb_app']);
+        ).toEqual(['prb_admin', 'prb_app', ...(database === CENTRAL ? ['prb_recorder'] : [])]);
 
         // Control: a new right makes a difference.
         await admin.query('begin');
@@ -281,7 +307,7 @@ describe('rights in the database (R1-35)', () => {
     }
   });
 
-  it('TC-R1-35-31 (2) none of the 4 roles owns an object, is a superuser or is a member of prb_owner', async () => {
+  it('TC-R1-35-31 (2) none of the 5 roles owns an object, is a superuser or is a member of prb_owner', async () => {
     await withAdmin(world, CENTRAL, async (admin) => {
       // pg_shdepend has the owners of each database of the server.
       const owners = await admin.query<{ owner: string }>(

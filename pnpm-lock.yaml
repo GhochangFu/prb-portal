@@ -480,6 +480,40 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
 
+  apps/recorder:
+    dependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@prb/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
+      '@prb/http':
+        specifier: workspace:*
+        version: link:../../packages/http
+      '@prb/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
+      pino:
+        specifier: ^10.4.0
+        version: 10.4.0
+    devDependencies:
+      '@prb/audit':
+        specifier: workspace:*
+        version: link:../../packages/audit
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../../packages/profile
+      '@prb/test-world':
+        specifier: workspace:*
+        version: link:../../packages/test-world
+      '@prb/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
   apps/ui-gallery:
     dependencies:
       '@prb/ui':
@@ -519,6 +553,9 @@ importers:
       '@prb/documents':
         specifier: workspace:*
         version: link:../../packages/documents
+      '@prb/drive-config':
+        specifier: workspace:*
+        version: link:../../packages/drive-config
       '@prb/duplicates':
         specifier: workspace:*
         version: link:../../packages/duplicates
@@ -534,6 +571,9 @@ importers:
       '@prb/notify':
         specifier: workspace:*
         version: link:../../packages/notify
+      '@prb/staff':
+        specifier: workspace:*
+        version: link:../../packages/staff
       '@prb/summary':
         specifier: workspace:*
         version: link:../../packages/summary

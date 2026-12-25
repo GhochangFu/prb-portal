@@ -1,4 +1,4 @@
-// The 6 roles and the central database (design §16: the application login is not the owner).
+// The 7 roles and the central database (design §16: the application login is not the owner).
 // This file writes nothing to stdout, stderr or a logger, and passwords reach PostgreSQL only as
 // parameters.
 import { ConfigError } from '@prb/config';
@@ -11,6 +11,7 @@ export interface RolePasswords {
   PRB_APP_PASSWORD: string;
   PRB_ADMIN_PASSWORD: string; // the login of the admin group of the API (R1-117)
   PRB_OTP_DIR_PASSWORD: string; // the login of the recipient directory of apps/otp
+  PRB_RECORDER_PASSWORD: string; // the login of the process that records a version (R1-108)
 }
 
 export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords): Promise<void> {
@@ -55,6 +56,13 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
         create role prb_otp_dir login;
       end if;
     end $$`.execute(db);
+    // The login of the process that records a version (R1-108). It has no membership. Central
+    // migration 0038 gives it only the rights that the process needs.
+    await sql`do $$ begin
+      if not exists (select from pg_roles where rolname = 'prb_recorder') then
+        create role prb_recorder login;
+      end if;
+    end $$`.execute(db);
 
     await sql`alter role prb_owner nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls`.execute(
       db,
@@ -74,6 +82,9 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
     await sql`alter role prb_otp_dir login nosuperuser nocreatedb nocreaterole noreplication nobypassrls`.execute(
       db,
     );
+    await sql`alter role prb_recorder login nosuperuser nocreatedb nocreaterole noreplication nobypassrls`.execute(
+      db,
+    );
     await sql`grant prb_owner to prb_migrator`.execute(db);
     // Least privilege (design §16): a project role has only 2 memberships, prb_migrator in prb_owner
     // and prb_admin in prb_app (below). Any other membership (an earlier setup, a grant by hand) is
@@ -89,7 +100,7 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
           join pg_roles r on r.oid = a.roleid
           join pg_roles u on u.oid = a.member
           join pg_roles g on g.oid = a.grantor
-         where u.rolname in ('prb_owner', 'prb_read', 'prb_migrator', 'prb_app', 'prb_admin', 'prb_otp_dir')
+         where u.rolname in ('prb_owner', 'prb_read', 'prb_migrator', 'prb_app', 'prb_admin', 'prb_otp_dir', 'prb_recorder')
            and not (u.rolname = 'prb_migrator' and r.rolname = 'prb_owner')
       loop
         execute format('revoke %I from %I granted by %I cascade', m.role, m.member, m.grantor);
@@ -117,11 +128,15 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
       await sql`select set_config('prb.otp_dir_password', ${passwords.PRB_OTP_DIR_PASSWORD}, true)`.execute(
         trx,
       );
+      await sql`select set_config('prb.recorder_password', ${passwords.PRB_RECORDER_PASSWORD}, true)`.execute(
+        trx,
+      );
       await sql`do $$ begin
         execute format('alter role prb_migrator password %L', current_setting('prb.migrator_password'));
         execute format('alter role prb_app password %L', current_setting('prb.app_password'));
         execute format('alter role prb_admin password %L', current_setting('prb.admin_password'));
         execute format('alter role prb_otp_dir password %L', current_setting('prb.otp_dir_password'));
+        execute format('alter role prb_recorder password %L', current_setting('prb.recorder_password'));
       exception when others or query_canceled then
         raise exception using errcode = sqlstate, message = 'alter role failed';
       end $$`.execute(trx);
@@ -143,6 +158,7 @@ export async function bootstrapRoles(adminUrl: string, passwords: RolePasswords)
     await sql`revoke all on database prb_central from public`.execute(db);
     await sql`grant connect on database prb_central to prb_app`.execute(db);
     await sql`grant connect on database prb_central to prb_otp_dir`.execute(db);
+    await sql`grant connect on database prb_central to prb_recorder`.execute(db);
   } catch (error) {
     failure = sqlStateOf(error) ?? 'none';
   } finally {

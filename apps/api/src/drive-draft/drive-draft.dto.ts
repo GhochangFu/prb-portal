@@ -3,16 +3,21 @@
 import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
 import type {
   BasicChange,
+  ChangedCandidate,
   DraftBasic,
   DraftCheckResult,
   DraftOtherParts,
   DraftRow,
+  DraftSeatMatrix,
   DraftWarningCode,
+  SeatMatrixInput,
+  SendView,
 } from '@prb/drive-config/draft';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -240,6 +245,101 @@ export function changeOf(body: SaveBasicDto): BasicChange {
   throw new BadRequestException();
 }
 
+// ---- The body of a save of the seat matrix. The check of the draft judges the numbers. ----
+
+class KindPart {
+  @IsText(64)
+  code!: string;
+
+  @IsText(400)
+  nameEn!: string;
+
+  @IsText(400)
+  nameBn!: string;
+}
+
+class HorizontalPart {
+  @IsText(64)
+  kind!: string;
+
+  @OrNull()
+  @IsAmount()
+  seats!: number | null;
+}
+
+class GenderPart {
+  @OrNull()
+  @IsAmount()
+  M!: number | null;
+
+  @OrNull()
+  @IsAmount()
+  F!: number | null;
+
+  @OrNull()
+  @IsAmount()
+  T!: number | null;
+}
+
+class CellPart {
+  @IsText(64)
+  category!: string;
+
+  @OrNull()
+  @IsAmount()
+  seats!: number | null;
+
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => HorizontalPart)
+  horizontal!: HorizontalPart[];
+
+  // null: the post has no gender split.
+  @OrNull()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => GenderPart)
+  gender!: GenderPart | null;
+}
+
+class MatrixPostPart {
+  @IsText(64)
+  post!: string;
+
+  @IsBoolean()
+  split!: boolean;
+
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => CellPart)
+  cells!: CellPart[];
+}
+
+export class SaveSeatMatrixDto implements SeatMatrixInput {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  // The loader refuses more than 20 kinds: the 21st one must reach the check.
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => KindPart)
+  kinds!: KindPart[];
+
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => MatrixPostPart)
+  posts!: MatrixPostPart[];
+}
+
 // checkReason gives the 422 of a reason that is absent, empty or longer than 1000 code points.
 export class DiscardDraftDto {
   @IsInt()
@@ -251,6 +351,57 @@ export class DiscardDraftDto {
   @NotContains('\u0000')
   @Matches(/^[\s\S]{0,4000}$/u)
   reason?: string | null;
+}
+
+// The person names each accepted candidate. The new results come from the check, never from a body.
+export class AcceptResultsDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  // The service makes 1 space of a line break, then checkReason gives the 422.
+  @IsOptional()
+  @IsString()
+  @NotContains('\u0000')
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Length(1, 64, { each: true })
+  candidateIds!: string[];
+}
+
+export class SendDraftDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  // As the reason of an accept.
+  @IsOptional()
+  @IsString()
+  @NotContains('\u0000')
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
+}
+
+// The page names the request, so an old page cannot cancel a newer one.
+export class CancelSendDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @IsString()
+  @Matches(DRAFT_ID)
+  requestId!: string;
+}
+
+export class NextVersionDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
 }
 
 // ---- The answers. ----
@@ -274,11 +425,25 @@ export interface DraftSummary {
   updatedAt: string;
 }
 
+export interface DraftRequest extends Pick<
+  SendView,
+  'id' | 'state' | 'version' | 'resultCode' | 'expectedVersion' | 'versionStored'
+> {
+  requestedBy: Person;
+  requestedAt: string;
+  finishedAt: string | null;
+}
+
 export interface DraftBody extends DraftSummary {
   writers: Person[];
   basic: DraftBasic;
   otherParts: DraftOtherParts;
   warnings: { code: DraftWarningCode }[];
+  // The newest request to record the draft. The reason is not in it.
+  request: DraftRequest | null;
+  database: 'none' | 'creating' | 'ready' | 'failed';
+  // The highest version of the drive, when the draft does not contain it.
+  newerVersion: number | null;
 }
 
 // The open drafts, the newest change first.
@@ -296,4 +461,19 @@ export interface DraftCheckBody extends DraftCheckResult {
   id: string;
   revision: number;
   warnings: PrefixWarning[];
+}
+
+// The raw matrix of the draft, also when the loader refuses it.
+export interface DraftMatrixBody {
+  revision: number;
+  state: DraftRow['state'];
+  matrix: DraftSeatMatrix;
+}
+
+// changed: null for a loader error, a file error or a gap. Then nothing can be accepted.
+export interface DraftResultsBody {
+  revision: number;
+  total: number;
+  gaps: number;
+  changed: ChangedCandidate[] | null;
 }

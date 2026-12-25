@@ -20,6 +20,7 @@ import {
   ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   startWorld,
   type World,
 } from './support/world.js';
@@ -66,6 +67,7 @@ beforeEach(async () => {
     PRB_APP_PASSWORD: APP_PASSWORD,
     PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
     PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+    PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
   });
 });
 
