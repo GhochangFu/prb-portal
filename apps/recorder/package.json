@@ -14,6 +14,7 @@
     "test:timing:ci": "vitest run --config vitest.timing.config.ts --reporter=default --reporter=junit --outputFile.junit=reports/junit-timing.xml"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
     "@prb/config": "workspace:*",
     "@prb/drive-config": "workspace:*",
     "@prb/http": "workspace:*",

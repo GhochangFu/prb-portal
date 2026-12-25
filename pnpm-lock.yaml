@@ -482,6 +482,9 @@ importers:
 
   apps/recorder:
     dependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       '@prb/config':
         specifier: workspace:*
         version: link:../../packages/config
