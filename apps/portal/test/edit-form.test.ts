@@ -114,6 +114,7 @@ function editView(changes: Partial<EditView> = {}): EditView {
     maxEdits: 1,
     fields: [...FIELDS],
     categoryChanges: [],
+    uploads: [],
     view: submitted(),
     ...changes,
   };
