@@ -108,7 +108,10 @@ The section "Global Constraints" of the first plan applies. These lines are new 
   the version live: a super admin who wrote the draft can get the role `prb_admin` later
   (`updateStaffRole`). **Owner answer Q9 of 2026-12-25 ("Refuse the same person"):** `approveRecheck` also
   refuses the persons of the publish row (`prepared_by`, `decided_by`, `published_by`), with the code
-  `approver_took_part` (403). `recheckApproverRefusal` has the 2 rules, the writers first. The API calls it before
+  `approver_took_part` (403). The rule also covers a person whom a later prepare or publish replaced: the
+  column `persons` of the publish row has each person who was ever in the 3 columns. A trigger of 0038 keeps
+  it, ignores a value of the statement and never removes a person; the migration fills the present rows.
+  A person who was replaced before 0038 is not known. `recheckApproverRefusal` has the 2 rules, the writers first. The API calls it before
   it reads the port, and the store calls it again under the lock. `refuseRecheck` does not change: it makes
   nothing live.
 - **R15. The state of the drive database is on the page before the send.** The command text is in
@@ -165,6 +168,16 @@ The section "Global Constraints" of the first plan applies. These lines are new 
   the runner for `kp_cons_2024` (195 candidates): 72 ms for the first run, 21 to 32 ms for the next 7. The
   routes are only for a super admin and a PRB admin, and nobody can add a candidate in the console. Task 11
   measures the send and the accept through the API; above 1 s, the lead decides on a limit.
+- **R31. A recorded version never gets an open draft by a cancel.** (a) `cancelSend` refuses with
+  `config_draft_send_closed` when a version with the drive code, the version number and the content hash of the
+  request is there. (b) After the version is stored, a fault never puts the request back to `queued`: the claim
+  stays `running`, and a later run ends it as `recorded` (R18). (a) also covers a commit with an unknown
+  result, where the request can wait again. `versionStored` tells the page, which then has no cancel form.
+- **R32. The limits of a rule and the parameters of a field error come back**, as R8. The runner does not
+  test an absent `limits` or `params`. When the source tests the key, the result has it and the draft does
+  not have it, the list is an open change. The recorder refuses it with `test_candidates_failed`, and an
+  accept writes the key again. A key that the result does not have is not lost. The value of `fee.params`
+  and the fee amounts already have a rule (`feeKeys`, R8).
 
 ## Deviations from SEC
 
@@ -326,6 +339,7 @@ export interface SendView {
   finishedAt: Date | null;
   resultCode: ResultCode | null;
   expectedVersion: number | null;
+  versionStored: boolean; // R31
 }
 export function sendDraft(
   trx: Trx,
@@ -437,8 +451,9 @@ uses `findStaffRoleAndStatus`. Use the present type names of `@prb/staff` and `@
    or 1 or more gaps: `changed: null`.
 2. Each `Mismatch` of the report is 1 change: `path`, `old: expected`, `new: actual`.
    - `rules`: `new` is the list of the result with only `ruleId`, `outcome`, and `limits` for an entry
-     whose expected entry has `limits`. `fieldErrors`: the same with `path`, `code` and `params`. An
-     entry that the expected list does not have gets no `limits` and no `params`.
+     whose expected entry has `limits`, in the draft or in the source (R32). `fieldErrors`: the same with
+     `path`, `code` and `params`. An entry that the 2 expected lists do not have gets no `limits` and no
+     `params`.
    - `fee` (the whole object): `new` is `{ code }` or `{ rowId, online }`, with `params` or `esahaj` only
      when the result has a value that is not `null`.
    - `fee.esahaj` with `actual: null`: `new: null`. The accept **deletes** the key.
@@ -885,7 +900,7 @@ keys of the table below.
 
 New keys of `DraftBody`:
 
-- `request: null | { id, state, version, requestedBy: Person, requestedAt, finishedAt, resultCode, expectedVersion }`
+- `request: null | { id, state, version, requestedBy: Person, requestedAt, finishedAt, resultCode, expectedVersion, versionStored }`
   (the newest request; the reason is not in it).
 - `database: 'none' | 'creating' | 'ready' | 'failed'`.
 - `newerVersion: number | null`: the highest recorded version of the drive code, when it is higher than the
@@ -906,7 +921,7 @@ New keys of `DraftBody`:
 | Code                          | Status | Cause                                                                                 |
 | ----------------------------- | ------ | ------------------------------------------------------------------------------------- |
 | `approver_changed_draft`      | 403    | The person changed or sent the draft of this version                                  |
-| `config_draft_send_closed`    | 409    | The request is not `queued`, or it is not the newest one                              |
+| `config_draft_send_closed`    | 409    | The request is not `queued`, its version is recorded, or it is not the newest one     |
 | `config_draft_version_free`   | 409    | The version of the draft is still free: no move is necessary                          |
 | `config_draft_not_passed`     | 422    | The check of the send is not `passed`                                                 |
 | `config_draft_not_acceptable` | 422    | A loader error, a file error or a gap: nothing can be accepted                        |
@@ -948,8 +963,9 @@ the day limit (R29, else `config_draft_send_limit`) -> `checkDraft` with the sou
 `config_draft_not_passed`) -> the request insert (the hash of
 the check, SHA-256 of the 2 stored texts) -> `update drive_config_draft set state = 'sent'`. The
 area codes are read before the transaction with `listAreaMasters`. `cancelSend`: lock the draft row ->
-state `sent`, else `config_draft_send_closed` -> `update ... set state = 'cancelled' where id = $ and draft_id = $
-and state = 'queued'` (0 rows: `config_draft_send_closed`) -> the draft `open`.
+state `sent`, else `config_draft_send_closed` -> `select ... where id = $ and draft_id = $ and state = 'queued' for
+update` (0 rows: `config_draft_send_closed`) -> an own statement: the version of the request is recorded (R31):
+`config_draft_send_closed` -> `update ... set state = 'cancelled'` -> the draft `open`.
 
 **Sizes.** `saveSeatMatrix`, `acceptResults` and `moveDraftVersion` check the UTF-8 length of each new text before
 the update: the configuration at most 1,048,576 bytes and the candidates at most 8,388,608 bytes, else
@@ -1053,7 +1069,7 @@ prettier --write <file>`." It never says that a file is in git.
    `not_editable_changed` (R27).
 7. **The worker thread** (`check-worker.ts`) gets the 6 texts, the code, the version and the area
    codes. It runs `changedOutsideEditor` (`not_editable_changed`), then `prepareRecord` with the path
-   `<code>/v<version>.json` and `changedResults` (a change of rule 3, R8, is `test_candidates_failed`), then
+   `<code>/v<version>.json` and `changedResults` (an open change, also of R8 and R32, is `test_candidates_failed`), then
    the loader with the area codes (`invalid_config`). Options: `resourceLimits: { maxOldGenerationSizeMb:
 512 }`, `env: {}`, `stdin: false`; 60 s, then `terminate()`. A time-out, an error or an exit with no
    answer: `check_timeout`. Its content hash must be `content_hash`, else `content_changed`.
@@ -1070,7 +1086,7 @@ sourceVersion, resultCode }`). For `draft_not_sent` with a draft that is not `se
 10. **A fault** (no connection, SQLSTATE class 08, 53, 57, `55P03`, `40001`, `40P01`, `42501`, or an unexpected
     error): when the connection works, `running -> queued` with `next_attempt_at = now() + attempts * 1 minute`
     in `withAuditContext` (no event, as the claim, R19); else nothing, and the claim is stale after 10
-    minutes. Log: 1 line with the SQLSTATE or the connection code. Result `fault`.
+    minutes. When the version is stored, the claim always stays `running` (R31). Log: 1 line with the SQLSTATE or the connection code. Result `fault`.
 11. **The total limit** (R28). The pool has `statementTimeoutMs: 150_000` (`openDatabase` of `@prb/audit`).
     `runOnce` races the steps against `runTimeoutMs`. At the limit: 1 error line `recorder_run_timeout`, the
     worker thread ends, the old pool gets `destroy()` with no wait (its client can hang), the next run
@@ -1494,7 +1510,8 @@ wrote only a later version of the same draft is then also refused. This is the s
   - -127: the internal hook `onStep: 'before-insert-transaction'` holds run A; the superuser sets `claimed_at` back and `attempts = 5`; run B gives `too_many_attempts`; run A continues: `lost`, no version row, no alert row, the draft is `open`. Then the same with a run B that holds a claim (`running`, `attempts` + 1).
   - -128: a TCP proxy in the test stops to forward (pattern of the proxy of `staff-lock-session.test.ts:161`), `runTimeoutMs: 2000`: `fault` in less than 4 s, 1 line `recorder_run_timeout`; the proxy forwards again and `claimed_at` is set back: the version is recorded 1 time. No unhandled rejection.
   - `TC-R1-108-125 (recorded)`: the event `drive_config_draft.recorded` has the source.
-  - -107: 20 pairs of `cancelSend` and `runOnce`. -77: 2 recorders at the same time, then 1 again: `idle`.
+  - -107: 20 pairs of `cancelSend` and `runOnce`; then each order 2 times, forced: the claim in the open transaction
+    of the cancel, and the cancel while the run is held before its insert. -137, -138: the version is stored. -77: 2 recorders at the same time, then 1 again: `idle`.
   - `TC-R1-108-76 (record)`: the recorded text and candidates are the bytes of the send.
 - [x] **Step 2: Run** the 3 files. Expected: FAIL. Commit red. **Step 3: Write** steps 10 and 11, the fence and the stale claim. **Step 4: Run** the package tests 3 times for the race file. PASS. Commit `feat(drive-config): the recorder tries again and never records 2 times`.
 

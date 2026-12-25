@@ -4996,7 +4996,9 @@ does not make it live at once (design §8.4, corrigendum points 1 to 3):
 3. A person who prepared, approved or published the version cannot approve its re-check, also after a
    change of role (owner decision of 2026-12-25, R1-108). The same is true for a person who changed or
    sent the draft of the version. Each PRB admin can refuse the list, because a refusal makes nothing live.
-   The rule reads the present persons of the version: a new prepare or a new publish replaces them.
+   A new prepare or a new publish does not remove a person from this rule: the column `persons` of
+   `drive_config_publish` keeps each person who ever took part. Only a trigger of the database writes it. A
+   person whom another person replaced before the migration 0038 is not in it.
 
 The re-check does not change an application and sends no message. The answer of the re-check
 route and the console page show at most 1000 entries of each list, with the counts of the
@@ -5197,10 +5199,12 @@ The states of a draft are `open`, `sent`, `recorded` and `discarded`:
    page of the send shows the command and the state of the database.
 3. **Send.** A super admin sends the draft, with a reason and a second factor that is less than 300 s old.
    The check must pass. The draft is `sent`, and nobody can change it. While the request waits, a super
-   admin can cancel it: the draft is `open` again.
+   admin can cancel it: the draft is `open` again. When the version is already recorded, nobody can cancel
+   the request, also when it still waits.
 4. **Record.** The recorder checks the draft again. When all is correct, it records the version, and
    the draft is `recorded`. Else the draft is `open` again, nothing is recorded, and the page says what
-   to do.
+   to do. The recorder also refuses a draft that lost a test of its source: an e-Sahaj amount, the limits of
+   a rule or the parameters of a field error.
 5. **Publish.** 1 super admin prepares the version and a second one approves it, as for each version. A person who
    changed or sent the draft cannot approve it, but can prepare or publish it.
 6. **Add the files to git.** The technical team does this after the publish, and the publish does not
@@ -5242,6 +5246,9 @@ The central migration `0037_drive_config_draft` adds the first 3 tables, and
   with `migration_order`.
 - The login `prb_admin` must be there before 0037 (runbook 27), and the login `prb_recorder` before 0038
   (runbook 28): run `cli bootstrap` first.
+- 0038 also adds the column `persons` to `drive_config_publish`: each person who ever prepared, decided or
+  published the version. The trigger `drive_config_publish_persons` writes it. No login can change the
+  column, and a person never goes away. The migration fills it for the present rows.
 - Each save writes the full old and new configuration (13 to 28 KB each) to `audit_change`. A start,
   an accept and a move to another version also write the test candidates.
 
@@ -5280,7 +5287,7 @@ A wrong value of a save (for example a closing time before the opening time) is 
 shows the error. A wrong form of the body gives `400`.
 
 The answer of 1 draft also has `request` (the newest request with its state and its result code, with no
-reason), `database` (`none`, `creating`, `ready` or `failed`) and `newerVersion` (the highest version of the
+reason; `versionStored` is `true` when the version is recorded, so nobody can cancel the send), `database` (`none`, `creating`, `ready` or `failed`) and `newerVersion` (the highest version of the
 drive that the draft does not contain, or `null`).
 
 | Error code                    | Status | Cause                                                                                                    |
@@ -5289,7 +5296,7 @@ drive that the draft does not contain, or `null`).
 | `version_not_found`           | 404    | The source version is not recorded                                                                       |
 | `config_draft_changed`        | 409    | The draft changed after it was read. Read it again                                                       |
 | `config_draft_closed`         | 409    | The draft is not open: it is sent, recorded or discarded                                                 |
-| `config_draft_send_closed`    | 409    | The request does not wait any more, or it is not the newest one                                          |
+| `config_draft_send_closed`    | 409    | The request does not wait any more, its version is recorded, or it is not the newest one                 |
 | `config_draft_version_free`   | 409    | The version of the draft is still free: no move is necessary                                             |
 | `config_draft_exists`         | 409    | The drive code has an open or a sent draft. The body also has `draftId`                                  |
 | `config_draft_open_limit`     | 409    | 20 drafts are open or sent. Discard the drafts that nobody uses                                          |
@@ -5330,8 +5337,9 @@ request writes no event, only the `audit_change` row.
 
 After a fault (for example no connection), the same request gets a new try after 1 minute, then after 2
 minutes, and so on. A request has at most 5 tries. Then it ends with `too_many_attempts`. A run ends after 8
-minutes. When the process stops in a run, the request gets a new try 10 minutes after its claim. A
-version is never recorded 2 times.
+minutes. When the process stops in a run, the request gets a new try 10 minutes after its claim. After a
+fault that comes when the version is already recorded, the request stays `running`, and the run after 10
+minutes ends it as `recorded`. A version is never recorded 2 times.
 
 | Log event                    | Level                               | What it means and what to do                                                                                                                        |
 | ---------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -5742,7 +5750,7 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
     **A request that waits for more than some minutes.** Check that the recorder runs, then its log: `recorder_fault` (the
     database does not answer or refuses), `recorder_stopped` (wrong login) or `recorder_run_timeout` (a run took
-    8 minutes). A super admin can cancel a request that waits. `too_many_attempts`: 5 tries failed. Find
+    8 minutes). A super admin can cancel a request that waits and whose version is not recorded. `too_many_attempts`: 5 tries failed. Find
     the cause in the `recorder_fault` lines of this request, repair it, then a super admin sends the draft
     again.
 
