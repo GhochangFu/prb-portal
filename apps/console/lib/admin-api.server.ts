@@ -13,6 +13,7 @@ import {
   type DraftResultsView,
   type DraftView,
 } from './draft-view';
+import { versionFileName, type VersionFile } from './drive-view';
 import {
   ENTRY_ID,
   type DuplicateAction,
@@ -261,6 +262,13 @@ export interface VersionView extends VersionEntry {
     feeChanged: number;
     otherVersion: number;
   } | null;
+  /**
+   * Only for a prepared version (R1-108, owner answer Q1): why the caller cannot decide on it, and
+   * whether an active super admin is left who can.
+   */
+  decision: { mine: 'preparer' | 'writer' | null; anySuperAdminLeft: boolean } | null;
+  /** The source of the draft of the version (R1-108), or null for a version from the command. */
+  origin: { sourceDrive: string; sourceVersion: number } | null;
   labels: { fields: LabelMap; documents: LabelMap };
   /** The seat matrix of the configuration of the version (R1-11), or null when it has none. */
   seatMatrix: SeatMatrixView | null;
@@ -1187,6 +1195,7 @@ export type RecheckExportList = 'not_eligible' | 'fee_changes';
 /** The answers of the download: the audit export answers with no too_large. */
 export type RecheckExportOpened = Exclude<AuditExportOpened, { status: 'too_large' }>;
 
+const JSON_TYPE = 'application/json; charset=utf-8';
 const RECHECK_DISPOSITION =
   /^attachment; filename="recheck-[a-z][a-z0-9_]{0,52}-v[1-9][0-9]{0,5}-(not-eligible|fee-changes)\.csv"$/;
 
@@ -1199,37 +1208,28 @@ const RECHECK_STATUS: Readonly<
   404: 'not_found',
 };
 
-/**
- * GET /admin/v1/drives/:code/versions/:version/recheck/export?list=<list>: the answer headers,
- * then the body as a stream (as openAuditExport). A drive code or a version that fails the check
- * makes no call and gives not_found. ok only for 200 with the Content-Type and the file name of
- * the admin group. A log line has the path with no query and the status only.
- */
-export async function openRecheckExport(
+// 1 GET of a file: the answer headers, then the body as a stream (as openAuditExport). ok only for
+// 200 with the Content-Type `type` and a file name that `isName` accepts. A log line has the path
+// with no query and the status only.
+async function openFile(
   token: string,
   forward: Forward,
-  code: string,
-  version: string,
-  list: RecheckExportList,
+  path: string,
+  query: URLSearchParams,
+  expected: { type: string; isName: (contentDisposition: string) => boolean },
   signal: AbortSignal,
 ): Promise<RecheckExportOpened> {
-  const base = checkedPath(code, version);
-  if (base === undefined) return { status: 'not_found' };
-  const path = `${base}/versions/${version}/recheck/export`;
   const headersLimit = new AbortController();
   const timer = setTimeout(() => {
     headersLimit.abort();
   }, ADMIN_API_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(
-      new URL(withQuery(path, new URLSearchParams({ list })), consoleEnv().adminApiUrl),
-      {
-        headers: callHeaders(token, forward),
-        cache: 'no-store',
-        signal: AbortSignal.any([signal, headersLimit.signal]),
-      },
-    );
+    res = await fetch(new URL(withQuery(path, query), consoleEnv().adminApiUrl), {
+      headers: callHeaders(token, forward),
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, headersLimit.signal]),
+    });
   } catch (error) {
     logUnavailable(forward, path, { errorName: error instanceof Error ? error.name : 'unknown' });
     return { status: 'unavailable' };
@@ -1241,9 +1241,9 @@ export async function openRecheckExport(
   if (
     res.status === 200 &&
     res.body !== null &&
-    contentType === CSV_TYPE &&
+    contentType === expected.type &&
     contentDisposition !== null &&
-    RECHECK_DISPOSITION.test(contentDisposition)
+    expected.isName(contentDisposition)
   ) {
     return { status: 'ok', contentType, contentDisposition, body: res.body };
   }
@@ -1252,6 +1252,57 @@ export async function openRecheckExport(
   if (known !== undefined) return { status: known };
   logUnavailable(forward, path, { status: res.status });
   return { status: 'unavailable' };
+}
+
+/**
+ * GET /admin/v1/drives/:code/versions/:version/recheck/export?list=<list>: the CSV file. A drive
+ * code or a version that fails the check makes no call and gives not_found.
+ */
+export async function openRecheckExport(
+  token: string,
+  forward: Forward,
+  code: string,
+  version: string,
+  list: RecheckExportList,
+  signal: AbortSignal,
+): Promise<RecheckExportOpened> {
+  const base = checkedPath(code, version);
+  if (base === undefined) return { status: 'not_found' };
+  return openFile(
+    token,
+    forward,
+    `${base}/versions/${version}/recheck/export`,
+    new URLSearchParams({ list }),
+    { type: CSV_TYPE, isName: (text) => RECHECK_DISPOSITION.test(text) },
+    signal,
+  );
+}
+
+// ---- The files of a recorded version for git (R1-108, owner answer Q3). ----
+
+/**
+ * GET /admin/v1/drives/:code/versions/:version/files/:name: the file as openRecheckExport. ok only
+ * with the exact name of this file.
+ */
+export async function openVersionFile(
+  token: string,
+  forward: Forward,
+  code: string,
+  version: string,
+  file: VersionFile,
+  signal: AbortSignal,
+): Promise<RecheckExportOpened> {
+  const base = checkedPath(code, version);
+  if (base === undefined) return { status: 'not_found' };
+  const disposition = `attachment; filename="${versionFileName(version, file)}"`;
+  return openFile(
+    token,
+    forward,
+    `${base}/versions/${version}/files/${file}`,
+    new URLSearchParams(),
+    { type: JSON_TYPE, isName: (text) => text === disposition },
+    signal,
+  );
 }
 
 // ---- The master data (R1-107): the 5 area lists. The console calls only the admin group. ----
@@ -1376,7 +1427,6 @@ export type MasterExportOpened =
   | { status: 'forbidden' }
   | { status: 'unavailable' };
 
-const JSON_TYPE = 'application/json; charset=utf-8';
 const MASTERS_FILE = /^masters-\d{8}T\d{6}Z\.json$/;
 const ATTACHMENT = /^attachment; filename="([^"]+)"$/;
 

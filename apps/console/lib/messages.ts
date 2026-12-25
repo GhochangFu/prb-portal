@@ -31,6 +31,10 @@ export const TEXT = {
   ownVersion: 'You prepared this version. Another super admin must approve it.',
   tookPart:
     'You prepared, approved or published this version. Another PRB admin must approve its re-check.',
+  // An approval and the approval of a re-check have this refusal (R1-108).
+  changedDraft: 'You changed or sent the draft of this version. Another person must approve it.',
+  noApproverLeft:
+    'No active super admin can approve this version, because each one prepared it or changed its draft. Another super admin account is necessary.',
   notNewer: 'Only a version higher than the published version can be published.',
   reasonRequired: 'Enter the reason for the refusal',
   reasonTooLong: 'The reason must be 1000 characters or fewer',
@@ -330,6 +334,24 @@ export const DRIVE_TEXT = {
   withdrawalReasonRequired: 'Enter the reason for the withdrawal',
   withdrawnBy: 'Withdrawn by',
   withdrawnAt: 'Withdrawn at',
+  // The source of a version from a draft (R1-108).
+  origin: (version: number, code: string) =>
+    `This version comes from version ${String(version)} of ${code}.`,
+  notContained: (from: number, to: number) =>
+    `It does not contain the changes of ${
+      from === to ? `version ${String(to)}` : `versions ${String(from)} to ${String(to)}`
+    }.`,
+  // The files of a version for git (R1-108, owner answer Q3). The page does not say that a file is
+  // in git: the system does not know it.
+  filesHeading: 'Files of this version',
+  downloadFile: (name: string) => `Download ${name}`,
+  filesGit:
+    'The technical team adds these files to git after the publish. The publish does not wait for it.',
+  filesOpenPoints:
+    'open-points.json is for all drives. Do not replace newer points in git with it. A version with no open points does not have this file.',
+  filesFormat: 'Before you add the files to git, format them with this command:',
+  fileNotFoundTitle: 'File not found',
+  fileNotFound: 'This version does not have this file.',
 } as const;
 
 /** The message of a 429: the wait in minutes, rounded up. It does not say what is locked. */

@@ -160,8 +160,9 @@ export async function POST(
     if (known.version !== undefined) {
       return seeOther(`${page}?notice=${known.notice}&v=${String(known.version)}`);
     }
-    // Only the approval of a re-check has this refusal: its page says why (R1-108).
-    if (known.notice === 'took_part') return withNotice(known.notice, formPage);
+    // A person of the version, or a writer of its draft: the page of the form says why (R1-108).
+    if (known.notice === 'took_part' || known.notice === 'changed_draft')
+      return withNotice(known.notice, formPage);
     if (!isReasonNotice(known.notice)) return withNotice(known.notice);
     return withNotice(reasonNoticeOf(action, known.notice), formPage);
   }
