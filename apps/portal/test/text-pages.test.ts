@@ -227,7 +227,7 @@ describe('the help page', () => {
       for (const drafts of [false, true]) {
         const text = textOf(page('help', lang, { drafts }));
         expect(text).toContain('I do not have my old mobile number');
-        expect(text).toContain('The staff check who you are.');
+        expect(text).toContain('Call the helpline. The staff check who you are.');
         expect(text).toMatch(/The staff check who you are\.[^?]*codes?[^?]*days/);
         expect(text).not.toMatch(/GAP|\[|\]/);
       }

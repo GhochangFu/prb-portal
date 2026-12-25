@@ -138,9 +138,17 @@ describe('the facts of the texts', () => {
     expect(query).not.toMatch(/category/i);
   });
 
+  it('TC-R1-104-52 the policy names the device and the messages that the portal keeps', () => {
+    expect(read('apps/api/src/audit/request-audit.ts')).toContain("req.get('user-agent')");
+    expect(JSON.stringify(TEXTS.privacy.en)).toContain(
+      'IP address, type of browser and device, time of a log-in or a request, and records of changes',
+    );
+    expect(section('privacy', 'how-long-we-keep-it')).toContain('the messages that we sent to you');
+  });
+
   it('TC-R1-104-34 the data is kept for 10 years, in the policy and in the design', () => {
     expect(section('privacy', 'how-long-we-keep-it')).toContain(
-      'We keep the data of an application, and the records of changes, for 10 years after the end of the recruitment.',
+      'We keep the data of an application, the messages that we sent to you, and the records of changes, for 10 years after the end of the recruitment.',
     );
     const design = read('docs/superpowers/specs/2026-12-05-prb-portal-design.md');
     const lines = design.split('\n');

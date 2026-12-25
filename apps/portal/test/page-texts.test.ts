@@ -225,9 +225,14 @@ describe('the gaps and the content', () => {
     for (const word of ['refund', 'payment', 'fees?', 'pay', 'paid']) {
       expect(ALL_JSON).not.toMatch(new RegExp(`\\b${word}\\b`, 'i'));
     }
-    for (const word of ['ফেরত', 'পেমেন্ট', 'ফি ', '₹', 'EFR', 'wbp_', 'kp_', 'Advt']) {
+    for (const word of ['ফেরত', 'পেমেন্ট', '₹', 'EFR', 'wbp_', 'kp_', 'Advt']) {
       expect(ALL_JSON).not.toContain(word);
     }
+    // The Bengali word for a fee, as a whole word: also before a full stop, a comma or a quote.
+    const fee = /(?<![\p{L}\p{M}])ফি(?![\p{L}\p{M}])/u;
+    for (const text of ['ফি।', 'ফি, x', '(ফি)', '"ফি"', 'ফি ']) expect(text).toMatch(fee);
+    expect('অফিস').not.toMatch(fee);
+    expect(ALL_JSON).not.toMatch(fee);
     // The code and the advertisement number of each drive.
     const drives = readdirSync(`${root}/drives`, { withFileTypes: true }).filter((entry) =>
       entry.isDirectory(),
