@@ -21,7 +21,7 @@ export function otpRecipientCounterKey(recipientHash: string, windowNumber: numb
   return `otp:rcpt:${recipientHash}:${String(windowNumber)}`;
 }
 
-// The accepted requests of 1 recipient in 1 Indian day (R1-122), for all purposes.
+// The accepted requests of 1 recipient in 1 Indian day (R1-122), for all purposes but contact_request.
 export function otpRecipientDayCounterKey(recipientHash: string, windowNumber: number): string {
   return `otp:rcpt-day:${recipientHash}:${String(windowNumber)}`;
 }

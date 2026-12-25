@@ -23,8 +23,10 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
   answer Q17 of R1-06).
 - **D4 Limit of the day.** A new setting `OTP_RECIPIENT_DAY_LIMIT` (1 to 100, default 15). The day is the
   Indian day (from 00:00 IST), as for the day limits of the password change and the contact change. It
-  counts the codes of all purposes of 1 recipient. The same atomic script checks it, so a refused request
-  changes no key. The limits of the R1-105 codes (staff change of contact details) do not change.
+  counts the codes of all purposes of 1 recipient but `contact_request`. The same atomic script checks it, so a refused request
+  changes no key. The limits of the R1-105 codes (staff change of contact details,
+  `contact_request`) do not change. The reset and the other purposes share the counts of 1 hour and of
+  1 day. Owner question.
 - **D5 Countdown.** A wait can now be longer than 1 hour. The 2 countdowns show hours from 1 hour.
 - **D6 Help page.** The approved help text gives only the limit of 1 hour. It is a text of the Board, so
   this item does not change it. Owner question.

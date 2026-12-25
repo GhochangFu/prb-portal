@@ -83,7 +83,7 @@ const otpSchema = z.object({
   OTP_RESEND_COOLDOWN_SECONDS: wholeNumber(30, 600, 60),
   OTP_RECIPIENT_LIMIT: wholeNumber(1, 100, 5),
   OTP_RECIPIENT_WINDOW_SECONDS: wholeNumber(600, 86400, 3600),
-  // R1-122: the codes for 1 recipient in 1 day, for all purposes.
+  // R1-122: the codes for 1 recipient in 1 day, for all purposes but contact_request (own limits, pair.service.ts).
   OTP_RECIPIENT_DAY_LIMIT: wholeNumber(1, 100, 15),
   // Owner decision O12: 120 requests and 240 verifies from 1 IP address in 10 minutes (kiosks,
   // cyber cafes and mobile networks share addresses).
