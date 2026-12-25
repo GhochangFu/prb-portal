@@ -61,6 +61,7 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['withdrawn_by', 'uuid', true],
     ['withdrawn_at', 'timestamp with time zone', true],
     ['withdrawal_reason', 'text', true],
+    ['persons', 'ARRAY', false],
   ],
   drive_config_recheck: [
     ['id', 'bigint', false],

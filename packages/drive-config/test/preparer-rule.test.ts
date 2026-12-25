@@ -1,7 +1,7 @@
 // Tests of the preparer rule (R1-108, owner answer Q1 (a)): a person who changed or sent the draft
 // of a version can never approve the version, and can also not refuse it. A person who prepared,
-// approved or published a version cannot approve its re-check (owner answer Q9). The login is
-// prb_admin.
+// approved or published a version cannot approve its re-check (owner answer Q9), also after a later
+// person took the step again. The login is prb_admin.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   acceptResults,
@@ -276,13 +276,17 @@ describe('the re-check of a corrigendum', () => {
   }
 
   /** The publish of an approved version: it waits for its re-check. */
-  async function publishList(version: number, actorId: string): Promise<RecheckMarker> {
+  async function publishList(
+    version: number,
+    actorId: string,
+    applications = recheckTestApplications(),
+  ): Promise<RecheckMarker> {
     const plan = good(await planPublish(w.first, { driveCode: CODE, version }));
-    if (plan.kind !== 'corrigendum') {
+    if (plan.kind === 'first') {
       throw new Error('no corrigendum');
     }
     const { oldConfig, newConfig } = plan;
-    const run = await collectRecheck(fakeApplicationSource({ [CODE]: recheckTestApplications() }), {
+    const run = await collectRecheck(fakeApplicationSource({ [CODE]: applications }), {
       driveCode: CODE,
       oldConfig,
       newConfig,
@@ -293,7 +297,10 @@ describe('the re-check of a corrigendum', () => {
       actorId,
       now: NOW,
       run,
-      expect: { kind: 'corrigendum' as const },
+      expect:
+        plan.kind === 'renew'
+          ? { kind: 'renew' as const, stored: plan.stored }
+          : { kind: 'corrigendum' as const },
     };
     good(await w.step(actorId, (trx) => storeRecheck(trx, input)));
     return run.marker;
@@ -367,18 +374,51 @@ describe('the re-check of a corrigendum', () => {
     expect(await refuseList(2, id())).toStrictEqual({ ok: true, state: 'recheck_refused' });
   });
 
+  it('TC-R1-108-140 (store) the publisher of a list that another person renewed', async () => {
+    await steps();
+    // SA4 publishes again after a change of the applications.
+    const marker = await publishList(2, sa4, recheckTestApplications().slice(1));
+    const before = await publishRows();
+    for (const id of [w.sa1, w.sa2, sa3, sa4]) {
+      await w.refused(() => recheck(2, id, marker), TOOK_PART);
+    }
+    expect(await publishRows()).toStrictEqual(before);
+    expect(await recheck(2, w.pa1, marker)).toMatchObject({ ok: true, state: 'published' });
+  });
+
+  it('TC-R1-108-141 (store) a new prepare after a refused re-check and after a withdraw', async () => {
+    const { contentHash } = await steps();
+    good(await refuseList(2, w.pa1));
+    // SA4 and SA1 do the steps again, then SA4 withdraws the version and prepares it a third time.
+    good(await prepare(2, sa4));
+    good(await approve(2, w.sa1, contentHash));
+    const input = { driveCode: CODE, version: 2, actorId: sa4, reason: 'A wrong date', now: NOW };
+    good(await w.step(sa4, (trx) => withdrawVersion(trx, input)));
+    good(await prepare(2, sa4));
+    good(await approve(2, w.sa1, contentHash));
+    const marker = await publishList(2, sa4);
+    // SA2 only approved the first time, and SA3 only published the first time.
+    for (const id of [w.sa2, sa3, w.sa1, sa4]) {
+      await w.refused(() => recheck(2, id, marker), TOOK_PART);
+    }
+    expect(await recheck(2, w.pa1, marker)).toMatchObject({ ok: true, state: 'published' });
+  });
+
   it('TC-R1-108-135 (store) the refusal of a person, with no lock and no write', async () => {
     const { version, contentHash } = await waiting();
-    const row = { version, contentHash, preparedBy: w.sa1, decidedBy: sa3, publishedBy: null };
+    const row = { version, contentHash };
     const refusalOf = (actorId: string) => recheckApproverRefusal(w.first, CODE, row, actorId);
     expect(await refusalOf(w.sa2)).toBe('approver_changed_draft');
     expect(await refusalOf(w.sa1)).toBe(TOOK_PART);
     expect(await refusalOf(sa3)).toBe(TOOK_PART);
     expect(await refusalOf(sa4)).toBeNull();
     // A writer who also prepared the version gets the code of the draft.
-    expect(await recheckApproverRefusal(w.first, CODE, { ...row, preparedBy: w.sa2 }, w.sa2)).toBe(
-      'approver_changed_draft',
-    );
+    good(await refuseList(version, w.pa1));
+    good(await prepare(version, w.sa2));
+    expect(await refusalOf(w.sa2)).toBe('approver_changed_draft');
+    // A version with no publish row has only the rule of the draft.
+    const other = { version: 3, contentHash: hashOf('x') };
+    expect(await recheckApproverRefusal(w.first, CODE, other, w.sa1)).toBeNull();
   });
 });
 

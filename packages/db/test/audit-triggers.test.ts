@@ -600,7 +600,7 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       args: [],
     },
   ],
-  // R1-108 (0038): the alerts of a publish.
+  // R1-108 (0038): the alerts of a publish, and the persons of each row (before).
   drive_config_publish: [
     {
       name: 'drive_config_alert_published',
@@ -613,6 +613,21 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       delete: false,
       truncate: false,
       fn: 'drive_config_alert_published',
+      qual: false,
+      columns: 0,
+      args: [],
+    },
+    {
+      name: 'drive_config_publish_persons',
+      enabled: 'O',
+      type: 23,
+      row: true,
+      before: true,
+      insert: true,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'drive_config_publish_persons',
       qual: false,
       columns: 0,
       args: [],

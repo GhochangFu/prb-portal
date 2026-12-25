@@ -123,7 +123,7 @@ const TRIGGERS: Record<string, string[]> = {
     'drive_config_test_set_insert_only',
     'drive_config_test_set_request',
   ],
-  drive_config_publish: [...AUDIT, 'drive_config_alert_published'],
+  drive_config_publish: [...AUDIT, 'drive_config_alert_published', 'drive_config_publish_persons'],
 };
 
 let world: World;
@@ -404,6 +404,7 @@ describe('R1-108 the record request, the guards and the alerts', () => {
             'drive_config_alert_recorded',
             'drive_config_draft_guard',
             'drive_config_draft_test_set_guard',
+            'drive_config_publish_persons',
             'drive_config_record_request_check',
             'drive_config_record_request_guard',
             'drive_config_test_set_request',
@@ -424,6 +425,7 @@ describe('R1-108 the record request, the guards and the alerts', () => {
         fn('drive_config_alert_recorded'),
         fn('drive_config_draft_guard'),
         fn('drive_config_draft_test_set_guard'),
+        fn('drive_config_publish_persons', false),
         fn('drive_config_record_request_check'),
         fn('drive_config_record_request_guard'),
         fn('drive_config_test_set_request'),
