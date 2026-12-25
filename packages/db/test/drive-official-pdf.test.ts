@@ -71,6 +71,9 @@ beforeAll(async () => {
       async (c) => {
         await insertStaff(c, SA, 'sa@prb.example.test', 'RINA DAS');
         await insertStaff(c, SB, 'sb@prb.example.test', 'TAPAS GHOSH');
+        await c.query(
+          "insert into drive_database (drive_code, host, port, database_name, state) values ('drive_a', 'localhost', 5432, 'prb_drive_drive_a', 'ready') on conflict do nothing",
+        );
       },
       { commit: true },
     ),
