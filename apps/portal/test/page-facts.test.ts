@@ -1,12 +1,13 @@
 // R1-104: a fact in a help or policy text is equal to the constant or to the default setting of the
 // product. When a default changes, change the text and ask the Board about a policy text.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PASSWORD_MIN } from '@prb/accounts/password';
 import { DEVICE_COOKIE_MAX_AGE_SECONDS } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
 import { resolveDisplayPost, t, TEXT_SIZES, THEMES } from '@prb/ui';
 import { describe, expect, it } from 'vitest';
+import accountBn from '../i18n/account.bn.json' with { type: 'json' };
 import account from '../i18n/account.en.json' with { type: 'json' };
 import { committedTexts, type Block, type TextName } from '../lib/page-texts.js';
 
@@ -89,10 +90,49 @@ describe('the facts of the texts', () => {
     const change = answer('How can I change my mobile');
     expect(change).toContain(`"${account['account.contact.changeMobile']}"`);
     expect(change).toContain(`"${account['account.contact.changeEmail']}"`);
+    const lost = answer('I do not have my old mobile number');
+    expect(lost).toContain(`"${t('en', 'contactRequest.title')}"`);
+    expect(lost).toContain(`"${t('en', 'contactRequest.send')}"`);
     const submitted = answer('How do I know that my application');
     expect(submitted).toContain(`"${t('en', 'submitted.title')}"`);
     expect(submitted).toContain(`"${t('en', 'nav.applications')}"`);
     expect(submitted).toContain(`"${t('en', 'status.submitted')}"`);
+  });
+
+  it('TC-R1-104-45 the answer about a lost number names the page and the button', () => {
+    expect(answer('I do not have my old mobile number')).toMatch(
+      /they open a request\. .*"Confirm a contact change".*"Send the codes".*some days/,
+    );
+  });
+
+  it('TC-R1-104-46 the name of the candidate is as in the Madhyamik admit card', () => {
+    const card = 'Madhyamik admit card';
+    expect(answer('How must I write my name')).toContain(`Write it as in your ${card},`);
+    expect(t('en', 'profile.hint.name')).toBe(`As in your ${card}`);
+    expect(account['account.signUp.details.intro']).toContain(card);
+    const cardBn = 'মাধ্যমিকের অ্যাডমিট কার্ডে যেমন আছে';
+    expect(t('bn', 'profile.hint.name')).toBe(cardBn);
+    expect(accountBn['account.signUp.details.intro']).toContain(cardBn);
+    const texts = ['apps/portal/i18n', 'packages/ui/i18n', 'apps/portal/content/texts'].flatMap(
+      (dir) => readdirSync(fileURLToPath(new URL(dir, root))).map((file) => read(`${dir}/${file}`)),
+    );
+    expect(texts.length).toBeGreaterThan(10);
+    for (const text of texts)
+      expect(text).not.toMatch(/(Madhyamik|মাধ্যমিক) (certificate|শংসাপত্র)/i);
+  });
+
+  it('TC-R1-104-47 no correction is possible after the edit window', () => {
+    const text = answer('I found an error after the edit window closed');
+    expect(text).toContain('No correction is possible after the edit window closes.');
+    expect(text).toContain('Only the Board can decide later to open one more edit window');
+    expect(text).toContain('different for each recruitment');
+    expect(text).toContain(
+      'So check the preview before you submit, and use the edit window if there is one.',
+    );
+    expect(text).not.toMatch(/caste|category|community|request/i);
+    const query = section('help', 'query');
+    expect(query).toContain('Problem with an upload');
+    expect(query).not.toMatch(/category/i);
   });
 
   it('TC-R1-104-34 the data is kept for 10 years, in the policy and in the design', () => {

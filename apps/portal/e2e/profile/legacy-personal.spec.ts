@@ -220,7 +220,7 @@ test.describe('the legacy fields of the personal details', () => {
       await expect(page.locator('form').getByText(text('profile.hint.name'))).toBeVisible();
       if (lang === 'en') {
         expect(texts.map(en)).toEqual([
-          'As in your Madhyamik certificate',
+          'As in your Madhyamik admit card',
           'For SMS alerts',
           'For e-mail alerts',
         ]);

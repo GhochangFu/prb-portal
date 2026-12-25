@@ -524,14 +524,24 @@ const R1_104_REMOVED = {
   bn: 'ফেরত ও বাতিল নীতি',
 } as const;
 
-/** The messages before R1-104: with no new key, and with the removed text in its old place. */
+/** The 1 old text that R1-104 changes (owner answer Q4 of 2026-12-25): the document of the name. */
+const R1_104_OLD_NAME_HINT = {
+  en: 'As in your Madhyamik certificate',
+  bn: 'মাধ্যমিক শংসাপত্রে যেমন আছে',
+} as const;
+
+/**
+ * The messages before R1-104: with no new key, with the old text of the name hint, and with the
+ * removed text in its old place.
+ */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
+  const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(messages)) {
     if (R1_104_KEYS.includes(key)) continue;
-    before[key] = text;
+    before[key] = key === 'profile.hint.name' ? R1_104_OLD_NAME_HINT[lang] : text;
     if (key === 'footer.policyTerms') {
-      before['footer.policyRefund'] = R1_104_REMOVED[text === 'Terms of use' ? 'en' : 'bn'];
+      before['footer.policyRefund'] = R1_104_REMOVED[lang];
     }
   }
   return before;
