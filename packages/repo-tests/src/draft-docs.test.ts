@@ -172,6 +172,26 @@ describe('the README of the configuration drafts', () => {
     }
   });
 
+  it('TC-R1-108-146 (docs) the README has the span and the metric of the recorder', () => {
+    const traces = sectionOf('### Traces');
+    for (const name of ['recorder.run', 'prb.recorder.result', 'prb.recorder.code']) {
+      expect(traces, name).toContain(`\`${name}\``);
+    }
+    const row = sectionOf('### Metrics')
+      .split('\n')
+      .find((line) => line.startsWith('| `prb.recorder.runs`'));
+    for (const result of ['idle', 'fault', 'lost', 'queued', 'recorded', 'refused', 'failed']) {
+      expect(row, result).toContain(`\`${result}\``);
+    }
+    const names = sectionOf('### Service names');
+    expect(names).not.toContain('no span');
+    const runbook = sectionOf('## Database operations (runbook)');
+    const point = runbook.slice(runbook.indexOf('\n17. '), runbook.indexOf('\n18. '));
+    expect(point).toContain('5 service names');
+    expect(point).toContain('`prb-recorder`');
+    expect(point).not.toContain('no span');
+  });
+
   it('TC-R1-108-119 (docs) the README names the queue of the alerts, the 2 e-mails and the log lines', () => {
     const section = sectionOf(HEADING);
     for (const name of [

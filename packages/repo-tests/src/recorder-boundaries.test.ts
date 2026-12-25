@@ -27,7 +27,9 @@ const driveConfigNames = (file: string): string[] =>
 describe('the boundaries of apps/recorder', () => {
   it('TC-R1-108-81 (sources) the app has no owner login, no server and no queue', () => {
     expect(APP_FILES).toEqual(
-      ['app', 'config', 'logger', 'main'].map((name) => `apps/recorder/src/${name}.ts`),
+      ['app', 'config', 'logger', 'main', 'telemetry'].map(
+        (name) => `apps/recorder/src/${name}.ts`,
+      ),
     );
     for (const file of OWN_FILES) {
       const words = [...OWNER_WORDS, ...SERVER_WORDS, ...QUEUE_AND_MAIL_WORDS];
@@ -43,6 +45,7 @@ describe('the boundaries of apps/recorder', () => {
     };
     // @prb/http gives only the logger: its entry with the HTTP code is not used.
     expect(Object.keys(dependencies)).toEqual([
+      '@opentelemetry/api',
       '@prb/config',
       '@prb/drive-config',
       '@prb/http',
