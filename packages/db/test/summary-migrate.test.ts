@@ -120,6 +120,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0035_staff_disabled_requests',
       '0036_candidate_staff_lock',
       '0037_drive_config_draft',
+      '0038_drive_config_record',
       '0039_summary_edit_count',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -214,6 +215,7 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0035_staff_disabled_requests' &&
           r.name !== '0036_candidate_staff_lock' &&
           r.name !== '0037_drive_config_draft' &&
+          r.name !== '0038_drive_config_record' &&
           r.name !== '0039_summary_edit_count',
       ),
     ).toEqual(historyBefore.central);

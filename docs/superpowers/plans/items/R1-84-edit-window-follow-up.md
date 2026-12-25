@@ -94,8 +94,8 @@ The recommendation is first. A text "not decided" means that this item does noth
   Recommendation: (a), because a file alone changes nothing.
 - **F4 The Bengali texts of the upload are drafts.** (a) The Board reads them with the other texts. (b)
   Accept them now. Recommendation: (a).
-- **F5 Merge order.** (a) R1-108 part 2 (central 0038) first, then this item (0039). (b) This item
-  first; then R1-108 part 2 must get a number higher than 0039. Recommendation: (a).
+- **F5 Merge order.** No answer is necessary now: R1-108 part 2 (central `0038`, #154) is in `main`
+  since 2026-12-25, and this branch has that `main`.
 
 ## Item gate
 
@@ -116,3 +116,6 @@ The recommendation is first. A text "not decided" means that this item does noth
 - **Run 4** (4 reviewers, no reviewer failed): **passed**. 3 findings, 3 confirmed, 0 important. All 3
   are repaired, in tests only: the 2 confirms of TC-R1-85-10 now meet at the lock of the application
   row; TC-R1-85-17 also has a save that waits for a confirm; TC-R1-85-14 also sends `PATCH`.
+- **After run 4:** the merge of `main` (#153, #154). The conflicts were in lists of migrations, totals
+  of tests, the README (this deployment is entry 29 now) and the helper of the i18n tests. No gate ran
+  after the merge. The tests of these packages pass, and the CI runs all tests.

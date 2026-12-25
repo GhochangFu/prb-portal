@@ -262,6 +262,7 @@ describe('.env.example', () => {
         'PRB_MIGRATOR_PASSWORD',
         'PRB_APP_PASSWORD',
         'PRB_ADMIN_PASSWORD', // R1-117
+        'PRB_RECORDER_PASSWORD', // R1-108
         'AUDIT_S3_BUCKET',
         'AUDIT_S3_ENDPOINT',
         'AUDIT_S3_REGION',

@@ -1,6 +1,7 @@
 // The values of the home page that the server makes from the public drives (R1-97 Task A8). Pure.
 import type { PublicDrive, PublicNotice } from '@prb/eligibility';
 import { formatDate, type Lang, languageHref, PORTAL_ROUTES } from '@prb/ui';
+import { advertHref } from '../../lib/drive-paths';
 import { noticeText } from './texts';
 
 /**
@@ -43,14 +44,16 @@ export function lastStepKeyOf(open: readonly PublicDrive[]) {
 export function noticeRowsOf(lang: Lang, notices: readonly PublicNotice[]): NoticeRow[] {
   return notices.map((notice) => {
     const date = new Date(notice.atMs);
-    // An edit starts on "My applications"; each other notice is about the advertisement.
-    const route = notice.type === 'edit' ? PORTAL_ROUTES.applications : PORTAL_ROUTES.adverts;
     return {
       id: notice.id,
       text: noticeText(lang, notice),
       dateText: formatDate(date, lang),
       datetime: date.toISOString(),
-      href: languageHref(route, lang),
+      // An edit starts on "My applications"; each other notice is about the advertisement.
+      href:
+        notice.type === 'edit'
+          ? languageHref(PORTAL_ROUTES.applications, lang)
+          : advertHref(notice.driveCode, lang),
     };
   });
 }

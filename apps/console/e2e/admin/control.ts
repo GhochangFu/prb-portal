@@ -1,6 +1,13 @@
 // The client of the control server of services.ts. Each call gives the time of the clock of M.
 import type { ActorRole } from '@prb/audit';
-import type { ControlOp, EditName, Fault } from './services';
+import type {
+  ControlOp,
+  ControlValues,
+  EditName,
+  Fault,
+  PublicDriveAnswer,
+  RecorderRun,
+} from './services';
 import { readState } from './state';
 
 function controlUrl(): string {
@@ -12,14 +19,14 @@ function controlUrl(): string {
 }
 
 // The answer of the control server: { nowMs } and the values of the operation.
-async function answerOf(op: ControlOp): Promise<{ nowMs: number; code?: string }> {
+async function answerOf(op: ControlOp): Promise<{ nowMs: number } & ControlValues> {
   const res = await fetch(controlUrl(), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(op),
   });
   if (res.status !== 200) throw new Error(`control ${op.op}: ${await res.text()}`);
-  return (await res.json()) as { nowMs: number; code?: string };
+  return (await res.json()) as { nowMs: number } & ControlValues;
 }
 
 export async function send(op: ControlOp): Promise<number> {
@@ -54,6 +61,12 @@ export interface Control {
   addApplication(code: string, applicationId: string): Promise<void>;
   // R1-45: the code of the last job of the reset template to the e-mail (the recorder of M).
   resetCode(email: string): Promise<string>;
+  // R1-108: 1 run of the recorder with the login prb_recorder.
+  recorderRun(): Promise<RecorderRun>;
+  // The operator step: makes the database of the drive. A drive that exists fails the call.
+  createDrive(code: string): Promise<void>;
+  // The drives of the public list, by drive code.
+  publicDrives(): Promise<PublicDriveAnswer[]>;
 }
 
 function driveStep(
@@ -111,5 +124,18 @@ export const control: Control = {
     const { code } = await answerOf({ op: 'reset-code', email });
     if (code === undefined) throw new Error('control reset-code: no code');
     return code;
+  },
+  recorderRun: async () => {
+    const { run } = await answerOf({ op: 'recorder-run' });
+    if (run === undefined) throw new Error('control recorder-run: no result');
+    return run;
+  },
+  createDrive: async (code) => {
+    await send({ op: 'create-drive', code });
+  },
+  publicDrives: async () => {
+    const { drives } = await answerOf({ op: 'public-drives' });
+    if (drives === undefined) throw new Error('control public-drives: no list');
+    return drives;
   },
 };

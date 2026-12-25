@@ -7,12 +7,15 @@ import type { Browser, Page } from '@playwright/test';
 import { V1280 } from '../helpers';
 import { guardOff } from './candidate-seed';
 import { control } from './control';
+import type { RecorderRun } from './services';
 import { signInInBrowser } from './pages';
 import { T0, UA } from './ports';
-import { ORIGIN, type SeedName, type World } from './world';
+import { clearDrafts, ME, ORIGIN, SECOND_FACTOR, SEEDS, type SeedName, type World } from './world';
 
 export const DRAFTS = '/drives/config-drafts';
 const API = '/admin/v1/drive-drafts';
+// The time of 1 code of the second factor.
+const STEP_MS = 30_000;
 
 export interface DraftSource {
   code: string;
@@ -28,7 +31,7 @@ const DOCUMENT = { id: 'photo', label: { en: 'Photograph', bn: 'ছবি' } };
 const DECLARATION = { id: 'truth', en: 'The data is true.', bn: 'তথ্য সত্য।' };
 
 export interface DraftWorld {
-  /** No draft, no candidate file of a draft and no writer. */
+  /** No draft, no candidate file of a draft, no writer and no request. */
   reset(): Promise<void>;
   /** The drives and the staff of drivesWorld(), and S1. The clock of M is at T0. */
   open(): Promise<void>;
@@ -36,16 +39,29 @@ export interface DraftWorld {
   startDraft(page: Page, source: DraftSource, code: string): Promise<string>;
   /** Adds 1 document and 1 declaration to the draft: no drive file of the tests has them. */
   addDocumentAndDeclaration(id: string): Promise<void>;
+  /**
+   * Sends the present revision of the draft as the person of the page, through the API with a new
+   * second factor. The clock of M then stands 30 s later: a code works only 1 time.
+   */
+  send(page: Page, id: string, reason: string): Promise<void>;
+  /** 1 run of the recorder: it takes the oldest request that is due. */
+  recordNow(): Promise<RecorderRun>;
+}
+
+/** The seeded person of the session of the page. */
+async function personOf(page: Page): Promise<SeedName> {
+  const answer = await page.request.get(ME);
+  if (answer.status() !== 200) throw new Error(`the own account: ${String(answer.status())}`);
+  const { email } = (await answer.json()) as { email: string };
+  const names = Object.keys(SEEDS) as SeedName[];
+  const name = names.find((one) => SEEDS[one].email === email);
+  if (name === undefined) throw new Error(`no seeded person has the address ${email}`);
+  return name;
 }
 
 export function draftWorld(world: World): DraftWorld {
   return {
-    reset: () =>
-      guardOff(async (c) => {
-        await c.query('delete from public.drive_config_draft_writer');
-        await c.query('delete from public.drive_config_draft_test_set');
-        await c.query('delete from public.drive_config_draft');
-      }),
+    reset: () => guardOff(clearDrafts),
     async open() {
       // The warnings of a draft compare its dates with the time now.
       await control.clock(T0);
@@ -79,6 +95,28 @@ export function draftWorld(world: World): DraftWorld {
           JSON.stringify(changed),
         ]);
       }),
+    async send(page, id, reason) {
+      const name = await personOf(page);
+      await control.clock((await control.now()) + STEP_MS);
+      const renewed = await page.request.post(`${SECOND_FACTOR}/renew`, {
+        headers: { origin: ORIGIN },
+        data: { code: await world.code(name) },
+      });
+      if (renewed.status() !== 204) {
+        throw new Error(`renew the second factor: ${String(renewed.status())}`);
+      }
+      const draft = await page.request.get(`${API}/${id}`);
+      if (draft.status() !== 200) throw new Error(`read a draft: ${String(draft.status())}`);
+      const { revision } = (await draft.json()) as { revision: number };
+      const answer = await page.request.post(`${API}/${id}/send`, {
+        headers: { origin: ORIGIN },
+        data: { revision, reason },
+      });
+      if (answer.status() !== 200) {
+        throw new Error(`send a draft: ${String(answer.status())} ${await answer.text()}`);
+      }
+    },
+    recordNow: () => control.recorderRun(),
   };
 }
 

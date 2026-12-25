@@ -2,6 +2,7 @@ import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { testPassword } from '@prb/testing';
+import { ConfigError } from '@prb/config';
 import { bootstrapRoles, runCli } from '../src/index.js';
 import { recordIo } from './support/cli-io.js';
 import { withUrl } from './support/clients.js';
@@ -12,6 +13,7 @@ import {
   ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   startWorld,
   type World,
 } from './support/world.js';
@@ -48,7 +50,7 @@ describe('bootstrapRoles', () => {
     const admin = await world.admin('postgres');
     try {
       await admin.query(
-        'drop role if exists prb_migrator, prb_app, prb_admin, prb_otp_dir, prb_owner, prb_read',
+        'drop role if exists prb_migrator, prb_app, prb_admin, prb_otp_dir, prb_recorder, prb_owner, prb_read',
       );
       const before = await admin.query("select rolname from pg_roles where rolname like 'prb\\_%'");
       expect(before.rows).toEqual([]);
@@ -58,6 +60,7 @@ describe('bootstrapRoles', () => {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       });
 
       expect(await roleRows(admin)).toEqual(ROLE_ATTRIBUTES);
@@ -95,6 +98,7 @@ describe('bootstrapRoles', () => {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       });
 
       const members = await admin.query<{ member: string; role: string }>(
@@ -107,6 +111,69 @@ describe('bootstrapRoles', () => {
     } finally {
       await admin.end();
     }
+  });
+
+  it('TC-R1-108-97 (login) prb_recorder is a small login with no membership and no drive database', async () => {
+    await world.drives('drive_a');
+    const passwords = {
+      PRB_MIGRATOR_PASSWORD: MIGRATOR_PASSWORD,
+      PRB_APP_PASSWORD: APP_PASSWORD,
+      PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
+      PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+      PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
+    };
+    const admin = await world.admin('postgres');
+    try {
+      const attributes = async (): Promise<unknown[]> =>
+        (await roleRows(admin)).filter(
+          (row) => (row as { rolname: string }).rolname === 'prb_recorder',
+        );
+      const small = {
+        rolname: 'prb_recorder',
+        rolcanlogin: true,
+        rolsuper: false,
+        rolcreatedb: false,
+        rolcreaterole: false,
+        rolreplication: false,
+        rolbypassrls: false,
+      };
+      expect(await attributes()).toEqual([small]);
+
+      // Rights that a person gave by hand: the next bootstrap removes them.
+      await admin.query('alter role prb_recorder createdb createrole');
+      await admin.query('grant prb_owner to prb_recorder');
+      await admin.query('grant prb_recorder to prb_app');
+      await bootstrapRoles(world.adminUrl, passwords);
+      expect(await attributes()).toEqual([small]);
+      const members = await admin.query(
+        "select 1 from pg_auth_members a join pg_roles m on m.oid = a.member join pg_roles r on r.oid = a.roleid where 'prb_recorder' in (m.rolname, r.rolname)",
+      );
+      expect(members.rows).toEqual([]);
+    } finally {
+      await admin.end();
+    }
+
+    const recorder = await world.as('prb_recorder', RECORDER_PASSWORD, 'prb_central');
+    try {
+      expect((await recorder.query('select current_user as u')).rows).toEqual([
+        { u: 'prb_recorder' },
+      ]);
+    } finally {
+      await recorder.end();
+    }
+    await expect(
+      world.as('prb_recorder', RECORDER_PASSWORD, 'prb_drive_drive_a'),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    const empty = await bootstrapRoles(world.adminUrl, {
+      ...passwords,
+      PRB_RECORDER_PASSWORD: '',
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(empty).toBeInstanceOf(ConfigError);
+    expect((empty as ConfigError).variables).toEqual(['PRB_RECORDER_PASSWORD']);
   });
 
   it('TC-R1-02-02 runs again, changes the password, and shows no password', async () => {
@@ -133,6 +200,7 @@ describe('bootstrapRoles', () => {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       }),
     ).resolves.toBeUndefined();
     await expect(
@@ -141,6 +209,7 @@ describe('bootstrapRoles', () => {
         PRB_APP_PASSWORD: NEW_APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       }),
     ).resolves.toBeUndefined();
     vi.restoreAllMocks();
@@ -169,6 +238,7 @@ describe('bootstrapRoles', () => {
       NEW_APP_PASSWORD,
       ADMIN_PASSWORD,
       OTP_DIR_PASSWORD,
+      RECORDER_PASSWORD,
     ]) {
       expect(text).not.toContain(secret);
     }
@@ -193,6 +263,7 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
       PRB_APP_PASSWORD: APP_PASSWORD,
       PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+      PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
     };
 
     const failure = await bootstrapRoles(server.adminUrl, passwords).then(
@@ -214,6 +285,7 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
       PRB_APP_PASSWORD: APP_PASSWORD,
       PRB_ADMIN_PASSWORD: randomBytes(2).toString('hex') /* too short for passwordcheck */,
       PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+      PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
     };
 
     const failure = await bootstrapRoles(server.adminUrl, passwords).then(
@@ -241,6 +313,7 @@ describe('bootstrapRoles and the server log (passwordcheck server)', () => {
       PRB_APP_PASSWORD: testPassword('app-hold'),
       PRB_ADMIN_PASSWORD: testPassword('admin-hold'),
       PRB_OTP_DIR_PASSWORD: testPassword('otpdir-hold'),
+      PRB_RECORDER_PASSWORD: testPassword('recorder-hold'),
     };
     // Each new session of the admin login: a 1 s statement timeout, and a SCRAM hash that takes
     // longer than that, so the timeout cancels ALTER ROLE ... PASSWORD (SQLSTATE 57014). The same

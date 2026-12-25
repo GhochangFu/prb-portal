@@ -5,8 +5,8 @@ import { GATED_PAGES, pathOfText } from './page-texts';
 
 /**
  * Each page of the portal: `listed` is always in the sitemap. `notListed` is not: a page that needs
- * a session, the end of the sign-up, or a page with an approval state (in the sitemap only when
- * approved). A test compares the 2 lists with the folder `app`.
+ * a session, the end of the sign-up, the page of 1 advertisement (the home page has its link), or a
+ * page with an approval state (in the sitemap only when approved). A test compares the 2 lists with the folder `app`.
  */
 export const SITE_PAGES = {
   listed: [
@@ -28,6 +28,7 @@ export const SITE_PAGES = {
     PORTAL_ROUTES.applications,
     PORTAL_ROUTES.admit,
     PORTAL_ROUTES.profile,
+    '/drives/[code]',
     '/drives/[code]/apply',
     PORTAL_ROUTES.about,
     '/policies/[slug]',

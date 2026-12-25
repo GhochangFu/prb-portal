@@ -30,7 +30,8 @@ function fill(text: string, values: Readonly<Record<string, ReactNode>>): ReactN
     .map((part, index) => <Fragment key={index}>{index % 2 === 1 ? values[part] : part}</Fragment>);
 }
 
-function Rule({ lang, rule }: { lang: Lang; rule: FileRule }): ReactElement {
+/** The format, the size and (for a picture) the width and the height of a file, in 1 line. */
+export function Rule({ lang, rule }: { lang: Lang; rule: FileRule }): ReactElement {
   const size = (bytes: number): ReactNode => (
     <span className="rb-home-keep">
       {kbText(bytes, lang)} {latin('KB')}

@@ -1,6 +1,11 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { currentNavMatchOf, currentNavOf, readShellContext } from '../lib/shell-context.js';
+import {
+  currentNavMatchOf,
+  currentNavOf,
+  isAdvertPath,
+  readShellContext,
+} from '../lib/shell-context.js';
 import { proxy } from '../proxy.js';
 
 function headerOf(values: Readonly<Record<string, string>>): (name: string) => string | null {
@@ -78,14 +83,19 @@ describe('the path, the language and the display settings of a request', () => {
     for (const path of ['/drives', '/drives?x=1', '/bn/drives']) {
       expect(currentNavOf(path), path).toBe('adverts');
     }
-    for (const path of [
-      '/dashboardx',
-      '/admit-cardsx',
-      '/drivesx',
-      '/drives/x',
-      '/bn/drives/x/y',
-    ]) {
+    for (const path of ['/dashboardx', '/admit-cardsx', '/drivesx', '/bn/drives/x/y']) {
       expect(currentNavOf(path), path).toBeUndefined();
+    }
+  });
+
+  it('TC-R1-103-27 (menu) marks Advertisements on the page of 1 advertisement', () => {
+    for (const path of ['/drives/wbp_cons_2024', '/drives/x?x=1', '/bn/drives/x']) {
+      expect(currentNavOf(path), path).toBe('adverts');
+      expect(currentNavMatchOf(path), path).toBe('true');
+      expect(isAdvertPath(path), path).toBe(true);
+    }
+    for (const path of ['/drives', '/drives/', '/drives/x/y', '/drives/x/apply', '/x/drives/x']) {
+      expect(isAdvertPath(path), path).toBe(false);
     }
   });
 

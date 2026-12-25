@@ -59,7 +59,7 @@ export async function loadSessionUser(
 const HOME_USER_TIMEOUT_MS = 2000;
 
 /**
- * The user of the home page: loadSessionUser, or undefined after 2 s (the page then has the view of
+ * The user of the home page and of an advertisement page (R1-103): loadSessionUser, or undefined after 2 s (the page then has the view of
  * a visitor). 1 call for each request (cache of React): the header and the page share it.
  */
 export const homeSessionUser: (

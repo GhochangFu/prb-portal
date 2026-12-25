@@ -1,0 +1,56 @@
+// The route /drives/<code> and /bn/drives/<code> (server, R1-103). Everyone can open it: the session
+// only changes the actions. The advertisement comes from the public copy, which has no value of a
+// visitor. A drive that is not published has no page (404).
+import { Button, type Lang, languageHref, Notice, pageTitle, PORTAL_ROUTES, t } from '@prb/ui';
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+import type { ReactElement } from 'react';
+import { homeSessionUser } from '../../lib/account-api.server';
+import { SESSION_COOKIE } from '../../lib/candidate-api.server';
+import { loadAdvertisement } from '../../lib/public-drives.server';
+import { AdvertPath, AdvertScreen } from './AdvertScreen';
+
+export interface AdvertProps {
+  params: Promise<{ code: string }>;
+}
+
+export async function advertPage({ params }: AdvertProps, lang: Lang): Promise<ReactElement> {
+  const { code } = await params;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const [view, user] = await Promise.all([loadAdvertisement(code), homeSessionUser(token)]);
+  if (view.status === 'not_found') notFound();
+  if (view.status === 'unavailable') return <Unavailable lang={lang} />;
+  return (
+    <AdvertScreen
+      lang={lang}
+      advertisement={view.advertisement}
+      signedIn={user !== undefined}
+      now={new Date(view.nowMs)}
+    />
+  );
+}
+
+function Unavailable({ lang }: { lang: Lang }): ReactElement {
+  const title = t(lang, 'drives.title');
+  return (
+    <>
+      <AdvertPath lang={lang} name={title} />
+      <h1>{title}</h1>
+      <Notice tone="warning">{t(lang, 'advert.unavailable')}</Notice>
+      <Button variant="secondary" href={languageHref(PORTAL_ROUTES.home, lang)}>
+        {t(lang, 'error.home')}
+      </Button>
+    </>
+  );
+}
+
+/** `<name> – Advertisements – WBPRB`. The page of an unknown code has the title of the 404 page. */
+export async function advertMetadata({ params }: AdvertProps, lang: Lang): Promise<Metadata> {
+  const { code } = await params;
+  const view = await loadAdvertisement(code);
+  if (view.status === 'not_found') return {};
+  const list = t(lang, 'drives.title');
+  const parts = view.status === 'ok' ? [view.advertisement.names[lang], list] : [list];
+  return { title: pageTitle(parts) };
+}

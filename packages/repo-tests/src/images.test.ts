@@ -1,5 +1,5 @@
 // TC-R1-01-36: checks of the built images (TC-R1-01-37 is in images-api.test.ts). Run after
-// `docker build`: IMAGES=api,worker,portal,console pnpm --filter @prb/repo-tests test:images
+// `docker build`: IMAGES=api,worker,recorder,portal,console pnpm --filter @prb/repo-tests test:images
 // The build must run with a file `.env` that has `SECRET_PROBE=probe-value-1` in the
 // repository root, so that the test can show that no `.env` content goes into an image.
 import { execFileSync } from 'node:child_process';
@@ -48,5 +48,24 @@ describe.each(apps.filter((app) => app === 'worker'))('worker image %s', (app) =
   it('TC-R1-17-61 (image) runs Chromium as the user of the image', () => {
     expect(run(app, '/usr/bin/chromium --version >/dev/null 2>&1; echo $?').trim()).toBe('0');
     expect(run(app, 'echo "$PDF_CHROMIUM_PATH"').trim()).toBe('/usr/bin/chromium');
+  });
+});
+
+// R1-108: the image has the file that the check of the recorder starts as a worker thread, and it
+// starts with the login prb_recorder only.
+describe.each(apps.filter((app) => app === 'recorder'))('recorder image %s', (app) => {
+  it('TC-R1-108-117 (image) has the worker thread of the check, no port and no start without its settings', () => {
+    const thread = 'node_modules/@prb/drive-config/dist/recorder/check-worker.js';
+    expect(run(app, `test -f ${thread} && echo yes`).trim()).toBe('yes');
+    expect(run(app, 'node dist/main.js 2>&1; echo "exit $?"').trim().split('\n')).toEqual([
+      'Invalid or missing settings: RECORDER_DATABASE_URL, RECORDER_RESERVED_DRIVE_CODES, LOG_LEVEL',
+      'exit 1',
+    ]);
+    const ports = execFileSync(
+      'docker',
+      ['image', 'inspect', '--format', '{{json .Config.ExposedPorts}}', image(app)],
+      { encoding: 'utf8' },
+    );
+    expect(ports.trim()).toBe('null');
   });
 });

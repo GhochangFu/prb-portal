@@ -83,6 +83,7 @@ describe('console navigation', () => {
     expect(BUILT_FUNCTIONS).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',
@@ -95,6 +96,7 @@ describe('console navigation', () => {
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',
@@ -127,6 +129,7 @@ describe('console navigation', () => {
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',
@@ -176,6 +179,7 @@ describe('console navigation', () => {
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',
@@ -223,6 +227,7 @@ describe('console navigation', () => {
     expect(BUILT_FUNCTIONS).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',
@@ -235,6 +240,7 @@ describe('console navigation', () => {
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',

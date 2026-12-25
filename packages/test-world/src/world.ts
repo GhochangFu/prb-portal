@@ -21,12 +21,15 @@ export const MIGRATOR_PASSWORD = testPassword('mig');
 export const APP_PASSWORD = testPassword('app');
 export const ADMIN_PASSWORD = testPassword('admin');
 export const OTP_DIR_PASSWORD = testPassword('otpdir');
+export const RECORDER_PASSWORD = testPassword('recorder');
 export const APP: Login = { user: 'prb_app', password: APP_PASSWORD };
 export const MIGRATOR: Login = { user: 'prb_migrator', password: MIGRATOR_PASSWORD };
 // The login of the admin group of the API (R1-117), not the superuser of the server.
 export const ADMIN: Login = { user: 'prb_admin', password: ADMIN_PASSWORD };
 // The login of the recipient directory of apps/otp (R1-06): EXECUTE on candidate_has_mobile only.
 export const OTP_DIR: Login = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
+// The login of the process that records a version (R1-108).
+export const RECORDER: Login = { user: 'prb_recorder', password: RECORDER_PASSWORD };
 // The logins of the test-case file.
 export const SQL_USER_1: Login = { user: 'sql_user_1', password: testPassword('sql') };
 export const SQL_WRITER_1: Login = { user: 'sql_writer_1', password: testPassword('sqlw') };
@@ -48,6 +51,7 @@ export interface AuditWorld {
   appUrl: string; // prb_app on prb_central
   adminGroupUrl: string; // prb_admin on prb_central, the login of the admin group of the API
   otpDirUrl: string; // prb_otp_dir on prb_central
+  recorderUrl: string; // prb_recorder on prb_central
   urlFor(user: string, password: string, database: string): string;
   admin(database: string): Promise<pg.Client>; // superuser client, the caller ends it
   as(user: string, password: string, database: string): Promise<pg.Client>;
@@ -175,6 +179,7 @@ export async function startAuditWorld(): Promise<AuditWorld> {
       PRB_APP_PASSWORD: APP_PASSWORD,
       PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+      PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
     });
   };
   const linkOne = async (database: string): Promise<{ event: number; change: number }> => {
@@ -207,6 +212,7 @@ export async function startAuditWorld(): Promise<AuditWorld> {
     appUrl: urlFor(APP.user, APP.password, 'prb_central'),
     adminGroupUrl: urlFor(ADMIN.user, ADMIN.password, 'prb_central'),
     otpDirUrl: urlFor(OTP_DIR.user, OTP_DIR.password, 'prb_central'),
+    recorderUrl: urlFor(RECORDER.user, RECORDER.password, 'prb_central'),
     urlFor,
     admin,
     as: (user, password, database) => connect(urlFor(user, password, database)),

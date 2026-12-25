@@ -70,8 +70,14 @@ test('TC-R1-97-32 an advertisement that closes while the page is open', async ({
     await expect(panel.locator('time')).toHaveText(/^\d+\s\w+ 2024, \d+:\d\d\s[ap]m$/);
   }
 
-  // The link, the log-in and the list of the advertisements, which does not have the drive.
+  // R1-103: the link opens the advertisement, which is closed now.
   await page.locator('.rb-home-hero article').getByRole('link').click();
+  await expect(page).toHaveURL(`${ORIGIN}/drives/kp_cons_2024`);
+  await expect(page.locator('main .rb-home-pill')).toHaveText('Closed');
+  await expect(page.locator('main .rb-home-hero-actions')).toHaveCount(0);
+
+  // The log-in and the list of the advertisements, which does not have the drive.
+  await page.goto('/drives');
   await expect(page).toHaveURL(`${ORIGIN}/log-in?returnTo=%2Fdrives`);
   await logInOnPage(page, candidate.mobile, candidate.password);
   await expect(page).toHaveURL(`${ORIGIN}/drives`);
@@ -85,9 +91,9 @@ test('TC-R1-97-32 an advertisement that closes while the page is open', async ({
   expect(start.status()).toBe(409);
   expect(await start.json()).toMatchObject({ error: 'drive_not_open' });
 
-  // Back in the history, over the log-in page, to the home page: a new load.
+  // Back in the history, over the log-in page and the advertisement, to the home page: a new load.
   await page.evaluate(() => {
-    history.go(-2);
+    history.go(-3);
   });
   await page.waitForURL(`${ORIGIN}/`);
   await expect(panels(page).first().getByRole('heading')).toHaveText(NAMES.wbp_cons_2024);

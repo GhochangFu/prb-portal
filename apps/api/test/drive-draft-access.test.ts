@@ -6,14 +6,28 @@ import supertest from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DRAFTS,
+  accept,
+  acceptOf,
   basicOf,
+  cancelOf,
+  cancelSend,
+  NO_ID,
   checkOf,
   d1,
   discardOf,
+  ds1,
   draftOf,
+  matrixInput,
+  matrixOf,
   names,
+  nextVersion,
+  nextVersionOf,
   nothingWritten,
+  resultsOf,
   save,
+  saveMatrix,
+  sendDraft,
+  sendOf,
   start,
   startBody,
   stateOf,
@@ -41,35 +55,55 @@ beforeEach(() => {
   finds.ids.length = 0;
 });
 
-// A call of each of the 6 routes with a valid body, in an order that can run: the save gives the
-// revision 2 of the discard.
-const callsOf = (id: string) =>
-  [
-    ['get', DRAFTS, undefined],
-    ['get', draftOf(id), undefined],
-    ['get', checkOf(id), undefined],
-    ['post', DRAFTS, startBody({ driveCode: 'kp_cons_2028' })],
-    ['post', basicOf(id), { revision: 1, ...names('KP Constable 2027') }],
-    ['post', discardOf(id), { revision: 2, reason: 'Wrong source version' }],
-  ] as const;
+const ACCEPT = { revision: 3, reason: 'Order 12/2026', candidateIds: ['c1'] };
+const SEND = { revision: 3, reason: 'Order 12/2026' };
+
+// A call of each route with a valid body, in an order that can run: the draft has the posts of the
+// seat matrix, and each write gives the revision of the next one. A 4th value is the answer of the
+// store for a write that this draft cannot do: the guard and the check of the body let it pass.
+type Call = [method: 'get' | 'post', path: string, body?: object, refusal?: [number, string]];
+const callsOf = (id: string): Call[] => [
+  ['get', DRAFTS],
+  ['get', draftOf(id)],
+  ['get', checkOf(id)],
+  ['get', matrixOf(id)],
+  ['get', resultsOf(id)],
+  ['post', DRAFTS, startBody({ driveCode: 'kp_cons_2028' })],
+  ['post', basicOf(id), { revision: 1, ...names('KP Constable 2027') }],
+  ['post', matrixOf(id), { revision: 2, ...matrixInput() }],
+  ['post', acceptOf(id), ACCEPT, [422, 'config_draft_result_unknown']],
+  ['post', nextVersionOf(id), { revision: 3 }, [409, 'config_draft_version_free']],
+  ['post', cancelOf(id), { requestId: NO_ID }, [409, 'config_draft_send_closed']],
+  ['post', discardOf(id), { revision: 3, reason: 'Wrong source version' }],
+  ['post', sendOf(id), SEND, [409, 'config_draft_closed']],
+];
 
 describe('the access to the configuration drafts', () => {
   it('TC-R1-108-01 a super admin and a PRB admin read a draft, no other role', async () => {
     const w = world();
     const draft = await d1(w);
-    const paths = [DRAFTS, draftOf(draft.id), checkOf(draft.id)];
+    const paths = [
+      DRAFTS,
+      draftOf(draft.id),
+      checkOf(draft.id),
+      matrixOf(draft.id),
+      resultsOf(draft.id),
+    ];
     const { id, name: text } = w.account('SA1').account;
     const sa1 = { id, name: text };
 
     for (const name of ['SA1', 'PA1', 'SA3'] as const) {
       await w.cookie(name);
       finds.ids.length = 0;
-      const [list, read, check] = [
+      const [list, read, check, matrix, changes] = [
         await w.send(name, 'get', DRAFTS),
         await w.send(name, 'get', draftOf(draft.id)),
         await w.send(name, 'get', checkOf(draft.id)),
+        await w.send(name, 'get', matrixOf(draft.id)),
+        await w.send(name, 'get', resultsOf(draft.id)),
       ];
-      for (const res of [list, read, check]) expect(res.status, `${name} ${res.text}`).toBe(200);
+      for (const res of [list, read, check, matrix, changes])
+        expect(res.status, `${name} ${res.text}`).toBe(200);
       const summary = {
         id: draft.id,
         driveCode: 'kp_cons_2027',
@@ -83,9 +117,11 @@ describe('the access to the configuration drafts', () => {
       expect(list.body).toMatchObject({ drafts: [summary] });
       expect(read.body).toMatchObject({ ...summary, writers: [sa1] });
       expect(check.body).toMatchObject({ id: draft.id, revision: 1, status: 'passed' });
+      expect(matrix.body).toMatchObject({ revision: 1, state: 'open', matrix: { present: false } });
+      expect(changes.body).toStrictEqual({ revision: 1, total: 195, gaps: 0, changed: [] });
       // The guard reads only the account of the caller, and the service reads no account.
       expect(new Set(finds.ids)).toStrictEqual(new Set([w.account(name).account.id]));
-      expect(finds.ids).toHaveLength(3);
+      expect(finds.ids).toHaveLength(paths.length);
     }
 
     await w.cookie('PU1');
@@ -111,8 +147,9 @@ describe('the access to the configuration drafts', () => {
 
   it('TC-R1-108-02 only a super admin starts and saves a draft', async () => {
     const w = world();
-    const draft = await d1(w);
+    const draft = await ds1(w);
     const body = { revision: 1, ...names('KP Constable 2027') };
+    const matrix = { revision: 2, ...matrixInput() };
     const next = startBody({ driveCode: 'kp_cons_2028' });
     for (const name of ['SA1', 'PA1', 'PU1', 'VO1'] as const) await w.cookie(name);
     const before = await stateOf(w);
@@ -123,15 +160,25 @@ describe('the access to the configuration drafts', () => {
     ] as const) {
       expectError(await start(w, next, name), status, error);
       expectError(await save(w, draft.id, body, name), status, error);
+      expectError(await saveMatrix(w, draft.id, matrix, name), status, error);
+      expectError(await accept(w, draft.id, ACCEPT, name), status, error);
+      expectError(await sendDraft(w, draft.id, SEND, name), status, error);
+      expectError(await cancelSend(w, draft.id, NO_ID, name), status, error);
+      expectError(await nextVersion(w, draft.id, 3, name), status, error);
     }
     await nothingWritten(w, before);
     expect((await start(w, next)).status).toBe(201);
     expect((await save(w, draft.id, body)).status).toBe(200);
+    expect((await saveMatrix(w, draft.id, matrix)).status).toBe(200);
+    expectError(await accept(w, draft.id, ACCEPT), 422, 'config_draft_result_unknown');
+    expectError(await nextVersion(w, draft.id, 3), 409, 'config_draft_version_free');
+    const res = await sendDraft(w, draft.id, SEND);
+    expect(res.status, res.text).toBe(200);
   });
 
   it('TC-R1-108-03 each route needs a staff session, and the candidate group has no route', async () => {
     const w = world();
-    const draft = await d1(w);
+    const draft = await ds1(w);
     const ended = await w.cookie('SA2');
     const logout = await w.M.send('delete', SESSION, { cookie: ended });
     expect(logout.status, logout.text).toBe(204);
@@ -166,10 +213,10 @@ describe('the access to the configuration drafts', () => {
 
   it('TC-R1-108-04 a write from another origin or with another content type is refused', async () => {
     const w = world();
-    const draft = await d1(w);
+    const draft = await ds1(w);
     const cookie = await w.cookie('SA1');
-    const writes = callsOf(draft.id).slice(3);
-    expect(writes).toHaveLength(3);
+    const writes = callsOf(draft.id).filter(([method]) => method === 'post');
+    expect(writes).toHaveLength(8);
     const before = await stateOf(w);
     for (const [method, path, body] of writes) {
       for (const origin of [null, EVIL_ORIGIN]) {
@@ -185,9 +232,10 @@ describe('the access to the configuration drafts', () => {
       expectError(res, 415, 'unsupported_media_type');
     }
     await nothingWritten(w, before);
-    for (const [method, path, body] of writes) {
+    for (const [method, path, body, refusal] of writes) {
       const res = await w.M.send(method, path, { cookie, body });
-      expect(res.status, res.text).toBeLessThan(300);
+      if (refusal === undefined) expect(res.status, res.text).toBeLessThan(300);
+      else expectError(res, ...refusal);
     }
   });
 });

@@ -143,6 +143,11 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/public/drives',
   'PATCH /candidate/v1/public/drives',
   'DELETE /candidate/v1/public/drives',
+  // R1-103: the same for the public advertisements.
+  'POST /candidate/v1/public/advertisements',
+  'PUT /candidate/v1/public/advertisements',
+  'PATCH /candidate/v1/public/advertisements',
+  'DELETE /candidate/v1/public/advertisements',
 ].sort();
 
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -242,7 +247,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(99);
+    expect(routes).toHaveLength(104);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

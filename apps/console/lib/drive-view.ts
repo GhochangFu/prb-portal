@@ -20,6 +20,8 @@ export const DRIVE_NOTICES = [
   'in_progress',
   'not_newer',
   'own_version',
+  'took_part',
+  'changed_draft',
   'reason_required',
   'reason_too_long',
   'approval_reason_too_long',
@@ -74,19 +76,21 @@ const PREPARE_FROM = ['recorded', 'refused', 'recheck_refused', 'withdrawn'];
 
 /**
  * The controls of a version page for the staff member: `prepare`, `decide` (approve and refuse),
- * `own_version` (the text for the preparer), `publish` (the link to the confirm page),
+ * `own_version` (the text for the preparer), `changed_draft` (the text for a person who changed or
+ * sent the draft, R1-108), `publish` (the link to the confirm page),
  * `recheck_link`, `recheck_and_publish` (the re-check link and the link to publish again, which
  * makes a new list after recheck_stale, planner decision P1), or undefined (no control). The
  * console decides only which controls it shows (allows() of @prb/staff); the admin group decides
  * what is allowed.
  */
 export function versionControls(
-  view: Pick<VersionView, 'state' | 'driveCode' | 'preparedBy'>,
+  view: Pick<VersionView, 'state' | 'driveCode' | 'preparedBy' | 'decision'>,
   me: MeView | undefined,
 ):
   | 'prepare'
   | 'decide'
   | 'own_version'
+  | 'changed_draft'
   | 'publish'
   | 'recheck_link'
   | 'recheck_and_publish'
@@ -95,7 +99,10 @@ export function versionControls(
   if (view.state === 'awaiting_recheck') return canPublish ? 'recheck_and_publish' : 'recheck_link';
   if (me === undefined || !canPublish) return undefined;
   if (PREPARE_FROM.includes(view.state)) return 'prepare';
-  if (view.state === 'prepared') return view.preparedBy?.id === me.id ? 'own_version' : 'decide';
+  if (view.state === 'prepared') {
+    if (view.preparedBy?.id === me.id) return 'own_version';
+    return view.decision?.mine === 'writer' ? 'changed_draft' : 'decide';
+  }
   return view.state === 'approved' ? 'publish' : undefined;
 }
 
@@ -113,6 +120,8 @@ const MESSAGE_OF_CODE: Readonly<Record<string, string>> = {
   content_changed: TEXT.versionChanged,
   version_not_newer: TEXT.notNewer,
   approver_is_preparer: TEXT.ownVersion,
+  approver_took_part: TEXT.tookPart,
+  approver_changed_draft: TEXT.changedDraft,
   reason_required: TEXT.reasonRequired,
   reason_too_long: TEXT.reasonTooLong,
   recheck_unavailable: TEXT.recheckUnavailable,
@@ -154,6 +163,8 @@ const NOTICE_OF_CODE: Readonly<Record<string, DriveNotice>> = {
   content_changed: 'changed',
   version_not_newer: 'not_newer',
   approver_is_preparer: 'own_version',
+  approver_took_part: 'took_part',
+  approver_changed_draft: 'changed_draft',
   reason_required: 'reason_required',
   reason_too_long: 'reason_too_long',
   recheck_stale: 'recheck_stale',
@@ -224,6 +235,21 @@ export function doneNotice(action: DriveAction, body: unknown): DriveNotice {
 /** The path of the console route that downloads a full list of the re-check of a version. */
 export function recheckExportHref(code: string, version: number, list: RecheckExportList): string {
   return `/drives/${code}/versions/${String(version)}/recheck/export?list=${list}`;
+}
+
+/** The 3 files of a version that the admin group gives for git (R1-108). */
+export const VERSION_FILES = ['config', 'candidates', 'open-points'] as const;
+export type VersionFile = (typeof VERSION_FILES)[number];
+
+/** The name of the file in the folder `drives/`. open-points.json is for all drives. */
+export function versionFileName(version: string, file: VersionFile): string {
+  if (file === 'open-points') return 'open-points.json';
+  return file === 'config' ? `v${version}.json` : `v${version}.candidates.json`;
+}
+
+/** The path of the console route that downloads a file of a recorded version (R1-108). */
+export function versionFileHref(code: string, version: number, file: VersionFile): string {
+  return `/drives/${code}/versions/${String(version)}/files/${file}`;
 }
 
 // The form of a version number in the query `v` (the pattern of the API contract).

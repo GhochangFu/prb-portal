@@ -520,6 +520,76 @@ export const R1_104_KEYS: readonly string[] = [
   'text.codes',
 ];
 
+/** The new keys of R1-103 (the public advertisement page), in the order of the files. */
+export const R1_103_KEYS: readonly string[] = [
+  'advert.apply',
+  'advert.from',
+  'advert.closed',
+  'advert.dates',
+  'advert.opens',
+  'advert.lastDate',
+  'advert.lastDatePay',
+  'advert.ageOn',
+  'advert.version',
+  'advert.editNotOpen',
+  'advert.posts',
+  'advert.all',
+  'advert.others',
+  'advert.feeOffline',
+  'advert.firstRow',
+  'advert.normalRow',
+  'advert.who',
+  'advert.age',
+  'advert.ageLead',
+  'advert.ageRange',
+  'advert.service',
+  'advert.afterService',
+  'advert.rules',
+  'advert.moreRules',
+  'advert.check',
+  'advert.files',
+  'advert.noDocuments',
+  'advert.unavailable',
+];
+
+/** The 1 old text that R1-103 removes: an advertisement needs no log-in. */
+const R1_103_REMOVED = {
+  en: 'Log in to see the advertisement',
+  bn: 'বিজ্ঞপ্তি দেখতে লগ ইন করুন',
+} as const;
+
+/** The new key of R1-85: a save during the upload of a file. */
+const R1_85_KEYS: readonly string[] = ['edit.error.uploading'];
+
+/** The 1 old text that R1-85 changes: the candidate now uploads the document in the edit window. */
+const R1_85_OLD_DOCUMENT_ERROR = {
+  en: 'This change needs a new document. You cannot make it in the edit now.',
+  bn: 'এই পরিবর্তনের জন্য একটি নতুন নথি লাগবে। আপনি এখন সংশোধনে এই পরিবর্তন করতে পারবেন না।',
+} as const;
+
+/** The messages before R1-85 (which came after R1-103): with no new key, and with the old text. */
+function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
+  const before: Record<string, string> = {};
+  const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
+  for (const [key, text] of Object.entries(messages)) {
+    if (R1_85_KEYS.includes(key)) continue;
+    before[key] = key === 'edit.error.document' ? R1_85_OLD_DOCUMENT_ERROR[lang] : text;
+  }
+  return before;
+}
+
+/** The messages before R1-103 (and before R1-85): with no new key, and with the removed text in its old place. */
+export function beforeR1103(messages: Readonly<Record<string, string>>): Record<string, string> {
+  const before: Record<string, string> = {};
+  const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
+  for (const [key, text] of Object.entries(beforeR185(messages))) {
+    if (R1_103_KEYS.includes(key)) continue;
+    before[key] = text;
+    if (key === 'home.open.see') before['home.open.seeLogIn'] = R1_103_REMOVED[lang];
+  }
+  return before;
+}
+
 /** The 1 old text that R1-104 removes (owner decision of 2026-12-24): the portal takes no payment. */
 const R1_104_REMOVED = {
   en: 'Refund and cancellation policy',
@@ -532,27 +602,16 @@ const R1_104_OLD_NAME_HINT = {
   bn: 'মাধ্যমিক শংসাপত্রে যেমন আছে',
 } as const;
 
-/** The new key of R1-85: a save during the upload of a file. */
-export const R1_85_KEYS: readonly string[] = ['edit.error.uploading'];
-
-/** The 1 old text that R1-85 changes: the candidate now uploads the document in the edit window. */
-const R1_85_OLD_DOCUMENT_ERROR = {
-  en: 'This change needs a new document. You cannot make it in the edit now.',
-  bn: 'এই পরিবর্তনের জন্য একটি নতুন নথি লাগবে। আপনি এখন সংশোধনে এই পরিবর্তন করতে পারবেন না।',
-} as const;
-
 /**
- * The messages before R1-104: with no new key, with the old text of the name hint, and with the
- * removed text in its old place. The key and the text of the later item R1-85 are not there.
+ * The messages before R1-104 and before R1-103 (which came later): with no new key, with the old text of the name hint, and with the
+ * removed text in its old place.
  */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
-  for (const [key, text] of Object.entries(messages)) {
-    if (R1_104_KEYS.includes(key) || R1_85_KEYS.includes(key)) continue;
-    before[key] = text;
-    if (key === 'profile.hint.name') before[key] = R1_104_OLD_NAME_HINT[lang];
-    if (key === 'edit.error.document') before[key] = R1_85_OLD_DOCUMENT_ERROR[lang];
+  for (const [key, text] of Object.entries(beforeR1103(messages))) {
+    if (R1_104_KEYS.includes(key)) continue;
+    before[key] = key === 'profile.hint.name' ? R1_104_OLD_NAME_HINT[lang] : text;
     if (key === 'footer.policyTerms') {
       before['footer.policyRefund'] = R1_104_REMOVED[lang];
     }

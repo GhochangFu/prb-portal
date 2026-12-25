@@ -9,6 +9,8 @@ import {
   NOTIFICATION_JOB,
   TEMPLATES,
   createAdapters,
+  createNotifier,
+  openNotificationQueue,
   startNotificationWorker,
   templatesFor,
   unregisteredSmsCodes,
@@ -29,6 +31,7 @@ import type { WorkerConfig } from './config.js';
 import { startDocuments } from './documents.js';
 import { createWorkerLogger } from './logger.js';
 import { createAuditProcessor } from './processors/audit.processor.js';
+import { createDriveAlertProcessor } from './processors/drive-alert.processor.js';
 import { createDuplicateProcessor } from './processors/duplicate.processor.js';
 import { createFilePrintProcessor } from './processors/file-print.processor.js';
 import { createHoldProcessor } from './processors/hold.processor.js';
@@ -37,6 +40,8 @@ import { processSystemJob } from './processors/system.processor.js';
 import {
   AUDIT_JOBS,
   DOCUMENT_JOBS,
+  DRIVE_ALERT_INTERVAL_MS,
+  DRIVE_ALERT_JOBS,
   DUPLICATE_CHECK_INTERVAL_MS,
   DUPLICATE_JOBS,
   FILE_JOBS,
@@ -54,7 +59,8 @@ export interface WorkerOptions {
   // audit-anchor on the queue `audit-anchor`, the other 2 on the queue `audit`) and the 2 summary
   // job schedulers (summary-copy and drive-statistics, each on its queue), and the scheduler of
   // the duplicate check (duplicate-check, each 5 s), and the scheduler of the hold re-check
-  // (hold-check, each 5 s; R1-68).
+  // (hold-check, each 5 s; R1-68), and the scheduler of the alerts to the super admins
+  // (drive-alert, each 60 s; R1-108).
   schedule?: boolean;
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
@@ -160,14 +166,14 @@ async function scheduleSummary(
 }
 
 // 1 error line for each failed attempt of a job of the worker (`event`: audit_job_failed,
-// summary_job_failed, duplicate_job_failed, hold_job_failed, file_print_job_failed or
-// documents_job_failed), so that a job that fails (for example because the store does not answer)
+// summary_job_failed, duplicate_job_failed, hold_job_failed, file_print_job_failed,
+// documents_job_failed or drive_alert_job_failed), so that a job that fails (for example because the store does not answer)
 // is visible. Only the name and the string code of the error (errorFields of @prb/audit), never
 // its message: it can hold a URL.
 function logFailures(
   worker: Worker,
   logger: Logger,
-  kind: 'audit' | 'summary' | 'duplicate' | 'hold' | 'file_print' | 'documents',
+  kind: 'audit' | 'summary' | 'duplicate' | 'hold' | 'file_print' | 'documents' | 'drive_alert',
   expected: (error: Error) => boolean = () => false,
 ): void {
   worker.on('failed', (job, error) => {
@@ -340,6 +346,65 @@ function startFilePrint(
   };
 }
 
+interface DriveAlert {
+  worker: Worker;
+  queues: Queue[];
+  // Registers the scheduler of the job.
+  schedule(): Promise<void>;
+}
+
+// The worker of the alerts to the super admins (R1-108), 1 job at a time, with its own notifier: it
+// needs no file settings. Without the notify settings it starts nothing and writes 1 warn line: the
+// alert rows of the database then wait.
+function startDriveAlert(
+  config: WorkerConfig,
+  options: WorkerOptions,
+  context: {
+    connection: Redis;
+    logger: Logger;
+    common: { prefix?: string; telemetry?: BullmqTelemetry };
+    templates: TemplateRegistry;
+  },
+): DriveAlert | null {
+  const { connection, logger, common, templates } = context;
+  const { notify, centralDatabaseUrl } = config;
+  if (notify === null) {
+    logger.warn(
+      { event: 'drive_alert_disabled' },
+      'drive alerts disabled: SMS_ADAPTER and EMAIL_ADAPTER are not set',
+    );
+    return null;
+  }
+  const notifications = openNotificationQueue({ connection, ...common });
+  const notifier = createNotifier({
+    queue: { add: (name, data, jobOptions) => notifications.add(name, data, jobOptions) },
+    jobKey: notify.notifyJobKey,
+    attempts: notify.attempts,
+    backoffMs: notify.backoffMs,
+    templates,
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+  const queue = new Queue(QUEUES.driveAlert, { connection, ...common });
+  const worker = new Worker(
+    QUEUES.driveAlert,
+    createDriveAlertProcessor({ centralDatabaseUrl, logger, notifier }),
+    { connection, concurrency: 1, ...common },
+  );
+  logFailures(worker, logger, 'drive_alert');
+  return {
+    worker,
+    queues: [queue, notifications],
+    // 1 attempt: the next run of the scheduler is the retry.
+    schedule: async () => {
+      await queue.upsertJobScheduler(
+        DRIVE_ALERT_JOBS.send,
+        { every: DRIVE_ALERT_INTERVAL_MS },
+        { name: DRIVE_ALERT_JOBS.send, opts: SUMMARY_TEMPLATE_OPTIONS },
+      );
+    },
+  };
+}
+
 export async function startWorker(
   config: WorkerConfig,
   options: WorkerOptions = {},
@@ -365,6 +430,7 @@ export async function startWorker(
       ...Object.values(HOLD_JOBS),
       ...Object.values(FILE_JOBS),
       ...Object.values(DOCUMENT_JOBS),
+      ...Object.values(DRIVE_ALERT_JOBS),
       NOTIFICATION_JOB,
     ],
   });
@@ -445,6 +511,7 @@ export async function startWorker(
       logFailures(worker, logger, 'documents', expected);
     },
   });
+  const driveAlert = startDriveAlert(config, options, { connection, logger, common, templates });
   const workers = [
     system,
     audit,
@@ -455,6 +522,7 @@ export async function startWorker(
     hold,
     ...(filePrint?.workers ?? []),
     ...(documents?.workers ?? []),
+    ...(driveAlert === null ? [] : [driveAlert.worker]),
   ];
   const queue = new Queue(QUEUES.audit, { connection, ...common });
   const linkQueue = new Queue(QUEUES.auditLink, { connection, ...common });
@@ -474,6 +542,7 @@ export async function startWorker(
     holdQueue,
     ...(filePrint?.queues ?? []),
     ...(documents?.queues ?? []),
+    ...(driveAlert?.queues ?? []),
   ];
   // An older worker version had the scheduler audit-link on the queue `audit`: remove it, so that
   // the link does not run twice.
@@ -494,6 +563,7 @@ export async function startWorker(
     );
     await filePrint?.schedule();
     await documents?.schedule();
+    await driveAlert?.schedule();
   }
   const close = async (): Promise<void> => {
     await Promise.all(workers.map((worker) => worker.close()));

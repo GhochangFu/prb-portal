@@ -51,6 +51,7 @@ describe('.github/workflows/ci.yml', () => {
       'api',
       'otp',
       'worker',
+      'recorder',
       'portal',
       'console',
     ]);
@@ -97,7 +98,7 @@ describe('the parallel test run in CI', () => {
 });
 
 describe('the entry file tests in CI', () => {
-  it('TC-R1-01-51 the entry file tests of api, worker and otp run alone, after all other tests', () => {
+  it('TC-R1-01-51 the entry file tests of api, worker, otp and recorder run alone, after all other tests', () => {
     const wf = parse(readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8')) as Workflow;
     const runs = (wf.jobs.test?.steps ?? []).map((st) => st.run?.trim() ?? '');
     const all = runs.indexOf(PARALLEL_RUN);
@@ -106,6 +107,7 @@ describe('the entry file tests in CI', () => {
       api: 'test/timing/main.test.ts',
       worker: 'test/timing/main.test.ts',
       otp: 'test/timing/main.test.ts',
+      recorder: 'test/timing/main.test.ts',
     };
     for (const [app, file] of Object.entries(entryTests)) {
       // The parallel run loads the runner: the start of a process can then take more than 10 s.
@@ -233,6 +235,7 @@ describe('the parallel test jobs in CI', () => {
       'pnpm --filter otp test:timing:ci',
       'pnpm --filter api test:timing:ci',
       'pnpm --filter worker test:timing:ci',
+      'pnpm --filter recorder test:timing:ci',
       'pnpm --filter @prb/rules test:timing:ci',
     ]);
     expect(timing.map((st) => st.if)).toEqual([
@@ -240,8 +243,11 @@ describe('the parallel test jobs in CI', () => {
       "matrix.group == 'api-1'",
       "matrix.group == 'apps'",
       "matrix.group == 'apps'",
+      "matrix.group == 'apps'",
     ]);
-    expect(byGroup.apps).toEqual(expect.arrayContaining(['otp', 'worker', '@prb/rules']));
+    expect(byGroup.apps).toEqual(
+      expect.arrayContaining(['otp', 'worker', 'recorder', '@prb/rules']),
+    );
     for (const kind of ['pages', 'portal', 'console']) {
       const e2e = steps.find((st) => st.name === `e2e ${kind} (Playwright)`);
       expect(e2e?.if).toBe(`matrix.e2e == '${kind}'`);

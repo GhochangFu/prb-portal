@@ -17,6 +17,7 @@ import {
   R1_97_HOME_KEYS,
   R1_97_KEYS,
   beforeR197,
+  beforeR1103,
   beforeR1104,
 } from './support/i18n-later.js';
 
@@ -48,7 +49,9 @@ const PAIRS = [
 const FORBIDDEN = ['2027', '২০২৭', 'EFR', '49', '৪৯', 'Results', 'ফলাফল'];
 
 function readMessages(path: string): Messages {
-  return JSON.parse(readFileSync(join(repoDir, path), 'utf8')) as Messages;
+  const messages = JSON.parse(readFileSync(join(repoDir, path), 'utf8')) as Messages;
+  // R1-103 came later: it adds keys and removes 1 text of the home page.
+  return path.startsWith('packages/ui/') ? beforeR1103(messages) : messages;
 }
 
 function placeholdersOf(text: string): string[] {

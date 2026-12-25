@@ -4,7 +4,8 @@
 // an empty Redis, the real clock of M, no fault, M and Redis running with the default settings,
 // and new marks of the log files. R1-29: no publish row and no re-check row, no version above the
 // versions of the start (kp_cons_2024 3, each other drive 1), and the 4 drives of drives/ failed,
-// so that the drive lists of the R1-24 tests do not change. drivesWorld() makes `G1`.
+// so that the drive lists of the R1-24 tests do not change. drivesWorld() makes `G1`. R1-108: no
+// draft, no request and no alert, and nothing of a drive that is not in START_DRIVES.
 import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { openDatabase, parseConnectionUrl, withAudit, type AuditContext } from '@prb/audit';
@@ -47,6 +48,13 @@ const UNREADY_DRIVES = [
   ['wbx26', 'failed'],
 ] as const;
 const OTHER_DRIVES = ['drive_a', 'drive_b'];
+// Each drive that services.ts makes at the start.
+const START_DRIVES = [
+  ...READY_DRIVES,
+  ...UNREADY_DRIVES.map(([code]) => code),
+  ...OTHER_DRIVES,
+  ...CONFIG_DRIVES,
+];
 // The default of STAFF_FIRST_PASSWORD_TTL_SECONDS (72 h), in milliseconds.
 const FIRST_PASSWORD_TTL_MS = 259_200_000;
 
@@ -405,6 +413,35 @@ async function grantPublishUpdate(c: pg.Client): Promise<void> {
   );
 }
 
+/** R1-108: removes each draft with its requests. The client runs no trigger. */
+export async function clearDrafts(c: pg.Client): Promise<void> {
+  await c.query('delete from public.drive_config_record_request');
+  await c.query('delete from public.drive_config_draft_writer');
+  await c.query('delete from public.drive_config_draft_test_set');
+  await c.query('delete from public.drive_config_draft');
+}
+
+// Removes the registry row and the database of each drive that a test made. The database can be
+// there with no row, when the operator step stopped.
+async function dropNewDrives(c: pg.Client): Promise<void> {
+  await c.query('delete from public.drive_database where drive_code <> all($1::text[])', [
+    START_DRIVES,
+  ]);
+  const found = await c.query<{ name: string }>(
+    "select datname as name from pg_database where starts_with(datname, 'prb_drive_') and datname <> all($1::text[])",
+    [START_DRIVES.map((code) => `prb_drive_${code}`)],
+  );
+  if (found.rows.length === 0) return;
+  const db = openDatabase<unknown>(parseConnectionUrl(setting('PRB_E2E_ADMIN_URL')), 1);
+  try {
+    for (const { name } of found.rows) {
+      await sql`drop database ${sql.id(name)} with (force)`.execute(db);
+    }
+  } finally {
+    await db.destroy();
+  }
+}
+
 // The key of 1 staff session in Redis (R1-07): staff:sess:<h>.
 const SESSION_KEY = /(^|:)staff:sess:[0-9a-f]+$/;
 
@@ -501,6 +538,8 @@ export function createWorld(connections: Connections): World {
       // No row goes through a trigger (a test reset, not a change of the portal).
       await asAdmin(async (c) => {
         await c.query('set session_replication_role = replica');
+        await c.query('delete from public.drive_config_alert');
+        await clearDrafts(c);
         await c.query('delete from public.staff_recovery_code');
         await c.query('delete from public.staff_permission_grant');
         await c.query('delete from public.staff_account');
@@ -519,6 +558,16 @@ export function createWorld(connections: Connections): World {
           'delete from public.drive_config_version where version > (case when drive_code = $1 then $2::int else 1 end)',
           above,
         );
+        // R1-108: also version 1 of a drive that a test made.
+        await c.query(
+          'delete from public.drive_config_test_set where drive_code <> all($1::text[])',
+          [CONFIG_DRIVES],
+        );
+        await c.query(
+          'delete from public.drive_config_version where drive_code <> all($1::text[])',
+          [CONFIG_DRIVES],
+        );
+        await dropNewDrives(c);
         await c.query(
           "update public.drive_database set state = 'failed' where drive_code = any($1::text[])",
           [CONFIG_DRIVES],

@@ -32,7 +32,7 @@ export interface TelemetryLogger {
 }
 
 export interface StartTelemetryOptions {
-  serviceName: 'prb-api-candidate' | 'prb-api-admin' | 'prb-otp' | 'prb-worker';
+  serviceName: 'prb-api-candidate' | 'prb-api-admin' | 'prb-otp' | 'prb-worker' | 'prb-recorder';
   logger?: TelemetryLogger;
   exporter?: 'memory'; // test option: it replaces config.exporter
   memory?: TelemetryMemory; // test option: 1 memory for many handles; default a new memory

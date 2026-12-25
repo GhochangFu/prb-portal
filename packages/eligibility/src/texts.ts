@@ -284,3 +284,16 @@ export function ruleText(rules: RuleConfig, ruleId: string, areaNames?: AreaName
       : fill(lang, 'ruleWhen', { when: writer.text(rule.when), check });
   });
 }
+
+/**
+ * R1-103: the text of a condition of an age band, a fee row or a document (`id`). Throws
+ * RuleTextError, as `ruleText`.
+ */
+export function conditionText(
+  rules: RuleConfig,
+  id: string,
+  condition: Condition,
+  areaNames?: AreaNames,
+): LocalText {
+  return local((lang) => new RuleWriter(rules, id, lang, areaNames).text(condition));
+}

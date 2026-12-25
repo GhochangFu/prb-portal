@@ -38,16 +38,24 @@ export function readShellContext(
 /** The application page of a drive (`/drives/<code>/apply`), in each language. */
 const APPLY_PATH = /^(?:\/bn)?\/drives\/[^/]+\/apply$/;
 
+/** The public page of 1 advertisement (`/drives/<code>`, R1-103), in each language. */
+const ADVERT_PATH = /^(?:\/bn)?\/drives\/[^/]+$/;
+
 function pathnameOf(path: string): string {
   return path.split(/[?#]/, 1)[0] ?? '';
+}
+
+/** True on the public page of 1 advertisement (R1-103). */
+export function isAdvertPath(path: string): boolean {
+  return ADVERT_PATH.test(pathnameOf(path));
 }
 
 /**
  * The marked item of the main menu, in each language: `home` on the home page; `applications`
  * (R1-23 P9), `dashboard`, `adverts` (R1-62 P9), `admit` (R1-62, owner answer OQ3 (b)) and
- * `profile` (R1-96) on their own page. The application page of a drive is a part of `adverts`, and
- * its submitted page and the edit page of a submitted application are a part of `applications`
- * (R1-96, the approved sample). Only the path decides: `/apply` with no section is `adverts`, also
+ * `profile` (R1-96) on their own page. The page of 1 advertisement (R1-103) and the application page
+ * of a drive are a part of `adverts`, and its submitted page and the edit page of a submitted
+ * application are a part of `applications` (R1-96, the approved sample). Only the path decides: `/apply` with no section is `adverts`, also
  * when the application is submitted. No item elsewhere.
  */
 export function currentNavOf(path: string): PortalNavKey | undefined {
@@ -57,6 +65,7 @@ export function currentNavOf(path: string): PortalNavKey | undefined {
     const route = PORTAL_ROUTES[key];
     if (pathname === route || pathname === `/bn${route}`) return key;
   }
+  if (ADVERT_PATH.test(pathname)) return 'adverts';
   if (!APPLY_PATH.test(pathname)) return undefined;
   const section = new URL(path, 'http://localhost').searchParams.get('section');
   return section === SUBMITTED_STEP || section === EDIT_STEP ? 'applications' : 'adverts';
@@ -64,5 +73,5 @@ export function currentNavOf(path: string): PortalNavKey | undefined {
 
 /** `aria-current` of the marked item: `page` on its own page, `true` on a page that is a part. */
 export function currentNavMatchOf(path: string): 'page' | 'true' {
-  return APPLY_PATH.test(pathnameOf(path)) ? 'true' : 'page';
+  return APPLY_PATH.test(pathnameOf(path)) || isAdvertPath(path) ? 'true' : 'page';
 }

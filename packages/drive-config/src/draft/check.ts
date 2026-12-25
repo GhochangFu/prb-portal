@@ -1,8 +1,9 @@
 // The check of a draft (R1-108): the loader and the runner of `record`, so `record` does not refuse
 // what the check passes. Pure: the caller gives the area codes and the time.
-import { encodeUtf8, loadDriveConfigText, parseOpenPoints, runDrive } from '@prb/drives';
-import type { AreaCodes } from '@prb/drives';
+import { encodeUtf8, parseOpenPoints } from '@prb/drives';
 import type { RuleError } from '@prb/rules';
+import { runDraft } from './results.js';
+import type { CheckInput } from './results.js';
 import { draftBasic, treeOf } from './tree.js';
 import type { DraftCheckResult, DraftWarningCode } from './types.js';
 
@@ -23,47 +24,36 @@ function checkError(source: CheckError['source'], error: RuleError): CheckError 
   return { source, path: error.path, code: error.code, params };
 }
 
-/** Runs the loader with the layout check and the area codes, then the test candidates. */
-export function checkDraft(input: {
-  driveCode: string;
-  version: number;
-  config: string;
-  candidates: string;
-  openPoints: string | null;
-  areaCodes: AreaCodes;
-}): DraftCheckResult {
-  const { areaCodes } = input;
-  // The runner has no layout check, and `record` has one.
-  const loaded = loadDriveConfigText(input.config, { layoutCheck: true, areaCodes });
-  if (!loaded.ok) {
+/**
+ * Runs the loader with the layout check and the area codes, then the test candidates. A candidate
+ * with an open change is a failed one, also a change that the runner alone does not see (R8).
+ */
+export function checkDraft(input: CheckInput): DraftCheckResult {
+  const run = runDraft(input);
+  if (!run.ok) {
     return {
       status: 'invalid_config',
       contentHash: null,
-      errors: loaded.errors.map((error) => checkError('config', error)),
+      errors: run.errors.map((error) => checkError('config', error)),
       candidates: { total: 0, passed: 0, failed: 0, gaps: 0 },
     };
   }
-  const openPoints = input.openPoints === null ? null : encodeUtf8(input.openPoints);
-  const report = runDrive({
-    configPath: `${input.driveCode}/v${String(input.version)}.json`,
-    config: encodeUtf8(input.config),
-    candidates: encodeUtf8(input.candidates),
-    openPoints,
-    areaCodes,
-  });
+  const { report, changed } = run;
   let source: CheckError['source'] = 'config';
   if (report.status === 'invalid_file') {
     // Not from the path: a candidate file can have a key with the name `openPoints`.
+    const openPoints = input.openPoints === null ? null : encodeUtf8(input.openPoints);
     source = parseOpenPoints(openPoints).ok ? 'candidates' : 'openPoints';
   }
+  const failed = changed?.length ?? report.failed;
   return {
-    status: report.status,
+    status: changed !== null && failed > 0 ? 'failed' : report.status,
     contentHash: report.contentHash,
     errors: report.errors.map((error) => checkError(source, error)),
     candidates: {
       total: report.total,
-      passed: report.passed,
-      failed: report.failed,
+      passed: changed === null ? report.passed : report.total - failed,
+      failed,
       gaps: report.gaps.length,
     },
   };

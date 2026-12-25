@@ -310,6 +310,8 @@ describe('the error cases of the audit routes', () => {
       let waiting = 0;
       for (let i = 0; i < 100 && waiting === 0; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 50));
+        // PostgreSQL keeps 1 view of the activity for each transaction, so each poll clears it.
+        await lock.client.query('select pg_catalog.pg_stat_clear_snapshot()');
         const result = await lock.client.query<{ n: number }>(
           "select count(*)::int as n from pg_catalog.pg_stat_activity where usename = 'prb_admin' and wait_event_type = 'Lock'",
         );

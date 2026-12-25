@@ -1,5 +1,5 @@
 // The forms of the configuration drafts (R1-108) send to 2 routes: POST /drives/config-drafts/act
-// (start) and POST /drives/config-drafts/:id/act (the parts and the discard). Both run draftAct, in
+// (start) and POST /drives/config-drafts/:id/act (each change of a draft). Both run draftAct, in
 // the order of masterAct: the path, the session cookie, the action, the form token (a token of
 // another session, draft or action is refused), the form, then 1 call to the admin group with only
 // the fields of the action. A save that is not done answers with a plain page that has each typed
@@ -8,7 +8,14 @@
 import 'server-only';
 import { t } from '@prb/ui';
 import type { NextRequest } from 'next/server';
-import { actDraft, DRIVE_CODE, getDraft, VERSION_NUMBER, type JsonBody } from './admin-api.server';
+import {
+  actDraft,
+  DRIVE_CODE,
+  getDraft,
+  getDraftMatrix,
+  VERSION_NUMBER,
+  type JsonBody,
+} from './admin-api.server';
 import { consoleTrustProxyHops } from './console-env';
 import { DRAFT_TEXT } from './draft-messages';
 import {
@@ -21,23 +28,46 @@ import {
   fieldLabel,
   istStoredOf,
   numberOfText,
+  oneLine,
   POST_ROWS_MAX,
   postRowsOf,
+  RESULTS_MAX,
   rowCountOf,
   rupeesToPaise,
   typedRows,
   type DraftAction,
+  type DraftOutcome,
   type DraftView,
 } from './draft-view';
 import { formatIstDateTime, reasonError } from './drive-view';
 import { draftTokenOk } from './form-token.server';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from './request-info';
 import { endedPath } from './session-ended';
+import {
+  kindRowsAfter,
+  seatFormErrors,
+  seatFormOf,
+  seatInputOf,
+  seatRows,
+  type DraftSeatMatrix,
+  type SeatForm,
+} from './seat-form';
+import { sendAct } from './send-act.server';
 import { requestIdOfRequest } from './staff-context';
-import { plainPage, valuesPage } from './status-page';
+import { plainPage, valuesPage, type ValuesPageInput } from './status-page';
 
 const DRAFTS_PAGE = '/drives/config-drafts';
 const REVISION = /^[1-9][0-9]{0,8}$/;
+
+// The longest ID of a test candidate (as the admin group).
+const RESULT_ID_MAX = 64;
+// The pages of the actions that have one of their own. Each other action is on the page of the draft.
+const ACTION_PAGE: Partial<Record<DraftAction, string>> = {
+  'seat-matrix': '/seat-matrix',
+  accept: '/results',
+  send: '/send',
+  discard: '/discard',
+};
 
 type Fields = Record<string, string>;
 
@@ -95,6 +125,15 @@ function fieldNames(action: DraftAction, rows: string): string[] | undefined {
       const names = ['id', 'applicationFee', 'processingCharge'];
       return ['rows', 'fees-enabled', 'fees-chargePaise', ...rowNames('fee', count, names)];
     }
+    case 'seat-matrix': // seatFormOf() reads the matrix.
+    case 'next-version':
+      return [];
+    case 'accept':
+      return ['step', 'reason'];
+    case 'send':
+      return ['reason', 'code'];
+    case 'cancel':
+      return ['requestId'];
     case 'discard':
       return ['reason'];
   }
@@ -118,11 +157,33 @@ function fieldsOf(action: DraftAction, form: FormData | null): Fields | undefine
   if (action === 'edit-window') good = choice('edit-window-enabled');
   if (action === 'posts') good = postRowsOf(at) !== undefined;
   if (action === 'fees') good = choice('fees-enabled');
+  if (action === 'accept') good = at('step') === 'selected' || at('step') === 'all';
+  if (action === 'cancel') good = DRAFT_ID.test(at('requestId'));
   return good ? fields : undefined;
 }
 
-// The body of the call, after draftFormErrors() gave no error.
-function bodyOf(action: DraftAction, fields: Fields, revision: number): JsonBody {
+// The results of an accept: the marked ones, or each result that the page showed. undefined: a list
+// that the page does not send. An empty list is an error of the form.
+function resultIdsOf(form: FormData | null, step: string | undefined): string[] | undefined {
+  const ids = form?.getAll(step === 'all' ? 'shown' : 'id') ?? [];
+  const good = ids.every(
+    (value): value is string =>
+      typeof value === 'string' &&
+      value !== '' &&
+      value.length <= RESULT_ID_MAX &&
+      !value.includes('\u0000'),
+  );
+  return good && ids.length <= RESULTS_MAX && new Set(ids).size === ids.length ? ids : undefined;
+}
+
+// The parts of a form that are not 1 text for each name.
+interface Lists {
+  seats: SeatForm | undefined;
+  results: string[];
+}
+
+// The body of the call, after the checks of the form gave no error.
+function bodyOf(action: DraftAction, fields: Fields, lists: Lists, revision: number): JsonBody {
   const at = (name: string): string => fields[name] ?? '';
   const paise = (name: string): number => {
     const amount = rupeesToPaise(at(name).trim());
@@ -198,8 +259,36 @@ function bodyOf(action: DraftAction, fields: Fields, revision: number): JsonBody
           })),
         },
       };
+    case 'seat-matrix':
+      if (lists.seats === undefined) throw new Error('bodyOf: no seat matrix');
+      return { revision, ...seatInputOf(lists.seats) };
+    case 'accept':
+      return { revision, reason: at('reason'), candidateIds: lists.results };
+    case 'cancel':
+      return { requestId: at('requestId') };
+    case 'next-version':
+      return { revision };
+    case 'send': // The code is not of this body: sendAct() uses it.
     case 'discard':
       return { revision, reason: at('reason') };
+  }
+}
+
+// The place of a saved change, with the note. The check of a changed part is open there.
+function savedPlace(page: string, action: DraftAction, notice: string, rows?: number): string {
+  switch (action) {
+    case 'seat-matrix': {
+      const more = rows === undefined ? '' : `&rows=${String(rows)}`;
+      return `${page}/seat-matrix?notice=${notice}${more}&check=1#${action}`;
+    }
+    case 'accept':
+      return `${page}/results?notice=${notice}`;
+    case 'send':
+    case 'cancel':
+    case 'next-version':
+      return `${page}?notice=${notice}`;
+    default:
+      return `${page}?notice=${notice}&check=1#${action}`;
   }
 }
 
@@ -229,9 +318,20 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
 
   const revision = field(form, 'revision');
   const fields = fieldsOf(action, form);
-  if (fields === undefined || (action !== 'start' && !REVISION.test(revision))) {
+  const seats = action === 'seat-matrix' && form !== null ? seatFormOf(form) : undefined;
+  const results = action === 'accept' ? resultIdsOf(form, fields?.step) : [];
+  // The start has no revision, and a cancel names its request.
+  const noRevision = action === 'start' || action === 'cancel';
+  if (
+    fields === undefined ||
+    results === undefined ||
+    (action === 'seat-matrix' && seats === undefined) ||
+    (!noRevision && !REVISION.test(revision))
+  ) {
     return plain(400, DRAFT_TEXT.badRequest);
   }
+  if (action === 'accept') fields.results = results.join(', ');
+  const ownPage = `${page}${ACTION_PAGE[action] ?? ''}`;
 
   // The plain page with each typed value, and the link back to the form.
   const values = (
@@ -240,6 +340,7 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
     lead: string,
     draft: DraftView | null = null,
     errors: { label: string; text: string }[] = [],
+    more: { matrix?: DraftSeatMatrix | null; retry?: ValuesPageInput['retry'] } = {},
   ): Response =>
     html(
       status,
@@ -247,11 +348,15 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
         title,
         lead,
         errors,
-        rows: typedRows(action, fields, draft?.basic ?? null),
+        rows:
+          seats === undefined
+            ? typedRows(action, fields, draft?.basic ?? null)
+            : seatRows(seats, more.matrix ?? null),
         back: {
-          href: action === 'discard' ? `${page}/discard` : `${page}#${action}`,
+          href: ownPage === page || action === 'seat-matrix' ? `${ownPage}#${action}` : ownPage,
           text: DRAFT_TEXT.backToDraft,
         },
+        ...(more.retry === undefined ? {} : { retry: more.retry }),
         requestId,
       }),
     );
@@ -262,12 +367,17 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
       text: DRAFT_TEXT.formErrors[error],
     }),
   );
-  if (action === 'discard') {
-    const error = reasonError(fields.reason ?? '');
-    if (error === 'reason_required') return seeOther(`${page}/discard?error=${error}`);
+  if (seats !== undefined) formErrors.push(...seatFormErrors(seats));
+  if (action === 'discard' || action === 'accept' || action === 'send') {
+    const typed = fields.reason ?? '';
+    const error = reasonError(action === 'discard' ? typed : oneLine(typed));
+    if (error === 'reason_required') return seeOther(`${ownPage}?error=${error}`);
     if (error !== null) {
       formErrors.push({ label: DRAFT_TEXT.reason, text: DRAFT_TEXT.reasonErrors[error] });
     }
+  }
+  if (action === 'accept' && results.length === 0) {
+    formErrors.push({ label: DRAFT_TEXT.acceptedResults, text: DRAFT_TEXT.formErrors.no_result });
   }
   if (formErrors.length > 0) {
     return values(422, DRAFT_TEXT.formRefusedTitle, DRAFT_TEXT.formRefused, null, formErrors);
@@ -279,11 +389,40 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
     userAgent: request.headers.get('user-agent') ?? undefined,
     requestId,
   };
-  const answer = await actDraft({ id, action }, bodyOf(action, fields, Number(revision)), {
-    token,
-    forward: { ...forward, origin: request.headers.get('origin') },
-  });
-  const outcome = draftOutcome(action, answer);
+  const call = { token, forward: { ...forward, origin: request.headers.get('origin') } };
+  const body = bodyOf(action, fields, { seats, results }, Number(revision));
+  let outcome: DraftOutcome;
+  if (action === 'send' && id !== null) {
+    const sent = await sendAct(id, body, fields.code ?? '', call);
+    if (sent.kind === 'code-error') {
+      // The reason stays, also hidden in the small form. The typed code is never on the page.
+      const hidden = Object.entries({
+        action,
+        token: field(form, 'token'),
+        revision,
+        reason: fields.reason ?? '',
+      }).map(([name, value]) => ({ name, value }));
+      return values(
+        422,
+        DRAFT_TEXT.codeTitle,
+        DRAFT_TEXT.codeLead,
+        null,
+        [{ label: DRAFT_TEXT.code, text: sent.text }],
+        {
+          retry: {
+            url: `${page}/act`,
+            hidden,
+            field: 'code',
+            label: DRAFT_TEXT.code,
+            button: DRAFT_TEXT.codeButton,
+          },
+        },
+      );
+    }
+    outcome = sent;
+  } else {
+    outcome = draftOutcome(action, await actDraft({ id, action }, body, call));
+  }
   switch (outcome.kind) {
     case 'open':
       return seeOther(`${DRAFTS_PAGE}/${outcome.id}?notice=${outcome.notice}`);
@@ -295,10 +434,16 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
     }
     case 'notice':
       if (outcome.notice === 'discarded') return seeOther(`${DRAFTS_PAGE}?notice=discarded`);
-      if (outcome.notice === 'closed') return seeOther(`${page}?notice=closed`);
-      return seeOther(`${page}?notice=${outcome.notice}&check=1#${action}`);
+      // A notice that is not of a saved change: the page of the draft shows the state now.
+      if (!outcome.notice.endsWith('-saved')) return seeOther(`${page}?notice=${outcome.notice}`);
+      return seeOther(savedPlace(page, action, outcome.notice, seats && kindRowsAfter(seats)));
     case 'conflict': {
-      const loaded = id === null ? undefined : await getDraft(token, forward, id);
+      // No typed value to show.
+      if (action === 'next-version') return seeOther(`${page}?notice=changed`);
+      const [loaded, matrix] = await Promise.all([
+        id === null ? undefined : getDraft(token, forward, id),
+        id === null || seats === undefined ? undefined : getDraftMatrix(token, forward, id),
+      ]);
       // The typed values stay on the page also when the draft cannot be read now.
       if (loaded?.status !== 'ok') {
         return values(409, DRAFT_TEXT.conflictTitle, DRAFT_TEXT.conflictUnknown);
@@ -306,12 +451,28 @@ export async function draftAct(request: NextRequest, pathId: string | null): Pro
       const { updatedBy, updatedAt } = loaded.value;
       const name = updatedBy.name === '' ? DRAFT_TEXT.unknownPerson : updatedBy.name;
       const lead = DRAFT_TEXT.conflict(name, formatIstDateTime(updatedAt));
-      return values(409, DRAFT_TEXT.conflictTitle, lead, loaded.value);
+      return values(409, DRAFT_TEXT.conflictTitle, lead, loaded.value, [], {
+        matrix: matrix?.status === 'ok' ? matrix.value.matrix : null,
+      });
     }
-    case 'refused':
-      return values(422, DRAFT_TEXT.saveRefusedTitle, DRAFT_TEXT.saveRefused);
+    case 'refused': {
+      const { refusal } = outcome;
+      if (action === 'cancel' || action === 'next-version') {
+        return plain(422, DRAFT_TEXT.actionRefusedTitle, DRAFT_TEXT.actionRefused);
+      }
+      const titles: Partial<Record<DraftAction, string>> = {
+        accept: DRAFT_TEXT.acceptRefusedTitle,
+        send: DRAFT_TEXT.codeTitle,
+      };
+      return values(
+        refusal === 'send_limit' ? 429 : 422,
+        titles[action] ?? DRAFT_TEXT.saveRefusedTitle,
+        refusal === undefined ? DRAFT_TEXT.saveRefused : DRAFT_TEXT.refusals[refusal],
+      );
+    }
     case 'session-ended':
-      return seeOther(endedPath(page));
+      return seeOther(endedPath(ownPage));
+    case 'code-needed': // Only for a send, and sendAct() makes it an error of the code field.
     case 'no-access':
       return plain(403, DRAFT_TEXT.noAccess);
     case 'not-found':

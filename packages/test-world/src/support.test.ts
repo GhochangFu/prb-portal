@@ -12,6 +12,8 @@ import {
   driveDb,
   OTP_DIR,
   OTP_DIR_PASSWORD,
+  RECORDER,
+  RECORDER_PASSWORD,
   rejection,
   seedCandidateAccount,
   SQL_USER_1,
@@ -113,6 +115,7 @@ describe('the support of the test world', () => {
       '0035_staff_disabled_requests',
       '0036_candidate_staff_lock',
       '0037_drive_config_draft',
+      '0038_drive_config_record',
       '0039_summary_edit_count',
     ]);
     expect(await history(DRIVE)).toEqual([
@@ -173,12 +176,15 @@ describe('the support of the test world', () => {
     ).toBe('42501');
   });
 
-  it('TC-R1-06-06 (world support) otpDirUrl and seedCandidateAccount', async () => {
+  it('TC-R1-06-06 (world support) otpDirUrl, recorderUrl and seedCandidateAccount', async () => {
     await world.stateA();
     expect(OTP_DIR).toEqual({ user: 'prb_otp_dir', password: OTP_DIR_PASSWORD });
     // R1-117: the login of the admin group of the API.
     expect(world.adminGroupUrl).toBe(world.urlFor('prb_admin', ADMIN_PASSWORD, CENTRAL));
     expect(world.otpDirUrl).toBe(world.urlFor('prb_otp_dir', OTP_DIR_PASSWORD, CENTRAL));
+    // R1-108: the login of the process that records a version.
+    expect(RECORDER).toEqual({ user: 'prb_recorder', password: RECORDER_PASSWORD });
+    expect(world.recorderUrl).toBe(world.urlFor('prb_recorder', RECORDER_PASSWORD, CENTRAL));
 
     const first = await seedCandidateAccount(world, {
       mobile: '9876500001',

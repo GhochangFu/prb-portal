@@ -6,11 +6,11 @@ import type { LabelText } from '../publish/labels.js';
 import { seatMatrixView } from '../publish/seat-matrix-view.js';
 import type { BasicChange, DraftBasic, DraftOtherParts } from './types.js';
 
-type Tree = Record<string, Json>;
+export type Tree = Record<string, Json>;
 type PostRow = Extract<BasicChange, { part: 'posts' }>['posts'][number];
 type FeesChange = Extract<BasicChange, { part: 'fees' }>;
 
-function isTree(value: Json | undefined): value is Tree {
+export function isTree(value: Json | undefined): value is Tree {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -27,30 +27,35 @@ export function treeOf(text: string): Tree | null {
 function startTree(text: string): Tree {
   const tree = treeOf(text);
   if (tree === null) {
-    throw new Error('draft: the source is not a JSON object');
+    throw new Error('draft: the text is not a JSON object');
   }
   return tree;
 }
 
+/** The own value of a key: a code of a kind can be a name of the prototype. */
+function valueAt(tree: Tree, key: string): Json | undefined {
+  return Object.hasOwn(tree, key) ? tree[key] : undefined;
+}
+
 /** The object at a key, or an empty object that is not in the tree. */
-function objectAt(tree: Tree, key: string): Tree {
-  const value = tree[key];
+export function objectAt(tree: Tree, key: string): Tree {
+  const value = valueAt(tree, key);
   return isTree(value) ? value : {};
 }
 
 /** The list at a key. An entry that is not an object is an empty object, so each index stays. */
-function listAt(tree: Tree, key: string): Tree[] {
-  const value = tree[key];
+export function listAt(tree: Tree, key: string): Tree[] {
+  const value = valueAt(tree, key);
   return Array.isArray(value) ? value.map((entry) => (isTree(entry) ? entry : {})) : [];
 }
 
-function textAt(tree: Tree, key: string): string {
-  const value = tree[key];
+export function textAt(tree: Tree, key: string): string {
+  const value = valueAt(tree, key);
   return typeof value === 'string' ? value : '';
 }
 
-function numberAt(tree: Tree, key: string): number | null {
-  const value = tree[key];
+export function numberAt(tree: Tree, key: string): number | null {
+  const value = valueAt(tree, key);
   return typeof value === 'number' ? value : null;
 }
 
@@ -60,33 +65,41 @@ function labelAt(tree: Tree, key: string): LabelText {
 }
 
 /** A name as the loader accepts it: no outer space, and NFC. */
-function nameText(value: string): string {
+export function nameText(value: string): string {
   return value.trim().normalize('NFC');
 }
 
 /**
- * The texts of a new draft: the source with the drive code and the version of the target. The
- * candidate text keeps each note and has the format of the file on disk. Throws when a source text
- * is not a JSON object (the texts of a recorded version always are).
+ * The 2 texts of a draft with a drive code and a version: also `rules.version`, and the candidate
+ * file. The candidate text keeps each note and has the format of the file on disk. Throws when a
+ * text is not a JSON object (the texts of a version and of a draft always are).
  */
-export function startTexts(
-  source: { content: string; candidates: string },
+export function withVersion(
+  texts: { config: string; candidates: string },
   target: { driveCode: string; version: number },
 ): { config: string; candidates: string } {
   const { driveCode, version } = target;
-  const config = startTree(source.content);
+  const config = startTree(texts.config);
   config.driveCode = driveCode;
   config.version = version;
   if (isTree(config.rules)) {
     config.rules.version = `${driveCode}.v${String(version)}`;
   }
-  const candidates = startTree(source.candidates);
+  const candidates = startTree(texts.candidates);
   candidates.driveCode = driveCode;
   candidates.version = version;
   return {
     config: canonicalText(config),
     candidates: `${JSON.stringify(candidates, null, 2)}\n`,
   };
+}
+
+/** The texts of a new draft: the source with the drive code and the version of the target. */
+export function startTexts(
+  source: { content: string; candidates: string },
+  target: { driveCode: string; version: number },
+): { config: string; candidates: string } {
+  return withVersion({ config: source.content, candidates: source.candidates }, target);
 }
 
 function changeEditWindow(
