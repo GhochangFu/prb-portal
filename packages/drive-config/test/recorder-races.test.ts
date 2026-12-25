@@ -2,7 +2,7 @@
 // command. There is never a second version, and never a recorded version with an open draft.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cancelSend, sendDraft } from '../src/draft-entry.js';
-import type { RunHooks } from '../src/recorder/run.js';
+import type { RunHooks, RunResult } from '../src/recorder/run.js';
 import { NEW_CODE, hashOf, startDraftWorld } from './support/draft-world.js';
 import type { DraftWorld } from './support/draft-world.js';
 import {
@@ -106,30 +106,87 @@ describe('2 recorders', () => {
   });
 });
 
+type Race = [cancelled: Awaited<ReturnType<typeof cancelSend>>, result: RunResult];
+
 describe('the cancel and the claim', () => {
+  const cancelOf = ({ draft, requestId }: SentDraft, afterCancel?: () => Promise<void>) =>
+    w.step(w.sa2, async (trx) => {
+      const cancelled = await cancelSend(trx, { id: draft.id, requestId });
+      await afterCancel?.();
+      return cancelled;
+    });
+
+  /** The claim comes while the cancel has the lock of the request and is not committed. */
+  async function cancelFirst(sent: SentDraft): Promise<Race> {
+    let result: RunResult | undefined;
+    const cancelled = await cancelOf(sent, async () => {
+      result = await one.runOnce();
+    });
+    if (result === undefined) {
+      throw new Error('no claim');
+    }
+    return [cancelled, result];
+  }
+
+  /** The cancel comes while the recorder has the claim and is before its insert. */
+  async function claimFirst(sent: SentDraft): Promise<Race> {
+    const { held, release } = holdRun();
+    const result = one.runOnce();
+    await held;
+    const cancelled = await cancelOf(sent);
+    release();
+    return [cancelled, await result];
+  }
+
+  /** Nothing forces the order: the cancel starts a little later in 3 of 4 runs. */
+  async function free(sent: SentDraft, run: number): Promise<Race> {
+    const cancel = async () => {
+      await new Promise((resolve) => setTimeout(resolve, (run % 4) * 2));
+      return cancelOf(sent);
+    };
+    return Promise.all([cancel(), one.runOnce()]);
+  }
+
+  /** Exactly 1 of the 2 has the request. Gives the one that has it. */
+  async function winnerOf(
+    { draft, requestId }: SentDraft,
+    [cancelled, result]: Race,
+  ): Promise<'cancel' | 'claim'> {
+    const { state } = await requestRow(w, requestId);
+    const versions = (await versionRows(w)).versions.length;
+    const present = (await w.draftOf(draft.id)).state;
+    if (cancelled.ok) {
+      expect(result).toStrictEqual({ kind: 'idle' });
+      expect([state, versions, present]).toEqual(['cancelled', 0, 'open']);
+      return 'cancel';
+    }
+    expect(cancelled.code).toBe('config_draft_send_closed');
+    expect(result).toMatchObject({ kind: 'done', state: 'recorded' });
+    expect([state, versions, present]).toEqual(['recorded', 1, 'recorded']);
+    return 'claim';
+  }
+
+  async function newDraft(): Promise<SentDraft> {
+    hook = undefined;
+    await w.clean();
+    await w.setDrive(NEW_CODE, 'ready');
+    return sentDraft(w);
+  }
+
   it('TC-R1-108-107 exactly 1 of the 2 has the request', async () => {
     for (let run = 0; run < RUNS; run += 1) {
-      await w.clean();
-      await w.setDrive(NEW_CODE, 'ready');
-      const { draft, requestId } = await sentDraft(w);
-      const cancel = async () => {
-        // Both orders: the cancel starts a little later in each 2nd run.
-        await new Promise((resolve) => setTimeout(resolve, (run % 4) * 2));
-        return w.step(w.sa2, (trx) => cancelSend(trx, { id: draft.id, requestId }));
-      };
-      const [cancelled, result] = await Promise.all([cancel(), one.runOnce()]);
-      const { state } = await requestRow(w, requestId);
-      const versions = (await versionRows(w)).versions.length;
-      const present = (await w.draftOf(draft.id)).state;
-      if (cancelled.ok) {
-        expect(result).toStrictEqual({ kind: 'idle' });
-        expect([state, versions, present]).toEqual(['cancelled', 0, 'open']);
-      } else {
-        expect(cancelled.code).toBe('config_draft_send_closed');
-        expect(result).toMatchObject({ kind: 'done', state: 'recorded' });
-        expect([state, versions, present]).toEqual(['recorded', 1, 'recorded']);
-      }
+      const sent = await newDraft();
+      await winnerOf(sent, await free(sent, run));
     }
+  });
+
+  it('TC-R1-108-107 (forced) each order runs: the first one has the request', async () => {
+    const winners: string[] = [];
+    for (const race of [cancelFirst, claimFirst, cancelFirst, claimFirst]) {
+      const sent = await newDraft();
+      winners.push(await winnerOf(sent, await race(sent)));
+    }
+    expect(winners).toEqual(['cancel', 'claim', 'cancel', 'claim']);
   });
 });
 
