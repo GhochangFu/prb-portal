@@ -329,7 +329,7 @@ describe('a difference of the configuration', () => {
       expect(configDiff(edit), path).toStrictEqual([path]);
     }
     expect(configDiff((tree) => delete tree.rules)).toStrictEqual(['rules']);
-    const proto = draft.content.replace('{', '{"__proto__":{"posts":[]},');
+    const proto = `{"__proto__":{"posts":[]},${draft.content.slice(1)}`;
     expect(changedOutsideEditor(r, { ...draft, content: proto })).toStrictEqual(['__proto__']);
   });
 
@@ -355,7 +355,7 @@ describe('a difference of the configuration', () => {
     expect(
       changedOutsideEditor(r, {
         ...draft,
-        content: draft.content.replace('{', `{"deep":${deep},`),
+        content: `{"deep":${deep},${draft.content.slice(1)}`,
       }),
     ).toStrictEqual(['deep']);
   });

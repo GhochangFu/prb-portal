@@ -136,7 +136,7 @@ describe('the changed results', () => {
 
     const long = `${'আ'.repeat(499)}\n${'😀'.repeat(500)}`;
     const cases = [
-      [draft, long, long.replace('\n', ' ')],
+      [draft, long, long.replaceAll('\n', ' ')],
       [await withChanges(w, 'kp_cons_2028'), 'x', 'x'],
       [await withChanges(w, 'kp_cons_2029'), ' Order\u2028\r\n12/2026 ', 'Order 12/2026'],
     ] as const;
