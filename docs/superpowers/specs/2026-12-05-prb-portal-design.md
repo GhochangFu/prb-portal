@@ -378,7 +378,9 @@ Rules:
   migration `0031_contact_request.sql` touch `candidate_account` and read `staff_account`, and the
   trigger of `0035_staff_disabled_requests.sql` on `staff_account` ends the requests of a disabled
   account. The reason: the database is the last guard of the 1 open request, of the changed value
-  and of the end of these requests.
+  and of the end of these requests. The trigger functions `drive_config_alert_recorded` and
+  `drive_config_alert_published` of `0038_drive_config_record.sql` read `staff_account` too, because
+  the alert rows are in the transaction of the record or of the publish.
 - **Social login is not in release 1.** (My call, open item 9.) Registration always starts with the
   mobile OTP, because the board must contact each candidate and the duplicate check needs identity
   data. A Google login proves only that the person controls an email account, and accounts on a

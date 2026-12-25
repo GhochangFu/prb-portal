@@ -319,6 +319,7 @@ Messages (R1-110, R1-113):
 Database server:
 
 - [ ] `cli bootstrap` with `PRB_ADMIN_PASSWORD` before the central migrations `0033` and `0034`.
+- [ ] `cli bootstrap` with `PRB_RECORDER_PASSWORD` before the central migration `0038`.
 - [ ] `log_parameter_max_length = 0`, `log_parameter_max_length_on_error = 0`, and no `auto_explain`
       with parameters.
 
