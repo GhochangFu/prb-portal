@@ -269,6 +269,8 @@ async function start(
   const files = filesStart.value;
   // M reads the settings FILES_S3_* from process.env at the first use of the store.
   Object.assign(process.env, {
+    // The store of the test has an http address: the loader needs NODE_ENV=test (R1-35).
+    NODE_ENV: 'test',
     FILES_S3_BUCKET: files.filesBucket,
     FILES_S3_ENDPOINT: files.endpoint,
     FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,

@@ -1,6 +1,6 @@
 // The settings of the bot check (owner decision 2026-12-08). A bad setting gives a ConfigError that
 // names the variables in the order of the schema, never a value: a value can be a key.
-import { ConfigError } from '@prb/config';
+import { ConfigError, isExampleSecret } from '@prb/config';
 import { z } from 'zod';
 import { FAKE_HMAC_KEY } from './fake.js';
 
@@ -50,6 +50,8 @@ export function loadBotCheckConfig(env: NodeJS.ProcessEnv): BotCheckConfig {
   if (env.BOT_CHECK_ADAPTER === 'pow' && env.BOT_CHECK_HMAC_KEY === undefined) {
     bad.add('BOT_CHECK_HMAC_KEY');
   }
+  // A key of .env.example is refused outside development and test (R1-35).
+  if (isExampleSecret(env, env.BOT_CHECK_HMAC_KEY)) bad.add('BOT_CHECK_HMAC_KEY');
   if (!result.success || bad.size > 0) {
     throw new ConfigError(Object.keys(botCheckSchema.shape).filter((name) => bad.has(name)));
   }

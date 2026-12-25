@@ -8,6 +8,7 @@ export default defineConfig({
     exclude: [
       'src/images.test.ts',
       'src/images-api.test.ts',
+      'src/images-client-files.test.ts',
       'src/images-otp.test.ts',
       'src/dev-stack.test.ts',
     ],

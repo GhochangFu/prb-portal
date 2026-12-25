@@ -1,7 +1,7 @@
 // The settings of the staff accounts (R1-07). Only the admin group of the API reads them. A bad
 // setting gives 1 ConfigError that names the variables, never a value: a value can be a key.
 import type { Argon2Params } from '@prb/accounts';
-import { ConfigError, portalOriginSchema, redisUrlSchema } from '@prb/config';
+import { ConfigError, isExampleSecret, portalOriginSchema, redisUrlSchema } from '@prb/config';
 import { z } from 'zod';
 
 export interface StaffConfig {
@@ -64,9 +64,16 @@ function staffSchema(env: NodeJS.ProcessEnv) {
     // https, or http in development and test; no path, no query and no fragment (@prb/config).
     CONSOLE_ORIGIN: portalOriginSchema(env),
     PORTAL_ORIGIN: portalOriginSchema(env),
-    STAFF_SESSION_HMAC_KEY: z.string().min(32),
+    // The 2 keys: not a key of .env.example outside development and test (R1-35).
+    STAFF_SESSION_HMAC_KEY: z
+      .string()
+      .min(32)
+      .refine((value) => !isExampleSecret(env, value)),
     // 43 characters and '=' are always exactly 32 bytes.
-    STAFF_TOTP_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
+    STAFF_TOTP_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9+/]{43}=$/)
+      .refine((value) => !isExampleSecret(env, value)),
     STAFF_SESSION_IDLE_SECONDS: wholeNumber(300, 3600, 900),
     STAFF_SESSION_ABSOLUTE_SECONDS: wholeNumber(3600, 43200, 28800),
     STAFF_PENDING_SECONDS: wholeNumber(60, 600, 300),

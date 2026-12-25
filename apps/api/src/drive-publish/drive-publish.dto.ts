@@ -3,7 +3,7 @@
 // check. A query key that the route does not know, or a repeated key, gives 400. The global
 // ValidationPipe refuses a body key that the route does not know, or a value of a wrong type (400).
 import { BadRequestException } from '@nestjs/common';
-import { IsString, Matches, ValidateIf } from 'class-validator';
+import { IsString, Matches, NotContains, ValidateIf } from 'class-validator';
 import type {
   CompareSections,
   ConfigLabels,
@@ -162,6 +162,7 @@ export class ReasonBody {
   // IsOptional would also skip null; only a missing key skips the check.
   @ValidateIf((_body: object, value: unknown) => value !== undefined)
   @IsString()
+  @NotContains('\u0000')
   reason?: string;
 }
 

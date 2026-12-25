@@ -1,7 +1,7 @@
 // The settings of the audit jobs of the worker. A bad setting gives a ConfigError that names the
 // variables, never a value: a value can be a key (design §16). Each number is a string that a
 // regular expression checks before Number(...).
-import { ConfigError } from '@prb/config';
+import { ConfigError, isExampleSecret } from '@prb/config';
 import { z } from 'zod';
 import type { AuditS3Config } from './store.js';
 
@@ -70,6 +70,10 @@ export function loadAuditJobsConfig(env: NodeJS.ProcessEnv): AuditJobsConfig {
   // Only the paths of the issues: an issue can hold the received value.
   const bad = new Set(result.success ? [] : result.error.issues.map((i) => String(i.path[0])));
   if (plainHttpEndpoint(env)) bad.add('AUDIT_S3_ENDPOINT');
+  // The example keys of .env.example, only in development and test (R1-35).
+  for (const name of ['AUDIT_S3_ACCESS_KEY_ID', 'AUDIT_S3_SECRET_ACCESS_KEY']) {
+    if (isExampleSecret(env, env[name])) bad.add(name);
+  }
   if (!result.success || bad.size > 0) {
     // In the order of the schema.
     throw new ConfigError(Object.keys(schema.shape).filter((variable) => bad.has(variable)));

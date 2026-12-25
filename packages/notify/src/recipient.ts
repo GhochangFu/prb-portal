@@ -46,8 +46,10 @@ export function normalEmail(value: string): string | null {
   let end = value.length;
   while (start < end && ASCII_SPACE.includes(value.charAt(start))) start += 1;
   while (end > start && ASCII_SPACE.includes(value.charAt(end - 1))) end -= 1;
+  // The length comes first: no work for each letter of a very long text (R1-35).
+  if (end - start > EMAIL_MAX) return null;
   const normal = value.slice(start, end).replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  if (normal.length > EMAIL_MAX || !EMAIL_PATTERN.test(normal)) return null;
+  if (!EMAIL_PATTERN.test(normal)) return null;
   const labels = normal.slice(normal.indexOf('@') + 1).split('.');
   if (labels.some((label) => label.startsWith('-') || label.endsWith('-'))) return null;
   return normal;

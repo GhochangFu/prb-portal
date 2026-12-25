@@ -1,6 +1,6 @@
 // The settings of the file store and of the upload limits. A bad setting names the variable and
 // never shows a value (design §16).
-import { ConfigError } from '@prb/config';
+import { ConfigError, isExampleSecret, portalOriginSchema } from '@prb/config';
 import { z } from 'zod';
 
 export interface FilesConfig {
@@ -21,13 +21,6 @@ export interface FilesConfig {
 // An empty value is the same as no value.
 const empty = (value: unknown) => (value === '' ? undefined : value);
 
-// An http or https origin: no path, no query, no fragment, no user part.
-const origin = z.string().refine((value) => {
-  if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
-});
-
 function whole(lowest: number, highest: number) {
   return z.preprocess(
     empty,
@@ -40,24 +33,37 @@ function whole(lowest: number, highest: number) {
   );
 }
 
-const optionalText = z.preprocess(empty, z.string().optional());
+// An optional key of the store: an example value of .env.example only in development and test (R1-35).
+const keySchema = (env: NodeJS.ProcessEnv) =>
+  z.preprocess(
+    empty,
+    z
+      .string()
+      .refine((value) => !isExampleSecret(env, value))
+      .optional(),
+  );
 
-const schema = z.object({
-  FILES_S3_BUCKET: z.string().min(1),
-  FILES_S3_ENDPOINT: z.preprocess(empty, origin.optional()),
-  FILES_S3_PUBLIC_ENDPOINT: origin,
-  FILES_S3_REGION: z.string().min(1),
-  FILES_S3_ACCESS_KEY_ID: optionalText,
-  FILES_S3_SECRET_ACCESS_KEY: optionalText,
-  UPLOAD_LINK_TTL_SECONDS: whole(1, 900),
-  READ_LINK_TTL_SECONDS: whole(1, 300),
-  UPLOAD_CONFIRM_TTL_SECONDS: whole(60, 86400),
-  UPLOAD_LINKS_PER_HOUR: whole(1, 1000),
-});
+// The 2 addresses have the origin rule of @prb/config: https, or http only when NODE_ENV is
+// development or test (R1-35). With http, a candidate file and its signed link are in clear on the
+// network.
+function schemaOf(env: NodeJS.ProcessEnv) {
+  return z.object({
+    FILES_S3_BUCKET: z.string().min(1),
+    FILES_S3_ENDPOINT: z.preprocess(empty, portalOriginSchema(env).optional()),
+    FILES_S3_PUBLIC_ENDPOINT: portalOriginSchema(env),
+    FILES_S3_REGION: z.string().min(1),
+    FILES_S3_ACCESS_KEY_ID: keySchema(env),
+    FILES_S3_SECRET_ACCESS_KEY: keySchema(env),
+    UPLOAD_LINK_TTL_SECONDS: whole(1, 900),
+    READ_LINK_TTL_SECONDS: whole(1, 300),
+    UPLOAD_CONFIRM_TTL_SECONDS: whole(60, 86400),
+    UPLOAD_LINKS_PER_HOUR: whole(1, 1000),
+  });
+}
 
 /** Throws ConfigError of @prb/config with the names of the bad settings, never a value. */
 export function loadFilesConfig(env: NodeJS.ProcessEnv): FilesConfig {
-  const result = schema.safeParse(env);
+  const result = schemaOf(env).safeParse(env);
   if (!result.success) {
     // Only the paths of the issues: an issue can hold the received value.
     const names = result.error.issues.map((issue) => String(issue.path[0]));

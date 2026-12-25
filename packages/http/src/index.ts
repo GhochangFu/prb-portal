@@ -14,5 +14,6 @@ export type {
 } from './error.filter.js';
 export { LOGGER, createHttpLogger, createLogger } from './logger.js';
 export type { LoggerSettings, LogLevel } from './logger.js';
+export { noStore } from './no-store.js';
 export { PinoNestLogger } from './nest-logger.js';
 export { httpTelemetry } from './telemetry.middleware.js';
