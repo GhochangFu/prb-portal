@@ -24,16 +24,17 @@ Vitest with Testcontainers, Playwright.
 
 ## Owner answers of 2026-12-25 (decided)
 
-| No.    | Answer                                                                                | Effect here                     |
-| ------ | ------------------------------------------------------------------------------------- | ------------------------------- |
-| Q1 (a) | A person who changed or sent the draft can never approve the version                  | R14, Task 8                     |
-| Q2 (a) | A PRB admin only reads                                                                | Each write route: `WRITE_ROLES` |
-| Q3 (a) | The technical team adds the files to git after the publish; the publish does not wait | Tasks 15, 22, 24                |
-| Q4 (a) | An operator runs `create-drive`; then the console records version 1. No creator       | R15; ROADMAP row                |
-| Q5 (a) | 1 accept with 1 reason for many results; each one visible and in the audit log        | R9, Tasks 5, 10                 |
-| Q6 (a) | The discard stays                                                                     | No change                       |
-| Q7 (a) | A second factor of the last 300 s for the send                                        | R12, Tasks 11, 21               |
-| Q8 (a) | An alert to all super admins for each recorded version and each publish               | R16, Task 16                    |
+| No.    | Answer                                                                                                                         | Effect here                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| Q1 (a) | A person who changed or sent the draft can never approve the version                                                           | R14, Task 8                     |
+| Q2 (a) | A PRB admin only reads                                                                                                         | Each write route: `WRITE_ROLES` |
+| Q3 (a) | The technical team adds the files to git after the publish; the publish does not wait                                          | Tasks 15, 22, 24                |
+| Q4 (a) | An operator runs `create-drive`; then the console records version 1. No creator                                                | R15; ROADMAP row                |
+| Q5 (a) | 1 accept with 1 reason for many results; each one visible and in the audit log                                                 | R9, Tasks 5, 10                 |
+| Q6 (a) | The discard stays                                                                                                              | No change                       |
+| Q7 (a) | A second factor of the last 300 s for the send                                                                                 | R12, Tasks 11, 21               |
+| Q8 (a) | An alert to all super admins for each recorded version and each publish                                                        | R16, Task 16                    |
+| Q9     | Refuse the same person: who prepared, approved or published a version cannot approve its re-check, also after a change of role | R14, Task 8                     |
 
 The design conflicts C1 to C3 are approved. Task 24 writes them into the design document.
 
@@ -105,7 +106,11 @@ The section "Global Constraints" of the first plan applies. These lines are new 
   are matched by drive code, version and content hash of a request in **any** state. The refuse
   has the same rule as the approve, as now in R1-29. `approveRecheck` has the rule too, because it makes
   the version live: a super admin who wrote the draft can get the role `prb_admin` later
-  (`updateStaffRole`). `refuseRecheck` does not change: it makes nothing live.
+  (`updateStaffRole`). **Owner answer Q9 of 2026-12-25 ("Refuse the same person"):** `approveRecheck` also
+  refuses the persons of the publish row (`prepared_by`, `decided_by`, `published_by`), with the code
+  `approver_took_part` (403). `recheckApproverRefusal` has the 2 rules, the writers first. The API calls it before
+  it reads the port, and the store calls it again under the lock. `refuseRecheck` does not change: it makes
+  nothing live.
 - **R15. The state of the drive database is on the page before the send.** The command text is in
   `apps/console` (the boundary test refuses `@prb/db` in `apps/api/src`).
 - **R16. The alert is an outbox table with triggers**, `drive_config_alert`, 1 row for each person.
@@ -1168,7 +1173,7 @@ then Task 17 (importer `recorder`); run `pnpm install --lockfile-only` again aft
 | Task | Cases (TC-R1-108-)                                 |
 | ---- | -------------------------------------------------- |
 | 2    | 108, 126                                           |
-| 8    | 82, 83, 112, 130                                   |
+| 8    | 82, 83, 112, 130, 132, 133, 134, 135, 136          |
 | 9    | 60, 61, 62, 63, 65, 98, 99, 100                    |
 | 10   | 66, 67, 68, 69, 70, 71, 101, 102, 103, 131         |
 | 11   | 72, 76, 104, 106, 109, 129                         |
