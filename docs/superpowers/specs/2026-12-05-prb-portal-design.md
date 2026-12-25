@@ -191,6 +191,7 @@ Rules (my calls):
 | OTP and notification service | OTP, SMS and email, with the limits for each mobile number and IP address.                                                              | It has the largest peak: 2,601 OTP rows in 1 minute and 607,872 in 1 day, after the application period. A spike must not slow the application form.                                                                | 1             |
 | Admit and result service     | It gives the admit cards and the results to the candidates. It reads only the candidate summary (§6.4) and files that are already made. | Release days have the highest read load. The service uses a cache and a CDN and does not touch the drive databases.                                                                                                | 2             |
 | Worker service               | Jobs from the queue: imports, reconciliation, audit export, bulk documents.                                                             | Long jobs must not slow the requests.                                                                                                                                                                              | 1             |
+| Recorder service             | It records a configuration version that a super admin sent. It checks the content again before the insert (§8.4).                       | Its database login can insert a version; no other running service has this right. It is not the owner, has no port and reads only the central database.                                                            | 1             |
 | PDF renderers                | They make PDFs from a template and data (§12.3). More copies start for a bulk job.                                                      | PDF generation uses much CPU for a short time.                                                                                                                                                                     | 1             |
 | Agent helper                 | It reads an advertisement and makes a draft configuration.                                                                              | It calls a Claude model and must not have database write access.                                                                                                                                                   | 1 (last step) |
 
@@ -416,7 +417,8 @@ runs SQL text from tables with `EXEC`. The new system must not do this.)
 - **Visual editor.** The super admin sets the sections, the field order, the labels, the help text
   and the simple conditions on screen.
 - **File view.** Each configuration is a versioned file. The team can compare 2 versions, review a
-  change and go back to an earlier version. A copy goes to git.
+  change and go back to an earlier version. The technical team adds a copy to git after the publish.
+  The publish does not wait for it.
 - **Agent helper.** The super admin gives the agent the advertisement. The agent makes a draft
   configuration with parts from the library. For each rule, it shows the line of the advertisement
   that the rule comes from. The agent can explain any rule in plain words. The agent only makes
@@ -425,13 +427,19 @@ runs SQL text from tables with `EXEC`. The new system must not do this.)
 ### 8.4 Publish and change control
 
 1. One person prepares a configuration. A second person checks and approves it. (My call:
-   2 persons for each publish.)
+   2 persons for each publish.) A person who changed or sent the draft of a version cannot approve it.
 2. Before the approval, the system runs a set of test candidates through the configuration and shows
    the result for each one: eligible or not, the fee, the fields shown, the documents required.
 3. The approved version is locked. A change after the drive opens makes a new version, and it
    needs a new approval.
 4. Each application records the version that checked it.
 5. The audit log records each version, each approval and each change.
+6. The system sends an e-mail to each active super admin when a version is recorded and when a
+   version is published.
+
+Limit: an attacker who controls the admin group of the API can choose the basic data of a version. An
+attacker who controls an API group or the worker can stop these e-mails. The audit log keeps each
+step.
 
 **Corrigendum after the drive opens (decided: re-check all applications).** A corrigendum is a
 change to the published rules, for example an age limit, a fee or a closing date.
@@ -440,6 +448,8 @@ change to the published rules, for example an age limit, a fee or a closing date
 2. The system checks all drafts and all submitted applications against the new version. It makes
    a list of the applications that are not eligible now, and of the fee differences.
 3. A PRB admin checks the list and approves it. The system changes nothing before this approval.
+   A person who prepared, approved or published the version cannot approve its re-check (owner
+   decision of 2026-12-25).
 4. After the approval, the system applies the result and tells each candidate on the list by SMS
    and email. A higher fee follows the fee-difference rule of §8.6.
 5. Each application keeps the record of its original version and of the re-check result. The audit
@@ -639,7 +649,8 @@ My calls:
 - Each staff member has a personal account. No shared accounts.
 - Each staff login uses a second factor from an authenticator app. No fixed OTP.
 - The create and the cancel of a contact change request (R1-105), and the lock and the unlock of a
-  candidate account (R1-116), need a second factor of the last 300 s.
+  candidate account (R1-116), need a second factor of the last 300 s. The send of a configuration
+  draft (R1-108) also needs a second factor of the last 300 s.
 - A PRB user sees only the data that the task needs.
 - The API checks each permission on the server for each request. It does not trust IDs from the browser.
 
@@ -939,7 +950,9 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 - No secret in code, in configuration files or in tables (exception: the OTP code in the text of a
   message, owner decision D1). All secrets are in the secret manager of the cloud (Azure Key Vault
   or AWS Secrets Manager).
-- The application database login has only the permissions it needs. It is not the owner.
+- The application database login has only the permissions it needs. It is not the owner. The recorder
+  has its own login with only the table rights of its task. No service that runs all the time has the
+  owner login.
 - Error pages show no technical details.
 - Aadhaar and other sensitive fields are encrypted in the database.
 
@@ -964,7 +977,8 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 ## 17. Hosting and operations
 
 - Containers for the portal, the admin console, the 2 API groups, the payment service, the OTP and
-  notification service, the admit and result service, the worker service and the PDF renderers.
+  notification service, the admit and result service, the worker service, the recorder service and
+  the PDF renderers.
 - Managed PostgreSQL: Azure Database for PostgreSQL Flexible Server or AWS RDS / Aurora PostgreSQL,
   with high availability and a read replica.
 - Managed Redis and object storage of the same cloud.

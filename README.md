@@ -18,33 +18,34 @@ console.
 
 ## Layout
 
-| Path                        | Content                                                                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`                  | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                       |
-| `apps/otp`                  | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                               |
-| `apps/worker`               | BullMQ worker for the queue jobs.                                                                                                       |
-| `apps/portal`               | Next.js candidate portal.                                                                                                               |
-| `apps/console`              | Next.js admin console.                                                                                                                  |
-| `apps/ui-gallery`           | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                               |
-| `packages/config`           | `loadConfig()`: typed and validated settings.                                                                                           |
-| `packages/db`               | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                   |
-| `packages/summary`          | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                 |
-| `packages/notify`           | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                            |
-| `packages/rules`            | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                            |
-| `packages/drives`           | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                |
-| `packages/drive-config`     | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions and the publish of the versions. |
-| `packages/http`             | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                             |
-| `packages/telemetry`        | `@prb/telemetry`: the traces and metrics of the API, the OTP service and the worker (OpenTelemetry, see "Telemetry").                   |
-| `packages/accounts`         | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                    |
-| `packages/duplicates`       | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                  |
-| `packages/holds`            | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job. |
-| `packages/contact-requests` | `@prb/contact-requests`: the staff change of lost contact details (R1-105): the time rules, the body parser, the masks, the store.      |
-| `packages/bot-check`        | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                             |
-| `packages/ui`               | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                               |
-| `packages/testing`          | `startPostgres()`, `startRedis()` for integration tests.                                                                                |
-| `packages/repo-tests`       | Checks of the repository files, the images and the dev stack.                                                                           |
-| `infra/dev`                 | Local development stack (Docker Compose).                                                                                               |
-| `drives/`                   | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").           |
+| Path                        | Content                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                  | NestJS API. One code base, 2 deployment groups: `API_GROUP=candidate` or `admin`.                                                                                               |
+| `apps/otp`                  | NestJS OTP service: the 2 OTP routes (request and verify). Redis, and 1 read-only login to the directory.                                                                       |
+| `apps/worker`               | BullMQ worker for the queue jobs.                                                                                                                                               |
+| `apps/recorder`             | The process that records a sent configuration draft (R1-108). Only PostgreSQL, with the login `prb_recorder`; no port, no Redis.                                                |
+| `apps/portal`               | Next.js candidate portal.                                                                                                                                                       |
+| `apps/console`              | Next.js admin console.                                                                                                                                                          |
+| `apps/ui-gallery`           | Next.js gallery of the `@prb/ui` components. Only for the browser tests; it has no image.                                                                                       |
+| `packages/config`           | `loadConfig()`: typed and validated settings.                                                                                                                                   |
+| `packages/db`               | `@prb/db`: roles, migrations, drive databases, drive connections, flat views, and the migration tool.                                                                           |
+| `packages/summary`          | `@prb/summary`: the candidate summary jobs (copy, statistics, rebuild).                                                                                                         |
+| `packages/notify`           | `@prb/notify`: OTP and notifications (limits in Redis, queue, adapters, `notification_log`).                                                                                    |
+| `packages/rules`            | `@prb/rules`: the rule engine of a drive configuration (browser and server).                                                                                                    |
+| `packages/drives`           | `@prb/drives`: the loader, the compare and the test candidate runner of a drive configuration file (browser and server).                                                        |
+| `packages/drive-config`     | `@prb/drive-config`: the command `drive-config` (`check`, `record`, `open-points`), the read functions, the publish of the versions, the configuration drafts and the recorder. |
+| `packages/http`             | `@prb/http`: the logger (with redaction) and the error filter of `apps/api` and `apps/otp`.                                                                                     |
+| `packages/telemetry`        | `@prb/telemetry`: the traces and metrics of the services (OpenTelemetry, see "Telemetry").                                                                                      |
+| `packages/accounts`         | `@prb/accounts`: the rules of the candidate accounts and the Argon2id password hash.                                                                                            |
+| `packages/duplicates`       | `@prb/duplicates`: the duplicate check (the match rule, the store of the 3 duplicate tables, the worker step and job).                                                          |
+| `packages/holds`            | `@prb/holds`: the held applications (R1-68): the rule "the first complete application stays valid", its store, the worker step and job.                                         |
+| `packages/contact-requests` | `@prb/contact-requests`: the staff change of lost contact details (R1-105): the time rules, the body parser, the masks, the store.                                              |
+| `packages/bot-check`        | `@prb/bot-check`: the own proof-of-work bot check (no third-party CAPTCHA).                                                                                                     |
+| `packages/ui`               | `@prb/ui`: tokens, self-hosted fonts, portal and console shells, components. See `packages/ui/README.md`.                                                                       |
+| `packages/testing`          | `startPostgres()`, `startRedis()` for integration tests.                                                                                                                        |
+| `packages/repo-tests`       | Checks of the repository files, the images and the dev stack.                                                                                                                   |
+| `infra/dev`                 | Local development stack (Docker Compose).                                                                                                                                       |
+| `drives/`                   | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").                                                   |
 
 ## Commands
 
@@ -56,7 +57,7 @@ console.
 | `pnpm typecheck`                                                                 | TypeScript checks.                                                                                         |
 | `pnpm test`                                                                      | Unit and integration tests (Docker, or the `TEST_*_URL` below).                                            |
 | `pnpm format:check`                                                              | Check the formatting.                                                                                      |
-| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 6 roles and `prb_central`. Needs a superuser URL.                                                 |
+| `pnpm --filter @prb/db cli bootstrap`                                            | Make the 7 roles and `prb_central`. Needs a superuser URL.                                                 |
 | `pnpm --filter @prb/db migrate`                                                  | Migrate the central database, then each drive database. Exit code 1 names the failed database (runbook 2). |
 | `pnpm --filter @prb/db cli create-drive <code>`                                  | Make a drive database. `--host` and `--port` for another server.                                           |
 | `pnpm --filter @prb/staff cli create-super-admin --email <email> --name <name>`  | Make the first super admin (after `migrate`). Shows the first password 1 time (runbook 12).                |
@@ -70,7 +71,7 @@ console.
 | `pnpm --filter @prb/drives candidates:write`                                     | Write `drives/*/v1.candidates.json` and `drives/*/v1.report.json` again from the acceptance tables.        |
 | `pnpm --filter ui-gallery dev`                                                   | The component gallery on port 3103. One page for each fixture.                                             |
 | `node packages/ui/scripts/generate-tokens.mjs`                                   | Write `packages/ui/src/styles/tokens.css` again from `docs/design-system/tokens.json` (after the build).   |
-| `pnpm --filter @prb/repo-tests test:images`                                      | Checks of the 4 images (after `docker build`, see `IMAGES`).                                               |
+| `pnpm --filter @prb/repo-tests test:images`                                      | Checks of the images (after `docker build`, see `IMAGES`).                                                 |
 | `pnpm --filter @prb/repo-tests test:dev-stack`                                   | Starts the dev stack and checks it, then stops it.                                                         |
 
 The 3 `@prb/db` commands and the 3 `@prb/drive-config cli` commands need `pnpm build` first. When `migrate` fails on the central database,
@@ -136,8 +137,10 @@ browser test and, for the session warning tests of the console, the calls and pa
    ```
 
 3. Make the roles and the databases. This makes the roles `prb_owner`, `prb_migrator`, `prb_app`,
-   `prb_admin` (the login of the admin group of the API), `prb_read` and `prb_otp_dir` (the login of the OTP service to the recipient directory), and the databases `prb_central` and `prb_drive_dev`. A developer with an old
-   volume runs `docker compose -f infra/dev/docker-compose.yml down --volumes` first.
+   `prb_admin` (the login of the admin group of the API), `prb_read`, `prb_otp_dir` (the login of the OTP service to the recipient directory) and `prb_recorder` (the login of the recorder), and the databases `prb_central` and `prb_drive_dev`. A developer with an old
+   volume runs `docker compose -f infra/dev/docker-compose.yml down --volumes` first. A developer with an
+   old `.env` adds `PRB_RECORDER_PASSWORD` from `.env.example` and runs `cli bootstrap` again before
+   `migrate`.
 
    ```sh
    pnpm install && pnpm build
@@ -263,33 +266,54 @@ browser test and, for the session warning tests of the console, the calls and pa
    environment, not from a file. `CONSOLE_ORIGIN` of the admin group must be
    `http://localhost:3102` (the value of `.env.example`).
 
+   The recorder records a configuration draft that a super admin sent (R1-108, see
+   [The recorder](#the-recorder)). It reads its settings from `apps/recorder/.env`, not from the root
+   `.env`: it does not start when `MIGRATION_DATABASE_URL` is there.
+
+   ```sh
+   cat > apps/recorder/.env <<'END'
+   NODE_ENV=development
+   LOG_LEVEL=info
+   RECORDER_DATABASE_URL=postgres://prb_recorder:fake-dev-recorder-password@127.0.0.1:5432/prb_central
+   RECORDER_RESERVED_DRIVE_CODES=
+   END
+   pnpm --filter recorder dev
+   ```
+
+   With no reserved drive code it writes 1 warn line `recorder_no_reserved_codes`. The recorder takes a
+   sent draft in about 5 s. The worker sends the alerts of the super admins to Mailpit.
+
 5. Stop the stack: `docker compose -f infra/dev/docker-compose.yml down`.
 
 ## Settings
 
-| Variable                                    | Values                                                                                             |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                  | `development`, `test` or `production`                                                              |
-| `API_GROUP`                                 | `candidate` or `admin`                                                                             |
-| `PORT`                                      | 1 to 65535                                                                                         |
-| `CENTRAL_DATABASE_URL`                      | `postgres://` or `postgresql://` URL                                                               |
-| `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                                                |
-| `REDIS_QUEUE_URL`                           | `redis://` or `rediss://` (TLS) URL of the Redis of the job queues. Not set or empty: `REDIS_URL`. |
-| `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                                                        |
-| `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database.                          |
-| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.                                     |
-| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.                                     |
-| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only `@prb/db` and `@prb/staff`.                              |
-| `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                                               |
-| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.                                  |
-| `PRB_ADMIN_PASSWORD`                        | Password for `prb_admin`. Only `cli bootstrap`. Required.                                          |
-| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required (4 roles).                              |
+| Variable                                    | Values                                                                                                                                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                  | `development`, `test` or `production`                                                                                                                                               |
+| `API_GROUP`                                 | `candidate` or `admin`                                                                                                                                                              |
+| `PORT`                                      | 1 to 65535                                                                                                                                                                          |
+| `CENTRAL_DATABASE_URL`                      | `postgres://` or `postgresql://` URL                                                                                                                                                |
+| `REDIS_URL`                                 | `redis://` or `rediss://` (TLS) URL                                                                                                                                                 |
+| `REDIS_QUEUE_URL`                           | `redis://` or `rediss://` (TLS) URL of the Redis of the job queues. Not set or empty: `REDIS_URL`.                                                                                  |
+| `LOG_LEVEL`                                 | `fatal`, `error`, `warn`, `info` or `debug`                                                                                                                                         |
+| `DRIVE_POOL_MAX`                            | 1 to 50, default 5. Connections of one API process to one drive database.                                                                                                           |
+| `SUMMARY_COPY_INTERVAL_SECONDS`             | 1 to 60, default 5. Seconds between 2 copy runs of the worker.                                                                                                                      |
+| `SUMMARY_BATCH_SIZE`                        | 1 to 10000, default 1000. Rows in a batch of the summary jobs.                                                                                                                      |
+| `MIGRATION_DATABASE_URL`                    | `postgres://` URL of `prb_migrator`. Only the commands of `@prb/db`, `@prb/staff` and `@prb/drive-config`. The recorder refuses to start with it.                                   |
+| `BOOTSTRAP_DATABASE_URL`                    | Superuser URL. Only `cli bootstrap`.                                                                                                                                                |
+| `PRB_MIGRATOR_PASSWORD`, `PRB_APP_PASSWORD` | Passwords for `prb_migrator` and `prb_app`. Only `cli bootstrap`.                                                                                                                   |
+| `PRB_ADMIN_PASSWORD`                        | Password for `prb_admin`. Only `cli bootstrap`. Required.                                                                                                                           |
+| `PRB_OTP_DIR_PASSWORD`                      | Password for `prb_otp_dir`. Only `cli bootstrap`. Required.                                                                                                                         |
+| `PRB_RECORDER_PASSWORD`                     | Password for `prb_recorder`. Only `cli bootstrap`. Required (R1-108).                                                                                                               |
+| `RECORDER_DATABASE_URL`                     | `postgres://` or `postgresql://` URL of the login `prb_recorder` to `prb_central`. Recorder only. Required.                                                                         |
+| `RECORDER_RESERVED_DRIVE_CODES`             | The drive codes, with commas, that the recorder refuses because the technical team makes them from files. Recorder only. It must be there; an empty value means "no reserved code". |
 
 2 checks run when a service loads its settings and `NODE_ENV` is not `development` or `test` (R1-35). With no `NODE_ENV` they run
 too. The error names the setting, never the value:
 
 - An HMAC key, an encryption key or an S3 key of `.env.example` is refused. Make a new key for each environment. A key that starts
-  with `fake-`, or with the base64 form of it, is only for development and tests. The database passwords are not checked.
+  with `fake-`, or with the base64 form of it, is only for development and tests. The database passwords are not checked, except the password in `RECORDER_DATABASE_URL`: the recorder refuses one that starts with
+  `fake-`.
 - `FILES_S3_ENDPOINT` and `FILES_S3_PUBLIC_ENDPOINT` must be `https:` addresses.
 
 The worker checks `FILES_S3_*` at its start. The API checks them at the first use of the file store: with a bad value it starts,
@@ -3584,53 +3608,58 @@ against the table above.
 
 ### The pages of the console
 
-| Page                                             | Content                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`                                       | Step 1 of the login: the e-mail and the password, and the link "Forgot your password?" after the form. `?notice=` shows `session-ended`, `signed-out`, `pending-ended` or `password-reset` (R1-45: the password is changed, announced as a status); another value shows no notice.                                                                                |
-| `/sign-in/forgot`                                | The staff password reset, step 1 (R1-45): the e-mail address and "Send code". The text after the send is the same for each address. Needs no cookie.                                                                                                                                                                                                              |
-| `/sign-in/forgot/code`                           | The staff password reset, step 2: the code of the e-mail, the new password and its confirmation. The page verifies the code, then completes the reset, then goes to `/sign-in?notice=password-reset`. With no e-mail from step 1 (for example after a reload), it goes back to `/sign-in/forgot`. Needs no cookie.                                                |
-| `/sign-in/code`                                  | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                                                                      |
-| `/sign-in/set-up`                                | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                                                                           |
-| `/sign-in/recovery-codes`                        | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                                                                         |
-| `/account/password`                              | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                                                                                |
-| `/dashboard`                                     | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                                                                     |
-| `/drives`                                        | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                                                                             |
-| `/drives/<code>`                                 | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                                                                                |
-| `/drives/<code>/compare`                         | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                                                                              |
-| `/drives/<code>/versions/<n>`                    | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. An approved version also has the form "Withdraw this version" with a reason (`config.publish`, R1-56); a withdrawn version shows who withdrew it, when and why. |
-| `/drives/<code>/versions/<n>/publish`            | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                                                                      |
-| `/drives/<code>/versions/<n>/recheck`            | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin. Under each list with 1 entry or more: a link to the download of the full list.                                                                                                                                                                                                |
-| `/drives/<code>/versions/<n>/recheck/export`     | The CSV file of 1 full re-check list (`?list=not_eligible` or `?list=fee_changes`, R1-55). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                          |
-| `/audit-log`                                     | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                                                                        |
-| `/audit-log/event`                               | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                                                                       |
-| `/audit-log/chains`                              | The chain status of each audit table: the last check, the IST time of the last anchor (R1-65; "Not recorded" only when the chain has no `anchored` run row; "Late: no anchor for more than 2 hours" when it is more than 2 hours old) and "Rows before seq N were not checked" after a windowed check (R1-43).                                                    |
-| `/audit-log/export`                              | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                                          |
-| `/duplicates`                                    | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).                                                            |
-| `/duplicates/<id>`                               | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason.                                                   |
-| `/holds`                                         | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                             |
-| `/holds/<code>/<id>`                             | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                                                                        |
-| `/drives/config-drafts`                          | The open configuration drafts (`super_admin` and `prb_admin`, R1-108), the newest change first. `?notice=discarded` shows the notice of a discard.                                                                                                                                                                                                                |
-| `/drives/config-drafts/new`                      | The form that starts a draft from a recorded version (`?drive=<code>&version=<n>`, super admin only).                                                                                                                                                                                                                                                             |
-| `/drives/config-drafts/<id>`                     | 1 draft: its source, the warnings, the check (`?check=1`) and the basic data. A super admin has 5 forms (names, dates, edit window, posts, fees), a PRB admin reads the values.                                                                                                                                                                                   |
-| `/drives/config-drafts/<id>/other-parts`         | The parts that the console cannot change: the rules, the form, the documents, the declarations and the seat matrix.                                                                                                                                                                                                                                               |
-| `/drives/config-drafts/<id>/discard`             | The form that discards an open draft, with a reason (super admin only).                                                                                                                                                                                                                                                                                           |
-| `/master-data`                                   | The master data (`master.read`, R1-107): the links to the 5 lists, and the export of the masters file.                                                                                                                                                                                                                                                            |
-| `/master-data/<list>`                            | 1 list (`states`, `commissionerates`, `districts`, `subdivisions` or `police-stations`): the filter form, the rows by code, with "Next page" and "First page".                                                                                                                                                                                                    |
-| `/master-data/<list>/new`                        | The form to add a row (`master.manage`, super admin only).                                                                                                                                                                                                                                                                                                        |
-| `/master-data/<list>/<code>`                     | 1 row and its use. A super admin also has the forms for the names and, for a police station, for the commissionerate.                                                                                                                                                                                                                                             |
-| `/master-data/<list>/<code>/active`              | The form that makes a row inactive or active again (`master.manage`, super admin only).                                                                                                                                                                                                                                                                           |
-| `/master-data/export`                            | The masters file (JSON). Not a page: a route that gives the file of the admin group with no change.                                                                                                                                                                                                                                                               |
-| `/staff`                                         | The staff accounts (`staff.manage`, super admin only, R1-106): the filters `?role=` and `?state=` (`active` or `disabled`), the search by name or e-mail, and for each account the role, the state, the second factor and the first password. A warning shows when fewer than 2 super admins can sign in.                                                         |
-| `/staff/new`                                     | The form of a new staff account: the name, the e-mail, the role and a reason. After the create, the first password and its end time, 1 time. Needs JavaScript.                                                                                                                                                                                                    |
-| `/staff/<id>`                                    | 1 staff account: its data, the login lock, its permissions and the links to the changes that are possible now. `?notice=` shows the result of a change, `?refusal=` why the admin group refused it.                                                                                                                                                               |
-| `/staff/<id>/<action>`                           | The confirmation page of 1 change: `disable`, `enable`, `role`, `totp-reset`, `login-unlock`, `grant` (`?code=<permission>`) or `revoke` (`?grant=<grant ID>`). It shows the account and the effect, and asks for a reason.                                                                                                                                       |
-| `/staff/<id>/<action>/act`                       | Not a page: the `POST` route of the confirmation form.                                                                                                                                                                                                                                                                                                            |
-| `/helpdesk`                                      | The helpdesk search form (`helpdesk.search`, R1-25). Read only.                                                                                                                                                                                                                                                                                                   |
-| `/helpdesk/search`                               | Not a page: the `POST` route of the form. It calls the search of the admin group and shows the results (at most 20, with the mobile number and the e-mail address masked).                                                                                                                                                                                        |
-| `/helpdesk/candidates/<id>`                      | The profile (each field of the profile view) and the applications of 1 candidate, with the staff links to the files.                                                                                                                                                                                                                                              |
-| `/helpdesk/candidates/<id>/files/<drive>/<slot>` | Not a page: a `GET` route that answers `303` to a signed link of the file store (60 s).                                                                                                                                                                                                                                                                           |
-| `/sign-out`                                      | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                                                                      |
-| `/`                                              | The home page with the navigation of the role.                                                                                                                                                                                                                                                                                                                    |
+| Page                                             | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sign-in`                                       | Step 1 of the login: the e-mail and the password, and the link "Forgot your password?" after the form. `?notice=` shows `session-ended`, `signed-out`, `pending-ended` or `password-reset` (R1-45: the password is changed, announced as a status); another value shows no notice.                                                                                                                                                                                                                                                             |
+| `/sign-in/forgot`                                | The staff password reset, step 1 (R1-45): the e-mail address and "Send code". The text after the send is the same for each address. Needs no cookie.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/sign-in/forgot/code`                           | The staff password reset, step 2: the code of the e-mail, the new password and its confirmation. The page verifies the code, then completes the reset, then goes to `/sign-in?notice=password-reset`. With no e-mail from step 1 (for example after a reload), it goes back to `/sign-in/forgot`. Needs no cookie.                                                                                                                                                                                                                             |
+| `/sign-in/code`                                  | Step 2: the authenticator code or a recovery code. Needs the pending cookie.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/sign-in/set-up`                                | The set-up of the authenticator (QR code and the first code). Needs the pending cookie.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/sign-in/recovery-codes`                        | The 10 recovery codes, 1 time, after the set-up. A reload shows only a notice: the console keeps no code.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `/account/password`                              | The password change. A staff member with a first password can open only this page and `/sign-out`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/dashboard`                                     | The figures of 1 drive (`?drive=<code>`; the first drive of the list when there is no query).                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/drives`                                        | The drives of the drive configuration, with the published version and the version in progress (`config.read`, R1-29).                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `/drives/<code>`                                 | The versions of 1 drive with the state of each, and the form "Compare 2 versions".                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/drives/<code>/compare`                         | The readable changes from 1 version to another (`?from=<n>&to=<n>`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/drives/<code>/versions/<n>`                    | 1 version: the state, the persons of the 2-person publish, the content hash, the result of each stored test candidate (with the fields shown and the documents required) and the action controls. It also shows the source of the version when it comes from a configuration draft, the links to its files for git, and the reason when the reader cannot approve it (R1-108). An approved version also has the form "Withdraw this version" with a reason (`config.publish`, R1-56); a withdrawn version shows who withdrew it, when and why. |
+| `/drives/<code>/versions/<n>/publish`            | The confirm page of the publish of an approved version, or of a new list for a version that waits for the re-check approval.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/drives/<code>/versions/<n>/recheck`            | The re-check list of a corrigendum, and the approval or the refusal of a PRB admin. Under each list with 1 entry or more: a link to the download of the full list.                                                                                                                                                                                                                                                                                                                                                                             |
+| `/drives/<code>/versions/<n>/recheck/export`     | The CSV file of 1 full re-check list (`?list=not_eligible` or `?list=fee_changes`, R1-55). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/drives/<code>/versions/<n>/files/<name>`       | 1 file of the version for git: `config`, `candidates` or `open-points` (`config.read`, R1-108). Not a page: a route that streams the file of the admin group. A version with no such file gives a `404` page.                                                                                                                                                                                                                                                                                                                                  |
+| `/audit-log`                                     | The audit log (`audit.read`, R1-28): the filter form, the events of 1 database (or its database changes), newest first, with "Next page" and "First page".                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/audit-log/event`                               | 1 record (`?db=<db>&id=<id>`, `&source=change` for a database change): each field, and the old and new values side by side.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/audit-log/chains`                              | The chain status of each audit table: the last check, the IST time of the last anchor (R1-65; "Not recorded" only when the chain has no `anchored` run row; "Late: no anchor for more than 2 hours" when it is more than 2 hours old) and "Rows before seq N were not checked" after a windowed check (R1-43).                                                                                                                                                                                                                                 |
+| `/audit-log/export`                              | The CSV file of the filter of the list (`audit.export`, super admin only). Not a page: a route that streams the file of the admin group.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/duplicates`                                    | The duplicate-check queue (`duplicate.read`, R1-26): the filters `?status=` (`open` by default, `duplicate`, `not_duplicate`), `?drive=<code>` and `?age=` (`7` or `30`: older than 7 or 30 days), the count of the pairs of the filter, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                                                                                         |
+| `/duplicates/<id>`                               | 1 pair: the 2 candidates side by side with only the fields of the match rule, the score, the decision and the unlink. The forms "Confirm: same person" and "Refuse: not the same person" (`duplicate.check`, an open pair) and "Unlink the 2 accounts" (`duplicate.unlink`, a linked pair), each with a reason.                                                                                                                                                                                                                                |
+| `/holds`                                         | The held applications of 1 drive (`hold.decide`, R1-68): the drive form (`?drive=<code>`), the count of the open holds, oldest first, with "Next page" and "First page" (`?cursor=`).                                                                                                                                                                                                                                                                                                                                                          |
+| `/holds/<code>/<id>`                             | 1 hold: the held and the valid application side by side, the decision, and the form "Decide this hold" (release or cancel, with a reason) of an open hold.                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/drives/config-drafts`                          | The open and the sent configuration drafts (`super_admin` and `prb_admin`, R1-108), the newest change first. `?notice=discarded` shows the notice of a discard.                                                                                                                                                                                                                                                                                                                                                                                |
+| `/drives/config-drafts/new`                      | The form that starts a draft from a recorded version (`?drive=<code>&version=<n>`, super admin only).                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `/drives/config-drafts/<id>`                     | 1 draft: its source, the warnings, the check (`?check=1`) and the basic data. A super admin has 5 forms (names, dates, edit window, posts, fees), a PRB admin reads the values. After a send: the state of the request with its result and, while it waits, the form that cancels it. When another version took the number of the draft: the form "Bring to version n".                                                                                                                                                                        |
+| `/drives/config-drafts/<id>/seat-matrix`         | The seat matrix of the draft: the kinds with the English and Bengali names, and the seats of each post. A super admin types them while the draft is open; each other reader sees the values.                                                                                                                                                                                                                                                                                                                                                   |
+| `/drives/config-drafts/<id>/results`             | Each test candidate with a changed result: the old and the new value. A super admin accepts the selected results, or all results that the page shows, with 1 reason.                                                                                                                                                                                                                                                                                                                                                                           |
+| `/drives/config-drafts/<id>/send`                | The check of the present draft, the state of the drive database with the command of the operator, and the form that sends the draft (super admin, only when the check passed): a reason, and a code of the authenticator app when the last code is older than 5 minutes.                                                                                                                                                                                                                                                                       |
+| `/drives/config-drafts/<id>/other-parts`         | The parts that the console cannot change: the rules, the form, the documents and the declarations. It also shows the seat matrix.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/drives/config-drafts/<id>/discard`             | The form that discards an open draft, with a reason (super admin only).                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/seat-matrix`                                   | The menu item "Seat matrix" (super admin only, R1-108): the open and the sent drafts, each with the link to its seat matrix.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/master-data`                                   | The master data (`master.read`, R1-107): the links to the 5 lists, and the export of the masters file.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/master-data/<list>`                            | 1 list (`states`, `commissionerates`, `districts`, `subdivisions` or `police-stations`): the filter form, the rows by code, with "Next page" and "First page".                                                                                                                                                                                                                                                                                                                                                                                 |
+| `/master-data/<list>/new`                        | The form to add a row (`master.manage`, super admin only).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/master-data/<list>/<code>`                     | 1 row and its use. A super admin also has the forms for the names and, for a police station, for the commissionerate.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `/master-data/<list>/<code>/active`              | The form that makes a row inactive or active again (`master.manage`, super admin only).                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/master-data/export`                            | The masters file (JSON). Not a page: a route that gives the file of the admin group with no change.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/staff`                                         | The staff accounts (`staff.manage`, super admin only, R1-106): the filters `?role=` and `?state=` (`active` or `disabled`), the search by name or e-mail, and for each account the role, the state, the second factor and the first password. A warning shows when fewer than 2 super admins can sign in.                                                                                                                                                                                                                                      |
+| `/staff/new`                                     | The form of a new staff account: the name, the e-mail, the role and a reason. After the create, the first password and its end time, 1 time. Needs JavaScript.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `/staff/<id>`                                    | 1 staff account: its data, the login lock, its permissions and the links to the changes that are possible now. `?notice=` shows the result of a change, `?refusal=` why the admin group refused it.                                                                                                                                                                                                                                                                                                                                            |
+| `/staff/<id>/<action>`                           | The confirmation page of 1 change: `disable`, `enable`, `role`, `totp-reset`, `login-unlock`, `grant` (`?code=<permission>`) or `revoke` (`?grant=<grant ID>`). It shows the account and the effect, and asks for a reason.                                                                                                                                                                                                                                                                                                                    |
+| `/staff/<id>/<action>/act`                       | Not a page: the `POST` route of the confirmation form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/helpdesk`                                      | The helpdesk search form (`helpdesk.search`, R1-25). Read only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/helpdesk/search`                               | Not a page: the `POST` route of the form. It calls the search of the admin group and shows the results (at most 20, with the mobile number and the e-mail address masked).                                                                                                                                                                                                                                                                                                                                                                     |
+| `/helpdesk/candidates/<id>`                      | The profile (each field of the profile view) and the applications of 1 candidate, with the staff links to the files.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/helpdesk/candidates/<id>/files/<drive>/<slot>` | Not a page: a `GET` route that answers `303` to a signed link of the file store (60 s).                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/sign-out`                                      | A button that ends the session (`DELETE /admin/v1/session`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/`                                              | The home page with the navigation of the role.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 - `proxy.ts` checks each page request. A page with no session cookie gives `303` to
   `/sign-in?returnTo=<path>`. The 2 pages of the password reset (`/sign-in/forgot` and
@@ -4803,6 +4832,10 @@ gives `unknown_code` in `errors`. The file must have the same rows as the master
 
 ### Make a new version
 
+These steps are for a change of the file. A super admin can change the basic data, the seat matrix and the
+expected results in the console, with no file: see
+[Configuration drafts in the console](#configuration-drafts-in-the-console).
+
 1. Copy `drives/<code>/v<n>.json` to `v<n+1>.json`. Change `version` and `rules.version`, then the
    rules. Type `posts` and `seatMatrix` from the advertisement. Do not change the file of a
    recorded version.
@@ -4822,8 +4855,9 @@ The central table `drive_config_version` holds 1 row for each recorded version: 
 `recorded_by` (the database login). The primary key is (`drive_code`, `version`). The drive must
 have a `drive_database` row. Check constraints keep the hash equal to the SHA-256 of `content`.
 The table accepts `INSERT` only: a trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` for each
-login, also for the owner. `prb_app` can only read it. `prb_read` has no right. Only `record`
-with the migration login writes it.
+login, also for the owner. `prb_app` can only read it. `prb_read` has no right. 2 logins
+write it: `prb_migrator` with the command `record`, and `prb_recorder` (R1-108). A trigger refuses a
+version of `prb_recorder` that has no running request with the same drive code, version and content hash.
 
 `@prb/drive-config/read` gives the read functions for the `prb_app` login:
 `readConfigVersion(db, driveCode, version)` (the configuration of a version, after a check of the
@@ -4837,7 +4871,7 @@ transaction; the database stops each statement after `limitMs`).
 The central table `drive_config_test_set` (R1-29) holds the test candidate file
 (`v<n>.candidates.json`) of each recorded version, and the text of `drives/open-points.json`. It
 has the same rules as `drive_config_version`: `INSERT` only, `prb_app` can only read it, and only
-`record` writes it. The approval of a version runs these stored test candidates again. A version
+`record` and the recorder write it (the recorder only together with the version). The approval of a version runs these stored test candidates again. A version
 that an earlier release recorded has no test set: run `record` for the same file again. The
 command then stores the test set for that version (a backfill) and prints
 `drive <code> version <n>: already recorded`.
@@ -4854,6 +4888,13 @@ command-line run with the migration login) and `reason` from `--reason`. Nothing
 the same version writes no row. A run that stores only a missing test set (the backfill) writes
 the `audit_change` row of the test set and 1 `audit_event` row with `action`
 `drive_config.test_set_recorded` (the same `object_id`, `new_value`, actor and reason).
+
+A version of the recorder (R1-108) writes the same 3 rows. `db_user` is `prb_recorder`, `actor_id` is the
+super admin who sent the draft, `reason` is the reason of the send, and `request_id` is the ID of the
+request. The recorder checks that this person is an active super admin.
+
+Since R1-108, each new version also writes 1 row of `drive_config_alert` for each active super admin, with its
+`audit_change` row (see [The alerts to the super admins](#the-alerts-to-the-super-admins)).
 
 ### Publish a version
 
@@ -4872,7 +4913,9 @@ cannot remove a row.
 2. **Approve or refuse.** A second super admin opens the version, reads the result of the stored
    test candidates and approves the content that the page shows: state `approved`. The approval
    sends the content hash of that content, and the stored test candidates must pass. The super
-   admin who prepared the version cannot approve or refuse it. A refusal needs a reason: state
+   admin who prepared the version cannot approve or refuse it. A person who changed or sent the
+   draft of a version cannot approve it. This person also cannot refuse it (R1-108; owner decision
+   of 2026-12-25 for the approval). A refusal needs a reason: state
    `refused`. A refused version can be prepared again; this starts a new 2-person approval.
 3. **Publish.** A super admin publishes the approved version. The first published version of a
    drive is live at once: state `published`. A version after a published version is a
@@ -4950,6 +4993,10 @@ does not make it live at once (design §8.4, corrigendum points 1 to 3):
    `published` and the version before it is `superseded`. Or the PRB admin refuses the list with a
    reason: state `recheck_refused`. The published version stays, and the version list shows the
    reason. A version in `recheck_refused` can be prepared again.
+3. A person who prepared, approved or published the version cannot approve its re-check, also after a
+   change of role (owner decision of 2026-12-25, R1-108). The same is true for a person who changed or
+   sent the draft of the version. Each PRB admin can refuse the list, because a refusal makes nothing live.
+   The rule reads the present persons of the version: a new prepare or a new publish replaces them.
 
 The re-check does not change an application and sends no message. The answer of the re-check
 route and the console page show at most 1000 entries of each list, with the counts of the
@@ -4982,8 +5029,8 @@ approves or refuses an empty list.
 
 ### Routes of the configuration publish
 
-The 13 routes are in the admin group, under `/admin/v1/drives` (R1-29; routes 12 and 13: R1-55
-and R1-56). For a route with a drive in the path, the guard checks the permission for that drive
+The 14 routes are in the admin group, under `/admin/v1/drives` (R1-29; routes 12, 13 and 14: R1-55,
+R1-56 and R1-108). For a route with a drive in the path, the guard checks the permission for that drive
 before the route runs.
 
 | Route                                                                | Permission            | Body or answer                                                                                       |
@@ -5001,12 +5048,23 @@ before the route runs.
 | `POST /admin/v1/drives/:driveCode/versions/:version/recheck/refuse`  | `corrigendum.approve` | `{ "reason" }`                                                                                       |
 | `GET /admin/v1/drives/:driveCode/versions/:version/recheck/export`   | `config.read`         | `?list=not_eligible` or `?list=fee_changes`. The CSV file of the full list (see below).              |
 | `POST /admin/v1/drives/:driveCode/versions/:version/withdraw`        | `config.publish`      | `{ "reason" }`. Only from `approved`; the answer has `state` `withdrawn`.                            |
+| `GET /admin/v1/drives/:driveCode/versions/:version/files/:name`      | `config.read`         | 1 file of the version for git: `config`, `candidates` or `open-points` (see below).                  |
 
 - A version of the 2 version routes has `publishedBy` and `publishedAt` (who asked to publish
   the version, and when) and `liveAt` (when the version became live: the first publish, or the
   approval of its re-check list; `null` while it is not live). It also has `withdrawnBy`
   (`{ "id", "name" }`), `withdrawnAt` and `withdrawalReason` (R1-56; `null` when the version is
   not `withdrawn`).
+- The route of 1 version also has 2 keys of R1-108. `decision`
+  (`{ "mine": "preparer" | "writer" | null, "anySuperAdminLeft" }`) says why the reader cannot approve
+  the version, and if an active super admin is left who can; `null` in each state other than `prepared`.
+  `origin` (`{ "sourceDrive", "sourceVersion" }`) is the source of the draft; `null` for a version with no
+  draft.
+- The file route (R1-108) answers `200` with `Content-Type: application/json; charset=utf-8`,
+  `Cache-Control: no-store` and the file name of the folder `drives/`: `v<n>.json`, `v<n>.candidates.json` or
+  `open-points.json`. The audit event commits before the first byte. Its `sha256` is of the bytes of the
+  file, so for `config` it is not the content hash of the version. A version with no test set has only
+  `config`, and a version with no open points has no `open-points`.
 - The export route (R1-55) answers `200` with `Content-Type: text/csv; charset=utf-8`,
   `Content-Disposition: attachment; filename="recheck-<code>-v<version>-<not-eligible|fee-changes>.csv"`
   and `Cache-Control: no-store`. The file starts with a BOM and the header line, and each line
@@ -5038,42 +5096,46 @@ before the route runs.
 - An error of PostgreSQL gives 1 log line `config_publish_failed` and `500`. An application port
   that breaks its contract gives 1 log line `recheck_port_invalid` and `500`.
 
-| Action                           | When                                                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `drive_config.drives_read`       | A read of the drive list (no data change)                                                                       |
-| `drive_config.versions_read`     | A read of the versions of 1 drive (no data change)                                                              |
-| `drive_config.version_read`      | A read of 1 version (no data change)                                                                            |
-| `drive_config.compared`          | A compare of 2 versions (no data change); the object is `<code>/<from>..<to>`                                   |
-| `drive_config.recheck_read`      | A read of a re-check list (no data change)                                                                      |
-| `drive_config.prepared`          | A prepare                                                                                                       |
-| `drive_config.approved`          | An approval by the second super admin                                                                           |
-| `drive_config.refused`           | A refusal by the second super admin                                                                             |
-| `drive_config.published`         | A publish: the first version, a corrigendum, or a new list after `recheck_stale`                                |
-| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin                                                                  |
-| `drive_config.recheck_refused`   | The refusal of a re-check list by a PRB admin                                                                   |
-| `drive_config.recheck_exported`  | A download of a full re-check list (no data change); `new_value` has `list`, `rows`, `fileName` and `recheckId` |
-| `drive_config.withdrawn`         | The withdraw of an approved version (R1-56), with the reason                                                    |
-| `drive_config.recorded`          | `drive-config record` of a new version                                                                          |
-| `drive_config.test_set_recorded` | `drive-config record` of the missing test set of a recorded version                                             |
+| Action                           | When                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `drive_config.drives_read`       | A read of the drive list (no data change)                                                                                         |
+| `drive_config.versions_read`     | A read of the versions of 1 drive (no data change)                                                                                |
+| `drive_config.version_read`      | A read of 1 version (no data change)                                                                                              |
+| `drive_config.compared`          | A compare of 2 versions (no data change); the object is `<code>/<from>..<to>`                                                     |
+| `drive_config.recheck_read`      | A read of a re-check list (no data change)                                                                                        |
+| `drive_config.prepared`          | A prepare                                                                                                                         |
+| `drive_config.approved`          | An approval by the second super admin                                                                                             |
+| `drive_config.refused`           | A refusal by the second super admin                                                                                               |
+| `drive_config.published`         | A publish: the first version, a corrigendum, or a new list after `recheck_stale`                                                  |
+| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin                                                                                    |
+| `drive_config.recheck_refused`   | The refusal of a re-check list by a PRB admin                                                                                     |
+| `drive_config.recheck_exported`  | A download of a full re-check list (no data change); `new_value` has `list`, `rows`, `fileName` and `recheckId`                   |
+| `drive_config.withdrawn`         | The withdraw of an approved version (R1-56), with the reason                                                                      |
+| `drive_config.file_downloaded`   | A download of 1 file of a version (no data change); `new_value` has `name` (`config`, `candidates` or `open-points`) and `sha256` |
+| `drive_config.recorded`          | `drive-config record` of a new version, or the record of a sent draft (R1-108)                                                    |
+| `drive_config.test_set_recorded` | `drive-config record` of the missing test set of a recorded version                                                               |
 
 The object of a version is `drive_config` `<code>/<version>`.
 
-| Error code                | Status | Cause                                                                                              |
-| ------------------------- | ------ | -------------------------------------------------------------------------------------------------- |
-| `version_not_found`       | 404    | The drive has no recorded version with this number                                                 |
-| `recheck_not_found`       | 404    | The version has no re-check list                                                                   |
-| `approver_is_preparer`    | 403    | The super admin who prepared the version approves or refuses it                                    |
-| `invalid_state`           | 409    | The state of the version does not allow the step. The body also has `state`                        |
-| `version_in_progress`     | 409    | Another version of the drive is in progress. The body also has `version`                           |
-| `version_not_newer`       | 409    | The version is not higher than each published version of the drive                                 |
-| `content_changed`         | 409    | The `contentHash` of the approval is not the hash of the prepared version                          |
-| `version_unreadable`      | 409    | The stored content cannot be loaded. 1 log line `drive_config_unreadable`; tell the technical team |
-| `recheck_stale`           | 409    | The applications changed after the re-check list was made. A super admin publishes again           |
-| `same_version`            | 422    | The compare of a version with the same version                                                     |
-| `test_candidates_missing` | 422    | The version has no stored test set. Run `record` for the same file again (runbook 9)               |
-| `test_candidates_failed`  | 422    | The stored test candidates do not pass with this version                                           |
-| `recheck_unavailable`     | 503    | The application source cannot be read. Try again later                                             |
-| `too_many_requests`       | 429    | 2 downloads of a re-check list already run in this process. `Retry-After: 5`                       |
+| Error code                | Status | Cause                                                                                                  |
+| ------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| `version_not_found`       | 404    | The drive has no recorded version with this number                                                     |
+| `recheck_not_found`       | 404    | The version has no re-check list                                                                       |
+| `file_not_found`          | 404    | The name is not one of the 3 names, or the version has no such file                                    |
+| `approver_is_preparer`    | 403    | The super admin who prepared the version approves or refuses it                                        |
+| `approver_changed_draft`  | 403    | A person who changed or sent the draft of the version approves or refuses it, or approves its re-check |
+| `approver_took_part`      | 403    | A person who prepared, approved or published the version approves its re-check                         |
+| `invalid_state`           | 409    | The state of the version does not allow the step. The body also has `state`                            |
+| `version_in_progress`     | 409    | Another version of the drive is in progress. The body also has `version`                               |
+| `version_not_newer`       | 409    | The version is not higher than each published version of the drive                                     |
+| `content_changed`         | 409    | The `contentHash` of the approval is not the hash of the prepared version                              |
+| `version_unreadable`      | 409    | The stored content cannot be loaded. 1 log line `drive_config_unreadable`; tell the technical team     |
+| `recheck_stale`           | 409    | The applications changed after the re-check list was made. A super admin publishes again               |
+| `same_version`            | 422    | The compare of a version with the same version                                                         |
+| `test_candidates_missing` | 422    | The version has no stored test set. Run `record` for the same file again (runbook 9)                   |
+| `test_candidates_failed`  | 422    | The stored test candidates do not pass with this version                                               |
+| `recheck_unavailable`     | 503    | The application source cannot be read. Try again later                                                 |
+| `too_many_requests`       | 429    | 2 downloads of a re-check list already run in this process. `Retry-After: 5`                           |
 
 The codes `drive_not_found` (`404`) and `drive_not_ready` (`409`: the drive is not in the state
 `ready`) are also used. The prepare, the publish and the approval of a re-check list need a ready
@@ -5083,7 +5145,8 @@ drive; the refusal of a re-check list does not.
 
 - `--actor` is a record of the staff member. The command does not check the person: the real
   login is the database login (`prb_migrator`) in `db_user` of the audit rows. The staff login and
-  the 2-person approval are in the publish of the version (R1-29), not in `record`.
+  the 2-person approval are in the publish of the version (R1-29), not in `record`. For a version of the
+  recorder the person is the super admin who sent the draft (R1-108).
 - The `audit_event` row has no IP address and no device (a command has no request).
 - The state list of the 4 drives has only 2 codes (`36` West Bengal, and `10` for another state)
   until the masters of R1-12.
@@ -5106,87 +5169,207 @@ of the root is not valid (1 line on stderr for each error).
 
 ## Configuration drafts in the console
 
-R1-108 (design §8.3, §8.4): a super admin makes a draft from a recorded version of a drive, changes
-its basic data in the console and checks it. The pages are under `/drives/config-drafts` (see
+R1-108 (design §8.3, §8.4, §8.5): a super admin makes a draft from a recorded version of a drive, changes
+its basic data and its seat matrix in the console, checks it and sends it. The recorder, a process with
+its own login, checks the draft again and records the version. Then the version is published as each other
+version (see [Publish a version](#publish-a-version)). The pages are under `/drives/config-drafts` (see
 [The pages of the console](#the-pages-of-the-console)). A PRB admin reads the drafts and runs the
 check.
 
-- A draft has 1 drive code and 1 version, and they never change. With the drive code of its source
-  the draft is for the next version of the drive. With a new code it is for version 1 of a new
-  drive. A drive code has at most 1 open draft.
-- The console changes the names, the advertisement number, the dates, the edit window, the posts and
-  the fee amounts. A technical person must change each other part in the file.
-- **The console does not record a version yet.** A draft changes no drive and no candidate sees it.
-  Use `drive-config record` (see [Make a new version](#make-a-new-version)) to record a version.
+- A draft has 1 drive code, and it never changes. With the drive code of its source the draft is for the
+  next version of the drive. With a new code it is for version 1 of a new drive. A drive code has at
+  most 1 draft that is open or sent.
+- The console changes the names, the advertisement number, the dates, the edit window, the posts, the
+  fee amounts, the seat matrix and the expected results of the test candidates. A technical person must
+  change each other part in the file (see [Make a new version](#make-a-new-version)).
 - Each save sends the revision that the person read. When another person saved the draft before, the
   console saves nothing and shows the present values and the typed values.
 - The check is the check of `drive-config record`: the loader, then the stored test candidates. It
   is made new at each read, and it changes no draft.
 
+The states of a draft are `open`, `sent`, `recorded` and `discarded`:
+
+1. **Accept the changed results.** A change of a date or a fee can change the result of a test candidate.
+   The page shows each changed result with its old and its new value. A super admin accepts 1, many or
+   all of them with 1 reason. The audit log has each accepted result. A loader error or a gap (a
+   combination with no age band or no fee row) cannot be accepted.
+2. **Make the drive database (only for a new drive).** An operator runs `create-drive` (runbook 28). The
+   page of the send shows the command and the state of the database.
+3. **Send.** A super admin sends the draft, with a reason and a second factor that is less than 300 s old.
+   The check must pass. The draft is `sent`, and nobody can change it. While the request waits, a super
+   admin can cancel it: the draft is `open` again.
+4. **Record.** The recorder checks the draft again. When all is correct, it records the version, and
+   the draft is `recorded`. Else the draft is `open` again, nothing is recorded, and the page says what
+   to do.
+5. **Publish.** 1 super admin prepares the version and a second one approves it, as for each version. A person who
+   changed or sent the draft cannot approve it, but can prepare or publish it.
+6. **Add the files to git.** The technical team does this after the publish, and the publish does not
+   wait for it. The version page has the links to the files and the command that formats them. Put
+   `v<n>.json` and `v<n>.candidates.json` into `drives/<code>/`. `open-points.json` is for all drives: do not
+   replace newer points in git with it.
+
+When the drive gets a newer version in another way, the draft stays as it is. "Bring to version n" gives
+it the next version number. The content of the draft does not change, so it does not have the changes of the
+newer version, and the page says so. A draft that comes from another drive cannot move: discard it
+and start a new one.
+
 ### The tables and the rights of the drafts
 
-The central migration `0037_drive_config_draft` adds 3 tables:
+The central migration `0037_drive_config_draft` adds the first 3 tables, and
+`0038_drive_config_record` adds the last 2:
 
-| Table                         | Content                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------- |
-| `drive_config_draft`          | 1 row for each draft: the configuration, the source, the state and the revision       |
-| `drive_config_draft_test_set` | The test candidates and the open points of the draft, copied from the source at start |
-| `drive_config_draft_writer`   | Each person who made, saved or discarded the draft                                    |
+| Table                         | Content                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drive_config_draft`          | 1 row for each draft: the configuration, the source, the state and the revision                                                             |
+| `drive_config_draft_test_set` | The test candidates and the open points of the draft, copied from the source at start. An accept changes the expected results               |
+| `drive_config_draft_writer`   | Each person who made, changed or discarded the draft                                                                                        |
+| `drive_config_record_request` | 1 row for each send: the draft with its revision, the hashes of its texts, the sender, the reason, the state, the tries and the result code |
+| `drive_config_alert`          | 1 row for each alert to 1 super admin (see [The alerts to the super admins](#the-alerts-to-the-super-admins))                               |
 
-- Only the login `prb_admin` has rights on the 3 tables. No login can delete a row. A wrong draft
-  gets the state `discarded`.
+- The login `prb_admin` writes the 3 tables; `prb_recorder` reads them and changes only the state of a
+  draft. No login can delete a row. A wrong draft gets the state `discarded`.
+- `prb_admin` adds a request, and can only cancel one that waits. `prb_recorder` changes the state of a
+  request and cannot add one. The state of a request is `queued`, `running`, `recorded`, `refused`,
+  `failed` or `cancelled`. An end state never changes.
+- Triggers of the database check each change of a state for the 2 logins. A sent draft cannot change, and
+  it is `recorded` only when its request is `recorded`.
+- `prb_recorder` is not a member of another role. It connects only to `prb_central`. It can add a version with its test set and
+  audit events, but it cannot make a database, publish a version or read a name or an e-mail address of the staff.
 - The database writes the writer rows with the trigger `drive_config_draft_writer_set`. The trigger
   refuses a change when the last writer is not the person of the audit context (SQLSTATE `42501`).
 - **Order of the migrations.** The migrations 0035 and 0036 (R1-115 and R1-116) must be in the
   release before 0037, or in the same release. A database that already has 0037 refuses them later
   with `migration_order`.
-- The login `prb_admin` must be there before the migration: run `cli bootstrap` first (runbook 27).
-- Each save writes the full old and new configuration (13 to 28 KB each) to `audit_change`. A start
-  also writes the test candidates.
+- The login `prb_admin` must be there before 0037 (runbook 27), and the login `prb_recorder` before 0038
+  (runbook 28): run `cli bootstrap` first.
+- Each save writes the full old and new configuration (13 to 28 KB each) to `audit_change`. A start,
+  an accept and a move to another version also write the test candidates.
 
-### The limits of a start
+### The limits of the drafts
 
-- At most 20 drafts can be open at the same time (`config_draft_open_limit`).
+- At most 20 drafts can be open at the same time (`config_draft_open_limit`). A sent draft counts.
 - 1 person can start at most 20 drafts in 24 hours (`config_draft_day_limit`). A discarded draft
   counts.
+- 1 person can send at most 20 drafts in 24 hours (`config_draft_send_limit`). A cancelled send counts.
+- 1 accept can have at most 1,000 results.
+- The body of a save of the seat matrix can have 512 KiB. The configuration can have 1 MiB and the file of
+  the test candidates 8 MiB (`config_draft_too_large`).
 
 ### Routes of the configuration drafts
 
 The routes are in the admin group. A role that is not in the table gets `403` and no audit event.
 The object of each event is `drive_config_draft`, with the ID of the draft.
 
-| Route                                     | Roles                      | Body                                                                                     | Audit action                   |
-| ----------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ |
-| `GET /admin/v1/drive-drafts`              | `super_admin`, `prb_admin` | None                                                                                     | `drive_config_draft.list_read` |
-| `GET /admin/v1/drive-drafts/:id`          | `super_admin`, `prb_admin` | None                                                                                     | `drive_config_draft.read`      |
-| `GET /admin/v1/drive-drafts/:id/check`    | `super_admin`, `prb_admin` | None                                                                                     | `drive_config_draft.checked`   |
-| `POST /admin/v1/drive-drafts`             | `super_admin`              | `{ "sourceDrive", "sourceVersion", "driveCode" }`                                        | `drive_config_draft.started`   |
-| `POST /admin/v1/drive-drafts/:id/basic`   | `super_admin`              | `{ "revision", "part", "<part>" }`: 1 of `names`, `dates`, `editWindow`, `posts`, `fees` | `drive_config_draft.saved`     |
-| `POST /admin/v1/drive-drafts/:id/discard` | `super_admin`              | `{ "revision", "reason" }`                                                               | `drive_config_draft.discarded` |
+| Route                                            | Roles                                                           | Body                                                                                     | Audit action                                        |
+| ------------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `GET /admin/v1/drive-drafts`                     | `super_admin`, `prb_admin`                                      | None                                                                                     | `drive_config_draft.list_read`                      |
+| `GET /admin/v1/drive-drafts/:id`                 | `super_admin`, `prb_admin`                                      | None                                                                                     | `drive_config_draft.read`                           |
+| `GET /admin/v1/drive-drafts/:id/check`           | `super_admin`, `prb_admin`                                      | None                                                                                     | `drive_config_draft.checked`                        |
+| `GET /admin/v1/drive-drafts/:id/seat-matrix`     | `super_admin`, `prb_admin`                                      | None                                                                                     | `drive_config_draft.read` with `part` `seatMatrix`  |
+| `GET /admin/v1/drive-drafts/:id/results`         | `super_admin`, `prb_admin`                                      | None                                                                                     | `drive_config_draft.results_read`                   |
+| `POST /admin/v1/drive-drafts`                    | `super_admin`                                                   | `{ "sourceDrive", "sourceVersion", "driveCode" }`                                        | `drive_config_draft.started`                        |
+| `POST /admin/v1/drive-drafts/:id/basic`          | `super_admin`                                                   | `{ "revision", "part", "<part>" }`: 1 of `names`, `dates`, `editWindow`, `posts`, `fees` | `drive_config_draft.saved`                          |
+| `POST /admin/v1/drive-drafts/:id/seat-matrix`    | `super_admin`                                                   | `{ "revision", "kinds", "posts" }`: the whole seat matrix                                | `drive_config_draft.saved` with `part` `seatMatrix` |
+| `POST /admin/v1/drive-drafts/:id/results/accept` | `super_admin`                                                   | `{ "revision", "reason", "candidateIds" }`                                               | `drive_config_draft.results_accepted`               |
+| `POST /admin/v1/drive-drafts/:id/send`           | `super_admin`, with a second factor that is less than 300 s old | `{ "revision", "reason" }`                                                               | `drive_config_draft.sent`                           |
+| `POST /admin/v1/drive-drafts/:id/send/cancel`    | `super_admin`                                                   | `{ "requestId" }`                                                                        | `drive_config_draft.send_cancelled`                 |
+| `POST /admin/v1/drive-drafts/:id/next-version`   | `super_admin`                                                   | `{ "revision" }`                                                                         | `drive_config_draft.version_moved`                  |
+| `POST /admin/v1/drive-drafts/:id/discard`        | `super_admin`                                                   | `{ "revision", "reason" }`                                                               | `drive_config_draft.discarded`                      |
 
 A wrong value of a save (for example a closing time before the opening time) is stored: the check
 shows the error. A wrong form of the body gives `400`.
 
-| Error code                  | Status | Cause                                                                               |
-| --------------------------- | ------ | ----------------------------------------------------------------------------------- |
-| `config_draft_not_found`    | 404    | There is no draft with this ID                                                      |
-| `version_not_found`         | 404    | The source version is not recorded                                                  |
-| `config_draft_changed`      | 409    | The draft changed after it was read. Read it again                                  |
-| `config_draft_closed`       | 409    | The draft is discarded                                                              |
-| `config_draft_exists`       | 409    | The drive code has an open draft. The body also has `draftId`                       |
-| `config_draft_open_limit`   | 409    | 20 drafts are open. Discard the drafts that nobody uses                             |
-| `drive_exists`              | 409    | The new drive code has a recorded version                                           |
-| `version_unreadable`        | 409    | The stored content of the source cannot be loaded; tell the technical team          |
-| `config_draft_code_invalid` | 422    | The drive code does not have the form of a drive code                               |
-| `config_draft_invalid`      | 422    | The post rows or the fee rows do not belong to the stored rows                      |
-| `config_draft_too_large`    | 422    | The configuration is larger than 1 MiB                                              |
-| `test_candidates_missing`   | 422    | The source has no stored test set. Run `record` for the same file again (runbook 9) |
-| `config_draft_day_limit`    | 429    | The person started 20 drafts in 24 hours. `Retry-After: 3600`                       |
+The answer of 1 draft also has `request` (the newest request with its state and its result code, with no
+reason), `database` (`none`, `creating`, `ready` or `failed`) and `newerVersion` (the highest version of the
+drive that the draft does not contain, or `null`).
 
-A discard also gives `reason_required` and `reason_too_long` (`422`). The log lines are
-`drive_draft_saved` and `drive_draft_discarded` (info: `accountId`, `draftId`, `requestId`, and the
-`part` of a save) and `drive_draft_error` (error: the answer is `500`). No line has a value of the
-draft or a reason.
+| Error code                    | Status | Cause                                                                                                    |
+| ----------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `config_draft_not_found`      | 404    | There is no draft with this ID                                                                           |
+| `version_not_found`           | 404    | The source version is not recorded                                                                       |
+| `config_draft_changed`        | 409    | The draft changed after it was read. Read it again                                                       |
+| `config_draft_closed`         | 409    | The draft is not open: it is sent, recorded or discarded                                                 |
+| `config_draft_send_closed`    | 409    | The request does not wait any more, or it is not the newest one                                          |
+| `config_draft_version_free`   | 409    | The version of the draft is still free: no move is necessary                                             |
+| `config_draft_exists`         | 409    | The drive code has an open or a sent draft. The body also has `draftId`                                  |
+| `config_draft_open_limit`     | 409    | 20 drafts are open or sent. Discard the drafts that nobody uses                                          |
+| `drive_exists`                | 409    | The new drive code has a recorded version, or a draft from another drive cannot move to the next version |
+| `version_unreadable`          | 409    | The stored content of the source cannot be loaded; tell the technical team                               |
+| `config_draft_code_invalid`   | 422    | The drive code does not have the form of a drive code                                                    |
+| `config_draft_invalid`        | 422    | The post rows, the fee rows or the seat matrix do not belong to the stored draft                         |
+| `config_draft_too_large`      | 422    | The configuration is larger than 1 MiB, or the test candidates are larger than 8 MiB                     |
+| `config_draft_not_passed`     | 422    | The check of the send did not pass                                                                       |
+| `config_draft_not_acceptable` | 422    | A loader error, a file error or a gap: nothing can be accepted                                           |
+| `config_draft_result_unknown` | 422    | A test candidate of the accept has no changed result now                                                 |
+| `test_candidates_missing`     | 422    | The source has no stored test set. Run `record` for the same file again (runbook 9)                      |
+| `config_draft_day_limit`      | 429    | The person started 20 drafts in 24 hours. `Retry-After: 3600`                                            |
+| `config_draft_send_limit`     | 429    | The person sent 20 drafts in 24 hours. `Retry-After: 3600`                                               |
+
+A discard, an accept and a send also give `reason_required` and `reason_too_long` (`422`). A send with an
+old second factor gives `403` `second_factor_required`. A body of the seat matrix that is too long gives `413`
+`payload_too_large`. The log lines are `drive_draft_saved`, `drive_draft_results_accepted`,
+`drive_draft_sent`, `drive_draft_send_cancelled`, `drive_draft_version_moved` and `drive_draft_discarded`
+(info: `accountId`, `draftId`, `requestId`, and the `part` of a save) and `drive_draft_error` (error: the
+answer is `500`). No line has a value of the draft or a reason.
+
+### The recorder
+
+`apps/recorder` is 1 process with no port and no Redis. It looks for a request each 5 s and takes 1 at a time.
+It trusts no value of the API:
+
+- The draft is still the one that was sent (the 3 hashes), and the sender is an active super admin.
+- The drive code is not in `RECORDER_RESERVED_DRIVE_CODES`.
+- The draft differs from its source version only in the parts that the console can change.
+- The loader, the test candidates and the area codes of the master data give no error. This check runs in
+  its own thread with a limit of 60 s and 512 MB.
+- The drive database is `ready`, and the version is the next one.
+
+It never makes a drive database. The end of a request writes 1 audit event with the sender as the actor:
+`drive_config_draft.recorded` or `drive_config_draft.record_refused` (with the result code). The claim of a
+request writes no event, only the `audit_change` row.
+
+After a fault (for example no connection), the same request gets a new try after 1 minute, then after 2
+minutes, and so on. A request has at most 5 tries. Then it ends with `too_many_attempts`. A run ends after 8
+minutes. When the process stops in a run, the request gets a new try 10 minutes after its claim. A
+version is never recorded 2 times.
+
+| Log event                    | Level                               | What it means and what to do                                                                                                                        |
+| ---------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recorder_request_done`      | info; error for `too_many_attempts` | A request has its end. `code` is `recorded` or the result code. The page of the draft says what to do.                                              |
+| `recorder_request_lost`      | warn                                | Another run has the request. No action.                                                                                                             |
+| `recorder_fault`             | error                               | A fault, with a connection code or `sqlState`. The recorder tries again. Check the database when the line comes again.                              |
+| `recorder_run_timeout`       | error                               | A run took more than 8 minutes. The recorder opens a new connection and tries again. Check the database for a lock or a dead connection.            |
+| `recorder_no_reserved_codes` | warn                                | At the start: `RECORDER_RESERVED_DRIVE_CODES` is empty. Check that this is correct.                                                                 |
+| `recorder_stopped`           | error                               | The process ends with exit code 1. `not_record_login`: the URL does not have the login `prb_recorder`. `unexpected_error`: tell the technical team. |
+
+A line can have the request ID, the draft ID, the drive code, the version, a code and an SQLSTATE. It never
+has a text of the draft or a reason. A bad setting ends the process with exit code 1, and the message names
+the setting.
+
+### The alerts to the super admins
+
+The database writes 1 row of `drive_config_alert` for each active super admin when a version is recorded
+(also with the command `record`) and when a version becomes `published`. The row is in the transaction of the change, so the API
+cannot leave it out, and a fault of the e-mail never stops the change. The job `drive-alert` of the worker
+(the queue `drive-alert`, each 60 s) sends 1 e-mail for each row: `staff_config_recorded_email` or
+`staff_config_published_email`, with the drive code, the version and the time. A person who is no active super
+admin at that moment gets no e-mail.
+
+| Log event                | Level | What it means and what to do                                                                                                                                          |
+| ------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drive_alert_disabled`   | warn  | Worker, at the start: `SMS_ADAPTER` and `EMAIL_ADAPTER` are not set. The alerts wait.                                                                                 |
+| `drive_alert_refused`    | error | The e-mail address of the person (`staffId`) is not valid for the sender. This alert is not sent again: correct the address of the staff account and tell the person. |
+| `drive_alert_not_added`  | error | A fault of the code, for example of a template. The alert waits. Tell the technical team.                                                                             |
+| `drive_alert_job_failed` | error | The queue or the database did not answer. The next run tries again.                                                                                                   |
+
+### Limits of the record process
+
+- The second factor and the person of the request come from the API. A person who controls the admin group
+  of the API can choose the names, the dates, the posts, the seats, the fees and the expected results of
+  a new version. The recorder refuses a change of the other parts of the configuration.
+- A person who controls an API group or the worker can stop an alert: the login `prb_app` can mark an
+  alert as sent. The audit log keeps each step.
+- The triggers do not stop the owner role of the database.
 
 ## Telemetry
 
@@ -5209,7 +5392,9 @@ stop (`SIGTERM` or `SIGINT`) a service sends its last spans (5 s at most), then 
 ### Service names
 
 The resource attribute `service.name` is `prb-api-candidate` (the candidate group),
-`prb-api-admin` (the admin group), `prb-otp` (the OTP service) or `prb-worker` (the worker).
+`prb-api-admin` (the admin group), `prb-otp` (the OTP service), `prb-worker` (the worker) or
+`prb-recorder` (the recorder, R1-108). The recorder reads the same settings, but it makes no span and no
+metric of its own yet.
 
 ### Traces
 
@@ -5284,16 +5469,16 @@ search all outputs for these values, and `packages/repo-tests` checks the source
    - A new view also gets `INSERT`, `UPDATE` and `DELETE` for `prb_app` from the default
      privileges. Revoke them in the same file.
    - No flat view in a file. The tool makes `v_application`.
-4. Roles are per server. Run `cli bootstrap` with the same 4 passwords on each server that holds a
+4. Roles are per server. Run `cli bootstrap` with the same 5 passwords on each server that holds a
    drive database: before `create-drive --host` on that server, and again on each password
-   change. A new password for `prb_app`, `prb_admin`, `prb_migrator` or `prb_otp_dir`: run `cli bootstrap` with the new values
+   change. A new password for `prb_app`, `prb_admin`, `prb_migrator`, `prb_otp_dir` or `prb_recorder`: run `cli bootstrap` with the new values
    on each server, then start the services again with the new URL.
 5. The SQL team (R1-33) uses `v_application` through the role `prb_read`.
 6. A registry row (`drive_database`) can stay in the state `creating` if a process stops between
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
    R1-10 and R1-32. Do not change the row by hand without the project owner.
-7. `cli bootstrap` sends the 4 passwords as bound parameters of `set_config`; the server builds
+7. `cli bootstrap` sends the 5 passwords as bound parameters of `set_config`; the server builds
    the `ALTER ROLE` statement. In that transaction it turns off `log_statement` and
    `log_min_duration_statement`. When `ALTER ROLE` fails with an error or is cancelled (a password
    policy such as `passwordcheck`, a `statement_timeout`, a wait on another `ALTER ROLE`,
@@ -5438,6 +5623,7 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     and the worker. The endpoint is a collector in the private network. Do not put a user name or
     a password in the URL. Check after a deployment that each of the 4 service names
     (`prb-api-candidate`, `prb-api-admin`, `prb-otp`, `prb-worker`) sends spans.
+    The recorder (`prb-recorder`, R1-108) sends no span yet.
 18. **The deployment of R1-29.** (a) `pnpm --filter @prb/db migrate`: the central migration
     `0012_drive_config_publish`. (b) For each version that a release before R1-29 recorded, run
     `record` with the same file again (point 9). The command stores the missing test set and writes
@@ -5531,6 +5717,39 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     To go back: start the old release of the admin group with the URL of `prb_app`. The migrations
     can stay. On a new server, do the steps of "Run locally" with real passwords; no more step is
     necessary.
+
+28. **The deployment of R1-108 and the record of a draft.** The recorder gets the database login
+    `prb_recorder`. Do the steps in this order.
+    1. Put a new password for `prb_recorder` in the secret manager. If the server has a list of
+       permitted logins, add `prb_recorder` for the server of `prb_central`.
+    2. Run `cli bootstrap` with `PRB_RECORDER_PASSWORD` on **each** server that holds `prb_central` or a
+       drive database. Give the present passwords for the other logins.
+    3. Run `pnpm --filter @prb/db migrate`: central `0038_drive_config_record`. Without step 2 it fails,
+       because the role `prb_recorder` does not exist, and changes nothing.
+    4. Deploy the admin group and the worker of this release, then the console.
+    5. Start the recorder: 1 container in the private network, with `RECORDER_DATABASE_URL`,
+       `RECORDER_RESERVED_DRIVE_CODES` and `LOG_LEVEL`. `RECORDER_RESERVED_DRIVE_CODES` must be there. Empty means
+       "no reserved code", and the log then has the line `recorder_no_reserved_codes`. Do not give it
+       `MIGRATION_DATABASE_URL`. Use a direct connection or a pool in session mode, because the recorder
+       holds a lock of the session. It has no port, so check its log and not a health address.
+
+    **A new drive.** Before the first send, an operator makes the drive database with
+    `pnpm --filter @prb/db cli create-drive <code>` and `MIGRATION_DATABASE_URL`. Then a super admin sends the
+    draft. Do not give the migration login to a service.
+    - The state `failed`: repair the cause, then run the same `create-drive` again.
+    - The state `creating`: another `create-drive` runs now, or it stopped halfway. When no command runs, see
+      entry 6.
+
+    **A request that waits for more than some minutes.** Check that the recorder runs, then its log: `recorder_fault` (the
+    database does not answer or refuses), `recorder_stopped` (wrong login) or `recorder_run_timeout` (a run took
+    8 minutes). A super admin can cancel a request that waits. `too_many_attempts`: 5 tries failed. Find
+    the cause in the `recorder_fault` lines of this request, repair it, then a super admin sends the draft
+    again.
+
+    **The line `drive_alert_refused`** of the worker: the e-mail address of a super admin is not valid.
+    Correct the staff address and tell the person about the version; this alert is not sent again.
+
+    To go back: cancel the requests that wait, then stop the recorder. The migration can stay.
 
 ## Source control
 
