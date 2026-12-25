@@ -48,12 +48,12 @@ EFR in any file. See "Owner questions".
 
 Each task: the failing tests (`test(red)`), the code, commit and push.
 
-- [ ] **Task 1:** TC-R1-84-01 to -04. The 2 migrations.
-- [ ] **Task 2:** TC-R1-84-05 to -10. `packages/summary`.
-- [ ] **Task 3:** TC-R1-84-11, -12, TC-R1-86-01 to -03. `apps/api/src/applications`.
-- [ ] **Task 4:** TC-R1-85-01 to -20. `apps/api/src/application`.
-- [ ] **Task 5:** TC-R1-85-21 to -24. `packages/application`, `apps/portal`, `packages/ui/i18n`.
-- [ ] **Task 6:** TC-R1-84-13, TC-R1-85-25, the pictures, the README, the roadmap rows.
+- [x] **Task 1:** TC-R1-84-01 to -04. The 2 migrations.
+- [x] **Task 2:** TC-R1-84-05 to -10. `packages/summary`.
+- [x] **Task 3:** TC-R1-84-11, -12, TC-R1-86-01 to -03. `apps/api/src/applications`.
+- [x] **Task 4:** TC-R1-85-01 to -20. `apps/api/src/application`.
+- [x] **Task 5:** TC-R1-85-21 to -24. `packages/application`, `apps/portal`, `packages/ui/i18n`.
+- [x] **Task 6:** TC-R1-84-13, TC-R1-85-25, the pictures, the README, the roadmap rows.
 - [ ] **Task 7:** the item gate, then the draft pull request.
 
 ## Owner questions
