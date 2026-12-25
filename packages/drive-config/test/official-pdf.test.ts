@@ -131,7 +131,7 @@ afterAll(async () => {
 });
 
 describe('R1-131 the store of the official PDF', () => {
-  it('TC-R1-131-07 and 09 the start: an unknown drive, a bad code, the limit of 1 hour', async () => {
+  it('TC-R1-131-07 and TC-R1-131-09 the start: an unknown drive, a bad code, the limit of 1 hour', async () => {
     for (const driveCode of ['no_drive', "x'; --"]) {
       expect(await start(newId(), { driveCode })).toEqual({ ok: false, code: 'drive_not_found' });
     }
@@ -191,7 +191,7 @@ describe('R1-131 the store of the official PDF', () => {
     expect(await approve(second)).toEqual({ ok: false, code: 'official_pdf_changed' });
   });
 
-  it('TC-R1-131-08 and 15 1 PDF waits, also with confirms at the same time', async () => {
+  it('TC-R1-131-08 and TC-R1-131-15 1 PDF waits, also with confirms at the same time', async () => {
     const [a, b] = [newId(), newId()];
     await start(a);
     await start(b);

@@ -65,6 +65,9 @@ describe('R1-131 the route of the PDF', () => {
   /** The answer of the PDF route of the API. */
   let link: () => Response;
 
+  /** A link that the API made now, with a life of these seconds. */
+  const linkFor = (seconds: number): Response =>
+    json(200, { url: LINK, expiresAt: new Date(Date.now() + seconds * 1000).toISOString() });
   const json = (status: number, body: unknown): Response =>
     new Response(JSON.stringify(body), { status });
   const linkCalls = (): string[] =>
@@ -83,7 +86,7 @@ describe('R1-131 the route of the PDF', () => {
     const advertisements = answer.advertisements.map((ad) =>
       ad.driveCode === CODE ? { ...ad, officialPdf: PDF } : ad,
     );
-    link = () => json(200, { url: LINK, expiresAt: C1 });
+    link = () => linkFor(60);
     fetchMock.mockImplementation((url) =>
       Promise.resolve(
         (url as string).includes('pdf') ? link() : json(200, { ...answer, advertisements }),
@@ -118,6 +121,17 @@ describe('R1-131 the route of the PDF', () => {
     expect(linkCalls()).toHaveLength(2);
   });
 
+  it('TC-R1-131-26 a link with a short life is shared for 1 third of its life only', async () => {
+    link = () => linkFor(9);
+    await open(CODE);
+    await vi.advanceTimersByTimeAsync(2_900);
+    await open(CODE);
+    expect(linkCalls()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(200);
+    await open(CODE);
+    expect(linkCalls()).toHaveLength(2);
+  });
+
   it('TC-R1-131-27 another method: 405 and no link', () => {
     for (const route of [enRoute, bnRoute]) {
       const res = route.HEAD();
@@ -140,15 +154,16 @@ describe('R1-131 the route of the PDF', () => {
       () => json(503, { error: 'storage_unavailable' }),
       () => json(200, { url: 'javascript:alert(1)', expiresAt: C1 }),
       () => json(200, {}),
+      () => json(200, { url: LINK, expiresAt: 'soon' }),
     ]) {
       link = bad;
       const res = await open(CODE);
       expect(res.headers.get('location')).toBe(`/drives/${CODE}?pdf=unavailable`);
     }
     // A failed link is not kept.
-    link = () => json(200, { url: LINK, expiresAt: C1 });
+    link = () => linkFor(60);
     expect((await open(CODE)).headers.get('location')).toBe(LINK);
-    expect(lines.filter((line) => line.includes('official_pdf_failed'))).toHaveLength(3);
+    expect(lines.filter((line) => line.includes('official_pdf_failed'))).toHaveLength(4);
     expect(lines.join('')).not.toContain('X-Amz');
   });
 });

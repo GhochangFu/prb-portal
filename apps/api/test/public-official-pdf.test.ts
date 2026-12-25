@@ -97,7 +97,7 @@ const open = (c: ApiApp, code: string, ip?: string): Promise<request.Response> =
   get(c, `${ADS}/${code}/official-pdf`, ip);
 
 describe('R1-131 the public official PDF', () => {
-  it('TC-R1-131-20 and 22 the facts of the public PDF only, and a link that gives the file', async () => {
+  it('TC-R1-131-20 the facts of the public PDF only', async () => {
     const w = world();
     setClock(w, C3);
     await seedPdf('wbp_si_2024', 'waiting');
@@ -117,7 +117,14 @@ describe('R1-131 the public official PDF', () => {
     for (const text of ['files/', uploadId, sha(FILE), 'HIDDEN']) {
       expect(list.text).not.toContain(text);
     }
+  });
 
+  it('TC-R1-131-22 a link with a short life gives the file, with no cookie', async () => {
+    const w = world();
+    setClock(w, C3);
+    await seedPdf(CODE, 'public');
+    const c = await w.c();
+    await clearCache(c);
     const res = await open(c, CODE);
     expect(res.status, res.text).toBe(200);
     expect(Object.keys(res.body as object).sort()).toEqual(['expiresAt', 'url']);

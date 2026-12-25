@@ -208,7 +208,7 @@ describe('R1-131 the upload of the official PDF', () => {
     expect(await w.auditEvents('official_pdf.refused')).toHaveLength(3);
   });
 
-  it('TC-R1-131-12 and 15 a good PDF waits; the same confirm again changes nothing', async () => {
+  it('TC-R1-131-12 and TC-R1-131-15 a good PDF waits; the same confirm again changes nothing', async () => {
     const w = world();
     const id = await put(w);
     const results = await Promise.all([1, 2].map(() => act(w, 'SA1', id, 'confirm')));
@@ -303,6 +303,26 @@ describe('R1-131 the approval, the removal and the reads', () => {
     expect(await w.auditEvents('official_pdf.file_read')).toHaveLength(1);
     const missing = await w.send('PA1', 'get', `${pathOf()}/${'a'.repeat(26)}/link`);
     expectError(missing, 404, 'upload_not_found');
+  });
+
+  it('TC-R1-131-14 a public PDF: the state has the approver, and the link gives the file', async () => {
+    const w = world();
+    const id = await waiting(w);
+    expect((await act(w, 'SA2', id, 'approve')).status).toBe(200);
+    const res = await w.send('PA1', 'get', pathOf());
+    const { account } = w.account('SA2');
+    expect(res.body).toMatchObject({
+      waiting: null,
+      public: {
+        uploadId: id,
+        approvedBy: { id: account.id, name: account.name },
+        approvedAt: w.now().toISOString(),
+      },
+    });
+    const link = await w.send('PA1', 'get', `${pathOf()}/${id}/link`);
+    expect(link.status, link.text).toBe(200);
+    const file = await fetch((link.body as { url: string }).url);
+    expect(sha(new Uint8Array(await file.arrayBuffer()))).toBe(sha(FILE));
   });
 
   it('TC-R1-131-16 another super admin approves; the old public PDF is replaced', async () => {
