@@ -27,6 +27,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import type { EditView } from '../../../lib/edit-view';
+import { helpdeskContact } from '../../../lib/helpdesk-contact';
 import type { FieldConfig } from '../display';
 import { FieldControl } from '../FieldControl';
 import { readSectionValues } from '../formValues';
@@ -105,7 +106,7 @@ export function EditForm({ lang, edit }: { lang: Lang; edit: EditView }): ReactE
             // The box takes the focus, and a screen reader reads it then (as the submit notice).
             <div id={NOTICE_ID} className="rb-notice-wrap" tabIndex={-1} ref={noticeRef}>
               <Notice tone={notice.tone}>
-                <p>{t(lang, notice.key)}</p>
+                <p>{t(lang, notice.key, { contact: helpdeskContact() })}</p>
               </Notice>
             </div>
           )}

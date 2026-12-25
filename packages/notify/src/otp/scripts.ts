@@ -3,7 +3,8 @@
 // of the service clock. A decision never uses a Redis TTL: the TTLs only remove old keys.
 
 // A request. It checks the 4 limits first, and changes no key when a limit refuses the request.
-// Result: {1, 0} (accepted) or {0, wait in ms} (refused; the longest wait of the limits).
+// Result: {1, 0, 0} (accepted) or {0, wait in ms, day} (refused; the longest wait of the limits; day is 1
+// when the limit of the day of the recipient refuses it).
 export const OTP_REQUEST_LUA = `
 -- KEYS: 1 state, 2 cooldown, 3 recipient counter, 4 IP counter, 5 recipient day counter
 -- ARGV: 1 now, 2 cooldown end, 3 recipient limit, 4 recipient window end, 5 IP limit,
@@ -20,10 +21,12 @@ end
 if tonumber(redis.call('GET', KEYS[4]) or '0') >= tonumber(ARGV[5]) then
   wait = math.max(wait, tonumber(ARGV[6]) - now)
 end
+local day = 0
 if tonumber(redis.call('GET', KEYS[5]) or '0') >= tonumber(ARGV[13]) then
+  day = 1
   wait = math.max(wait, tonumber(ARGV[14]) - now)
 end
-if wait > 0 then return {0, wait} end
+if wait > 0 then return {0, wait, day} end
 redis.call('DEL', KEYS[1])
 redis.call('HSET', KEYS[1], 'hash', ARGV[7], 'expiresAt', ARGV[8], 'tries', '0')
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[9]))
@@ -31,7 +34,7 @@ redis.call('SET', KEYS[2], ARGV[2], 'EX', tonumber(ARGV[10]))
 if redis.call('INCR', KEYS[3]) == 1 then redis.call('EXPIRE', KEYS[3], tonumber(ARGV[11])) end
 if redis.call('INCR', KEYS[4]) == 1 then redis.call('EXPIRE', KEYS[4], tonumber(ARGV[12])) end
 if redis.call('INCR', KEYS[5]) == 1 then redis.call('EXPIRE', KEYS[5], tonumber(ARGV[15])) end
-return {1, 0}
+return {1, 0, 0}
 `;
 
 // A try of a verify. It counts the try on the verify IP counter and on the state. The try that

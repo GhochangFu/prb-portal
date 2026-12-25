@@ -25,8 +25,8 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
   Indian day (from 00:00 IST), as for the day limits of the password change and the contact change. It
   counts the codes of all purposes of 1 recipient but `contact_request`. The same atomic script checks it, so a refused request
   changes no key. The limits of the R1-105 codes (staff change of contact details,
-  `contact_request`) do not change. The reset and the other purposes share the counts of 1 hour and of
-  1 day. Owner question.
+  `contact_request`) do not change. The owner decided 15 codes for
+  1 recipient, so the reset and the other purposes share the counts of 1 hour and of 1 day.
 - **D5 Countdown.** A wait can now be longer than 1 hour. The 2 countdowns show hours from 1 hour.
 - **D6 Help page (owner decision of 2026-12-25).** The help text also names the limit of the day. The portal
   server reads `OTP_RECIPIENT_DAY_LIMIT`, as the other settings of R1-104. The English text is version 5.
@@ -49,9 +49,9 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
 - [x] **Task 4 (countdown):** TC-R1-122-12. `apps/portal/lib/account-format.ts`,
       `packages/ui/src/form/OtpInput.tsx`.
 - [x] **Task 5:** the README, the answers in the security test document, the roadmap row.
-- [ ] **Task 7 (message at the limit of the day):** TC-R1-122-14 to -17. `packages/notify/src/otp`,
+- [x] **Task 7 (message at the limit of the day):** TC-R1-122-14 to -17. `packages/notify/src/otp`,
       `apps/otp`, `contact-change.service.ts`, `application-edit.service.ts`, the account screens and the edit
       screen of the portal.
-- [ ] **Task 8 (help page):** TC-R1-122-18. `portal-env.ts`, `text-values.ts`, `help.json`, `.env.example`,
+- [x] **Task 8 (help page):** TC-R1-122-18. `portal-env.ts`, `text-values.ts`, `help.json`, `.env.example`,
       the README.
 - [x] **Task 6:** the item gate, then the draft pull request.

@@ -184,9 +184,9 @@ export class ContactChangeService {
         // then comes back at the end of the IST day.
         await place?.release().catch(() => undefined);
         line('limited');
-        throw new CodedHttpException(429, 'too_many_requests', {
-          retryAfterSeconds: result.retryAfterSeconds,
-        });
+        // The limit of the day of the codes has its own code: the portal then names the helpdesk (R1-122).
+        const code = result.dayLimit ? 'daily_limit_reached' : 'too_many_requests';
+        throw new CodedHttpException(429, code, { retryAfterSeconds: result.retryAfterSeconds });
       }
       line('accepted');
       return {

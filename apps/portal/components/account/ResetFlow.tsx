@@ -8,6 +8,7 @@ import { type ReactElement, type SyntheticEvent, useEffect, useRef, useState } f
 import { completeReset, requestResetOtp, verifyResetOtp } from '../../lib/account-api.client';
 import { checkLogin, checkNewPassword } from '../../lib/account-rules';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
+import { helpdeskContact } from '../../lib/helpdesk-contact';
 import { withBotCheck } from '../../lib/bot-check.client';
 import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { useBusy } from '../../lib/use-busy';
@@ -239,6 +240,12 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
             action={action}
             hint={at(lang, 'account.reset.sent')}
           />
+          {/* After each send, with and without an account: C never says that a limit is reached. */}
+          {sent ? (
+            <p className="rb-hint">
+              {at(lang, 'account.reset.noCode', { contact: helpdeskContact() })}
+            </p>
+          ) : null}
         </section>
       ) : null}
       {step === 'password' ? (

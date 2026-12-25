@@ -114,9 +114,9 @@ export class OtpController {
           resendAfterSeconds: resendCooldownSeconds,
         };
       }
-      throw new CodedHttpException(429, 'too_many_requests', {
-        retryAfterSeconds: result.retryAfterSeconds,
-      });
+      // The limit of the day has its own code: the portal then names the helpdesk (R1-122).
+      const code = result.dayLimit ? 'daily_limit_reached' : 'too_many_requests';
+      throw new CodedHttpException(429, code, { retryAfterSeconds: result.retryAfterSeconds });
     }
     this.logger.info({ ...fields, result: 'accepted', requestId }, 'otp request');
     return {

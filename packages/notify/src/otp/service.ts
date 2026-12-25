@@ -33,7 +33,8 @@ export interface OtpTarget {
 
 export type OtpRequestResult =
   | { status: 'accepted'; expiresInSeconds: number; resendAfterSeconds: number }
-  | { status: 'limited'; retryAfterSeconds: number };
+  // dayLimit: the recipient has no more codes in this Indian day (R1-122).
+  | { status: 'limited'; retryAfterSeconds: number; dayLimit?: true };
 
 export type OtpVerifyResult =
   | { verified: true; verificationToken: string }
@@ -185,7 +186,10 @@ export function createOtpService(deps: {
           DAY_SECONDS + CLEAN_UP_SECONDS,
         ),
       );
-      if (resultNumber(result[0]) !== 1) return retryAfter(resultNumber(result[1]));
+      if (resultNumber(result[0]) !== 1) {
+        const limited = retryAfter(resultNumber(result[1]));
+        return resultNumber(result[2]) === 1 ? { ...limited, dayLimit: true } : limited;
+      }
       if (send) {
         await notifier.enqueue({
           templateCode: `otp_${target.purpose}_${target.channel}`,

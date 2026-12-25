@@ -61,6 +61,7 @@ export interface TextSettings {
   otpResendCooldownSeconds: number;
   otpRecipientLimit: number;
   otpRecipientWindowSeconds: number;
+  otpRecipientDayLimit: number;
   sessionIdleSeconds: number;
   sessionAbsoluteSeconds: number;
   loginTrustSeconds: number;
@@ -108,6 +109,12 @@ export function textSettings(): TextSettings {
       process.env.OTP_RECIPIENT_WINDOW_SECONDS,
       5,
       [600, 86400, 3600],
+    ),
+    otpRecipientDayLimit: wholeNumber(
+      'OTP_RECIPIENT_DAY_LIMIT',
+      process.env.OTP_RECIPIENT_DAY_LIMIT,
+      5,
+      [1, 100, 15],
     ),
     sessionIdleSeconds: wholeNumber(
       'SESSION_IDLE_SECONDS',
