@@ -442,14 +442,28 @@ describe('the OTP service on Redis', () => {
       expect(await request(change)).toEqual({
         status: 'limited',
         retryAfterSeconds: day - 3 * 3600,
+        dayLimit: true,
       });
     }
     expect(await w.dump()).toBe(before);
     expect(await request({ recipient: '9876500003' })).toEqual(ACCEPTED);
     w.at(day - 1);
-    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 1 });
+    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 1, dayLimit: true });
     w.at(day);
     expect(await request()).toEqual(ACCEPTED);
+  });
+
+  it('TC-R1-122-14 only the limit of the day marks a refusal', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_LIMIT: '2', OTP_RECIPIENT_DAY_LIMIT: '3' });
+    const marks: unknown[] = [];
+    // Accepted, the wait time, accepted, the limit of 1 hour, accepted, the limit of the day.
+    for (const at of [0, 30, 60, 120, 3600, 3660]) {
+      w.at(at);
+      const result = await request();
+      marks.push(result.status === 'limited' ? Object.hasOwn(result, 'dayLimit') : 'accepted');
+    }
+    expect(marks).toEqual(['accepted', false, 'accepted', false, 'accepted', true]);
   });
 
   it('TC-R1-122-08 requests at the same time do not pass the limit of the day', async () => {

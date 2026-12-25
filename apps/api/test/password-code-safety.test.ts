@@ -187,4 +187,19 @@ describe('the limit of the codes of 1 day', () => {
     // 3 more requests for A1, and 1 more for each of the 2 other logins.
     expect(eventsOf(c, 'password_reset_limited')).toHaveLength(5);
   });
+
+  it('TC-R1-122-15 the contact change names the limit of the day', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_DAY_LIMIT: '1' });
+    await w.seedA1();
+    const c = await w.c();
+    const cookie = await w.login(c, MOBILE, P1);
+    const body = { channel: 'sms', target: 'old', newValue: '9876500003' };
+    const ask = () => c.send('post', '/candidate/v1/account/contact-change/otp', { body, cookie });
+    expect((await ask()).status).toBe(202);
+    w.at(61);
+    const refused = await ask();
+    expectError(refused, 429, 'daily_limit_reached');
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(60);
+  });
 });

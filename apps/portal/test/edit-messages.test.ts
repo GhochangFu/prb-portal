@@ -39,6 +39,7 @@ const CODES: readonly [number, string][] = [
   [422, 'otp_invalid'],
   [422, 'verification_invalid'],
   [429, 'too_many_requests'],
+  [429, 'daily_limit_reached'],
   [500, 'internal'],
   [503, 'drive_unavailable'],
 ];
@@ -85,6 +86,11 @@ describe('the texts of the answers of the edit routes', () => {
       key: 'edit.error.verification',
     });
     expect(text(429, 'too_many_requests')).toEqual({ kind: 'text', key: 'edit.error.otpWait' });
+    // TC-R1-122-16
+    expect(text(429, 'daily_limit_reached')).toEqual({
+      kind: 'text',
+      key: 'edit.error.otpDayLimit',
+    });
     expect(text(409, 'not_eligible')).toEqual({ kind: 'text', key: 'edit.error.notEligible' });
     expect(text(422, 'field_not_editable')).toEqual({ kind: 'text', key: 'edit.error.field' });
     expect(text(422, 'draft_invalid')).toEqual({ kind: 'text', key: 'edit.error.value' });

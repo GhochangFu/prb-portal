@@ -317,6 +317,22 @@ describe('the OTP of the edit', () => {
     }
   });
 
+  it('TC-R1-122-15 the edit names the limit of the day, and sends no code', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_DAY_LIMIT: '1' });
+    await editDrive(w, DE);
+    const c = await w.c();
+    const a = await inWindow(w, c);
+    await requestCode(w, c, a, DE);
+    await moveTo(w, c, a, plus(E_MID, 61));
+    const refused = await eo(c, a.cookie, DE);
+    expectCode(refused, 429, 'daily_limit_reached');
+    expectPlainError(refused);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(60);
+    expect(await editSmsJobs(w)).toHaveLength(1);
+    expect(await editEmailJobs(w)).toHaveLength(1);
+  });
+
   it('TC-R1-22-34 the limits of R1-05: resend 60 s, 5 an hour, for the SMS and the e-mail; a wrong edit OTP does not lock the log-in', async () => {
     const { w, c } = await setup();
     const a = await inWindow(w, c);

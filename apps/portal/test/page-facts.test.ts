@@ -51,7 +51,11 @@ describe('the facts of the texts', () => {
     expect(text).toContain('Wait 1 minute, then');
     expect(text).toContain(`A code is valid for ${String(otp.otpTtlSeconds / 60)} minutes.`);
     expect(otp.recipientWindowSeconds).toBe(3600);
-    expect(text).toContain(`at most ${String(otp.recipientLimit)} codes in 1 hour`);
+    // TC-R1-122-18
+    expect(text).toContain(
+      `at most ${String(otp.recipientLimit)} codes in 1 hour, ` +
+        `and at most ${String(otp.recipientDayLimit)} codes in a day.`,
+    );
   });
 
   it('TC-R1-104-33 the password, the session, the cookies and the display settings', () => {

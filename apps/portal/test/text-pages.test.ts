@@ -319,6 +319,7 @@ describe('the help page', () => {
       otpResendCooldownSeconds: 90,
       otpRecipientLimit: 1,
       otpRecipientWindowSeconds: 7200,
+      otpRecipientDayLimit: 12,
       sessionIdleSeconds: 3600,
       sessionAbsoluteSeconds: 43200,
       loginTrustSeconds: 7776000,
@@ -326,7 +327,7 @@ describe('the help page', () => {
     const help = textOf(page('help', 'en', { times }));
     expect(help).toContain(
       'Wait 1 minute 30 seconds, then ask for a new code. A code is valid for 15 minutes. ' +
-        'You can get at most 1 code in 2 hours.',
+        'You can get at most 1 code in 2 hours, and at most 12 codes in a day.',
     );
     expect(help).toContain('after 1 hour with no activity, and at the latest 12 hours after');
     const privacy = textOf(page('privacy', 'en', { times, drafts: true }));
@@ -335,14 +336,14 @@ describe('the help page', () => {
     // The language of the text gives the words: the English text on a Bengali page has English words.
     expect(textOf(page('help', 'bn', { times }))).toContain('valid for 15 minutes');
     const names = ['codeLife', 'codeWait', 'codeLimit', 'codeWindow', 'idleTime', 'sessionTime'];
-    const all = [...names, 'deviceTime'].map((name) => `{${name}}`).join(' | ');
+    const all = [...names, 'deviceTime', 'codeDayLimit'].map((name) => `{${name}}`).join(' | ');
     const bn = { ...DRAFT, state: 'approved' as const, version: '1', approvedOn: '2027-02-20' };
     const texts = loadTexts({
       ...F_ALL,
       privacy: { en: F_ALL.privacy.en, bn: { ...bn, intro: [all] } },
     });
     expect(textOf(page('privacy', 'bn', { texts, times }))).toContain(
-      '১৫ মিনিট | ১ মিনিট ৩০ সেকেন্ড | ১টি কোড | ২ ঘণ্টা | ১ ঘণ্টা | ১২ ঘণ্টা | ৯০ দিন',
+      '১৫ মিনিট | ১ মিনিট ৩০ সেকেন্ড | ১টি কোড | ২ ঘণ্টা | ১ ঘণ্টা | ১২ ঘণ্টা | ৯০ দিন | ১২টি কোড',
     );
   });
 

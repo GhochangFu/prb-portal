@@ -28,8 +28,13 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
   `contact_request`) do not change. The reset and the other purposes share the counts of 1 hour and of
   1 day. Owner question.
 - **D5 Countdown.** A wait can now be longer than 1 hour. The 2 countdowns show hours from 1 hour.
-- **D6 Help page.** The approved help text gives only the limit of 1 hour. It is a text of the Board, so
-  this item does not change it. Owner question.
+- **D6 Help page (owner decision of 2026-12-25).** The help text also names the limit of the day. The portal
+  server reads `OTP_RECIPIENT_DAY_LIMIT`, as the other settings of R1-104. The English text is version 5.
+- **D7 Message at the limit of the day (owner decision of 2026-12-25).** The OTP service marks a refusal by
+  the limit of the day. The public OTP route, the contact change and the edit of an application then give
+  `429` `daily_limit_reached` (an existing code), and the portal shows a message with the helpdesk contact
+  from the site settings. The password reset gives no sign: its page shows the same line about the limit,
+  with the contact, after each code request.
 
 ## Tasks
 
@@ -44,4 +49,9 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
 - [x] **Task 4 (countdown):** TC-R1-122-12. `apps/portal/lib/account-format.ts`,
       `packages/ui/src/form/OtpInput.tsx`.
 - [x] **Task 5:** the README, the answers in the security test document, the roadmap row.
+- [ ] **Task 7 (message at the limit of the day):** TC-R1-122-14 to -17. `packages/notify/src/otp`,
+      `apps/otp`, `contact-change.service.ts`, `application-edit.service.ts`, the account screens and the edit
+      screen of the portal.
+- [ ] **Task 8 (help page):** TC-R1-122-18. `portal-env.ts`, `text-values.ts`, `help.json`, `.env.example`,
+      the README.
 - [x] **Task 6:** the item gate, then the draft pull request.

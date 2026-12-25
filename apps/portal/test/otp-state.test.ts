@@ -84,6 +84,21 @@ describe('the OTP state', () => {
     expect(text(later)).toBe('You asked for too many codes. Try again later.');
   });
 
+  it('TC-R1-122-16 (state) the limit of the day sets the wait and its own text', () => {
+    const [first] = run([{ type: 'sendLimited', now: NOW, retryAfter: '900', dayLimit: true }]);
+    expect(first?.phase).toBe('idle');
+    expect(first?.resendAt).toBe(NOW + 900_000);
+    // Also for a new code after an accepted send: the code step stays.
+    const [, again] = run([
+      SENT,
+      { type: 'sendLimited', now: NOW, retryAfter: '900', dayLimit: true },
+    ]);
+    expect(again?.phase).toBe('sent');
+    for (const state of [first, again]) {
+      expect(text(state)).toMatch(/^We cannot send more codes .* today\. .*helpdesk \(/);
+    }
+  });
+
   it('TC-R1-44-24 (state) the expiry sets the text', () => {
     const states = run([SENT, { type: 'expired' }]);
     expect(states[1]?.expired).toBe(true);

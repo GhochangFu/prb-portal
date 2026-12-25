@@ -60,14 +60,16 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     );
   });
 
-  it('TC-R1-122-10 the limit of the day gives 429 with the wait to the end of the day', async () => {
+  it('TC-R1-122-10 TC-R1-122-15 the limit of the day gives 429 with the wait to the end of the day', async () => {
     const w = world();
     w.configure({ OTP_RECIPIENT_DAY_LIMIT: '1' });
     const app = await w.candidate();
     expectAccepted(await app.post(REQUEST, sms('9876500001')));
     w.at(60);
     // The day ends at 00:00 IST, 8 hours 30 minutes after the first request.
-    expectLimited(await app.post(REQUEST, sms('9876500001')), 30_600 - 60);
+    const refused = await app.post(REQUEST, sms('9876500001'));
+    expectError(refused, 429, 'daily_limit_reached');
+    expect(refused.headers['retry-after']).toBe(String(30_600 - 60));
     expectAccepted(await app.post(REQUEST, sms('9876500003')));
   });
 

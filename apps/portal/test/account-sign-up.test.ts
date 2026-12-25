@@ -570,6 +570,26 @@ describe('the answers of C in the registration flow', () => {
     expect(otpBoxes()).toHaveLength(0);
   });
 
+  it('TC-R1-122-16 (flow) the limit of the day shows the helpdesk contact', async () => {
+    const dayLimit = {
+      ok: false,
+      kind: 'code',
+      status: 429,
+      code: 'daily_limit_reached',
+      retryAfter: '3600',
+    };
+    const text = 'If you need help now, contact the WBPRB helpdesk (';
+    api.requestRegistrationOtp.mockResolvedValueOnce(dayLimit);
+    fillDetails();
+    await click('Send OTP');
+    expect(otpBoxes()).toHaveLength(0);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(text);
+    const waiting = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent.startsWith('Send OTP in'),
+    );
+    expect(waiting?.textContent).toMatch(/ (1:00:00|59:59)$/);
+  });
+
   it('TC-R1-44-26 (flow) a limited first send shows the wait on the button and counts down', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkTranslations, formatNumber } from '@prb/ui';
+import { checkTranslations, formatNumber, loadSiteSettings } from '@prb/ui';
 import {
   accountErrorKey,
   accountErrorMessage,
@@ -9,6 +9,7 @@ import {
 } from '../components/account/messages.js';
 import type { AccountErrorCode, ApiFailure, ErrorContext } from '../lib/account-api.types.js';
 import { formatWait } from '../lib/account-format.js';
+import { helpdeskContact } from '../lib/helpdesk-contact.js';
 
 type Messages = Record<string, string>;
 
@@ -227,6 +228,28 @@ describe('the messages of the account screens', () => {
       const delay = accountErrorMessage(lang, 'login', code(429, 'too_many_requests'));
       expect(text).not.toBe(delay);
     }
+  });
+
+  it('TC-R1-122-16 the limit of the day has its own text with the helpdesk contact', () => {
+    const { helpline, email } = loadSiteSettings();
+    for (const context of ['otpRequest', 'contactOtp'] as const) {
+      const text = (lang: 'en' | 'bn'): string =>
+        accountErrorMessage(lang, context, code(429, 'daily_limit_reached', '3600'));
+      expect(text('en')).toBe(
+        'We cannot send more codes to this mobile number or email ID today. Try again tomorrow. ' +
+          `If you need help now, contact the WBPRB helpdesk (${helpline}, ${email}).`,
+      );
+      expect(text('bn')).toContain(`WBPRB হেল্পডেস্কে (${helpline}, ${email})`);
+      expect(text('bn')).toContain('আগামীকাল');
+    }
+  });
+
+  it('TC-R1-122-16 (contact) an empty contact detail leaves no empty part', () => {
+    expect(helpdeskContact({ helpline: '1', email: 'a@example.test' })).toBe(
+      ' (1, a@example.test)',
+    );
+    expect(helpdeskContact({ helpline: '', email: 'a@example.test' })).toBe(' (a@example.test)');
+    expect(helpdeskContact({ helpline: '', email: '' })).toBe('');
   });
 
   it('TC-R1-44-01 (a) each row of MSG gives its English text', () => {
