@@ -110,6 +110,7 @@ const QUEUED: SendRequest = {
   finishedAt: null,
   resultCode: null,
   expectedVersion: null,
+  versionStored: false,
 };
 const CHECK: DraftCheckView = {
   id: ID,
@@ -447,6 +448,24 @@ describe('the state of the request on the page of the draft', () => {
     signedIn(SA1);
     show({ state: 'sent', request: { ...QUEUED, state: 'running' } });
     expect(formOf(await htmlOf(draftPage), 'cancel')).toBe('');
+  });
+
+  it('TC-R1-108-139 a recorded version whose request waits: no cancel, and the page says why', async () => {
+    show({ state: 'sent', request: { ...QUEUED, versionStored: true }, newerVersion: 1 });
+    for (const page of [draftPage, sendPage]) {
+      const html = await htmlOf(page);
+      expect(formOf(html, 'cancel')).toBe('');
+      expect(textOf(html)).not.toContain('You can cancel the send');
+      expect(textOf(html)).toContain(
+        'Version 1 is recorded, so nobody can cancel the send. The system ends the request in some minutes.',
+      );
+      expect(html).toContain(`href="${PAGE}"`);
+    }
+    // The refusal of a page that was open before the record.
+    const old = await htmlOf(draftPage, { notice: 'send-closed' });
+    expect(textOf(old)).toContain(
+      'The send cannot be cancelled now: the record started, the version is recorded, or a newer send is there. Nothing changed.',
+    );
   });
 
   it('TC-R1-108-116 (end) the recorded version has a link, and a discarded draft has no result', async () => {

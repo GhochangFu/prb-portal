@@ -130,6 +130,7 @@ describe('the send of a draft', () => {
         finishedAt: null,
         resultCode: null,
         expectedVersion: null,
+        versionStored: false,
       },
     });
     expect(await getDraft(w, good.id, 'PA1')).toStrictEqual(res.body);

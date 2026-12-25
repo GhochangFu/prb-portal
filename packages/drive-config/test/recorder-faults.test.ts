@@ -178,6 +178,71 @@ describe('a fault of the database', () => {
   });
 });
 
+describe('a fault after the insert of the version', () => {
+  /** The claim stays, nobody cancels, and the next run after the limit of the claim ends it. */
+  async function expectClaimStays(request: SentDraft, recorder: TestRecorder): Promise<void> {
+    const { draft, requestId } = request;
+    expect(await requestRow(w, requestId)).toMatchObject({ state: 'running', attempts: 1 });
+    expect((await versionRows(w)).versions).toHaveLength(1);
+    await w.refused(
+      () => w.step(w.sa2, (trx) => cancelSend(trx, { id: draft.id, requestId })),
+      'config_draft_send_closed',
+    );
+    expect(await recorder.runOnce()).toStrictEqual({ kind: 'idle' });
+    await dueAgain(w, requestId);
+  }
+
+  it('TC-R1-108-138 the request does not wait again before its end', async () => {
+    const request = await sentDraft(w);
+    let faults = 1;
+    const recorder = await recorderOf({
+      hooks: {
+        onStep: async (step) => {
+          if (step === 'version-inserted' && faults > 0) {
+            faults -= 1;
+            await endSessions();
+          }
+        },
+      },
+    });
+    expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
+    await expectClaimStays(request, recorder);
+    expect(await recorder.runOnce()).toMatchObject({ kind: 'done', state: 'recorded' });
+    await expectRecordedOnce(request);
+    expect(await requestRow(w, request.requestId)).toMatchObject({ attempts: 2 });
+  });
+
+  it('TC-R1-108-138 (end) a fault of the end itself, also in the next run', async () => {
+    const request = await sentDraft(w);
+    await w.superuser((client) =>
+      client.query(
+        "create function test_end_fault() returns trigger language plpgsql as $$ begin raise exception 'no lock' using errcode = '55P03'; end $$; create trigger test_end_fault before update on drive_config_draft for each row when (new.state = 'recorded') execute function test_end_fault()",
+      ),
+    );
+    const recorder = await recorderOf();
+    try {
+      expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
+      expect(recorder.lines).toMatchObject([{ event: 'recorder_fault', sqlState: '55P03' }]);
+      await expectClaimStays(request, recorder);
+      // This run finds the version. The fault is there again, and the claim stays again.
+      expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
+      expect(await requestRow(w, request.requestId)).toMatchObject({
+        state: 'running',
+        attempts: 2,
+      });
+    } finally {
+      await w.superuser((client) =>
+        client.query(
+          'drop trigger test_end_fault on drive_config_draft; drop function test_end_fault()',
+        ),
+      );
+    }
+    await dueAgain(w, request.requestId);
+    expect(await recorder.runOnce()).toMatchObject({ kind: 'done', state: 'recorded' });
+    await expectRecordedOnce(request);
+  });
+});
+
 describe('a process that stops', () => {
   it('TC-R1-108-78 after the insert of the version and before the end of the request', async () => {
     const request = await sentDraft(w);
@@ -223,6 +288,35 @@ describe('a process that stops', () => {
     const recorder = await recorderOf();
     expect(await recorder.runOnce()).toMatchObject({ state: 'recorded', code: null });
     expect(await requestRow(w, request.requestId)).toMatchObject({ attempts: 6 });
+    await expectRecordedOnce(request);
+  });
+
+  it('TC-R1-108-137 the version is recorded and the request waits: a cancel is refused', async () => {
+    const request = await sentDraft(w);
+    const { draft, requestId } = request;
+    const stops = await recorderOf({
+      hooks: {
+        onStep: (step) => {
+          if (step === 'version-inserted') {
+            throw new Error('the process stops');
+          }
+        },
+      },
+    });
+    expect(await stops.runOnce()).toStrictEqual({ kind: 'fault' });
+    // The result of the commit was not known, so the request waits again.
+    await w.forced((client) =>
+      client.query(
+        "update drive_config_record_request set state = 'queued', next_attempt_at = now() + interval '1 minute' where id = $1",
+        [requestId],
+      ),
+    );
+    await w.refused(
+      () => w.step(w.sa2, (trx) => cancelSend(trx, { id: draft.id, requestId })),
+      'config_draft_send_closed',
+    );
+    await dueAgain(w, requestId);
+    expect(await (await recorderOf()).runOnce()).toMatchObject({ state: 'recorded' });
     await expectRecordedOnce(request);
   });
 

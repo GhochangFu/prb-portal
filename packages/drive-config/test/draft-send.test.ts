@@ -272,6 +272,40 @@ describe('the cancel of a send', () => {
   });
 });
 
+describe('a version that is there while its request waits', () => {
+  /** Version 1 of the new drive with the content. */
+  const addVersion = (config: string) =>
+    w.superuser((client) =>
+      client.query(
+        'insert into drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 1, $2, $3, $4)',
+        [NEW_CODE, hashOf(config), config, `${NEW_CODE}.v1`],
+      ),
+    );
+
+  it('TC-R1-108-137 (store) nobody cancels the send of a recorded version', async () => {
+    const draft = await w.started();
+    const { requestId, draft: sent } = good(await send(draft));
+    expect((await readSend(w.first, sent)).request).toMatchObject({ versionStored: false });
+    await w.setDrive(NEW_CODE, 'ready');
+    await addVersion(sent.config);
+    await w.refused(() => cancel(draft.id, requestId, w.sa2), 'config_draft_send_closed');
+    expect((await readSend(w.first, sent)).request).toMatchObject({
+      state: 'queued',
+      versionStored: true,
+    });
+  });
+
+  it('TC-R1-108-137 (store, other content) the version of another content does not stop a cancel', async () => {
+    const draft = await w.started();
+    const { requestId, draft: sent } = good(await send(draft));
+    await w.setDrive(NEW_CODE, 'ready');
+    await addVersion(`${sent.config} `);
+    expect((await readSend(w.first, sent)).request).toMatchObject({ versionStored: false });
+    good(await cancel(draft.id, requestId));
+    expect((await w.draftOf(draft.id)).state).toBe('open');
+  });
+});
+
 describe('the move to the next version', () => {
   it('TC-R1-108-109 (store) the version is the highest one + 1, and the content stays', async () => {
     const first = await w.started(CODE);
@@ -371,6 +405,7 @@ describe('the read of the send', () => {
       finishedAt: null,
       resultCode: null,
       expectedVersion: null,
+      versionStored: false,
     };
     const { request } = await readSend(w.first, one.draft);
     expect(request).toStrictEqual({ ...view, requestedAt: request?.requestedAt });

@@ -608,6 +608,7 @@ describe('the text of a request', () => {
     finishedAt: null,
     resultCode: null,
     expectedVersion: null,
+    versionStored: false,
   };
   const open = 'The draft is open again. Nothing is recorded.';
   const all = (change: Partial<SendRequest>): string => {
