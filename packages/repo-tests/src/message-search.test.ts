@@ -85,7 +85,7 @@ describe('the documents of the message search', () => {
         .find((line) => line.startsWith(`| ${role} `));
       expect(row, role).toContain('R1-114');
     }
-    expect(section('16')).toMatch(/The only\s+exception is the message search/);
+    expect(section('16')).toMatch(/The only exception to the\s+rule above is the message search/);
     expect(section('18')).toContain('message.search');
 
     const row = text('docs/security/2026-12-r1-35-security-test.md')
