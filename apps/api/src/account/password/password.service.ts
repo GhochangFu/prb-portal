@@ -7,8 +7,8 @@
 // (owner review 2 I1). The write changes the hash only when the stored hash is still the hash that
 // a check verified, in withAudit (the audit trigger writes the marker, never the hash); after a
 // login rehash the check runs 1 more time on the new hash (gate run 3 G1). After the commit the
-// other sessions end, the current session gets a new token, and the password notice (R1-110) goes to
-// the mobile number. The trusted devices (R1-70): a valid trust cookie of the account is not refused
+// other sessions end, the current session gets a new token, and the password notices go out: the SMS
+// to the mobile number (R1-110) and the e-mail to the address of the account (R1-122). The trusted devices (R1-70): a valid trust cookie of the account is not refused
 // by the account lock in the check of the current password (rule B8); after the commit all trusts
 // of the account end, and the current device gets a new trust. The log lines have the account ID,
 // the IP address and the request ID only: never a password, a hash, a token or a trust value.
@@ -29,7 +29,7 @@ import { auditContextOf } from '../../audit/request-audit.js';
 import { auditLockOnce } from '../../common/login-limit/login-limit.store.js';
 import type { TrustAccount } from '../../common/login-trust/login-trust.store.js';
 import type { AccountRuntime } from '../account.runtime.js';
-import { sendNotices } from '../notices.js';
+import { passwordChangedNotices, sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
 import { sessionAccountOf } from '../request.js';
 import { accountSubject } from '../session/login-attempts.store.js';
@@ -260,7 +260,7 @@ export class PasswordService {
 
   // The steps after the commit (owner answer Q9): the other sessions end and the current session
   // gets a new token, all trusts of the account end (R1-70, after the sessions: planner decision
-  // P5), the current device gets a new trust, the notice, the log line. Each step runs, also when
+  // P5), the current device gets a new trust, the notices, the log line. Each step runs, also when
   // an earlier step fails. When the rotation fails, all sessions of the account end. A refused rotation (a password reset
   // ended the current session first, item gate run 4 G5) gives 1 log line session_rotate_refused
   // and the normal answer with a cleared cookie: the change is done. A failure gives 1 log line
@@ -299,20 +299,7 @@ export class PasswordService {
       revoked && rotation !== undefined && rotation !== 'refused'
         ? await this.issueTrust({ id: account.id, passwordHash: storedHash }, requestId)
         : undefined;
-    await sendNotices(
-      this.runtime,
-      this.logger,
-      [
-        {
-          templateCode: 'account_password_changed_sms',
-          channel: 'sms',
-          recipient: account.mobile,
-          variables: { registrationNumber: account.registrationNo },
-          purpose: 'account_security_notice',
-        },
-      ],
-      requestId,
-    );
+    await sendNotices(this.runtime, this.logger, passwordChangedNotices(account), requestId);
     this.logger.info(
       { event: 'password_changed', accountId: account.id, ip, requestId },
       'password changed',

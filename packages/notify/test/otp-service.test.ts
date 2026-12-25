@@ -6,6 +6,7 @@ import {
   NotifyError,
   createEmptyRecipientDirectory,
   otpRecipientCounterKey,
+  otpRecipientDayCounterKey,
   otpStateKey,
   recipientHash,
   windowNumber,
@@ -84,7 +85,9 @@ function state(
 
 function recipientCounter(recipient: string, seconds = 0): Promise<string | null> {
   const window = windowNumber(new Date(T0 + seconds * 1000), 3600);
-  return world().redis.get(otpRecipientCounterKey(hashOf('sms', recipient), window));
+  return world().redis.get(
+    otpRecipientCounterKey('registration', hashOf('sms', recipient), window),
+  );
 }
 
 function ipCounter(kind: 'req' | 'verify', ip: string, seconds = 0): Promise<string | null> {
@@ -381,7 +384,7 @@ describe('the OTP service on Redis', () => {
     expect((error as NotifyError).code).toBe('invalid_channel');
   });
 
-  it('TC-R1-05-28 (service) the cooldown is for all purposes of 1 recipient', async () => {
+  it('TC-R1-05-28 (service) the cooldown is for all purposes of 1 recipient but password_reset', async () => {
     const w = world();
     expect(await request()).toEqual(ACCEPTED);
     w.at(59);
@@ -389,11 +392,157 @@ describe('the OTP service on Redis', () => {
     w.at(60);
     expect(await request()).toEqual(ACCEPTED);
     w.at(70);
-    expect(await request({ purpose: 'password_reset' })).toEqual({
+    expect(await request({ purpose: 'contact_change' })).toEqual({
       status: 'limited',
       retryAfterSeconds: 50,
     });
     expect(await request({ channel: 'email', recipient: 'known@example.test' })).toEqual(ACCEPTED);
+  });
+
+  it.each([
+    ['with an account', '9876500001'],
+    ['with no account', '9876500003'],
+  ])(
+    'TC-R1-122-05 (%s) the reset and the other purposes have separate wait times',
+    async (_case, recipient) => {
+      const w = world();
+      const reset = { purpose: 'password_reset', recipient } as const;
+      const waits = (retryAfterSeconds: number) => ({ status: 'limited', retryAfterSeconds });
+      // The reset first: no wait for another purpose.
+      expect(await request(reset)).toEqual(ACCEPTED);
+      w.at(10);
+      expect(await request({ recipient })).toEqual(ACCEPTED);
+      // Each wait time ends 60 s after its own request.
+      w.at(20);
+      expect(await request(reset)).toEqual(waits(40));
+      expect(await request({ recipient })).toEqual(waits(50));
+      expect(await request({ recipient, purpose: 'application_edit' })).toEqual(waits(50));
+      w.at(60);
+      expect(await request(reset)).toEqual(ACCEPTED);
+      expect(await request({ recipient })).toEqual(waits(10));
+      w.at(70);
+      expect(await request({ recipient })).toEqual(ACCEPTED);
+      // The other way: a wait of another purpose does not refuse the reset.
+      w.at(125);
+      expect(await request(reset)).toEqual(ACCEPTED);
+    },
+  );
+
+  it('TC-R1-122-07 15 codes for 1 recipient in 1 day, for all purposes but the resets together', async () => {
+    const w = world();
+    const edit = { purpose: 'application_edit' } as const;
+    // 5 codes in each of 3 hours: T0 is 10:00 UTC.
+    for (let index = 0; index < 15; index += 1) {
+      w.at(Math.floor(index / 5) * 3600 + (index % 5) * 60);
+      expect(await request(index % 2 === 0 ? {} : edit)).toEqual(ACCEPTED);
+    }
+    // The day ends at 00:00 IST, 8 hours 30 minutes after T0. The limit of 1 hour is free again.
+    const day = 30_600;
+    w.at(3 * 3600);
+    const before = await w.dump();
+    for (const change of [{}, edit]) {
+      expect(await request(change)).toEqual({
+        status: 'limited',
+        retryAfterSeconds: day - 3 * 3600,
+        dayLimit: true,
+      });
+    }
+    expect(await w.dump()).toBe(before);
+    expect(await request({ recipient: '9876500003' })).toEqual(ACCEPTED);
+    w.at(day - 1);
+    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 1, dayLimit: true });
+    w.at(day);
+    expect(await request()).toEqual(ACCEPTED);
+  });
+
+  it.each([
+    ['1 hour', { OTP_RECIPIENT_LIMIT: '2' }, 3600 - 120, {}],
+    ['1 day', { OTP_RECIPIENT_DAY_LIMIT: '2' }, 30_600 - 120, { dayLimit: true }],
+  ] as const)(
+    'TC-R1-122-20 (%s) each reset has its own count, and the other purposes have 1 count',
+    async (_name, settings, retryAfterSeconds, mark) => {
+      const groups = [
+        [{ purpose: 'password_reset' }, { purpose: 'password_reset' }],
+        [{ purpose: 'staff_password_reset' }, { purpose: 'staff_password_reset' }],
+        [{ purpose: 'registration' }, { purpose: 'application_edit' }],
+      ] as const;
+      // Each group is the first one that uses all its codes.
+      for (const [index, first] of groups.entries()) {
+        const w = world();
+        w.configure(settings);
+        const recipient = `987650003${String(index)}`;
+        for (const [turn, purpose] of first.entries()) {
+          w.at(turn * 60);
+          expect(await request({ recipient, ...purpose })).toEqual(ACCEPTED);
+        }
+        w.at(120);
+        for (const purpose of first) {
+          expect(await request({ recipient, ...purpose })).toEqual({
+            status: 'limited',
+            retryAfterSeconds,
+            ...mark,
+          });
+        }
+        // The 2 other groups: 2 codes each, then the same limit. The staff reset and the other
+        // purposes have 1 wait time together.
+        const others = groups.filter((group) => group !== first);
+        for (const [place, group] of others.entries()) {
+          for (const [turn, purpose] of group.entries()) {
+            w.at(120 + (place * 2 + turn) * 60);
+            expect(await request({ recipient, ...purpose })).toEqual(ACCEPTED);
+          }
+        }
+        w.at(360);
+        for (const purpose of others.flat()) {
+          expect(await request({ recipient, ...purpose })).toEqual({
+            status: 'limited',
+            retryAfterSeconds: retryAfterSeconds - 240,
+            ...mark,
+          });
+        }
+      }
+    },
+  );
+
+  it('TC-R1-122-14 only the limit of the day marks a refusal', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_LIMIT: '2', OTP_RECIPIENT_DAY_LIMIT: '3' });
+    const marks: unknown[] = [];
+    // Accepted, the wait time, accepted, the limit of 1 hour, accepted, the limit of the day.
+    for (const at of [0, 30, 60, 120, 3600, 3660]) {
+      w.at(at);
+      const result = await request();
+      marks.push(result.status === 'limited' ? Object.hasOwn(result, 'dayLimit') : 'accepted');
+    }
+    expect(marks).toEqual(['accepted', false, 'accepted', false, 'accepted', true]);
+  });
+
+  it('TC-R1-122-08 requests at the same time do not pass the limit of the day', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_LIMIT: '100' });
+    for (let index = 0; index < 14; index += 1) {
+      w.at(index * 60);
+      expect(await request()).toEqual(ACCEPTED);
+    }
+    // The 15th code, then no code: at the 2nd time no wait time runs, only the limit of the day.
+    for (const [minute, accepted] of [
+      [14, 1],
+      [15, 0],
+    ] as const) {
+      w.at(minute * 60);
+      const results = await Promise.all(Array.from({ length: 20 }, () => request()));
+      expect(results.filter((result) => result.status === 'accepted')).toHaveLength(accepted);
+    }
+    const key = otpRecipientDayCounterKey(
+      'registration',
+      hashOf('sms', '9876500001'),
+      windowNumber(new Date(T0), 86_400),
+    );
+    expect(await w.redis.get(key)).toBe('15');
+    // The TTL is only for the clean-up: the day and 60 s.
+    const ttl = await w.redis.ttl(key);
+    expect(ttl).toBeGreaterThan(86_400);
+    expect(ttl).toBeLessThanOrEqual(86_460);
   });
 
   it('TC-R1-05-29 (service) 5 sends for each recipient in 1 window', async () => {
@@ -402,7 +551,7 @@ describe('the OTP service on Redis', () => {
       w.at(index * 60);
       const result = await request({
         ip: index % 2 === 0 ? IPA : IPB,
-        purpose: index % 2 === 0 ? 'registration' : 'password_reset',
+        purpose: index % 2 === 0 ? 'registration' : 'application_edit',
       });
       expect(result).toEqual(ACCEPTED);
     }

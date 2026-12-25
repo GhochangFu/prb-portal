@@ -17,6 +17,8 @@ const SETTINGS = [
   ['OTP_RESEND_COOLDOWN_SECONDS', NOTIFY, 'otpResendCooldownSeconds'],
   ['OTP_RECIPIENT_LIMIT', NOTIFY, 'otpRecipientLimit'],
   ['OTP_RECIPIENT_WINDOW_SECONDS', NOTIFY, 'otpRecipientWindowSeconds'],
+  // TC-R1-122-18
+  ['OTP_RECIPIENT_DAY_LIMIT', NOTIFY, 'otpRecipientDayLimit'],
   ['SESSION_IDLE_SECONDS', API, 'sessionIdleSeconds'],
   ['SESSION_ABSOLUTE_SECONDS', API, 'sessionAbsoluteSeconds'],
   ['LOGIN_TRUST_SECONDS', API, 'loginTrustSeconds'],
@@ -98,5 +100,9 @@ describe('the settings of the texts', () => {
     expect(limit(5, 'en')).toBe('5 codes');
     expect(limit(1, 'bn')).toBe('১টি কোড');
     expect(limit(5, 'bn')).toBe('৫টি কোড');
+    // TC-R1-122-18
+    const day = { ...textSettings(), otpRecipientDayLimit: 15 };
+    expect(textValues(board, day, 'en').codeDayLimit).toBe('15 codes');
+    expect(textValues(board, day, 'bn').codeDayLimit).toBe('১৫টি কোড');
   });
 });

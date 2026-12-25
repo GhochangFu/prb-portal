@@ -17,6 +17,8 @@ const TEXTS: Readonly<Record<string, MessageKey>> = {
   otp_invalid: 'edit.error.otp',
   verification_invalid: 'edit.error.verification',
   too_many_requests: 'edit.error.otpWait',
+  // R1-122: the text has {contact}, the contact of the helpdesk.
+  daily_limit_reached: 'edit.error.otpDayLimit',
   not_eligible: 'edit.error.notEligible',
   field_not_editable: 'edit.error.field',
   draft_invalid: 'edit.error.value',

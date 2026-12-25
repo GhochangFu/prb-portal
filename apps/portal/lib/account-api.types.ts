@@ -16,6 +16,8 @@ export type AccountErrorCode =
   | 'current_password_wrong'
   | 'password_same'
   | 'too_many_requests'
+  // R1-122: no more codes for the recipient in this day. The password reset never gives it.
+  | 'daily_limit_reached'
   | 'bad_request'
   | 'unauthorized'
   | 'forbidden'

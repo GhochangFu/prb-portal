@@ -63,6 +63,7 @@ function ignore(): void {
 export class OtpRuntimeService implements OnModuleDestroy {
   readonly service: OtpService;
   readonly botCheck: BotCheckGate;
+  readonly config: OtpConfig;
   private readonly redis: Redis;
   private readonly queueRedis: Redis;
   private readonly queue: ReturnType<typeof openNotificationQueue>;
@@ -71,6 +72,7 @@ export class OtpRuntimeService implements OnModuleDestroy {
 
   constructor(@Inject(OTP_RUNTIME) runtime: OtpRuntime) {
     const { config, options } = runtime;
+    this.config = config;
     // The start stops when a template is not valid (DLT rules).
     const templates = options.templates ?? TEMPLATES;
     validateTemplates(templates);

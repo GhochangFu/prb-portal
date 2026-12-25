@@ -121,8 +121,9 @@ export function useOtp(options: {
         current.onUnauthorized();
         return false;
       }
-      if (result.kind === 'code' && result.code === 'too_many_requests') {
-        dispatch({ type: 'sendLimited', now, retryAfter: result.retryAfter });
+      const dayLimit = result.kind === 'code' && result.code === 'daily_limit_reached';
+      if (result.kind === 'code' && (dayLimit || result.code === 'too_many_requests')) {
+        dispatch({ type: 'sendLimited', now, retryAfter: result.retryAfter, dayLimit });
         const seconds = retryAfterSeconds(result.retryAfter);
         if (seconds !== null) setWaitSeconds(seconds);
         return false;

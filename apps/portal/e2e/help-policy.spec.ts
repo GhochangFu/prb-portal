@@ -199,6 +199,7 @@ test('TC-R1-104-51 the help page has the times of the settings of the server', a
   const server = startNext('start', 3112, {
     OTP_TTL_SECONDS: '900',
     OTP_RECIPIENT_LIMIT: '7',
+    OTP_RECIPIENT_DAY_LIMIT: '21',
     SESSION_IDLE_SECONDS: '5400',
   });
   try {
@@ -207,6 +208,8 @@ test('TC-R1-104-51 the help page has the times of the settings of the server', a
       const html = await (await request.get(`${server.origin}${path}`)).text();
       expect(html, path).toContain('15 minutes');
       expect(html, path).toContain('7 codes');
+      // TC-R1-122-18
+      expect(html, path).toContain('21 codes');
       expect(html, path).toContain('1 hour 30 minutes');
       // The names of the settings and of the values stay on the server.
       expect(html, path).not.toMatch(/OTP_TTL|SESSION_IDLE|otpTtlSeconds|codeLife/);

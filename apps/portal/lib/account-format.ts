@@ -68,12 +68,13 @@ export function formatDuration(lang: Lang, seconds: number): string {
   ].join(' ');
 }
 
-/** 'm:ss'; Bengali digits for bn. */
+/** 'm:ss', or 'h:mm:ss' from 1 hour (R1-122); Bengali digits for bn. */
 export function formatCountdown(lang: Lang, seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return digits(lang, `${m}:${String(s).padStart(2, '0')}`);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return digits(lang, h === 0 ? `${m}:${s}` : `${h}:${String(m).padStart(2, '0')}:${s}`);
 }
 
 /** '9876500011' gives '+91 98XXXXX011' (Latin digits in each language). */

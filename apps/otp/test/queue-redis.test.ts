@@ -211,7 +211,7 @@ describe('the OTP service and the queue Redis (R1-39)', () => {
     expect(first.text).not.toContain(hp(rq));
     const h = hashOfMob(o);
     expect(await admin(ra).exists(otpStateKey('registration', h))).toBe(1);
-    expect(await admin(ra).exists(otpCooldownKey(h))).toBe(1);
+    expect(await admin(ra).exists(otpCooldownKey('registration', h))).toBe(1);
 
     await new Promise((resolve) => setTimeout(resolve, 10_000));
     const second = await o.post();

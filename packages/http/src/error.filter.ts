@@ -161,7 +161,7 @@ export type HttpErrorCode =
   | 'request_open' // 409: the account has an open request
   | 'request_not_found' // 404: no request with the ID
   | 'request_not_open' // 409: the request of the ID is not open
-  | 'daily_limit_reached' // 429: with Retry-After
+  | 'daily_limit_reached' // 429: with Retry-After; also the codes of a candidate in 1 day (R1-122)
   | 'notice_failed' // 503: a warning did not come into the queue; the request is invalid
   // The codes of the staff lock of a candidate account (R1-116). They are not the login delay.
   | 'account_staff_locked' // 403: the right password of an account with a staff lock

@@ -1,7 +1,7 @@
 {
   "en": {
     "state": "approved",
-    "version": "4",
+    "version": "5",
     "approvedOn": "2026-12-25",
     "openGaps": [
       "The question \"I do not have my old mobile number or e-mail address any more.\": the accepted proof"
@@ -147,7 +147,7 @@
               },
               {
                 "question": "I did not get the OTP. What can I do?",
-                "answer": "Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait {codeWait}, then ask for a new code. A code is valid for {codeLife}. You can get at most {codeLimit} in {codeWindow}."
+                "answer": "Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait {codeWait}, then ask for a new code. A code is valid for {codeLife}. You can get at most {codeLimit} in {codeWindow}, and at most {codeDayLimit} in a day."
               },
               {
                 "question": "I forgot my password.",

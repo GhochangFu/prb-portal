@@ -20,7 +20,7 @@ export interface OtpState {
 
 export type OtpEvent =
   | { type: 'sent'; now: number; expiresInSeconds: number; resendAfterSeconds: number }
-  | { type: 'sendLimited'; now: number; retryAfter: string | null }
+  | { type: 'sendLimited'; now: number; retryAfter: string | null; dayLimit?: boolean }
   | { type: 'invalid' }
   | { type: 'verifyLimited'; retryAfter: string | null }
   | { type: 'expired' }
@@ -36,8 +36,9 @@ export function retryAfterSeconds(retryAfter: string | null): number | null {
   return n >= 1 ? n : null;
 }
 
-function limited(retryAfter: string | null): ApiFailure {
-  return { ok: false, kind: 'code', status: 429, code: 'too_many_requests', retryAfter };
+function limited(retryAfter: string | null, dayLimit = false): ApiFailure {
+  const code = dayLimit ? 'daily_limit_reached' : 'too_many_requests';
+  return { ok: false, kind: 'code', status: 429, code, retryAfter };
 }
 
 const INVALID: ApiFailure = {
@@ -83,7 +84,7 @@ export function otpReducer(
         return {
           ...state,
           resendAt: seconds === null ? state.resendAt : event.now + seconds * 1000,
-          error: accountErrorKey(lang, 'otpRequest', limited(event.retryAfter)),
+          error: accountErrorKey(lang, 'otpRequest', limited(event.retryAfter, event.dayLimit)),
         };
       }
       case 'invalid': {

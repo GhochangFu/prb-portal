@@ -28,7 +28,7 @@ const numbers = (first: number, count: number) =>
 
 function recipientCounter(w: OtpApiWorld, mobile: string): Promise<string | null> {
   const hash = recipientHash(w.env.OTP_HMAC_KEY, 'sms', mobile);
-  return w.redis.get(otpRecipientCounterKey(hash, windowNumber(w.now(), 3600)));
+  return w.redis.get(otpRecipientCounterKey('registration', hash, windowNumber(w.now(), 3600)));
 }
 
 function ipCounter(w: OtpApiWorld, ip: string): Promise<string | null> {
@@ -40,7 +40,7 @@ async function requestAll(app: CandidateApp, mobiles: string[], ip: string): Pro
 }
 
 describe('limits of POST /candidate/v1/otp/request', () => {
-  it('TC-R1-05-28 (OTP service) the resend cooldown is for all purposes of 1 recipient', async () => {
+  it('TC-R1-05-28 (OTP service) the resend cooldown is for all purposes of 1 recipient but password_reset', async () => {
     const w = world();
     const app = await w.candidate();
     expectAccepted(await app.post(REQUEST, sms('9876500001')));
@@ -49,7 +49,8 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     w.at(60);
     expectAccepted(await app.post(REQUEST, sms('9876500001')));
     w.at(70);
-    expectLimited(await app.post(REQUEST, sms('9876500001', 'password_reset')), 50);
+    expectLimited(await app.post(REQUEST, sms('9876500001')), 50);
+    expectAccepted(await app.post(REQUEST, sms('9876500001', 'password_reset')));
     expectAccepted(
       await app.post(REQUEST, {
         purpose: 'registration',
@@ -59,17 +60,60 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     );
   });
 
+  it('TC-R1-122-10 TC-R1-122-15 the limit of the day gives 429 with the wait to the end of the day', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_DAY_LIMIT: '1' });
+    const app = await w.candidate();
+    expectAccepted(await app.post(REQUEST, sms('9876500001')));
+    w.at(60);
+    // The day ends at 00:00 IST, 8 hours 30 minutes after the first request.
+    const refused = await app.post(REQUEST, sms('9876500001'));
+    expectError(refused, 429, 'daily_limit_reached');
+    expect(refused.headers['retry-after']).toBe(String(30_600 - 60));
+    expectAccepted(await app.post(REQUEST, sms('9876500003')));
+  });
+
+  it.each([
+    ['with an account', '9876500001'],
+    ['with no account', '9876500003'],
+  ])(
+    'TC-R1-122-13 (%s) the answer for password_reset does not show a limit',
+    async (_case, recipient) => {
+      const w = world();
+      const app = await w.candidate();
+      const body = sms(recipient, 'password_reset');
+      const first = await app.post(REQUEST, body);
+      const jobs = await w.queue.getJobs();
+      const second = await app.post(REQUEST, body);
+      for (const res of [first, second]) {
+        expectAccepted(res);
+        expect(res.headers['retry-after']).toBeUndefined();
+      }
+      const names = (res: request.Response) =>
+        Object.keys(res.headers as Record<string, unknown>)
+          .filter((name) => name !== 'set-cookie')
+          .sort();
+      expect(names(second)).toEqual(names(first));
+      expect(await w.queue.getJobs()).toHaveLength(jobs.length);
+      const lines = app.logs.lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(
+        lines.filter((line) => line.event === 'otp_request').map((line) => line.result),
+      ).toEqual(['accepted', 'limited']);
+    },
+  );
+
   it('TC-R1-05-29 (OTP service) 5 requests for 1 mobile number in the window, then 429 until the window ends', async () => {
     const w = world();
     const app = await w.candidate();
     for (const [i, seconds] of [0, 60, 120, 180, 240].entries()) {
       w.at(seconds);
       const ip = i % 2 === 0 ? IPA : IPB;
-      const purpose = i % 2 === 0 ? 'registration' : 'password_reset';
-      expectAccepted(await app.post(REQUEST, sms('9876500001', purpose), ip));
+      expectAccepted(await app.post(REQUEST, sms('9876500001'), ip));
     }
     w.at(300);
     expectLimited(await app.post(REQUEST, sms('9876500001')), 3300);
+    // TC-R1-122-20: the reset has its own count.
+    expectAccepted(await app.post(REQUEST, sms('9876500001', 'password_reset')));
     w.at(3599);
     expectLimited(await app.post(REQUEST, sms('9876500001')), 1);
     w.at(3600);

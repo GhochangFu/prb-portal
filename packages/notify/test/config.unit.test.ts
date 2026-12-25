@@ -56,13 +56,14 @@ const LOADERS: [string, Loader][] = [
   ['loadOtpConfig', loadOtpConfig],
 ];
 
-// The 13 numeric settings: name, key of the result, lowest, highest.
+// The 14 numeric settings: name, key of the result, lowest, highest.
 const NUMBERS: [string, string, number, number][] = [
   ['OTP_TTL_SECONDS', 'otpTtlSeconds', 60, 900],
   ['OTP_MAX_TRIES', 'otpMaxTries', 1, 10],
   ['OTP_RESEND_COOLDOWN_SECONDS', 'resendCooldownSeconds', 30, 600],
   ['OTP_RECIPIENT_LIMIT', 'recipientLimit', 1, 100],
   ['OTP_RECIPIENT_WINDOW_SECONDS', 'recipientWindowSeconds', 600, 86400],
+  ['OTP_RECIPIENT_DAY_LIMIT', 'recipientDayLimit', 1, 100],
   ['OTP_IP_LIMIT', 'ipLimit', 1, 10000],
   ['OTP_IP_WINDOW_SECONDS', 'ipWindowSeconds', 60, 86400],
   ['OTP_VERIFY_IP_LIMIT', 'verifyIpLimit', 1, 10000],
@@ -82,6 +83,7 @@ const OTP_CONFIG_KEYS = [
   'otpHmacKey',
   'otpMaxTries',
   'otpTtlSeconds',
+  'recipientDayLimit',
   'recipientLimit',
   'recipientWindowSeconds',
   'resendCooldownSeconds',
@@ -108,6 +110,12 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
     expect(loadNotifyConfig(values).otpTtlSeconds).toBe(600);
   });
 
+  it('TC-R1-122-11 the default limit of the day is 15 codes for 1 recipient', () => {
+    const values = withValue(env(), 'OTP_RECIPIENT_DAY_LIMIT', undefined);
+    expect(loadOtpConfig(values).recipientDayLimit).toBe(15);
+    expect(loadNotifyConfig(values).recipientDayLimit).toBe(15);
+  });
+
   it('TC-R1-05-01 the required values give the defaults', () => {
     const values = env();
     const config = loadNotifyConfig(values);
@@ -117,6 +125,7 @@ describe('loadNotifyConfig and loadOtpConfig', () => {
       resendCooldownSeconds: 60,
       recipientLimit: 5,
       recipientWindowSeconds: 3600,
+      recipientDayLimit: 15,
       ipLimit: 120,
       ipWindowSeconds: 600,
       verifyIpLimit: 240,

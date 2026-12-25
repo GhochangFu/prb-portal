@@ -2,6 +2,7 @@
 // The password reset screen (components/account/ResetFlow.tsx) in React. The calls to C are
 // mocks; the flow runs with the real OTP step (useOtp, OtpPanel).
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { loadSiteSettings } from '@prb/ui';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OtpSent, Verified } from '../lib/account-api.client.js';
@@ -42,8 +43,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function open(): HTMLElement {
-  return render(createElement(ResetFlow, { lang: 'en', maxTries: 5, helpline: '' })).container;
+function open(lang: 'en' | 'bn' = 'en'): HTMLElement {
+  return render(createElement(ResetFlow, { lang, maxTries: 5, helpline: '' })).container;
 }
 
 function input(container: HTMLElement, id: string): HTMLInputElement {
@@ -221,6 +222,29 @@ describe('the password reset screen', () => {
     }
     expect(input(container, 'login').readOnly).toBe(true);
   });
+
+  it.each([
+    ['en', 'There is a limit of codes for 1 day.', 'WBPRB helpdesk'],
+    ['bn', 'কোড পাঠানোর একটি সীমা আছে।', 'WBPRB হেল্পডেস্কে'],
+  ] as const)(
+    'TC-R1-122-17 (%s) the code step shows the limit of the day and the contact after each send',
+    async (lang, limit, helpdesk) => {
+      const { helpline, email } = loadSiteSettings();
+      const lines: (string | null)[] = [];
+      for (const login of ['9876500001', '9876500099']) {
+        const container = open(lang);
+        expect(container.textContent).not.toContain(limit);
+        await sendCode(container, login);
+        const line = [...container.querySelectorAll('p')].find((p) =>
+          p.textContent.includes(limit),
+        );
+        expect(line?.textContent).toContain(`${helpdesk} (${helpline}, ${email})`);
+        lines.push(line?.textContent ?? null);
+        cleanup();
+      }
+      expect(lines[1]).toBe(lines[0]);
+    },
+  );
 
   it('TC-R1-116-32 (page) the old password after a staff unlock is an error of the password field', async () => {
     api.completeReset.mockResolvedValueOnce(failure(422, 'password_same'));

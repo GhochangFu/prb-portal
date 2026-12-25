@@ -316,6 +316,17 @@ export function SignUpFlow({
     });
   }
 
+  // The wait of a refused first send belongs to its recipient: another valid value ends the wait and
+  // its message (R1-122). C checks each new send.
+  function recipientTyped(
+    otp: OtpControl,
+    typed: ReturnType<typeof checkMobile>,
+    refused: string | undefined,
+  ): void {
+    if (otp.state.phase !== 'idle' || otp.state.resendAt === null) return;
+    if (typed.ok && typed.value !== refused) otp.reset();
+  }
+
   function submitDetails(event: SyntheticEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (locked || sendBusy.busy || waitLeft > 0) return;
@@ -520,7 +531,17 @@ export function SignUpFlow({
             at(lang, 'account.signUp.details.h2'),
             at(lang, 'account.signUp.details.intro'),
           )}
-          <form key={detailsKey} method="post" action={action} noValidate onSubmit={submitDetails}>
+          <form
+            key={detailsKey}
+            method="post"
+            action={action}
+            noValidate
+            onSubmit={submitDetails}
+            onChange={(event) => {
+              const typed = checkMobile(textOf(new FormData(event.currentTarget), 'mobile'));
+              recipientTyped(mobileOtp, typed, person.current?.mobile);
+            }}
+          >
             <TextField
               id="name"
               name="name"
@@ -534,7 +555,7 @@ export function SignUpFlow({
               required
               maxLength={400}
               defaultValue={details.name}
-              readOnly={locked}
+              readOnly={locked || sendBusy.busy}
             />
             <DateOfBirth
               id="dob"
@@ -545,7 +566,7 @@ export function SignUpFlow({
               error={fieldErrors.dob}
               required
               defaultValue={{ day: details.day, month: details.month, year: details.year }}
-              readOnly={locked}
+              readOnly={locked || sendBusy.busy}
             />
             <TextField
               id="mobile"
@@ -562,7 +583,7 @@ export function SignUpFlow({
               required
               maxLength={20}
               defaultValue={details.mobile}
-              readOnly={locked}
+              readOnly={locked || sendBusy.busy}
             />
             {locked ? changeButton() : sendButton()}
           </form>
@@ -578,7 +599,16 @@ export function SignUpFlow({
       {step === 2 ? (
         <section aria-labelledby={HEADING_ID}>
           {stepParts(at(lang, 'account.signUp.email.h2'), at(lang, 'account.signUp.email.intro'))}
-          <form method="post" action={action} noValidate onSubmit={submitEmail}>
+          <form
+            method="post"
+            action={action}
+            noValidate
+            onSubmit={submitEmail}
+            onChange={(event) => {
+              const typed = checkEmail(textOf(new FormData(event.currentTarget), 'email'));
+              recipientTyped(emailOtp, typed, email.current);
+            }}
+          >
             <TextField
               id="email"
               name="email"
@@ -592,7 +622,7 @@ export function SignUpFlow({
               spellCheck={false}
               required
               maxLength={320}
-              readOnly={emailLocked}
+              readOnly={emailLocked || sendBusy.busy}
             />
             {emailLocked ? changeButton() : sendButton()}
           </form>

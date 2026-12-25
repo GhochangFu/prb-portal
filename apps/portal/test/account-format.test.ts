@@ -83,6 +83,17 @@ describe('the formats of the account screens', () => {
     ]);
   });
 
+  it('TC-R1-122-12 formatCountdown shows the hours from 1 hour', () => {
+    const seconds = [3599, 3600, 50_399, 86_400];
+    expect(seconds.map((s) => formatCountdown('en', s))).toEqual([
+      '59:59',
+      '1:00:00',
+      '13:59:59',
+      '24:00:00',
+    ]);
+    expect(formatCountdown('bn', 50_399)).toBe('১৩:৫৯:৫৯');
+  });
+
   it('R1-44 masks', () => {
     expect(maskMobile('9876500011')).toBe('+91 98XXXXX011');
     expect(maskEmail('riya.das@example.test')).toBe('ri***@example.test');

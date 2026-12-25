@@ -135,8 +135,10 @@ function checkEmail(account: CandidateAccount): void {
   if (account.email === '') throw new CodedHttpException(409, 'email_required');
 }
 
-function tooMany(retryAfterSeconds: number): CodedHttpException {
-  return new CodedHttpException(429, 'too_many_requests', { retryAfterSeconds });
+// dayLimit: the limit of the day of the codes; the portal then names the helpdesk (R1-122).
+function tooMany(retryAfterSeconds: number, dayLimit = false): CodedHttpException {
+  const code = dayLimit ? 'daily_limit_reached' : 'too_many_requests';
+  return new CodedHttpException(429, code, { retryAfterSeconds });
 }
 
 // The reason of a rejected promise as an Error.
@@ -201,7 +203,10 @@ export class ApplicationEditService {
           ip,
         });
         if (result.status === 'limited') {
-          throw tooMany(Math.max(result.retryAfterSeconds, sent.resendAfterSeconds));
+          throw tooMany(
+            Math.max(result.retryAfterSeconds, sent.resendAfterSeconds),
+            result.dayLimit,
+          );
         }
         sent.expiresInSeconds = Math.min(sent.expiresInSeconds, result.expiresInSeconds);
         sent.resendAfterSeconds = Math.max(sent.resendAfterSeconds, result.resendAfterSeconds);

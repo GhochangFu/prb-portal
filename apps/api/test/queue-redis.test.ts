@@ -110,7 +110,9 @@ async function otpSteps(w: AccountWorld, jobs: Redis): Promise<void> {
   expect(data.v).toBe(1);
   const h = hashOf(w, 'sms', MOB);
   const ra = w.redis;
-  expect(await ra.exists(otpStateKey('registration', h), otpCooldownKey(h))).toBe(2);
+  expect(await ra.exists(otpStateKey('registration', h), otpCooldownKey('registration', h))).toBe(
+    2,
+  );
   expect(await ra.keys(`otp:rcpt:${h}:*`)).not.toEqual([]);
   expect(await ra.keys('otp:ip:req:*')).not.toEqual([]);
   for (const key of await ra.keys('otp:ip:*')) expect(key).toMatch(KEYRE);

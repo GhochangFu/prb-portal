@@ -692,6 +692,7 @@
   "edit.error.otp": "The code is not correct or has expired. Check the SMS or send a new OTP.",
   "edit.error.verification": "The OTP check has expired. Send a new OTP.",
   "edit.error.otpWait": "You asked for too many codes. Try again later.",
+  "edit.error.otpDayLimit": "We cannot send more codes to your mobile number or e-mail address today. Try again tomorrow. If you need help now, contact the WBPRB helpdesk{contact}.",
   "edit.error.notEligible": "You cannot save this change. With it, you do not meet the rules of this recruitment.",
   "edit.error.field": "You cannot change this field.",
   "edit.error.value": "Check the marked answers.",

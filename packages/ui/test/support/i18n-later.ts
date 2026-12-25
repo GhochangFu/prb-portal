@@ -520,6 +520,13 @@ export const R1_104_KEYS: readonly string[] = [
   'text.codes',
 ];
 
+/** The new keys of R1-122 (the limit of the codes of 1 day), in `packages/ui` and the account files. */
+export const R1_122_KEYS: readonly string[] = [
+  'edit.error.otpDayLimit',
+  'account.error.otpDayLimit',
+  'account.reset.noCode',
+];
+
 /** The new keys of R1-103 (the public advertisement page), in the order of the files. */
 export const R1_103_KEYS: readonly string[] = [
   'advert.apply',
@@ -578,12 +585,12 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
   return before;
 }
 
-/** The messages before R1-103 (and before R1-85): with no new key, and with the removed text in its old place. */
+/** The messages before R1-103 (and before R1-85 and R1-122): with no new key, and with the removed text in its old place. */
 export function beforeR1103(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(beforeR185(messages))) {
-    if (R1_103_KEYS.includes(key)) continue;
+    if (R1_103_KEYS.includes(key) || R1_122_KEYS.includes(key)) continue;
     before[key] = text;
     if (key === 'home.open.see') before['home.open.seeLogIn'] = R1_103_REMOVED[lang];
   }

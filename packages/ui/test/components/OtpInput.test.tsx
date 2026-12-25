@@ -47,6 +47,15 @@ describe('OtpInput', () => {
     expect(elements).toHaveLength(3);
   });
 
+  it('TC-R1-122-12 a long wait shows the hours', () => {
+    const button = (seconds: number, lang: 'en' | 'bn') =>
+      renderDom(<OtpInput sentTo="x" lang={lang} resendAfter={seconds} />).root.textContent;
+    expect(button(3599, 'en')).toMatch(/(?<![\d:])59:59(?![\d:])/);
+    expect(button(3600, 'en')).toContain('1:00:00');
+    expect(button(50_399, 'en')).toContain('13:59:59');
+    expect(button(50_399, 'bn')).toContain('১৩:৫৯:৫৯');
+  });
+
   it('TC-R1-38-49 (b) with an error each box is invalid and the message is under the boxes', () => {
     const message = 'The OTP is wrong. Check the SMS and try again.';
     const { root } = renderDom(<OtpInput sentTo="+91 98XXXXX210" error={message} />);

@@ -70,6 +70,7 @@ const TTL_MAX: [string, number][] = [
   ['otp:token:', 660],
   ['otp:cooldown:', 120],
   ['otp:rcpt:', 3660],
+  ['otp:rcpt-day:', 86460],
   ['otp:ip:', 660],
 ];
 
@@ -304,9 +305,10 @@ describe('delivery of an OTP', () => {
     // The steps of TC-R1-05-29 (for 9876500002).
     for (const [i, seconds] of [0, 60, 120, 180, 240].entries()) {
       w.at(seconds);
-      const purpose = i % 2 === 0 ? 'registration' : 'password_reset';
-      expectAccepted(await app.post(REQUEST, sms('9876500002', purpose), i % 2 === 0 ? IPA : IPB));
+      expectAccepted(await app.post(REQUEST, sms('9876500002'), i % 2 === 0 ? IPA : IPB));
     }
+    // The own keys of the reset (R1-122).
+    expectAccepted(await app.post(REQUEST, sms('9876500002', 'password_reset'), IPA));
     w.at(300);
     expectLimited(await app.post(REQUEST, sms('9876500002'), '198.51.100.2'), 3300);
     w.at(3599);

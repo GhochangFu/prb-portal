@@ -12,6 +12,7 @@ export interface OtpConfig {
   resendCooldownSeconds: number;
   recipientLimit: number;
   recipientWindowSeconds: number;
+  recipientDayLimit: number;
   ipLimit: number;
   ipWindowSeconds: number;
   verifyIpLimit: number;
@@ -82,6 +83,9 @@ const otpSchema = z.object({
   OTP_RESEND_COOLDOWN_SECONDS: wholeNumber(30, 600, 60),
   OTP_RECIPIENT_LIMIT: wholeNumber(1, 100, 5),
   OTP_RECIPIENT_WINDOW_SECONDS: wholeNumber(600, 86400, 3600),
+  // R1-122: the codes for 1 recipient in 1 day. The 2 resets have their own counts (otp/keys.ts), and
+  // contact_request has its own limits (pair.service.ts).
+  OTP_RECIPIENT_DAY_LIMIT: wholeNumber(1, 100, 15),
   // Owner decision O12: 120 requests and 240 verifies from 1 IP address in 10 minutes (kiosks,
   // cyber cafes and mobile networks share addresses).
   OTP_IP_LIMIT: wholeNumber(1, 10000, 120),
@@ -175,6 +179,7 @@ function otpValues(s: z.output<typeof otpSchema>): OtpConfig {
     resendCooldownSeconds: s.OTP_RESEND_COOLDOWN_SECONDS,
     recipientLimit: s.OTP_RECIPIENT_LIMIT,
     recipientWindowSeconds: s.OTP_RECIPIENT_WINDOW_SECONDS,
+    recipientDayLimit: s.OTP_RECIPIENT_DAY_LIMIT,
     ipLimit: s.OTP_IP_LIMIT,
     ipWindowSeconds: s.OTP_IP_WINDOW_SECONDS,
     verifyIpLimit: s.OTP_VERIFY_IP_LIMIT,
@@ -187,7 +192,7 @@ function otpValues(s: z.output<typeof otpSchema>): OtpConfig {
   };
 }
 
-// The API: the 12 numeric settings that it uses and the 2 keys. It reads no adapter setting.
+// The API: the 13 numeric settings that it uses and the 2 keys. It reads no adapter setting.
 export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
   const result = otpSchema.safeParse(env);
   const bad = result.success ? new Set<string>() : badVariables(result.error.issues);

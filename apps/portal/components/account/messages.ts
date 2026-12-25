@@ -5,6 +5,7 @@ import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import type { ApiFailure, ErrorContext } from '../../lib/account-api.types.js';
 import { formatWait } from '../../lib/account-format';
+import { helpdeskContact } from '../../lib/helpdesk-contact';
 
 export type AccountMessageKey = keyof typeof en;
 
@@ -117,6 +118,8 @@ export function accountErrorKey(
       return { key: 'account.error.forbidden' };
     case 'too_many_requests':
       return tooManyRequests(lang, context, failure.retryAfter);
+    case 'daily_limit_reached':
+      return { key: 'account.error.otpDayLimit', params: { contact: helpdeskContact() } };
     case 'otp_invalid':
       return otpInvalid(lang, context, options?.triesLeft);
     case 'verification_invalid':

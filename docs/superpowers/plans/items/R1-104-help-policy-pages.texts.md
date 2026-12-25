@@ -1,6 +1,6 @@
 # Help and policy pages of the new recruitment portal
 
-Draft texts, version 4, for approval by the West Bengal Police Recruitment Board
+Draft texts, version 5, for approval by the West Bengal Police Recruitment Board
 
 The new candidate portal has links to help and policy pages. This document has a draft for each page. **A policy page goes live only after its text is approved.**
 
@@ -21,6 +21,10 @@ Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the appro
 - The name of the candidate is as in the Madhyamik admit card.
 - No correction after the edit window closes; only the Board can open one more edit window.
 - The times and the limits of the codes, the session and the device cookie come from the settings of the server. The numbers in this document are the default values.
+
+### What is new in version 5 (owner decision of 25 December 2026, R1-122)
+
+- FAQ "I did not get the OTP": the limit of the codes in a day. The other texts do not change.
 
 ### What is still necessary
 
@@ -137,7 +141,7 @@ Use at least 10 characters. Do not use your name, mobile number or date of birth
 
 ### I did not get the OTP. What can I do?
 
-Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait 60 seconds, then ask for a new code. A code is valid for 10 minutes. You can get at most 5 codes in 1 hour.
+Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait 60 seconds, then ask for a new code. A code is valid for 10 minutes. You can get at most 5 codes in 1 hour, and at most 15 codes in a day.
 
 ### I forgot my password.
 

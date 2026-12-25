@@ -5,6 +5,7 @@
 // necessary before the save.
 import type { DraftView } from '@prb/application/form';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
+import { loadSiteSettings } from '@prb/ui';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -572,6 +573,53 @@ describe('the edit form of a submitted application', () => {
     expect(document.activeElement).toBe(email);
     expect(verifyEditOtp).not.toHaveBeenCalled();
     expect(saveEdit).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'TC-R1-122-16 (edit, after a first code: %s) the limit of the day shows the helpdesk contact',
+    async (after) => {
+      const page = show(editView());
+      if (after) {
+        requestEditOtp.mockResolvedValueOnce({
+          ok: true,
+          value: { expiresInSeconds: 600, resendAfterSeconds: 0 },
+        });
+        await changeAndType(page.container);
+      }
+      requestEditOtp.mockResolvedValueOnce({
+        ok: false,
+        answer: { status: 429, code: 'daily_limit_reached' },
+        issues: [],
+      });
+      const send = button(page.container, 'Send OTP');
+      if (send === undefined) throw new Error('no Send OTP');
+      fireEvent.click(send);
+      const { helpline, email } = loadSiteSettings();
+      await waitFor(() => {
+        expect(document.activeElement?.textContent).toBe(
+          'We cannot send more codes to your mobile number or e-mail address today. ' +
+            `Try again tomorrow. If you need help now, contact the WBPRB helpdesk (${helpline}, ${email}).`,
+        );
+      });
+    },
+  );
+
+  it('TC-R1-122-16 (edit, bn) the limit of the day shows the helpdesk contact in Bengali', async () => {
+    requestEditOtp.mockResolvedValueOnce({
+      ok: false,
+      answer: { status: 429, code: 'daily_limit_reached' },
+      issues: [],
+    });
+    const page = show(editView(), 'bn');
+    const send = button(page.container, 'ওটিপি পাঠান');
+    if (send === undefined) throw new Error('no Send OTP');
+    fireEvent.click(send);
+    const { helpline, email } = loadSiteSettings();
+    await waitFor(() => {
+      const text = document.activeElement?.textContent;
+      expect(text).toContain('আজ আর কোনো কোড পাঠানো যাবে না। আগামীকাল আবার চেষ্টা করুন।');
+      expect(text).toContain(`পর্ষদের হেল্পডেস্কে (${helpline}, ${email}) যোগাযোগ করুন।`);
+    });
   });
 
   it('R1-22 P22 r an account with no e-mail address: Send OTP shows a notice with the focus', async () => {

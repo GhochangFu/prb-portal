@@ -15,9 +15,10 @@ const CONTACT_READERS: Record<string, string> = {
   'apps/api/src/account/account.controller.ts': 'the account of the request',
   'apps/api/src/account/contact-change/contact-change.service.ts':
     'the account of the request and the locked row',
+  'apps/api/src/account/notices.ts':
+    'the account that the password change or the password reset read for its request',
   'apps/api/src/account/password-reset/password-reset.service.ts':
     'the account found by the login, again at each step',
-  'apps/api/src/account/password/password.service.ts': 'the account of the request',
   'apps/api/src/account/registration/draft.store.ts': 'the registration draft: no account yet',
   'apps/api/src/account/registration/registration.service.ts':
     'the registration draft and the new account',

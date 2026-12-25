@@ -36,6 +36,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<AccountErrorCode>([
   'current_password_wrong',
   'password_same',
   'too_many_requests',
+  'daily_limit_reached',
   'bad_request',
   'unauthorized',
   'forbidden',
