@@ -115,7 +115,8 @@ describe('R1-108 the persons of a publish row', () => {
   it('TC-R1-108-143 the migration writes the persons of the present rows and nothing else', async () => {
     expect(applied).toContain(MIGRATION);
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
-    const persons = [[A, B], [A, C], [A, B, C], [D]];
+    // Version 2 is refused: the person who refused it approved nothing.
+    const persons = [[A, B], [C], [A, B, C], [D]];
     expect(await Promise.all([1, 2, 3, 4].map(rowOf))).toEqual(
       before.map((row, index) => ({ ...row, persons: persons[index] })),
     );
@@ -162,6 +163,29 @@ describe('R1-108 the persons of a publish row', () => {
       expect(await personsOf(5), state).toEqual(persons);
     }
     expect(await chainProblems(world)).toEqual({ audit_event: 0, audit_change: 0 });
+  });
+
+  it('TC-R1-108-148 a person who only refused the version is not added', async () => {
+    // Version 5 is in progress (0012), so version 4 has only states that are not in progress.
+    const steps: [string, string, string, string | null, string[]][] = [
+      ['refused', D, A, null, [D]],
+      // Another person prepares: the person who refused is still not added.
+      ['refused', B, A, null, [B, D]],
+      // An approver of a version that was withdrawn is added, and stays after a refusal.
+      ['withdrawn', B, C, D, [B, C, D]],
+      ['refused', B, A, null, [B, C, D]],
+    ];
+    for (const [state, prepared, decided, withdrawn, persons] of steps) {
+      await commit(
+        (c) =>
+          c.query(
+            "update drive_config_publish set state = $1, prepared_by = $2, decided_by = $3, decided_at = now(), withdrawn_by = $4, withdrawn_at = case when $4::uuid is not null then now() end, withdrawal_reason = case when $4::uuid is not null then 'A wrong date' end where version = 4",
+            [state, prepared, decided, withdrawn],
+          ),
+        ADMIN,
+      );
+      expect(await personsOf(4), state).toEqual(persons);
+    }
   });
 
   it('TC-R1-108-142 (value) a value of a statement has no effect, also of the superuser', async () => {

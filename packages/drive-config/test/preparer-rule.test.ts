@@ -404,6 +404,17 @@ describe('the re-check of a corrigendum', () => {
     expect(await recheck(2, w.pa1, marker)).toMatchObject({ ok: true, state: 'published' });
   });
 
+  it('TC-R1-108-148 (store) a person who only refused the version can approve its re-check', async () => {
+    await firstLive(sa4);
+    const contentHash = await byCommand(2);
+    good(await prepare(2, w.sa1));
+    good(await refuse(2, sa4));
+    good(await prepare(2, w.sa1));
+    good(await approve(2, w.sa2, contentHash));
+    const marker = await publishList(2, sa3);
+    expect(await recheck(2, sa4, marker)).toMatchObject({ ok: true, state: 'published' });
+  });
+
   it('TC-R1-108-135 (store) the refusal of a person, with no lock and no write', async () => {
     const { version, contentHash } = await waiting();
     const row = { version, contentHash };
