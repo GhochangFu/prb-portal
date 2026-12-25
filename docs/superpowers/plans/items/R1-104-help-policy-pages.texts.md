@@ -273,7 +273,7 @@ This policy tells you which personal data the West Bengal Police Recruitment Boa
 - Aadhaar number, only if you choose to give it
 - Application: your answers, photograph, signature and documents
 - Messages: the SMS and e-mails that we send to you
-- Technical data: IP address, time of a log-in or a request, and records of changes
+- Technical data: IP address, type of browser and device, time of a log-in or a request, and records of changes
 
 ### Why we use it
 
@@ -300,7 +300,7 @@ Only authorised staff can see your data, and only for their work. Companies that
 
 ### How long we keep it
 
-We keep the data of an application, and the records of changes, for 10 years after the end of the recruitment.
+We keep the data of an application, the messages that we sent to you, and the records of changes, for 10 years after the end of the recruitment.
 
 ### Cookies
 
