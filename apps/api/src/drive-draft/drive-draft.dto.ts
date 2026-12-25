@@ -7,7 +7,9 @@ import type {
   DraftCheckResult,
   DraftOtherParts,
   DraftRow,
+  DraftSeatMatrix,
   DraftWarningCode,
+  SeatMatrixInput,
 } from '@prb/drive-config/draft';
 import { Type } from 'class-transformer';
 import {
@@ -240,6 +242,101 @@ export function changeOf(body: SaveBasicDto): BasicChange {
   throw new BadRequestException();
 }
 
+// ---- The body of a save of the seat matrix. The check of the draft judges the numbers. ----
+
+class KindPart {
+  @IsText(64)
+  code!: string;
+
+  @IsText(400)
+  nameEn!: string;
+
+  @IsText(400)
+  nameBn!: string;
+}
+
+class HorizontalPart {
+  @IsText(64)
+  kind!: string;
+
+  @OrNull()
+  @IsAmount()
+  seats!: number | null;
+}
+
+class GenderPart {
+  @OrNull()
+  @IsAmount()
+  M!: number | null;
+
+  @OrNull()
+  @IsAmount()
+  F!: number | null;
+
+  @OrNull()
+  @IsAmount()
+  T!: number | null;
+}
+
+class CellPart {
+  @IsText(64)
+  category!: string;
+
+  @OrNull()
+  @IsAmount()
+  seats!: number | null;
+
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => HorizontalPart)
+  horizontal!: HorizontalPart[];
+
+  // null: the post has no gender split.
+  @OrNull()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => GenderPart)
+  gender!: GenderPart | null;
+}
+
+class MatrixPostPart {
+  @IsText(64)
+  post!: string;
+
+  @IsBoolean()
+  split!: boolean;
+
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => CellPart)
+  cells!: CellPart[];
+}
+
+export class SaveSeatMatrixDto implements SeatMatrixInput {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  // The loader refuses more than 20 kinds: the 21st one must reach the check.
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => KindPart)
+  kinds!: KindPart[];
+
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => MatrixPostPart)
+  posts!: MatrixPostPart[];
+}
+
 // checkReason gives the 422 of a reason that is absent, empty or longer than 1000 code points.
 export class DiscardDraftDto {
   @IsInt()
@@ -296,4 +393,11 @@ export interface DraftCheckBody extends DraftCheckResult {
   id: string;
   revision: number;
   warnings: PrefixWarning[];
+}
+
+// The raw matrix of the draft, also when the loader refuses it.
+export interface DraftMatrixBody {
+  revision: number;
+  state: DraftRow['state'];
+  matrix: DraftSeatMatrix;
 }

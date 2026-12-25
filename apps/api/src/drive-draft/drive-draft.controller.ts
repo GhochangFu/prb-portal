@@ -12,10 +12,12 @@ import {
   DiscardDraftDto,
   DraftIdPipe,
   SaveBasicDto,
+  SaveSeatMatrixDto,
   StartDraftDto,
   type DraftBody,
   type DraftCheckBody,
   type DraftListBody,
+  type DraftMatrixBody,
 } from './drive-draft.dto.js';
 import { DriveDraftService, type DraftCall } from './drive-draft.service.js';
 
@@ -51,6 +53,12 @@ export class DriveDraftController {
   }
 
   @StaffSession()
+  @Get(':id/seat-matrix')
+  seatMatrix(@Param('id', DraftIdPipe) id: string, @Req() req: Request): Promise<DraftMatrixBody> {
+    return this.drafts.seatMatrix(callOf(req), id);
+  }
+
+  @StaffSession()
   @Post()
   start(@Body() body: StartDraftDto, @Req() req: Request): Promise<DraftBody> {
     return this.drafts.start(callOf(req), body);
@@ -66,6 +74,18 @@ export class DriveDraftController {
     @Req() req: Request,
   ): Promise<DraftBody> {
     return this.drafts.save(callOf(req), id, body);
+  }
+
+  // The whole seat matrix. seatMatrixBody reads the body: its limit is 512 KiB.
+  @StaffSession()
+  @Post(':id/seat-matrix')
+  @HttpCode(200)
+  saveMatrix(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: SaveSeatMatrixDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.saveMatrix(callOf(req), id, body);
   }
 
   // The draft gets the state discarded. No row is deleted.

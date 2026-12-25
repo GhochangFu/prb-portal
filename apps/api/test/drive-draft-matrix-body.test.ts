@@ -133,16 +133,18 @@ describe('the body of the seat matrix', () => {
     await nothingWritten(w, before);
 
     const reason = 'Order 12/2026';
+    // This world has no drive database: the length of the reason comes before the drive.
+    const holds = `/admin/v1/drives/${CODE}/holds/${NO_ID}/decision`;
     const version = '2026-12-23T10:00:00.123456Z';
     for (const [path, body, status] of [
       ['/admin/v1/helpdesk/search', { kind: 'mobile', value: '9876543210' }, 200],
       ['/admin/v1/contact-requests/find', { kind: 'mobile', value: '9876543210' }, 200],
       [`/admin/v1/candidate-locks/${NO_ID}/lock`, { reason }, 404],
       ['/admin/v1/master-data/states/IN-XX/active', { active: false, version, reason }, 404],
-      [`/admin/v1/duplicates/${NO_ID}/decision`, { decision: 'duplicate', reason }, 404],
-      [`/admin/v1/drives/${CODE}/holds/${NO_ID}/decision`, { decision: 'release', reason }, 404],
+      [`/admin/v1/duplicates/${NO_ID}/unlink`, { reasonCode: 'other', reason }, 404],
+      [holds, { decision: 'release', reason: 'x'.repeat(1001) }, 422],
     ] as const) {
-      const name = path.includes('/duplicates/') || path.includes('/holds/') ? 'PA1' : 'SA1';
+      const name = path.includes('/duplicates/') || path === holds ? 'PA1' : 'SA1';
       const res = await w.send(name, 'post', path, { body });
       expect(res.status, `${path} ${res.text}`).toBe(status);
       // The parser gives the keys: 1 more key is refused.

@@ -1,8 +1,8 @@
 // The configuration drafts of the admin group (R1-108, design §8.3, §8.4, §10, §14): the list, 1
-// draft, its check, the start from a recorded version, the save of 1 part and the discard. The
-// store of the drive-config package reads and changes the tables (no SQL here). Each read is 1
-// withAudit with no data change, and each change is 1 transaction with the isolation read
-// committed. A refusal throws in the callback, so it writes nothing.
+// draft, its check, the start from a recorded version, the save of 1 part or of the seat matrix,
+// and the discard. The store of the drive-config package reads and changes the tables (no SQL
+// here). Each read is 1 withAudit with no data change, and each change is 1 transaction with the
+// isolation read committed. A refusal throws in the callback, so it writes nothing.
 import {
   ForbiddenException,
   HttpException,
@@ -23,17 +23,21 @@ import {
   discardDraft,
   draftBasic,
   draftOtherParts,
+  draftSeatMatrix,
   draftWarnings,
   listDriveOpenings,
   listOpenDrafts,
   readDraft,
   readDraftFiles,
   saveDraft,
+  saveSeatMatrix,
   startDraft,
   type CentralTables,
   type Db,
+  type DraftOutcome,
   type DraftRead,
   type DraftRow,
+  type Trx,
 } from '@prb/drive-config/draft';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { listAreaMasters } from '@prb/profile';
@@ -48,10 +52,12 @@ import type {
   DraftBody,
   DraftCheckBody,
   DraftListBody,
+  DraftMatrixBody,
   DraftSummary,
   Person,
   PrefixWarning,
   SaveBasicDto,
+  SaveSeatMatrixDto,
   StartDraftDto,
 } from './drive-draft.dto.js';
 import { changeOf } from './drive-draft.dto.js';
@@ -71,6 +77,8 @@ export interface DraftCall {
   requestId: string | null;
 }
 
+// The outcome of a save of the store.
+type Saved = DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>;
 type StaffDb = Parameters<typeof findStaffNames>[0];
 type Names = ReadonlyMap<string, string>;
 
@@ -243,49 +251,93 @@ export class DriveDraftService {
     });
   }
 
-  // After the commit: 1 log line, never with a value of the body.
+  // The raw matrix: a wrong one stays visible.
+  seatMatrix(call: DraftCall, id: string): Promise<DraftMatrixBody> {
+    return this.guarded(call, READ_ROLES, () =>
+      withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config_draft.read',
+          objectType: OBJECT_TYPE,
+          objectId: id,
+          newValue: { part: 'seatMatrix' },
+        }),
+        async (trx) => {
+          const read = await readDraft(trx, id);
+          if (read === undefined) throw draftNotFound();
+          const { revision, state, config } = read.draft;
+          return { revision, state, matrix: draftSeatMatrix(config) };
+        },
+      ),
+    );
+  }
+
   save(call: DraftCall, id: string, body: SaveBasicDto): Promise<DraftBody> {
     const { part, revision } = body;
-    return this.guarded(call, WRITE_ROLES, async () => {
+    return this.guarded(call, WRITE_ROLES, () => {
       const change = changeOf(body);
-      const context = call.auditOf({
-        action: 'drive_config_draft.saved',
-        objectType: OBJECT_TYPE,
-        objectId: id,
-      });
-      const answer = await withAuditContext(
-        this.runtime.db,
-        context,
-        async (trx) => {
-          const outcome = await saveDraft(trx.$extendTables<Tables>(), {
-            id,
-            revision,
-            actorId: call.actor.id,
-            change,
-          });
-          if (!outcome.ok) throw httpErrorOf(outcome);
-          const { before, after, sourceContent } = outcome;
-          await addAuditEvent(trx, {
-            ...context,
-            oldValue: { revision: before.revision },
-            newValue: { driveCode: after.driveCode, part, revision: after.revision },
-          });
-          return this.bodyOf(trx, { draft: after, sourceContent });
-        },
-        { isolationLevel: 'read committed' },
+      return this.savePart(call, id, part, (trx) =>
+        saveDraft(trx, { id, revision, actorId: call.actor.id, change }),
       );
-      this.logger.info(
-        {
-          event: 'drive_draft_saved',
-          accountId: call.actor.id,
-          draftId: id,
-          part,
-          requestId: call.requestId,
-        },
-        'drive draft saved',
-      );
-      return answer;
     });
+  }
+
+  // The event has the old and the new matrix.
+  saveMatrix(call: DraftCall, id: string, body: SaveSeatMatrixDto): Promise<DraftBody> {
+    const { revision, kinds, posts } = body;
+    return this.guarded(call, WRITE_ROLES, () =>
+      this.savePart(
+        call,
+        id,
+        'seatMatrix',
+        (trx) =>
+          saveSeatMatrix(trx, { id, revision, actorId: call.actor.id, matrix: { kinds, posts } }),
+        ({ config }) => ({ matrix: draftSeatMatrix(config) }),
+      ),
+    );
+  }
+
+  // 1 save with its event. `more`: more keys of the old and of the new value. After the commit: 1
+  // log line, never with a value of the body.
+  private async savePart(
+    call: DraftCall,
+    id: string,
+    part: string,
+    write: (trx: Trx) => Promise<Saved>,
+    more: (draft: DraftRow) => object = () => ({}),
+  ): Promise<DraftBody> {
+    const context = call.auditOf({
+      action: 'drive_config_draft.saved',
+      objectType: OBJECT_TYPE,
+      objectId: id,
+    });
+    const answer = await withAuditContext(
+      this.runtime.db,
+      context,
+      async (trx) => {
+        const outcome = await write(trx.$extendTables<Tables>());
+        if (!outcome.ok) throw httpErrorOf(outcome);
+        const { before, after, sourceContent } = outcome;
+        await addAuditEvent(trx, {
+          ...context,
+          oldValue: { revision: before.revision, ...more(before) },
+          newValue: { driveCode: after.driveCode, part, revision: after.revision, ...more(after) },
+        });
+        return this.bodyOf(trx, { draft: after, sourceContent });
+      },
+      { isolationLevel: 'read committed' },
+    );
+    this.logger.info(
+      {
+        event: 'drive_draft_saved',
+        accountId: call.actor.id,
+        draftId: id,
+        part,
+        requestId: call.requestId,
+      },
+      'drive draft saved',
+    );
+    return answer;
   }
 
   // The answer is the discarded draft. The reason is only in the audit event.
