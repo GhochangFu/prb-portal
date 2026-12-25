@@ -48,6 +48,7 @@ import {
   type StartedObjectStore,
   type StartedService,
 } from '@prb/testing';
+import type { SummaryHooks } from '@prb/summary';
 import { Queue, QueueEvents, type Job, type JobsOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -158,6 +159,7 @@ async function setup(
     now?: () => Date;
     store?: AuditStore;
     env?: Record<string, string>;
+    summaryHooks?: SummaryHooks;
     before?: (queue: Queue) => Promise<unknown>;
   } = {},
 ): Promise<Setup> {
@@ -171,6 +173,7 @@ async function setup(
     logStream: log,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.store === undefined ? {} : { store: options.store }),
+    ...(options.summaryHooks === undefined ? {} : { summaryHooks: options.summaryHooks }),
   };
   const connection = new Redis(redis.url, { maxRetriesPerRequest: null });
   const queue = new Queue(QUEUES.audit, { connection, prefix });
@@ -442,7 +445,23 @@ describe('the audit queues of the worker', () => {
 
     // No AUDIT_LINK_INTERVAL_SECONDS: the default 60 s.
     // The default of the worker: the schedulers are registered.
-    const { queue, linkQueue, log } = await setup({ schedule: 'default' });
+    // The statistics job starts at the same time and writes 1 audited row of prb_central for each
+    // drive. It waits until the link job ends, so that the count of the link job is always the same.
+    let release = (): void => undefined;
+    const linkEnded = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { queue, linkQueue, log } = await setup({
+      schedule: 'default',
+      summaryHooks: {
+        afterDriveRead: ({ job }) => (job === 'drive-statistics' ? linkEnded : Promise.resolve()),
+      },
+    });
+    // The closers run in the reverse order: the release comes before the close of the worker.
+    closers.push(() => {
+      release();
+      return Promise.resolve();
+    });
 
     expect(QUEUES).toEqual({
       system: 'system',
@@ -470,6 +489,7 @@ describe('the audit queues of the worker', () => {
     expect((await queue.getJobSchedulers()).map((s) => s.key)).not.toContain(AUDIT_JOBS.link);
     // The first job of the scheduler runs at once.
     const job = await firstFinished(linkQueue, AUDIT_JOBS.link);
+    release();
     expect(job.failedReason).toBeUndefined();
     // prb_central / audit_change links 4 rows: the 2 registry inserts add 2 unlinked rows.
     expect(job.returnvalue).toEqual({
