@@ -1,4 +1,5 @@
-// The payload of an outbox row. The parser accepts only the 9 keys of the drive trigger. A bad
+// The payload of an outbox row. The parser accepts only the 9 keys of the drive trigger, and
+// for an application the 2 keys of drive migration 0039 (R1-84, R1-86): both or none. A bad
 // payload gives a SummaryError with the code only: the payload holds personal data.
 // R1-23 (owner decision 2026-12-15, item plan L11, L13): the payload of a draft has the negative
 // draft id, the state 'draft' and no application number. A negative id comes only with the state
@@ -19,6 +20,10 @@ export interface SummaryPayload {
   version: number;
   // True: the payload of a delete (item plan L6). Then candidateId is null.
   deleted: boolean;
+  // R1-84: the count of the saved edits. Null: a draft, or a payload before drive migration 0039.
+  editCount: number | null;
+  // R1-86: the config version of the application. Null: as editCount, or the application has none.
+  configVersion: number | null;
 }
 
 const positiveInteger = z.number().int().min(1);
@@ -38,9 +43,12 @@ const schema = z
     changed_at: z.string().refine((text) => !Number.isNaN(Date.parse(text))),
     version: positiveInteger,
     deleted: z.boolean(),
+    edit_count: z.number().int().min(0).max(10).optional(),
+    config_version: positiveInteger.nullable().optional(),
   })
   .refine((p) => p.application_id > 0 || p.application_state === 'draft')
-  .refine((p) => p.application_no !== null || p.application_id < 0);
+  .refine((p) => p.application_no !== null || p.application_id < 0)
+  .refine((p) => (p.edit_count === undefined) === (p.config_version === undefined));
 
 export function parseSummaryPayload(value: unknown): SummaryPayload {
   const result = schema.safeParse(value);
@@ -57,5 +65,7 @@ export function parseSummaryPayload(value: unknown): SummaryPayload {
     changedAtText: p.changed_at,
     version: p.version,
     deleted: p.deleted,
+    editCount: p.edit_count ?? null,
+    configVersion: p.config_version ?? null,
   };
 }

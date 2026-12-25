@@ -190,6 +190,8 @@ describe('readApplicationsOfCandidates', () => {
         applicationState: 'draft',
         paymentState: null,
         changedAt: new Date(at(T1, 2)),
+        editCount: null,
+        configVersion: null,
       },
       {
         driveCode: DA,
@@ -197,6 +199,8 @@ describe('readApplicationsOfCandidates', () => {
         applicationState: 'submitted',
         paymentState: 'not_required',
         changedAt: new Date(T1),
+        editCount: null,
+        configVersion: null,
       },
     ]);
     expect(map.get('cand-b')?.map((r) => r.applicationNo)).toStrictEqual(['AA000002']);

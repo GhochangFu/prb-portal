@@ -70,6 +70,8 @@ const SUMMARY_COLUMNS = [
   'version',
   'deleted',
   'copied_at',
+  'edit_count',
+  'config_version',
 ];
 const PAYLOAD_KEYS = [
   'application_id',
@@ -81,6 +83,8 @@ const PAYLOAD_KEYS = [
   'changed_at',
   'version',
   'deleted',
+  'edit_count',
+  'config_version',
 ];
 
 let sw: SummaryWorld;

@@ -137,6 +137,8 @@ describe('readCandidateApplications', () => {
         applicationState: 'draft',
         paymentState: null,
         changedAt: new Date(at(T1, 2)),
+        editCount: null,
+        configVersion: null,
       },
       {
         driveCode: DA,
@@ -144,6 +146,8 @@ describe('readCandidateApplications', () => {
         applicationState: 'submitted',
         paymentState: 'not_required',
         changedAt: new Date(T1),
+        editCount: null,
+        configVersion: null,
       },
     ]);
     expect(await readCandidateApplications(db, 'cand-none')).toStrictEqual([]);

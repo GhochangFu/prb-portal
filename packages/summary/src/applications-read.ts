@@ -10,6 +10,8 @@ export interface CandidateApplicationRow {
   applicationState: string | null;
   paymentState: string | null;
   changedAt: Date;
+  editCount: number | null; // R1-84: the saved edits; null: a draft, or not copied yet
+  configVersion: number | null; // R1-86: the drive version of the application
 }
 
 /** The rows of the candidate with deleted false: changed_at descending, then drive_code in "C"
@@ -24,7 +26,10 @@ export async function readCandidateApplications(
     application_state: string | null;
     payment_state: string | null;
     changed_at: Date;
-  }>`select s.drive_code, s.application_no, s.application_state, s.payment_state, s.changed_at
+    edit_count: number | null;
+    config_version: number | null;
+  }>`select s.drive_code, s.application_no, s.application_state, s.payment_state, s.changed_at,
+      s.edit_count, s.config_version
     from public.candidate_summary s
     where s.candidate_id = ${candidateId} and not s.deleted
     order by s.changed_at desc, s.drive_code collate "C"`.execute(db);
@@ -34,5 +39,7 @@ export async function readCandidateApplications(
     applicationState: row.application_state,
     paymentState: row.payment_state,
     changedAt: row.changed_at,
+    editCount: row.edit_count,
+    configVersion: row.config_version,
   }));
 }
