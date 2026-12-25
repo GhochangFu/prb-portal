@@ -19,12 +19,7 @@ import type { CentralTables } from '../src/tables.js';
 import { seedPublishStaff } from '../src/test-support/index.js';
 import { record } from './support/record.js';
 import { CODE, REPO_DRIVES_ROOT } from './support/trees.js';
-import {
-  ADMIN_PASSWORD,
-  startConfigWorld,
-  withClient,
-  type ConfigWorld,
-} from './support/world.js';
+import { ADMIN_PASSWORD, startConfigWorld, withClient, type ConfigWorld } from './support/world.js';
 
 const NOW = new Date('2026-12-10T10:00:00.000Z');
 const LIMIT = 3;
@@ -32,7 +27,7 @@ const LIMIT = 3;
 let world: ConfigWorld;
 /** 2 connections: 2 requests at the same time. */
 let admin: Kysely<CentralTables>;
-let app: Kysely<CentralTables>;
+let app: Kysely<unknown>;
 let sa: string;
 let sb: string;
 
@@ -108,13 +103,13 @@ beforeAll(async () => {
   world = await startConfigWorld();
   await world.stateC();
   const run = await record(world.migratorUrl, REPO_DRIVES_ROOT, CODE, 1);
-  expect(run.exit, run.stderr).toBe(0);
+  expect(run.err).toEqual([]);
   admin = openDatabase<CentralTables>(
     parseConnectionUrl(world.urlFor('prb_admin', ADMIN_PASSWORD, 'prb_central')),
     2,
   );
-  app = openDatabase<CentralTables>(parseConnectionUrl(world.appUrl), 1);
-  const staff = await seedPublishStaff(admin, NOW);
+  app = openDatabase<unknown>(parseConnectionUrl(world.appUrl), 1);
+  const staff = await seedPublishStaff(app, NOW);
   sa = staff.preparer;
   sb = staff.approver;
 });
