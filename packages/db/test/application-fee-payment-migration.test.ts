@@ -211,6 +211,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
             '0016_application_hold',
             '0018_application_edit',
             '0032_admin_drive_login',
+            '0039_summary_edit_count',
           ],
         },
       ],
@@ -218,7 +219,11 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
     });
     // R1-22: drive file 0018 adds the edit count, 0 in each old row.
     expect(await rowsOf()).toEqual(before.map((row) => ({ ...(row as object), edit_count: 0 })));
-    expect(await countsOf()).toEqual(counts);
+    // R1-84: drive file 0039 adds 1 outbox row, with its audit row, for each application.
+    expect(await countsOf()).toEqual({
+      audit: counts.audit + before.length,
+      outbox: counts.outbox + before.length,
+    });
   });
 
   it('TC-R1-69-14 (b) the migration stops on a bad row; TC-R1-69-35 (migration) the failure has no candidate value', async () => {
@@ -275,6 +280,7 @@ describe('R1-69 the migration 0012 on a database at 0011', () => {
             '0016_application_hold',
             '0018_application_edit',
             '0032_admin_drive_login',
+            '0039_summary_edit_count',
           ],
         },
       ],

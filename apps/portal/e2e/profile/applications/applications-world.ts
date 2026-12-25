@@ -35,6 +35,9 @@ export interface SummarySeed {
   applicationNo: string;
   state: string;
   paymentState: string;
+  /** The saved edits and the drive version (R1-84); none: an old row with no count. */
+  editCount?: number;
+  configVersion?: number;
 }
 
 export interface Apps {
@@ -124,7 +127,7 @@ export const test = base.extend<{ apps: Apps }>({
         asAdmin(async (c) => {
           await c.query('set session_replication_role = replica');
           await c.query(
-            'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ($1, $2, $3, $4, $5, $6, null, $7, 1, false)',
+            'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted, edit_count, config_version) values ($1, $2, $3, $4, $5, $6, null, $7, 1, false, $8, $9)',
             [
               row.drive,
               row.applicationId,
@@ -133,6 +136,8 @@ export const test = base.extend<{ apps: Apps }>({
               row.state,
               row.paymentState,
               t1Plus(0),
+              row.editCount ?? null,
+              row.configVersion ?? null,
             ],
           );
         }),

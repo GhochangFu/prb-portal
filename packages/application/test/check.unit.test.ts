@@ -1,7 +1,9 @@
 import { evaluateCandidate } from '@prb/drives';
 import { describe, expect, it } from 'vitest';
 import { checkSection } from '../src/check.js';
+import { editFormRulesOf } from '../src/edit-form-rules.js';
 import { formRulesOf } from '../src/form-rules.js';
+import { effectiveValues } from '../src/merge.js';
 import type { FieldIssue, ProfileFormValues } from '../src/types.js';
 import {
   EDU_W,
@@ -226,6 +228,29 @@ describe('formRulesOf', () => {
     expect(rules.fee.rows[0]?.applicationFee).toBe(0);
     expect(rules.documents).toEqual([]);
     expect(Object.isFrozen(rules)).toBe(true);
+  });
+
+  it('TC-R1-85-21 editFormRulesOf: with the documents of a view, the run gives the documents of the values', () => {
+    const label = { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' };
+    const documents = [
+      { slot: 'document.admit', label, requiredIf: null },
+      {
+        slot: 'document.caste_cert',
+        label,
+        requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+      },
+    ];
+    const neededOf = (rules: ReturnType<typeof formRulesOf>, category: string) =>
+      effectiveValues(rules, { category }, { values: {}, fromProfile: [], allowedOptions: {} })
+        .result.requiredDocuments;
+    const rules = editFormRulesOf(CONS.form, documents);
+    expect(neededOf(rules, 'G')).toEqual(['admit']);
+    expect(neededOf(rules, 'O')).toEqual(['admit', 'caste_cert']);
+    // With no documents the result is as before.
+    expect(neededOf(editFormRulesOf(CONS.form, []), 'O')).toEqual([]);
+    expect(() =>
+      editFormRulesOf(CONS.form, [{ slot: 'photo', label, requiredIf: { op: 'no_such' } }]),
+    ).toThrow(RangeError);
   });
 
   it('TC-R1-14-50 (P5) throws RangeError for a form that the engine refuses', () => {

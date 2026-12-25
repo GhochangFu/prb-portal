@@ -124,8 +124,10 @@ const PAYLOAD_KEYS = [
   'application_state',
   'candidate_id',
   'changed_at',
+  'config_version',
   'current_stage',
   'deleted',
+  'edit_count',
   'payment_state',
   'version',
 ];
@@ -279,6 +281,8 @@ function payloadOf(no: string, id: number, version: number, change: Row = {}): R
     changed_at: expect.any(String),
     version,
     deleted: false,
+    edit_count: 0,
+    config_version: null,
     ...change,
   };
 }

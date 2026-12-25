@@ -429,7 +429,7 @@ export async function startStore(): Promise<void> {
 export function expectNoFileSecret(lines: readonly string[], spans: readonly string[]): void {
   const host = new URL(store().endpoint).host;
   const patterns: [string, RegExp][] = [
-    ['a key', /(?<!application\/)files\//],
+    ['a key', /(?<!application\/(?:edit\/)?)files\//],
     ['a print key', /print\//],
     ['a part of a link', /X-Amz-/i],
     ['the store with a path', new RegExp(`${host.replace(/[.]/g, '\\.')}/`)],

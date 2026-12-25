@@ -100,10 +100,11 @@ test.describe('the edit of a submitted application', () => {
     await expect(main(page).locator('input[name]')).toHaveCount(0);
     expect(posts.filter((path) => path === EDIT_API(DE))).toHaveLength(1);
 
-    // MA still has the link while the window is open (planner decision P21).
+    // The 1 edit is used: MA has no edit link (R1-84); the PDF link stays.
     await edit.copy();
     await page.goto(MA);
-    await expect(editLinkOf(page)).toBeVisible();
+    await expect(main(page).getByRole('link', { name: /^Download the application/ })).toBeVisible();
+    await expect(editLinkOf(page)).toHaveCount(0);
   });
 
   test('TC-R1-22-75 edit flow at 390 px', async ({ page, edit }) => {

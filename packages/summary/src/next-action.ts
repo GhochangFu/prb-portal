@@ -6,7 +6,8 @@
 // An unknown state or payment state gives no action; it does not throw.
 // R1-22 (item plan P21): a complete application gets the link "Edit the application" (the key
 // `edit` of download) while the edit window of its drive is open and an edit is left. The caller
-// gives the window state; the summary has no edit count, so the API gives maxEdits as editsLeft.
+// gives the window state and the edits that are left: from the edit count of the summary (R1-84) and
+// the edit window of the application's own drive version (R1-86).
 import { isApplicationComplete } from '@prb/application/form';
 
 export interface NextActionInput {

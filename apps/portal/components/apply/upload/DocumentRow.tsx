@@ -10,6 +10,7 @@ import { formatNumber, Icon, KeepUnits, t, type Lang } from '@prb/ui';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type ChangeEvent,
   type FocusEvent,
@@ -23,7 +24,7 @@ import { fileSizeText } from './messages';
 import { neededBecauseOf } from './needed-because';
 import { fieldIdOf } from './slot';
 import { checkDocumentSource } from './source';
-import { useUpload, type UploadQueue } from './useUpload';
+import { useUpload, type UploadCalls, type UploadQueue } from './useUpload';
 
 export interface DocumentRowProps {
   lang: Lang;
@@ -45,7 +46,15 @@ export interface DocumentRowProps {
   setVersion: (next: number) => void;
   onChecked: (slot: string) => void;
   onError?: ((slot: string, message: string | undefined) => void) | undefined;
+  /** true from the start of an upload to its end, or until the row goes (R1-85). */
+  onBusy?: ((slot: string, busy: boolean) => void) | undefined;
+  /** true: no file can be chosen now (R1-85). */
+  locked?: boolean | undefined;
   onDownloadFailed: () => void;
+  /** false: no Download (the edit page before the save, R1-85). The default is true. */
+  download?: boolean | undefined;
+  /** The API calls of the edit window (R1-85). The default is the calls of the draft. */
+  calls?: UploadCalls | undefined;
 }
 
 /** The file of a document with no file in the view: missing, with the limits of the document. */
@@ -158,7 +167,8 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     versionOf,
     setVersion,
   } = props;
-  const { onChecked, onError, onDownloadFailed } = props;
+  const { onChecked, onError, onBusy, onDownloadFailed, download = true, calls } = props;
+  const locked = props.locked === true;
   const file = props.file ?? missingFileOf(document);
   const title = document.label[lang];
   const id = useId();
@@ -177,6 +187,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     versionOf,
     setVersion,
     onChecked,
+    calls,
   });
   const box = useRef<HTMLDivElement>(null);
   // The box keeps the focus during the upload; the chooser takes it again at the end.
@@ -186,6 +197,16 @@ function UploadRow(props: DocumentRowProps): ReactElement {
   useEffect(() => {
     onError?.(document.slot, shownError);
   }, [onError, document.slot, shownError]);
+
+  // A layout effect: the page knows of the upload in the same commit that shows it.
+  const busy = upload.state === 'uploading';
+  useLayoutEffect(() => {
+    if (!busy) return;
+    onBusy?.(document.slot, true);
+    return () => {
+      onBusy?.(document.slot, false);
+    };
+  }, [onBusy, document.slot, busy]);
 
   const chooserInput = (): HTMLInputElement | null =>
     box.current?.querySelector<HTMLInputElement>('input[type="file"]') ?? null;
@@ -212,7 +233,8 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     const chosen = input.files?.[0];
     // The same file can be chosen again.
     input.value = '';
-    if (chosen === undefined) return;
+    // The file window can be open since before the lock.
+    if (chosen === undefined || locked) return;
     const code = checkDocumentSource(file.limits, { type: chosen.type, sizeBytes: chosen.size });
     if (code === null) upload.send(chosen, chosen.type, chosen.name);
     else upload.refuse(code, chosen.size);
@@ -245,6 +267,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
         className="rb-sr"
         accept={file.limits.contentTypes.join(',')}
         name={document.slot}
+        disabled={locked}
         aria-invalid={error === undefined ? undefined : 'true'}
         aria-describedby={[headId, rulesId, ...(error === undefined ? [] : [errorId])].join(' ')}
         onChange={onChange}
@@ -294,6 +317,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
             type="button"
             className="rb-btn rb-btn-tertiary rb-btn-sm"
             aria-label={t(lang, 'upload.tryAgainNamed', { title })}
+            disabled={locked}
             onClick={upload.retry}
           >
             {t(lang, 'upload.tryAgain')}
@@ -306,13 +330,15 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     status = uploadedStatus(lang, name, upload.file?.size ?? file.sizeBytes ?? 0);
     action = (
       <>
-        <DownloadButton
-          lang={lang}
-          driveCode={driveCode}
-          slot={document.slot}
-          title={title}
-          onFailed={onDownloadFailed}
-        />
+        {download ? (
+          <DownloadButton
+            lang={lang}
+            driveCode={driveCode}
+            slot={document.slot}
+            title={title}
+            onFailed={onDownloadFailed}
+          />
+        ) : null}
         {chooser(t(lang, 'upload.replace'), title)}
       </>
     );

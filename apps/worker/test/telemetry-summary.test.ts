@@ -244,6 +244,9 @@ describe('the spans of the summary jobs', () => {
         'changed_at',
         'version',
         'deleted',
+        // R1-84 and R1-86 (drive 0039).
+        'edit_count',
+        'config_version',
       ].sort(),
     );
     expect(columns).toEqual([

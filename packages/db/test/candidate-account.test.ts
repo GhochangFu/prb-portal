@@ -166,6 +166,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
         '0038_drive_config_record',
+        '0039_summary_edit_count',
       ],
     });
 

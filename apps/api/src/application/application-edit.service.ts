@@ -48,6 +48,7 @@ import {
   editWindowStateOf,
   editsLeftOf,
   type CategoryChange,
+  type EditWindowFacts,
   type EditWindowState,
 } from '@prb/drives';
 import {
@@ -57,6 +58,7 @@ import {
   type HoldRuleResult,
 } from '@prb/holds';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
+import type { RuleConfig } from '@prb/rules';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
@@ -72,7 +74,7 @@ import {
   updateEditedApplication,
   type ApplicationRow,
 } from './application.store.js';
-import { readCheckedFiles } from './file.store.js';
+import { readCheckedFiles, type FileRow } from './file.store.js';
 import type { DriveDb, DriveTrx } from './drive-connections.provider.js';
 import { readDraft } from './draft.store.js';
 import { parseSnapshot, snapshotFactsOf } from './snapshot.js';
@@ -94,8 +96,20 @@ export interface EditView {
   maxEdits?: number;
   fields?: string[];
   categoryChanges?: CategoryChange[];
+  /** The checked files of documents that the submitted application does not need (R1-85): the
+   *  candidate uploaded them in the edit window, and no save uses them yet. No key, no link. */
+  uploads: EditUpload[];
   /** The view of the submitted application (the current values). */
   view: DraftView;
+}
+
+export interface EditUpload {
+  /** `document.<id>`. */
+  slot: string;
+  sizeBytes: number;
+  contentType: string;
+  /** ISO. */
+  checkedAt: string;
 }
 
 // P16 (owner answer Q5 (b) of 2026-12-18): 2 OTPs, 1 by SMS to the mobile number and 1 by e-mail
@@ -157,7 +171,7 @@ export class ApplicationEditService {
     return this.logged(req, driveCode, async (seen) => {
       const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
-      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      const drive = await this.driveOf(req, current, row);
       return this.viewOf(req, { current, db, account, row, drive });
     });
   }
@@ -174,7 +188,7 @@ export class ApplicationEditService {
     return this.logged(req, driveCode, async (seen) => {
       const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
-      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      const drive = await this.driveOf(req, current, row);
       this.checkState(row, drive, this.runtime.now());
       checkEmail(account);
       const ip = clientIpOf(req);
@@ -212,7 +226,7 @@ export class ApplicationEditService {
     return this.logged(req, driveCode, async (seen) => {
       const { current, db, account } = await this.contextOf(req, driveCode, seen);
       const row = await this.submittedRow(db, account.id);
-      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      const drive = await this.driveOf(req, current, row);
       this.checkState(row, drive, this.runtime.now());
       checkEmail(account);
       const result = await this.runtime.otp.verifyOtp({
@@ -267,7 +281,7 @@ export class ApplicationEditService {
         );
       }
       const row = await this.submittedRow(db, account.id);
-      const drive = await this.drafts.versionDrive(req, current, row.configVersion);
+      const drive = await this.driveOf(req, current, row);
       return this.viewOf(req, { current, db, account, row, drive });
     });
   }
@@ -282,7 +296,7 @@ export class ApplicationEditService {
     const row = await readApplicationForEdit(trx, account.id);
     if (row === undefined) throw new CodedHttpException(404, 'application_not_found');
     const now = this.runtime.now();
-    const drive = await this.drafts.versionDrive(req, input.current, row.configVersion);
+    const drive = await this.driveOf(req, input.current, row);
     const { rules } = drive;
     const fieldIds = new Set(rules.form.fields.map((field) => field.id));
     if (Object.keys(parsed.changes).some((key) => !fieldIds.has(key))) {
@@ -292,18 +306,10 @@ export class ApplicationEditService {
     if (parsed.version !== row.editCount + 1) {
       throw new CodedHttpException(409, 'application_changed');
     }
-    const stored = formValuesOf(rules, row.columns);
-    const snapshot = parseSnapshot(row.profileSnapshot);
-    const facts = snapshot === null ? null : snapshotFactsOf(snapshot);
-    if (facts === null) throw new Error('the snapshot is not readable');
-    const profile = editedProfileValues(profileFormValues(facts, rules), stored, editWindow.fields);
-    // Owner review Q12: the checked files of the account; no upload in an edit (R1-85).
+    // Owner review Q12: the checked files of the account, also those of the edit window (R1-85).
     const uploadedSlots = (await readCheckedFiles(trx, account.id)).map((file) => file.slot);
     const plan = planEdit({
-      rules,
-      editWindow,
-      stored,
-      profile,
+      ...planValuesOf(row, rules, editWindow),
       changes: parsed.changes,
       uploadedSlots,
     });
@@ -391,7 +397,7 @@ export class ApplicationEditService {
 
   // The refusals of the state of the row (P12, P14): held, cancelled, no edit window, the window,
   // the count. The edit window of the version of the application.
-  private checkState(row: ApplicationRow, drive: Drive, now: Date) {
+  checkState(row: ApplicationRow, drive: Drive, now: Date): EditWindowFacts {
     if (row.state === 'held') throw new CodedHttpException(409, 'application_held');
     if (row.state === 'cancelled') throw new CodedHttpException(409, 'application_cancelled');
     const editWindow = drive.facts.editWindow;
@@ -411,7 +417,7 @@ export class ApplicationEditService {
 
   // The current drive, the drive database and the account of the session (also kept in `seen`
   // for the log line of a refusal).
-  private async contextOf(req: Request, driveCode: string, seen: Seen) {
+  async contextOf(req: Request, driveCode: string, seen: Seen = { accountId: null }) {
     const current = await this.drafts.currentDrive(req, driveCode);
     const db = await this.drafts.driveDb(driveCode);
     const { account } = await sessionAccountOf(this.runtime, req);
@@ -444,9 +450,14 @@ export class ApplicationEditService {
     });
   }
 
+  /** The drive at the version of the application. */
+  driveOf(req: Request, current: Drive, row: ApplicationRow): Promise<Drive> {
+    return this.drafts.versionDrive(req, current, row.configVersion);
+  }
+
   // The submitted application of the account: else 409 application_not_submitted (a draft) or
   // 404 application_not_found.
-  private async submittedRow(db: DriveDb, accountId: string): Promise<ApplicationRow> {
+  async submittedRow(db: DriveDb, accountId: string): Promise<ApplicationRow> {
     const row = await readApplication(db, accountId);
     if (row !== undefined) return row;
     const draft = await readDraft(db, accountId);
@@ -454,8 +465,8 @@ export class ApplicationEditService {
     throw new CodedHttpException(404, 'application_not_found');
   }
 
-  // The view of EV and of a saved edit.
-  private async viewOf(
+  // The view of EV, of a saved edit and of a confirmed upload (R1-85).
+  async viewOf(
     req: Request,
     input: {
       current: Drive;
@@ -496,13 +507,35 @@ export class ApplicationEditService {
           ? 0
           : editsLeftOf(editWindow.maxEdits, row.editCount),
       ...facts,
+      uploads: uploadsOf(await readCheckedFiles(db, account.id), view),
       view,
     };
   }
 }
 
-// The answer of a refused plan.
-function refusalOf(plan: Extract<EditPlan, { ok: false }>): Error {
+// The checked files of the documents that the current values do not need.
+function uploadsOf(files: readonly FileRow[], view: DraftView): EditUpload[] {
+  const open = new Set(view.documents.filter((row) => !row.needed).map((row) => row.slot));
+  return files.flatMap(({ slot, sizeBytes, contentType, checkedAt }) =>
+    checkedAt === null || !open.has(slot)
+      ? []
+      : [{ slot, sizeBytes, contentType, checkedAt: checkedAt.toISOString() }],
+  );
+}
+
+/** The values of a plan (planEdit): the rules and the edit window of the version of the
+ *  application, its stored values and the values of its profile snapshot. */
+export function planValuesOf(row: ApplicationRow, rules: RuleConfig, editWindow: EditWindowFacts) {
+  const stored = formValuesOf(rules, row.columns);
+  const snapshot = parseSnapshot(row.profileSnapshot);
+  const facts = snapshot === null ? null : snapshotFactsOf(snapshot);
+  if (facts === null) throw new Error('the snapshot is not readable');
+  const profile = editedProfileValues(profileFormValues(facts, rules), stored, editWindow.fields);
+  return { rules, editWindow, stored, profile };
+}
+
+/** The answer of a refused plan. */
+export function refusalOf(plan: Extract<EditPlan, { ok: false }>): Error {
   switch (plan.code) {
     case 'bad_request':
       return new BadRequestException();

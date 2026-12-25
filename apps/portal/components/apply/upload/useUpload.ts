@@ -9,12 +9,33 @@ import type { DraftFile } from '@prb/application/form';
 import { formatDateTime, formatFileSize, t, type FileUploadState, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmUpload, requestUploadLink } from '../../../lib/candidate-api.client';
+import {
+  confirmUpload,
+  requestUploadLink,
+  type EditRefused,
+  type EditUploadConfirmResult,
+  type EditUploadLinkResult,
+  type UploadConfirmResult,
+  type UploadLinkResult,
+} from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
 import { useUnmountSignal } from '../../../lib/use-unmount-signal';
 import { requestSettle, useAnnounce } from '../ApplyLive';
 import { uploadErrorText } from './messages';
 import { putFile } from './put';
+
+/** The API calls of an upload that is not an upload of the draft: the edit window (R1-85). */
+export interface UploadCalls {
+  link: (file: {
+    slot: string;
+    contentType: string;
+    sizeBytes: number;
+    sha256: string;
+  }) => Promise<EditUploadLinkResult>;
+  confirm: (uploadId: string) => Promise<EditUploadConfirmResult>;
+  /** The text of a refusal of the edit. `announce` is false when the page shows a notice. */
+  refused: (refusal: EditRefused) => { text: string; announce: boolean };
+}
 
 /** The queue of the page: each task starts after the task before it ends. */
 export type UploadQueue = (task: () => Promise<void>) => Promise<void>;
@@ -73,6 +94,8 @@ export interface UploadOptions {
   setVersion: (next: number) => void;
   /** After a confirm: the slot is checked. */
   onChecked: (slot: string) => void;
+  /** The default is the 2 calls of the draft. */
+  calls?: UploadCalls | undefined;
 }
 
 /** The SHA-256 of the bytes as base64 (the form of the API). */
@@ -109,6 +132,7 @@ export function useUpload(options: UploadOptions): FieldUpload & {
     versionOf,
     setVersion,
     onChecked,
+    calls,
   } = options;
   const router = useRouter();
   const announce = useAnnounce();
@@ -138,9 +162,14 @@ export function useUpload(options: UploadOptions): FieldUpload & {
   };
 
   // An error is announced once, as a success is (WCAG 4.1.3): the focus can be away from it.
-  const fail = (error: string, canRetry: boolean): void => {
+  const fail = (error: string, canRetry: boolean, announced = true): void => {
     setField((before) => ({ ...before, state: 'error', error, file: undefined, canRetry }));
-    announce(error);
+    if (announced) announce(error);
+  };
+
+  const refusedEdit = (refusal: EditRefused): void => {
+    const shown = calls?.refused(refusal);
+    fail(shown?.text ?? textOf('failed'), false, shown?.announce);
   };
 
   // A closed drive (409 drive_not_open): the page then shows the files with no control, so this
@@ -169,12 +198,10 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       canRetry: false,
     });
     const sha256 = await sha256Of(blob);
-    const link = await requestUploadLink(driveCode, {
-      slot: file.slot,
-      contentType,
-      sizeBytes: blob.size,
-      sha256,
-    });
+    const declared = { slot: file.slot, contentType, sizeBytes: blob.size, sha256 };
+    const link: UploadLinkResult | EditUploadLinkResult = await (calls === undefined
+      ? requestUploadLink(driveCode, declared)
+      : calls.link(declared));
     switch (link.status) {
       case 'ok':
         break;
@@ -200,6 +227,9 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       case 'failed':
         fail(textOf('failed'), true);
         return;
+      case 'answer':
+        refusedEdit(link);
+        return;
     }
     const put = await putFile(
       link.link,
@@ -215,10 +245,12 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       fail(textOf('network'), true);
       return;
     }
-    const confirmed = await confirmUpload(driveCode, link.link.uploadId, versionOf());
+    const confirmed: UploadConfirmResult | EditUploadConfirmResult = await (calls === undefined
+      ? confirmUpload(driveCode, link.link.uploadId, versionOf())
+      : calls.confirm(link.link.uploadId));
     switch (confirmed.status) {
       case 'ok': {
-        setVersion(confirmed.view.version);
+        setVersion('view' in confirmed ? confirmed.view.version : confirmed.version);
         pending.current = undefined;
         setField({
           state: 'done',
@@ -255,6 +287,9 @@ export function useUpload(options: UploadOptions): FieldUpload & {
         return;
       case 'failed':
         fail(textOf('failed'), true);
+        return;
+      case 'answer':
+        refusedEdit(confirmed);
         return;
     }
   };

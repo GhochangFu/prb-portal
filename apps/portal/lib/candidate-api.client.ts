@@ -10,7 +10,7 @@ import {
 } from '@prb/application/form';
 import type { ProfileSection as MissingSection } from '@prb/eligibility';
 import { UPLOADS_STEP } from './drive-paths';
-import type { EditAnswer } from './edit-messages';
+import { isEditRefusal, type EditAnswer } from './edit-messages';
 import { parseEditView, type EditView } from './edit-view';
 import { missingSectionsOf } from './profile-sections';
 
@@ -731,5 +731,113 @@ export function saveEdit(
     },
     200,
     parseEditView,
+  );
+}
+
+/** A refusal of the edit itself for an upload call of the edit window (R1-85). */
+export interface EditRefused {
+  status: 'answer';
+  answer: EditAnswer;
+  /** The issues of a 422 draft_invalid (else []). */
+  issues: FieldIssue[];
+}
+
+/** The refusals of an upload in the edit window that have a text of the upload step. */
+const EDIT_UPLOAD_REFUSALS = [
+  'document_not_needed',
+  'too_many_uploads',
+  'slot_not_found',
+  'upload_expired',
+] as const;
+
+type EditUploadRefusal =
+  | Exclude<UploadLinkResult, { status: 'ok' | 'refused' }>
+  | { status: 'refused'; code: (typeof EDIT_UPLOAD_REFUSALS)[number] }
+  | EditRefused;
+
+export type EditUploadLinkResult = { status: 'ok'; link: UploadLink } | EditUploadRefusal;
+export type EditUploadConfirmResult = { status: 'ok'; version: number } | EditUploadRefusal;
+
+/** The result of an answer of an upload call of the edit window that is not a success. */
+function editUploadRefusalOf(status: number, answer: unknown): EditUploadRefusal {
+  if (status === 401) return { status: 'unauthorized' };
+  const invalid = status === 422 ? invalidOf(answer) : undefined;
+  if (invalid !== undefined) return { status: 'invalid', ...invalid };
+  const refused = refusalOf(answer, EDIT_UPLOAD_REFUSALS);
+  if (refused !== undefined) return { status: 'refused', code: refused };
+  if (isUnavailable(status, answer)) return { status: 'unavailable' };
+  const code = isObject(answer) && typeof answer.error === 'string' ? answer.error : '';
+  if (!isEditRefusal(code)) return { status: 'failed' };
+  return {
+    status: 'answer',
+    answer: { status, code },
+    issues: code === 'draft_invalid' ? (issuesOf(answer) ?? []) : [],
+  };
+}
+
+/** POST of an upload call of the edit window; `read` gives the value of the success status. */
+async function editUploadCall<T>(
+  path: string,
+  body: unknown,
+  success: number,
+  read: (answer: unknown) => T | null,
+): Promise<T | EditUploadRefusal> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch {
+    return { status: 'network' };
+  }
+  const answer = await errorOf(res);
+  if (res.status === success) return read(answer) ?? { status: 'failed' };
+  return editUploadRefusalOf(res.status, answer);
+}
+
+/** POST /candidate/v1/drives/<code>/application/edit/files: the link for 1 PUT of a document that
+ *  the changes make necessary (R1-85). */
+export function requestEditUploadLink(
+  driveCode: string,
+  edit: { version: number; changes: Record<string, unknown> },
+  file: { slot: string; contentType: string; sizeBytes: number; sha256: string },
+): Promise<EditUploadLinkResult> {
+  return editUploadCall<EditUploadLinkResult>(
+    `${draftPath(driveCode)}/edit/files`,
+    {
+      version: edit.version,
+      changes: edit.changes,
+      slot: file.slot,
+      contentType: file.contentType,
+      sizeBytes: file.sizeBytes,
+      sha256: file.sha256,
+    },
+    201,
+    (answer) => {
+      if (!isUploadLink(answer)) return null;
+      const { uploadId, slot, method, url, headers, expiresAt } = answer;
+      return { status: 'ok', link: { uploadId, slot, method, url, headers, expiresAt } };
+    },
+  );
+}
+
+/** POST .../application/edit/files/<uploadId>/confirm with the version of the application (R1-85). */
+export function confirmEditUpload(
+  driveCode: string,
+  uploadId: string,
+  version: number,
+): Promise<EditUploadConfirmResult> {
+  return editUploadCall<EditUploadConfirmResult>(
+    `${draftPath(driveCode)}/edit/files/${encodeURIComponent(uploadId)}/confirm`,
+    { version },
+    200,
+    (answer) => {
+      const view = parseEditView(answer);
+      return view === null ? null : { status: 'ok', version: view.version };
+    },
   );
 }

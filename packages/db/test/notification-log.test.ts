@@ -268,6 +268,7 @@ describe('the central table notification_log', () => {
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
         '0038_drive_config_record',
+        '0039_summary_edit_count',
       ],
     });
     await withClient(async (client) => {

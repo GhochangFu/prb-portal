@@ -62,7 +62,8 @@ const NEW_EN: Readonly<Record<string, string>> = {
   'edit.error.noChange': 'You changed nothing. Change an answer, then save.',
   'edit.error.fee': 'This change makes the fee different. You cannot make this change online now.',
   // TC-R1-22-91 (owner review Q12).
-  'edit.error.document': 'This change needs a new document. You cannot make it in the edit now.',
+  // R1-85: the candidate uploads the document in the edit window.
+  'edit.error.document': 'This change needs a document. Upload it, then save your changes.',
   'edit.error.unavailable': 'You cannot edit this application.',
   'edit.error.generic': 'We could not save your changes. Try again.',
   // TC-R1-22-92: owner answer Q13 (b) of 2026-12-18 (the application PDF after an edit).

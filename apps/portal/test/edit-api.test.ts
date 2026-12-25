@@ -28,7 +28,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }));
 
-const { requestEditOtp, verifyEditOtp, saveEdit } = await import('../lib/candidate-api.client.js');
+const { requestEditOtp, verifyEditOtp, saveEdit, requestEditUploadLink, confirmEditUpload } =
+  await import('../lib/candidate-api.client.js');
 const { loadApplicationEdit } = await import('../lib/candidate-api.server.js');
 const { parseEditView } = await import('../lib/edit-view.js');
 const { applyPage } = await import('../components/apply/ApplyScreen.js');
@@ -69,6 +70,7 @@ function editBody(changes: Record<string, unknown> = {}): Record<string, unknown
     maxEdits: 1,
     fields: ['category', 'class_x_year'],
     categoryChanges: [{ from: 'G', to: ['O'] }],
+    uploads: [],
     view: submitted(),
     ...changes,
   };
@@ -118,6 +120,8 @@ describe('the parse of the EditView', () => {
       editBody({ cancelled: 'no' }),
       editBody({ editsLeft: -1 }),
       editBody({ fields: [1] }),
+      editBody({ uploads: undefined }),
+      editBody({ uploads: [{ slot: 'document.a' }] }),
       editBody({ categoryChanges: [{ from: 'G' }] }),
       editBody({ closesAt: 5 }),
       editBody({ view: {} }),
@@ -244,6 +248,98 @@ describe('the browser calls of the edit', () => {
       answer: { network: true },
       issues: [],
     });
+  });
+});
+
+describe('the upload calls of the edit window (R1-85)', () => {
+  const FILE = {
+    slot: 'document.caste_cert',
+    contentType: 'application/pdf',
+    sizeBytes: 204800,
+    sha256: 'abc=',
+  };
+  const LINK = {
+    uploadId: 'u1',
+    slot: FILE.slot,
+    method: 'PUT',
+    url: 'https://store.example/x',
+    headers: { 'content-type': 'application/pdf' },
+    expiresAt: '2024-04-10T10:00:00.000Z',
+  };
+  const edit = { version: 1, changes: { category: 'O' } };
+
+  it('TC-R1-85-23 the bodies have only the keys of the API; the confirm gives the version', async () => {
+    fetchMock.mockResolvedValueOnce(answer(201, { ...LINK, requestId: 'r' }));
+    const extra = { ...edit, smsToken: 'x' };
+    expect(await requestEditUploadLink(CODE, extra, FILE)).toStrictEqual({
+      status: 'ok',
+      link: LINK,
+    });
+    expect(urlOf(fetchMock.mock.calls[0]?.[0] ?? '')).toBe(`${PATH}/edit/files`);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ ...edit, ...FILE }));
+    fetchMock.mockResolvedValueOnce(answer(200, editBody()));
+    expect(await confirmEditUpload(CODE, 'u 1', 1)).toStrictEqual({ status: 'ok', version: 1 });
+    expect(urlOf(fetchMock.mock.calls[1]?.[0] ?? '')).toBe(`${PATH}/edit/files/u%201/confirm`);
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe('{"version":1}');
+  });
+
+  it('TC-R1-85-23 a refusal of the file, of the edit and of the storage', async () => {
+    const link = (status: number, body: unknown) => {
+      fetchMock.mockResolvedValueOnce(answer(status, body));
+      return requestEditUploadLink(CODE, edit, FILE);
+    };
+    const confirm = (status: number, body: unknown) => {
+      fetchMock.mockResolvedValueOnce(answer(status, body));
+      return confirmEditUpload(CODE, 'u1', 1);
+    };
+    for (const call of [link, confirm]) {
+      expect(
+        await call(422, { error: 'file_invalid', code: 'too_small', params: { minBytes: 1 } }),
+      ).toStrictEqual({ status: 'invalid', code: 'too_small', params: { minBytes: 1 } });
+      expect(await call(409, { error: 'document_not_needed' })).toStrictEqual({
+        status: 'refused',
+        code: 'document_not_needed',
+      });
+      // The refusals of the edit: the page shows the text of the edit.
+      for (const code of ['application_changed', 'edit_window_closed', 'edit_limit_reached']) {
+        expect(await call(409, { error: code })).toStrictEqual({
+          status: 'answer',
+          answer: { status: 409, code },
+          issues: [],
+        });
+      }
+      expect(await call(401, { error: 'unauthorized' })).toStrictEqual({ status: 'unauthorized' });
+      expect(await call(503, { error: 'storage_unavailable' })).toStrictEqual({
+        status: 'unavailable',
+      });
+      expect(await call(500, { error: 'internal_error' })).toStrictEqual({ status: 'failed' });
+      expect(await call(409, { error: 'other' })).toStrictEqual({ status: 'failed' });
+    }
+    expect(await link(429, { error: 'too_many_uploads' })).toStrictEqual({
+      status: 'refused',
+      code: 'too_many_uploads',
+    });
+    expect(await confirm(409, { error: 'upload_expired' })).toStrictEqual({
+      status: 'refused',
+      code: 'upload_expired',
+    });
+    const issue = {
+      path: 'values.class_x_year',
+      fieldId: 'class_x_year',
+      code: 'below_min',
+      params: { min: 1970 },
+    };
+    expect(await link(422, { error: 'draft_invalid', fields: [issue] })).toStrictEqual({
+      status: 'answer',
+      answer: { status: 422, code: 'draft_invalid' },
+      issues: [issue],
+    });
+    expect(await link(201, { uploadId: 1 })).toStrictEqual({ status: 'failed' });
+    expect(await confirm(200, { version: 'x' })).toStrictEqual({ status: 'failed' });
+    fetchMock.mockRejectedValueOnce(new TypeError('network'));
+    expect(await requestEditUploadLink(CODE, edit, FILE)).toStrictEqual({ status: 'network' });
+    fetchMock.mockRejectedValueOnce(new TypeError('network'));
+    expect(await confirmEditUpload(CODE, 'u1', 1)).toStrictEqual({ status: 'network' });
   });
 });
 

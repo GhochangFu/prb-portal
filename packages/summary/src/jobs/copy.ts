@@ -53,12 +53,14 @@ function context(action: string, drive: string): AuditContext {
 }
 
 // For each application, the payload with the highest version (also a payload without a
-// candidate: it removes the candidate from the summary row).
+// candidate: it removes the candidate from the summary row). The payloads are in the order of the
+// outbox: of 2 payloads with the same version the later one counts (drive migration 0039 adds the
+// payload of the last version again, with the edit count).
 function latestPayloads(payloads: readonly SummaryPayload[]): SummaryPayload[] {
   const latest = new Map<number, SummaryPayload>();
   for (const payload of payloads) {
     const seen = latest.get(payload.applicationId);
-    if (seen === undefined || payload.version > seen.version) {
+    if (seen === undefined || payload.version >= seen.version) {
       latest.set(payload.applicationId, payload);
     }
   }

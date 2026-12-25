@@ -72,6 +72,8 @@ export interface SummaryRow {
   version: number;
   deleted: boolean; // item plan L6
   copied_at: string;
+  edit_count: number | null; // R1-84
+  config_version: number | null; // R1-86
 }
 
 export interface OutboxRow {
@@ -162,7 +164,7 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
     summaryRows: () =>
       withAdmin(world, 'prb_central', async (client) => {
         const found = await client.query<SummaryRow>(
-          'select drive_code, application_id::int as application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at::text as changed_at, version::int as version, deleted, copied_at::text as copied_at from candidate_summary order by drive_code collate "C", application_id',
+          'select drive_code, application_id::int as application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at::text as changed_at, version::int as version, deleted, copied_at::text as copied_at, edit_count, config_version from candidate_summary order by drive_code collate "C", application_id',
         );
         return found.rows;
       }),
@@ -178,13 +180,13 @@ export async function startSummaryWorld(): Promise<SummaryWorld> {
       // microseconds.
       const driveRows = await withAdmin(world, driveDb(code), async (client) => {
         const found = await client.query<{ rows: unknown }>(
-          "select coalesce(jsonb_agg(r), '[]'::jsonb) as rows from (select a.id, a.candidate_id, a.application_no, a.state, a.payment_state, a.stage, a.changed_at, a.summary_version from application a) r",
+          "select coalesce(jsonb_agg(r), '[]'::jsonb) as rows from (select a.id, a.candidate_id, a.application_no, a.state, a.payment_state, a.stage, a.changed_at, a.summary_version, a.edit_count, a.config_version from application a) r",
         );
         return found.rows[0]?.rows;
       });
       return withAdmin(world, 'prb_central', async (client) => {
         const found = await client.query<{ n: number }>(
-          'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint) on s.application_id = d.id where (d.id is null and not (s.deleted and s.candidate_id is null)) or (s.application_id is null and d.summary_version > 0) or (s.application_id is not null and d.id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version, s.deleted) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version, false))',
+          'select count(*)::int as n from (select * from candidate_summary where drive_code = $1) s full join jsonb_to_recordset($2::jsonb) as d(id bigint, candidate_id text, application_no text, state text, payment_state text, stage text, changed_at timestamptz, summary_version bigint, edit_count integer, config_version integer) on s.application_id = d.id where (d.id is null and not (s.deleted and s.candidate_id is null)) or (s.application_id is null and d.summary_version > 0) or (s.application_id is not null and d.id is not null and (s.candidate_id, s.application_no, s.application_state, s.payment_state, s.current_stage, s.changed_at, s.version, s.deleted, s.edit_count, s.config_version) is distinct from (d.candidate_id, d.application_no, d.state, d.payment_state, d.stage, d.changed_at, d.summary_version, false, d.edit_count, d.config_version))',
           [code, JSON.stringify(driveRows)],
         );
         return found.rows[0]?.n ?? -1;

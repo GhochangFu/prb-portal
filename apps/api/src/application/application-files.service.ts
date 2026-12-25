@@ -41,14 +41,10 @@
 // settings error: 503 storage_unavailable), application_file_unavailable (the drive database does
 // not answer: 503 drive_unavailable), application_file_failed (another error that is not an
 // HttpException: 500). No line has a key, a link, a checksum or the message of an error.
-import {
-  BadRequestException,
-  HttpException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
-import { createHash } from 'node:crypto';
+//
+// The issue of a link, the check of the object and the error path are in file-upload.ts: the
+// uploads of the edit window (R1-85, application-edit-files.service.ts) use them too.
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   effectiveValues,
   parseSlot,
@@ -57,36 +53,30 @@ import {
   type UploadSlot,
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
-import { ConfigError } from '@prb/config';
-import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import {
-  FileStorageError,
-  checkDeclared,
-  checkStoredBytes,
-  newObjectKey,
-  newUploadId,
-  type FileCheck,
-  type FileStore,
-} from '@prb/files';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
-import { sessionOf } from '../account/request.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import {
   ApplicationDraftService,
   applicationSubmitted,
-  isDraftLocked,
   type DraftContext,
 } from './application-draft.service.js';
-import { DriveUnavailableError } from './drive-connections.provider.js';
 import { bumpDraftVersion, lockDraft, readDraft } from './draft.store.js';
 import { UPLOAD_ID_PATTERN, parseConfirmBody, parseLinkBody } from './file-body.js';
 import { FileStoreHolder } from './file-store.provider.js';
 import {
-  countLinksSince,
-  insertPendingFile,
-  lockCandidateFiles,
+  FILE_OBJECT_TYPE,
+  RowMoved,
+  checkObject,
+  fileInvalid,
+  guardFiles,
+  isCheckedSlotConflict,
+  issueUploadLink,
+  type FileParams,
+  type UploadLink,
+} from './file-upload.js';
+import {
   markFileChecked,
   readCheckedFiles,
   readFileByUploadId,
@@ -97,28 +87,10 @@ import {
 import { PrintQueueHolder } from './print-queue.provider.js';
 import { FILE_STORE, PRINT_QUEUE } from './tokens.js';
 
-const OBJECT_TYPE = 'application_file';
-
-// The time of the limit of the link requests (Q12).
-const LINK_WINDOW_MS = 3_600_000;
-
-// The Retry-After of a store or a drive database that does not answer.
-const RETRY_SECONDS = 30;
-
 /** The answer of a read link request. */
 export interface ReadLink {
   slot: string;
   url: string;
-  expiresAt: string;
-}
-
-/** The answer of a link request (UL). */
-export interface UploadLink {
-  uploadId: string;
-  slot: string;
-  method: 'PUT';
-  url: string;
-  headers: { 'Content-Type': string; 'Content-Length': string; 'x-amz-checksum-sha256': string };
   expiresAt: string;
 }
 
@@ -149,63 +121,6 @@ function slotOf(context: DraftContext, slot: string): UploadSlot {
 // The slots that get a print copy (design §12.1): not the documents.
 const PRINT_SLOTS: readonly string[] = ['photo', 'signature'];
 
-// The partial unique index of the checked file of a slot (migration 0008).
-const CHECKED_SLOT_INDEX = 'application_file_checked_slot_key';
-
-// Another request changed the row or the draft in the transaction: no row changed. The error rolls
-// back the audit event too.
-class RowMoved extends Error {
-  override readonly name = 'RowMoved';
-}
-
-// A second checked row of the slot: the unique index refused it (23505).
-function isCheckedSlotConflict(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
-  return code === '23505' && constraint === CHECKED_SLOT_INDEX;
-}
-
-function fileInvalid(
-  code: string,
-  params: Readonly<Record<string, string | number | readonly string[]>> = {},
-): CodedHttpException {
-  return new CodedHttpException(422, 'file_invalid', { file: { code, params } });
-}
-
-// The check of the stored object (planner decision P6): the object, its size, then its bytes.
-// undefined: the key has no object (the row stays pending).
-async function checkObject(
-  store: FileStore,
-  row: FileRow,
-  slot: UploadSlot,
-): Promise<FileCheck | undefined> {
-  const size = await store.sizeOf(row.objectKey);
-  if (size === undefined) return undefined;
-  if (size !== row.sizeBytes) {
-    return {
-      ok: false,
-      code: 'size_mismatch',
-      params: { sizeBytes: size, expectedBytes: row.sizeBytes },
-    };
-  }
-  // At most sizeBytes + 1 bytes: a larger object fails the checksum.
-  const bytes = await store.read(row.objectKey, row.sizeBytes);
-  if (bytes === undefined) return undefined;
-  const sha256 = createHash('sha256').update(bytes).digest('base64');
-  return checkStoredBytes(
-    slot.limits,
-    { contentType: row.contentType, sha256: row.sha256 },
-    bytes,
-    sha256,
-  );
-}
-
-// The seconds until the oldest link of the hour is 1 hour old (at least 1).
-function retryAfterOf(oldest: Date | null, now: Date): number {
-  if (oldest === null) return LINK_WINDOW_MS / 1000;
-  return Math.max(1, Math.ceil((oldest.getTime() + LINK_WINDOW_MS - now.getTime()) / 1000));
-}
-
 @Injectable()
 export class ApplicationFilesService {
   constructor(
@@ -225,77 +140,24 @@ export class ApplicationFilesService {
       if (context.state === 'submitted') throw applicationSubmitted();
       const slot = slotOf(context, parsed.slot);
       if (context.window !== 'open') throw new CodedHttpException(409, 'drive_not_open');
-      const check = checkDeclared(slot.limits, parsed);
-      if (!check.ok) {
-        throw new CodedHttpException(422, 'file_invalid', {
-          file: { code: check.code, params: check.params },
-        });
-      }
-      const { store, config } = this.files.get();
-      const { account, drive } = context;
-      const uploadId = newUploadId();
-      const objectKey = newObjectKey(drive.code);
-      const { contentType, sizeBytes, sha256 } = parsed;
-      // No call to the store: the link is signed here.
-      const signed = await store.presignPut({ key: objectKey, contentType, sizeBytes, sha256 });
-      const { now } = context;
-      const audit = auditContextOf(req, {
-        action: 'application.file_link_issued',
-        objectType: OBJECT_TYPE,
-        objectId: account.id,
-        newValue: { slot: slot.slot, uploadId, contentType, sizeBytes },
-      });
-      await withAudit(
-        context.db,
-        audit,
-        async (trx) => {
-          // 1 link request of a candidate at a time: the count and the insert see each other.
-          await lockCandidateFiles(trx, account.id);
-          // R1-16: the lock of the draft row waits for a submit at the same time. A submitted
-          // draft gets no pending row, and the signed link is never given (review fix 5).
+      const { account, drive, db, now } = context;
+      return issueUploadLink({
+        req,
+        logger: this.logger,
+        files: this.files,
+        db,
+        accountId: account.id,
+        drive,
+        slot,
+        declared: parsed,
+        now,
+        // R1-16: the lock of the draft row waits for a submit at the same time. A submitted
+        // draft gets no pending row, and the signed link is never given (review fix 5).
+        check: async (trx) => {
           const draft = await lockDraft(trx, account.id);
           if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
-          const since = new Date(now.getTime() - LINK_WINDOW_MS);
-          const recent = await countLinksSince(trx, account.id, since);
-          if (recent.count >= config.uploadLinksPerHour) {
-            // The error rolls back the audit event too.
-            throw new CodedHttpException(429, 'too_many_uploads', {
-              retryAfterSeconds: retryAfterOf(recent.oldest, now),
-            });
-          }
-          await insertPendingFile(trx, {
-            candidateId: account.id,
-            uploadId,
-            slot: slot.slot,
-            objectKey,
-            contentType,
-            sizeBytes,
-            sha256,
-            configVersion: drive.version,
-            now,
-          });
         },
-        { isolationLevel: 'read committed' },
-      );
-      this.logger.info(
-        {
-          event: 'file_link_issued',
-          accountId: account.id,
-          driveCode: drive.code,
-          slot: slot.slot,
-          uploadId,
-          requestId: requestIdOf(req),
-        },
-        'file link issued',
-      );
-      return {
-        uploadId,
-        slot: slot.slot,
-        method: 'PUT',
-        url: signed.url,
-        headers: signed.headers,
-        expiresAt: signed.expiresAt.toISOString(),
-      };
+      });
     });
   }
 
@@ -367,11 +229,11 @@ export class ApplicationFilesService {
     context: DraftContext,
     row: FileRow,
     code: string,
-    params: Readonly<Record<string, string | number | readonly string[]>>,
+    params: FileParams,
   ): Promise<DraftView> {
     const audit = auditContextOf(req, {
       action: 'application.file_refused',
-      objectType: OBJECT_TYPE,
+      objectType: FILE_OBJECT_TYPE,
       objectId: context.account.id,
       newValue: { slot: row.slot, uploadId: row.uploadId, code },
     });
@@ -413,7 +275,7 @@ export class ApplicationFilesService {
     const old = (await readCheckedFiles(db, account.id)).find((file) => file.slot === row.slot);
     const audit = auditContextOf(req, {
       action: 'application.file_added',
-      objectType: OBJECT_TYPE,
+      objectType: FILE_OBJECT_TYPE,
       objectId: account.id,
       ...(old === undefined ? {} : { oldValue: { uploadId: old.uploadId } }),
       newValue: {
@@ -509,45 +371,7 @@ export class ApplicationFilesService {
     );
   }
 
-  // The common error path: an HttpException goes to the caller. A store or settings error gives
-  // 503 storage_unavailable, a drive database that does not answer 503 drive_unavailable, each
-  // other error 500; each with 1 log line (the name and the code of the error, never its message).
-  private async guarded<T>(req: Request, driveCode: string, run: () => Promise<T>): Promise<T> {
-    // The account ID of the session, for the log line. No session gives 401.
-    const accountId = sessionOf(req).record.accountId;
-    try {
-      return await run();
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
-      if (isDraftLocked(error)) throw applicationSubmitted();
-      const fields = {
-        accountId,
-        driveCode: DRIVE_CODE_PATTERN.test(driveCode) ? driveCode : null,
-        ...errorFields(error),
-        requestId: requestIdOf(req),
-      };
-      if (error instanceof FileStorageError || error instanceof ConfigError) {
-        // A bad setting: the names of the settings, never a value (P8).
-        const settings = error instanceof ConfigError ? { settings: [...error.variables] } : {};
-        this.logger.warn(
-          { event: 'file_storage_unavailable', ...fields, ...settings },
-          'file storage unavailable',
-        );
-        throw new CodedHttpException(503, 'storage_unavailable', {
-          retryAfterSeconds: RETRY_SECONDS,
-        });
-      }
-      if (error instanceof DriveUnavailableError) {
-        this.logger.warn(
-          { event: 'application_file_unavailable', ...fields },
-          'application file: drive database unavailable',
-        );
-        throw new CodedHttpException(503, 'drive_unavailable', {
-          retryAfterSeconds: RETRY_SECONDS,
-        });
-      }
-      this.logger.error({ event: 'application_file_failed', ...fields }, 'application file failed');
-      throw new InternalServerErrorException();
-    }
+  private guarded<T>(req: Request, driveCode: string, run: () => Promise<T>): Promise<T> {
+    return guardFiles(this.logger, req, driveCode, run);
   }
 }

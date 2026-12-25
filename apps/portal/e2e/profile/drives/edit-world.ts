@@ -44,7 +44,9 @@ export const DE2 = 't_edit2_2024';
 export const DN = 't_noedit_2024';
 /** The drive with a name of 100 letters (R1-97). */
 export const DL = 't_long_2024';
-type EditDrive = typeof DE | typeof DE2 | typeof DN | typeof DL;
+/** The drive with the document `caste_cert` for the categories O, C and T (R1-85). */
+export const DD = 't_editdoc_2024';
+type EditDrive = typeof DE | typeof DE2 | typeof DN | typeof DL | typeof DD;
 
 export const E_NAME = 'Edit test drive 2020';
 /** The names of DL: 100 letters each. */
@@ -161,11 +163,22 @@ interface FeeRow {
   channels: Record<string, number>;
 }
 
-const NAMES: Record<EditDrive, { en: string; bn: string }> = {
+export const NAMES: Record<EditDrive, { en: string; bn: string }> = {
   [DE]: { en: E_NAME, bn: 'সংশোধন পরীক্ষামূলক ড্রাইভ ২০২০' },
   [DE2]: { en: 'Edit test drive 2020 (2 edits)', bn: 'সংশোধন পরীক্ষামূলক ড্রাইভ ২০২০ (২ বার)' },
   [DN]: { en: 'No-edit test drive 2020', bn: 'সংশোধন ছাড়া পরীক্ষামূলক ড্রাইভ ২০২০' },
   [DL]: L_NAME,
+  [DD]: {
+    en: 'Edit test drive 2020 (document)',
+    bn: 'সংশোধন পরীক্ষামূলক ড্রাইভ ২০২০ (নথি)',
+  },
+};
+
+/** The document of DD: an application of the category G does not need it. */
+export const CASTE_CERT = {
+  id: 'caste_cert',
+  label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
+  requiredIf: { op: 'in', field: 'category', values: ['O', 'C', 'T'] },
 };
 
 function editWindowOf(code: EditDrive): JsonObject | undefined {
@@ -224,6 +237,7 @@ async function editFiles(code: EditDrive): Promise<ReturnType<typeof editedVersi
       edit: (edited) => {
         moveDates(edited, code);
         edited.names = { ...NAMES[code] };
+        if (code === DD) (edited.rules as JsonObject).documents = [CASTE_CERT];
         const fee = (edited.rules as { fee: { rows: FeeRow[] } }).fee;
         for (const row of fee.rows) {
           row.applicationFee = 0;
@@ -265,7 +279,7 @@ function isOtpTo(item: SentMessage, who: Person, channel: OtpChannel): boolean {
 export const test = base.extend<{ edit: Edit }>({
   edit: async ({ world, drives, apply, upload, apps }, use) => {
     // The apply fixture removed the application rows; the edit records of a test go too.
-    for (const code of [DE, DE2, DN]) {
+    for (const code of [DE, DE2, DN, DD]) {
       const database = `prb_drive_${code}`;
       const found = await asAdmin('postgres', (c) =>
         c.query('select 1 from pg_database where datname = $1', [database]),

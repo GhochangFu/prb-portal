@@ -35,11 +35,14 @@ const changeValue = z.union([
   z.array(z.string().max(MAX_TEXT)).max(MAX_LIST),
 ]);
 
-const editBody = z.strictObject({
+const planBody = z.strictObject({
   version: z.number().int().min(1).max(MAX_VERSION),
   changes: z
     .record(z.string(), changeValue)
     .refine((changes) => Object.keys(changes).length <= MAX_CHANGES),
+});
+
+const editBody = planBody.extend({
   smsToken: z.string().min(1).max(MAX_TOKEN),
   emailToken: z.string().min(1).max(MAX_TOKEN),
 });
@@ -47,6 +50,15 @@ const editBody = z.strictObject({
 /** The body of an edit, or null for a body of a wrong shape (`400 bad_request`). */
 export function parseEditBody(body: unknown): EditBody | null {
   const parsed = editBody.safeParse(body);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The version and the changes of a request that saves nothing yet (the link of a document, R1-85). */
+export type EditChanges = Pick<EditBody, 'version' | 'changes'>;
+
+/** Exactly { version, changes } with the limits of the save, else null. */
+export function parseEditChanges(value: unknown): EditChanges | null {
+  const parsed = planBody.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
 
@@ -99,6 +111,21 @@ export type EditPlan =
       effective: DraftValues;
       result: CandidateResult;
     };
+
+/**
+ * The document IDs that the application needs now, before an edit (R1-85): the files of these
+ * documents are part of the submitted application, so an upload never replaces them.
+ */
+export function requiredDocumentsOfEdit(input: {
+  rules: RuleConfig;
+  editWindow: EditWindowFacts;
+  stored: DraftValues;
+  /** editedProfileValues of the profile snapshot. */
+  profile: ProfileFormValues;
+}): string[] {
+  const profile = mergeProfile(input.profile, input.editWindow.fields);
+  return [...effectiveValues(input.rules, input.stored, profile).result.requiredDocuments];
+}
 
 /** The issue of a value of a field that is hidden after the change. */
 const NOT_VISIBLE = 'not_visible';
@@ -182,7 +209,7 @@ function categoryPermitted(window: EditWindowFacts, from: unknown, to: unknown):
 /**
  * The documents that the change makes necessary (owner review Q12): the document IDs that the
  * rules require after the change, not before it, and that have no uploaded slot, in the order of
- * `rules.documents`. An edit has no upload (R1-85).
+ * `rules.documents`. The candidate uploads them in the edit window, before the save (R1-85).
  */
 function documentsNeeded(
   rules: RuleConfig,

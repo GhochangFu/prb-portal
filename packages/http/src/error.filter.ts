@@ -145,7 +145,7 @@ export type HttpErrorCode =
   | 'field_not_editable' // 422: the body also has fields (the field IDs)
   | 'category_change_not_allowed' // 422
   | 'fee_change_not_supported' // 409: the fee would change; the hook of R1-18
-  | 'document_needed' // 409: the body also has documents (the document IDs); no upload in an edit
+  | 'document_needed' // 409: the body also has documents (the document IDs) to upload before the save
   | 'email_required' // 409: the account has no e-mail address for the e-mail OTP of an edit
   // The code of the helpdesk search (R1-25).
   | 'candidate_not_found' // 404

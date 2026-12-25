@@ -161,6 +161,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
         '0038_drive_config_record',
+        '0039_summary_edit_count',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });
@@ -187,6 +188,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0016_application_hold',
             '0018_application_edit',
             '0032_admin_drive_login',
+            '0039_summary_edit_count',
           ],
         },
       ],

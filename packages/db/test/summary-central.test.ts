@@ -54,6 +54,9 @@ const COLUMNS: [string, string, string, boolean][] = [
   ['candidate_summary', 'version', 'bigint', false],
   ['candidate_summary', 'deleted', 'boolean', false],
   ['candidate_summary', 'copied_at', 'timestamp with time zone', false],
+  // R1-84 and R1-86 (central 0039): null for a draft and for a row that is not copied yet.
+  ['candidate_summary', 'edit_count', 'integer', true],
+  ['candidate_summary', 'config_version', 'integer', true],
   ['drive_statistic', 'id', 'bigint', false],
   ['drive_statistic', 'drive_code', 'text', false],
   ['drive_statistic', 'stage', 'text', true],
@@ -121,6 +124,9 @@ describe('the central summary tables', () => {
           'CHECK (((application_no IS NOT NULL) OR (application_id < 0)))',
         candidate_summary_candidate_drive_key:
           'UNIQUE (candidate_id, drive_code) DEFERRABLE INITIALLY DEFERRED',
+        // R1-84 and R1-86 (central 0039).
+        candidate_summary_config_version_check: 'CHECK ((config_version >= 1))',
+        candidate_summary_edit_count_check: 'CHECK (((edit_count >= 0) AND (edit_count <= 10)))',
         candidate_summary_deleted_check: 'CHECK (((NOT deleted) OR (candidate_id IS NULL)))',
         candidate_summary_drive_code_fkey:
           'FOREIGN KEY (drive_code) REFERENCES drive_database(drive_code)',

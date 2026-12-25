@@ -121,6 +121,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0036_candidate_staff_lock',
       '0037_drive_config_draft',
       '0038_drive_config_record',
+      '0039_summary_edit_count',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     // The drive also gets the file 0004 (R1-04 Q6 answer (2026-12-07): no DELETE for prb_app).
@@ -145,6 +146,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0016_application_hold',
             '0018_application_edit',
             '0032_admin_drive_login',
+            '0039_summary_edit_count',
           ],
         },
       ],
@@ -213,7 +215,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0035_staff_disabled_requests' &&
           r.name !== '0036_candidate_staff_lock' &&
           r.name !== '0037_drive_config_draft' &&
-          r.name !== '0038_drive_config_record',
+          r.name !== '0038_drive_config_record' &&
+          r.name !== '0039_summary_edit_count',
       ),
     ).toEqual(historyBefore.central);
     expect(
@@ -233,7 +236,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0015_application_document' &&
           r.name !== '0016_application_hold' &&
           r.name !== '0018_application_edit' &&
-          r.name !== '0032_admin_drive_login',
+          r.name !== '0032_admin_drive_login' &&
+          r.name !== '0039_summary_edit_count',
       ),
     ).toEqual(historyBefore.drive);
 

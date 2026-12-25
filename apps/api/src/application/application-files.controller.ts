@@ -14,11 +14,8 @@ import {
 } from '@nestjs/common';
 import type { DraftView } from '@prb/application';
 import type { Request } from 'express';
-import {
-  ApplicationFilesService,
-  type ReadLink,
-  type UploadLink,
-} from './application-files.service.js';
+import { ApplicationFilesService, type ReadLink } from './application-files.service.js';
+import type { UploadLink } from './file-upload.js';
 
 // The largest body of a link request or a confirm, in bytes (TC-R1-15-11).
 const BODY_LIMIT_BYTES = 1024;

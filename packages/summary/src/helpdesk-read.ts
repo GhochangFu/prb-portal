@@ -42,6 +42,8 @@ interface OfCandidatesRow {
   application_state: string | null;
   payment_state: string | null;
   changed_at: Date;
+  edit_count: number | null;
+  config_version: number | null;
 }
 
 /** The rows with deleted false of each candidate of the list (1 statement), each list in the order
@@ -54,7 +56,7 @@ export async function readApplicationsOfCandidates(
   const map = new Map<string, CandidateApplicationRow[]>();
   if (candidateIds.length === 0) return map;
   const result = await sql<OfCandidatesRow>`select s.candidate_id, s.drive_code, s.application_no,
-    s.application_state, s.payment_state, s.changed_at
+    s.application_state, s.payment_state, s.changed_at, s.edit_count, s.config_version
     from public.candidate_summary s
     where s.candidate_id = any(${[...candidateIds]}::text[]) and not s.deleted
     order by s.candidate_id collate "C", s.changed_at desc, s.drive_code collate "C"`.execute(db);
@@ -66,6 +68,8 @@ export async function readApplicationsOfCandidates(
       applicationState: row.application_state,
       paymentState: row.payment_state,
       changedAt: row.changed_at,
+      editCount: row.edit_count,
+      configVersion: row.config_version,
     });
     map.set(row.candidate_id, list);
   }

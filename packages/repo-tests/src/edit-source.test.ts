@@ -39,6 +39,8 @@ function filesOf(dir: string, pattern: RegExp): string[] {
 }
 
 const SERVICE = 'apps/api/src/application/application-edit.service.ts';
+// The uploads of the edit window (R1-85). A file row has the state 'pending': not a payment state.
+const UPLOADS = 'apps/api/src/application/application-edit-files.service.ts';
 const STORE = 'apps/api/src/application/application.store.ts';
 const PAYMENT = 'packages/application/src/payment.ts';
 
@@ -47,6 +49,7 @@ function editFiles(): string[] {
   return [
     'packages/application/src/edit.ts',
     SERVICE,
+    UPLOADS,
     'apps/api/src/application/application-edit.dto.ts',
     'packages/documents/src/jobs/edit-notice-job.ts',
     ...filesOf('apps/portal/components/apply/edit', /\.tsx?$/),
@@ -161,9 +164,10 @@ describe('the source guards of the edit (R1-22)', () => {
   });
 
   it('TC-R1-22-42 no new payment state; the fee of an edit comes only from feeAfterEdit', () => {
-    for (const file of [...editFiles(), STORE]) {
+    for (const file of [...editFiles(), STORE].filter((name) => name !== UPLOADS)) {
       expect(code(file), file).not.toMatch(/['"`](pending|not_required|paid)['"`]/);
     }
+    expect(code(UPLOADS)).not.toMatch(/payment|['"`](not_required|paid)['"`]|\bfee\b/i);
     expect(code(PAYMENT)).toContain(
       "export const PAYMENT_STATES = ['pending', 'not_required', 'paid'] as const;",
     );
