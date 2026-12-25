@@ -58,3 +58,40 @@ describe('the read of the saved messages', () => {
     expect(candidate.split('  candidate: [')[1]).not.toContain('MessagesModule');
   });
 });
+
+describe('the documents of the message search', () => {
+  it('TC-R1-114-42 the README, the design and the security report have the search as built', () => {
+    const readme = text('README.md');
+    const part = readme.split('### The search of the saved messages')[1]?.split('\n### ')[0] ?? '';
+    for (const word of [
+      'POST /admin/v1/messages/search',
+      '`message.search`',
+      '60 seconds',
+      '`shown`',
+      '`code_live`',
+      '`not_saved`',
+      'audit event',
+    ]) {
+      expect(part, word).toContain(word);
+    }
+    expect(readme).toMatch(/^\| `message\.search` .*`super_admin`, `prb_admin`, `prb_user` *\|$/m);
+    expect(readme).toMatch(/^\| `\/messages` /m);
+
+    const design = text('docs/superpowers/specs/2026-12-05-prb-portal-design.md');
+    const section = (n: string) => design.split(`\n## ${n}. `)[1]?.split('\n## ')[0] ?? '';
+    for (const role of ['PRB user', 'PRB admin']) {
+      const row = section('10')
+        .split('\n')
+        .find((line) => line.startsWith(`| ${role} `));
+      expect(row, role).toContain('R1-114');
+    }
+    expect(section('16')).toMatch(/The only\s+exception is the message search/);
+    expect(section('18')).toContain('message.search');
+
+    const row = text('docs/security/2026-12-r1-35-security-test.md')
+      .split('\n')
+      .find((line) => line.startsWith('| Staff search of the messages'));
+    expect(row).toContain('TC-R1-114-');
+    expect(row).not.toContain('Not built');
+  });
+});
