@@ -12,10 +12,12 @@ import { CHANNELS, PURPOSES, normalizeRecipient, recipientHash } from '../recipi
 import type { Channel, Purpose } from '../recipient.js';
 import { generateOtpCode, otpHash, otpHashMatches } from './code.js';
 import {
+  indianDay,
   otpCooldownKey,
   otpIpCounterKey,
   otpIpHash,
   otpRecipientCounterKey,
+  otpRecipientDayCounterKey,
   otpStateKey,
   otpTokenKey,
   windowEnd,
@@ -65,9 +67,10 @@ const HASH_BYTES = 32;
 // The extra life of a key after the end of its value. Only for the clean-up of Redis.
 const CLEAN_UP_SECONDS = 60;
 const MS = 1000;
+const DAY_SECONDS = 86_400;
 
 function defineOtpCommands(redis: Redis): OtpCommands {
-  redis.defineCommand('otpRequest', { numberOfKeys: 4, lua: OTP_REQUEST_LUA });
+  redis.defineCommand('otpRequest', { numberOfKeys: 5, lua: OTP_REQUEST_LUA });
   redis.defineCommand('otpTakeTry', { numberOfKeys: 2, lua: OTP_TAKE_TRY_LUA });
   redis.defineCommand('otpFinish', { numberOfKeys: 2, lua: OTP_FINISH_LUA });
   redis.defineCommand('otpConsume', { numberOfKeys: 1, lua: OTP_CONSUME_LUA });
@@ -154,15 +157,17 @@ export function createOtpService(deps: {
       const expiresAt = nowMs + config.otpTtlSeconds * MS;
       const recipientWindow = windowNumber(time, config.recipientWindowSeconds);
       const ipWindow = windowNumber(time, config.ipWindowSeconds);
+      const day = indianDay(time);
       const hash = send
         ? otpHash(hmacKey, { ...target, code }).toString('hex')
         : randomBytes(HASH_BYTES).toString('hex');
       const result = resultList(
         await commands.otpRequest(
           otpStateKey(target.purpose, target.recipientHash),
-          otpCooldownKey(target.recipientHash),
+          otpCooldownKey(target.purpose, target.recipientHash),
           otpRecipientCounterKey(target.recipientHash, recipientWindow),
           otpIpCounterKey('req', ipHash, ipWindow),
+          otpRecipientDayCounterKey(target.recipientHash, day.number),
           nowMs,
           nowMs + config.resendCooldownSeconds * MS,
           config.recipientLimit,
@@ -175,6 +180,9 @@ export function createOtpService(deps: {
           config.resendCooldownSeconds + CLEAN_UP_SECONDS,
           config.recipientWindowSeconds + CLEAN_UP_SECONDS,
           config.ipWindowSeconds + CLEAN_UP_SECONDS,
+          config.recipientDayLimit,
+          day.endMs,
+          DAY_SECONDS + CLEAN_UP_SECONDS,
         ),
       );
       if (resultNumber(result[0]) !== 1) return retryAfter(resultNumber(result[1]));

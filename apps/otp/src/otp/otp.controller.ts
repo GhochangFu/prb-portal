@@ -104,6 +104,16 @@ export class OtpController {
     const fields = { event: 'otp_request', purpose, channel, recipientMasked, ip };
     if (result.status === 'limited') {
       this.logger.info({ ...fields, result: 'limited', requestId }, 'otp request');
+      // A limited reset gives the answer of an accepted reset (R1-122), as the reset route of the
+      // candidate group does (R1-06, owner answer Q17). No message goes out.
+      if (purpose === 'password_reset') {
+        const { otpTtlSeconds, resendCooldownSeconds } = this.otp.config;
+        return {
+          status: 'accepted',
+          expiresInSeconds: otpTtlSeconds,
+          resendAfterSeconds: resendCooldownSeconds,
+        };
+      }
       throw new CodedHttpException(429, 'too_many_requests', {
         retryAfterSeconds: result.retryAfterSeconds,
       });

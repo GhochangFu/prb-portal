@@ -9,13 +9,21 @@ export function otpStateKey(purpose: Purpose, recipientHash: string): string {
   return `otp:state:${purpose}:${recipientHash}`;
 }
 
-// The end of the resend cooldown (epoch ms), for all purposes of 1 recipient.
-export function otpCooldownKey(recipientHash: string): string {
-  return `otp:cooldown:${recipientHash}`;
+// The end of the resend cooldown (epoch ms) of 1 recipient. password_reset has its own cooldown
+// (R1-122). All other purposes have 1 cooldown together.
+export function otpCooldownKey(purpose: Purpose, recipientHash: string): string {
+  return purpose === 'password_reset'
+    ? `otp:cooldown:password_reset:${recipientHash}`
+    : `otp:cooldown:${recipientHash}`;
 }
 
 export function otpRecipientCounterKey(recipientHash: string, windowNumber: number): string {
   return `otp:rcpt:${recipientHash}:${String(windowNumber)}`;
+}
+
+// The accepted requests of 1 recipient in 1 Indian day (R1-122), for all purposes.
+export function otpRecipientDayCounterKey(recipientHash: string, windowNumber: number): string {
+  return `otp:rcpt-day:${recipientHash}:${String(windowNumber)}`;
 }
 
 // The keyed hash of the IP limit key of an address: lower-case hex of HMAC-SHA256(hmacKey,
@@ -48,4 +56,14 @@ export function windowNumber(now: Date, windowSeconds: number): number {
 // The end of the window (epoch ms).
 export function windowEnd(window: number, windowSeconds: number): number {
   return (window + 1) * windowSeconds * 1000;
+}
+
+const DAY_MS = 86_400_000;
+// Indian time is UTC + 05:30, with no summer time.
+const INDIAN_OFFSET_MS = 19_800_000;
+
+// The Indian day of the time (00:00 to 00:00 IST): its number and its end (epoch ms).
+export function indianDay(now: Date): { number: number; endMs: number } {
+  const number = Math.floor((now.getTime() + INDIAN_OFFSET_MS) / DAY_MS);
+  return { number, endMs: (number + 1) * DAY_MS - INDIAN_OFFSET_MS };
 }

@@ -1187,6 +1187,8 @@ and no limit, and adds no job. `GET /health` needs no `Origin`.
 - A `password_reset` for a recipient without an account gives the same answers and writes a state
   of the same form in Redis, but sends no message. Its stored hash is a random value, so no code
   verifies it. Before R1-06 no account exists: a `password_reset` sends no message.
+  A limit also does not show: a refused `password_reset` gives the `202` of an accepted request, never
+  `429`, and sends no message (R1-122). The log line has `limited`.
 - A server error gives `500` `{"error":"internal_error","requestId"}`.
 - R1-06: the body of `/otp/request` can also have `botCheck` (the bot check, action
   `otp_request`). Above a free limit, a request without a correct solution gets `428`
@@ -1214,9 +1216,10 @@ uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when bo
 | `NOTIFY_JOB_KEY`               | Required. Standard base64 of exactly 32 bytes (44 characters). The AES-256-GCM key of the job data.                                                                                                                                 |
 | `OTP_TTL_SECONDS`              | 60 to 900. Default 600. Life of a code.                                                                                                                                                                                             |
 | `OTP_MAX_TRIES`                | 1 to 10. Default 5. Verifies for 1 code.                                                                                                                                                                                            |
-| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient (all purposes).                                                                                                                                                      |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | 30 to 600. Default 60. Time between 2 requests for 1 recipient. The password reset of a candidate has its own wait time; all other purposes have 1 together (R1-122).                                                               |
 | `OTP_RECIPIENT_LIMIT`          | 1 to 100. Default 5. Accepted requests for 1 recipient in 1 window.                                                                                                                                                                 |
 | `OTP_RECIPIENT_WINDOW_SECONDS` | 600 to 86400. Default 3600.                                                                                                                                                                                                         |
+| `OTP_RECIPIENT_DAY_LIMIT`      | 1 to 100. Default 15. Accepted requests for 1 recipient in 1 day, for all purposes (R1-122). The day is the Indian day (from 00:00 IST).                                                                                            |
 | `OTP_IP_LIMIT`                 | 1 to 10000. Default 120. Accepted requests from 1 IP address in 1 window.                                                                                                                                                           |
 | `OTP_IP_WINDOW_SECONDS`        | 60 to 86400. Default 600.                                                                                                                                                                                                           |
 | `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                                                                                                                                                    |
@@ -1255,14 +1258,16 @@ or an IP address: `<recipient hash>`, `<token hash>` and `<IP hash>` are HMAC-SH
 `OTP_HMAC_KEY`. `<IP hash>` is the HMAC-SHA256 of the text `ip:<IP limit key>` (64 hex characters,
 R1-71).
 
-| Key                                         | Content                                                                                   |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `otp:state:<purpose>:<recipient hash>`      | Hash with `hash` (of the code), `expiresAt`, `tries`. A new request replaces the code.    |
-| `otp:cooldown:<recipient hash>`             | The end of the cooldown (epoch ms).                                                       |
-| `otp:rcpt:<recipient hash>:<window number>` | Accepted requests for the recipient in the window.                                        |
-| `otp:ip:req:<IP hash>:<window number>`      | Accepted requests from the IP address in the window.                                      |
-| `otp:ip:verify:<IP hash>:<window number>`   | Verifies from the IP address in the window (also a verify with no code to verify).        |
-| `otp:token:<token hash>`                    | Hash with `binding` (purpose and recipient hash) and `expiresAt` of a verification token. |
+| Key                                            | Content                                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `otp:state:<purpose>:<recipient hash>`         | Hash with `hash` (of the code), `expiresAt`, `tries`. A new request replaces the code.    |
+| `otp:cooldown:<recipient hash>`                | The end of the cooldown (epoch ms), for all purposes but `password_reset`.                |
+| `otp:cooldown:password_reset:<recipient hash>` | The end of the cooldown of `password_reset` (epoch ms, R1-122).                           |
+| `otp:rcpt:<recipient hash>:<window number>`    | Accepted requests for the recipient in the window.                                        |
+| `otp:rcpt-day:<recipient hash>:<day number>`   | Accepted requests for the recipient in the day (R1-122).                                  |
+| `otp:ip:req:<IP hash>:<window number>`         | Accepted requests from the IP address in the window.                                      |
+| `otp:ip:verify:<IP hash>:<window number>`      | Verifies from the IP address in the window (also a verify with no code to verify).        |
+| `otp:token:<token hash>`                       | Hash with `binding` (purpose and recipient hash) and `expiresAt` of a verification token. |
 
 - The IP limit key of an IPv4 address is the address. Of an IPv6 address, it is the `/64` network
   (`2001:db8:1:2::/64`). The OTP service reads the address of the caller with `TRUST_PROXY_HOPS`.
@@ -2111,13 +2116,13 @@ waits for approval does not go out through the relay (see [SMS relay](#sms-relay
 change of the mobile number or the e-mail address gives a notice by e-mail only. An account with no
 e-mail address (a legacy account) gets no e-mail notice.
 
-| Template                        | Channel | DLT template ID       | When                                                                                                                                          |
-| ------------------------------- | ------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account_registered_sms`        | sms     | `1207166005430640863` | After a registration, with the variable `registrationNumber`.                                                                                 |
-| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                 |
-| `account_password_changed_sms`  | sms     | `1207166005406234130` | After a password reset or a password change of a candidate (to the mobile number), with the variable `registrationNumber`.                    |
-| `account_security_notice_sms`   | sms     | waits for approval    | After a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number).             |
-| `account_security_notice_email` | email   | —                     | After a change of the mobile number, to the e-mail address of the account (R1-120); after a change of the e-mail address, to the old address. |
+| Template                        | Channel | DLT template ID       | When                                                                                                                                                                                                               |
+| ------------------------------- | ------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `account_registered_sms`        | sms     | `1207166005430640863` | After a registration, with the variable `registrationNumber`.                                                                                                                                                      |
+| `account_registered_email`      | email   | —                     | After a registration, with the variable `registrationNumber`.                                                                                                                                                      |
+| `account_password_changed_sms`  | sms     | `1207166005406234130` | After a password reset or a password change of a candidate (to the mobile number), with the variable `registrationNumber`.                                                                                         |
+| `account_security_notice_sms`   | sms     | waits for approval    | After a change of the mobile number (to the old and the new number); after a change of the e-mail address (to the mobile number).                                                                                  |
+| `account_security_notice_email` | email   | —                     | After a password reset or a password change of a candidate (R1-122); after a change of the mobile number, to the e-mail address of the account (R1-120); after a change of the e-mail address, to the old address. |
 
 ## Candidate profile
 

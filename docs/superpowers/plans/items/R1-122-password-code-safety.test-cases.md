@@ -25,5 +25,7 @@ Changed older cases:
 
 - TC-R1-05-28 (service and OTP service): the wait time is for all purposes of 1 recipient except
   `password_reset`.
+- TC-R1-05-91: a refused `password_reset` of the public OTP route gives `202`, not `429`. The answers are
+  still the same with an account and with no account, and the count of the messages stays 5.
 - TC-R1-110-96 and TC-R1-110-97 count the notice jobs: now 2, the SMS and the e-mail.
 - TC-R1-05-01, -02 and -03 and the lists of the settings get `OTP_RECIPIENT_DAY_LIMIT`.

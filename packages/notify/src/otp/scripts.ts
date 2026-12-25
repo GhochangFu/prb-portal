@@ -2,13 +2,14 @@
 // a KEYS or an ARGV entry. Each script runs atomically in Redis. All times are epoch milliseconds
 // of the service clock. A decision never uses a Redis TTL: the TTLs only remove old keys.
 
-// A request. It checks the 3 limits first, and changes no key when a limit refuses the request.
+// A request. It checks the 4 limits first, and changes no key when a limit refuses the request.
 // Result: {1, 0} (accepted) or {0, wait in ms} (refused; the longest wait of the limits).
 export const OTP_REQUEST_LUA = `
--- KEYS: 1 state, 2 cooldown, 3 recipient counter, 4 IP counter
+-- KEYS: 1 state, 2 cooldown, 3 recipient counter, 4 IP counter, 5 recipient day counter
 -- ARGV: 1 now, 2 cooldown end, 3 recipient limit, 4 recipient window end, 5 IP limit,
 --       6 IP window end, 7 hash, 8 expiresAt, 9 state TTL s, 10 cooldown TTL s,
---       11 recipient counter TTL s, 12 IP counter TTL s
+--       11 recipient counter TTL s, 12 IP counter TTL s, 13 recipient day limit,
+--       14 recipient day end, 15 recipient day counter TTL s
 local now = tonumber(ARGV[1])
 local wait = 0
 local cooldownEnd = tonumber(redis.call('GET', KEYS[2]))
@@ -19,6 +20,9 @@ end
 if tonumber(redis.call('GET', KEYS[4]) or '0') >= tonumber(ARGV[5]) then
   wait = math.max(wait, tonumber(ARGV[6]) - now)
 end
+if tonumber(redis.call('GET', KEYS[5]) or '0') >= tonumber(ARGV[13]) then
+  wait = math.max(wait, tonumber(ARGV[14]) - now)
+end
 if wait > 0 then return {0, wait} end
 redis.call('DEL', KEYS[1])
 redis.call('HSET', KEYS[1], 'hash', ARGV[7], 'expiresAt', ARGV[8], 'tries', '0')
@@ -26,6 +30,7 @@ redis.call('EXPIRE', KEYS[1], tonumber(ARGV[9]))
 redis.call('SET', KEYS[2], ARGV[2], 'EX', tonumber(ARGV[10]))
 if redis.call('INCR', KEYS[3]) == 1 then redis.call('EXPIRE', KEYS[3], tonumber(ARGV[11])) end
 if redis.call('INCR', KEYS[4]) == 1 then redis.call('EXPIRE', KEYS[4], tonumber(ARGV[12])) end
+if redis.call('INCR', KEYS[5]) == 1 then redis.call('EXPIRE', KEYS[5], tonumber(ARGV[15])) end
 return {1, 0}
 `;
 

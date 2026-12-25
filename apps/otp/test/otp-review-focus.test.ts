@@ -132,9 +132,10 @@ describe('Review Focus 5', () => {
     const check = (code: string) => (recipient: string) =>
       app.post(VERIFY, { purpose: 'password_reset', channel, recipient, code });
 
-    // (2) Request both at T0+10.
+    // (2) Request both at T0+10. The wait time refuses both, and the answer does not show it
+    // (R1-122): the count of the messages at the end shows it.
     w.at(10);
-    expectLimited(await both(ask, known, unknown), 50);
+    expectAccepted(await both(ask, known, unknown));
 
     // (3) and (4) Verify both with 000001 to 000005, then with 000006.
     for (const code of WRONG) expectInvalid(await both(check(code), known, unknown));
@@ -147,7 +148,8 @@ describe('Review Focus 5', () => {
       w.at(seconds);
       statuses.push((await both(ask, known, unknown)).status);
     }
-    expect(statuses).toEqual([202, 202, 202, 202, 429]);
+    // The limit of 1 hour refuses the last request. The answer does not show it (R1-122).
+    expect(statuses).toEqual([202, 202, 202, 202, 202]);
   }
 
   it.each(['sms', 'email'] as const)('TC-R1-05-91 no account enumeration (%s)', async (channel) => {

@@ -64,10 +64,12 @@ export type {
 export { createEmptyRecipientDirectory } from './directory.js';
 export type { RecipientDirectory } from './directory.js';
 export {
+  indianDay,
   otpCooldownKey,
   otpIpHash,
   otpIpCounterKey,
   otpRecipientCounterKey,
+  otpRecipientDayCounterKey,
   otpStateKey,
   otpTokenKey,
   windowNumber,
