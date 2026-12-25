@@ -532,6 +532,9 @@ const R1_104_OLD_NAME_HINT = {
   bn: 'মাধ্যমিক শংসাপত্রে যেমন আছে',
 } as const;
 
+/** The new key of R1-85: a save during the upload of a file. */
+export const R1_85_KEYS: readonly string[] = ['edit.error.uploading'];
+
 /** The 1 old text that R1-85 changes: the candidate now uploads the document in the edit window. */
 const R1_85_OLD_DOCUMENT_ERROR = {
   en: 'This change needs a new document. You cannot make it in the edit now.',
@@ -540,13 +543,13 @@ const R1_85_OLD_DOCUMENT_ERROR = {
 
 /**
  * The messages before R1-104: with no new key, with the old text of the name hint, and with the
- * removed text in its old place. The text that the later item R1-85 changes is also the old text.
+ * removed text in its old place. The key and the text of the later item R1-85 are not there.
  */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(messages)) {
-    if (R1_104_KEYS.includes(key)) continue;
+    if (R1_104_KEYS.includes(key) || R1_85_KEYS.includes(key)) continue;
     before[key] = text;
     if (key === 'profile.hint.name') before[key] = R1_104_OLD_NAME_HINT[lang];
     if (key === 'edit.error.document') before[key] = R1_85_OLD_DOCUMENT_ERROR[lang];

@@ -8,7 +8,8 @@
 // notice that takes the focus. The codes and the tokens are never in a URL, a storage, an attribute
 // or a log.
 // R1-85: a change that makes a document necessary. While its file is missing, "Send OTP" and "Save
-// changes" send nothing and show the error summary with a link to the upload row.
+// changes" send nothing and show the error summary with a link to the upload row. "Save changes" also
+// waits for an upload that runs.
 import type { DraftView, FieldIssue } from '@prb/application/form';
 import { t, type Lang, type MessageKey } from '@prb/ui';
 import { useRouter } from 'next/navigation';
@@ -82,7 +83,8 @@ export interface EditControl {
   save: (
     form: HTMLFormElement,
     fields: readonly FieldConfig[],
-    missing: readonly ShownError[],
+    /** The documents with no file, or with an upload that runs: the save sends nothing. */
+    unready: readonly ShownError[],
   ) => void;
   /** The text of a refusal of the edit for an upload (R1-85). An old view gives the notice of the
    *  page, and the page loads the latest view. */
@@ -215,7 +217,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     setErrors([]);
   };
 
-  /** true: a file is missing, and the error summary shows it. */
+  /** true: a file is missing or its upload runs, and the error summary shows it. */
   const stopped = (missing: readonly ShownError[]): boolean => {
     if (missing.length === 0) return false;
     clear();
@@ -326,8 +328,8 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     errorOf: (fieldId) => errors.find((error) => error.fieldId === fieldId)?.message,
     send,
     uploadRefused,
-    save: (form, fields, missing) => {
-      if (saveRunning.current || stopped(missing)) return;
+    save: (form, fields, unready) => {
+      if (saveRunning.current || stopped(unready)) return;
       saveRunning.current = true;
       setSaving(true);
       clear();

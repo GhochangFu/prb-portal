@@ -26,6 +26,7 @@ import {
   type Lang,
 } from '@prb/ui';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -177,24 +178,36 @@ function EditFields({
   // this page uploaded (the next view of the server has them too).
   const [needed, setNeeded] = useState<readonly string[]>([]);
   const [uploaded, setUploaded] = useState<readonly string[]>([]);
+  // The slots with an upload that runs now.
+  const [busy, setBusy] = useState<readonly string[]>([]);
+  const onBusy = useCallback((slot: string, isBusy: boolean) => {
+    setBusy((before) => [...before.filter((item) => item !== slot), ...(isBusy ? [slot] : [])]);
+  }, []);
   const form = useRef<HTMLFormElement>(null);
   const documents = view.documents.filter((document) => needed.includes(document.slot));
-  const missing: readonly ShownError[] = documents
-    .filter(
-      ({ slot }) =>
-        !uploaded.includes(slot) && !edit.uploads.some((upload) => upload.slot === slot),
-    )
+  const hasFile = (slot: string): boolean =>
+    uploaded.includes(slot) || edit.uploads.some((upload) => upload.slot === slot);
+  // The documents that stop the save: no file, or an upload that runs. A save during the upload of
+  // a new file would keep the old file, and after the save no file can be replaced.
+  const unready: readonly ShownError[] = documents
+    .filter(({ slot }) => !hasFile(slot) || busy.includes(slot))
     .map((document) => ({
       field: fieldIdOf(document.slot),
       fieldId: document.slot,
-      message: t(lang, 'upload.missing', { title: document.label[lang] }),
+      message: t(lang, busy.includes(document.slot) ? 'edit.error.uploading' : 'upload.missing', {
+        title: document.label[lang],
+      }),
     }));
-  // The error of a missing file goes when the file is there or the change does not need it.
-  const errors = control.errors.filter(
-    ({ fieldId }) =>
-      !view.documents.some((document) => document.slot === fieldId) ||
-      missing.some((error) => error.fieldId === fieldId),
-  );
+  // "Send OTP" needs a file only: an upload of a new file does not stop the codes.
+  const missing = unready.filter(({ fieldId }) => !hasFile(fieldId));
+  // The errors of the files go together, when no file of the list stops the save. Before that the
+  // count stays, because a change of the count gives the summary the focus (as in UploadStep).
+  const unreadyOf = (slot: string) => unready.find((error) => error.fieldId === slot);
+  const isSlot = (id: string) => view.documents.some((document) => document.slot === id);
+  const filesOpen = control.errors.some(({ fieldId }) => unreadyOf(fieldId) !== undefined);
+  const errors = control.errors
+    .filter(({ fieldId }) => !isSlot(fieldId) || filesOpen)
+    .map((error) => unreadyOf(error.fieldId) ?? error);
 
   /** The engine run on the answers of the form now: the visible fields and the documents. */
   const evaluate = (element: HTMLFormElement) => {
@@ -254,7 +267,7 @@ function EditFields({
       void control.send(missing);
       return;
     }
-    control.save(event.currentTarget, shown, missing);
+    control.save(event.currentTarget, shown, unready);
   };
 
   return (
@@ -289,7 +302,11 @@ function EditFields({
             editable
             download={false}
             calls={calls}
-            missingOf={(slot) => errors.find((error) => error.fieldId === slot)?.message}
+            locked={control.saving}
+            onBusy={onBusy}
+            missingOf={(slot) =>
+              errors.some((error) => error.fieldId === slot) ? unreadyOf(slot)?.message : undefined
+            }
             onChecked={(slot) => {
               setUploaded((before) => [...before, slot]);
             }}

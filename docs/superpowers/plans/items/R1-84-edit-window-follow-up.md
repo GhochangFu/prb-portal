@@ -43,7 +43,10 @@ EFR in any file. See "Owner questions".
   the 2 OTPs.
 - **D10 Page.** The form rules of the page get the documents of the view, so the page shows the upload
   row when the change needs the document, and hides it when the change goes back. "Send OTP" and "Save
-  changes" stop while a file is missing. There is no "Download" before the save.
+  changes" stop while a file is missing. There is no "Download" before the save. "Save changes" also
+  stops while an upload runs, and no file can be chosen during a save: a document that was saved can
+  not be replaced later. After a failed upload of a new file, the row shows the error and the file
+  before it stays valid, as in the upload step.
 - **D11 View.** `EditView.uploads`: the checked document files that the submitted application does not
   need (slot, type, size, time). No key and no link.
 
