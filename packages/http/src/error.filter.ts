@@ -192,6 +192,7 @@ export type HttpErrorCode =
   | 'config_draft_day_limit' // 429: too many starts of the person in 24 hours; with Retry-After
   // The codes of the send of a draft (R1-108).
   | 'approver_changed_draft' // 403: the person changed or sent the draft of the version
+  | 'approver_took_part' // 403: re-check: the person prepared, approved or published the version
   | 'config_draft_send_closed' // 409: the request is not queued, or it is not the newest one
   | 'config_draft_version_free' // 409: the version of the draft is free: no move is necessary
   | 'config_draft_not_passed' // 422: the check of the send is not passed

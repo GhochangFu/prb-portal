@@ -37,6 +37,7 @@ import {
   readRecheck,
   readRecheckMarker,
   readVersionConfig,
+  recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
   withdrawVersion,
@@ -120,6 +121,7 @@ const STATUS: Record<Refusal['code'], number> = {
   recheck_not_found: 404,
   approver_is_preparer: 403,
   approver_changed_draft: 403,
+  approver_took_part: 403,
   invalid_state: 409,
   version_in_progress: 409,
   version_not_newer: 409,
@@ -551,7 +553,9 @@ export class DrivePublishService {
   // different marker changes nothing (409 recheck_stale, planner decision P1). The published version
   // goes into the audit event: the service reads it before the transaction, and the store gives the
   // version of the list again under the lock; a difference gives 409 invalid_state. A drive that is
-  // not ready gives 409 drive_not_ready before the port is read.
+  // not ready gives 409 drive_not_ready before the port is read. A person who wrote the draft of the
+  // version, prepared, approved or published it gets 403 before both (R1-108, owner answers Q1 and
+  // Q9); the store checks the person again under the lock.
   recheckApprove(
     call: PublishCall,
     driveCode: string,
@@ -567,6 +571,8 @@ export class DrivePublishService {
       const entry = list.versions.find((item) => item.version === version);
       if (entry === undefined) throw coded('version_not_found');
       if (entry.state !== 'awaiting_recheck') throw invalidState(entry.state);
+      const refusal = await recheckApproverRefusal(this.central, driveCode, entry, call.actor.id);
+      if (refusal !== null) throw coded(refusal);
       // A drive that is not ready: 409 before the port, so no page of the applications is read.
       // Only this refusal of the plan counts here; the store checks the drive again under the lock.
       const plan = await planPublish(this.central, { driveCode, version });

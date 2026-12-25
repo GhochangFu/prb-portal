@@ -29,6 +29,8 @@ export const TEXT = {
   versionChanged:
     'This version changed while you looked at it. The page now shows its current state.',
   ownVersion: 'You prepared this version. Another super admin must approve it.',
+  tookPart:
+    'You prepared, approved or published this version. Another PRB admin must approve its re-check.',
   notNewer: 'Only a version higher than the published version can be published.',
   reasonRequired: 'Enter the reason for the refusal',
   reasonTooLong: 'The reason must be 1000 characters or fewer',

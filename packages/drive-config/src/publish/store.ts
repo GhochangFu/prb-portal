@@ -145,11 +145,14 @@ interface PublishRow {
   state: Exclude<PublishState, 'recorded'>;
   content_hash: string;
   prepared_by: string;
+  decided_by: string | null;
+  published_by: string | null;
 }
 
 /** The publish rows of a drive. */
 async function publishRows(db: Db, driveCode: string): Promise<PublishRow[]> {
-  const result = await sql<PublishRow>`select version, state, content_hash, prepared_by
+  const result = await sql<PublishRow>`select version, state, content_hash, prepared_by,
+      decided_by, published_by
     from drive_config_publish where drive_code = ${driveCode} order by version`.execute(db);
   return result.rows;
 }
@@ -536,13 +539,13 @@ export async function prepareVersion(
  * the person can then not decide on the version.
  */
 async function changedDraft(
-  trx: Trx,
+  db: Db,
   driveCode: string,
   version: number,
   contentHash: string,
   actorId: string,
 ): Promise<boolean> {
-  const writers = await draftWritersOf(trx, { driveCode, version, contentHash });
+  const writers = await draftWritersOf(db, { driveCode, version, contentHash });
   return writers.has(actorId.toLowerCase());
 }
 
@@ -954,14 +957,42 @@ export async function readRecheck(
 }
 
 /**
+ * Why the person cannot approve the re-check of the version, or null (R1-108, R14, owner answers Q1
+ * and Q9): the person changed or sent its draft, or prepared, approved or published it. The roles do
+ * not matter: a super admin can get the role PRB admin later. The API calls it before it reads the
+ * port, and approveRecheck calls it again under the lock.
+ */
+export async function recheckApproverRefusal(
+  db: Db,
+  driveCode: string,
+  entry: Pick<VersionEntry, 'version' | 'contentHash' | 'preparedBy' | 'decidedBy' | 'publishedBy'>,
+  actorId: string,
+): Promise<'approver_changed_draft' | 'approver_took_part' | null> {
+  if (await changedDraft(db, driveCode, entry.version, entry.contentHash, actorId)) {
+    return 'approver_changed_draft';
+  }
+  const persons = [entry.preparedBy, entry.decidedBy, entry.publishedBy];
+  return persons.includes(actorId.toLowerCase()) ? 'approver_took_part' : null;
+}
+
+/**
  * The checks of a re-check decision: the state `awaiting_recheck` and the open list. It also gives
- * the state of the drive and the hash of the content: only the approval needs them.
+ * the state of the drive, the hash of the content and the publish row: only the approval needs them.
  */
 async function recheckContext(
   trx: Trx,
   driveCode: string,
   version: number,
-): Promise<{ ok: true; open: OpenRecheck; driveState: DriveState; contentHash: string } | Refused> {
+): Promise<
+  | {
+      ok: true;
+      open: OpenRecheck;
+      driveState: DriveState;
+      contentHash: string;
+      own: PublishRow;
+    }
+  | Refused
+> {
   const bad = badInput(driveCode, version);
   if (bad !== null) {
     return bad;
@@ -971,7 +1002,8 @@ async function recheckContext(
   if (!context.ok) {
     return context;
   }
-  if (context.state !== 'awaiting_recheck') {
+  const { own } = context;
+  if (own?.state !== 'awaiting_recheck') {
     return invalidState(context.state);
   }
   const open = await openRecheck(trx, driveCode, version);
@@ -982,6 +1014,7 @@ async function recheckContext(
         open,
         driveState: context.driveState,
         contentHash: context.row.content_hash,
+        own,
       };
 }
 
@@ -989,9 +1022,8 @@ async function recheckContext(
  * A PRB admin approves the re-check list (design §8.4 corrigendum point 3): the version is live.
  * The drive must still be ready (`drive_not_ready`, as the publish). `marker`: the marker that the
  * API read through the port now; a different marker changes nothing (`recheck_stale`, planner
- * decision P1). A person who changed or sent the draft of the version cannot approve: a super admin
- * who wrote the draft can get the role PRB admin later (R1-108, R14). The refusal has no such check,
- * because it makes nothing live.
+ * decision P1). A person who worked on the version cannot approve (recheckApproverRefusal). The
+ * refusal has no such check, because it makes nothing live.
  */
 export async function approveRecheck(
   trx: Trx,
@@ -1009,9 +1041,21 @@ export async function approveRecheck(
   if (!context.ok) {
     return context;
   }
-  const { open } = context;
-  if (await changedDraft(trx, driveCode, version, context.contentHash, actorId)) {
-    return refuse('approver_changed_draft');
+  const { open, own, contentHash } = context;
+  const refusal = await recheckApproverRefusal(
+    trx,
+    driveCode,
+    {
+      version,
+      contentHash,
+      preparedBy: own.prepared_by,
+      decidedBy: own.decided_by,
+      publishedBy: own.published_by,
+    },
+    actorId,
+  );
+  if (refusal !== null) {
+    return refuse(refusal);
   }
   if (context.driveState !== 'ready') {
     return refuse('drive_not_ready');

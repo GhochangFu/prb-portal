@@ -12,6 +12,7 @@ export {
   publishFirst,
   readRecheck,
   readVersionConfig,
+  recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
   runTestCandidates,

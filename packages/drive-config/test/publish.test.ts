@@ -435,7 +435,7 @@ describe('the drive list uses the published version', () => {
       () => publish(CODE, 2),
       () => refuseList(2),
       () => prepare(CODE, 2),
-      () => approve(CODE, 2, staff.prbAdmin),
+      () => approve(CODE, 2),
       () => publish(CODE, 2),
     ];
     for (const run of steps) {

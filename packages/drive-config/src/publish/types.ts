@@ -80,6 +80,7 @@ export type Refusal =
         | 'content_changed'
         | 'approver_is_preparer'
         | 'approver_changed_draft'
+        | 'approver_took_part'
         | 'test_candidates_missing'
         | 'test_candidates_failed'
         | 'recheck_stale'
