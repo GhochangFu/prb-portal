@@ -217,6 +217,8 @@ describe('the drive reads of the helpdesk detail', () => {
       applicationState: 'draft',
       paymentState: null,
       changedAt,
+      editCount: null,
+      configVersion: null,
     });
     vi.mocked(readCandidateApplications).mockResolvedValueOnce([
       row('kpsi26'),

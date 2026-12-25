@@ -426,6 +426,7 @@ describe('the data of the dashboard', () => {
       maxEdits: 1,
       fields: [],
       categoryChanges: [],
+      uploads: [],
       view: draftView(WC),
     };
   }

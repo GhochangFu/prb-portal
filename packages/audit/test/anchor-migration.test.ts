@@ -137,6 +137,7 @@ describe('migration 0006_audit_anchor', () => {
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
         '0038_drive_config_record',
+        '0039_summary_edit_count',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -172,6 +173,7 @@ describe('migration 0006_audit_anchor', () => {
       '0036_candidate_staff_lock',
       '0037_drive_config_draft',
       '0038_drive_config_record',
+      '0039_summary_edit_count',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

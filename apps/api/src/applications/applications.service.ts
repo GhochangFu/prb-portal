@@ -1,26 +1,28 @@
 // "My applications" of the account of the session (R1-23, design 6.4): the summary rows of the
 // candidate (read by @prb/summary from the central database only), each with the drive names and
 // the next action. The names and the window come from the published drive configuration (the
-// read entry of the drive config package), only for the drives of the rows. No drive database is
+// read entry of the drive config package), only for the drives of the rows. The edit window comes
+// from the configuration version of the application itself (R1-86). No drive database is
 // read. No write, so no audit row. The time comes only from the service clock.
 //
 // The log lines (no account ID and no row value: owner log rule):
-// applications_drive_config_unreadable (a drive with no readable published configuration; the row
-// shows with the drive code as the name and no action; at most once per drive code and read code
-// per process), applications_failed (an error of the
-// database or of Redis, then 500).
+// applications_drive_config_unreadable (a drive with no readable published configuration: the row
+// shows with the drive code as the name, with no edit link and no action for a draft; or an
+// application whose own version is not readable: the row shows with no edit link; at most once per
+// drive code and read code per process), applications_failed (an error of the database or of Redis,
+// then 500).
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
 import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
 import { LOGGER, requestIdOf } from '@prb/http';
-import { readCandidateApplications } from '@prb/summary';
-import type { ApplicationsResponse } from '@prb/summary/applications-response';
+import { readCandidateApplications, type CandidateApplicationRow } from '@prb/summary';
+import type { ApplicationListItem, ApplicationsResponse } from '@prb/summary/applications-response';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
-import { applicationItemOf, type DriveInfo } from './application-item.js';
+import { applicationItemOf, type DriveInfo, type OwnVersionInfo } from './application-item.js';
 
 @Injectable()
 export class ApplicationsService {
@@ -44,28 +46,22 @@ export class ApplicationsService {
       const published = new Map(
         (await listReadyDrives(this.runtime.db)).map((ready) => [ready.driveCode, ready.version]),
       );
-      const drives = new Map<string, DriveInfo>();
-      for (const driveCode of new Set(rows.map((row) => row.driveCode))) {
-        const version = published.get(driveCode);
-        const read =
-          version === undefined
-            ? ({ ok: false, code: 'not_published' } as const)
-            : await readConfigVersion(this.runtime.db, driveCode, version);
-        if (read.ok) {
-          drives.set(driveCode, read.facts);
-          continue;
-        }
-        const logKey = `${driveCode}:${read.code}`;
-        if (this.unreadableLogged.has(logKey)) continue;
-        this.unreadableLogged.add(logKey);
-        this.logger.warn(
-          { event: 'applications_drive_config_unreadable', driveCode, code: read.code, requestId },
-          'applications drive config unreadable',
+      // Each drive has at most 1 row of the candidate (unique key of the summary), so each version
+      // is read once: the published one, and the own one only when it is a different version.
+      const applications: ApplicationListItem[] = [];
+      for (const row of rows) {
+        const version = published.get(row.driveCode);
+        const drive = await this.factsOf(row.driveCode, version, requestId);
+        applications.push(
+          applicationItemOf(
+            row,
+            drive,
+            await this.ownVersionOf(row, version, drive, requestId),
+            now,
+          ),
         );
       }
-      return {
-        applications: rows.map((row) => applicationItemOf(row, drives.get(row.driveCode), now)),
-      };
+      return { applications };
     } catch (error) {
       if (error instanceof HttpException) throw error;
       // No account ID and no row value (owner log rule).
@@ -75,5 +71,41 @@ export class ApplicationsService {
       );
       throw new InternalServerErrorException();
     }
+  }
+
+  /** The edit window of the application's own version. Undefined for a draft, for an application
+   *  whose version the summary does not know, and for a version that is not readable. */
+  private async ownVersionOf(
+    row: CandidateApplicationRow,
+    published: number | undefined,
+    drive: OwnVersionInfo | undefined,
+    requestId: string | null,
+  ): Promise<OwnVersionInfo | undefined> {
+    if (row.configVersion === null) return undefined;
+    if (row.configVersion === published) return drive;
+    return this.factsOf(row.driveCode, row.configVersion, requestId);
+  }
+
+  // The facts of a version (undefined: the drive has no published version). A version that is not
+  // readable gives undefined and 1 log line for each drive code and read code per process.
+  private async factsOf(
+    driveCode: string,
+    version: number | undefined,
+    requestId: string | null,
+  ): Promise<(DriveInfo & OwnVersionInfo) | undefined> {
+    const read =
+      version === undefined
+        ? ({ ok: false, code: 'not_published' } as const)
+        : await readConfigVersion(this.runtime.db, driveCode, version);
+    if (read.ok) return read.facts;
+    const logKey = `${driveCode}:${read.code}`;
+    if (!this.unreadableLogged.has(logKey)) {
+      this.unreadableLogged.add(logKey);
+      this.logger.warn(
+        { event: 'applications_drive_config_unreadable', driveCode, code: read.code, requestId },
+        'applications drive config unreadable',
+      );
+    }
+    return undefined;
   }
 }

@@ -955,12 +955,12 @@ starts the jobs.
 
 ### The tables
 
-| Table                 | Database      | Content                                                                                                                 | Who writes it                                                                                                 |
-| --------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `summary_outbox`      | Each drive    | One row for each change of a summary value (the 8 values of one application and the flag `deleted`), also for a delete. | The triggers `summary_outbox` and `summary_outbox_delete` of `application`. The copy job sets `processed_at`. |
-| `candidate_summary`   | `prb_central` | One row for each application: candidate, state, payment state, stage, version.                                          | The jobs `summary-copy` and `summary-rebuild`.                                                                |
-| `drive_statistic`     | `prb_central` | The count of the applications of a drive for each group (see "The jobs").                                               | The jobs `drive-statistics` and `summary-rebuild`.                                                            |
-| `drive_statistic_run` | `prb_central` | One row for each drive: when the counts were made, and their totals.                                                    | The jobs `drive-statistics` and `summary-rebuild`.                                                            |
+| Table                 | Database      | Content                                                                                                                                                                        | Who writes it                                                                                                 |
+| --------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `summary_outbox`      | Each drive    | One row for each change of a summary value (the 8 values of one application and the flag `deleted`; since R1-84 also the edit count and the drive version), also for a delete. | The triggers `summary_outbox` and `summary_outbox_delete` of `application`. The copy job sets `processed_at`. |
+| `candidate_summary`   | `prb_central` | One row for each application: candidate, state, payment state, stage, version, and since R1-84 the edit count and the drive version.                                           | The jobs `summary-copy` and `summary-rebuild`.                                                                |
+| `drive_statistic`     | `prb_central` | The count of the applications of a drive for each group (see "The jobs").                                                                                                      | The jobs `drive-statistics` and `summary-rebuild`.                                                            |
+| `drive_statistic_run` | `prb_central` | One row for each drive: when the counts were made, and their totals.                                                                                                           | The jobs `drive-statistics` and `summary-rebuild`.                                                            |
 
 A summary row with `deleted` true is not an application of the candidate. Its application was
 deleted in the drive database. The row stays as a mark that keeps the version, with
@@ -984,7 +984,8 @@ triggers.
 
 - `summary_version` (before insert or update): sets `summary_version` and `changed_at`. A new row
   gets version 1. An update raises the version by 1 only when one of these 5 values changes:
-  `application_no`, `candidate_id`, `state`, `payment_state` or `stage`. Else the version and the
+  `application_no`, `candidate_id`, `state`, `payment_state` or `stage` (since the drive migrations
+  `0018` and `0039` also `edit_count` and `config_version`). Else the version and the
   time stay. A change of `district` alone does not raise the version.
 - `summary_outbox` (after insert or update): writes 1 outbox row for each insert and for each
   update that raised the version. The row holds the 8 values, the version and `deleted` false. The
@@ -2886,6 +2887,30 @@ adds:
 job tries again. Stop the documents worker, run `pnpm --filter @prb/db migrate`, then start the
 documents worker of this release.
 
+### The upload in the edit window (R1-85)
+
+When an edit makes a document necessary that the submitted application does not need, the candidate
+uploads it on the edit page before the save. The document rules (`requiredIf`) of the drive version of
+the application decide it. There is no new setting and no new table.
+
+- `POST /candidate/v1/drives/<code>/application/edit/files` gives the link for 1 upload. The body has
+  the version of the application, the changes, the slot and the file facts of R1-15. The API runs the
+  plan of the edit on the changes. Only a document that the changes make necessary gets a link; each
+  other document gives `409` `document_not_needed`. A file of the submitted application never changes.
+- `POST .../application/edit/files/<uploadId>/confirm` examines the stored file (type, size, checksum),
+  as R1-15 does. The answer is the edit view; `uploads` lists the files that no save uses yet.
+- The checks of the edit (state, window, count, version) and the limits of R1-15 apply. The upload has
+  no OTP: a file alone does not change the application. The save still needs the 2 OTPs.
+- The 2 routes write the audit events of R1-15 with the number of the edit.
+
+### The migrations `0039_summary_edit_count` (R1-84, R1-86)
+
+The central file adds `edit_count` and `config_version` to `candidate_summary`. The drive file adds the
+2 values to the outbox payload and writes 1 outbox row for each application with a summary version, so
+the copy job fills the old rows. No manual rebuild is necessary. "My applications" shows no edit link
+for a row with no count (the time between the migration and the first copy run). Deploy steps: point 29
+of the deployment list.
+
 ### The legacy layout (R1-76)
 
 A drive version with `"templates": { "applicationPdf": "application_pdf_legacy" }` gets the PDF in
@@ -4724,7 +4749,8 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
 - The edit window, the fields, the category changes and `maxEdits` of an application are those of
   the drive version of the application (`config_version`), not of the current version. A new
   version does not change the window of an application that was submitted with an older version.
-  "My applications" shows the edit link from the current published version.
+  "My applications" shows the edit link from the same version, and only while an edit is left (R1-84,
+  R1-86).
 - `names.en`, `names.bn`: 200 code points or less, no space at the start or the end. Each text is
   Unicode NFC. `advertisementNo`: `^[A-Za-z0-9/._-]{1,64}$`.
 - Each fee row has the channel `online`. The channel `esahaj` is present when `esahaj.enabled` is
@@ -5783,6 +5809,20 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     Correct the staff address and tell the person about the version; this alert is not sent again.
 
     To go back: cancel the requests that wait, then stop the recorder. The migration can stay.
+
+29. **The deployment of R1-84, R1-85 and R1-86.** Do entry 28 first: the central
+    migration `0038_drive_config_record` comes before `0039_summary_edit_count`, and it needs the login
+    `prb_recorder`. The old summary worker refuses the new outbox payload.
+    Do these steps in this order:
+    1. Stop the worker that runs the summary jobs (the old release).
+    2. Run `pnpm --filter @prb/db migrate` (central, then each drive database). The drive file writes
+       1 outbox row for each application, and a change of an application waits until the file ends: do
+       it outside an application window.
+    3. Start the worker of this release. The first copy runs fill the 2 new columns.
+    4. Deploy the API, then the portal. The new portal needs `uploads` in the answer of the edit route.
+
+    Until the copy is complete, "My applications" shows no edit link for the old rows. The edit page
+    works at each time.
 
 ## Source control
 

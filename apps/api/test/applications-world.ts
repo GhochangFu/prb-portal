@@ -32,6 +32,8 @@ export interface SummarySeed {
   changedAt: string;
   version?: number; // default 1
   deleted?: boolean; // default false
+  editCount?: number | null; // R1-84: default 0, null for a draft
+  configVersion?: number | null; // R1-86: default 1, null for a draft
 }
 
 /** useDriveListWorld() and, before each test, `delete from public.candidate_summary` (guardOff). */
@@ -50,7 +52,7 @@ export async function seedSummary(w: ProfileWorld, rows: readonly SummarySeed[])
   await w.pg.guardOff(CENTRAL, async (c) => {
     for (const r of rows) {
       await c.query(
-        'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted) values ($1, $2, $3, $4, $5, $6, null, $7, $8, $9)',
+        'insert into public.candidate_summary (drive_code, application_id, candidate_id, application_no, application_state, payment_state, current_stage, changed_at, version, deleted, edit_count, config_version) values ($1, $2, $3, $4, $5, $6, null, $7, $8, $9, $10, $11)',
         [
           r.driveCode,
           r.applicationId,
@@ -61,6 +63,8 @@ export async function seedSummary(w: ProfileWorld, rows: readonly SummarySeed[])
           r.changedAt,
           r.version ?? 1,
           r.deleted ?? false,
+          r.editCount === undefined && r.applicationId > 0 ? 0 : (r.editCount ?? null),
+          r.configVersion === undefined && r.applicationId > 0 ? 1 : (r.configVersion ?? null),
         ],
       );
     }

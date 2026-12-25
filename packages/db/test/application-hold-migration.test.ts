@@ -162,7 +162,7 @@ describe('R1-68 the drive migration 0016_application_hold', () => {
     const first = recordIo();
     expect(await runCli(['migrate'], env, first)).toBe(0);
     // R1-22 and R1-117: the drive files 0018 and 0032 come after 0016.
-    expect(first.lines).toContain('drive drive_a: applied 3');
+    expect(first.lines).toContain('drive drive_a: applied 4');
     expect(first.lines).toContain(`  ${DRIVE_MIGRATION}`);
     expect(first.lines).toContain('  0018_application_edit');
 

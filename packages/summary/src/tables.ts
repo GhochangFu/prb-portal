@@ -39,6 +39,8 @@ export interface SummaryValues {
   changed_at: string;
   version: number | string;
   deleted: boolean;
+  edit_count: number | null; // null: a draft, or an old payload that does not know it (R1-84)
+  config_version: number | null; // R1-86
 }
 
 function valuesOf(payload: SummaryPayload): SummaryValues {
@@ -52,6 +54,8 @@ function valuesOf(payload: SummaryPayload): SummaryValues {
     changed_at: payload.changedAtText,
     version: payload.version,
     deleted: payload.deleted,
+    edit_count: payload.editCount,
+    config_version: payload.configVersion,
   };
 }
 
@@ -68,6 +72,8 @@ function valuesOf(payload: SummaryPayload): SummaryValues {
 // values is a false summary row (changed by an admin, or a candidate cleared by
 // clearMovedCandidates), and the write repairs it. An equal row is not written. A lower version
 // never writes.
+// R1-84 and R1-86: a row with edit_count null (an old payload) does not know the edit count and the
+// config version. At an equal version the 2 values of the summary row stay.
 //
 // Inserts or updates the summary rows of the drive. The rows go in the order of application_id, so
 // 2 transactions lock them in the same order. Returns the count of the rows that the statement
@@ -80,24 +86,33 @@ export async function upsertSummaryValues(
   const rows = JSON.stringify(values);
   const result = await sql<{ application_id: string }>`insert into public.candidate_summary as s
       (drive_code, application_id, candidate_id, application_no, application_state, payment_state,
-       current_stage, changed_at, version, deleted)
+       current_stage, changed_at, version, deleted, edit_count, config_version)
     select ${driveCode}, r.application_id, r.candidate_id, r.application_no, r.application_state,
-        r.payment_state, r.current_stage, r.changed_at, r.version, r.deleted
+        r.payment_state, r.current_stage, r.changed_at, r.version, r.deleted, r.edit_count,
+        r.config_version
       from pg_catalog.jsonb_to_recordset(${rows}::jsonb) as r(application_id bigint,
         candidate_id text, application_no text, application_state text, payment_state text,
-        current_stage text, changed_at timestamptz, version bigint, deleted boolean)
+        current_stage text, changed_at timestamptz, version bigint, deleted boolean,
+        edit_count integer, config_version integer)
      order by r.application_id
     on conflict (drive_code, application_id) do update
       set candidate_id = excluded.candidate_id, application_no = excluded.application_no,
         application_state = excluded.application_state, payment_state = excluded.payment_state,
         current_stage = excluded.current_stage, changed_at = excluded.changed_at,
-        version = excluded.version, deleted = excluded.deleted, copied_at = pg_catalog.now()
+        version = excluded.version, deleted = excluded.deleted,
+        edit_count = case when s.version = excluded.version and excluded.edit_count is null
+          then s.edit_count else excluded.edit_count end,
+        config_version = case when s.version = excluded.version and excluded.edit_count is null
+          then s.config_version else excluded.config_version end,
+        copied_at = pg_catalog.now()
       where s.version < excluded.version
-        or (s.version = excluded.version and (s.candidate_id, s.application_no,
+        or (s.version = excluded.version and ((s.candidate_id, s.application_no,
           s.application_state, s.payment_state, s.current_stage, s.changed_at, s.deleted)
           is distinct from (excluded.candidate_id, excluded.application_no,
           excluded.application_state, excluded.payment_state, excluded.current_stage,
-          excluded.changed_at, excluded.deleted))
+          excluded.changed_at, excluded.deleted)
+          or (excluded.edit_count is not null and (s.edit_count, s.config_version)
+            is distinct from (excluded.edit_count, excluded.config_version))))
     returning s.application_id`.execute(trx);
   return result.rows.length;
 }
@@ -182,7 +197,7 @@ export async function readApplicationBatch(
       a.id::text as application_id, a.candidate_id, a.application_no,
       a.state as application_state, a.payment_state, a.stage as current_stage,
       pg_catalog.to_jsonb(a.changed_at) #>> '{}' as changed_at,
-      a.summary_version::text as version, false as deleted
+      a.summary_version::text as version, false as deleted, a.edit_count, a.config_version
     from public.application a
     where a.id > ${lastId}::bigint
     order by a.id
@@ -203,7 +218,8 @@ export async function readDraftBatch(
       d.id::text as draft_id, (-d.id)::text as application_id, d.candidate_id,
       null::text as application_no, 'draft' as application_state, null::text as payment_state,
       null::text as current_stage, pg_catalog.to_jsonb(d.created_at) #>> '{}' as changed_at,
-      '1' as version, false as deleted
+      '1' as version, false as deleted, null::integer as edit_count,
+      null::integer as config_version
     from public.application_draft d
     where d.submitted_at is null and d.id > ${lastId}::bigint
     order by d.id

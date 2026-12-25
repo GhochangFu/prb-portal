@@ -7,7 +7,7 @@ import type { DraftView } from '@prb/application/form';
 import { Notice, t, type Lang } from '@prb/ui';
 import { useCallback, useState, type ReactElement } from 'react';
 import { DocumentRow } from './DocumentRow';
-import { useUploadQueue, type UploadQueue } from './useUpload';
+import { useUploadQueue, type UploadCalls, type UploadQueue } from './useUpload';
 
 export interface DocumentTableProps {
   lang: Lang;
@@ -21,6 +21,14 @@ export interface DocumentTableProps {
   setVersion?: ((next: number) => void) | undefined;
   onChecked?: ((slot: string) => void) | undefined;
   onError?: ((slot: string, message: string | undefined) => void) | undefined;
+  /** true from the start of an upload of a slot to its end, or until its row goes. */
+  onBusy?: ((slot: string, busy: boolean) => void) | undefined;
+  /** true: no file can be chosen now (the edit page during a save, R1-85). */
+  locked?: boolean | undefined;
+  /** false: no Download for an uploaded file (the edit page before the save, R1-85). */
+  download?: boolean | undefined;
+  /** The API calls of the edit window (R1-85). */
+  calls?: UploadCalls | undefined;
 }
 
 const NO_CHECK = (): void => undefined;
@@ -84,7 +92,11 @@ export function DocumentTable(props: DocumentTableProps): ReactElement | null {
                 setVersion={setVersion}
                 onChecked={onChecked ?? NO_CHECK}
                 onError={onError}
+                onBusy={props.onBusy}
+                locked={props.locked}
                 onDownloadFailed={onDownloadFailed}
+                download={props.download}
+                calls={props.calls}
               />
             ))}
           </tbody>

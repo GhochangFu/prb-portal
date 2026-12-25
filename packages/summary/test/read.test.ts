@@ -345,6 +345,8 @@ describe('hasApplicationIn (R1-26)', () => {
       payment_state: null,
       current_stage: null,
       changed_at: T0,
+      edit_count: null,
+      config_version: null,
       version: 1,
       deleted,
     };

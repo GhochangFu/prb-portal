@@ -3,7 +3,13 @@ import { EDIT_PROFILE_FIELDS } from '@prb/drives';
 import type { EditWindowFacts } from '@prb/drives';
 import { PROFILE_FIELDS } from '@prb/eligibility';
 import { describe, expect, it } from 'vitest';
-import { editedProfileValues, parseEditBody, planEdit } from '../src/edit.js';
+import {
+  editedProfileValues,
+  parseEditBody,
+  parseEditChanges,
+  planEdit,
+  requiredDocumentsOfEdit,
+} from '../src/edit.js';
 import * as mainEntry from '../src/index.js';
 import type { DraftValues, ProfileFormValues } from '../src/types.js';
 import {
@@ -281,6 +287,8 @@ describe('the entries (R1-22)', () => {
     expect(mainEntry.planEdit).toBe(planEdit);
     expect(mainEntry.parseEditBody).toBe(parseEditBody);
     expect(mainEntry.editedProfileValues).toBe(editedProfileValues);
+    expect(mainEntry.parseEditChanges).toBe(parseEditChanges);
+    expect(mainEntry.requiredDocumentsOfEdit).toBe(requiredDocumentsOfEdit);
   });
 });
 
@@ -318,5 +326,36 @@ describe('TC-R1-22-91 an edit that needs a new document (owner review Q12)', () 
   it('TC-R1-22-91 (c) a change that needs no new document goes on; a document that the values needed before the edit is not asked for', () => {
     expect(planOf(['document.madhyamik_admit'], { service_years: 5 }).ok).toBe(true);
     expect(planOf([], { service_years: 5 }).ok).toBe(true);
+  });
+});
+
+describe('the documents of an edit (R1-85)', () => {
+  it('TC-R1-85-14 (unit) parseEditChanges takes exactly the version and the changes', () => {
+    const good = { version: 1, changes: { category: 'O', service_years: null } };
+    expect(parseEditChanges(good)).toEqual(good);
+    const bodies: unknown[] = [
+      { ...good, smsToken: 'token-1' },
+      { version: 1 },
+      { changes: good.changes },
+      { ...good, version: 12 },
+      { ...good, changes: { a: { b: 1 } } },
+      { ...good, changes: undefined },
+      null,
+    ];
+    for (const body of bodies) expect(parseEditChanges(body)).toBeNull();
+  });
+
+  it('TC-R1-85-04 (unit) requiredDocumentsOfEdit gives the documents of the stored values', () => {
+    const { rules, facts } = documentEditDrive();
+    const editWindow = facts.editWindow as EditWindowFacts;
+    const needed = (stored: Record<string, string>) => {
+      const base = a1();
+      const values = { ...base.stored, ...stored };
+      const profile = editedProfileValues(profileOf({}), values, editWindow.fields);
+      return requiredDocumentsOfEdit({ rules, editWindow, stored: values, profile });
+    };
+    expect(needed({})).not.toContain('caste_cert');
+    // The stored category counts, not that of the profile snapshot.
+    expect(needed({ category: 'O' })).toContain('caste_cert');
   });
 });

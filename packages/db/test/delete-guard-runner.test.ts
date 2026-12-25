@@ -350,6 +350,7 @@ describe('R1-42 the migration runner', () => {
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
         '0038_drive_config_record',
+        '0039_summary_edit_count',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -372,6 +373,7 @@ describe('R1-42 the migration runner', () => {
             '0016_application_hold',
             '0018_application_edit',
             '0032_admin_drive_login',
+            '0039_summary_edit_count',
           ],
         },
         {
@@ -390,6 +392,7 @@ describe('R1-42 the migration runner', () => {
             '0016_application_hold',
             '0018_application_edit',
             '0032_admin_drive_login',
+            '0039_summary_edit_count',
           ],
         },
       ],

@@ -568,10 +568,21 @@ describe('R1-117 databases that are there now', () => {
         ADMIN_LOGIN_MIGRATION,
       );
       expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
-        drives: [{ applied: [ADMIN_LOGIN_DRIVE_MIGRATION] }],
+        drives: [{ applied: [ADMIN_LOGIN_DRIVE_MIGRATION, '0039_summary_edit_count'] }],
       });
 
-      expect([await changes(CENTRAL), await changes(DRIVE)]).toEqual(before);
+      // R1-84: drive file 0039 adds 1 outbox row for the 1 application of the drive.
+      const backfill: Change = {
+        db_user: 'prb_migrator',
+        actor_id: null,
+        actor_role: null,
+        table_name: 'summary_outbox',
+        operation: 'INSERT',
+      };
+      expect([await changes(CENTRAL), await changes(DRIVE)]).toEqual([
+        before[0],
+        [...(before[1] ?? []), backfill],
+      ]);
       for (const database of [CENTRAL, DRIVE]) {
         const db = openDatabase<unknown>(
           parseConnectionUrl(world.adminUrl.replace(/\/postgres$/, `/${database}`)),

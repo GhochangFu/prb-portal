@@ -375,4 +375,34 @@ describe('GET /candidate/v1/applications', () => {
     const anonymous = await apps(c, undefined);
     expect(anonymous.status).toBe(401);
   });
+
+  it('TC-R1-86-03 an own version that is not readable gives no edit link and 1 log line', async () => {
+    const { w, c } = await setup();
+    const p1 = await bare(w, c, DOB);
+    const { R1, R2 } = rows(p1.id, 'other');
+    await seedSummary(w, [
+      { ...R1, configVersion: 99 },
+      { ...R2, paymentState: 'not_required' },
+    ]);
+    for (let i = 0; i < 2; i += 1) {
+      const res = await apps(c, p1.cookie);
+      expect(res.status, res.text).toBe(200);
+      expect(entryOf(res, 'wbp_cons_2024')).toMatchObject({
+        names: await namesOf('wbp_cons_2024'),
+        nextAction: { kind: 'download', href: PDF('wbp_cons_2024') },
+      });
+      expect(entryOf(res, 'wbp_cons_2024').nextAction).not.toHaveProperty('edit');
+      expect(entryOf(res, 'kp_cons_2024').nextAction).toMatchObject({ kind: 'download' });
+    }
+    const lines = eventsOf(c, 'applications_drive_config_unreadable');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ driveCode: 'wbp_cons_2024', code: 'version_not_found' });
+    // The drive code and the read code only: no other field than those of each log line.
+    const base = Object.keys(eventsOf(c, 'login_succeeded')[0] ?? {}).filter(
+      (key) => !['accountId', 'loginMasked', 'ip'].includes(key),
+    );
+    const allowed = new Set([...base, 'event', 'driveCode', 'code', 'requestId']);
+    expect(Object.keys(lines[0] ?? {}).filter((key) => !allowed.has(key))).toEqual([]);
+    for (const text of [p1.id, 'WC000001']) expect(JSON.stringify(lines)).not.toContain(text);
+  });
 });

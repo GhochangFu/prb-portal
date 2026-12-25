@@ -194,7 +194,7 @@ async function lockOutboxRow(id: number): Promise<{ release(): Promise<void> }> 
 }
 
 describe('R1-23 the draft feed (owner decision 2026-12-15)', () => {
-  it('TC-R1-23-40 the start of a draft writes 1 outbox row and the copy makes the draft row', async () => {
+  it('TC-R1-23-40 TC-R1-84-06 the start of a draft writes 1 outbox row and the copy makes the draft row', async () => {
     const before = await sw.outboxRows(DRIVE_A);
     const draftId = await startDraft(P1);
     const after = await sw.outboxRows(DRIVE_A);
@@ -218,6 +218,9 @@ describe('R1-23 the draft feed (owner decision 2026-12-15)', () => {
       version: 1,
       deleted: false,
       changed_at: await createdAtOf(draftId),
+      // R1-84: a draft has no edit count and no config version in the summary.
+      edit_count: null,
+      config_version: null,
     });
   });
 

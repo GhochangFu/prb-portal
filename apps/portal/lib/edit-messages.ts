@@ -39,6 +39,11 @@ const RELOADS: Readonly<Record<string, MessageKey>> = {
   application_not_found: 'edit.error.unavailable',
 };
 
+/** true: the code is a refusal of the edit, with a text of its own (the upload calls, R1-85). */
+export function isEditRefusal(code: string): boolean {
+  return Object.hasOwn(RELOADS, code) || Object.hasOwn(TEXTS, code);
+}
+
 export function editOutcomeOf(answer: EditAnswer): EditOutcome {
   if ('network' in answer) return { kind: 'text', key: 'edit.error.generic' };
   if (answer.status === 401) return { kind: 'logIn' };

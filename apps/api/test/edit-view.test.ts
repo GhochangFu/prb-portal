@@ -371,6 +371,17 @@ describe('the access rules of the edit routes', () => {
         'PUT /candidate/v1/drives/:driveCode/application/edit/otp/verify',
         'PATCH /candidate/v1/drives/:driveCode/application/edit/otp/verify',
         'DELETE /candidate/v1/drives/:driveCode/application/edit/otp/verify',
+        // R1-85: the uploads of the edit window.
+        'POST /candidate/v1/drives/:driveCode/application/edit/files',
+        'GET /candidate/v1/drives/:driveCode/application/edit/files',
+        'PUT /candidate/v1/drives/:driveCode/application/edit/files',
+        'PATCH /candidate/v1/drives/:driveCode/application/edit/files',
+        'DELETE /candidate/v1/drives/:driveCode/application/edit/files',
+        'POST /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+        'GET /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+        'PUT /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+        'PATCH /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+        'DELETE /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
       ].sort(),
     );
     // Each of them is under the session guard: no cookie gives 401.

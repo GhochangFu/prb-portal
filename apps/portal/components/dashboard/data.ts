@@ -135,8 +135,8 @@ async function noEditLeft(token: string, driveCode: string): Promise<boolean | '
 }
 
 /**
- * The applications for a next action that is an edit. The list of the API gives the edit link while
- * the edit window is open, because the summary has no count of the edits. Each check reads a drive
+ * The applications for a next action that is an edit. The list of the API gives the edit link only
+ * while an edit is left (R1-84), but its summary can be some seconds old after an edit. Each check reads a drive
  * database: thus 1 check at a time, and it stops at the first application with an edit left. The
  * links after that one stay, and the page does not show them.
  */

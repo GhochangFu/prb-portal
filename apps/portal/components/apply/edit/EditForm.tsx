@@ -6,7 +6,14 @@
 // the SMS and the code of the e-mail, owner answer Q5 (b)) and "Save changes". Each other value shows as text (ReadOnlyAnswers). The panel shows the application
 // number (TC-R1-22-81). The form has the React key of the
 // version: after a save or a change in another window the inputs get the latest values.
-import { effectiveValues, formRulesOf, type DraftView } from '@prb/application/form';
+// R1-85: while the changes make a document necessary that the submitted application does not need,
+// the form shows its upload row. The rules of the drive (requiredIf) decide it, as the API does.
+import {
+  effectiveValues,
+  editFormRulesOf,
+  type DraftDocument,
+  type DraftView,
+} from '@prb/application/form';
 import { EDIT_PROFILE_FIELDS } from '@prb/drives';
 import {
   Button,
@@ -19,6 +26,7 @@ import {
   type Lang,
 } from '@prb/ui';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -26,19 +34,24 @@ import {
   type ReactElement,
   type SyntheticEvent,
 } from 'react';
+import { confirmEditUpload, requestEditUploadLink } from '../../../lib/candidate-api.client';
 import type { EditView } from '../../../lib/edit-view';
 import type { FieldConfig } from '../display';
 import { FieldControl } from '../FieldControl';
 import { readSectionValues } from '../formValues';
 import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
 import { spanOf } from '../span';
-import { profileOf } from '../useDraftSave';
+import { DocumentTable } from '../upload/DocumentTable';
+import { fieldIdOf } from '../upload/slot';
+import type { UploadCalls } from '../upload/useUpload';
+import { profileOf, type ShownError } from '../useDraftSave';
 import { editStateTextOf, isEditable } from './state';
 import {
   EDIT_EMAIL_OTP_ID,
   EDIT_EMAIL_OTP_NAME,
   EDIT_OTP_ID,
   EDIT_OTP_NAME,
+  changesOf,
   useEdit,
   type EditControl,
 } from './useEdit';
@@ -66,6 +79,23 @@ export function editViewOf(edit: EditView): DraftView {
     ...view,
     fromProfile: view.fromProfile.filter((id) => !fields.includes(id)),
     allowedOptions: Object.fromEntries(allowed),
+  };
+}
+
+/**
+ * The view of the table of the upload rows: only the documents that the change makes necessary,
+ * with their checked files. A document of the submitted application has no row.
+ */
+function uploadViewOf(edit: EditView, documents: readonly DraftDocument[]): DraftView {
+  return {
+    ...edit.view,
+    documents: documents.map((document) => ({ ...document, needed: true })),
+    files: documents.flatMap(({ slot, label, limits }) => {
+      const file = edit.uploads.find((upload) => upload.slot === slot);
+      return file === undefined
+        ? []
+        : [{ ...file, label, limits, required: true, state: 'checked' as const }];
+    }),
   };
 }
 
@@ -134,31 +164,99 @@ function EditFields({
   control: EditControl;
 }): ReactElement {
   const view = useMemo(() => editViewOf(edit), [edit]);
-  const rules = useMemo(() => formRulesOf(view.form), [view.form]);
+  const rules = useMemo(
+    () => editFormRulesOf(view.form, view.documents),
+    [view.form, view.documents],
+  );
   const editable = useMemo(
     () => view.form.fields.filter((field) => (edit.fields ?? []).includes(field.id)),
     [view.form, edit.fields],
   );
   const [visible, setVisible] = useState<readonly string[]>(view.visibleFields);
   const shown: readonly FieldConfig[] = editable.filter((field) => visible.includes(field.id));
+  // The slots of the documents that the changes make necessary, and the slots with a file that
+  // this page uploaded (the next view of the server has them too).
+  const [needed, setNeeded] = useState<readonly string[]>([]);
+  const [uploaded, setUploaded] = useState<readonly string[]>([]);
+  // The slots with an upload that runs now.
+  const [busy, setBusy] = useState<readonly string[]>([]);
+  const onBusy = useCallback((slot: string, isBusy: boolean) => {
+    setBusy((before) => [...before.filter((item) => item !== slot), ...(isBusy ? [slot] : [])]);
+  }, []);
+  const form = useRef<HTMLFormElement>(null);
+  const documents = view.documents.filter((document) => needed.includes(document.slot));
+  const hasFile = (slot: string): boolean =>
+    uploaded.includes(slot) || edit.uploads.some((upload) => upload.slot === slot);
+  // The documents that stop the save: no file, or an upload that runs. A save during the upload of
+  // a new file would keep the old file, and after the save no file can be replaced.
+  const unready: readonly ShownError[] = documents
+    .filter(({ slot }) => !hasFile(slot) || busy.includes(slot))
+    .map((document) => ({
+      field: fieldIdOf(document.slot),
+      fieldId: document.slot,
+      message: t(lang, busy.includes(document.slot) ? 'edit.error.uploading' : 'upload.missing', {
+        title: document.label[lang],
+      }),
+    }));
+  // "Send OTP" needs a file only: an upload of a new file does not stop the codes.
+  const missing = unready.filter(({ fieldId }) => !hasFile(fieldId));
+  // The errors of the files go together, when no file of the list stops the save. Before that the
+  // count stays, because a change of the count gives the summary the focus (as in UploadStep).
+  const unreadyOf = (slot: string) => unready.find((error) => error.fieldId === slot);
+  const isSlot = (id: string) => view.documents.some((document) => document.slot === id);
+  const filesOpen = control.errors.some(({ fieldId }) => unreadyOf(fieldId) !== undefined);
+  const errors = control.errors
+    .filter(({ fieldId }) => !isSlot(fieldId) || filesOpen)
+    .map((error) => unreadyOf(error.fieldId) ?? error);
 
-  // A changed answer can show or hide a field (showIf): the rules of the form decide it.
-  const onChange = (event: SyntheticEvent<HTMLFormElement>): void => {
-    const answers = readSectionValues(new FormData(event.currentTarget), editable);
+  /** The engine run on the answers of the form now: the visible fields and the documents. */
+  const evaluate = (element: HTMLFormElement) => {
+    const answers = readSectionValues(new FormData(element), editable);
     const values: Record<string, unknown> = Object.fromEntries(
       Object.entries(view.values).filter(([id]) => !editable.some((field) => field.id === id)),
     );
     Object.assign(values, answers);
-    const next = effectiveValues(rules, values, profileOf(view)).result.visibleFields;
+    return effectiveValues(rules, values, profileOf(view)).result;
+  };
+
+  // A changed answer can show or hide a field (showIf) and can make a document necessary
+  // (requiredIf): the rules of the form decide it.
+  const onChange = (event: SyntheticEvent<HTMLFormElement>): void => {
+    const result = evaluate(event.currentTarget);
+    const next = result.visibleFields;
     if (next.length !== visible.length || next.some((id, index) => visible[index] !== id)) {
       setVisible(next);
     }
+    const slots = view.documents
+      .filter(
+        (document) =>
+          !document.needed &&
+          result.requiredDocuments.some((id) => document.slot === `document.${id}`),
+      )
+      .map((document) => document.slot);
+    if (slots.join() !== needed.join()) setNeeded(slots);
+  };
+
+  const calls: UploadCalls = {
+    link: (file) => {
+      // The changes of the form when the upload starts: it can wait in the queue.
+      const element = form.current;
+      const visibleNow = element === null ? [] : evaluate(element).visibleFields;
+      const fields = editable.filter((field) => visibleNow.includes(field.id));
+      const changes =
+        element === null
+          ? {}
+          : changesOf(edit.view, fields, readSectionValues(new FormData(element), fields));
+      return requestEditUploadLink(view.driveCode, { version: edit.version, changes }, file);
+    },
+    confirm: (uploadId) => confirmEditUpload(view.driveCode, uploadId, edit.version),
+    refused: control.uploadRefused,
   };
 
   // A resend sends both codes again. A send that is not accepted ends the busy state of the resend
   // button.
   const resend = async (): Promise<void> => {
-    if (!(await control.send())) throw new Error('not_sent');
+    if (!(await control.send(missing))) throw new Error('not_sent');
   };
 
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
@@ -166,15 +264,16 @@ function EditFields({
     // No OTP yet: the Enter key in a field asks for the OTP, as "Send OTP" (review fix 5). A
     // request that runs already sends nothing more.
     if (!control.sent) {
-      void control.send();
+      void control.send(missing);
       return;
     }
-    control.save(event.currentTarget, shown);
+    control.save(event.currentTarget, shown, unready);
   };
 
   return (
     <form
       id="rb-edit-form"
+      ref={form}
       tabIndex={-1}
       method="post"
       noValidate
@@ -183,8 +282,9 @@ function EditFields({
       aria-busy={control.saving ? 'true' : undefined}
     >
       <ErrorSummary
+        key={control.errorsId}
         lang={lang}
-        errors={control.errors.map((error) => ({ field: error.field, message: error.message }))}
+        errors={errors.map((error) => ({ field: error.field, message: error.message }))}
       />
       <FieldGrid>
         {shown.map((field) => (
@@ -193,12 +293,32 @@ function EditFields({
           </FieldGridItem>
         ))}
       </FieldGrid>
+      {documents.length === 0 ? null : (
+        <>
+          <p>{t(lang, 'edit.error.document')}</p>
+          <DocumentTable
+            lang={lang}
+            view={uploadViewOf(edit, documents)}
+            editable
+            download={false}
+            calls={calls}
+            locked={control.saving}
+            onBusy={onBusy}
+            missingOf={(slot) =>
+              errors.some((error) => error.fieldId === slot) ? unreadyOf(slot)?.message : undefined
+            }
+            onChecked={(slot) => {
+              setUploaded((before) => [...before, slot]);
+            }}
+          />
+        </>
+      )}
       <p>
         <Button
           variant={control.sent ? 'secondary' : 'primary'}
           busy={control.sending}
           onClick={() => {
-            void control.send();
+            void control.send(missing);
           }}
         >
           {t(lang, 'edit.sendOtp')}

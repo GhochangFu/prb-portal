@@ -126,6 +126,18 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives/:driveCode/application/edit/otp/verify',
   'PATCH /candidate/v1/drives/:driveCode/application/edit/otp/verify',
   'DELETE /candidate/v1/drives/:driveCode/application/edit/otp/verify',
+  // R1-85: the link and the confirm of a document in the edit window; the other methods give 404
+  // after the guard.
+  'POST /candidate/v1/drives/:driveCode/application/edit/files',
+  'GET /candidate/v1/drives/:driveCode/application/edit/files',
+  'PUT /candidate/v1/drives/:driveCode/application/edit/files',
+  'PATCH /candidate/v1/drives/:driveCode/application/edit/files',
+  'DELETE /candidate/v1/drives/:driveCode/application/edit/files',
+  'POST /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+  'GET /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+  'PUT /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+  'PATCH /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
+  'DELETE /candidate/v1/drives/:driveCode/application/edit/files/:uploadId/confirm',
   // R1-97: the other methods of the public list give 404 after the guard.
   'POST /candidate/v1/public/drives',
   'PUT /candidate/v1/public/drives',
@@ -235,7 +247,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(94);
+    expect(routes).toHaveLength(104);
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',
