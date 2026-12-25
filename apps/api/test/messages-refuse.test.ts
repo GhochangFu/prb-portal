@@ -192,7 +192,13 @@ describe('the refusals of the message search', () => {
       expect((await search(m, pu1.cookie, { kind, value })).status).toBe(200);
     }
 
-    const id = (made.body as { id: string }).id;
+    const grants = await w.central((c) =>
+      c.query<{ id: string }>(
+        'select id from public.staff_permission_grant where account_id = $1 and code = $2',
+        [pu1.seeded.account.id, 'message.search'],
+      ),
+    );
+    const id = grants.rows[0]?.id ?? '';
     const revoked = await m.send('delete', `${path}/${id}`, {
       cookie: sa1.cookie,
       body: { reason: 'Duty ended' },

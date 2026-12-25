@@ -134,8 +134,11 @@ export async function found(
 
 export const idsOf = (answer: Answer): unknown[] => answer.items.map((item) => item.id);
 
-// A submitted application of the candidate.
-export function application(candidateId: string, change: Partial<SummarySeed> = {}): SummarySeed {
+// A submitted application of the candidate (a deleted row has no candidate).
+export function application(
+  candidateId: string | null,
+  change: Partial<SummarySeed> = {},
+): SummarySeed {
   return {
     driveCode: KPSI,
     applicationId: 1,

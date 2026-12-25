@@ -107,10 +107,10 @@ describe('the search of the saved messages', () => {
 
   it('TC-R1-114-18 an unknown number, a deleted row and a candidate with no message', async () => {
     const w = world();
-    const { m, a1, pa1 } = await given(w);
+    const { m, pa1 } = await given(w);
     const a4 = await w.candidate('A4');
     await seedSummary(w, [
-      application(a1, { applicationId: 8, applicationNo: 'KS26000098', deleted: true }),
+      application(null, { applicationId: 8, applicationNo: 'KS26000098', deleted: true }),
       application(a4.id, { applicationId: 4, applicationNo: 'KS26000004' }),
     ]);
     await saveMessages(w, { ...N1, recipient: '', masked: 'x' });
