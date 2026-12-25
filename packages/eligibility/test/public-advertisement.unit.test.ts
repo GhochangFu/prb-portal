@@ -149,6 +149,23 @@ describe('the public facts of an advertisement', () => {
       { who: null, ...band, minServiceYears: null, minAgeAfterService: null },
     ]);
 
+    // After a service band for all, only a band with no service rule can apply (`evaluateAge`).
+    const twoServices = ad(
+      bands([
+        { ...service, id: 'a' },
+        { ...service, id: 'b', when: IS_SC },
+        { id: 'c', when: IS_SC, ...band },
+        { ...service, id: 'd' },
+        { id: 'e', ...band },
+        { id: 'f', when: IS_SC, ...band },
+      ]),
+    );
+    expect(twoServices.ages.map((row) => [row.who?.en, row.minServiceYears !== null])).toEqual([
+      [undefined, true],
+      ['Category is SC', false],
+      [undefined, false],
+    ]);
+
     const none = repoDrive('kp_si_2023');
     const rules: RuleConfig = { ...none.rules };
     delete rules.age;
