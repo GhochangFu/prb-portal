@@ -47,16 +47,18 @@ export function SectionError({
   );
 }
 
-// 1 input. The label has the category and the column: a person reads it with no table.
+// 1 input. An empty field of a kind is 0 seats; the other fields need a number. The label has the category and the column: a person reads it with no table.
 function SeatInput({
   field,
   label,
   seats,
+  required,
   errorOf,
 }: {
   field: string;
   label: string;
   seats: number | null;
+  required: boolean;
   errorOf: ErrorOf;
 }): ReactElement {
   return (
@@ -65,6 +67,7 @@ function SeatInput({
       name={field}
       label={label}
       error={errorOf(field)}
+      required={required}
       width="xs"
       inputMode="numeric"
       autoComplete="off"
@@ -139,7 +142,13 @@ function Post({
     errorOf === undefined
       ? valueText
       : (field: string, label: string, seats: number | null): ReactNode => (
-          <SeatInput field={field} label={label} seats={seats} errorOf={errorOf} />
+          <SeatInput
+            field={field}
+            label={label}
+            seats={seats}
+            required={!/-h-[0-9]+$/.test(field)}
+            errorOf={errorOf}
+          />
         );
   const sum = post.cells.reduce((seats, cell) => seats + (cell.seats ?? 0), 0);
   return (

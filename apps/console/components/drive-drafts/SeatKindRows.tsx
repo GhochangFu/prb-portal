@@ -43,6 +43,8 @@ export function SeatKindRows({
             error: errorOf(id),
             autoComplete: 'off',
             defaultValue: kind[name],
+            // An empty new row is not sent.
+            required: k < stored,
           };
         };
         return (

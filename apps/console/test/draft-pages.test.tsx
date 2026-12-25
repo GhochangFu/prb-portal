@@ -866,6 +866,9 @@ describe('the page of the seat matrix of a draft', () => {
     expect(typed.step).toBe('save');
     expect(seatFormErrors(typed)).toEqual([]);
     expect(seatInputOf(typed)).toEqual({ kinds: matrix.kinds, posts: matrix.posts });
+    // Only an empty field of a kind is good: 0 seats.
+    expect(html).toMatch(/<input[^>]*id="seat-0-0-seats"[^>]*required=""/);
+    expect(html).not.toMatch(/<input[^>]*id="seat-0-0-h-0"[^>]*required=""/);
     // Each input that a person can see has its label.
     const labels = new Set(Array.from(html.matchAll(/<label[^>]* for="([^"]*)"/g), (m) => m[1]));
     const wrapped = Array.from(html.matchAll(/<label(?:(?!<\/label>).)*<input/gs)).length;
