@@ -8,7 +8,6 @@ import {
   APP1,
   M1,
   MAIL1,
-  N1,
   N1_SUBJECT,
   N1_TEXT,
   OTHER,
