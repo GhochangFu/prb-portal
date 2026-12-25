@@ -441,6 +441,23 @@ describe('the act routes of the configuration drafts', () => {
     await page(await send('start', START), 500);
   });
 
+  it('TC-R1-108-67 (reason) a line break of the reason counts as 1 space, as in the admin group', async () => {
+    // A browser sends a line break as 2 characters. The admin group stores 1000 characters here.
+    const reason = `${'a'.repeat(499)}\r\n${'b'.repeat(500)}`;
+    const lists: [string, string][] = [['id', 'kp-tc-01']];
+    for (const action of ['accept', 'send'] as const) {
+      actMock.mockResolvedValueOnce({ status: 200, body: {} });
+      const answer = await send(action, { reason, step: 'selected' }, lists);
+      expect(location(answer), action).toContain(`notice=${action}-saved`);
+      expect(actMock.mock.lastCall?.[1], action).toMatchObject({ reason });
+      // Only a control character: the admin group finds no reason.
+      expect(location(await send(action, { reason: '\u0001', step: 'selected' }, lists))).toContain(
+        'error=reason_required',
+      );
+    }
+    expect(actMock).toHaveBeenCalledTimes(2);
+  });
+
   it('TC-R1-108-59 (route) the discard needs a reason, and the reason is never in a URL', async () => {
     const back = `${PAGE}/discard`;
     expect(location(await send('discard', { reason: '  ' }))).toBe(`${back}?error=reason_required`);
