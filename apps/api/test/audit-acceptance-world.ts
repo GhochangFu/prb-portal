@@ -11,11 +11,12 @@ import {
   findAuditEvent,
   listAuditChanges,
   listAuditEvents,
-  openAuditDatabases,
+  openDatabase,
+  parseConnectionUrl,
   type AuditChangeDetail,
   type AuditEventDetail,
 } from '@prb/audit';
-import type { AuditWorld } from '@prb/test-world';
+import { withAdmin, type AuditWorld } from '@prb/test-world';
 import { afterAll, afterEach, beforeEach, expect } from 'vitest';
 import {
   CATALOG,
@@ -114,22 +115,31 @@ export interface AuditReader {
   fresh(): Promise<AuditRows>;
 }
 
-export function auditReader(adminGroupUrl: string): AuditReader {
+// prb_central and each drive database of the test server. A row of drive_database can name another
+// server in a test, so the names come from PostgreSQL.
+async function auditDatabases(pg: AuditWorld): Promise<string[]> {
+  return withAdmin(pg, 'postgres', async (client) => {
+    const result = await client.query<{ datname: string }>(
+      "select datname from pg_database where datname = 'prb_central' or datname like 'prb\\_drive\\_%' order by datname",
+    );
+    return result.rows.map((row) => row.datname);
+  });
+}
+
+export function auditReader(pg: AuditWorld): AuditReader {
   const known = new Map<string, Set<string>>();
   const knownOf = (key: string): Set<string> => {
     const set = known.get(key) ?? new Set<string>();
     known.set(key, set);
     return set;
   };
+  const target = parseConnectionUrl(pg.adminGroupUrl);
   return {
     async fresh() {
-      const databases = openAuditDatabases(adminGroupUrl);
       const rows: AuditRows = { events: [], changes: [] };
-      try {
-        for (const ref of await databases.list()) {
-          if (ref.state !== 'ready') continue;
-          const { database } = ref;
-          const db = ref.driveCode === null ? databases.central : databases.open(ref);
+      for (const database of await auditDatabases(pg)) {
+        const db = openDatabase<unknown>({ ...target, database }, 1);
+        try {
           const events = await newRows(
             knownOf(`${database} event`),
             (after) => listAuditEvents(db, EVENT_FILTER, after, PAGE),
@@ -142,9 +152,9 @@ export function auditReader(adminGroupUrl: string): AuditReader {
           );
           rows.events.push(...events.map((event) => ({ ...event, database })));
           rows.changes.push(...changes.map((change) => ({ ...change, database })));
+        } finally {
+          await db.destroy();
         }
-      } finally {
-        await databases.close();
       }
       return rows;
     },
@@ -158,11 +168,13 @@ function expectRecord(event: FoundEvent, answered: Answered, actor: Actor): void
   const name = `${answered.route} ${event.action}`;
   if (actor === 'staff') expect(STAFF_ROLES, name).toContain(event.actorRole);
   else expect(event.actorRole, name).toBe(actor);
-  if (actor === 'anonymous') expect(event.actorId, name).toBeNull();
+  if (actor === 'anonymous' || actor === 'system') expect(event.actorId, name).toBeNull();
   else expect(event.actorId, name).toMatch(/^[0-9a-f-]{36}$/);
   expect(event.objectType, `${name}: object type`).toMatch(/^[a-z_]+$/);
-  expect(event.ip, `${name}: IP address`).toBe(answered.ip);
-  expect(event.device, `${name}: device`).toBe(answered.device);
+  // An event of the system has no address of its own: the request ID links it to the person.
+  const { ip, device } = actor === 'system' ? { ip: null, device: null } : answered;
+  expect(event.ip, `${name}: IP address`).toBe(ip);
+  expect(event.device, `${name}: device`).toBe(device);
   expect(Math.abs(Date.now() - Date.parse(event.recordedAt)), `${name}: time`).toBeLessThan(
     10 * 60_000,
   );
@@ -230,7 +242,7 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
     return proof;
   };
   const read = (): Promise<AuditRows> => {
-    reader ??= auditReader(world().adminGroupUrl);
+    reader ??= auditReader(world());
     return reader.fresh();
   };
 
@@ -253,6 +265,9 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
       actions.forEach((action) => proof.actions.add(action));
       return;
     }
+    if (entry.kind === 'audited' && entry.quiet !== undefined && actions.length === 0) {
+      return; // nothing changed: the check above shows that there is no change row
+    }
     const proof = proofOf(route);
     actions.forEach((action) => proof.actions.add(action));
     changes.forEach((change) => proof.tables.add(change.tableName));
@@ -266,11 +281,18 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
 
   function checkEvents(entry: AuditedEntry, answered: Answered, events: FoundEvent[]): void {
     const { route } = answered;
-    const own = events.filter((event) => entry.actions.includes(event.action));
-    expect(own.length, `${route}: the audit log has no event of this request`).toBeGreaterThan(0);
-    expect(own.length, `${route}: an event that is not in the catalog`).toBe(events.length);
-    own.forEach((event) => {
-      expectRecord(event, answered, entry.actor);
+    const actions = events.map((event) => event.action);
+    const { also = [], bySystem = [] } = entry;
+    const known = [...entry.actions, ...also, ...bySystem];
+    expect(
+      actions.some((action) => entry.actions.includes(action)),
+      `${route}: the audit log has no event of this request`,
+    ).toBe(true);
+    expect(known, `${route}: an event that is not in the catalog`).toEqual(
+      expect.arrayContaining(actions),
+    );
+    events.forEach((event) => {
+      expectRecord(event, answered, bySystem.includes(event.action) ? 'system' : entry.actor);
     });
   }
 
