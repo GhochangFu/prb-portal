@@ -79,7 +79,7 @@ describe('the documents of the message search', () => {
 
     const design = text('docs/superpowers/specs/2026-12-05-prb-portal-design.md');
     const section = (n: string) => design.split(`\n## ${n}. `)[1]?.split('\n## ')[0] ?? '';
-    for (const role of ['PRB user', 'PRB admin']) {
+    for (const role of ['Super admin', 'PRB user', 'PRB admin']) {
       const row = section('10')
         .split('\n')
         .find((line) => line.startsWith(`| ${role} `));

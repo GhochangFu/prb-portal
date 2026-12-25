@@ -1,6 +1,7 @@
 // The search of the saved messages by the staff (R1-114, owner decision D2 of 2026-12-23): by the
 // mobile number, the e-mail address and the application number. The code of an OTP shows only
 // after it ended.
+import { FIND_BY_NO_LIMIT } from '@prb/summary';
 import { describe, expect, it } from 'vitest';
 import { seedSummary } from './applications-world.js';
 import { atSeconds, iso, useContactAdminWorld } from './contact-request-admin-world.js';
@@ -138,6 +139,24 @@ describe('the search of the saved messages', () => {
     });
     expect(idsOf(await found(m, pa1, 'application_no', APP1))).toEqual([s1, n1]);
     expect(idsOf(await found(m, pa1, 'mobile', '9876500009'))).toEqual([old]);
+  });
+
+  it('TC-R1-114-43 more is true when the number is in more than 50 applications', async () => {
+    const w = world();
+    const { m, a1, pa1, s1, n1 } = await given(w);
+    const add = (from: number, to: number) =>
+      seedSummary(
+        w,
+        Array.from({ length: to - from + 1 }, (_, index) =>
+          application(a1, { driveCode: `d${String(from + index)}` }),
+        ),
+      );
+    await add(2, FIND_BY_NO_LIMIT);
+    const all = await found(m, pa1, 'application_no', APP1);
+    expect([all.more, idsOf(all)]).toEqual([false, [s1, n1]]);
+    await add(FIND_BY_NO_LIMIT + 1, FIND_BY_NO_LIMIT + 1);
+    const cut = await found(m, pa1, 'application_no', APP1);
+    expect([cut.more, idsOf(cut)]).toEqual([true, [s1, n1]]);
   });
 
   it('TC-R1-114-30 the code that the real worker sent shows only after it ended', async () => {

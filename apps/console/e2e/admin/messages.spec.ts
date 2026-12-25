@@ -84,6 +84,30 @@ test('TC-R1-114-37 a PRB admin searches by the 3 values, and a live code stays h
   }
 });
 
+test('TC-R1-114-34 (form) a form with an error sends no request', async ({ browser, world }) => {
+  test.setTimeout(90_000);
+  const page = await signedIn(browser, world, 'PA1');
+  try {
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.url() === ROUTE) sent.push(request.method());
+    });
+    await page.goto('/messages');
+    await press(page, 'Search');
+    await expect(page.locator('.rb-errsum')).toBeFocused();
+    await fillSearch(page, 'Mobile number', '98765');
+    await press(page, 'Search');
+    await expect(page.locator('#message-value-error')).toBeVisible();
+    await expect(page.locator('.rb-errsum')).toBeFocused();
+    expect(sent).toEqual([]);
+    // The same form with a right value: 1 request.
+    await search(page, 'Mobile number', MOBILE);
+    expect(sent).toEqual(['POST']);
+  } finally {
+    await page.context().close();
+  }
+});
+
 test('TC-R1-114-38 a message is text, and the search text is in no other place', async ({
   browser,
   world,

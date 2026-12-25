@@ -46,6 +46,12 @@ const answer = (
 const html = (value: MessageAnswerView): string =>
   renderToStaticMarkup(<MessageResults answer={value} />);
 
+// The largest e-mail address is 254 characters (64, the @, then labels of at most 63).
+const longEmail = (length: number): string => {
+  const labels = `${'a'.repeat(64)}@${'d'.repeat(63)}.${'e'.repeat(63)}.`;
+  return `${labels}${'f'.repeat(length - labels.length - 3)}.in`;
+};
+
 describe('the form of the page Messages', () => {
   it('TC-R1-114-34 the checks of the 3 values, with no value in an error text', () => {
     const right: [string, string, string][] = [
@@ -54,6 +60,7 @@ describe('the form of the page Messages', () => {
       ['mobile', '919876500001', '9876500001'],
       ['mobile', '09876500001', '9876500001'],
       ['email', '  A1@Example.TEST ', 'a1@example.test'],
+      ['email', longEmail(254), longEmail(254)],
       ['application_no', '  ks26000001 ', 'KS26000001'],
       ['application_no', 'KS2600000001', 'KS2600000001'],
     ];
@@ -71,7 +78,7 @@ describe('the form of the page Messages', () => {
       ['mobile', `9876500001${' '.repeat(11)}`],
       ['email', 'a1'],
       ['email', 'a1@'],
-      ['email', `${'a'.repeat(250)}@b.in`],
+      ['email', longEmail(255)],
       ['application_no', 'KS2700000'],
       ['application_no', 'KS27000000001'],
     ];
