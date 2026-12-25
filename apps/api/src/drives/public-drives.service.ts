@@ -21,9 +21,20 @@
 // and public_rule_text_missing (a rule with no text; the page says that it does not show each rule).
 // All but the first come 1 time for each load. No line has an address, a file content or a connection
 // text.
+//
+// R1-131: the public official PDF of each drive is in the same load. The key of the file stays in the
+// process: an answer has only a signed link of 60 s. After a removal, the cache can still give a link
+// until its next load.
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
-import { listPublicDrives, readConfigVersion, withStatementLimit } from '@prb/drive-config/read';
+import { ConfigError } from '@prb/config';
+import {
+  listPublicDrives,
+  listPublicPdfs,
+  readConfigVersion,
+  withStatementLimit,
+} from '@prb/drive-config/read';
+import type { PublicPdf } from '@prb/drive-config/read';
 import {
   publicAdvertisementOf,
   publicDrivesAt,
@@ -32,6 +43,7 @@ import {
   type PublicAdvertisementsResponse,
   type PublicDrivesResponse,
 } from '@prb/eligibility';
+import { FileStorageError } from '@prb/files';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
 import type { DriveFacts } from '@prb/drives';
 import type { RuleConfig } from '@prb/rules';
@@ -39,6 +51,9 @@ import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import type { FileStoreHolder } from '../application/file-store.provider.js';
+import { RETRY_SECONDS } from '../application/file-upload.js';
+import { OFFICIAL_PDF_STORE } from '../official-pdf/tokens.js';
 import { areaNameReader } from './area-names.js';
 
 const MS = 1000;
@@ -66,8 +81,20 @@ async function within<T>(waitMs: number, result: Promise<T>): Promise<T> {
   }
 }
 
-interface CachedFacts {
+/** The result of 1 load. */
+interface Loaded {
   facts: PublicAdvertisementFacts[];
+  /** The object key of the public PDF of a drive, by the drive code. */
+  pdfKeys: ReadonlyMap<string, string>;
+}
+
+/** R1-131: the answer of the PDF route. */
+export interface PublicPdfLink {
+  url: string;
+  expiresAt: string;
+}
+
+interface CachedFacts extends Loaded {
   /** The service clock at the start of the load. */
   loadedAtMs: number;
 }
@@ -82,13 +109,14 @@ interface ReadVersion {
 @Injectable()
 export class PublicDrivesService {
   private cached: CachedFacts | null = null;
-  private loading: Promise<PublicAdvertisementFacts[]> | null = null;
+  private loading: Promise<Loaded> | null = null;
   /** The reads that did not end. Each has 1 connection. */
   private reads = 0;
 
   constructor(
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(OFFICIAL_PDF_STORE) private readonly files: FileStoreHolder,
   ) {}
 
   /** Throws CodedHttpException (429), BadRequestException (no address) and 500. */
@@ -103,16 +131,46 @@ export class PublicDrivesService {
     return { now: now.toISOString(), advertisements: facts };
   }
 
+  /** R1-131: a short link to the public PDF. Throws as `list`, 404 with no PDF, and 503. */
+  async officialPdfLink(req: Request, driveCode: string): Promise<PublicPdfLink> {
+    const { pdfKeys } = await this.factsFor(req);
+    const key = pdfKeys.get(driveCode);
+    if (key === undefined) throw new CodedHttpException(404, 'file_not_found');
+    try {
+      const signed = await this.files.get().store.presignGet(key, {
+        attachment: true,
+        fileName: `${driveCode}.pdf`,
+        contentType: 'application/pdf',
+      });
+      return { url: signed.url, expiresAt: signed.expiresAt.toISOString() };
+    } catch (error) {
+      if (!(error instanceof FileStorageError || error instanceof ConfigError)) throw error;
+      const settings = error instanceof ConfigError ? { settings: [...error.variables] } : {};
+      this.logger.warn(
+        {
+          event: 'public_pdf_storage_unavailable',
+          ...errorFields(error),
+          ...settings,
+          requestId: requestIdOf(req),
+        },
+        'public official PDF: file storage unavailable',
+      );
+      throw new CodedHttpException(503, 'storage_unavailable', {
+        retryAfterSeconds: RETRY_SECONDS,
+      });
+    }
+  }
+
   /** The next request loads the facts again. For tests: no route calls it. */
   clearCache(): void {
     this.cached = null;
   }
 
-  private async factsFor(req: Request): Promise<{ facts: PublicAdvertisementFacts[]; now: Date }> {
+  private async factsFor(req: Request): Promise<Loaded & { now: Date }> {
     const requestId = requestIdOf(req);
     await this.takeLimit(clientIpOf(req), requestId);
-    const facts = await this.facts(requestId);
-    return { facts, now: this.runtime.now() };
+    const { facts, pdfKeys } = await this.facts(requestId);
+    return { facts, pdfKeys, now: this.runtime.now() };
   }
 
   private async takeLimit(ip: string, requestId: string | null): Promise<void> {
@@ -133,7 +191,7 @@ export class PublicDrivesService {
     }
   }
 
-  private async facts(requestId: string | null): Promise<PublicAdvertisementFacts[]> {
+  private async facts(requestId: string | null): Promise<Loaded> {
     const fresh = this.youngerThan(this.runtime.config.publicDrivesCacheSeconds * MS);
     if (fresh !== null) return fresh;
     this.loading ??= this.load(requestId).finally(() => {
@@ -152,18 +210,18 @@ export class PublicDrivesService {
   }
 
   /** The cached facts when their age is below the limit. A clock that went back gives null. */
-  private youngerThan(limitMs: number): PublicAdvertisementFacts[] | null {
+  private youngerThan(limitMs: number): Loaded | null {
     if (this.cached === null) return null;
     const ageMs = this.runtime.now().getTime() - this.cached.loadedAtMs;
-    return ageMs >= 0 && ageMs < limitMs ? this.cached.facts : null;
+    return ageMs >= 0 && ageMs < limitMs ? this.cached : null;
   }
 
-  private async load(requestId: string | null): Promise<PublicAdvertisementFacts[]> {
+  private async load(requestId: string | null): Promise<Loaded> {
     const loadedAtMs = this.runtime.now().getTime();
     try {
-      const facts = await within(LOAD_MS, this.read(requestId));
-      this.cached = { facts, loadedAtMs };
-      return facts;
+      const loaded = await within(LOAD_MS, this.read(requestId));
+      this.cached = { ...loaded, loadedAtMs };
+      return loaded;
     } catch (error) {
       this.logger.error(
         { event: 'public_drives_load_failed', ...errorFields(error), requestId },
@@ -173,15 +231,17 @@ export class PublicDrivesService {
     }
   }
 
-  private async read(requestId: string | null): Promise<PublicAdvertisementFacts[]> {
+  private async read(requestId: string | null): Promise<Loaded> {
     if (this.reads >= MAX_READS) throw new Error('too_many_reads');
     this.reads += 1;
     try {
       const { db } = this.runtime;
-      const versions = await withStatementLimit(db, STATEMENT_MS, (trx) =>
-        this.readVersions(trx, requestId),
-      );
-      return this.factsOf(versions, await this.areaNames(versions, requestId), requestId);
+      const { versions, pdfs } = await withStatementLimit(db, STATEMENT_MS, async (trx) => ({
+        versions: await this.readVersions(trx, requestId),
+        pdfs: await listPublicPdfs(trx),
+      }));
+      const areaNames = await this.areaNames(versions, requestId);
+      return this.loadedOf(versions, pdfs, areaNames, requestId);
     } finally {
       this.reads -= 1;
     }
@@ -211,14 +271,23 @@ export class PublicDrivesService {
     return versions;
   }
 
-  private factsOf(
+  private loadedOf(
     versions: readonly ReadVersion[],
+    pdfs: readonly PublicPdf[],
     areaNames: AreaNames | undefined,
     requestId: string | null,
-  ): PublicAdvertisementFacts[] {
-    return versions.map(({ facts, rules, newVersionAt }) => {
-      const result = publicAdvertisementOf(facts, rules, newVersionAt, areaNames);
+  ): Loaded {
+    const pdfKeys = new Map<string, string>();
+    const advertisements = versions.map(({ facts, rules, newVersionAt }) => {
       const { driveCode } = facts;
+      // Only a drive with a published version shows its PDF.
+      const pdf = pdfs.find((one) => one.driveCode === driveCode);
+      if (pdf !== undefined) pdfKeys.set(driveCode, pdf.objectKey);
+      const officialPdf =
+        pdf === undefined
+          ? null
+          : { sizeBytes: pdf.sizeBytes, publishedAt: pdf.publishedAt.toISOString() };
+      const result = publicAdvertisementOf(facts, rules, newVersionAt, areaNames, officialPdf);
       for (const { id, cause } of result.leftOut) {
         this.logger.warn(
           { event: 'public_rule_text_missing', driveCode, ruleId: id, cause, requestId },
@@ -227,6 +296,7 @@ export class PublicDrivesService {
       }
       return result.advertisement;
     });
+    return { facts: advertisements, pdfKeys };
   }
 
   /**

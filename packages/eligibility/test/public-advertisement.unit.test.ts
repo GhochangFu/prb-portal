@@ -334,6 +334,7 @@ describe('the public facts of an advertisement', () => {
         'rules',
         ...text.map((key) => `rules.${key}`),
         'moreRules',
+        'officialPdf',
         'documents',
         'documents.label',
         ...text.map((key) => `documents.label.${key}`),
