@@ -6,7 +6,7 @@
 // token before the rules with the data of the account, changes the hash 1 time for 1 token in
 // withAudit, then ends all sessions and all trusted devices (R1-70), clears the login limit of the
 // account and of its 2 login texts (R1-46, R1-72: 1 audit row account.login_unlock when a delay or
-// a lock of one of them was active) and adds the password notice (R1-110). The log lines have the
+// a lock of one of them was active) and adds the password notices (R1-110, R1-122). The log lines have the
 // account ID, the IP address and the request ID only: never the mobile number, a password, a hash,
 // a code or a token.
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
@@ -27,7 +27,7 @@ import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { anonymousAuditContextOf } from '../../audit/request-audit.js';
 import type { AccountRuntime } from '../account.runtime.js';
-import { sendNotices } from '../notices.js';
+import { passwordChangedNotices, sendNotices } from '../notices.js';
 import { applyPasswordRules } from '../password-rules.js';
 import { accountSubjects } from '../session/login-attempts.store.js';
 import { ACCOUNT_RUNTIME } from '../tokens.js';
@@ -260,20 +260,7 @@ export class PasswordResetService {
       for (const subject of subjects) await loginLimit.unlockAll(subject);
     });
     // sendNotices never throws: an error of the queue gives its own log line.
-    await sendNotices(
-      this.runtime,
-      this.logger,
-      [
-        {
-          templateCode: 'account_password_changed_sms',
-          channel: 'sms',
-          recipient: account.mobile,
-          variables: { registrationNumber: account.registrationNo },
-          purpose: 'account_security_notice',
-        },
-      ],
-      requestId,
-    );
+    await sendNotices(this.runtime, this.logger, passwordChangedNotices(account), requestId);
     this.logger.info(
       { event: 'password_reset_completed', accountId: account.id, ip, requestId },
       'password reset completed',
