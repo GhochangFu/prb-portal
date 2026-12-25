@@ -266,7 +266,11 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
   it('TC-R1-108-05 (entries) the recorder and the alert have own entries', async () => {
     const recorder: Record<string, unknown> = await import('@prb/drive-config/recorder');
     const alert: Record<string, unknown> = await import('@prb/drive-config/alert');
-    expect(Object.keys(recorder).sort()).toEqual([]);
+    expect(Object.keys(recorder).sort()).toEqual([
+      'RecorderRefused',
+      'loadRecorderSettings',
+      'openRecorder',
+    ]);
     expect(Object.keys(alert).sort()).toEqual(['ALERT_PURPOSE', 'markAlerts', 'pendingAlerts']);
   });
 
