@@ -10,6 +10,7 @@ import {
   type DraftAction,
   type DraftCheckView,
   type DraftList,
+  type DraftResultsView,
   type DraftView,
 } from './draft-view';
 import {
@@ -40,6 +41,7 @@ import {
   type MasterRow,
 } from './master-view';
 import { STAFF_COOKIE, type Forward } from './request-info';
+import type { DraftMatrixView } from './seat-form';
 import {
   STAFF_ID,
   type StaffAccountView,
@@ -1439,10 +1441,15 @@ const DRAFT_ROUTE: Readonly<Record<Exclude<DraftAction, 'start'>, string>> = {
   'edit-window': 'basic',
   posts: 'basic',
   fees: 'basic',
+  'seat-matrix': 'seat-matrix',
+  accept: 'results/accept',
+  send: 'send',
+  cancel: 'send/cancel',
+  'next-version': 'next-version',
   discard: 'discard',
 };
 
-/** GET /admin/v1/drive-drafts: the open drafts. */
+/** GET /admin/v1/drive-drafts: the open and the sent drafts. */
 export function getDrafts(token: string, forward: Forward): Promise<Loaded<DraftList>> {
   return load(DRAFTS_PATH, token, forward);
 }
@@ -1463,9 +1470,29 @@ export function getDraftCheck(
   return load(`${DRAFTS_PATH}/${id.toLowerCase()}/check`, token, forward);
 }
 
+/** GET /admin/v1/drive-drafts/:id/seat-matrix: also a matrix that the check refuses. */
+export function getDraftMatrix(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<DraftMatrixView>> {
+  if (!DRAFT_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${DRAFTS_PATH}/${id.toLowerCase()}/seat-matrix`, token, forward);
+}
+
+/** GET /admin/v1/drive-drafts/:id/results: the changed results of the test candidates. */
+export function getDraftResults(
+  token: string,
+  forward: Forward,
+  id: string,
+): Promise<Loaded<DraftResultsView>> {
+  if (!DRAFT_ID.test(id)) return Promise.resolve({ status: 'not_found' });
+  return load(`${DRAFTS_PATH}/${id.toLowerCase()}/results`, token, forward);
+}
+
 /**
- * 1 POST of an action: the start (no id), a part of the basic data or the discard. An id that is
- * not a UUID, or an action that does not fit, makes no call and gives { status: 404, body: null }.
+ * 1 POST of an action: the start (no id) or a change of a draft. An id that is not a UUID, or an
+ * action that does not fit, makes no call and gives { status: 404, body: null }.
  */
 export function actDraft(
   target: { id: string | null; action: DraftAction },

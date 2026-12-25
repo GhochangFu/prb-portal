@@ -137,6 +137,9 @@ const DRAFT: DraftView = {
     seatMatrixState: 'none',
   },
   warnings: [],
+  request: null,
+  database: 'none',
+  newerVersion: null,
 };
 
 type Query = Record<string, string | string[] | undefined>;

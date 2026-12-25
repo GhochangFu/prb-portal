@@ -12,6 +12,11 @@
 //   posts        rows (hidden, 0 to 60), step, post-<i>-from (hidden), -code, -nameEn, -nameBn, -total
 //   fees         rows (hidden, 1 to 200), fees-enabled ('true' or 'false'), fees-chargePaise,
 //                fee-<i>-id (hidden), -applicationFee, -processingCharge
+//   seat-matrix  see seat-form.ts
+//   accept       id (many values), shown (hidden, many values), step (selected or all), reason
+//   send         reason, code
+//   cancel       requestId (hidden)
+//   next-version none
 //   discard      reason
 // Each form has the hidden action and token, and each form but the start the hidden revision.
 import { formatNumber } from '@prb/ui';
@@ -28,6 +33,11 @@ export const DRAFT_ACTIONS = [
   'edit-window',
   'posts',
   'fees',
+  'seat-matrix',
+  'accept',
+  'send',
+  'cancel',
+  'next-version',
   'discard',
 ] as const;
 export type DraftAction = (typeof DRAFT_ACTIONS)[number];
@@ -53,7 +63,7 @@ export interface DraftSummary {
   id: string;
   driveCode: string;
   version: number;
-  state: 'open' | 'discarded';
+  state: 'open' | 'sent' | 'recorded' | 'discarded';
   revision: number;
   names: Names;
   source: { driveCode: string; version: number };
@@ -104,7 +114,19 @@ export interface DraftOtherParts {
   seatMatrixState: 'none' | 'shown' | 'hidden_by_errors';
 }
 
-/** The answer of GET /admin/v1/drive-drafts: the open drafts, the newest change first. */
+/** The newest request of a draft (a send). resultCode can be a code that this console does not know. */
+export interface SendRequest {
+  id: string;
+  state: 'queued' | 'running' | 'recorded' | 'refused' | 'failed' | 'cancelled';
+  version: number;
+  requestedBy: DraftPerson;
+  requestedAt: string;
+  finishedAt: string | null;
+  resultCode: string | null;
+  expectedVersion: number | null;
+}
+
+/** The answer of GET /admin/v1/drive-drafts: the open and the sent drafts, the newest change first. */
 export interface DraftList {
   drafts: DraftSummary[];
 }
@@ -115,6 +137,30 @@ export interface DraftView extends DraftSummary {
   basic: DraftBasic;
   otherParts: DraftOtherParts;
   warnings: { code: 'closes_in_past' | 'edit_window_no_fields' | 'source_years' }[];
+  request: SendRequest | null;
+  /** The state of the database of the drive. */
+  database: 'none' | 'creating' | 'ready' | 'failed';
+  /** A recorded version of the drive code that this draft does not contain. */
+  newerVersion: number | null;
+}
+
+/** A value of an expected result that the draft changes. */
+type ResultValue =
+  string | number | boolean | null | ResultValue[] | { [key: string]: ResultValue };
+
+/** The answer of GET /admin/v1/drive-drafts/:id/results. */
+export interface DraftResultsView {
+  revision: number;
+  total: number;
+  gaps: number;
+  /** null: the draft has errors or gaps, so nothing can be accepted. */
+  changed:
+    | {
+        id: string;
+        note: string;
+        changes: { path: string; old: ResultValue; new: ResultValue }[];
+      }[]
+    | null;
 }
 
 export interface CheckError {
@@ -369,7 +415,11 @@ export function fieldOfError(error: CheckError, basic: DraftBasic): DraftFieldRe
   return row === -1 ? null : { form: 'posts', field: `post-${String(row)}-total` };
 }
 
-// true when a form of the console can correct the error.
+// true for an error of the seat matrix: its own page corrects it.
+const ofSeatMatrix = ({ source, path }: CheckError): boolean =>
+  source === 'config' && /^seatMatrix(?:\.|$)/.test(path);
+
+// true when a form of the page of the draft can correct the error.
 function correctable({ source, path, code }: CheckError): boolean {
   if (source !== 'config') return false;
   if (Object.hasOwn(PATH_FIELDS, path) || POST_PATH.test(path) || FEE_PATH.test(path)) return true;
@@ -392,9 +442,29 @@ function invalidValueText(path: string): string {
   return DRAFT_TEXT.checkErrors.invalid_value;
 }
 
-// The sentence of the code, with the values of the error.
-function sentenceOf({ path, code, params }: CheckError): string {
+// The sentence of an error of the seat matrix that has the code of another part.
+function seatSentence({ path, code }: CheckError): string | undefined {
   const texts = DRAFT_TEXT.checkErrors;
+  if (path === 'seatMatrix.horizontalKinds') return texts.seat_kinds;
+  if (/^seatMatrix\.horizontalKinds\[\d+\]\.code$/.test(path)) {
+    return code === 'duplicate_code' ? texts.seat_kind_double : texts.seat_kind_code;
+  }
+  if (/\.names\.(en|bn)$/.test(path)) {
+    return code === 'invalid_value' ? DRAFT_TEXT.invalidValues.name : undefined;
+  }
+  if (code === 'missing') {
+    return /\.vertical\./.test(path) ? texts.seat_missing : texts.seat_matrix;
+  }
+  if (code !== 'invalid_value') return undefined;
+  return /\.vertical\..*\./.test(path) ? texts.seat_number : texts.seat_matrix;
+}
+
+/** The sentence of the code, with the values of the error. It names no place. */
+export function checkSentence(error: CheckError): string {
+  const { path, code, params } = error;
+  const texts = DRAFT_TEXT.checkErrors;
+  const seat = ofSeatMatrix(error) ? seatSentence(error) : undefined;
+  if (seat !== undefined) return seat;
   const { max, expected, actual, post } = params;
   switch (code) {
     case 'invalid_value':
@@ -407,6 +477,20 @@ function sentenceOf({ path, code, params }: CheckError): string {
         : texts.other;
     case 'seat_post_missing':
       return typeof post === 'string' ? texts.seat_post_missing(post) : texts.other;
+    case 'horizontal_above_vertical':
+    case 'horizontal_sum_above_vertical':
+      return typeof max === 'number' ? texts[code](formatNumber(max)) : texts.other;
+    case 'gender_split_mismatch':
+      return typeof expected === 'number' && typeof actual === 'number'
+        ? texts.gender_split_mismatch(formatNumber(expected), formatNumber(actual))
+        : texts.other;
+    case 'gender_split_partial':
+    case 'seat_obc_form_mixed':
+    case 'seat_obc_form_mismatch':
+    case 'seat_obc_option_refused':
+    case 'seat_post_unknown':
+    case 'seat_post_duplicate':
+    case 'unknown_horizontal_kind':
     case 'missing':
     case 'missing_label':
     case 'not_nfc':
@@ -428,14 +512,16 @@ function sentenceOf({ path, code, params }: CheckError): string {
 }
 
 /**
- * The text of an error of the check. An error that no form of the console corrects also has its
- * place, for the technical person who must correct it.
+ * The text of an error of the check on the page of the draft. An error that no form of the console
+ * corrects also has its place, for the technical person who must correct it.
  */
 export function checkErrorText(error: CheckError): string {
-  const sentence = sentenceOf(error);
+  const sentence = checkSentence(error);
   if (correctable(error)) return sentence;
-  // This sentence names the technical person itself: it is good at the field and in the list.
-  if (error.source === 'config' && error.code === 'seat_total_mismatch') return sentence;
+  if (ofSeatMatrix(error)) {
+    // The sentence of the total is also at the total of the post, and it names the 2 places.
+    return error.code === 'seat_total_mismatch' ? sentence : `${sentence} ${DRAFT_TEXT.seatPage}`;
+  }
   const places = DRAFT_TEXT.errorPlaces;
   let place = '';
   if (error.source !== 'config') place = places[error.source];
@@ -507,7 +593,7 @@ export function placedErrors(errors: readonly CheckError[], basic: DraftBasic): 
 
 // ---- The errors of a form before the call, and the values of the plain page. ----
 
-export type DraftFormErrorCode = 'amount_invalid' | 'not_a_number';
+export type DraftFormErrorCode = Exclude<keyof typeof DRAFT_TEXT.formErrors, 'no_result'>;
 export interface DraftFormError {
   field: string;
   error: DraftFormErrorCode;
@@ -584,6 +670,18 @@ export function typedRows(
       return [{ label: DRAFT_TEXT.driveCode, present: null, typed: typed('driveCode') }];
     case 'discard':
       return [{ label: DRAFT_TEXT.reason, present: null, typed: typed('reason') }];
+    case 'send':
+      // Never the typed code.
+      return [{ label: DRAFT_TEXT.reason, present: null, typed: typed('reason') }];
+    case 'accept':
+      return [
+        { label: DRAFT_TEXT.reason, present: null, typed: typed('reason') },
+        { label: DRAFT_TEXT.acceptedResults, present: null, typed: typed('results') },
+      ];
+    case 'seat-matrix': // seatRows() of seat-form.ts
+    case 'cancel':
+    case 'next-version':
+      return [];
     case 'names':
       return [
         row('names-nameEn', basic?.names.en ?? ''),
@@ -649,6 +747,7 @@ export function typedRows(
 // ---- The answer of an action, and the closed lists of the query. ----
 
 export type DraftNoticeCode = keyof typeof DRAFT_TEXT.notices;
+export type DraftRefusalCode = keyof typeof DRAFT_TEXT.refusals;
 export type DraftStartErrorCode = keyof typeof DRAFT_TEXT.startErrors;
 
 export type DraftOutcome =
@@ -659,7 +758,9 @@ export type DraftOutcome =
   /** 409 config_draft_changed. */
   | { kind: 'conflict' }
   /** The admin group did not accept the values: the page shows them (decision P17). */
-  | { kind: 'refused' }
+  | { kind: 'refused'; refusal?: DraftRefusalCode }
+  /** 403 second_factor_required: the last code is too old. */
+  | { kind: 'code-needed' }
   | { kind: 'session-ended' }
   | { kind: 'no-access' }
   | { kind: 'not-found' }
@@ -672,6 +773,19 @@ const START_ERRORS: Readonly<Record<string, DraftStartErrorCode>> = {
   '422 config_draft_code_invalid': 'code_invalid',
   '422 test_candidates_missing': 'test_candidates_missing',
   '429 config_draft_day_limit': 'day_limit',
+};
+// The refusals of a change that have a text of their own.
+const REFUSALS: Readonly<Record<string, DraftRefusalCode>> = {
+  '422 config_draft_not_acceptable': 'not_acceptable',
+  '422 config_draft_result_unknown': 'result_unknown',
+  '422 config_draft_not_passed': 'not_passed',
+  '429 config_draft_send_limit': 'send_limit',
+};
+const CLOSED: Readonly<Record<string, DraftNoticeCode>> = {
+  '409 config_draft_closed': 'closed',
+  '409 config_draft_send_closed': 'send-closed',
+  '409 config_draft_version_free': 'version-free',
+  '409 drive_exists': 'drive-exists',
 };
 // The statuses of an admin group that is busy and of a gateway in front of it.
 const NO_ANSWER = new Set([502, 503, 504]);
@@ -712,9 +826,14 @@ function saveOutcome(
   if (status === 200) {
     return { kind: 'notice', notice: action === 'discard' ? 'discarded' : `${action}-saved` };
   }
-  const code = textOf(body, 'error');
-  if (status === 409 && code === 'config_draft_changed') return { kind: 'conflict' };
-  if (status === 409 && code === 'config_draft_closed') return { kind: 'notice', notice: 'closed' };
+  // The code comes before the status: an old second factor is a 403, but not "no access".
+  const key = `${String(status)} ${textOf(body, 'error') ?? ''}`;
+  if (key === '403 second_factor_required') return { kind: 'code-needed' };
+  if (key === '409 config_draft_changed') return { kind: 'conflict' };
+  const notice = Object.hasOwn(CLOSED, key) ? CLOSED[key] : undefined;
+  if (notice !== undefined) return { kind: 'notice', notice };
+  const refusal = Object.hasOwn(REFUSALS, key) ? REFUSALS[key] : undefined;
+  if (refusal !== undefined) return { kind: 'refused', refusal };
   return REFUSED.has(status) ? { kind: 'refused' } : undefined;
 }
 
@@ -744,4 +863,39 @@ export function readDraftNotice(params: Params): DraftNoticeCode | undefined {
 /** The error of the query of the start page: only a key of the closed list. */
 export function readDraftStartError(params: Params): DraftStartErrorCode | undefined {
   return keyOf(DRAFT_TEXT.startErrors, params.error);
+}
+
+// ---- The newest request of a draft. ----
+
+/**
+ * The title and the sentences of a request: the time of the send, the wait, and for a request that
+ * was not recorded what happened, what to do next and who does it.
+ */
+export function requestText(request: SendRequest, now: Date): { title: string; texts: string[] } {
+  const { state, requestedBy, requestedAt, resultCode, expectedVersion } = request;
+  const name = requestedBy.name === '' ? DRAFT_TEXT.unknownPerson : requestedBy.name;
+  const texts = [DRAFT_TEXT.requestSent(name, formatIstDateTime(requestedAt))];
+  if (state === 'queued') {
+    // Less than 0 when the clock of the console is behind the clock of the database.
+    const minutes = Math.floor((now.getTime() - Date.parse(requestedAt)) / 60_000);
+    texts.push(DRAFT_TEXT.requestWaits(minutes));
+  }
+  if (state === 'recorded') texts.push(DRAFT_TEXT.requestRecorded(request.version));
+  if (state === 'refused' || state === 'failed') {
+    const results: Readonly<Record<string, { what: string; next: string; who: string }>> =
+      DRAFT_TEXT.requestResults;
+    const result =
+      resultCode !== null && Object.hasOwn(results, resultCode) ? results[resultCode] : undefined;
+    if (result === undefined) {
+      texts.push(DRAFT_TEXT.requestUnknown, DRAFT_TEXT.requestId(request.id));
+    } else {
+      texts.push(result.what);
+      if (resultCode === 'version_gap' && expectedVersion !== null) {
+        texts.push(DRAFT_TEXT.requestExpected(expectedVersion));
+      }
+      texts.push(result.next, DRAFT_TEXT.requestWho(result.who));
+    }
+    texts.push(DRAFT_TEXT.requestReopened);
+  }
+  return { title: DRAFT_TEXT.requestTitles[state], texts };
 }

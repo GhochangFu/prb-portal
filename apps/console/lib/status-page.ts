@@ -63,6 +63,16 @@ export interface ValuesPageInput {
   rows: { label: string; present: string | null; typed: string }[];
   /** href: a path of the console, made by the caller. */
   back: { href: string; text: string };
+  /** A small form with 1 empty field (the code of a send). Its other values are hidden. */
+  retry?: {
+    /** The act route. */
+    url: string;
+    hidden: { name: string; value: string }[];
+    /** The name and the ID of the field. */
+    field: string;
+    label: string;
+    button: string;
+  };
   requestId: string;
 }
 
@@ -71,7 +81,7 @@ export interface ValuesPageInput {
  * table with the typed values and, for a conflict, the present values, and a link back.
  */
 export function valuesPage(input: ValuesPageInput): string {
-  const { title, lead, errors, rows, back, requestId } = input;
+  const { title, lead, errors, rows, back, retry, requestId } = input;
   const withPresent = rows.some((row) => row.present !== null);
   const headers = ['Field', ...(withPresent ? ['Value now'] : []), 'Your value'];
   const cell = (text: string): string =>
@@ -95,6 +105,19 @@ export function valuesPage(input: ValuesPageInput): string {
     ),
     '</tbody>',
     '</table>',
+    ...(retry === undefined
+      ? []
+      : [
+          `<form method="post" action="${escapeHtml(retry.url)}">`,
+          ...retry.hidden.map(
+            ({ name, value }) =>
+              `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`,
+          ),
+          `<p><label for="${escapeHtml(retry.field)}">${escapeHtml(retry.label)}</label></p>`,
+          `<p><input id="${escapeHtml(retry.field)}" name="${escapeHtml(retry.field)}" type="text" inputmode="numeric" autocomplete="one-time-code"></p>`,
+          `<p><button type="submit">${escapeHtml(retry.button)}</button></p>`,
+          '</form>',
+        ]),
     `<p><a href="${escapeHtml(back.href)}">${escapeHtml(back.text)}</a></p>`,
   ];
   return documentOf(title, body, requestId);

@@ -29,7 +29,8 @@ export interface DraftFormFrame {
   /** The errors of the check. */
   errors: readonly PlacedError[];
 }
-export type EditAction = Exclude<DraftAction, 'start' | 'discard'>;
+/** The parts of the basic data: each other action has a page or a form of its own. */
+export type EditAction = Extract<DraftAction, 'names' | 'dates' | 'edit-window' | 'posts' | 'fees'>;
 
 export interface DraftFormParts {
   /** The text of the error of a field, by the ID of its input. */
