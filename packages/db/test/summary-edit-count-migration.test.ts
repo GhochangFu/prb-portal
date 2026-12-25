@@ -257,6 +257,53 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
     });
   });
 
+  it('TC-R1-84-14 an application that changes during the migration keeps the 2 values in its last payload', async () => {
+    await world.stateC();
+    const before = await testFolder('drive', {}, undefined, { only: await filesBefore('drive') });
+    await createDriveDatabase(
+      { code: 'drive_a' },
+      { url: world.migratorUrl, migrationsDir: before },
+    );
+    const id = await asApp(DRIVE, insertApplication);
+    // The number of sessions of the drive database that wait for a lock.
+    const waiting = async (count: number) =>
+      expect
+        .poll(
+          () =>
+            withAdmin(world, DRIVE, async (client) => {
+              const result = await client.query<{ n: number }>(
+                'select count(distinct pid)::int as n from pg_locks where not granted and database = (select oid from pg_database where datname = current_database())',
+              );
+              return result.rows[0]?.n;
+            }),
+          { timeout: 4000, interval: 25 },
+        )
+        .toBe(count);
+
+    // A reader of the outbox stops the migration at its change of that table. The edit then comes.
+    const { migration, edit } = await withAdmin(world, DRIVE, async (reader) => {
+      await reader.query('begin');
+      await reader.query('select 1 from summary_outbox limit 1');
+      const running = migrateAllDrives({ url: world.migratorUrl });
+      await waiting(1);
+      const change = asApp(DRIVE, (client) =>
+        client.query('update application set edit_count = 1 where id = $1', [id]),
+      );
+      await waiting(2);
+      await reader.query('commit');
+      return { migration: await running, edit: await change };
+    });
+    expect(migration).toMatchObject({
+      status: 'ok',
+      drives: [{ code: 'drive_a', applied: [MIGRATION] }],
+    });
+    expect(edit.rowCount).toBe(1);
+    expect((await outboxOf(id)).at(-1)).toMatchObject({
+      version: 2,
+      payload: { version: 2, edit_count: 1, config_version: 1 },
+    });
+  });
+
   it('TC-R1-84-04 the database refuses a payload with 1 of the 2 new keys or with an unknown key', async () => {
     await world.drives('drive_a');
     const base = {
