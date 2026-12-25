@@ -1,4 +1,5 @@
-// The paths of the drive list page (R1-13) and of the application page (R1-14).
+// The paths of the drive list page (R1-13), of the page of 1 advertisement (R1-103) and of the
+// application page (R1-14).
 import { languageHref, PORTAL_ROUTES, type Lang } from '@prb/ui';
 
 /** The step after the last section: the photo, the signature and the documents (R1-15). */
@@ -14,6 +15,11 @@ export const SUBMITTED_STEP = 'submitted';
 export function drivesLogInHref(lang: Lang): string {
   const back = languageHref(PORTAL_ROUTES.adverts, lang);
   return `${languageHref(PORTAL_ROUTES.logIn, lang)}?returnTo=${encodeURIComponent(back)}`;
+}
+
+/** `/drives/<driveCode>` in the language: the public page of the advertisement (R1-103). */
+export function advertHref(driveCode: string, lang: Lang): string {
+  return languageHref(`${PORTAL_ROUTES.adverts}/${encodeURIComponent(driveCode)}`, lang);
 }
 
 /** `/drives/<driveCode>/apply` in the language (planner decision P12: R1-14 makes the page). */

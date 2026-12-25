@@ -77,13 +77,13 @@ test('TC-R1-97-36 no JavaScript', async ({ browser, drives }) => {
     const links = page.locator('.rb-home-notice:visible a');
     await expect(links).toHaveCount(4);
     for (const link of await links.all())
-      await expect(link).toHaveAttribute('href', `${base}/drives`);
+      await expect(link).toHaveAttribute('href', new RegExp(`^${base}/drives/wbp_(si|cons)_2024$`));
     await expect(page.locator('.rb-home-search:visible')).toHaveCount(0);
     await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
 
-    // A visitor goes from the notice to the log-in page.
+    // R1-103: a visitor goes from the notice to the advertisement, with no log-in.
     await links.first().click();
-    await expect(page).toHaveURL(new RegExp(`${base}/log-in\\?returnTo=`));
+    await expect(page).toHaveURL(new RegExp(`${base}/drives/wbp_(si|cons)_2024$`));
   }
   await context.close();
 });

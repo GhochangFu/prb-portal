@@ -18,4 +18,6 @@ export const PUBLIC_ROUTES = [
   'POST /candidate/v1/contact-request/complete',
   // R1-97: the public facts of the published drives.
   'GET /candidate/v1/public/drives',
+  // R1-103: the public facts of the published advertisements.
+  'GET /candidate/v1/public/advertisements',
 ].sort();

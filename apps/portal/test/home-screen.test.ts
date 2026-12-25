@@ -277,14 +277,54 @@ describe('the home page', () => {
       `WBP SI${NBSP}/ LSI 2024`,
     ]);
     expect(texts(root, 'article a')).toEqual([
-      'Log in to see the advertisement: KP Constable / Lady Constable 2024',
-      'Log in to see the advertisement: WBP Constable / Lady Constable 2024',
-      'Log in to see the advertisement: WBP SI / LSI 2024',
+      'See the advertisement: KP Constable / Lady Constable 2024',
+      'See the advertisement: WBP Constable / Lady Constable 2024',
+      'See the advertisement: WBP SI / LSI 2024',
     ]);
     // 1 open drive: no section below the banner.
     const single = show('en', viewAt(C1, D4_FACTS));
     expect(all(single, 'article')).toHaveLength(1);
     expect(texts(single, 'h2')).not.toContain('Open advertisements');
+  });
+
+  it('TC-R1-103-26 each panel, each drive that opens soon and each notice has the link of its page', () => {
+    for (const lang of LANGS) {
+      const base = lang === 'bn' ? '/bn' : '';
+      const path = (code: string): string => `${base}/drives/${code}`;
+      const hrefs = (root: HTMLElement, selector: string): (string | null)[] =>
+        all(root, selector).map((link) => link.getAttribute('href'));
+      for (const signedIn of [false, true]) {
+        const two = show(lang, viewAt(C2, D4_FACTS), signedIn);
+        expect(hrefs(two, 'article a')).toEqual([path('wbp_cons_2024'), path('wbp_si_2024')]);
+        // Each notice (open, near and version) goes to the drive that its text names.
+        const version = testDrive('t_version', {
+          names: { en: 'Changed drive', bn: 'বদলানো বিজ্ঞপ্তি' },
+          newVersionAt: '2024-03-31T05:00:00.000Z',
+        });
+        const noticed = viewAt(C2, [...D4_FACTS, version]);
+        if (noticed.status !== 'ok') throw new Error('no view');
+        expect(new Set(noticed.notices.map(({ type }) => type))).toEqual(
+          new Set(['open', 'near', 'version']),
+        );
+        const links = all(show(lang, noticed, signedIn), '.rb-home-notice a');
+        expect(links).toHaveLength(noticed.notices.length);
+        for (const [index, notice] of noticed.notices.entries()) {
+          expect(links[index]?.textContent.replaceAll(NBSP, ' ')).toContain(notice.names[lang]);
+          expect(links[index]?.getAttribute('href')).toBe(path(notice.driveCode));
+        }
+        const single = show(lang, viewAt(C1, D4_FACTS), signedIn);
+        expect(hrefs(single, 'article a')).toEqual([path('wbp_si_2024')]);
+        const soon = show(lang, viewAt(C0U, D4_FACTS), signedIn);
+        expect(hrefs(soon, '.rb-home-soon h3 a')).toEqual([
+          path('kp_cons_2024'),
+          path('wbp_cons_2024'),
+          path('wbp_si_2024'),
+        ]);
+      }
+      // The edit starts in "My applications", as before.
+      const edit = hrefs(show(lang, viewAt(CE, [T_EDIT])), '.rb-home-notice a');
+      expect(edit).toContain(`${base}/applications`);
+    }
   });
 
   it('TC-R1-97-27 (render) the opening date and time of a drive that opens soon', () => {
@@ -323,13 +363,9 @@ describe('the home page', () => {
       expect(candidate.innerHTML).not.toMatch(/\/(sign-up|log-in)"/);
       expect(all(visitor, '.rb-btn-primary')).toHaveLength(1);
 
-      // The link of a panel has the words of the session; the rest is equal.
-      const see = (key: 'home.open.see' | 'home.open.seeLogIn'): string =>
-        `${t(lang, key)}: ${data.status === 'ok' ? (data.drives[0]?.names[lang] ?? '') : ''}`;
-      expect(all(visitor, 'article a')[0]?.textContent).toBe(see('home.open.seeLogIn'));
-      expect(all(candidate, 'article a')[0]?.textContent).toBe(see('home.open.see'));
+      // R1-103: the link of a panel needs no log-in, so only the actions of the banner change.
       for (const root of [visitor, candidate]) {
-        for (const element of all(root, '.rb-home-hero-actions, article a')) element.remove();
+        for (const element of all(root, '.rb-home-hero-actions')) element.remove();
       }
       expect(candidate.innerHTML).toBe(visitor.innerHTML);
     }

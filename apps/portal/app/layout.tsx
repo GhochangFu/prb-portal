@@ -10,7 +10,7 @@ import { SESSION_COOKIE } from '../lib/candidate-api.server';
 import { committedTexts, lastUpdatedOf, publicPages } from '../lib/page-texts';
 import { showDrafts } from '../lib/portal-env';
 import { requestShellContext } from '../lib/request-context';
-import { currentNavMatchOf, currentNavOf } from '../lib/shell-context';
+import { currentNavMatchOf, currentNavOf, isAdvertPath } from '../lib/shell-context';
 
 // Each page is made for each request, so that Next.js puts the nonce of the
 // Content-Security-Policy (proxy.ts) on its scripts.
@@ -32,9 +32,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The sign-up, log-in and reset pages have only the brand in the header (planner decision P3),
   // so they need no user. Each other page shows the user of the session cookie (decision P2):
   // with no cookie, 401 or an error of C, the header has no user and the page still shows.
-  // The home page waits 2 s or less for the user and shares the request with its header (R1-97 D-9).
+  // The home page and the page of an advertisement wait 2 s or less for the user and share the
+  // request with the header (R1-97 D-9, R1-103).
   const flow = isFlowPath(path);
-  const loadUser = currentNavOf(path) === 'home' ? homeSessionUser : loadSessionUser;
+  const isPublic = currentNavOf(path) === 'home' || isAdvertPath(path);
+  const loadUser = isPublic ? homeSessionUser : loadSessionUser;
   const user = flow ? undefined : await loadUser((await cookies()).get(SESSION_COOKIE)?.value);
   const drafts = showDrafts();
   return (
