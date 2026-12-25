@@ -12,10 +12,15 @@
 // command `drive-config record` does, and M gets the fake port of the applications with `APPS`.
 // Their registry rows have the state failed until a test calls drivesWorld() (world.ts). The control
 // server does the store steps of the publish (the fake port is in this process).
+// R1-108: the control server also runs the recorder 1 time with its own login, and makes a drive
+// database with the command of the operator.
+import { execFile } from 'node:child_process';
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createWriteStream } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { openDatabase, parseConnectionUrl, withAudit, type ActorRole } from '@prb/audit';
 import {
   DEFAULT_DRIVES_ROOT,
@@ -34,6 +39,8 @@ import {
   type CentralTables,
   type Trx,
 } from '@prb/drive-config/publish';
+import { listPublicDrives, readConfigVersion } from '@prb/drive-config/read';
+import { openRecorder, type RunResult } from '@prb/drive-config/recorder';
 import {
   CODE,
   corrigendum,
@@ -78,6 +85,11 @@ const RECORD_ACTOR = 'staff-0001';
 const RECORD_REASON = 'R1-29 console e2e seed';
 // The address of the actor context of a store step (the tests run on this computer).
 const STEP_IP = '127.0.0.1';
+// The command line tool of @prb/db (`create-drive`), which the build of the packages makes.
+const DB_CLI = fileURLToPath(new URL('../../../../packages/db/dist/cli.js', import.meta.url));
+// The code that only the technical team makes from files (the setting of the recorder).
+const RESERVED_DRIVE_CODES = ['efr_rifleman_2027'];
+const runFile = promisify(execFile);
 
 type App = Awaited<ReturnType<typeof createApp>>;
 // R1-45 (planner decision P10): the notifier of the staff runtime and 1 job that it gets.
@@ -97,8 +109,32 @@ export interface Fault {
   body: string;
 }
 
-// The operations of the control server (POST /control, JSON). Each answer is { nowMs }: the time
-// of the clock of M.
+// R1-108: the result of 1 run of the recorder.
+export interface RecorderRun {
+  kind: RunResult['kind'];
+  // Only when the kind is done.
+  state?: string;
+  code?: string | null;
+}
+
+// R1-108: a drive of the public list, with the names and the dates of its published version.
+export interface PublicDriveAnswer {
+  driveCode: string;
+  version: number;
+  names: { en: string; bn: string };
+  opensAt: string;
+  closesAt: string;
+}
+
+// The values that some operations add to the answer.
+export interface ControlValues {
+  code?: string;
+  run?: RecorderRun;
+  drives?: PublicDriveAnswer[];
+}
+
+// The operations of the control server (POST /control, JSON). Each answer has nowMs: the time of
+// the clock of M.
 export type ControlOp =
   | { op: 'now' }
   | { op: 'clock'; fixedMs: number | null }
@@ -130,6 +166,12 @@ export type ControlOp =
   // R1-45: the answer also has `code`, the code of the last job of the reset template to the
   // e-mail (the recorder notifier of M). Only the test process gets the code.
   | { op: 'reset-code'; email: string }
+  // R1-108: the recorder takes at most 1 request, with the login prb_recorder. The answer has `run`.
+  | { op: 'recorder-run' }
+  // R1-108: the operator step `create-drive <code>`. A drive that exists is an error.
+  | { op: 'create-drive'; code: string }
+  // R1-108: the drives of the public list. The answer has `drives`.
+  | { op: 'public-drives' }
   // The real clock, no fault, Redis running, M running with the default settings.
   | { op: 'reset' };
 
@@ -363,7 +405,7 @@ async function start(
       return inner.enqueue(input);
     },
   });
-  let answer: Record<string, string> = {};
+  let answer: ControlValues = {};
 
   let m: App | undefined;
   let mOverrides: Record<string, string> = {};
@@ -460,6 +502,37 @@ async function start(
     );
   };
 
+  // R1-108: 1 run of the recorder. Its log lines go to the log of the services.
+  const recorderRun = async (): Promise<RecorderRun> => {
+    const recorder = await openRecorder(
+      { databaseUrl: audit.recorderUrl, reservedDriveCodes: new Set(RESERVED_DRIVE_CODES) },
+      {
+        log: (line) => {
+          process.stdout.write(`${JSON.stringify(line)}\n`);
+        },
+      },
+    );
+    try {
+      const run = await recorder.runOnce();
+      return run.kind === 'done'
+        ? { kind: run.kind, state: run.state, code: run.code }
+        : { kind: run.kind };
+    } finally {
+      await recorder.close();
+    }
+  };
+
+  const publicDrives = async (): Promise<PublicDriveAnswer[]> => {
+    const drives: PublicDriveAnswer[] = [];
+    for (const { driveCode, version } of await listPublicDrives(store)) {
+      const read = await readConfigVersion(store, driveCode, version);
+      if (!read.ok) throw new Error(`read ${driveCode} ${String(version)}: ${read.code}`);
+      const { names, opensAt, closesAt } = read.facts;
+      drives.push({ driveCode, version, names, opensAt, closesAt });
+    }
+    return drives;
+  };
+
   // The forwarder: ADMIN_API_URL of the console server.
   const tap = createServer((req, res) => {
     const url = req.url ?? '/';
@@ -548,6 +621,17 @@ async function start(
         answer = { code };
         return;
       }
+      case 'recorder-run':
+        answer = { run: await recorderRun() };
+        return;
+      case 'create-drive':
+        await runFile(process.execPath, [DB_CLI, 'create-drive', op.code], {
+          env: { NODE_ENV: 'test', MIGRATION_DATABASE_URL: audit.migratorUrl },
+        });
+        return;
+      case 'public-drives':
+        answer = { drives: await publicDrives() };
+        return;
       case 'reset':
         jobs.length = 0;
         fixedMs = null;

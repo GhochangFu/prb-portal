@@ -122,9 +122,9 @@ test('TC-R1-108-73 (harness) a sent draft is recorded, and reset() removes the n
       ]);
       expect(drives[0]).toMatchObject({
         version: 1,
-        names: { en: expect.any(String) as string, bn: expect.any(String) as string },
-        opensAt: expect.any(String) as string,
-        closesAt: expect.any(String) as string,
+        names: { en: expect.any(String), bn: expect.any(String) },
+        opensAt: expect.any(String),
+        closesAt: expect.any(String),
       });
       await page.context().close();
       await world.reset();
