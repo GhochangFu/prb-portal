@@ -90,6 +90,8 @@ const VERSION: VersionView = {
   withdrawalReason: null,
   testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
   recheck: null,
+  decision: null,
+  origin: null,
   labels: { fields: {}, documents: {} },
   seatMatrix: null,
 };

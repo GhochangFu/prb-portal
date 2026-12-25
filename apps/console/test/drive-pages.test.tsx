@@ -83,6 +83,8 @@ const VIEW: VersionView = {
   withdrawalReason: null,
   testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
   recheck: null,
+  decision: null,
+  origin: null,
   labels: { fields: {}, documents: {} },
   seatMatrix: null,
 };
@@ -335,6 +337,139 @@ describe('the re-check page of a person of the version (R1-108)', () => {
     expect(html).not.toContain('took_part');
     expect(html).not.toContain('aria-invalid');
     expect(await recheckTitle('took_part')).toBe(RECHECK_TITLE);
+  });
+});
+
+describe('the re-check page of a writer of the draft (R1-108)', () => {
+  it('TC-R1-108-130 (console) the page says why, with no code and no error in the title', async () => {
+    signedIn(PA1);
+    const page = await recheckPage.default({ params, searchParams: searchOf('changed_draft') });
+    const html = renderToStaticMarkup(page);
+    expect(html).toContain('role="status"');
+    expect(html).toContain(CHANGED_DRAFT);
+    expect(html).not.toContain('changed_draft');
+    expect(html).not.toContain('aria-invalid');
+    expect(await recheckTitle('changed_draft')).toBe(RECHECK_TITLE);
+  });
+});
+
+const CHANGED_DRAFT =
+  'You changed or sent the draft of this version. Another person must approve it.';
+const NO_APPROVER =
+  'No active super admin can approve this version, because each one prepared it or changed its draft. Another super admin account is necessary.';
+const EACH_STATE = [
+  'recorded',
+  'prepared',
+  'approved',
+  'refused',
+  'awaiting_recheck',
+  'recheck_refused',
+  'published',
+  'superseded',
+  'withdrawn',
+];
+
+describe('the version page of a version from a draft (R1-108)', () => {
+  async function pageHtml(staff: MeView, change: Partial<VersionView>): Promise<string> {
+    signedIn(staff);
+    vi.mocked(getVersion).mockResolvedValue({ status: 'ok', value: { ...VIEW, ...change } });
+    return renderToStaticMarkup(await versionPage.default({ params, searchParams: searchOf() }));
+  }
+
+  it('TC-R1-108-113 (page) a writer sees why there is no Approve and no Refuse', async () => {
+    const left = await pageHtml(SA2, { decision: { mine: 'writer', anySuperAdminLeft: true } });
+    expect(formsOf(left)).toEqual([]);
+    expect(left).toContain(CHANGED_DRAFT);
+    expect(left).not.toContain(NO_APPROVER);
+
+    const none = await pageHtml(SA2, { decision: { mine: 'writer', anySuperAdminLeft: false } });
+    expect(formsOf(none)).toEqual([]);
+    expect(none).toContain(CHANGED_DRAFT);
+    expect(none).toContain(NO_APPROVER);
+
+    // The preparer sees the text of the preparer, and that nobody is left.
+    const own = await pageHtml(SA1, { decision: { mine: 'preparer', anySuperAdminLeft: false } });
+    expect(own).toContain(TEXT.ownVersion);
+    expect(own).not.toContain(CHANGED_DRAFT);
+    expect(own).toContain(NO_APPROVER);
+
+    const other = await pageHtml(SA2, { decision: { mine: null, anySuperAdminLeft: true } });
+    expect(formsOf(other).map(([action]) => action)).toEqual(['approve', 'refuse']);
+    expect(other).not.toContain(CHANGED_DRAFT);
+  });
+
+  it('TC-R1-108-125 (page) the source, and the versions that it does not contain, in each state', async () => {
+    const origin = { sourceDrive: CODE, sourceVersion: 1 };
+    const compare = `href="/drives/${CODE}/compare?from=1&amp;to=3"`;
+    for (const staff of [SA1, PA1]) {
+      for (const state of EACH_STATE) {
+        const html = await pageHtml(staff, { version: 4, state, origin });
+        expect(html, state).toContain('This version comes from version 1 of kp_cons_2024.');
+        expect(html, state).toContain('It does not contain the changes of versions 2 to 3.');
+        expect(html, state).toContain(compare);
+        expect(html, state).toContain('Compare version 1 and version 3');
+      }
+    }
+    // 1 version between.
+    const one = await pageHtml(SA1, { version: 3, origin });
+    expect(one).toContain('It does not contain the changes of version 2.');
+    // The version before this one, or another drive: only the source.
+    for (const [version, source] of [
+      [2, origin],
+      [1, { sourceDrive: 'wbp_cons_2024', sourceVersion: 1 }],
+      [4, { sourceDrive: 'wbp_cons_2024', sourceVersion: 1 }],
+    ] as const) {
+      const html = await pageHtml(SA1, { version, origin: source });
+      expect(html).toContain(`This version comes from version 1 of ${source.sourceDrive}.`);
+      expect(html).not.toContain('It does not contain the changes');
+      expect(html).not.toContain('/compare?');
+    }
+    // A version from the command.
+    expect(await pageHtml(SA1, { version: 4 })).not.toContain('This version comes from');
+  });
+
+  it('TC-R1-108-118 (page) the 3 files and the note of git are there in each state', async () => {
+    for (const staff of [SA1, PA1]) {
+      for (const state of EACH_STATE) {
+        const html = await pageHtml(staff, { state });
+        for (const [name, file] of [
+          ['config', 'v2.json'],
+          ['candidates', 'v2.candidates.json'],
+          ['open-points', 'open-points.json'],
+        ] as const) {
+          expect(html, state).toContain(
+            `<a href="/drives/${CODE}/versions/2/files/${name}">Download ${file}</a>`,
+          );
+        }
+        expect(html, state).toContain(
+          'The technical team adds these files to git after the publish. The publish does not wait for it.',
+        );
+        // The page never says that a file is in git.
+        expect(html, state).not.toMatch(/(is|are) in git/);
+      }
+    }
+  });
+
+  it('TC-R1-108-85 (page) the shared open points and the format command', async () => {
+    const html = await pageHtml(SA1, {});
+    expect(html).toContain(
+      'open-points.json is for all drives. Do not replace newer points in git with it.',
+    );
+    expect(html).toContain('A version with no open points does not have this file.');
+    expect(html).toContain(
+      '<code>pnpm exec prettier --write drives/kp_cons_2024/v2.json drives/open-points.json</code>',
+    );
+
+    // A version with no test set has only the configuration.
+    const missing = await pageHtml(SA1, {
+      testCandidates: { status: 'missing', total: 0, passed: 0, failed: 0, results: [] },
+    });
+    expect(missing).toContain('/files/config"');
+    expect(missing).not.toContain('/files/candidates');
+    expect(missing).not.toContain('open-points');
+    expect(missing).toContain(
+      '<code>pnpm exec prettier --write drives/kp_cons_2024/v2.json</code>',
+    );
   });
 });
 
