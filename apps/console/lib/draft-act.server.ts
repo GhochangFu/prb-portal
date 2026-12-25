@@ -28,8 +28,10 @@ import {
   fieldLabel,
   istStoredOf,
   numberOfText,
+  oneLine,
   POST_ROWS_MAX,
   postRowsOf,
+  RESULTS_MAX,
   rowCountOf,
   rupeesToPaise,
   typedRows,
@@ -57,8 +59,7 @@ import { plainPage, valuesPage, type ValuesPageInput } from './status-page';
 const DRAFTS_PAGE = '/drives/config-drafts';
 const REVISION = /^[1-9][0-9]{0,8}$/;
 
-// The most results of 1 accept, and the longest ID of a test candidate (as the admin group).
-const RESULTS_MAX = 1000;
+// The longest ID of a test candidate (as the admin group).
 const RESULT_ID_MAX = 64;
 // The pages of the actions that have one of their own. Each other action is on the page of the draft.
 const ACTION_PAGE: Partial<Record<DraftAction, string>> = {
@@ -174,10 +175,6 @@ function resultIdsOf(form: FormData | null, step: string | undefined): string[] 
   );
   return good && ids.length <= RESULTS_MAX && new Set(ids).size === ids.length ? ids : undefined;
 }
-
-// The reason of an accept or of a send as the admin group counts it: a line break or another
-// control character is 1 space (rule R24). The call has the reason as typed.
-const oneLine = (reason: string): string => reason.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
 
 // The parts of a form that are not 1 text for each name.
 interface Lists {

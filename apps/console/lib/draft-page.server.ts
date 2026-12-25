@@ -3,9 +3,16 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import type { ShownCheck } from '../components/drive-drafts/CheckResult';
 import { getDraft, getDraftCheck, getDraftMatrix, getDraftResults } from './admin-api.server';
-import { DRAFT_ID, type DraftCheckView, type DraftResultsView, type DraftView } from './draft-view';
-import { pageCall, type PageRead } from './drive-page.server';
+import {
+  DRAFT_ID,
+  placedErrors,
+  type DraftCheckView,
+  type DraftResultsView,
+  type DraftView,
+} from './draft-view';
+import { loadedValue, pageCall, type PageRead } from './drive-page.server';
 import type { DraftMatrixView } from './seat-form';
 
 /** The ID of the path, or notFound() for a text that is not a UUID: no call. */
@@ -26,6 +33,15 @@ export const readDraftCheck = cache(
     return { call, loaded: await getDraftCheck(call.token, call.forward, id) };
   },
 );
+
+/** The check of the state that the page shows. A check with no answer does not hide the draft. */
+export async function readShownCheck(path: string, draft: DraftView): Promise<ShownCheck> {
+  const { loaded } = await readDraftCheck(path, draft.id);
+  if (loaded.status === 'unavailable') return { kind: 'unavailable' };
+  const check = loadedValue(loaded, path);
+  if (check.revision !== draft.revision) return { kind: 'changed' };
+  return { kind: 'result', check, errors: placedErrors(check.errors, draft.basic) };
+}
 
 /** The seat matrix of a draft for the page `path`, as readDraft. */
 export const readDraftMatrix = cache(

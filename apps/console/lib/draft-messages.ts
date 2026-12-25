@@ -256,6 +256,81 @@ export const DRAFT_TEXT = {
   codeTitle: 'The draft is not sent',
   codeLead: 'Nothing is sent. Enter the code and send the draft again. Your reason stays.',
   codeButton: 'Send',
+  // The page of the changed results.
+  resultsHeading: 'Changed results',
+  resultsLink: 'Open the changed results',
+  resultsHelp:
+    'Accept a result only when the new result is correct. It is then the expected result. The audit log keeps your reason, and the old and the new value of each result that you accept.',
+  noResults: 'Each test candidate has the expected result. There is nothing to accept.',
+  resultsErrors:
+    'The draft has errors, so there is no list of the changed results. Check the draft and correct the errors first.',
+  resultsClosed: 'This draft is not open. You cannot accept a result.',
+  candidateColumn: 'Test candidate',
+  noteColumn: 'Note',
+  changesColumn: 'Changes',
+  resultLabels: {
+    overall: 'Overall result',
+    ageResult: 'Age result',
+    bandId: 'Age band',
+    limits: 'Age limits',
+    rules: 'Rules',
+    failedRules: 'Rules that are not met',
+    unknownRules: 'Rules with no result',
+    fieldErrors: 'Errors of the form',
+    fee: 'Fee',
+    'fee.rowId': 'Fee row',
+    'fee.online': 'Online fee',
+    'fee.esahaj': 'e-Sahaj fee',
+    visibleFields: 'Fields of the form',
+    requiredFields: 'Required fields',
+    requiredDocuments: 'Required documents',
+    configVersion: 'Version of the rules',
+  },
+  resultChange: (old: string, next: string) => `old result ${old}, new result ${next}`,
+  notTested: 'Not tested',
+  toAccept: 'Go to the reason and the buttons',
+  acceptHeading: 'Accept results',
+  acceptReasonHint: 'The reason is for each result that you accept now.',
+  acceptSelected: 'Accept the selected results',
+  acceptAll: (count: string) => `Accept all ${count} results`,
+  acceptFirst: (count: string) => `Accept the first ${count} results`,
+  // The page of the send.
+  sendHeading: 'Send the draft',
+  sendLink: 'Open the page of the send',
+  nextStepsHeading: 'Results and send',
+  sendLead: (code: string, version: number) =>
+    `The system checks the draft again and records it as version ${String(version)} of ${code}. While the draft waits, nobody can change it.`,
+  sendFormHeading: 'Reason and code',
+  sendReasonHint: 'The audit log keeps the reason.',
+  codeHint: 'Type the code of your authenticator app when your last code is older than 5 minutes.',
+  sendAfterCheck: 'You can send the draft after the check passed.',
+  sendClosed: 'This draft is not open. You cannot send it.',
+  databaseHeading: 'Database of the drive',
+  databaseReady: 'The database of the drive is ready.',
+  databaseNone: 'An operator must make the database of the drive first:',
+  databaseCommand: (code: string) => `pnpm --filter @prb/db cli create-drive ${code}`,
+  databaseThen: 'Then send the draft again.',
+  databaseNotReady:
+    'The database of the drive is not ready. An operator must read entry 28 of the runbook.',
+  // A version of the drive that the draft does not contain.
+  newerTitle: 'This drive has a newer version',
+  newerChanges: (source: number, from: number, to: number) =>
+    `This draft comes from version ${String(source)}. It does not contain the changes of ${
+      from === to ? `version ${String(to)}` : `versions ${String(from)} to ${String(to)}`
+    }.`,
+  compareLink: (from: number, to: number) =>
+    `Compare version ${String(from)} and version ${String(to)}`,
+  moveHelp: (version: number) =>
+    `Version ${String(version)} is recorded, so this draft needs the next version number. It keeps each value that you typed. Check it again before you send it.`,
+  moveButton: (version: number) => `Bring to version ${String(version)}`,
+  newerOther: (version: number) =>
+    `Version ${String(version)} of this drive exists now. Discard this draft and start a new one from version ${String(version)}.`,
+  openVersion: (version: number) => `Open version ${String(version)}`,
+  // The state of the newest request.
+  requestHeading: 'Record of the draft',
+  requestReload: 'Show the state again',
+  cancelHelp: 'You can cancel the send until the record starts. The draft is then open again.',
+  cancelButton: 'Cancel the send',
   // The notices after an action.
   notices: {
     started: 'The draft is started.',

@@ -19,7 +19,7 @@
 //   next-version none
 //   discard      reason
 // Each form has the hidden action and token, and each form but the start the hidden revision.
-import { formatNumber } from '@prb/ui';
+import { formatNumber, formatPaise } from '@prb/ui';
 import type { PostAnswer, SeatMatrixView } from './admin-api.server';
 import { DRAFT_TEXT } from './draft-messages';
 import { formatIstDateTime } from './drive-view';
@@ -158,9 +158,15 @@ export interface DraftResultsView {
     | {
         id: string;
         note: string;
-        changes: { path: string; old: ResultValue; new: ResultValue }[];
+        changes: ResultChange[];
       }[]
     | null;
+}
+
+export interface ResultChange {
+  path: string;
+  old: ResultValue;
+  new: ResultValue;
 }
 
 export interface CheckError {
@@ -864,6 +870,56 @@ export function readDraftNotice(params: Params): DraftNoticeCode | undefined {
 export function readDraftStartError(params: Params): DraftStartErrorCode | undefined {
   return keyOf(DRAFT_TEXT.startErrors, params.error);
 }
+
+// ---- The changed results. ----
+
+/** The admin group takes this number of results in 1 accept. */
+export const RESULTS_MAX = 1000;
+
+// A value as text: 'ruleId: age, outcome: meets' for an entry, and '; ' between the entries.
+function valueText(value: ResultValue): string {
+  if (value === null) return DRAFT_TEXT.none;
+  if (Array.isArray(value)) {
+    return value.length === 0 ? DRAFT_TEXT.none : value.map(valueText).join('; ');
+  }
+  if (typeof value !== 'object') return String(value);
+  const parts = Object.entries(value).map(([key, part]) =>
+    typeof part === 'object' && part !== null
+      ? `${key}: (${valueText(part)})`
+      : `${key}: ${valueText(part)}`,
+  );
+  return parts.length === 0 ? DRAFT_TEXT.none : parts.join(', ');
+}
+
+/** A change of an expected result as texts. Of 2 lists with 1 length, only the entries that differ. */
+export function resultChangeText({ path, old, new: next }: ResultChange): {
+  label: string;
+  text: string;
+} {
+  const label = own(DRAFT_TEXT.resultLabels, path) ?? path;
+  const amount = path === 'fee.online' || path === 'fee.esahaj';
+  const textOf = (value: ResultValue): string =>
+    amount && typeof value === 'number' ? formatPaise(value) : valueText(value);
+  let before = old;
+  let after = next;
+  if (Array.isArray(old) && Array.isArray(next) && old.length === next.length) {
+    const differs = old.map((entry, i) => valueText(entry) !== valueText(next[i] ?? null));
+    before = old.filter((_, i) => differs[i]);
+    after = next.filter((_, i) => differs[i]);
+    // 2 entries with the same text (a number and its text): the whole lists.
+    if (before.length === 0) [before, after] = [old, next];
+  }
+  // No amount in the source or in the draft: the source had e-Sahaj off (rule R8).
+  const oldText = amount && old === null ? DRAFT_TEXT.notTested : textOf(before);
+  return { label, text: DRAFT_TEXT.resultChange(oldText, textOf(after)) };
+}
+
+/**
+ * The reason of an accept or of a send as the admin group counts it: a line break or another
+ * control character is 1 space (rule R24). The call has the reason as typed.
+ */
+export const oneLine = (reason: string): string =>
+  reason.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
 
 // ---- The newest request of a draft. ----
 

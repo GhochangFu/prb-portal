@@ -166,3 +166,19 @@ form .draft-seat-posts .draft-seat-post :is(th, td) {
 .draft-seat-post:has(.draft-seat-split:not(:checked)) :is(th, td):nth-last-child(-n + 3) {
   display: none;
 }
+
+/* The state of the send, and the changed results (R1-108). */
+.draft-request {
+  margin-bottom: var(--space-6);
+}
+.draft-request > * + *,
+.draft-accept {
+  margin-top: var(--space-4);
+}
+.draft-results td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.draft-accept h2[id] {
+  scroll-margin-top: var(--space-6);
+}

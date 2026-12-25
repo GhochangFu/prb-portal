@@ -255,6 +255,19 @@ describe('the page of the changed results', () => {
     expect(await htmlOf(resultsPage, { error: 'other' })).not.toContain('aria-invalid');
   });
 
+  it('TC-R1-108-67 (page, limit) the second button has at most the results of 1 accept', async () => {
+    const changed = Array.from({ length: 1001 }, (_, i) => ({
+      id: `c-${String(i)}`,
+      note: '',
+      changes: [],
+    }));
+    results({ changed, total: 1001 });
+    const form = formOf(await htmlOf(resultsPage), 'accept');
+    expect(form.match(/type="checkbox"/g)).toHaveLength(1001);
+    expect(form.match(/name="shown"/g)).toHaveLength(1000);
+    expect(textOf(form)).toContain('Accept the first 1,000 results');
+  });
+
   it('TC-R1-108-66 (page, no form) a reader and a draft that is not open have the list only', async () => {
     signedIn(PA1);
     expect(await htmlOf(resultsPage)).not.toMatch(CONTROLS);

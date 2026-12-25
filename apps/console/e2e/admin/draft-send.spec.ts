@@ -59,7 +59,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.locator('[id="send-reason"]')).toHaveAttribute('aria-invalid', 'true');
       await expect(page).toHaveTitle(/^Error: /);
 
-      await page.getByLabel('Reason').fill(REASON);
+      await page.locator('[id="send-reason"]').fill(REASON);
       await press(page, 'Send the draft');
       const main = page.getByRole('main');
       const code = page.getByLabel('Code of your authenticator app');
@@ -131,7 +131,8 @@ test('TC-R1-108-68 (console) a person accepts 1 result, then all others, with a 
     const boxes = page.getByRole('checkbox');
     await expect(boxes).toHaveCount(150);
     const table = page.getByRole('table', { name: 'Changed results' });
-    await expect(table.getByText('old result ₹150, new result ₹160')).toHaveCount(150);
+    // 150 or 160 rupees, and 20 rupees of the processing fee.
+    await expect(table.getByText('old result ₹170, new result ₹180')).toHaveCount(150);
 
     await page.locator('[id="accept-reason"]').fill('Order 12/2026');
     await press(page, 'Accept the selected results');
@@ -200,7 +201,7 @@ test('TC-R1-108-110 the draft page and the send page name the versions that the 
     await control.createDrive(code);
     await guardOff((c) =>
       c.query(
-        'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) select $1, 1, content_hash, content, rules_version from public.drive_config_version where drive_code = $2 and version = 1',
+        "insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) select $1, 1, content_hash, content, $1 || '.v1' from public.drive_config_version where drive_code = $2 and version = 1",
         [code, R.code],
       ),
     );
