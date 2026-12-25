@@ -58,6 +58,7 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/drive-drafts',
   'GET /admin/v1/drive-drafts/:id',
   'GET /admin/v1/drive-drafts/:id/check',
+  'GET /admin/v1/drive-drafts/:id/results',
   'GET /admin/v1/drive-drafts/:id/seat-matrix',
   'GET /admin/v1/drives',
   'GET /admin/v1/drives/:driveCode/compare',
@@ -92,6 +93,7 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/drive-drafts',
   'POST /admin/v1/drive-drafts/:id/basic',
   'POST /admin/v1/drive-drafts/:id/discard',
+  'POST /admin/v1/drive-drafts/:id/results/accept',
   'POST /admin/v1/drive-drafts/:id/seat-matrix',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
@@ -196,6 +198,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'GET /admin/v1/drive-drafts/:id/check',
       'get',
       `/admin/v1/drive-drafts/${id}/check`,
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drive-drafts/:id/results',
+      'get',
+      `/admin/v1/drive-drafts/${id}/results`,
       undefined,
     ],
     [
@@ -323,6 +331,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'post',
       `/admin/v1/drive-drafts/${id}/discard`,
       { revision: 1, reason: 'Wrong source version' },
+    ],
+    [
+      'POST /admin/v1/drive-drafts/:id/results/accept',
+      'post',
+      `/admin/v1/drive-drafts/${id}/results/accept`,
+      { revision: 1, reason: 'Order 12/2026', candidateIds: ['c1'] },
     ],
     [
       'POST /admin/v1/drive-drafts/:id/seat-matrix',

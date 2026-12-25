@@ -17,6 +17,7 @@ import { loadApiConfig } from '../src/config.js';
 import type {
   DraftBody,
   DraftCheckBody,
+  DraftResultsBody,
   SaveBasicDto,
   StartDraftDto,
 } from '../src/drive-draft/drive-draft.dto.js';
@@ -35,8 +36,9 @@ export const draftOf = (id: string): string => `${DRAFTS}/${id}`;
 export const checkOf = (id: string): string => `${draftOf(id)}/check`;
 export const basicOf = (id: string): string => `${draftOf(id)}/basic`;
 export const discardOf = (id: string): string => `${draftOf(id)}/discard`;
-
 export const matrixOf = (id: string): string => `${draftOf(id)}/seat-matrix`;
+export const resultsOf = (id: string): string => `${draftOf(id)}/results`;
+export const acceptOf = (id: string): string => `${resultsOf(id)}/accept`;
 
 export const NEW_CODE = 'kp_cons_2027';
 export const SEAT_CODE = 'kp_si_2023';
@@ -188,12 +190,37 @@ export function saveMatrix(
   return w.send(name, 'post', matrixOf(id), { ...options, body });
 }
 
+export function accept(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', acceptOf(id), { body });
+}
+
+// The changed results of a draft.
+export async function results(
+  w: PublishWorld,
+  id: string,
+  name: PublishName = 'SA1',
+): Promise<DraftResultsBody> {
+  const res = await w.send(name, 'get', resultsOf(id));
+  expect(res.status, res.text).toBe(200);
+  return res.body as DraftResultsBody;
+}
+
+export const idsOf = ({ changed }: Pick<DraftResultsBody, 'changed'>): string[] =>
+  (changed ?? []).map(({ id }) => id);
+
 // A draft with its present revision: each save must give 200.
 export interface Editor {
   id: string;
   body: DraftBody; // the last answer
   save(change: Change, name?: PublishName): Promise<DraftBody>;
   saveMatrix(matrix: SeatMatrixInput, name?: PublishName): Promise<DraftBody>;
+  // Accepts the given candidates, or all open changes.
+  accept(ids?: string[], name?: PublishName): Promise<DraftBody>;
   check(): Promise<DraftCheckBody>;
   // The stored configuration tree, read as the superuser.
   tree(): Promise<JsonObject>;
@@ -218,6 +245,12 @@ export function editor(w: PublishWorld, draft: DraftBody): Editor {
       const { revision } = self.body;
       return next(await saveMatrix(w, draft.id, { revision, ...matrix }, name), 'seatMatrix');
     },
+    async accept(ids, name = 'SA1') {
+      const { revision } = self.body;
+      const candidateIds = ids ?? idsOf(await results(w, draft.id));
+      const body = { revision, reason: 'Order 12/2026', candidateIds };
+      return next(await accept(w, draft.id, body, name), 'accept');
+    },
     check: () => checked(w, draft.id),
     tree: () => treeOf(w, draft.id),
   };
@@ -226,6 +259,26 @@ export function editor(w: PublishWorld, draft: DraftBody): Editor {
 
 export const names = (nameEn: string, nameBn = 'কনস্টেবল', advertisementNo = 'KPC/2027-01') =>
   ({ part: 'names', names: { nameEn, nameBn, advertisementNo } }) satisfies Change;
+
+// The fees of the draft with this application fee in the row fee_full.
+export function fullFee(
+  body: DraftBody,
+  paise: number,
+  esahaj: Partial<NonNullable<Change['fees']>['esahaj']> = {},
+): Change {
+  const { esahaj: own, feeRows } = body.basic;
+  return {
+    part: 'fees',
+    fees: {
+      esahaj: { enabled: own.enabled, chargePaise: own.chargePaise ?? 0, ...esahaj },
+      rows: feeRows.map((row) => ({
+        id: row.id,
+        applicationFee: row.id === 'fee_full' ? paise : (row.applicationFee ?? 0),
+        processingCharge: row.processingCharge ?? 0,
+      })),
+    },
+  };
+}
 
 // The dates of the draft with a change.
 export function dates(body: DraftBody, change: Partial<NonNullable<Change['dates']>>): Change {
