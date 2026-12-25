@@ -283,8 +283,8 @@ describe('the changed results of a draft', () => {
   });
 
   /** D1 with another expected result of 1 candidate: its change, and the entry after the accept. */
-  function wrongExpected(id: string, edit: (entry: Entry) => void) {
-    const input = { ...d1, candidates: editedEntry(d1.candidates, id, edit) };
+  function wrongExpected(id: string, edit: (entry: Entry) => void, source = r) {
+    const input = { ...d1, source, candidates: editedEntry(d1.candidates, id, edit) };
     const [change, ...others] = changesOf(input);
     expect(others).toStrictEqual([]);
     expect(change?.id).toBe(id);
@@ -308,10 +308,15 @@ describe('the changed results of a draft', () => {
     expect(changes?.[0]?.new).toStrictEqual(before);
     expect(expected.rules).toStrictEqual(before);
 
-    // An entry that the expected list does not have gets no limits.
-    const shorter = wrongExpected(entry?.id ?? '', (target) => {
+    // An entry that the draft does not have, but the source has: with the limits of the source.
+    const empty = (target: Entry): void => {
       target.expected.rules = [];
-    });
+    };
+    expect(wrongExpected(entry?.id ?? '', empty).expected.rules).toStrictEqual(before);
+
+    // An entry that the 2 expected lists do not have gets no limits.
+    const source = { ...r, candidates: editedEntry(r.candidates, entry?.id ?? '', empty) };
+    const shorter = wrongExpected(entry?.id ?? '', empty, source);
     expect(shorter.expected.rules).toStrictEqual(
       before.map(({ ruleId, outcome }) => ({ ruleId, outcome })),
     );
@@ -333,12 +338,106 @@ describe('the changed results of a draft', () => {
       expect(changes?.map(({ path }) => path)).toStrictEqual(['fieldErrors']);
       expect(expected.fieldErrors).toStrictEqual(entry?.expected.fieldErrors);
     }
-    const none = wrongExpected(withParams?.id ?? '', (target) => {
+    const empty = (target: Entry): void => {
       target.expected.fieldErrors = [];
-    });
+    };
+    const id = withParams?.id ?? '';
+    expect(wrongExpected(id, empty).expected.fieldErrors).toStrictEqual(
+      withParams?.expected.fieldErrors,
+    );
+    const source = { ...r, candidates: editedEntry(r.candidates, id, empty) };
+    const none = wrongExpected(id, empty, source);
     expect((none.expected.fieldErrors as JsonObject[]).some((error) => 'params' in error)).toBe(
       false,
     );
+  });
+
+  /** The entry with no optional key in the list, for the first keys of `only`, or for all. */
+  function without(list: 'rules' | 'fieldErrors', only?: (entry: JsonObject) => boolean) {
+    return (entry: Entry): void => {
+      for (const item of (entry.expected[list] ?? []) as JsonObject[]) {
+        if (only?.(item) !== false) {
+          delete item.limits;
+          delete item.params;
+        }
+      }
+    };
+  }
+
+  it('TC-R1-108-144 (pure) each lost limit and each lost params is an open change', () => {
+    for (const [list, key] of [
+      ['rules', 'limits'],
+      ['fieldErrors', 'params'],
+    ] as const) {
+      const tested = entriesOf(d1.candidates).filter((entry) =>
+        ((entry.expected[list] ?? []) as JsonObject[]).some((item) => key in item),
+      );
+      expect(tested.length, list).toBeGreaterThan(0);
+      let candidates = d1.candidates;
+      for (const { id } of tested) {
+        candidates = editedEntry(candidates, id, without(list));
+      }
+      const input = { ...d1, candidates };
+      // The runner alone does not see it.
+      expect(runDraft(input)).toMatchObject({ ok: true, report: { status: 'passed' } });
+      expect(changesOf(input)).toStrictEqual(
+        tested.map((entry) => ({
+          id: entry.id,
+          note: entry.note ?? '',
+          changes: [
+            {
+              path: list,
+              old: entryOf(candidates, entry.id).expected[list],
+              new: entry.expected[list],
+            },
+          ],
+        })),
+      );
+      const accepted = acceptAll(input);
+      expect(changesOf(accepted)).toStrictEqual([]);
+      expect(objectOf(accepted.candidates)).toStrictEqual(objectOf(d1.candidates));
+    }
+  });
+
+  it('TC-R1-108-144 (pure, 1 entry) 1 lost key of a list, next to another change', () => {
+    const entry = entriesOf(d1.candidates).find(
+      ({ expected }) =>
+        ((expected.rules ?? []) as JsonObject[]).filter((rule) => 'limits' in rule).length > 1,
+    );
+    const rules = entry?.expected.rules as JsonObject[];
+    const last = rules.filter((rule) => 'limits' in rule).at(-1)?.ruleId;
+    const { changes, expected } = wrongExpected(entry?.id ?? '', (target) => {
+      without('rules', (rule) => rule.ruleId === last)(target);
+      target.expected.fee.online = 1;
+    });
+    expect(changes?.map(({ path }) => path)).toStrictEqual(['fee.online', 'rules']);
+    expect(expected).toStrictEqual(entry?.expected);
+  });
+
+  it('TC-R1-108-145 (pure) a key that the source does not test, or that the engine does not give', () => {
+    const withParams = entriesOf(d1.candidates).find(({ expected }) =>
+      ((expected.fieldErrors ?? []) as JsonObject[]).some((error) => 'params' in error),
+    );
+    const id = withParams?.id ?? '';
+    // The source tests no params of this candidate by choice.
+    const edit = without('fieldErrors');
+    const source = { ...r, candidates: editedEntry(r.candidates, id, edit) };
+    expect(changesOf(draftOf(source))).toStrictEqual([]);
+
+    // The source expects an error with params that the engine does not give now: the accept writes
+    // the list of the engine, and nothing is lost.
+    const more = { path: 'other_field', code: 'too_long', params: { max: 1 } };
+    const wrong = {
+      ...r,
+      candidates: editedEntry(r.candidates, id, (entry) => {
+        entry.expected.fieldErrors = [...(entry.expected.fieldErrors as JsonObject[]), more];
+      }),
+    };
+    const accepted = acceptAll(draftOf(wrong));
+    expect(entryOf(accepted.candidates, id).expected.fieldErrors).toStrictEqual(
+      withParams?.expected.fieldErrors,
+    );
+    expect(changesOf(accepted)).toStrictEqual([]);
   });
 
   it('the fee: from a code to amounts and back', () => {

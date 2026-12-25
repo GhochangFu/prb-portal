@@ -123,4 +123,48 @@ describe('runCheck', () => {
     };
     expect(runCheck(lost)).toStrictEqual({ ok: false, code: 'test_candidates_failed' });
   });
+
+  it('TC-R1-108-144 (check) limits or params that lost their test', async () => {
+    const task = taskOf(await sourceOf('kp_cons_2024'));
+    for (const [list, key] of [
+      ['rules', 'limits'],
+      ['fieldErrors', 'params'],
+    ] as const) {
+      const root = objectOf(task.draft.candidates);
+      const entries = root.candidates as { expected: Record<string, JsonObject[] | undefined> }[];
+      const tested = entries
+        .flatMap(({ expected }) => expected[list] ?? [])
+        .find((item) => key in item);
+      delete tested?.[key];
+      const draft = { ...task.draft, candidates: JSON.stringify(root) };
+      // `record` accepts such a file, because an absent key is not tested.
+      expect(runCheck({ ...task, draft }), list).toStrictEqual({
+        ok: false,
+        code: 'test_candidates_failed',
+      });
+    }
+  });
+
+  it('TC-R1-108-145 (check) an accept of an error with params that the engine does not give', async () => {
+    const source = await sourceOf('kp_cons_2024');
+    const root = objectOf(source.candidates);
+    const entries = root.candidates as { expected: Record<string, unknown> }[];
+    const entry = entries.find(({ expected }) => 'fieldErrors' in expected);
+    if (entry !== undefined) {
+      const errors = entry.expected.fieldErrors as JsonObject[];
+      const more = { path: 'other_field', code: 'too_long', params: { max: 1 } };
+      entry.expected.fieldErrors = [...errors, more];
+    }
+    const task = taskOf({ ...source, candidates: JSON.stringify(root) });
+    const { content: config, candidates, openPoints } = task.draft;
+    const input = { ...task, config, candidates, openPoints };
+    const ids = (changedResults(input).changed ?? []).map(({ id }) => id);
+    expect(ids).toHaveLength(1);
+    const accepted = acceptedCandidates(input, ids);
+    if (!accepted.ok) {
+      throw new Error(accepted.code);
+    }
+    const draft = { ...task.draft, candidates: accepted.candidates };
+    expect(runCheck({ ...task, draft })).toMatchObject({ ok: true });
+  });
 });
