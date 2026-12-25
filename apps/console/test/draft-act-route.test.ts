@@ -16,9 +16,10 @@ vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
   ...(await importOriginal<typeof AdminApi>()),
   actDraft: vi.fn(),
   getDraft: vi.fn(),
+  getDraftMatrix: vi.fn(),
 }));
 
-const { actDraft, getDraft } = await import('../lib/admin-api.server.js');
+const { actDraft, getDraft, getDraftMatrix } = await import('../lib/admin-api.server.js');
 const { POST: startPost } = await import('../app/drives/config-drafts/act/route.js');
 const { POST: draftPost } = await import('../app/drives/config-drafts/[id]/act/route.js');
 const actMock = vi.mocked(actDraft);
@@ -40,6 +41,7 @@ function post(
   id: string | null,
   fields: Fields,
   cookie: string | null = SESSION,
+  more: [string, string][] = [],
 ): Promise<Response> {
   const headers = new Headers({
     'content-type': 'application/x-www-form-urlencoded',
@@ -52,15 +54,21 @@ function post(
   const request = new NextRequest(`${ORIGIN}/drives/config-drafts/x/act`, {
     method: 'POST',
     headers,
-    body: new URLSearchParams(fields).toString(),
+    // more: a field with many values.
+    body: new URLSearchParams([...Object.entries(fields), ...more]).toString(),
   });
   return id === null ? startPost(request) : draftPost(request, { params: Promise.resolve({ id }) });
 }
 
 // A form with its good token and revision 3.
-function send(action: DraftAction, fields: Fields): Promise<Response> {
+function send(
+  action: DraftAction,
+  fields: Fields,
+  more: [string, string][] = [],
+): Promise<Response> {
   const id = action === 'start' ? null : ID;
-  return post(id, { token: draftTokenOf(SESSION, id, action), action, revision: '3', ...fields });
+  const form = { token: draftTokenOf(SESSION, id, action), action, revision: '3', ...fields };
+  return post(id, form, SESSION, more);
 }
 
 const NAMES: Fields = {
@@ -147,6 +155,7 @@ describe('the act routes of the configuration drafts', () => {
   beforeEach(() => {
     actMock.mockReset();
     getMock.mockReset();
+    vi.mocked(getDraftMatrix).mockReset();
     stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
   });
 
@@ -455,5 +464,192 @@ describe('the act routes of the configuration drafts', () => {
     expect(await page(await send('discard', { reason: 'TYPED reason' }), 409)).toContain(
       'TYPED reason',
     );
+  });
+
+  // 1 post, 1 category, 1 kind.
+  const SEATS: Fields = {
+    step: 'save',
+    kinds: '1',
+    'seat-kind-0-code': 'exsm',
+    'seat-kind-0-nameEn': 'TYPED kind',
+    'seat-kind-0-nameBn': 'টাইপ',
+    posts: '1',
+    'seat-0-post': 'si',
+    'seat-0-0-category': 'UR',
+    'seat-0-0-seats': '39',
+    'seat-0-0-h-0': '2',
+  };
+  const SEATS_BODY = {
+    revision: 3,
+    kinds: [{ code: 'exsm', nameEn: 'TYPED kind', nameBn: 'টাইপ' }],
+    posts: [
+      {
+        post: 'si',
+        split: false,
+        cells: [
+          { category: 'UR', seats: 39, horizontal: [{ kind: 'exsm', seats: 2 }], gender: null },
+        ],
+      },
+    ],
+  };
+  const SEATS_PAGE = `${PAGE}/seat-matrix`;
+
+  it('TC-R1-108-99 (console, route) the matrix goes to its own page after a save', async () => {
+    actMock.mockResolvedValue({ status: 200, body: {} });
+    const saved = `${SEATS_PAGE}?notice=seat-matrix-saved&check=1#seat-matrix`;
+    expect(location(await send('seat-matrix', { ...SEATS, unknown: 'x' }))).toBe(saved);
+    expect(actMock).toHaveBeenLastCalledWith({ id: ID, action: 'seat-matrix' }, SEATS_BODY, CALL);
+    expect(location(await send('seat-matrix', { ...SEATS, step: 'add-kind' }))).toBe(
+      `${SEATS_PAGE}?notice=seat-matrix-saved&rows=2&check=1#seat-matrix`,
+    );
+    expect(actMock).toHaveBeenLastCalledWith({ id: ID, action: 'seat-matrix' }, SEATS_BODY, CALL);
+    expect(location(await send('seat-matrix', { ...SEATS, step: 'remove-kind-0' }))).toBe(saved);
+    expect(actMock.mock.lastCall?.[1]).toMatchObject({
+      kinds: [],
+      posts: [{ cells: [{ seats: 39, horizontal: [] }] }],
+    });
+  });
+
+  it('TC-R1-108-99 (console, no call) a bad form gives 400, a text that is no number 422', async () => {
+    for (const bad of [{ kinds: 'x' }, { posts: '61' }, { step: 'x' }, { 'seat-0-post': '' }]) {
+      await page(await send('seat-matrix', { ...SEATS, ...bad }), 400);
+    }
+    for (const typed of ['১২', '-1', '1.5', '12345678']) {
+      const html = await page(
+        await send('seat-matrix', { ...SEATS, 'seat-0-0-seats': typed }),
+        422,
+      );
+      expect(html).toContain(`<li>Post si, UR: seats: ${DRAFT_TEXT.formErrors.not_a_number}</li>`);
+      expect(html).toContain(`>${typed}</td>`);
+      expect(html).toContain('>TYPED kind</td>');
+      expect(html).toContain(`href="${SEATS_PAGE}#seat-matrix"`);
+    }
+    expect(actMock).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-108-65 (console) a conflict shows the typed matrix beside the matrix now', async () => {
+    actMock.mockResolvedValue(refused(409, 'config_draft_changed'));
+    getMock.mockResolvedValue({ status: 'ok', value: DRAFT });
+    const now = {
+      present: true,
+      categories: ['UR'],
+      kinds: [],
+      posts: [
+        {
+          post: 'si',
+          split: false,
+          cells: [{ category: 'UR', seats: 57, horizontal: [], gender: null }],
+        },
+      ],
+    };
+    vi.mocked(getDraftMatrix).mockResolvedValueOnce({
+      status: 'ok',
+      value: { revision: 4, state: 'open', matrix: now },
+    });
+    const html = await page(await send('seat-matrix', SEATS), 409);
+    expect(html).toContain('Second &lt;Admin&gt;');
+    expect(html).toContain('<td>57</td><td>39</td>');
+    // The typed values stay also when the matrix cannot be read now.
+    vi.mocked(getDraftMatrix).mockResolvedValueOnce({ status: 'unavailable' });
+    const typed = await page(await send('seat-matrix', SEATS), 409);
+    expect(typed).toContain('<td>39</td>');
+    expect(typed).not.toContain('Value now');
+  });
+
+  it('TC-R1-108-67 (console) the accept sends the marked results, or each result of the page', async () => {
+    actMock.mockResolvedValue({ status: 200, body: {} });
+    const lists: [string, string][] = [
+      ['id', 'c 1'],
+      ['id', 'c2'],
+      ['shown', 'c 1'],
+      ['shown', 'c2'],
+      ['shown', 'c3'],
+    ];
+    const fields = { reason: 'TYPED reason' };
+    for (const [step, candidateIds] of [
+      ['selected', ['c 1', 'c2']],
+      ['all', ['c 1', 'c2', 'c3']],
+    ] as const) {
+      expect(location(await send('accept', { ...fields, step }, lists))).toBe(
+        `${PAGE}/results?notice=accept-saved`,
+      );
+      expect(actMock).toHaveBeenLastCalledWith(
+        { id: ID, action: 'accept' },
+        { revision: 3, reason: 'TYPED reason', candidateIds },
+        CALL,
+      );
+    }
+    actMock.mockClear();
+    const html = await page(await send('accept', { ...fields, step: 'selected' }), 422);
+    expect(html).toContain(DRAFT_TEXT.formErrors.no_result);
+    expect(html).toContain('TYPED reason');
+    expect(html).toContain(`href="${PAGE}/results"`);
+    expect(location(await send('accept', { reason: '', step: 'all' }, lists))).toBe(
+      `${PAGE}/results?error=reason_required`,
+    );
+    const many = Array.from({ length: 1001 }, (_, n): [string, string] => ['id', `c${String(n)}`]);
+    for (const [step, given] of [
+      ['', lists],
+      ['save', lists],
+      ['selected', [['id', '']]],
+      ['selected', [['id', 'a'.repeat(65)]]],
+      ['selected', [['id', NUL]]],
+      [
+        'selected',
+        [
+          ['id', 'c1'],
+          ['id', 'c1'],
+        ],
+      ],
+      ['selected', many],
+    ] as [string, [string, string][]][]) {
+      await page(await send('accept', { ...fields, step }, given), 400);
+    }
+    expect(actMock).not.toHaveBeenCalled();
+    for (const [code, text] of [
+      ['config_draft_not_acceptable', DRAFT_TEXT.refusals.not_acceptable],
+      ['config_draft_result_unknown', DRAFT_TEXT.refusals.result_unknown],
+    ] as const) {
+      actMock.mockResolvedValueOnce(refused(422, code));
+      const refusal = await page(await send('accept', { ...fields, step: 'all' }, lists), 422);
+      expect(refusal).toContain(text);
+      expect(refusal).toContain('TYPED reason');
+    }
+  });
+
+  it('TC-R1-108-106 (console) the cancel sends only the request, the next version only the revision', async () => {
+    actMock.mockResolvedValue({ status: 200, body: {} });
+    expect(location(await send('cancel', { requestId: OTHER }))).toBe(
+      `${PAGE}?notice=cancel-saved`,
+    );
+    expect(actMock).toHaveBeenLastCalledWith(
+      { id: ID, action: 'cancel' },
+      { requestId: OTHER },
+      CALL,
+    );
+    expect(location(await send('next-version', {}))).toBe(`${PAGE}?notice=next-version-saved`);
+    expect(actMock).toHaveBeenLastCalledWith(
+      { id: ID, action: 'next-version' },
+      { revision: 3 },
+      CALL,
+    );
+    await page(await send('cancel', { requestId: 'x' }), 400);
+    expect(actMock).toHaveBeenCalledTimes(2);
+
+    const cases: [DraftAction, Fields, PostAnswer, string][] = [
+      ['cancel', { requestId: OTHER }, refused(409, 'config_draft_send_closed'), 'send-closed'],
+      ['next-version', {}, refused(409, 'config_draft_version_free'), 'version-free'],
+      ['next-version', {}, refused(409, 'drive_exists'), 'drive-exists'],
+      ['next-version', {}, refused(409, 'config_draft_changed'), 'changed'],
+      ['next-version', {}, refused(409, 'config_draft_closed'), 'closed'],
+    ];
+    for (const [action, fields, answer, notice] of cases) {
+      actMock.mockResolvedValueOnce(answer);
+      expect(location(await send(action, fields)), notice).toBe(`${PAGE}?notice=${notice}`);
+    }
+    // No typed value: a refusal has no table.
+    actMock.mockResolvedValueOnce(refused(422, 'config_draft_invalid'));
+    expect(await page(await send('next-version', {}), 422)).not.toContain('<table');
+    expect(getMock).not.toHaveBeenCalled();
   });
 });

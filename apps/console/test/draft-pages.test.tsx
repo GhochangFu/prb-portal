@@ -640,9 +640,8 @@ describe('the check of a draft', () => {
     for (const person of [SA1, PA1]) {
       signedIn(person);
       const html = await draftHtml(CHECK);
-      expect(html).toContain(
-        'A person must accept each changed result. This step is not built yet.',
-      );
+      expect(html).toContain('A person must accept each changed result.');
+      expect(html).not.toContain('not built yet');
       expect(detailsOf(html)).toMatchObject({ Passed: '49', Failed: '146' });
     }
   });

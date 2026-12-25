@@ -22,10 +22,12 @@ import {
   postRowsOf,
   readDraftNotice,
   readDraftStartError,
+  requestText,
   rupeesToPaise,
   typedRows,
   type CheckError,
   type DraftBasic,
+  type SendRequest,
 } from '../lib/draft-view.js';
 
 const ID = '0b6f6c1e-7d0c-4a43-9d55-0a4c8e2f1b11';
@@ -267,8 +269,6 @@ describe('the errors of the check', () => {
   ];
   const GENERAL: CheckError[] = [
     error('rules.form.fields[3].max', 'invalid_value'),
-    error('seatMatrix', 'invalid_value'),
-    error('seatMatrix.posts', 'seat_post_missing', { post: 'si' }),
     error('', 'invalid_value'),
     error('rules.form.fields[3]', 'not_a_known_code'),
     error('editWindow.fields[0]', 'unknown_field'),
@@ -278,6 +278,37 @@ describe('the errors of the check', () => {
     { ...error('opensAt', 'invalid_datetime'), source: 'candidates' },
     { ...error('', 'invalid_json'), source: 'openPoints' },
   ];
+
+  // The page of the seat matrix corrects these errors (R1-108, pull request 2).
+  const SEATS: CheckError[] = [
+    error('seatMatrix', 'invalid_value'),
+    error('seatMatrix', 'seat_obc_form_mismatch'),
+    error('seatMatrix', 'seat_obc_option_refused'),
+    error('seatMatrix.posts', 'seat_post_missing', { post: 'si' }),
+    error('seatMatrix.posts[0].vertical.UR', 'horizontal_sum_above_vertical', { max: 40 }),
+    error('seatMatrix.posts[0].vertical.UR.horizontal.exsm', 'horizontal_above_vertical', {
+      max: 40,
+    }),
+    error('seatMatrix.posts[0].vertical.UR.byGender', 'gender_split_mismatch', {
+      expected: 8,
+      actual: 7,
+    }),
+    error('seatMatrix.posts[0].vertical.UR', 'gender_split_partial'),
+    error('seatMatrix.horizontalKinds', 'invalid_value'),
+  ];
+
+  it('TC-R1-108-61 (general) an error of the matrix has its own sentence and names its page', () => {
+    const texts = SEATS.map((item) => {
+      expect(fieldOfError(item, BASIC), item.code).toBeNull();
+      return checkErrorText(item);
+    });
+    expect(new Set(texts).size).toBe(SEATS.length);
+    for (const [index, text] of texts.entries()) {
+      expect(text).toContain(DRAFT_TEXT.seatPage);
+      expect(text).not.toMatch(/technical person|undefined|not built/);
+      expect(text).not.toContain(SEATS[index]?.code ?? '');
+    }
+  });
 
   it('TC-R1-108-45 each error of the basic data goes to its field with a text in plain words', () => {
     for (const [item, field] of FIELDS) {
@@ -295,6 +326,7 @@ describe('the errors of the check', () => {
     );
     expect(total).toContain('101');
     expect(total).toContain('100');
+    expect(total).not.toContain('technical person');
   });
 
   it('TC-R1-108-45 an error of another part goes to the general list, and no error is lost', () => {
@@ -472,6 +504,44 @@ describe('the outcomes and the closed lists', () => {
     }
   });
 
+  it('TC-R1-108-105 (outcome) an old second factor is not "no access"', () => {
+    expect(draftOutcome('send', refused(403, 'second_factor_required'))).toEqual({
+      kind: 'code-needed',
+    });
+    expect(draftOutcome('send', refused(403, 'forbidden'))).toEqual({ kind: 'no-access' });
+  });
+
+  it('TC-R1-108-72 (console) the answers to the matrix, the accept, the send, the cancel and the move', () => {
+    for (const action of ['seat-matrix', 'accept', 'send', 'cancel', 'next-version'] as const) {
+      const notice = `${action}-saved` as const;
+      expect(draftOutcome(action, answer(200, {}))).toEqual({ kind: 'notice', notice });
+      expect(readDraftNotice({ notice })).toBe(notice);
+      expect(draftOutcome(action, refused(422, 'config_draft_invalid'))).toEqual({
+        kind: 'refused',
+      });
+    }
+    for (const [action, status, code, expected] of [
+      ['accept', 422, 'config_draft_not_acceptable', { refusal: 'not_acceptable' }],
+      ['accept', 422, 'config_draft_result_unknown', { refusal: 'result_unknown' }],
+      ['send', 422, 'config_draft_not_passed', { refusal: 'not_passed' }],
+      ['send', 429, 'config_draft_send_limit', { refusal: 'send_limit' }],
+    ] as const) {
+      expect(draftOutcome(action, refused(status, code)), code).toEqual({
+        kind: 'refused',
+        ...expected,
+      });
+    }
+    // The text of a start is not the text of a save.
+    expect(draftOutcome('start', refused(409, 'drive_exists'))).toEqual({
+      kind: 'start-error',
+      error: 'drive_exists',
+    });
+    expect(draftOutcome('next-version', refused(409, 'drive_exists'))).toEqual({
+      kind: 'notice',
+      notice: 'drive-exists',
+    });
+  });
+
   it('TC-R1-108-55 (start) the answer to a start', () => {
     expect(draftOutcome('start', answer(201, { id: ID }))).toEqual({
       kind: 'open',
@@ -524,5 +594,84 @@ describe('the outcomes and the closed lists', () => {
     expect(canWriteDrafts(me('super_admin'))).toBe(true);
     expect(canWriteDrafts(me('prb_admin'))).toBe(false);
     expect(canWriteDrafts(undefined)).toBe(false);
+  });
+});
+
+describe('the text of a request', () => {
+  const NOW = new Date('2026-12-25T10:12:30.000Z');
+  const REQUEST: SendRequest = {
+    id: ID,
+    state: 'queued',
+    version: 2,
+    requestedBy: { id: 'sa1', name: 'RINA DAS' },
+    requestedAt: '2026-12-25T10:00:00.000Z',
+    finishedAt: null,
+    resultCode: null,
+    expectedVersion: null,
+  };
+  const open = 'The draft is open again. Nothing is recorded.';
+  const all = (change: Partial<SendRequest>): string => {
+    const { title, texts } = requestText({ ...REQUEST, ...change }, NOW);
+    return [title, ...texts].join(' ');
+  };
+
+  it('TC-R1-108-116 (text) each result code has its own text: what, what next and who', () => {
+    const codes = [
+      'draft_not_sent',
+      'content_too_large',
+      'content_changed',
+      'requester_not_allowed',
+      'drive_code_reserved',
+      'not_editable_changed',
+      'invalid_config',
+      'test_candidates_missing',
+      'test_candidates_failed',
+      'check_timeout',
+      'drive_not_found',
+      'drive_not_ready',
+      'version_conflict',
+      'version_gap',
+      'too_many_attempts',
+    ];
+    expect(Object.keys(DRAFT_TEXT.requestResults).sort()).toEqual([...codes].sort());
+    const whats = Object.values(DRAFT_TEXT.requestResults).map((text) => text.what);
+    expect(new Set(whats).size).toBe(codes.length);
+    for (const [code, { what, next, who }] of Object.entries(DRAFT_TEXT.requestResults)) {
+      for (const state of ['refused', 'failed'] as const) {
+        const text = all({ state, resultCode: code });
+        for (const part of [what, next, who, open]) expect(text, code).toContain(part);
+        expect(text).not.toContain(code);
+        expect(text).not.toContain('undefined');
+      }
+    }
+    expect(all({ state: 'refused', resultCode: 'version_gap', expectedVersion: 4 })).toContain(
+      'The next version of the drive is 4.',
+    );
+  });
+
+  it('TC-R1-108-116 (text, unknown) a code that the console does not know gives the request ID', () => {
+    for (const resultCode of ['new_code', 'constructor', null]) {
+      const text = all({ state: 'failed', resultCode });
+      expect(text).toContain(
+        'The draft was not recorded. Give the request ID to the technical team.',
+      );
+      expect(text).toContain(ID);
+      expect(text).toContain(open);
+      expect(text).not.toMatch(/new_code|constructor|function/);
+    }
+  });
+
+  it('TC-R1-108-116 (text, wait) a waiting request has the time of the send and the wait time', () => {
+    expect(all({})).toContain('Waits for 12 minutes');
+    expect(all({})).toContain('25 December 2026, 3:30:00 pm IST');
+    expect(all({ requestedAt: '2026-12-25T10:11:00.000Z' })).toContain('Waits for 1 minute.');
+    // The clock of the console can be behind the clock of the database.
+    for (const requestedAt of ['2026-12-25T10:12:20.000Z', '2026-12-25T10:13:00.000Z']) {
+      expect(all({ requestedAt })).toContain('Waits for less than 1 minute');
+    }
+    for (const state of ['queued', 'running', 'recorded', 'cancelled'] as const) {
+      expect(all({ state })).not.toContain(open);
+    }
+    expect(all({ state: 'recorded' })).toContain('Version 2 is recorded');
   });
 });

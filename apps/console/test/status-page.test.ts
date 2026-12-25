@@ -51,6 +51,27 @@ describe('the plain pages', () => {
     expect(html).not.toMatch(/<script|style/i);
   });
 
+  it('TC-R1-108-105 (page) the small form has its hidden values as text and an empty field', () => {
+    const html = valuesPage({
+      ...BASE,
+      rows: [{ label: 'Reason', present: null, typed: EVIL }],
+      retry: {
+        url: `/act?${EVIL}`,
+        hidden: [{ name: 'reason', value: EVIL }],
+        field: 'code',
+        label: 'Code',
+        button: 'Send',
+      },
+    });
+    expect(html).not.toContain('<img');
+    expect(html).toContain(`<form method="post" action="/act?${SAFE}">`);
+    expect(html).toContain(`<input type="hidden" name="reason" value="${SAFE}">`);
+    expect(html).toContain('<label for="code">Code</label>');
+    expect(html).toContain('<button type="submit">Send</button>');
+    expect(html).not.toMatch(/<script|style/i);
+    expect(valuesPage({ ...BASE, rows: [] })).not.toContain('<form');
+  });
+
   it('TC-R1-108-56 (frame) plainPage gives the same document as before', () => {
     expect(plainPage('A & B', 'Text', 'req-1')).toBe(
       [
