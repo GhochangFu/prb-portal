@@ -1,9 +1,13 @@
 // LOOK(page) of the test-case file of R1-97: the checks of the look of 1 page in the 3 themes, the
 // 2 languages, the 5 widths and the 3 text sizes. The caller opens the page and logs in; the
 // functions here load it and measure it.
+import { loadSiteSettings } from '@prb/ui';
 import { contrastRatio, findReflowProblems } from '@prb/ui/testing';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { axeViolations, collectCspMessages, setDisplayCookies, THEMES } from './helpers';
+
+/** The helpline of the Board (R1-104): a telephone number has Latin digits in the 2 languages. */
+const HELPLINE = loadSiteSettings().helpline;
 
 export const LOOK_WIDTHS = [320, 375, 768, 1024, 1366] as const;
 const PAIR_WIDTHS = [375, 1366] as const;
@@ -453,7 +457,10 @@ export async function expectLook(
         }
         if (lang === 'bn') {
           expect
-            .soft(await page.evaluate(findLatin, known.stored ?? []), `${label} Latin`)
+            .soft(
+              await page.evaluate(findLatin, [HELPLINE, ...(known.stored ?? [])]),
+              `${label} Latin`,
+            )
             .toEqual([]);
         }
         // The document only: Next.js has a style in the shadow root of <next-route-announcer>.

@@ -364,7 +364,6 @@ const POLICIES_EN = [
   'Website policy',
   'Privacy policy',
   'Terms of use',
-  'Refund and cancellation policy',
   'Hyperlink policy',
   'Copyright policy',
   'Accessibility statement',
@@ -373,12 +372,13 @@ const POLICY_SLUGS = [
   'website',
   'privacy',
   'terms',
-  'refund',
   'hyperlink',
   'copyright',
   'accessibility',
-];
-const HELP_HREFS = ['/help', '/help#query', '/help#faq', '/help#feedback', '/sitemap'];
+] as const;
+const HELP_HREFS = ['/help', '/help#query', '/help#faq', '/help#feedback', '/about', '/sitemap'];
+// R1-104: the footer has a link only to a page that is public.
+const ALL_PAGES = ['about', ...POLICY_SLUGS] as const;
 
 function columns(host: HTMLElement): HTMLElement[] {
   const footer = one(host, 'footer.rb-footer');
@@ -387,7 +387,14 @@ function columns(host: HTMLElement): HTMLElement[] {
 
 describe('PortalFooter', () => {
   it('TC-R1-38-22 (a) renders the footer in English', () => {
-    const host = dom(<PortalFooter lang="en" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const host = dom(
+      <PortalFooter
+        lang="en"
+        settings={SETTINGS}
+        lastUpdated="2026-12-07"
+        publicPages={ALL_PAGES}
+      />,
+    );
     const [about, help, policies] = columns(host);
     expect(columns(host)).toHaveLength(3);
 
@@ -401,6 +408,7 @@ describe('PortalFooter', () => {
       'Raise a query',
       'FAQs',
       'Feedback',
+      'About us',
       'Sitemap',
     ]);
     expect(helpLinks.map((a) => a.getAttribute('href'))).toEqual(HELP_HREFS);
@@ -421,7 +429,14 @@ describe('PortalFooter', () => {
   });
 
   it('TC-R1-38-22 (b) renders the footer in Bengali', () => {
-    const host = dom(<PortalFooter lang="bn" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const host = dom(
+      <PortalFooter
+        lang="bn"
+        settings={SETTINGS}
+        lastUpdated="2026-12-07"
+        publicPages={ALL_PAGES}
+      />,
+    );
     const [about, help, policies] = columns(host);
     expect(about?.querySelector('h2')?.textContent).toBe('পশ্চিমবঙ্গ পুলিশ নিয়োগ পর্ষদ');
     expect(texts(about?.querySelectorAll('p') ?? [])).toEqual([
@@ -435,6 +450,7 @@ describe('PortalFooter', () => {
       'প্রশ্ন পাঠান',
       'সাধারণ প্রশ্ন',
       'মতামত',
+      'আমাদের সম্পর্কে',
       'সাইটম্যাপ',
     ]);
     expect(helpLinks.map((a) => a.getAttribute('href'))).toEqual(
@@ -446,7 +462,6 @@ describe('PortalFooter', () => {
       'ওয়েবসাইট নীতি',
       'গোপনীয়তা নীতি',
       'ব্যবহারের শর্তাবলি',
-      'ফেরত ও বাতিল নীতি',
       'হাইপারলিঙ্ক নীতি',
       'কপিরাইট নীতি',
       'অ্যাক্সেসিবিলিটি বিবৃতি',
@@ -502,7 +517,14 @@ describe('PortalFooter', () => {
   });
 
   it('TC-R1-58-22 (a) the compact footer keeps all GIGW items', () => {
-    const host = dom(<PortalFooter lang="en" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const host = dom(
+      <PortalFooter
+        lang="en"
+        settings={SETTINGS}
+        lastUpdated="2026-12-07"
+        publicPages={ALL_PAGES}
+      />,
+    );
     const footer = one(host, 'footer');
     const rows = [...footer.querySelectorAll<HTMLElement>('.rb-footer-row')];
     expect(rows).toHaveLength(2);
@@ -524,6 +546,7 @@ describe('PortalFooter', () => {
       'Raise a query',
       'FAQs',
       'Feedback',
+      'About us',
       'Sitemap',
       ...POLICIES_EN,
     ]);
@@ -534,7 +557,14 @@ describe('PortalFooter', () => {
   });
 
   it('TC-R1-58-22 (b) the compact footer keeps all GIGW items in Bengali', () => {
-    const host = dom(<PortalFooter lang="bn" settings={SETTINGS} lastUpdated="2026-12-07" />);
+    const host = dom(
+      <PortalFooter
+        lang="bn"
+        settings={SETTINGS}
+        lastUpdated="2026-12-07"
+        publicPages={ALL_PAGES}
+      />,
+    );
     const footer = one(host, 'footer');
     const rows = [...footer.querySelectorAll<HTMLElement>('.rb-footer-row')];
     expect(rows).toHaveLength(2);
@@ -556,11 +586,11 @@ describe('PortalFooter', () => {
       'প্রশ্ন পাঠান',
       'সাধারণ প্রশ্ন',
       'মতামত',
+      'আমাদের সম্পর্কে',
       'সাইটম্যাপ',
       'ওয়েবসাইট নীতি',
       'গোপনীয়তা নীতি',
       'ব্যবহারের শর্তাবলি',
-      'ফেরত ও বাতিল নীতি',
       'হাইপারলিঙ্ক নীতি',
       'কপিরাইট নীতি',
       'অ্যাক্সেসিবিলিটি বিবৃতি',

@@ -13,6 +13,7 @@ import {
   R1_97_KEYS,
   R1_105_KEYS,
   R1_121_KEYS,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -95,7 +96,7 @@ describe('R1-22 texts of the edit window', () => {
     ] as const) {
       // The keys of R1-65 came to main in parallel (merge of main); they are not keys of main
       // before this item.
-      const old = Object.entries(messages).filter(
+      const old = Object.entries(beforeR1104(messages)).filter(
         ([key]) =>
           !R1_22_KEYS.includes(key) &&
           !R1_65_KEYS.includes(key) &&

@@ -6,7 +6,7 @@ import { Button } from '../primitives/Button.js';
 import { PortalFooter } from '../shell/PortalFooter.js';
 import { PortalHeader, type PortalUser } from '../shell/PortalHeader.js';
 import { PortalShell } from '../shell/PortalShell.js';
-import type { PortalNavKey } from '../shell/routes.js';
+import { type GatedPage, POLICY_SLUGS, type PortalNavKey } from '../shell/routes.js';
 import { UtilityBar } from '../shell/UtilityBar.js';
 import { parseDisplaySettings, TEXT_SIZE_COOKIE, THEME_COOKIE } from '../text/display.js';
 import type { Lang } from '../text/i18n.js';
@@ -23,6 +23,9 @@ export const LONG_NAME_BN = 'ক্ষ'.repeat(33) + 'ক';
 
 /** A helpline of 200 characters (TC-R1-38-23 (c), TC-R1-38-76). */
 const LONG_HELPLINE = `TEST-HELPLINE-${'9'.repeat(186)}`;
+
+/** The gallery shows the footer with each link. */
+const ALL_PAGES: readonly GatedPage[] = ['about', ...POLICY_SLUGS];
 
 function settingsOf(params: FixtureQuery['params']): SiteSettings {
   const helpline =
@@ -71,6 +74,7 @@ export function portalShell(
       display={displayOf(params)}
       settings={settingsOf(params)}
       lastUpdated={S.lastUpdated}
+      publicPages={ALL_PAGES}
       user={user}
       currentNav={currentNav ?? (user === undefined ? 'home' : 'dashboard')}
     >
@@ -124,7 +128,12 @@ export const shellFixtures: FixtureMap = {
   'portal-footer': {
     portal: true,
     render: ({ lang, params }) => (
-      <PortalFooter lang={lang} settings={settingsOf(params)} lastUpdated={S.lastUpdated} />
+      <PortalFooter
+        lang={lang}
+        settings={settingsOf(params)}
+        lastUpdated={S.lastUpdated}
+        publicPages={ALL_PAGES}
+      />
     ),
   },
   'menu-button': {

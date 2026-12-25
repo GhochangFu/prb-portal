@@ -336,14 +336,40 @@ variables and never shows a value.
 
 ### Display and site settings of the portal and the console
 
-- `packages/ui/site-settings.json`: the address, the helpline, the hours and the e-mail address of
-  the Board, in the footer. The Board gives the helpline, the hours and the e-mail address. An
-  empty value is not shown.
+- `packages/ui/site-settings.json`: the contact details of the Board (address, helpline, hours,
+  e-mail address, office telephone and hours, web address) for the footer and the help and policy
+  pages, in English and Bengali. An empty value is not shown.
 - `packages/ui/i18n/en.json` and `packages/ui/i18n/bn.json`: the English and Bengali texts. A
   Bengali reader of the Board must check `bn.json`. Each key must be in the 2 files.
 - 2 session cookies keep the display settings: `prb_text_size` (`90`, `100` or `120`) and
   `prb_theme` (`light`, `dark` or `contrast`). They are `HttpOnly` and `SameSite=Lax`, and `Secure` when `NODE_ENV` is `production`.
   The route `POST /display` of each app sets them and answers `303`.
+
+### Help and policy texts of the portal
+
+The texts of the help page, About us and the 6 policies are the JSON files of
+`apps/portal/content/texts/`. Each text has a state for each language: `draft` or `approved`.
+
+- In production a draft gives 404, and the footer and the sitemap have no link to it. If only the
+  English text is approved, the Bengali page shows it with a line that says so.
+- To see the drafts in development, set `PORTAL_SHOW_DRAFTS=1` in `apps/portal/.env.local`. Each
+  draft has the mark "Draft". In production the portal does not start with this value.
+- `[GAP: ...]` in a text is a point that the Board must answer. Do not put an invented answer there.
+- To approve a text after the decision of the Board: replace each `[GAP: ...]`, then set `state` to
+  `approved`, `version`, and `approvedOn` to the date of the approval (`YYYY-MM-DD`). Approve
+  English first. Change the expected list of TC-R1-104-03 and TC-R1-104-22 in
+  `apps/portal/test/page-texts.test.ts`. The portal refuses an approved text with a gap, with no
+  date or with no version.
+- A contact detail is a name in the text, for example `{email}`. The value comes only from
+  `packages/ui/site-settings.json`.
+- A time or a limit is also a name, for example `{idleTime}`. The portal server reads the value from its
+  settings (`textSettings` in `apps/portal/lib/portal-env.ts`) and writes it in minutes, hours or days.
+  The portal, the candidate group and the OTP service need the same values of `OTP_TTL_SECONDS`,
+  `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_RECIPIENT_LIMIT`, `OTP_RECIPIENT_WINDOW_SECONDS`,
+  `SESSION_IDLE_SECONDS`, `SESSION_ABSOLUTE_SECONDS` and `LOGIN_TRUST_SECONDS`. If they are different,
+  the text is wrong: no check compares them. With a value outside the limits the portal does not start.
+- To add a value: a setting in `textSettings`, a name in `apps/portal/lib/text-values.ts`, and the name in
+  the text.
 
 ## Audit log
 
@@ -685,8 +711,9 @@ With `NODE_ENV=production`, the API (both groups) and the OTP service do not sta
 
 ### Retention
 
-The retention period of the audit log is open item 3 of the design (section 19). The Board and the
-government rules decide it. `AUDIT_RETENTION_DAYS` has no default for this reason. A copy with mode
+The Board keeps the audit log for 10 years after the end of the recruitment (design section 19,
+item 3; owner decision of 2026-12-24). `AUDIT_RETENTION_DAYS` still has no default: it counts from the
+day of the copy, so the operator adds the length of the recruitment to the 10 years. A copy with mode
 `COMPLIANCE` cannot be deleted before its date, by any user, also not by the root user of the
 store. A value that is too high cannot be undone for the copies that exist. Set the value with
 care.
@@ -1472,8 +1499,8 @@ has the message, for questions of candidates and for queries:
 - Run `cli bootstrap` (it makes the login `prb_admin`, R1-117), then the migration, then start the new
   worker. The migration fails with no change when `prb_admin` does not exist.
 - **The table and its backups are personal data, with codes.** A code ends after
-  `OTP_TTL_SECONDS` (10 minutes), so an old backup has no live code. No job deletes a row: the
-  retention period is an open item of the Board (design §19).
+  `OTP_TTL_SECONDS` (10 minutes), so an old backup has no live code. No job deletes a row. The
+  retention period is 10 years after the end of the recruitment (design §19, item 3).
 - **Keep the text out of the server log of PostgreSQL.** The worker sends it as a bound parameter.
   On the central server, keep `log_parameter_max_length = 0` and
   `log_parameter_max_length_on_error = 0`, and do not run `auto_explain` with parameter logging. A
@@ -2389,11 +2416,18 @@ decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, a
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
 
-| Variable                     | Values                                                                                                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CANDIDATE_API_URL`          | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
-| `OTP_MAX_TRIES`              | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
-| `PUBLIC_DRIVES_COPY_SECONDS` | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
+| Variable                       | Values                                                                                                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE_API_URL`            | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
+| `OTP_MAX_TRIES`                | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
+| `PUBLIC_DRIVES_COPY_SECONDS`   | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
+| `OTP_TTL_SECONDS`              | Portal server (R1-104). 60 to 900. Default 600. The life of a code in the help text. It must be equal to the setting of the OTP service.                                                                                                                |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | Portal server (R1-104). 30 to 600. Default 60. The wait before a new code in the help text. It must be equal to the setting of the OTP service.                                                                                                         |
+| `OTP_RECIPIENT_LIMIT`          | Portal server (R1-104). 1 to 100. Default 5. The number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                  |
+| `OTP_RECIPIENT_WINDOW_SECONDS` | Portal server (R1-104). 600 to 86400. Default 3600. The time for this number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                             |
+| `SESSION_IDLE_SECONDS`         | Portal server (R1-104). 300 to 7200. Default 1800. The end of a session with no activity in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                         |
+| `SESSION_ABSOLUTE_SECONDS`     | Portal server (R1-104). 3600 to 86400. Default 28800. The longest session in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                                        |
+| `LOGIN_TRUST_SECONDS`          | Portal server (R1-104). 86400 to 7776000. Default 2592000. The life of the device cookie in the privacy text. It must be equal to the setting of the candidate group.                                                                                   |
 
 The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
 the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,
@@ -2907,7 +2941,7 @@ R1-61 adds the legacy fields to the profile and to the 3 drives of 2024 (revamp 
 | `address`   | `confirmPermanentStateCode`     | A key of the body, next to `permanent`. It must be equal to `permanent.stateCode` (`confirm_mismatch`). It is not stored.                                                                             |
 
 The rules are pure functions of `@prb/profile/rules`: the browser and the server call the same
-functions. The name field shows a hint "As in your Madhyamik certificate" (`profile.hint.name`).
+functions. The name field shows a hint "As in your Madhyamik admit card" (`profile.hint.name`).
 The religion and the community are plain in `audit_event` and `audit_change`.
 
 ### Rule D5: the start rule does not change

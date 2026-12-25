@@ -1,0 +1,29 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      {
+        "list": [
+          "Use this portal only to read about recruitments of the Board and to apply for them.",
+          "Give true and complete information. If information is false, the Board can reject the application and take legal action.",
+          "Make only 1 account. Use a mobile number and an e-mail address that are yours.",
+          "Keep your password and codes secret. You are responsible for what is done with your account.",
+          "Do not try to damage the portal, to read data of other persons, or to use automatic programs on it.",
+          "If a text on this portal is different from the official advertisement, the official advertisement is valid.",
+          "Submit your application early. The portal can be slow or not available for some time near the last date.",
+          "The laws of India apply. Disputes are under the jurisdiction of the Calcutta High Court."
+        ]
+      }
+    ],
+    "sections": []
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

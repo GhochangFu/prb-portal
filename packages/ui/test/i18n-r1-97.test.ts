@@ -17,6 +17,7 @@ import {
   R1_97_HOME_KEYS,
   R1_97_KEYS,
   beforeR197,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -184,7 +185,7 @@ describe('the texts of R1-97', () => {
         ['bn', bn],
       ] as const) {
         // R1-105 came later.
-        const old = Object.entries(messages)
+        const old = Object.entries(beforeR1104(messages))
           .filter(
             ([key]) =>
               !pair.keys.includes(key) &&

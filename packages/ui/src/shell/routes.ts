@@ -1,7 +1,19 @@
 // The paths of the portal that the shell links to. The Bengali page is `languageHref(path, 'bn')`.
 
-export type PolicySlug =
-  'website' | 'privacy' | 'terms' | 'refund' | 'hyperlink' | 'copyright' | 'accessibility';
+/** The policies, in the order of the footer. No refund page: the portal takes no payment (R1-104). */
+export const POLICY_SLUGS = [
+  'website',
+  'privacy',
+  'terms',
+  'hyperlink',
+  'copyright',
+  'accessibility',
+] as const;
+
+export type PolicySlug = (typeof POLICY_SLUGS)[number];
+
+/** A page that is public only when the Board approved its text (R1-104). */
+export type GatedPage = 'about' | PolicySlug;
 
 export const PORTAL_ROUTES = {
   home: '/',
@@ -16,6 +28,7 @@ export const PORTAL_ROUTES = {
   signUp: '/sign-up',
   logOut: '/log-out',
   help: '/help',
+  about: '/about',
   query: '/help#query',
   feedback: '/help#feedback',
   sitemap: '/sitemap',

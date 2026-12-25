@@ -1,0 +1,25 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      {
+        "list": [
+          "The West Bengal Police Recruitment Board owns the content of this portal and is responsible for it.",
+          "The Board checks a text before it goes live. Each page shows the date of the last update.",
+          "The portal is in English and Bengali. If the 2 texts are different, the [GAP: English or Bengali] text is valid.",
+          "The portal works on phones, tablets and computers with a current browser."
+        ]
+      }
+    ],
+    "sections": []
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}
