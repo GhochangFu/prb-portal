@@ -4,7 +4,7 @@ import 'server-only';
 import { post, type PostAnswer } from './admin-api.server';
 import type { PostForward } from './contact-api.server';
 
-export function searchMessages(
+export function callMessageSearch(
   token: string,
   forward: PostForward,
   body: Record<string, string>,

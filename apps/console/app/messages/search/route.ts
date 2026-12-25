@@ -8,7 +8,7 @@ import type { NextRequest } from 'next/server';
 import { consoleTrustProxyHops } from '../../../lib/console-env';
 import { messageSearchTokenOk } from '../../../lib/form-token.server';
 import { boundedText, isObject, parsedJson, textOf } from '../../../lib/json-body';
-import { searchMessages } from '../../../lib/message-api.server';
+import { callMessageSearch } from '../../../lib/message-api.server';
 import { isMessageAnswer, validateMessageSearch } from '../../../lib/message-view';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN } from '../../../lib/request-info';
 import { requestIdOfRequest } from '../../../lib/staff-context';
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!checked.ok) return answer(400, { error: 'bad_request' });
 
   const client = clientIpOf(request.headers.get('x-forwarded-for'), consoleTrustProxyHops());
-  const result = await searchMessages(
+  const result = await callMessageSearch(
     token,
     {
       ip: client.ok ? client.ip : undefined,
