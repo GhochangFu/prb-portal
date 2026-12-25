@@ -9,6 +9,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { ActionForm } from '../../../../components/drives/ActionForm';
 import { ReasonForm } from '../../../../components/drives/ReasonForm';
 import { LangText, PersonName } from '../../../../components/drives/VersionTable';
+import '../../../../components/official-pdf/official-pdf.css';
 import { UploadForm } from '../../../../components/official-pdf/UploadForm';
 import { DRIVE_CODE, type PersonView } from '../../../../lib/admin-api.server';
 import { loadedValue, metadataNotFound } from '../../../../lib/drive-page.server';
@@ -100,7 +101,7 @@ export default async function OfficialPdfPage({
   const own = waiting !== null && waiting.uploadedBy.id === call.me?.id;
 
   return (
-    <>
+    <div className="official-pdf">
       <PageHeader title={PDF_TEXT.title} meta={PDF_TEXT.meta(code)} />
       {notice?.kind === 'status' ? (
         <div role="status" tabIndex={-1} autoFocus>
@@ -180,6 +181,6 @@ export default async function OfficialPdfPage({
       <p>
         <a href={`/drives/${code}`}>{PDF_TEXT.back}</a>
       </p>
-    </>
+    </div>
   );
 }

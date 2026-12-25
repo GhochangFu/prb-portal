@@ -540,6 +540,7 @@ export function createWorld(connections: Connections): World {
         await c.query('set session_replication_role = replica');
         await c.query('delete from public.drive_config_alert');
         await clearDrafts(c);
+        await c.query('delete from public.drive_official_pdf');
         await c.query('delete from public.staff_recovery_code');
         await c.query('delete from public.staff_permission_grant');
         await c.query('delete from public.staff_account');
