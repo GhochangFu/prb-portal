@@ -1115,6 +1115,13 @@ lets the running step end for at most 8 s, else terminates the worker thread and
 claim is then stale and gets a new try. No HTTP server, no Redis, no port. Service name
 `prb-recorder` (add it to the union in `packages/telemetry/src/telemetry.ts:35`).
 
+**Telemetry** (`telemetry.ts`, added after the item gate, finding 9; design §17.1; TC-R1-108-146, -147). `main.ts` gives
+the handle to `startRecorder`. Each run has 1 root span `recorder.run` with `prb.recorder.result` and
+`prb.recorder.code`, so its log lines and its queries have the trace. The counter `prb.recorder.runs` counts each run
+and each failed try to connect by `prb.recorder.result`: `idle`, `fault`, `lost`, `queued`, `recorded`, `refused` or
+`failed`. The runs with no request count too: they are the sign of life of a process with no port. There is no metric
+for the age of the oldest waiting request, because no app has a gauge that reads the database.
+
 `package.json` script `dev`: `node --env-file-if-exists=.env dist/main.js` with the own file `apps/recorder/.env`,
 because the shared `.env` has the migration setting. `.gitignore` covers it already.
 
@@ -1223,7 +1230,7 @@ then Task 17 (importer `recorder`); run `pnpm install --lockfile-only` again aft
 | 14   | 73, 74, 77, 78, 79, 80, 94, 96, 107, 111, 127, 128 |
 | 15   | 85, 86, 87                                         |
 | 16   | 119, 120, 121, 122, 123, 124                       |
-| 17   | 81, 117                                            |
+| 17   | 81, 117, 146, 147                                  |
 | 19   | 64, 88                                             |
 | 21   | 105, 110, 115, 116                                 |
 | 22   | 113, 118, 125                                      |

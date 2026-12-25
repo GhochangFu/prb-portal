@@ -1,9 +1,11 @@
 // The loop of the recorder (R1-108): it takes the requests of the sent drafts, 1 at a time. It has
 // no server and no port: PostgreSQL is its only connection.
 import { RecorderRefused, openRecorder, type Recorder } from '@prb/drive-config/recorder';
+import { startTelemetry, type Telemetry } from '@prb/telemetry';
 import type { DestinationStream } from 'pino';
 import type { RecorderConfig } from './config.js';
 import { createRecorderLogger, recorderLog } from './logger.js';
+import { runTelemetry } from './telemetry.js';
 
 // The wait after a run with no request.
 const IDLE_MS = 5_000;
@@ -13,6 +15,8 @@ const FAULT_MS = 15_000;
 export interface RecorderOptions {
   // The stream of the log lines. Default: stdout.
   logStream?: DestinationStream;
+  // The telemetry handle of the recorder: the spans and the counter of the runs. Default: none.
+  telemetry?: Telemetry;
   // Test options: the 2 waits.
   idleMs?: number;
   faultMs?: number;
@@ -26,6 +30,13 @@ export interface RunningRecorder {
   readonly finished: Promise<'closed' | 'refused'>;
 }
 
+function noTelemetry(): Telemetry {
+  return startTelemetry(
+    { exporter: 'none', endpoint: null, metricIntervalMs: 60_000, warnDisabled: false },
+    { serviceName: 'prb-recorder' },
+  );
+}
+
 // The start does not wait for the database, so a stop signal also works while it does not answer.
 export function startRecorder(
   config: RecorderConfig,
@@ -33,6 +44,7 @@ export function startRecorder(
 ): Promise<RunningRecorder> {
   const { idleMs = IDLE_MS, faultMs = FAULT_MS, logStream } = options;
   const log = recorderLog(createRecorderLogger(config, logStream));
+  const runs = runTelemetry(options.telemetry ?? noTelemetry());
   const stop = new AbortController();
   const { signal } = stop;
   const stopped = (): boolean => signal.aborted;
@@ -75,7 +87,13 @@ export function startRecorder(
         await recorder?.close();
         return;
       }
-      const kind = recorder === undefined ? 'fault' : (await recorder.runOnce()).kind;
+      if (recorder === undefined) {
+        runs.noConnection();
+        await pause(faultMs);
+        continue;
+      }
+      const present = recorder;
+      const { kind } = await runs.run(() => present.runOnce());
       // After a request, the next one can wait already.
       if (kind !== 'done') await pause(kind === 'fault' ? faultMs : idleMs);
     }

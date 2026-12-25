@@ -21,7 +21,7 @@ async function main(): Promise<void> {
     serviceName: 'prb-recorder',
     logger: createRecorderLogger(config),
   });
-  const started = startRecorder(config);
+  const started = startRecorder(config, { telemetry });
   // The stop: the present run gets 8 s, send the last spans (5 s at most), exit 0.
   stopOnSignals(started, telemetry);
   const { finished } = await started;

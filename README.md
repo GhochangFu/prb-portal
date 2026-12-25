@@ -5381,7 +5381,7 @@ admin at that moment gets no e-mail.
 
 ## Telemetry
 
-The API groups, the OTP service and the worker send traces and metrics with OpenTelemetry
+The API groups, the OTP service, the worker and the recorder send traces and metrics with OpenTelemetry
 (`@prb/telemetry`, R1-40) over OTLP HTTP to a collector. The 2 web apps send no telemetry yet.
 
 | Variable                      | Values                                                                                                                                                                                                                                         |
@@ -5401,8 +5401,7 @@ stop (`SIGTERM` or `SIGINT`) a service sends its last spans (5 s at most), then 
 
 The resource attribute `service.name` is `prb-api-candidate` (the candidate group),
 `prb-api-admin` (the admin group), `prb-otp` (the OTP service), `prb-worker` (the worker) or
-`prb-recorder` (the recorder, R1-108). The recorder reads the same settings, but it makes no span and no
-metric of its own yet.
+`prb-recorder` (the recorder, R1-108).
 
 ### Traces
 
@@ -5413,6 +5412,8 @@ metric of its own yet.
 - A job carries the trace context in its options, not in its data. The worker continues the trace
   of the request that added the job: the `PRODUCER` span of the add is the parent of the `CONSUMER`
   span of each try. A scheduled job starts its own trace. Baggage does not go to a job.
+- Each run of the recorder starts its own trace with 1 span `recorder.run`, also a run that finds no
+  request (1 each 5 s). The send of a draft and its run have different traces.
 - The span attributes come from fixed lists:
   - `SERVER` span: `http.request.method`, `http.route` (only when a route matched),
     `http.response.status_code`, `url.path` (only for a route with no parameter), `error.type`
@@ -5427,6 +5428,9 @@ metric of its own yet.
     message.
   - Summary copy span `summary.copy.drive`: `prb.drive`, `prb.summary.processed`,
     `prb.summary.written`.
+  - Recorder span `recorder.run`: `prb.recorder.result` (the values of the metric
+    `prb.recorder.runs`) and `prb.recorder.code` (only for a request that ended with a result code). The
+    status is `ERROR` for `fault` and `failed`.
 
 ### Log fields
 
@@ -5435,17 +5439,22 @@ has none of them.
 
 ### Metrics
 
-| Metric                         | Type and unit  | Attributes                                                                                                                                                               |
-| ------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `http.server.request.duration` | histogram, `s` | `http.request.method`, `http.route` (the route template, for example `/candidate/v1/masters/districts/:code/police-stations`), `http.response.status_code`, `error.type` |
-| `prb.worker.job.duration`      | histogram, `s` | `prb.queue`, `prb.job.name` (`other` for a name the worker does not know), `prb.job.result` (`completed` or `failed`)                                                    |
-| `prb.login.failures`           | counter        | `group` (`candidate` or `staff`), `step` (`password` or `second_factor`): 1 for each wrong password or code (R1-46)                                                      |
-| `prb.login.locks`              | counter        | `group`, `scope` (`account_ip` or `account`): 1 for each new delay or lock of the login limit                                                                            |
-| `prb.login.trusted`            | counter        | `group` (`candidate` or `staff`): 1 for each login or change of password with a valid trust that passed an account lock (R1-70)                                          |
-| `prb.login.refused`            | counter        | `group`: 1 for each login or change of password that a delay or a lock refused (`429`)                                                                                   |
+| Metric                         | Type and unit  | Attributes                                                                                                                                                                                                                                    |
+| ------------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `http.server.request.duration` | histogram, `s` | `http.request.method`, `http.route` (the route template, for example `/candidate/v1/masters/districts/:code/police-stations`), `http.response.status_code`, `error.type`                                                                      |
+| `prb.worker.job.duration`      | histogram, `s` | `prb.queue`, `prb.job.name` (`other` for a name the worker does not know), `prb.job.result` (`completed` or `failed`)                                                                                                                         |
+| `prb.login.failures`           | counter        | `group` (`candidate` or `staff`), `step` (`password` or `second_factor`): 1 for each wrong password or code (R1-46)                                                                                                                           |
+| `prb.login.locks`              | counter        | `group`, `scope` (`account_ip` or `account`): 1 for each new delay or lock of the login limit                                                                                                                                                 |
+| `prb.login.trusted`            | counter        | `group` (`candidate` or `staff`): 1 for each login or change of password with a valid trust that passed an account lock (R1-70)                                                                                                               |
+| `prb.login.refused`            | counter        | `group`: 1 for each login or change of password that a delay or a lock refused (`429`)                                                                                                                                                        |
+| `prb.recorder.runs`            | counter        | `prb.recorder.result`: `idle` (no request waits), `fault` (also a try to connect that failed), `lost` (another run has the request), `queued` (the request gets a new try), or the end of a request: `recorded`, `refused`, `failed` (R1-108) |
 
 A path with no route has no `http.route`. No metric attribute holds a mobile number, an e-mail
 address, an IP address, a name or an ID.
+
+The recorder has no port. While it works, `prb.recorder.runs` increases for each run: after each request, 5 s
+after a run with no request, and 15 s after a fault. A run takes 8 minutes at most. When the counter does not
+increase for more than 10 minutes, the recorder does not work.
 
 ### The rule for developers
 
@@ -5627,11 +5636,11 @@ search all outputs for these values, and `packages/repo-tests` checks the source
     another policy Redis can remove a waiting job. Give the same value to the OTP service, the
     candidate group and the worker. Change the value only when the queues are empty: a job on the
     old Redis is not moved. The Redis of `REDIS_URL` keeps `noeviction` (points 11 and 13).
-17. **Telemetry (R1-40).** Give `OTEL_EXPORTER_OTLP_ENDPOINT` to the API groups, the OTP service
-    and the worker. The endpoint is a collector in the private network. Do not put a user name or
-    a password in the URL. Check after a deployment that each of the 4 service names
-    (`prb-api-candidate`, `prb-api-admin`, `prb-otp`, `prb-worker`) sends spans.
-    The recorder (`prb-recorder`, R1-108) sends no span yet.
+17. **Telemetry (R1-40).** Give `OTEL_EXPORTER_OTLP_ENDPOINT` to the API groups, the OTP service,
+    the worker and the recorder. The endpoint is a collector in the private network. Do not put a user name or
+    a password in the URL. Check after a deployment that each of the 5 service names
+    (`prb-api-candidate`, `prb-api-admin`, `prb-otp`, `prb-worker`, `prb-recorder`) sends spans. Make
+    an alarm in the collector for a `prb.recorder.runs` that does not increase for 10 minutes.
 18. **The deployment of R1-29.** (a) `pnpm --filter @prb/db migrate`: the central migration
     `0012_drive_config_publish`. (b) For each version that a release before R1-29 recorded, run
     `record` with the same file again (point 9). The command stores the missing test set and writes
@@ -5739,7 +5748,8 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
        `RECORDER_RESERVED_DRIVE_CODES` and `LOG_LEVEL`. `RECORDER_RESERVED_DRIVE_CODES` must be there. Empty means
        "no reserved code", and the log then has the line `recorder_no_reserved_codes`. Do not give it
        `MIGRATION_DATABASE_URL`. Use a direct connection or a pool in session mode, because the recorder
-       holds a lock of the session. It has no port, so check its log and not a health address.
+       holds a lock of the session. It has no port, so check its log and the metric
+       `prb.recorder.runs` (see [Telemetry](#telemetry)), and not a health address.
 
     **A new drive.** Before the first send, an operator makes the drive database with
     `pnpm --filter @prb/db cli create-drive <code>` and `MIGRATION_DATABASE_URL`. Then a super admin sends the
@@ -5748,7 +5758,8 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     - The state `creating`: another `create-drive` runs now, or it stopped halfway. When no command runs, see
       entry 6.
 
-    **A request that waits for more than some minutes.** Check that the recorder runs, then its log: `recorder_fault` (the
+    **A request that waits for more than some minutes.** Check that the recorder runs (the metric
+    `prb.recorder.runs` increases), then its log: `recorder_fault` (the
     database does not answer or refuses), `recorder_stopped` (wrong login) or `recorder_run_timeout` (a run took
     8 minutes). A super admin can cancel a request that waits and whose version is not recorded. `too_many_attempts`: 5 tries failed. Find
     the cause in the `recorder_fault` lines of this request, repair it, then a super admin sends the draft
