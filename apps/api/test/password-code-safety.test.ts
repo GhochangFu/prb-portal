@@ -58,8 +58,8 @@ async function prepare(w: AccountWorld, app: ApiApp, flow: Flow) {
 async function noticeJobs(w: AccountWorld): Promise<unknown[]> {
   return (await w.jobPayloads())
     .filter((job) => !job.templateCode.startsWith('otp_'))
-    .map((job) => [job.templateCode, job.channel, job.recipient, job.variables])
-    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    .sort((a, b) => a.templateCode.localeCompare(b.templateCode))
+    .map((job) => [job.templateCode, job.channel, job.recipient, job.variables]);
 }
 
 async function removeEmail(w: AccountWorld, id: string): Promise<void> {
