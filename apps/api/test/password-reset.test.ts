@@ -614,14 +614,16 @@ describe('the password reset', () => {
     const [, verify, done] = await resetFlow(w, c, '9876500001', P3);
     expect(done?.status).toBe(204);
     const jobs = await noticeJobs();
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({
+    // The SMS, and the e-mail of R1-122.
+    expect(jobs).toHaveLength(2);
+    const sms = jobs.find((job) => job.channel === 'sms');
+    expect(sms).toMatchObject({
       templateCode: 'account_password_changed_sms',
       channel: 'sms',
       recipient: '9876500001',
       purpose: 'account_security_notice',
     });
-    expect(jobs[0]?.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
+    expect(sms?.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
     await w.idle();
     const messages = w.fs.sent.filter((m) => m.dltTemplateId === PASSWORD_DLT_ID);
     expect(messages.map((m) => [m.to, m.text])).toEqual([[A1_TO, PWD_TEXT]]);
@@ -631,7 +633,7 @@ describe('the password reset', () => {
     const again = await complete(c, '9876500001', verificationToken, P3);
     expectError(again, 422, 'verification_invalid');
     await w.idle();
-    expect(await noticeJobs()).toHaveLength(1);
+    expect(await noticeJobs()).toHaveLength(2);
     expect(await w.auditEvents('account.password_reset')).toHaveLength(1);
     expectNoSecret(JSON.stringify([await w.jobPayloads(), w.fs.sent, w.fe.sent]), [P3]);
     expectNoSecret(`${c.logs.text}\n${w.workerLog.text()}`, [P3]);

@@ -553,14 +553,16 @@ describe('the password change', () => {
     const done = await change(c, k1, { currentPassword: P1, newPassword: P3 });
     expect(done.status).toBe(204);
     const jobs = await w.jobPayloads();
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({
+    // The SMS, and the e-mail of R1-122.
+    expect(jobs).toHaveLength(2);
+    const sms = jobs.find((job) => job.channel === 'sms');
+    expect(sms).toMatchObject({
       templateCode: 'account_password_changed_sms',
       channel: 'sms',
       recipient: '9876500001',
       purpose: 'account_security_notice',
     });
-    expect(jobs[0]?.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
+    expect(sms?.variables).toStrictEqual({ registrationNumber: 'WBPRB26R0000001' });
     await w.idle();
     expect(w.fs.sent.map((m) => [m.to, m.dltTemplateId, m.text])).toEqual([
       [A1_TO, PASSWORD_DLT_ID, PWD_TEXT],
@@ -574,7 +576,7 @@ describe('the password change', () => {
     const anonymous = { currentPassword: P3, newPassword: P4 };
     expectError(await change(c, undefined, anonymous), 401, 'unauthorized');
     await w.idle();
-    expect(await w.jobPayloads()).toHaveLength(1);
+    expect(await w.jobPayloads()).toHaveLength(2);
     expect(w.fs.sent).toHaveLength(1);
     expect(await w.auditEvents('account.password_change')).toHaveLength(1);
     expectNoSecret(JSON.stringify([jobs, w.fs.sent]), [P1, P2, P3, P4]);
