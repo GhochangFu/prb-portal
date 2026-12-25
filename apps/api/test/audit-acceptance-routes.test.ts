@@ -16,6 +16,24 @@ function keysOf(record: Record<string, unknown>, prefix: string): string[] {
     .sort();
 }
 
+const PACKAGES = readdirSync(new URL('packages', REPO)).sort();
+// Words of the command line tools that are not a command: types, states and adapters.
+const NO_COMMAND = ['string', 'ok', 'fake', 'memory'];
+
+const text = (file: string): string => readFileSync(new URL(file, REPO), 'utf8');
+
+function sourceFiles(folder: string): string[] {
+  if (!existsSync(new URL(folder, REPO))) return [];
+  return readdirSync(new URL(folder, REPO), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => `${folder}/${file}`)
+    .sort();
+}
+
+function wordsOf(source: string, pattern: RegExp): string[] {
+  return [...source.matchAll(pattern)].map((match) => match[1] ?? '');
+}
+
 function catalogRoutes(...parts: string[]): string[] {
   return Object.keys(CATALOG)
     .filter((route) => parts.some((part) => route.includes(` ${part}`)))
@@ -73,24 +91,55 @@ describe('the routes of the admin group', () => {
 
 describe('the jobs, the commands and the misses', () => {
   it('TC-R1-36-02 (a) the catalog has each job of the worker', () => {
-    const source = readFileSync(new URL('apps/worker/src/queues.ts', REPO), 'utf8');
-    const names = [...source.matchAll(/export const \w+_JOBS = \{([^}]*)\}/g)].flatMap((match) =>
-      [...(match[1] ?? '').matchAll(/'([a-z-]+)'/g)].map((name) => name[1] ?? ''),
+    const queues = text('apps/worker/src/queues.ts');
+    const names = [...queues.matchAll(/export const \w+_JOBS = \{([^}]*)\}/g)].flatMap((match) =>
+      wordsOf(match[1] ?? '', /'([a-z-]+)'/g),
     );
     expect(names).toContain('audit-link');
-    // 3 jobs have their name in another file: the anchor, the send of a message and the ping.
-    // The recorder is a process of its own (R1-108).
+    // The jobs with a name in another file.
+    const files = ['apps/worker/src', ...PACKAGES.map((name) => `packages/${name}/src`)].flatMap(
+      sourceFiles,
+    );
+    const others = files.flatMap((file) => [
+      ...wordsOf(text(file), /export const \w+_JOB = '([^']+)'/g),
+      ...(file.includes('/processors/') ? wordsOf(text(file), /case '([^']+)'/g) : []),
+    ]);
+    expect(others.sort()).toEqual(['audit-anchor', 'send', 'system.ping']);
+    // The names of the last 2 say nothing alone. The recorder is a process of its own (R1-108).
     names.push('audit-anchor', 'notification-send', 'system-ping', 'recorder');
     expect(keysOf(PROCESSES, 'job ')).toEqual(names.map((name) => `job ${name}`).sort());
+
+    // A new consumer of a queue needs a job here too.
+    const workers = files.filter((file) => /new Worker\(/.test(text(file)));
+    expect(workers).toEqual([
+      'apps/worker/src/documents.ts',
+      'apps/worker/src/worker.ts',
+      'packages/drive-config/src/recorder/run.ts', // a thread of the recorder, no queue
+      'packages/files/src/test-support/jpeg.ts', // a thread of the tests, no queue
+      'packages/notify/src/worker.ts',
+    ]);
   });
 
-  it('TC-R1-36-02 (b) the catalog has each package with a command line tool', () => {
-    const packages = readdirSync(new URL('packages', REPO)).filter((name) =>
+  it('TC-R1-36-02 (b) the catalog has each command of each package with a command line tool', () => {
+    const packages = PACKAGES.filter((name) =>
       existsSync(new URL(`packages/${name}/src/cli.ts`, REPO)),
     );
     expect(packages).toContain('staff');
-    const inCatalog = keysOf(PROCESSES, 'command ').map((key) => key.split(' ')[1]);
-    expect([...new Set(inCatalog)]).toEqual(packages.sort());
+    // The words that the tool compares with its arguments. A new word is a command or a new line
+    // of NO_COMMAND.
+    const inSource = packages.flatMap((name) =>
+      wordsOf(
+        text(`packages/${name}/src/run-cli.ts`),
+        /(?:case|===|!==|^const [A-Z_]+ =) '([a-z][a-z0-9-]*)'/gm,
+      )
+        .filter((word) => !NO_COMMAND.includes(word))
+        .map((word) => `${name} ${word}`),
+    );
+    const inCatalog = keysOf(PROCESSES, 'command ').flatMap((key) => {
+      const [, name = '', ...words] = key.split(' ');
+      return words.map((word) => `${name} ${word}`);
+    });
+    expect([...new Set(inSource)].sort()).toEqual(inCatalog.sort());
   });
 
   it('TC-R1-36-03 each function with no event has a reason and a decision or an owner question', () => {

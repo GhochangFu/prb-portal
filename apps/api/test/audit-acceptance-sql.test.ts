@@ -217,13 +217,18 @@ describe('direct SQL in the audit log', () => {
   });
 
   it('TC-R1-36-15 (a) a DELETE and a TRUNCATE with no actor are refused', async () => {
+    await withAdmin(world, DRIVE, (client) =>
+      client.query("insert into application (application_no, name) values ('A-0037', 'Test Name')"),
+    );
     for (const run of DELETES) {
       const bySql = (client: pg.Client): Promise<unknown> => sqlState(run(client));
       expect(await withAdmin(world, DRIVE, bySql)).toBe('42501');
       expect(await withLogin(world, MIGRATOR, DRIVE, bySql)).toBe('42501');
     }
-    const left = await withAdmin(world, DRIVE, (client) => client.query('select from application'));
-    expect(left.rowCount).toBeGreaterThan(0);
+    const left = await withAdmin(world, DRIVE, (client) =>
+      client.query("select from application where application_no = 'A-0037'"),
+    );
+    expect(left.rowCount).toBe(1);
   });
 
   it.each(DATABASES)(

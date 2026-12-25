@@ -26,6 +26,7 @@ import {
   type AuditedEntry,
   type Entry,
 } from './audit-acceptance-catalog.js';
+import { RECORDS } from './audit-acceptance-records.js';
 
 const FINISH = 'http.server.response.finish';
 const PAGE = 500;
@@ -63,12 +64,18 @@ interface Answered {
   requestId: string;
   ip: string | undefined; // the address that the request gave
   device: string | undefined;
+  reason: string | undefined; // the reason that the person gave in the body
 }
 
-type RoutedRequest = IncomingMessage & { route?: { path?: unknown } };
+type RoutedRequest = IncomingMessage & { route?: { path?: unknown }; body?: unknown };
 
 function headerOf(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function reasonOf(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || !('reason' in body)) return undefined;
+  return typeof body.reason === 'string' ? body.reason.trim() : undefined;
 }
 
 function answeredOf(message: unknown): Answered | undefined {
@@ -82,10 +89,12 @@ function answeredOf(message: unknown): Answered | undefined {
     requestId,
     ip: headerOf(request.headers['x-forwarded-for']),
     device: request.headers['user-agent'],
+    reason: reasonOf(request.body),
   };
 }
 
-// Reads the pages of the list from the newest row until a known row, then the details.
+// Reads all pages of the list, then the details of the rows that are not known. A drive row can come
+// late with an earlier time, so the read does not stop at a known row.
 async function newRows<Row extends { id: string; recordedAt: string }, Detail>(
   known: Set<string>,
   list: (after: { recordedAt: string; id: string } | null) => Promise<Row[]>,
@@ -163,6 +172,22 @@ export function auditReader(pg: AuditWorld): AuditReader {
 
 const STAFF_ROLES = ['prb_user', 'prb_admin', 'super_admin'];
 
+// The object, the values and the reason of the action, as RECORDS has them.
+function expectParts(event: FoundEvent): void {
+  const expected = RECORDS[event.action];
+  if (expected === undefined) throw new Error(`${event.action} is not in RECORDS`);
+  expect(expected.objects, `${event.action}: object type`).toContain(event.objectType);
+  const parts = {
+    id: event.objectId,
+    old: event.oldValueText,
+    new: event.newValueText,
+    reason: event.reason,
+  };
+  for (const part of expected.parts) {
+    expect(parts[part] ?? '', `${event.action}: ${part}`).not.toBe('');
+  }
+}
+
 // The user, the role, the object, the time, the IP address and the device (design 14.1).
 function expectRecord(event: FoundEvent, answered: Answered, actor: Actor): void {
   const name = `${answered.route} ${event.action}`;
@@ -170,7 +195,10 @@ function expectRecord(event: FoundEvent, answered: Answered, actor: Actor): void
   else expect(event.actorRole, name).toBe(actor);
   if (actor === 'anonymous' || actor === 'system') expect(event.actorId, name).toBeNull();
   else expect(event.actorId, name).toMatch(/^[0-9a-f-]{36}$/);
-  expect(event.objectType, `${name}: object type`).toMatch(/^[a-z_]+$/);
+  expectParts(event);
+  if (actor === 'candidate' && event.objectType === 'candidate_account') {
+    expect(event.objectId, `${name}: the own account`).toBe(event.actorId);
+  }
   // An event of the system has no address of its own: the request ID links it to the person.
   const { ip, device } = actor === 'system' ? { ip: null, device: null } : answered;
   expect(event.ip, `${name}: IP address`).toBe(ip);
@@ -216,8 +244,12 @@ function gapsOf(proofs: Map<string, Proof>, entries: [string, Entry][]): string[
     for (const action of [...actions, ...(entry.refusals ?? [])]) {
       if (!proof.actions.has(action)) gaps.push(`${name}: no event ${action}`);
     }
-    for (const table of entry.tables ?? []) {
+    const tables = entry.tables ?? [];
+    for (const table of tables) {
       if (!proof.tables.has(table)) gaps.push(`${name}: no change of ${table}`);
+    }
+    for (const table of proof.tables) {
+      if (!tables.includes(table)) gaps.push(`${name}: a change of ${table} is not in the catalog`);
     }
   }
   return gaps;
@@ -279,6 +311,32 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
     checkEvents(entry, answered, events);
   }
 
+  // The users of the events are accounts, and the change rows of the request have the same user.
+  async function checkUsers(done: Answered[], rows: AuditRows): Promise<void> {
+    const ids = new Map<string, string>();
+    for (const event of rows.events) {
+      if (event.requestId === null || event.actorId === null || event.actorRole === 'system')
+        continue;
+      if (done.some((one) => one.requestId === event.requestId)) {
+        ids.set(event.requestId, event.actorId);
+      }
+    }
+    if (ids.size === 0) return;
+    for (const change of rows.changes) {
+      const actorId = ids.get(change.requestId ?? '');
+      if (actorId === undefined || change.actorId === null) continue;
+      expect(change.actorId, `${change.tableName}: the user of the change`).toBe(actorId);
+    }
+    const users = [...new Set(ids.values())];
+    const found = await withAdmin(world(), 'prb_central', (client) =>
+      client.query(
+        'select id from public.candidate_account where id::text = any ($1::text[]) union select id from public.staff_account where id::text = any ($1::text[])',
+        [users],
+      ),
+    );
+    expect(found.rowCount, 'each user of an event is an account').toBe(users.length);
+  }
+
   function checkEvents(entry: AuditedEntry, answered: Answered, events: FoundEvent[]): void {
     const { route } = answered;
     const actions = events.map((event) => event.action);
@@ -291,6 +349,13 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
     expect(known, `${route}: an event that is not in the catalog`).toEqual(
       expect.arrayContaining(actions),
     );
+    // The reason that the person gave is in the log.
+    if (answered.reason !== undefined) {
+      expect(
+        events.map((event) => event.reason),
+        `${route}: reason`,
+      ).toContain(answered.reason);
+    }
     events.forEach((event) => {
       expectRecord(event, answered, bySystem.includes(event.action) ? 'system' : entry.actor);
     });
@@ -301,6 +366,7 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
     answers = [];
     const rows = await read();
     for (const answered of done) checkAnswer(answered, rows);
+    await checkUsers(done, rows);
     return rows;
   }
 
@@ -338,6 +404,9 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
         for (const event of rows.events) {
           expect(entry.actions, name).toContain(event.action);
           expect(event.actorRole, `${name} ${event.action}`).toBe(entry.actor);
+          expectParts(event);
+          const { jobs = [] } = RECORDS[event.action] ?? {};
+          if (jobs.length > 0) expect(jobs, `${name}: name of the job`).toContain(event.actorId);
         }
       } else {
         expect(rows.events, `${name}: has an event now`).toEqual([]);

@@ -195,7 +195,7 @@ const ACCOUNT_ROUTES: Record<string, Entry> = {
 const PROFILE_ROUTES: Record<string, Entry> = {
   [`GET ${C}/profile`]: unlogged('profile', OWN_READ),
   [`PUT ${C}/profile/personal`]: audited('profile', 'candidate', 'profile.personal_update', {
-    tables: ['candidate_profile'],
+    tables: ['candidate_profile', 'duplicate_check_work'],
     quiet: SAME_VALUES,
   }),
   [`PUT ${C}/profile/address`]: audited('profile', 'candidate', 'profile.address_update', {
@@ -228,7 +228,7 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
   [`GET ${C}/applications`]: unlogged('application', OWN_READ),
   [`GET ${APPLICATION}`]: unlogged('application', OWN_READ),
   [`POST ${APPLICATION}`]: audited('application', 'candidate', 'application.draft_started', {
-    tables: ['application_draft'],
+    tables: ['application_draft', 'summary_outbox'],
     quiet: 'A second start gives the draft that is there.',
   }),
   [`PUT ${APPLICATION}/sections/:sectionId`]: audited(
@@ -247,6 +247,7 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
     'application',
     'candidate',
     'application.file_link_issued',
+    { tables: ['application_file'] },
   ),
   [`POST ${APPLICATION}/files/:uploadId/confirm`]: audited(
     'application',
@@ -260,7 +261,7 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
   ),
   [`GET ${APPLICATION}/files/:slot/link`]: unlogged('application', OWN_FILE),
   [`POST ${APPLICATION}/submit`]: audited('application', 'candidate', 'application.submitted', {
-    tables: ['application'],
+    tables: ['application', 'document_todo', 'summary_outbox', 'application_draft'],
     bySystem: ['application.held'],
     quiet: 'A second submit gives the stored result.',
   }),
@@ -272,6 +273,7 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
     'application',
     'candidate',
     'application.file_link_issued',
+    { tables: ['application_file'] },
   ),
   [`POST ${APPLICATION}/edit/files/:uploadId/confirm`]: audited(
     'application',
@@ -281,7 +283,7 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
   ),
   [`POST ${APPLICATION}/edit`]: audited('application', 'candidate', 'application.edited', {
     bySystem: ['application.held'],
-    tables: ['application'],
+    tables: ['application', 'document_todo', 'summary_outbox', 'application_edit'],
   }),
 };
 
@@ -374,15 +376,20 @@ const DRIVE_ROUTES: Record<string, Entry> = {
     tables: ['drive_config_publish'],
   }),
   [`POST ${VERSION}/publish`]: audited('drives', 'staff', 'drive_config.published', {
-    tables: ['drive_config_publish'],
+    tables: [
+      'drive_config_publish',
+      'drive_config_alert',
+      'drive_config_recheck',
+      'drive_config_recheck_item',
+    ],
   }),
   [`GET ${VERSION}/recheck`]: audited('drives', 'staff', 'drive_config.recheck_read'),
   [`GET ${VERSION}/recheck/export`]: audited('drives', 'staff', 'drive_config.recheck_exported'),
   [`POST ${VERSION}/recheck/approve`]: audited('drives', 'staff', 'drive_config.recheck_approved', {
-    tables: ['drive_config_recheck'],
+    tables: ['drive_config_recheck', 'drive_config_publish', 'drive_config_alert'],
   }),
   [`POST ${VERSION}/recheck/refuse`]: audited('drives', 'staff', 'drive_config.recheck_refused', {
-    tables: ['drive_config_recheck'],
+    tables: ['drive_config_recheck', 'drive_config_publish'],
   }),
   [`GET ${A}/drive-drafts`]: audited('drives', 'staff', 'drive_config_draft.list_read'),
   [`GET ${DRAFT}`]: audited('drives', 'staff', 'drive_config_draft.read'),
@@ -390,7 +397,7 @@ const DRIVE_ROUTES: Record<string, Entry> = {
   [`GET ${DRAFT}/check`]: audited('drives', 'staff', 'drive_config_draft.checked'),
   [`GET ${DRAFT}/results`]: audited('drives', 'staff', 'drive_config_draft.results_read'),
   [`POST ${A}/drive-drafts`]: audited('drives', 'staff', 'drive_config_draft.started', {
-    tables: ['drive_config_draft'],
+    tables: ['drive_config_draft', 'drive_config_draft_writer', 'drive_config_draft_test_set'],
   }),
   [`POST ${DRAFT}/basic`]: audited('drives', 'staff', 'drive_config_draft.saved', {
     tables: ['drive_config_draft'],
@@ -402,16 +409,16 @@ const DRIVE_ROUTES: Record<string, Entry> = {
     'drives',
     'staff',
     'drive_config_draft.results_accepted',
-    { tables: ['drive_config_draft'] },
+    { tables: ['drive_config_draft', 'drive_config_draft_test_set'] },
   ),
   [`POST ${DRAFT}/send`]: audited('drives', 'staff', 'drive_config_draft.sent', {
-    tables: ['drive_config_draft'],
+    tables: ['drive_config_draft', 'drive_config_record_request'],
   }),
   [`POST ${DRAFT}/send/cancel`]: audited('drives', 'staff', 'drive_config_draft.send_cancelled', {
-    tables: ['drive_config_draft'],
+    tables: ['drive_config_draft', 'drive_config_record_request'],
   }),
   [`POST ${DRAFT}/next-version`]: audited('drives', 'staff', 'drive_config_draft.version_moved', {
-    tables: ['drive_config_draft'],
+    tables: ['drive_config_draft', 'drive_config_draft_test_set'],
   }),
   [`POST ${DRAFT}/discard`]: audited('drives', 'staff', 'drive_config_draft.discarded', {
     tables: ['drive_config_draft'],
@@ -470,10 +477,10 @@ const CONSOLE_ROUTES: Record<string, Entry> = {
   [`GET ${A}/duplicates`]: audited('duplicates', 'staff', 'duplicate.list_read'),
   [`GET ${A}/duplicates/:id`]: audited('duplicates', 'staff', 'duplicate.read'),
   [`POST ${A}/duplicates/:id/decision`]: audited('duplicates', 'staff', 'duplicate.decide', {
-    tables: ['duplicate_entry', 'candidate_link'],
+    tables: ['duplicate_entry', 'candidate_link', 'hold_check_work'],
   }),
   [`POST ${A}/duplicates/:id/unlink`]: audited('duplicates', 'staff', 'duplicate.unlink', {
-    tables: ['duplicate_entry', 'candidate_link'],
+    tables: ['duplicate_entry', 'candidate_link', 'hold_check_work'],
   }),
   [`GET ${A}/drives/:driveCode/holds`]: audited('console', 'staff', 'application_hold.list_read'),
   [`GET ${A}/drives/:driveCode/holds/:id`]: audited('console', 'staff', 'application_hold.read'),
@@ -481,7 +488,7 @@ const CONSOLE_ROUTES: Record<string, Entry> = {
     'console',
     'staff',
     'application.hold_decided',
-    { tables: ['application', 'application_hold'] },
+    { tables: ['application', 'application_hold', 'summary_outbox'] },
   ),
   [`POST ${A}/helpdesk/search`]: audited('helpdesk', 'staff', 'helpdesk.search'),
   [`GET ${A}/helpdesk/candidates/:candidateId`]: audited(
@@ -554,15 +561,30 @@ export const PROCESSES: Record<string, Entry> = {
     ['summary.copy', 'summary.outbox_processed'],
     ['candidate_summary', 'summary_outbox'],
   ),
-  'job drive-statistics': job('drive_statistics.calculate', ['drive_statistic_run']),
-  'job summary-rebuild': job(['summary.rebuild', 'drive_statistics.calculate']),
-  'job duplicate-check': job('duplicate.check', ['duplicate_entry']),
-  'job hold-check': job(['hold.check', 'application.held'], ['application', 'application_hold']),
+  'job drive-statistics': job('drive_statistics.calculate', [
+    'drive_statistic_run',
+    'drive_statistic',
+  ]),
+  'job summary-rebuild': job(
+    ['summary.rebuild', 'drive_statistics.calculate'],
+    ['drive_statistic_run'],
+  ),
+  'job duplicate-check': job('duplicate.check', ['duplicate_entry', 'duplicate_check_work']),
+  'job hold-check': job(
+    ['hold.check', 'application.held'],
+    ['application', 'application_hold', 'hold_check_work', 'summary_outbox'],
+  ),
   'job print-copy': job('application.file_print_copy_made', ['application_file']),
   'job file-print-sweep': unlogged('jobs', ADDS_JOBS),
-  'job application-pdf': job('application.pdf_made', ['application_document']),
-  'job confirmation': job('application.confirmation_queued', ['application_message']),
-  'job edit-notice': job('application.edit_notice_queued', ['application_message']),
+  'job application-pdf': job('application.pdf_made', ['application_document', 'document_todo']),
+  'job confirmation': job('application.confirmation_queued', [
+    'application_message',
+    'document_todo',
+  ]),
+  'job edit-notice': job('application.edit_notice_queued', [
+    'application_message',
+    'document_todo',
+  ]),
   'job documents-sweep': unlogged('jobs', ADDS_JOBS),
   'job drive-alert': unlogged('jobs', SYSTEM_MARK, ['drive_config_alert']),
   'job notification-send': unlogged('jobs', MESSAGE_LOG),
@@ -571,21 +593,32 @@ export const PROCESSES: Record<string, Entry> = {
     'recorder',
     'system',
     ['drive_config.recorded', 'drive_config_draft.recorded'],
-    { tables: ['drive_config_record_request', 'drive_config_version', 'drive_config_draft'] },
+    {
+      tables: [
+        'drive_config_record_request',
+        'drive_config_version',
+        'drive_config_draft',
+        'drive_config_alert',
+        'drive_config_test_set',
+      ],
+    },
   ),
   'command db bootstrap': unlogged('commands', TECHNICAL),
-  'command db migrate': unlogged('commands', TECHNICAL),
-  'command db create-drive': unlogged('commands', DATABASE_WORK, ['drive_database']),
+  'command db migrate': unlogged('commands', DATABASE_WORK, ['drive_database']),
+  'command db create-drive': unlogged('commands', DATABASE_WORK, [
+    'drive_database',
+    'schema_migration',
+  ]),
   'command drive-config check': unlogged('commands', TECHNICAL),
   'command drive-config open-points': unlogged('commands', TECHNICAL),
   'command drive-config record': audited('commands', 'system', 'drive_config.recorded', {
-    tables: ['drive_config_version', 'drive_config_test_set'],
+    tables: ['drive_config_version', 'drive_config_test_set', 'drive_config_alert'],
   }),
   'command notify send-test-email': audited('commands', 'system', 'notification.test_email'),
   'command notify send-test-sms': audited('commands', 'system', 'notification.test_sms'),
   'command notify check-sms-templates': unlogged('commands', TECHNICAL),
   'command profile masters load': audited('commands', 'system', 'master.load', {
-    tables: ['district'],
+    tables: ['district', 'state', 'commissionerate', 'subdivision', 'police_station'],
   }),
   'command staff create-super-admin': audited('commands', 'system', 'staff.bootstrap_super_admin', {
     tables: ['staff_account'],

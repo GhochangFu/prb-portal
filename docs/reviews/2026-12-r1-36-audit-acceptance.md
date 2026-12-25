@@ -19,11 +19,11 @@ Date: 2026-12-25. Item: R1-36 of `ROADMAP.md`. Design: §14 and §11.4. Test cas
 
 A catalog (`apps/api/test/audit-acceptance-catalog.ts`) has 1 entry for each function: the actions and the changed tables that the
 audit log must show, or the reason why it shows no event. The tests get the routes from the running apps, the jobs from the source
-of the worker and the tables from PostgreSQL. A new route, job or package with commands with no entry fails the test.
+of the worker and the tables from PostgreSQL. A new route, job or command with no entry fails the test, and so does a changed table that the entry does not name.
 
 The tests run the real flows of the portal. For each request they take the request ID and read the audit log with the functions and
-the database login of the audit log view (R1-28). They check the user, the role, the object, the time, the IP address, the device and the
-old and new values. All data is invented.
+the database login of the audit log view (R1-28). They check the user, the role, the object, the time, the IP address, the device, the reason and the
+old and new values. The file `audit-acceptance-records.ts` says which of these parts each action has. All data is invented.
 
 ## Functions
 
@@ -43,17 +43,17 @@ old and new values. All data is invented.
 | Candidate reads the own account, contact request, profile, drives, applications, application and edit page; "Stay signed in"                            | No event                                                                                | **Q1**                                           |
 | Candidate opens an own uploaded file                                                                                                                    | No event. The PDF download has one                                                      | **Q2**                                           |
 | Steps before a change: OTP request and check, start of a registration, code of a password reset, contact change or edit; code of a staff password reset | A service log line. A sent message is in `notification_log`. The last step has an event | **Q3**                                           |
-| Job `drive-alert`; command `create-drive`                                                                                                               | The change of the table shows, with no event                                            | **Q4**                                           |
+| Job `drive-alert`; commands `create-drive` and `migrate`                                                                                                | The change of the table shows, with no event                                            | **Q4**                                           |
 | The recorder takes a request (`state`, `attempts`)                                                                                                      | The change row shows, with no event. The end of the request has an event                | R1-108 rule R19                                  |
 | Job `notification-send`                                                                                                                                 | Writes `notification_log`, with no change row                                           | R1-05 decision O5, and **Q5**                    |
 | Log-in, failed log-in and log out of a candidate                                                                                                        | A service log line                                                                      | Owner decision of R1-06 (README "Audit actions") |
 | Staff: first step of the log-in, and the read of the own session                                                                                        | No event. The second step writes `staff.login`                                          | R1-07 item plan                                  |
 | Health, `meta`, bot check, master lists, public pages, session state                                                                                    | No event                                                                                | No data of a person and no change                |
 | Jobs `audit-link`, `system-ping`, `file-print-sweep`, `documents-sweep`                                                                                 | No event                                                                                | No change of a data table                        |
-| Commands `bootstrap`, `migrate`, `check`, `open-points`, `check-sms-templates`                                                                          | No event                                                                                | See the note below                               |
+| Commands `bootstrap`, `check`, `open-points`, `check-sms-templates`                                                                                     | No event                                                                                | No change of a data table                        |
 
-Note: the tests ran `migrate` with no new migration. A migration that changes rows of a data table shows as change rows of
-`prb_migrator`, with no event.
+Note: `migrate` writes the schema version of each ready drive in `drive_database`, also when no migration is new. A migration that
+changes rows of a data table shows as change rows of `prb_migrator`, also with no event.
 
 ## Direct SQL
 
@@ -104,11 +104,11 @@ staff have an event.
 - b) Yes, for the check of a code only (also the staff password reset).
 - c) Yes, for each step.
 
-**Q4. Must the system work with only a change row get an event?** This is the job `drive-alert` and the command `create-drive`.
+**Q4. Must the system work with only a change row get an event?** These are the job `drive-alert` and the commands `create-drive` and `migrate`.
 
-- a) Add an event to `create-drive`, not to `drive-alert`. **Recommended**: a person starts `create-drive`, but the log shows only the login
+- a) Add an event to `create-drive` and `migrate`, not to `drive-alert`. **Recommended**: a person starts the 2 commands, but the log shows only the login
   `prb_migrator`. The alert is automatic and its change row is enough.
-- b) Add an event to both.
+- b) Add an event to all 3.
 - c) No change.
 
 **Q5. Must a direct SQL change of `notification_log` show in the log?** Decision O5 of R1-05 took this table out of the triggers. Since

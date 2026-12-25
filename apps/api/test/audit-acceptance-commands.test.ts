@@ -48,12 +48,15 @@ async function command(
   args: string[],
   env: Record<string, string>,
   exit = 0,
-): Promise<void> {
+): Promise<string> {
   const [packageName = '', ...words] = name.split(' ');
+  let text = '';
   await log.process(`command ${name}`, async () => {
     const { code, output } = await run(packageName, [...words, ...args], env);
+    text = output;
     expect(code, `${name}: ${output}`).toBe(exit);
   });
+  return text;
 }
 
 describe('the commands in the audit log', () => {
@@ -124,8 +127,9 @@ describe('the commands in the audit log', () => {
     const email = ['--to', 'operator@prb.example.test', ...reason];
     await command('notify send-test-email', email, env, 1);
     await command('notify send-test-sms', ['--to', '9876543210', ...reason], env, 1);
-    const { code } = await run('notify', ['check-sms-templates'], {});
-    await command('notify check-sms-templates', [], {}, code);
+    // Exit code 1: 3 templates are not registered yet (R1-110).
+    const output = await command('notify check-sms-templates', [], {}, 1);
+    expect(output).toContain('"code":"otp_registration_sms"');
   });
 
   it('TC-R1-36-12 (e) each command is proved', () => {
