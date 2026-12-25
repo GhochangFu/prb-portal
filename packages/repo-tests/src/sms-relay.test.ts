@@ -48,7 +48,11 @@ describe('the SMS relay', () => {
 
     const files = gitFiles('apps').filter((file) => CODE_FILE.test(file));
     expect(files.length).toBeGreaterThan(100);
-    expect(files.filter((file) => text(file).includes('send-test-sms'))).toEqual([]);
+    // The audit acceptance test (R1-36) runs the command. It is a test, not a part of an app.
+    expect(files.filter((file) => text(file).includes('send-test-sms')).sort()).toEqual([
+      'apps/api/test/audit-acceptance-catalog.ts',
+      'apps/api/test/audit-acceptance-commands.test.ts',
+    ]);
     // Only the worker sends: the API and the OTP service do not name the adapter.
     const senders = gitFiles('apps/api/src', 'apps/otp/src').filter((file) =>
       text(file).includes('createSmsRelayAdapter'),

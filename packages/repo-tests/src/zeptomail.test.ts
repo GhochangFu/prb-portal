@@ -46,7 +46,11 @@ describe('the command send-test-email', () => {
         (word) => `${file}: ${word}`,
       );
     });
-    expect(uses).toEqual([]);
+    // The audit acceptance test (R1-36) runs the command. It is a test, not a part of an app.
+    expect(uses.sort()).toEqual([
+      'apps/api/test/audit-acceptance-catalog.ts: send-test-email',
+      'apps/api/test/audit-acceptance-commands.test.ts: send-test-email',
+    ]);
 
     const pkg = JSON.parse(text('packages/notify/package.json')) as {
       scripts: Record<string, string>;

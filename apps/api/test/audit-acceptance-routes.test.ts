@@ -51,8 +51,9 @@ describe('the routes of the candidate group and of the OTP service', () => {
     for (const [route] of refused) {
       const [method = '', path = ''] = route.split(' ');
       const url = path.replace(/:\w+/g, 'x');
-      const { status, body } = await c.send(method.toLowerCase() as 'get', url, { cookie });
-      answers.push(`${String(status)} ${String(body.error)}`);
+      const res = await c.send(method.toLowerCase() as 'get', url, { cookie });
+      const { error } = JSON.parse(res.text) as { error: string };
+      answers.push(`${String(res.status)} ${error}`);
     }
     // A function with an unknown drive answers drive_not_found, not this code.
     expect([...new Set(answers)]).toEqual(['404 not_found']);
