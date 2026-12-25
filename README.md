@@ -1793,8 +1793,8 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `BOT_CHECK_IP_FREE`               | 1 to 10000. Default 10. Requests of 1 IP address for 1 action in 1 window with no challenge.                                                                                                                                                                                             |
 | `BOT_CHECK_DEVICE_FREE`           | 1 to 10000. Default 5. Requests of 1 device for 1 action in 1 window with no challenge.                                                                                                                                                                                                  |
 | `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                                                                                                                                              |
-| `PUBLIC_DRIVES_IP_LIMIT`          | 1 to 100000. Default 120. Requests of 1 IP address to the public list of the drives (R1-97) in 60 seconds.                                                                                                                                                                               |
-| `PUBLIC_DRIVES_CACHE_SECONDS`     | 0 to 300. Default 60. The life of the facts of the public list in the memory of 1 API process. 0: no cache.                                                                                                                                                                              |
+| `PUBLIC_DRIVES_IP_LIMIT`          | 1 to 100000. Default 120. Requests of 1 IP address to the 2 public routes of the drives (R1-97, R1-103) in 60 seconds.                                                                                                                                                                   |
+| `PUBLIC_DRIVES_CACHE_SECONDS`     | 0 to 300. Default 60. The life of the facts of the 2 public routes in the memory of 1 API process. 0: no cache.                                                                                                                                                                          |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                                                                                                                         |
 | `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.                                                                                                         |
 | `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`.                                                                                                        |
@@ -1832,7 +1832,8 @@ To change the key (rotation):
 
 All routes are in the candidate group under `/candidate/v1`. The OTP service has the challenge
 route too, and `POST /candidate/v1/otp/request` with the bot check. `GET /health`,
-`GET /candidate/v1/meta` and `GET /candidate/v1/public/drives`
+`GET /candidate/v1/meta`, `GET /candidate/v1/public/drives` and
+`GET /candidate/v1/public/advertisements`
 (see [The public list of the drives](#the-public-list-of-the-drives)) are public. Each other route
 needs a session (deny by default): with no valid session cookie it gives `401`. A request that
 changes data with a wrong `Origin` gets `403` before this check (see [Sessions](#sessions)). No
@@ -2416,18 +2417,18 @@ decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, a
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
 
-| Variable                       | Values                                                                                                                                                                                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CANDIDATE_API_URL`            | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
-| `OTP_MAX_TRIES`                | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
-| `PUBLIC_DRIVES_COPY_SECONDS`   | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
-| `OTP_TTL_SECONDS`              | Portal server (R1-104). 60 to 900. Default 600. The life of a code in the help text. It must be equal to the setting of the OTP service.                                                                                                                |
-| `OTP_RESEND_COOLDOWN_SECONDS`  | Portal server (R1-104). 30 to 600. Default 60. The wait before a new code in the help text. It must be equal to the setting of the OTP service.                                                                                                         |
-| `OTP_RECIPIENT_LIMIT`          | Portal server (R1-104). 1 to 100. Default 5. The number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                  |
-| `OTP_RECIPIENT_WINDOW_SECONDS` | Portal server (R1-104). 600 to 86400. Default 3600. The time for this number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                             |
-| `SESSION_IDLE_SECONDS`         | Portal server (R1-104). 300 to 7200. Default 1800. The end of a session with no activity in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                         |
-| `SESSION_ABSOLUTE_SECONDS`     | Portal server (R1-104). 3600 to 86400. Default 28800. The longest session in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                                        |
-| `LOGIN_TRUST_SECONDS`          | Portal server (R1-104). 86400 to 7776000. Default 2592000. The life of the device cookie in the privacy text. It must be equal to the setting of the candidate group.                                                                                   |
+| Variable                       | Values                                                                                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE_API_URL`            | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                                                  |
+| `OTP_MAX_TRIES`                | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                                                    |
+| `PUBLIC_DRIVES_COPY_SECONDS`   | Portal server. 0 to 60. Default 5. The home page and the page of an advertisement use their copy of the public drives for this time, then they ask the candidate group again. 0: they ask at each page load. When a request fails, the copy serves until it is 120 seconds old. |
+| `OTP_TTL_SECONDS`              | Portal server (R1-104). 60 to 900. Default 600. The life of a code in the help text. It must be equal to the setting of the OTP service.                                                                                                                                        |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | Portal server (R1-104). 30 to 600. Default 60. The wait before a new code in the help text. It must be equal to the setting of the OTP service.                                                                                                                                 |
+| `OTP_RECIPIENT_LIMIT`          | Portal server (R1-104). 1 to 100. Default 5. The number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                                          |
+| `OTP_RECIPIENT_WINDOW_SECONDS` | Portal server (R1-104). 600 to 86400. Default 3600. The time for this number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                     |
+| `SESSION_IDLE_SECONDS`         | Portal server (R1-104). 300 to 7200. Default 1800. The end of a session with no activity in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                                                 |
+| `SESSION_ABSOLUTE_SECONDS`     | Portal server (R1-104). 3600 to 86400. Default 28800. The longest session in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                                                                |
+| `LOGIN_TRUST_SECONDS`          | Portal server (R1-104). 86400 to 7776000. Default 2592000. The life of the device cookie in the privacy text. It must be equal to the setting of the candidate group.                                                                                                           |
 
 The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
 the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,
@@ -4929,6 +4930,18 @@ ends.
 - The portal server reads this list for the home page with no cookie, waits 2 seconds at most, and
   keeps a copy of the last good answer (`PUBLIC_DRIVES_COPY_SECONDS`). Pages that load at the same
   time share 1 request. A failed request writes the log line `public_drives_failed` with a code.
+- `GET /candidate/v1/public/advertisements` (R1-103) gives the facts of each published drive for its
+  public page `/drives/<code>` and `/bn/drives/<code>`: the dates, the posts, the fee and the age
+  limits of each group, the other rules in words, and the files. It has no answer, no name and no
+  count of a candidate. It shares the memory, the limit and the 2 settings of the list above. A
+  closed drive stays in the answer, and its page says "Closed". A drive with no published version
+  is not in the answer, and its page gives `404`.
+- A rule of a drive that has no sentence for the public is not shown. The page then says that it does
+  not show every rule. The API writes the log line `public_rule_text_missing` with the drive code and
+  the ID of the rule. When the names of the police stations or the subdivisions of an area rule cannot
+  be read, the log line is `public_area_names_failed`.
+- The portal keeps a copy of this answer in the same way as for the list. A failed request writes the
+  log line `public_advertisements_failed`.
 - The dashboard shows a part that does not load as not available and still answers `200`. It then
   writes the log line `dashboard_part_failed` with the part and a code, and with no personal value. When
   the public list of the drives fails, the log line is `public_drives_failed`, as for the home page.

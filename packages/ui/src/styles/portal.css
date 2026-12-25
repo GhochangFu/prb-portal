@@ -4670,6 +4670,9 @@ html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
   font-size: 0.875rem;
   line-height: 1.375rem;
 }
+.rb-portal .rb-home :is(.rb-ad-rows, .rb-ad-rules) + .rb-ad-note {
+  margin-top: 0.75rem;
+}
 html[lang='bn'] .rb-portal .rb-ad-note {
   font-size: 0.9375rem;
   line-height: 1.5rem;
@@ -4712,7 +4715,14 @@ html[lang='bn'] .rb-portal .rb-ad-note {
   .rb-portal .rb-ad-wide > div {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   }
-  .rb-portal .rb-ad-wide dd + dd {
+  /* A name with 2 lines goes over the rows of its values, so it makes no space between them. */
+  .rb-portal .rb-ad-wide > div {
+    grid-template-rows: repeat(3, auto) 1fr;
+  }
+  .rb-portal .rb-ad-wide dt {
+    grid-row: 1 / span 4;
+  }
+  .rb-portal .rb-ad-wide dd {
     grid-column: 2;
   }
 }
