@@ -346,12 +346,12 @@ describe('the search of the saved messages', () => {
     const admin = new URL(world.adminGroupUrl);
     const login = { user: admin.username, password: decodeURIComponent(admin.password) };
     await withLogin(world, login, CENTRAL, async (client) => {
-      for (const change of [
-        "update public.notification_log set message_text = 'x'",
-        'delete from public.notification_log',
-      ]) {
-        await expect(client.query(change), change).rejects.toMatchObject({ code: '42501' });
-      }
+      await expect(
+        client.query("update public.notification_log set message_text = 'x'"),
+      ).rejects.toMatchObject({ code: '42501' });
+      await expect(client.query('delete from public.notification_log')).rejects.toMatchObject({
+        code: '42501',
+      });
     });
     expect(await read()).toHaveLength(1);
   });

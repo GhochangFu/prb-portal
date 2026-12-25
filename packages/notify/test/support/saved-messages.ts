@@ -58,11 +58,7 @@ export function savedRow(recipient: string, at: Date, change: Partial<SavedRow> 
 // Gives the ID of the new row.
 export async function insertRow(client: pg.Client, row: SavedRow): Promise<string> {
   const result = await client.query<{ id: string }>(
-    `insert into public.notification_log (job_id, purpose, channel, template_code, dlt_template_id,
-       recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at,
-       finished_at, subject, message_text, recipient, expires_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14, $15, $16)
-     returning id::text as id`,
+    'insert into public.notification_log (job_id, purpose, channel, template_code, dlt_template_id, recipient_masked, status, provider, provider_message_id, attempts, error_code, queued_at, finished_at, subject, message_text, recipient, expires_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14, $15, $16) returning id::text as id',
     [
       randomUUID(),
       row.purpose,
