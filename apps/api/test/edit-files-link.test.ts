@@ -371,7 +371,7 @@ describe('the link of an upload in the edit window', () => {
         const res = await editConfirm(c, a.cookie, DDOC, id, wrong);
         expect(res.status, JSON.stringify(wrong)).toBe(400);
       }
-      for (const method of ['get', 'put', 'delete'] as const) {
+      for (const method of ['get', 'put', 'patch', 'delete'] as const) {
         for (const path of [EDIT_FILES(DDOC), `${EDIT_FILES(DDOC)}/${id}/confirm`]) {
           expect((await call(c, method, path, { cookie: a.cookie })).status, method).toBe(404);
         }

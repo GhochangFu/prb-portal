@@ -86,6 +86,23 @@ function answerOf(res: request.Response): EditAnswer {
 // The upload ID of a confirm that can not find its row.
 const UNKNOWN = 'a'.repeat(26);
 
+// 2 confirms of the same upload that are at the lock of the application row at the same time.
+async function confirmTwice(
+  w: ProfileWorld,
+  c: ApiApp,
+  a: Submitted,
+  uploadId: string,
+): Promise<request.Response[]> {
+  const release = await holdApplication(w, DDOC, a.id);
+  const both = Promise.all([
+    editConfirm(c, a.cookie, DDOC, uploadId),
+    editConfirm(c, a.cookie, DDOC, uploadId),
+  ]);
+  await untilLockWaiters(w, DDOC, 2, both);
+  await release();
+  return both;
+}
+
 async function withFailingFileAudit<T>(
   w: ProfileWorld,
   code: string,
@@ -185,10 +202,7 @@ describe('the confirm of an upload in the edit window', () => {
     const L = await editPut(c, a.cookie, DDOC);
     const key = (await rowsOfSlot(DDOC, a.id)).find((r) => r.upload_id === L.uploadId);
     await rootPut(String(key?.object_key), CERT_2, 'application/pdf');
-    const answers = await Promise.all([
-      editConfirm(c, a.cookie, DDOC, L.uploadId),
-      editConfirm(c, a.cookie, DDOC, L.uploadId),
-    ]);
+    const answers = await confirmTwice(w, c, a, L.uploadId);
     for (const res of answers) {
       expect(res.status, res.text).toBe(422);
       expect(res.body).toMatchObject({ error: 'file_invalid', code: 'size_mismatch' });
@@ -200,10 +214,7 @@ describe('the confirm of an upload in the edit window', () => {
   it('TC-R1-85-10 the same confirm again, 2 at the same time, and one after the time limit', async () => {
     const { w, c, a } = await setup();
     const L = await editPut(c, a.cookie, DDOC);
-    const answers = await Promise.all([
-      editConfirm(c, a.cookie, DDOC, L.uploadId),
-      editConfirm(c, a.cookie, DDOC, L.uploadId),
-    ]);
+    const answers = await confirmTwice(w, c, a, L.uploadId);
     const [one, two] = answers.map(answerOf);
     expect(one?.uploads).toEqual(two?.uploads);
     expect(one?.uploads).toHaveLength(1);
@@ -357,6 +368,24 @@ describe('the confirm of an upload in the edit window', () => {
         'document_not_needed',
       );
     });
+  });
+
+  it('TC-R1-85-17 (confirm first) a save waits for a confirm and takes its file', async () => {
+    const { w, c, a } = await setup(DDOC2);
+    const L = await editPut(c, a.cookie, DDOC2);
+    const token = await editToken(w, c, a, DDOC2);
+    const release = await holdApplication(w, DDOC2, a.id);
+    const confirming = editConfirm(c, a.cookie, DDOC2, L.uploadId);
+    await untilLockWaiters(w, DDOC2, 1, confirming);
+    const saving = save(c, a.cookie, DDOC2, body(token, TO_O));
+    await untilLockWaiters(w, DDOC2, 2, Promise.all([confirming, saving]));
+    await release();
+    const [confirmed, saved] = await Promise.all([confirming, saving]);
+    expect(confirmed.status, confirmed.text).toBe(200);
+    expect(answerOf(saved).view.files).toContainEqual(
+      expect.objectContaining({ slot: CASTE, state: 'checked' }),
+    );
+    expect(await statesOf(DDOC2, a.id)).toEqual(['checked']);
   });
 
   it('TC-R1-85-17 (link) a link waits for a save and gives 409; no pending row', async () => {

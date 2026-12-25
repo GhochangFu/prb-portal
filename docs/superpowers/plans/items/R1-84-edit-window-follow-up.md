@@ -60,7 +60,7 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
 - [x] **Task 4:** TC-R1-85-01 to -20. `apps/api/src/application`.
 - [x] **Task 5:** TC-R1-85-21 to -24. `packages/application`, `apps/portal`, `packages/ui/i18n`.
 - [x] **Task 6:** TC-R1-84-13, TC-R1-85-25, the pictures, the README, the roadmap rows.
-- [ ] **Task 7:** the item gate, then the draft pull request.
+- [x] **Task 7:** the item gate, then the draft pull request.
 
 ## Owner questions
 
@@ -113,3 +113,6 @@ The recommendation is first. A text "not decided" means that this item does noth
   are repaired. Important: "Save changes" during the upload of a new file saved the old file, and no
   file can be replaced after the save (D10, TC-R1-85-26, new; also a new file during a save). Smaller:
   the error summary took the focus after the upload of 1 of 2 missing files (TC-R1-85-27, new).
+- **Run 4** (4 reviewers, no reviewer failed): **passed**. 3 findings, 3 confirmed, 0 important. All 3
+  are repaired, in tests only: the 2 confirms of TC-R1-85-10 now meet at the lock of the application
+  row; TC-R1-85-17 also has a save that waits for a confirm; TC-R1-85-14 also sends `PATCH`.
