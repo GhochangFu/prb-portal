@@ -178,7 +178,8 @@ describe('the cancel and the claim', () => {
       const sent = await newDraft();
       await winnerOf(sent, await free(sent, run));
     }
-  });
+    // 20 records: about 3 s for each one on a runner of the CI.
+  }, 240_000);
 
   it('TC-R1-108-107 (forced) each order runs: the first one has the request', async () => {
     const winners: string[] = [];

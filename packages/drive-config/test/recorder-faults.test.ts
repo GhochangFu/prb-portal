@@ -427,7 +427,9 @@ describe('a connection that does not answer', () => {
       let stalls = 1;
       const recorder = await recorderOf({
         url: proxy.url,
-        runTimeoutMs: 2000,
+        // The 1st run must come to the stall, and the 2nd one to its end, below this limit: a run
+        // takes about 3 s on a runner of the CI.
+        runTimeoutMs: 15_000,
         hooks: {
           onStep: (step) => {
             if (step === 'before-insert-transaction' && stalls > 0) {
@@ -439,7 +441,8 @@ describe('a connection that does not answer', () => {
       });
       const start = Date.now();
       expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
-      expect(Date.now() - start).toBeLessThan(4000);
+      // The limit of the run ends it, not the 150 s of a statement.
+      expect(Date.now() - start).toBeLessThan(30_000);
       const timeoutLine = {
         event: 'recorder_run_timeout',
         level: 'error',
