@@ -893,6 +893,16 @@ describe('the page of the seat matrix of a draft', () => {
     const { values, form } = formOf(await matrixHtml({ rows: '3' }), 'seat-matrix');
     expect(values).toMatchObject({ kinds: '3', 'seat-kind-2-code': '' });
     expect(form).not.toContain('id="seat-0-0-h-2"');
+    // The code and the names of a stored kind are not optional; an empty new row is not sent.
+    for (const name of ['code', 'nameEn', 'nameBn']) {
+      const inputOf = (k: number) =>
+        Array.from(form.matchAll(/<input[^>]*>/g), (m) => m[0]).find((input) =>
+          input.includes(` id="seat-kind-${String(k)}-${name}"`),
+        );
+      expect(inputOf(1), `stored ${name}`).toContain(' required=""');
+      expect(inputOf(2), `new ${name}`).toContain(' id=');
+      expect(inputOf(2), `new ${name}`).not.toContain(' required');
+    }
     expect(form).toContain('value="add-kind"');
     expect((await matrixHtml({ rows: '21' })).match(/value="add-kind"/g)).toBeNull();
     expect(formOf(await matrixHtml({ rows: '22' }), 'seat-matrix').values.kinds).toBe('2');
