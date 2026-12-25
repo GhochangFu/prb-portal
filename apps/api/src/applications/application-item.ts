@@ -4,7 +4,7 @@
 // window is closed. R1-22 (item plan P21): the edit link of a complete application. The edit window is
 // that of the application's own drive version, as on the edit page (R1-86), and the edits that are
 // left come from the edit count of the summary (R1-84). An own version or a count that is not known
-// gives no edit link.
+// gives no edit link, and so does a published version that is not readable (the edit page needs it).
 import { editsLeftOf, editWindowStateOf, type DriveFacts } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
 import type { CandidateApplicationRow } from '@prb/summary';
@@ -37,8 +37,8 @@ function editOf(
   };
 }
 
-/** 1 entry of the answer. `drive` undefined: the drive code is the name, the window is closed.
- *  `own` undefined: no edit link. */
+/** 1 entry of the answer. `drive` undefined: the drive code is the name, the window is closed
+ *  and there is no edit link. `own` undefined: no edit link. */
 export function applicationItemOf(
   row: CandidateApplicationRow,
   drive: DriveInfo | undefined,
@@ -46,7 +46,8 @@ export function applicationItemOf(
   now: Date,
 ): ApplicationListItem {
   const draft = row.applicationState === 'draft';
-  const edit = editOf(row, own, now);
+  // The edit page answers 404 when the published version is not readable: no link to it.
+  const edit = drive === undefined ? undefined : editOf(row, own, now);
   return {
     driveCode: row.driveCode,
     names:

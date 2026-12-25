@@ -7,9 +7,10 @@
 //
 // The log lines (no account ID and no row value: owner log rule):
 // applications_drive_config_unreadable (a drive with no readable published configuration: the row
-// shows with the drive code as the name and no action; or an application whose own version is not
-// readable: the row shows with no edit link; at most once per drive code and read code per process), applications_failed (an error of the
-// database or of Redis, then 500).
+// shows with the drive code as the name, with no edit link and no action for a draft; or an
+// application whose own version is not readable: the row shows with no edit link; at most once per
+// drive code and read code per process), applications_failed (an error of the database or of Redis,
+// then 500).
 import { HttpException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
 import { listReadyDrives, readConfigVersion } from '@prb/drive-config/read';
