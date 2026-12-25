@@ -139,7 +139,7 @@ describe('the jobs, the commands and the misses', () => {
       const [, name = '', ...words] = key.split(' ');
       return words.map((word) => `${name} ${word}`);
     });
-    expect([...new Set(inSource)].sort()).toEqual(inCatalog.sort());
+    expect([...new Set(inSource)].sort()).toEqual([...new Set(inCatalog)].sort());
   });
 
   it('TC-R1-36-03 each function with no event has a reason and a decision or an owner question', () => {

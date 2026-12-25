@@ -25,6 +25,9 @@ The tests run the real flows of the portal. For each request they take the reque
 the database login of the audit log view (R1-28). They check the user, the role, the object, the time, the IP address, the device, the reason and the
 old and new values. The file `audit-acceptance-records.ts` says which of these parts each action has. All data is invented.
 
+Limits of the check: the user of an event must be an account with a role of the group, but the test does not compare it with the person
+who sent the request. It checks that the old and new values are there, not each value. The tests of each item check these points.
+
 ## Functions
 
 | Group                                | Functions | Show an event | No event |

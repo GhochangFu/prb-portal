@@ -195,6 +195,10 @@ function expectRecord(event: FoundEvent, answered: Answered, actor: Actor): void
   else expect(event.actorRole, name).toBe(actor);
   if (actor === 'anonymous' || actor === 'system') expect(event.actorId, name).toBeNull();
   else expect(event.actorId, name).toMatch(/^[0-9a-f-]{36}$/);
+  // The event of an application is in the database of its drive, with the change.
+  if (event.action.startsWith('application.')) {
+    expect(event.database, `${name}: database`).toMatch(/^prb_drive_/);
+  }
   expectParts(event);
   if (actor === 'candidate' && event.objectType === 'candidate_account') {
     expect(event.objectId, `${name}: the own account`).toBe(event.actorId);
@@ -225,8 +229,6 @@ interface Proof {
 export interface Acceptance {
   /** Runs 1 job or command of PROCESSES and compares its rows with the catalog. */
   process(name: string, run: () => Promise<unknown>): Promise<AuditRows>;
-  /** The rows since the last read (the check of the requests of the test so far is made too). */
-  settle(): Promise<AuditRows>;
   /** The last test of the file: each entry of the area ran and each action and table showed. */
   expectAreaProved(): void;
 }
@@ -402,7 +404,6 @@ export function useAcceptance(area: Area, world: () => AuditWorld): Acceptance {
   });
 
   return {
-    settle,
     async process(name, run) {
       const entry = PROCESSES[name];
       if (entry === undefined) throw new Error(`${name} is not in the catalog`);
