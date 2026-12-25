@@ -109,3 +109,7 @@ The recommendation is first. A text "not decided" means that this item does noth
   count in the summary (the lock of D3, TC-R1-84-14, new). Smaller: 2 confirms of a bad file at the
   same time had no test (TC-R1-85-10); TC-R1-86-03 did not examine the code and the fields of the log
   line. Dismissed: the order of the e2e tests and the code (Task 6 has no product code).
+- **Run 3** (4 reviewers, no reviewer failed): not passed. 2 findings, 2 confirmed, 1 important. Both
+  are repaired. Important: "Save changes" during the upload of a new file saved the old file, and no
+  file can be replaced after the save (D10, TC-R1-85-26, new; also a new file during a save). Smaller:
+  the error summary took the focus after the upload of 1 of 2 missing files (TC-R1-85-27, new).
