@@ -1,5 +1,7 @@
 // Tests of the preparer rule (R1-108, owner answer Q1 (a)): a person who changed or sent the draft
-// of a version can never approve the version, and can also not refuse it. The login is prb_admin.
+// of a version can never approve the version, and can also not refuse it. A person who prepared,
+// approved or published a version cannot approve its re-check (owner answer Q9). The login is
+// prb_admin.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   acceptResults,
@@ -19,6 +21,7 @@ import {
   prepareVersion,
   publishFirst,
   readVersionConfig,
+  recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
   storeRecheck,
@@ -39,6 +42,7 @@ import { CODE, REPO_DRIVES_ROOT } from './support/trees.js';
 
 const NOW = new Date('2026-12-10T10:00:00.000Z');
 const CHANGED = { ok: false, code: 'approver_changed_draft' };
+const TOOK_PART = 'approver_took_part';
 
 let w: DraftWorld;
 let sa3: string;
@@ -258,18 +262,21 @@ describe('the re-check of a corrigendum', () => {
       approveRecheck(trx, { driveCode: CODE, version, actorId, reason: null, now: NOW, marker }),
     );
 
-  /** Version 1 is live; version 2 from a draft of SA2 waits for its re-check. */
-  async function waiting(): Promise<{ version: number; marker: RecheckMarker }> {
-    good(await prepare(1, w.sa1));
+  const refuseList = (version: number, actorId: string) => {
+    const input = { driveCode: CODE, version, actorId, reason: 'A wrong date', now: NOW };
+    return w.step(actorId, (trx) => refuseRecheck(trx, input));
+  };
+
+  /** Version 1 is live. */
+  async function firstLive(preparer = w.sa1): Promise<void> {
+    good(await prepare(1, preparer));
     good(await approve(1, sa3, hashOf(w.r.content)));
     const live = { driveCode: CODE, version: 1, actorId: w.sa1, now: NOW };
     good(await w.step(w.sa1, (trx) => publishFirst(trx, live)));
+  }
 
-    const draft = await w.saved(await w.started(CODE, w.sa2), names('Constable H'), w.sa2);
-    good(await send(draft, w.sa2));
-    const { version, contentHash } = await w.recorded(draft.id);
-    good(await prepare(version, w.sa1));
-    good(await approve(version, sa3, contentHash));
+  /** The publish of an approved version: it waits for its re-check. */
+  async function publishList(version: number, actorId: string): Promise<RecheckMarker> {
     const plan = good(await planPublish(w.first, { driveCode: CODE, version }));
     if (plan.kind !== 'corrigendum') {
       throw new Error('no corrigendum');
@@ -283,14 +290,44 @@ describe('the re-check of a corrigendum', () => {
     const input = {
       driveCode: CODE,
       version,
-      actorId: w.sa1,
+      actorId,
       now: NOW,
       run,
       expect: { kind: 'corrigendum' as const },
     };
-    good(await w.step(w.sa1, (trx) => storeRecheck(trx, input)));
-    return { version, marker: run.marker };
+    good(await w.step(actorId, (trx) => storeRecheck(trx, input)));
+    return run.marker;
   }
+
+  /** Version 1 is live; version 2 from a draft of SA2 waits for its re-check. */
+  async function waiting(): Promise<{
+    version: number;
+    contentHash: string;
+    marker: RecheckMarker;
+  }> {
+    await firstLive();
+    const draft = await w.saved(await w.started(CODE, w.sa2), names('Constable H'), w.sa2);
+    good(await send(draft, w.sa2));
+    const { version, contentHash } = await w.recorded(draft.id);
+    good(await prepare(version, w.sa1));
+    good(await approve(version, sa3, contentHash));
+    return { version, contentHash, marker: await publishList(version, w.sa1) };
+  }
+
+  /** Version 2 of the command: SA1 prepared it, SA2 approved it and SA3 published it. */
+  async function steps(): Promise<{ contentHash: string; marker: RecheckMarker }> {
+    await firstLive(sa4);
+    const contentHash = await byCommand(2);
+    good(await prepare(2, w.sa1));
+    good(await approve(2, w.sa2, contentHash));
+    return { contentHash, marker: await publishList(2, sa3) };
+  }
+
+  const PERSONS = [
+    { name: '(1) the preparer', id: () => w.sa1 },
+    { name: '(2) the approver', id: () => w.sa2 },
+    { name: '(3) the publisher', id: () => sa3 },
+  ];
 
   it('TC-R1-108-130 (store) SA2 cannot make the own version live, PA1 can', async () => {
     const { version, marker } = await waiting();
@@ -304,17 +341,44 @@ describe('the re-check of a corrigendum', () => {
 
   it('TC-R1-108-130 (store, refuse) SA2 can refuse the list: it makes nothing live', async () => {
     const { version } = await waiting();
-    const input = {
-      driveCode: CODE,
-      version,
-      actorId: w.sa2,
-      reason: 'A wrong date',
-      now: NOW,
-    };
-    expect(await w.step(w.sa2, (trx) => refuseRecheck(trx, input))).toStrictEqual({
-      ok: true,
-      state: 'recheck_refused',
-    });
+    expect(await refuseList(version, w.sa2)).toStrictEqual({ ok: true, state: 'recheck_refused' });
+  });
+
+  it.each(PERSONS)('TC-R1-108-132 (store) $name cannot make the version live', async ({ id }) => {
+    const { marker } = await steps();
+    const before = await publishRows();
+    await w.refused(() => recheck(2, id(), marker), TOOK_PART);
+    // The case of the ID does not matter, and the rule comes before the check of the marker.
+    await w.refused(() => recheck(2, id().toUpperCase(), marker), TOOK_PART);
+    await w.refused(() => recheck(2, id(), { count: 0, lastId: null }), TOOK_PART);
+    expect(await publishRows()).toStrictEqual(before);
+  });
+
+  it.each([
+    { name: '(1) PA1 did no step', id: () => w.pa1 },
+    { name: '(2) SA4 prepared only version 1', id: () => sa4 },
+  ])('TC-R1-108-133 (store) $name: the approval is accepted', async ({ id }) => {
+    const { marker } = await steps();
+    expect(await recheck(2, id(), marker)).toMatchObject({ ok: true, state: 'published' });
+  });
+
+  it.each(PERSONS)('TC-R1-108-134 (store) $name can refuse the list', async ({ id }) => {
+    await steps();
+    expect(await refuseList(2, id())).toStrictEqual({ ok: true, state: 'recheck_refused' });
+  });
+
+  it('TC-R1-108-135 (store) the refusal of a person, with no lock and no write', async () => {
+    const { version, contentHash } = await waiting();
+    const row = { version, contentHash, preparedBy: w.sa1, decidedBy: sa3, publishedBy: null };
+    const refusalOf = (actorId: string) => recheckApproverRefusal(w.first, CODE, row, actorId);
+    expect(await refusalOf(w.sa2)).toBe('approver_changed_draft');
+    expect(await refusalOf(w.sa1)).toBe(TOOK_PART);
+    expect(await refusalOf(sa3)).toBe(TOOK_PART);
+    expect(await refusalOf(sa4)).toBeNull();
+    // A writer who also prepared the version gets the code of the draft.
+    expect(await recheckApproverRefusal(w.first, CODE, { ...row, preparedBy: w.sa2 }, w.sa2)).toBe(
+      'approver_changed_draft',
+    );
   });
 });
 

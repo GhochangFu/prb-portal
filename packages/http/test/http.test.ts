@@ -863,6 +863,7 @@ describe('@prb/http', () => {
     const filter = new SafeErrorFilter(createLogger({ logLevel: 'info', base: {} }, logs));
     const codes: [number, HttpErrorCode, number?][] = [
       [403, 'approver_changed_draft'],
+      [403, 'approver_took_part'],
       [409, 'config_draft_send_closed'],
       [409, 'config_draft_version_free'],
       [422, 'config_draft_not_passed'],

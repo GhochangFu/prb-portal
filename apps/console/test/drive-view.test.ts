@@ -137,6 +137,15 @@ describe('drive configuration texts and formats', () => {
     expect(noticeOf(409, undefined)).toBeNull();
   });
 
+  it('TC-R1-108-136 (texts) a person of the version gets a clear text and its own notice', () => {
+    const failure = { error: 'approver_took_part' };
+    expect(actionMessage({ status: 403, ...failure })).toBe(
+      'You prepared, approved or published this version. Another PRB admin must approve its re-check.',
+    );
+    expect(noticeOf(403, errorOf(failure))).toEqual({ notice: 'took_part' });
+    expect(readNotice({ notice: 'took_part' })).toEqual({ notice: 'took_part' });
+  });
+
   it('TC-R1-29-71 fees and dates are readable', () => {
     expect(formatFee(17000)).toBe('₹170');
     expect(formatFeeDifference(1000)).toBe('₹10 higher');

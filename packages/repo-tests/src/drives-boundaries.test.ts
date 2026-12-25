@@ -201,6 +201,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'readRecheckExportItems',
       'readRecheckMarker',
       'readVersionConfig',
+      'recheckApproverRefusal',
       'refuseRecheck',
       'refuseVersion',
       'runTestCandidates',

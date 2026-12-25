@@ -323,6 +323,21 @@ describe('the re-check page', () => {
   });
 });
 
+describe('the re-check page of a person of the version (R1-108)', () => {
+  it('TC-R1-108-136 (page) the page says why, with no code and no error in the title', async () => {
+    signedIn(PA1);
+    const page = await recheckPage.default({ params, searchParams: searchOf('took_part') });
+    const html = renderToStaticMarkup(page);
+    expect(html).toContain('role="status"');
+    expect(html).toContain(
+      'You prepared, approved or published this version. Another PRB admin must approve its re-check.',
+    );
+    expect(html).not.toContain('took_part');
+    expect(html).not.toContain('aria-invalid');
+    expect(await recheckTitle('took_part')).toBe(RECHECK_TITLE);
+  });
+});
+
 // The action and the token of each form of the HTML, in the order of the page.
 function formsOf(html: string): [string, string][] {
   return Array.from(html.matchAll(/<form[^>]*>(.*?)<\/form>/g), (form) => {
