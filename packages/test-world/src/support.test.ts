@@ -113,6 +113,7 @@ describe('the support of the test world', () => {
       '0035_staff_disabled_requests',
       '0036_candidate_staff_lock',
       '0037_drive_config_draft',
+      '0039_summary_edit_count',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
@@ -132,6 +133,7 @@ describe('the support of the test world', () => {
       '0016_application_hold',
       '0018_application_edit',
       '0032_admin_drive_login',
+      '0039_summary_edit_count',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,
@@ -304,6 +306,7 @@ describe('the support of the test world', () => {
       '0016_application_hold.sql',
       '0018_application_edit.sql',
       '0032_admin_drive_login.sql',
+      '0039_summary_edit_count.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

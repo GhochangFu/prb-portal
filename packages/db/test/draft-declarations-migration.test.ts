@@ -109,6 +109,7 @@ describe('R1-60 the column declarations of application_draft', () => {
         '0016_application_hold',
         '0018_application_edit',
         '0032_admin_drive_login',
+        '0039_summary_edit_count',
       ]);
     });
   });

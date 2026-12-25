@@ -289,7 +289,7 @@ describe('R1-08 the central duplicate check tables', () => {
     // R1-115: the file of the disabled staff accounts (0035) too.
     // R1-116: the staff lock file (0036) too.
     // R1-108: the file of the configuration drafts (0037) too.
-    expect(first.lines).toContain('central: applied 19');
+    expect(first.lines).toContain('central: applied 20');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
@@ -663,7 +663,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     // R1-115: the file of the disabled staff accounts (0035) too.
     // R1-116: the staff lock file (0036) too.
     // R1-108: the file of the configuration drafts (0037) too.
-    expect(first.lines).toContain('central: applied 18');
+    expect(first.lines).toContain('central: applied 19');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -916,7 +916,7 @@ describe('R1-26 the reason of the confirm on candidate_link', () => {
     // R1-115: the file of the disabled staff accounts (0035) too.
     // R1-116: the staff lock file (0036) too.
     // R1-108: the file of the configuration drafts (0037) too.
-    expect(first.lines).toContain('central: applied 14');
+    expect(first.lines).toContain('central: applied 15');
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
     expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 
