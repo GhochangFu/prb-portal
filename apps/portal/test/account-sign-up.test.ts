@@ -644,7 +644,7 @@ describe('the answers of C in the registration flow', () => {
       code: 'daily_limit_reached',
       retryAfter: '50400',
     };
-    const answer = async (id: string): Promise<void> => {
+    const answer = async (...ids: string[]): Promise<void> => {
       let finish: (value: unknown) => void = () => undefined;
       api.requestRegistrationOtp.mockReturnValueOnce(
         new Promise((resolve) => {
@@ -652,15 +652,15 @@ describe('the answers of C in the registration flow', () => {
         }),
       );
       await click('Send OTP');
-      expect(byId(id).readOnly).toBe(true);
+      for (const id of ids) expect(byId(id).readOnly, id).toBe(true);
       await act(async () => {
         finish(refused);
         await Promise.resolve();
       });
-      expect(byId(id).readOnly).toBe(false);
+      for (const id of ids) expect(byId(id).readOnly, id).toBe(false);
     };
     fillDetails();
-    await answer('mobile');
+    await answer('name', 'dob-day', 'dob-month', 'dob-year', 'mobile');
     fill('mobile', '9876500012');
     await click('Send OTP');
     await enterCode();
