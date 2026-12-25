@@ -873,6 +873,7 @@
   "advert.others": "All other candidates",
   "advert.feeOffline": "Not paid online",
   "advert.firstRow": "If more than one line fits you, the first one applies.",
+  "advert.normalRow": "A later line with no minimum service applies when it fits you and your age is in its limits. Then you need no service.",
   "advert.who": "Who can apply",
   "advert.age": "Age limits",
   "advert.ageLead": "Your age is counted on {date}.",

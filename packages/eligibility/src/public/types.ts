@@ -106,7 +106,8 @@ export interface PublicDocument {
 
 /**
  * R1-103: the public facts of 1 advertisement with no value that depends on the time. The first row
- * of `ages` and of `fees` that fits a candidate applies.
+ * of `ages` and of `fees` that fits a candidate applies. One exception (rule O4, `evaluateAge`): after
+ * a row of `ages` with a service rule, a later row with none applies inside its age limits.
  */
 export interface PublicAdvertisementFacts extends PublicDriveFacts {
   /** YYYY-MM-DD: the date for the age. null: the drive has no age limit. */

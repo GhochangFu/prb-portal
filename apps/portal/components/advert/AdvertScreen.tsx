@@ -244,6 +244,18 @@ function Fees({ lang, advertisement: { fees } }: PartProps): ReactElement {
   );
 }
 
+/**
+ * True when a line with a service rule is before a line with none. Then the first line does not always
+ * apply: inside the age limits of the later line, that line applies (owner rule O4, `evaluateAge`).
+ */
+function laterLineCanApply(ages: PublicAdvertisement['ages']): boolean {
+  const service = ages.map(
+    (age) => age.minServiceYears !== null || age.minAgeAfterService !== null,
+  );
+  const first = service.indexOf(true);
+  return first !== -1 && service.lastIndexOf(false) > first;
+}
+
 function Ages({ lang, advertisement: { ages, ageOn } }: PartProps): ReactElement {
   const number = (value: number): string => formatNumber(value, lang);
   return (
@@ -252,6 +264,7 @@ function Ages({ lang, advertisement: { ages, ageOn } }: PartProps): ReactElement
         <p className="rb-ad-note">{t(lang, 'advert.ageLead', { date: formatDate(ageOn, lang) })}</p>
       )}
       <FirstRowNote lang={lang} rows={ages} />
+      {laterLineCanApply(ages) ? <p className="rb-ad-note">{t(lang, 'advert.normalRow')}</p> : null}
       <Rows
         wide
         rows={ages.map((age, index) => ({
