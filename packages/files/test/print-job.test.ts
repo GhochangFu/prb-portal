@@ -33,6 +33,7 @@ beforeAll(async () => {
   [world, objects] = await Promise.all([startAuditWorld(), startObjectStore()]);
   await world.stateA();
   config = loadFilesConfig({
+    NODE_ENV: 'test',
     FILES_S3_BUCKET: objects.filesBucket,
     FILES_S3_ENDPOINT: objects.endpoint,
     FILES_S3_PUBLIC_ENDPOINT: objects.endpoint,

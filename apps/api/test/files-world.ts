@@ -205,9 +205,9 @@ export function filesSettings(): Record<string, string> {
   return filesEnv(store());
 }
 
-// The settings of the world as a FilesConfig.
+// The settings of the world as a FilesConfig. The store of the test has an http address (R1-35).
 export function filesConfig(): FilesConfig {
-  return loadFilesConfig(filesEnv(store()));
+  return loadFilesConfig({ ...filesEnv(store()), NODE_ENV: 'test' });
 }
 
 // The content type of a test file: the type of its bytes.

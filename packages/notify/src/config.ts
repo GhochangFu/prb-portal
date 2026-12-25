@@ -1,7 +1,7 @@
 // The settings of the OTP and notification code (design 16, 18). A bad setting gives a ConfigError
 // that names the variables in the order of the schema, never a value: a value can be a key. No
 // setting chooses or fixes a code, and no setting changes the length of a code.
-import { ConfigError } from '@prb/config';
+import { ConfigError, isExampleSecret } from '@prb/config';
 import { z } from 'zod';
 import { normalEmail } from './recipient.js';
 
@@ -131,6 +131,13 @@ function configError(names: string[], bad: Set<string>): ConfigError {
   return new ConfigError(names.filter((name) => bad.has(name)));
 }
 
+// A key of .env.example is refused outside development and test (R1-35).
+function addExampleKeys(env: NodeJS.ProcessEnv, bad: Set<string>): void {
+  for (const name of ['OTP_HMAC_KEY', 'NOTIFY_JOB_KEY']) {
+    if (isExampleSecret(env, env[name])) bad.add(name);
+  }
+}
+
 // The 2 ZeptoMail settings. With another email adapter they are ignored: the result is empty. A
 // bad value adds the name of its variable to `bad`.
 function zeptomailValues(
@@ -183,9 +190,9 @@ function otpValues(s: z.output<typeof otpSchema>): OtpConfig {
 // The API: the 12 numeric settings that it uses and the 2 keys. It reads no adapter setting.
 export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
   const result = otpSchema.safeParse(env);
-  if (!result.success) {
-    throw configError(Object.keys(otpSchema.shape), badVariables(result.error.issues));
-  }
+  const bad = result.success ? new Set<string>() : badVariables(result.error.issues);
+  addExampleKeys(env, bad);
+  if (!result.success || bad.size > 0) throw configError(Object.keys(otpSchema.shape), bad);
   return otpValues(result.data);
 }
 
@@ -197,6 +204,7 @@ export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
 export function loadNotifyConfig(env: NodeJS.ProcessEnv): NotifyConfig {
   const result = notifySchema.safeParse(env);
   const bad = result.success ? new Set<string>() : badVariables(result.error.issues);
+  addExampleKeys(env, bad);
   const developmentOrTest = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
   const fakeAllowed = developmentOrTest || env.NOTIFY_ALLOW_FAKE_SENDERS === 'true';
   if (!fakeAllowed && env.SMS_ADAPTER === 'fake') bad.add('SMS_ADAPTER');

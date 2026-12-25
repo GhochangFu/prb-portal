@@ -173,6 +173,8 @@ async function start(
   // store reads the settings FILES_S3_* at the first use (R1-15 P8). No print worker runs here.
   process.env.CENTRAL_DATABASE_URL = audit.appUrl;
   Object.assign(process.env, {
+    // The store of the test has an http address: the loader needs NODE_ENV=test (R1-35).
+    NODE_ENV: 'test',
     FILES_S3_BUCKET: files.filesBucket,
     FILES_S3_ENDPOINT: files.endpoint,
     FILES_S3_PUBLIC_ENDPOINT: FILES_ORIGIN,

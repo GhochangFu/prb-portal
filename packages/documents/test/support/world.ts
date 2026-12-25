@@ -196,6 +196,7 @@ export function useDocumentsWorld(): () => DocumentsWorld {
     objects = s3;
     await pgWorld.stateA();
     const files = loadFilesConfig({
+      NODE_ENV: 'test',
       FILES_S3_BUCKET: s3.filesBucket,
       FILES_S3_ENDPOINT: s3.endpoint,
       FILES_S3_PUBLIC_ENDPOINT: s3.endpoint,

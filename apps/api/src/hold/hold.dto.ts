@@ -1,7 +1,7 @@
 // The query of the queue of the held applications (R1-68) and the body of a decision. The global
 // ValidationPipe refuses each other key and a key given 2 times (400). The patterns of limit and
 // cursor are the patterns of the duplicate queue (ListQueryDto).
-import { IsOptional, IsString, Matches } from 'class-validator';
+import { IsOptional, IsString, Matches, NotContains } from 'class-validator';
 
 export class HoldListQueryDto {
   @IsOptional()
@@ -24,6 +24,7 @@ export class HoldDecisionDto {
 
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   @Matches(/^[\s\S]{0,4000}$/u)
   reason?: string | null;
 }

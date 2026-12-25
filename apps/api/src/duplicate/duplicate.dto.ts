@@ -2,7 +2,7 @@
 // of a decision (R1-08) and of an unlink (R1-50). The global ValidationPipe refuses each other key
 // and a key given 2 times (400). drive has the form of DRIVE_CODE_PATTERN of @prb/summary; the
 // service checks that it is a ready drive. olderThanDays is 1 to 365 with no leading zero.
-import { IsOptional, IsString, Matches } from 'class-validator';
+import { IsOptional, IsString, Matches, NotContains } from 'class-validator';
 
 export class ListQueryDto {
   @IsOptional()
@@ -40,6 +40,7 @@ export class DecisionDto {
 
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   @Matches(/^[\s\S]{0,4000}$/u)
   reason?: string | null;
 }
@@ -49,11 +50,13 @@ export class DecisionDto {
 export class UnlinkDto {
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   @Matches(/^[\s\S]{0,4000}$/u)
   reasonCode?: string | null;
 
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   @Matches(/^[\s\S]{0,4000}$/u)
   reason?: string | null;
 }

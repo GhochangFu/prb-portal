@@ -13,6 +13,7 @@ import {
   createLogger,
   httpTelemetry,
   LOGGER,
+  noStore,
   PinoNestLogger,
   SafeErrorFilter,
 } from '@prb/http';
@@ -90,6 +91,8 @@ export async function createApp(
   if (telemetry !== undefined) app.use(httpTelemetry(telemetry));
   app.use(createHttpLogger(logger));
   app.use(helmet());
+  // No browser or proxy keeps an answer: the verify route gives a verification token (R1-35).
+  app.use(noStore);
   app.useGlobalGuards(new PortalRequestGuard(config.portalOrigin));
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
