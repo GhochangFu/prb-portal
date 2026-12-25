@@ -1,8 +1,8 @@
 {
   "en": {
     "state": "approved",
-    "version": "3",
-    "approvedOn": "2026-12-24",
+    "version": "4",
+    "approvedOn": "2026-12-25",
     "openGaps": [
       "The question \"I do not have my old mobile number or e-mail address any more.\": the accepted proof"
     ],
@@ -147,7 +147,7 @@
               },
               {
                 "question": "I did not get the OTP. What can I do?",
-                "answer": "Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait 60 seconds, then ask for a new code. A code is valid for 10 minutes. You can get at most 5 codes in 1 hour."
+                "answer": "Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait {codeWait}, then ask for a new code. A code is valid for {codeLife}. You can get at most {codeLimit} in {codeWindow}."
               },
               {
                 "question": "I forgot my password.",
@@ -159,7 +159,7 @@
               },
               {
                 "question": "Why did the portal log me out?",
-                "answer": "For your safety, the portal logs you out after 30 minutes with no activity, and at the latest 8 hours after you log in. Your saved draft stays."
+                "answer": "For your safety, the portal logs you out after {idleTime} with no activity, and at the latest {sessionTime} after you log in. Your saved draft stays."
               }
             ]
           },

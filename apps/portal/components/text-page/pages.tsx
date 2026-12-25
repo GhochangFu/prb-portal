@@ -11,7 +11,7 @@ import {
   type ShownText,
   type TextName,
 } from '../../lib/page-texts';
-import { showDrafts } from '../../lib/portal-env';
+import { showDrafts, textSettings } from '../../lib/portal-env';
 import { SitemapPage } from './SitemapPage';
 import { TextPage } from './TextPage';
 import { TEXT_TITLES } from './titles';
@@ -23,7 +23,15 @@ function shownNow(name: TextName, lang: Lang): ShownText | undefined {
 export function textPage(name: TextName, lang: Lang): ReactElement {
   const shown = shownNow(name, lang);
   if (shown === undefined) notFound();
-  return <TextPage name={name} lang={lang} shown={shown} settings={loadSiteSettings()} />;
+  return (
+    <TextPage
+      name={name}
+      lang={lang}
+      shown={shown}
+      settings={loadSiteSettings()}
+      times={textSettings()}
+    />
+  );
 }
 
 export function textMetadata(name: TextName, lang: Lang): Metadata {

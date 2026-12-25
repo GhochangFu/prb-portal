@@ -1,6 +1,6 @@
 # Help and policy pages of the new recruitment portal
 
-Draft texts, version 3, for approval by the West Bengal Police Recruitment Board
+Draft texts, version 4, for approval by the West Bengal Police Recruitment Board
 
 The new candidate portal has links to help and policy pages. This document has a draft for each page. **A policy page goes live only after its text is approved.**
 
@@ -15,7 +15,7 @@ Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the appro
 - More questions and answers, in groups, about the application in the new portal.
 - No refund page and no text about payment, because the portal takes no payment now.
 
-### What changed on 25 December 2026 (owner answers)
+### What is new in version 4 (owner answers of 25 December 2026)
 
 - FAQ "I do not have my old mobile number": the page and the button for the codes.
 - The name of the candidate is as in the Madhyamik admit card.

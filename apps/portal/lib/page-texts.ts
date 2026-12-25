@@ -10,7 +10,7 @@ import hyperlink from '../content/texts/hyperlink.json' with { type: 'json' };
 import privacy from '../content/texts/privacy.json' with { type: 'json' };
 import terms from '../content/texts/terms.json' with { type: 'json' };
 import website from '../content/texts/website.json' with { type: 'json' };
-import { CONTACT_NAMES, type ContactName, placeholdersOf } from './contact-text';
+import { CONTACT_NAMES, type ContactName, placeholdersOf, VALUE_NAMES } from './text-values';
 
 export type TextName = 'help' | GatedPage;
 
@@ -148,7 +148,7 @@ function problemOf(value: unknown): string | undefined {
     ['sections', sections],
   ] as const) {
     const names = stringsOf(part).flatMap(placeholdersOf);
-    const unknown = names.find((name) => !CONTACT_NAMES.some((known) => known === name));
+    const unknown = names.find((name) => !VALUE_NAMES.some((known) => known === name));
     if (unknown !== undefined) return `${field} has the unknown placeholder {${unknown}}`;
   }
   if (state === 'draft') return undefined;

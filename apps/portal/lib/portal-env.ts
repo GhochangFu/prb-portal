@@ -55,6 +55,81 @@ export function publicDrivesCopySeconds(): number {
   return n;
 }
 
+/** The settings in the help and policy texts. The services use the same settings. */
+export interface TextSettings {
+  otpTtlSeconds: number;
+  otpResendCooldownSeconds: number;
+  otpRecipientLimit: number;
+  otpRecipientWindowSeconds: number;
+  sessionIdleSeconds: number;
+  sessionAbsoluteSeconds: number;
+  loginTrustSeconds: number;
+}
+
+/** A whole number from `min` to `max`, with at most `digits` digits. No value gives `fallback`. */
+function wholeNumber(
+  name: string,
+  value: string | undefined,
+  digits: number,
+  [min, max, fallback]: readonly [number, number, number],
+): number {
+  if (value === undefined) return fallback;
+  const n = WHOLE_NUMBER.test(value) && value.length <= digits ? Number(value) : Number.NaN;
+  if (!(n >= min && n <= max)) {
+    throw new Error(`${name} must be a whole number from ${String(min)} to ${String(max)}`);
+  }
+  return n;
+}
+
+/**
+ * The times and the limits that the help and policy texts show (R1-104, owner answer Q7 of
+ * 2026-12-25). Each setting must have the value of the API and of the OTP service. The names, the
+ * limits and the defaults are those of loadOtpConfig of @prb/notify (at most 5 digits) and of
+ * loadApiConfig (at most 7 digits): TC-R1-104-48. A wrong value throws, and the portal does not start
+ * (lib/start-check.ts).
+ */
+export function textSettings(): TextSettings {
+  return {
+    otpTtlSeconds: wholeNumber('OTP_TTL_SECONDS', process.env.OTP_TTL_SECONDS, 5, [60, 900, 600]),
+    otpResendCooldownSeconds: wholeNumber(
+      'OTP_RESEND_COOLDOWN_SECONDS',
+      process.env.OTP_RESEND_COOLDOWN_SECONDS,
+      5,
+      [30, 600, 60],
+    ),
+    otpRecipientLimit: wholeNumber(
+      'OTP_RECIPIENT_LIMIT',
+      process.env.OTP_RECIPIENT_LIMIT,
+      5,
+      [1, 100, 5],
+    ),
+    otpRecipientWindowSeconds: wholeNumber(
+      'OTP_RECIPIENT_WINDOW_SECONDS',
+      process.env.OTP_RECIPIENT_WINDOW_SECONDS,
+      5,
+      [600, 86400, 3600],
+    ),
+    sessionIdleSeconds: wholeNumber(
+      'SESSION_IDLE_SECONDS',
+      process.env.SESSION_IDLE_SECONDS,
+      7,
+      [300, 7200, 1800],
+    ),
+    sessionAbsoluteSeconds: wholeNumber(
+      'SESSION_ABSOLUTE_SECONDS',
+      process.env.SESSION_ABSOLUTE_SECONDS,
+      7,
+      [3600, 86400, 28800],
+    ),
+    loginTrustSeconds: wholeNumber(
+      'LOGIN_TRUST_SECONDS',
+      process.env.LOGIN_TRUST_SECONDS,
+      7,
+      [86400, 7776000, 2592000],
+    ),
+  };
+}
+
 /**
  * PORTAL_SHOW_DRAFTS: 1 shows the help and policy texts that the Board has not approved, with the
  * mark "Draft" (R1-104). Only for development: in production 1 throws, and the portal does not

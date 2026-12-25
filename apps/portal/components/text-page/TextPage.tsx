@@ -2,8 +2,9 @@
 // list of the sections and the sections. No client script and no call to the API.
 import { type BoardSettings, type Lang, Notice, PageHeader, t } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { contactValues, filledBlocks, filledSections } from '../../lib/contact-text';
 import type { ShownText, TextName } from '../../lib/page-texts';
+import type { TextSettings } from '../../lib/portal-env';
+import { filledBlocks, filledSections, textValues } from '../../lib/text-values';
 import { TextBlock } from './TextBlock';
 import { TEXT_TITLES } from './titles';
 
@@ -17,10 +18,12 @@ export interface TextPageProps {
   lang: Lang;
   shown: ShownText;
   settings: BoardSettings;
+  /** The times and the limits of the texts. */
+  times: TextSettings;
 }
 
-export function TextPage({ name, lang, shown, settings }: TextPageProps): ReactElement {
-  const values = contactValues(settings, shown.lang);
+export function TextPage({ name, lang, shown, settings, times }: TextPageProps): ReactElement {
+  const values = textValues(settings, times, shown.lang);
   const intro = filledBlocks(shown.text.intro, values);
   const sections = filledSections(shown.text.sections, values);
   // The language of the text, when it is not the language of the page (WCAG 3.1.2).

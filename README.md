@@ -362,6 +362,14 @@ The texts of the help page, About us and the 6 policies are the JSON files of
   date or with no version.
 - A contact detail is a name in the text, for example `{email}`. The value comes only from
   `packages/ui/site-settings.json`.
+- A time or a limit is also a name, for example `{idleTime}`. The portal server reads the value from its
+  settings (`textSettings` in `apps/portal/lib/portal-env.ts`) and writes it in minutes, hours or days.
+  The portal, the candidate group and the OTP service need the same values of `OTP_TTL_SECONDS`,
+  `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_RECIPIENT_LIMIT`, `OTP_RECIPIENT_WINDOW_SECONDS`,
+  `SESSION_IDLE_SECONDS`, `SESSION_ABSOLUTE_SECONDS` and `LOGIN_TRUST_SECONDS`. If they are different,
+  the text is wrong: no check compares them. With a value outside the limits the portal does not start.
+- To add a value: a setting in `textSettings`, a name in `apps/portal/lib/text-values.ts`, and the name in
+  the text.
 
 ## Audit log
 
@@ -2408,11 +2416,18 @@ decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, a
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
 
-| Variable                     | Values                                                                                                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CANDIDATE_API_URL`          | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
-| `OTP_MAX_TRIES`              | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
-| `PUBLIC_DRIVES_COPY_SECONDS` | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
+| Variable                       | Values                                                                                                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE_API_URL`            | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                          |
+| `OTP_MAX_TRIES`                | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                            |
+| `PUBLIC_DRIVES_COPY_SECONDS`   | Portal server. 0 to 60. Default 5. The home page uses its copy of the public list of the drives for this time, then it asks the candidate group again. 0: it asks at each page load. When a request fails, the copy serves until it is 120 seconds old. |
+| `OTP_TTL_SECONDS`              | Portal server (R1-104). 60 to 900. Default 600. The life of a code in the help text. It must be equal to the setting of the OTP service.                                                                                                                |
+| `OTP_RESEND_COOLDOWN_SECONDS`  | Portal server (R1-104). 30 to 600. Default 60. The wait before a new code in the help text. It must be equal to the setting of the OTP service.                                                                                                         |
+| `OTP_RECIPIENT_LIMIT`          | Portal server (R1-104). 1 to 100. Default 5. The number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                  |
+| `OTP_RECIPIENT_WINDOW_SECONDS` | Portal server (R1-104). 600 to 86400. Default 3600. The time for this number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                             |
+| `SESSION_IDLE_SECONDS`         | Portal server (R1-104). 300 to 7200. Default 1800. The end of a session with no activity in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                         |
+| `SESSION_ABSOLUTE_SECONDS`     | Portal server (R1-104). 3600 to 86400. Default 28800. The longest session in the help and privacy texts. It must be equal to the setting of the candidate group.                                                                                        |
+| `LOGIN_TRUST_SECONDS`          | Portal server (R1-104). 86400 to 7776000. Default 2592000. The life of the device cookie in the privacy text. It must be equal to the setting of the candidate group.                                                                                   |
 
 The browser calls the candidate group and the OTP service on the origin of the portal. The CDN or
 the ingress must send each request whose path starts with `/candidate/v1/otp/` to the OTP service,

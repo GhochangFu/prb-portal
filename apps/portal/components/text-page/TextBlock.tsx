@@ -1,10 +1,10 @@
 // The parts of a text of the help and policy pages (R1-104).
 import type { ReactElement } from 'react';
-import type { ContactValues } from '../../lib/contact-text';
 import type { Block, Item } from '../../lib/page-texts';
+import type { TextValues } from '../../lib/text-values';
 import { RichText } from './RichText';
 
-function ListItem({ item, values }: { item: Item; values: ContactValues }): ReactElement {
+function ListItem({ item, values }: { item: Item; values: TextValues }): ReactElement {
   if (typeof item === 'string') {
     return (
       <li>
@@ -19,13 +19,7 @@ function ListItem({ item, values }: { item: Item; values: ContactValues }): Reac
   );
 }
 
-export function TextBlock({
-  block,
-  values,
-}: {
-  block: Block;
-  values: ContactValues;
-}): ReactElement {
+export function TextBlock({ block, values }: { block: Block; values: TextValues }): ReactElement {
   if (typeof block === 'string' || 'needs' in block) {
     return (
       <p>

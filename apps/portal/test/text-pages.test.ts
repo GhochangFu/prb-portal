@@ -347,7 +347,8 @@ describe('the help page', () => {
   });
 
   it('TC-R1-104-50 no text file has a fixed value of a setting', () => {
-    const all = JSON.stringify(committedTexts());
+    // The time of the PDF is not a setting: it is an estimate, as on the page `pdf.note`.
+    const all = JSON.stringify(committedTexts()).replace('about 1 minute to make it', '');
     expect(all).not.toMatch(
       /[0-9০-৯]+ ?(seconds?|minutes?|hours?|days?|codes in|সেকেন্ড|মিনিট|ঘণ্টা|দিন)/,
     );

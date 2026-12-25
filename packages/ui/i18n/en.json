@@ -856,5 +856,7 @@
   "text.onlyEnglish": "This text is only in English now.",
   "text.sections": "On this page",
   "sitemap.lead": "All public pages of this portal.",
-  "sitemap.start": "Home and account"
+  "sitemap.start": "Home and account",
+  "text.code": "{n} code",
+  "text.codes": "{n} codes"
 }

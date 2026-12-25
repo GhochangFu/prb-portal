@@ -96,3 +96,17 @@ Files: `instrumentation.ts`, `lib/start-check.ts`, `e2e/help-policy.spec.ts`, `e
 ## Design conflicts
 
 None. The owner decision of 2026-12-24 closes open item 3 (§19).
+
+## Task 5: the owner answers of 2026-12-25
+
+Files: `content/texts/{help,privacy}.json`, `lib/portal-env.ts` (`textSettings`), `lib/text-values.ts` (before:
+`lib/contact-text.ts`), `lib/account-format.ts` (`formatDuration`), `lib/start-check.ts`, `components/text-page/*`,
+`packages/ui/i18n/{en,bn}.json` (`profile.hint.name`, `text.code`, `text.codes`), `.env.example`, the README files.
+
+- [x] Red: TC-R1-104-45 to 47, and 42 (Q3, Q4, Q5)
+- [x] Green
+- [x] Red: TC-R1-104-48 to 51 (Q7)
+- [x] Green, new pictures of the help page, item gate
+
+Q1 and Q6 need no change. Q2 (the Bengali texts) is a later item. Q8: the owner accepts that the commit of 10
+browser test cases is after the page code in Task 3.

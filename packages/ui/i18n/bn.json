@@ -856,5 +856,7 @@
   "text.onlyEnglish": "এই লেখাটি এখন শুধু ইংরেজিতে আছে।",
   "text.sections": "এই পাতায়",
   "sitemap.lead": "এই পোর্টালের সব সর্বজনীন পাতা।",
-  "sitemap.start": "হোম ও অ্যাকাউন্ট"
+  "sitemap.start": "হোম ও অ্যাকাউন্ট",
+  "text.code": "{n}টি কোড",
+  "text.codes": "{n}টি কোড"
 }

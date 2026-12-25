@@ -179,7 +179,9 @@ test('TC-R1-104-18 the production server does not start with the setting for dra
   }
 });
 
-test('TC-R1-104-51 the help page has the times of the settings of the server', async () => {
+test('TC-R1-104-51 the help page has the times of the settings of the server', async ({
+  request,
+}) => {
   test.setTimeout(90_000);
   const wrong = startNext('start', 3112, {
     CANDIDATE_API_URL: 'http://other-value.example.test',
@@ -202,7 +204,7 @@ test('TC-R1-104-51 the help page has the times of the settings of the server', a
   try {
     await expect.poll(server.health, { timeout: 30_000 }).toBe(200);
     for (const path of ['/help', '/bn/help']) {
-      const html = await (await fetch(`${server.origin}${path}`)).text();
+      const html = await (await request.get(`${server.origin}${path}`)).text();
       expect(html, path).toContain('15 minutes');
       expect(html, path).toContain('7 codes');
       expect(html, path).toContain('1 hour 30 minutes');
