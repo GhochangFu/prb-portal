@@ -782,6 +782,32 @@ revoke all on function drive_config_alert_published() from public;
 create trigger drive_config_alert_published after insert or update on drive_config_publish
   for each row execute function drive_config_alert_published();
 
+-- The persons of a publish row (owner answer Q9): the IDs of all persons who were ever in
+-- prepared_by, decided_by or published_by. A new prepare or a new publish writes other persons into
+-- these columns; a person who took part can still never approve the re-check of the version. Only
+-- this trigger writes the column: a value of the statement has no effect, for each login, and a
+-- person never goes away.
+alter table drive_config_publish add column persons uuid[] not null default '{}';
+
+create function drive_config_publish_persons() returns trigger
+  language plpgsql set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_persons uuid[] := array[new.prepared_by, new.decided_by, new.published_by];
+begin
+  if TG_OP = 'UPDATE' then
+    v_persons := v_persons || old.persons;
+  end if;
+  new.persons := array(select distinct p.id from unnest(v_persons) p (id)
+    where p.id is not null order by p.id);
+  return new;
+end $$;
+revoke all on function drive_config_publish_persons() from public;
+create trigger drive_config_publish_persons before insert or update on drive_config_publish
+  for each row execute function drive_config_publish_persons();
+-- The present rows: the trigger adds the persons.
+update drive_config_publish set state = state;
+
 revoke all on drive_config_record_request, drive_config_alert
   from public, prb_app, prb_admin, prb_read, prb_otp_dir, prb_recorder;
 

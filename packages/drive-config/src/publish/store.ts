@@ -145,14 +145,11 @@ interface PublishRow {
   state: Exclude<PublishState, 'recorded'>;
   content_hash: string;
   prepared_by: string;
-  decided_by: string | null;
-  published_by: string | null;
 }
 
 /** The publish rows of a drive. */
 async function publishRows(db: Db, driveCode: string): Promise<PublishRow[]> {
-  const result = await sql<PublishRow>`select version, state, content_hash, prepared_by,
-      decided_by, published_by
+  const result = await sql<PublishRow>`select version, state, content_hash, prepared_by
     from drive_config_publish where drive_code = ${driveCode} order by version`.execute(db);
   return result.rows;
 }
@@ -958,26 +955,30 @@ export async function readRecheck(
 
 /**
  * Why the person cannot approve the re-check of the version, or null (R1-108, R14, owner answers Q1
- * and Q9): the person changed or sent its draft, or prepared, approved or published it. The roles do
- * not matter: a super admin can get the role PRB admin later. The API calls it before it reads the
- * port, and approveRecheck calls it again under the lock.
+ * and Q9): the person changed or sent its draft, or prepared, approved or published it at any time,
+ * also when another person did the step again later. The roles do not matter: a super admin can get
+ * the role PRB admin later. The API calls it before it reads the port, and approveRecheck calls it
+ * again under the lock.
  */
 export async function recheckApproverRefusal(
   db: Db,
   driveCode: string,
-  entry: Pick<VersionEntry, 'version' | 'contentHash' | 'preparedBy' | 'decidedBy' | 'publishedBy'>,
+  entry: Pick<VersionEntry, 'version' | 'contentHash'>,
   actorId: string,
 ): Promise<'approver_changed_draft' | 'approver_took_part' | null> {
   if (await changedDraft(db, driveCode, entry.version, entry.contentHash, actorId)) {
     return 'approver_changed_draft';
   }
-  const persons = [entry.preparedBy, entry.decidedBy, entry.publishedBy];
+  // The database keeps the list (0038): a new prepare or a new publish removes nobody from it.
+  const found = await sql<{ persons: string[] }>`select persons from drive_config_publish
+    where drive_code = ${driveCode} and version = ${entry.version}`.execute(db);
+  const persons = found.rows[0]?.persons ?? [];
   return persons.includes(actorId.toLowerCase()) ? 'approver_took_part' : null;
 }
 
 /**
  * The checks of a re-check decision: the state `awaiting_recheck` and the open list. It also gives
- * the state of the drive, the hash of the content and the publish row: only the approval needs them.
+ * the state of the drive and the hash of the content: only the approval needs them.
  */
 async function recheckContext(
   trx: Trx,
@@ -989,7 +990,6 @@ async function recheckContext(
       open: OpenRecheck;
       driveState: DriveState;
       contentHash: string;
-      own: PublishRow;
     }
   | Refused
 > {
@@ -1002,8 +1002,7 @@ async function recheckContext(
   if (!context.ok) {
     return context;
   }
-  const { own } = context;
-  if (own?.state !== 'awaiting_recheck') {
+  if (context.state !== 'awaiting_recheck') {
     return invalidState(context.state);
   }
   const open = await openRecheck(trx, driveCode, version);
@@ -1014,7 +1013,6 @@ async function recheckContext(
         open,
         driveState: context.driveState,
         contentHash: context.row.content_hash,
-        own,
       };
 }
 
@@ -1041,19 +1039,8 @@ export async function approveRecheck(
   if (!context.ok) {
     return context;
   }
-  const { open, own, contentHash } = context;
-  const refusal = await recheckApproverRefusal(
-    trx,
-    driveCode,
-    {
-      version,
-      contentHash,
-      preparedBy: own.prepared_by,
-      decidedBy: own.decided_by,
-      publishedBy: own.published_by,
-    },
-    actorId,
-  );
+  const { open, contentHash } = context;
+  const refusal = await recheckApproverRefusal(trx, driveCode, { version, contentHash }, actorId);
   if (refusal !== null) {
     return refuse(refusal);
   }

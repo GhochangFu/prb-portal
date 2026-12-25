@@ -49,6 +49,8 @@ export interface DriveConfigPublishTable {
   withdrawn_by: string | null;
   withdrawn_at: Date | null;
   withdrawal_reason: string | null;
+  /** All persons who were ever in the 3 columns prepared_by, decided_by and published_by (0038). */
+  persons: ColumnType<string[], never, never>;
 }
 
 /** Each re-check list of a corrigendum (`drive_config_recheck`, R1-29). */
