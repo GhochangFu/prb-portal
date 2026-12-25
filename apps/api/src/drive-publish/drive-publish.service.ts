@@ -180,7 +180,7 @@ function optionalReason(reason: string | undefined): string | null {
 
 // The reason of a route that needs one: no reason, an empty reason or only white space gives 422
 // reason_required.
-function requiredReason(reason: string | undefined): string {
+export function requiredReason(reason: string | undefined): string {
   const text = optionalReason(reason);
   if (text === null) throw new CodedHttpException(422, 'reason_required');
   return text;

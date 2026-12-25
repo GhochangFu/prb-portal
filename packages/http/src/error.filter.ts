@@ -126,6 +126,10 @@ export type HttpErrorCode =
   | 'file_invalid' // 422: the body also has code and params
   | 'too_many_uploads' // 429: with Retry-After
   | 'storage_unavailable' // 503: the file store does not answer; try again later
+  // The official PDF of an advertisement (R1-131).
+  | 'official_pdf_waiting' // 409: a PDF of the drive waits for the approval
+  | 'official_pdf_changed' // 409: the PDF does not have the state that the person saw
+  | 'approver_is_uploader' // 403: another super admin must approve the PDF
   // The codes of the upload declarations (R1-60).
   | 'declaration_not_found' // 404
   | 'declaration_outdated' // 409: the text version is not the current text version

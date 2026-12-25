@@ -43,7 +43,7 @@ export const FILE_OBJECT_TYPE = 'application_file';
 const LINK_WINDOW_MS = 3_600_000;
 
 // The Retry-After of a store or a drive database that does not answer.
-const RETRY_SECONDS = 30;
+export const RETRY_SECONDS = 30;
 
 // The partial unique index of the checked file of a slot (migration 0008).
 const CHECKED_SLOT_INDEX = 'application_file_checked_slot_key';
@@ -83,8 +83,8 @@ export function fileInvalid(code: string, params: FileParams = {}): CodedHttpExc
  *  undefined: the key has no object (the row stays pending). */
 export async function checkObject(
   store: FileStore,
-  row: FileRow,
-  slot: UploadSlot,
+  row: Pick<FileRow, 'objectKey' | 'contentType' | 'sizeBytes' | 'sha256'>,
+  slot: Pick<UploadSlot, 'limits'>,
 ): Promise<FileCheck | undefined> {
   const size = await store.sizeOf(row.objectKey);
   if (size === undefined) return undefined;
@@ -108,7 +108,7 @@ export async function checkObject(
 }
 
 // The seconds until the oldest link of the hour is 1 hour old (at least 1).
-function retryAfterOf(oldest: Date | null, now: Date): number {
+export function retryAfterOf(oldest: Date | null, now: Date): number {
   if (oldest === null) return LINK_WINDOW_MS / 1000;
   return Math.max(1, Math.ceil((oldest.getTime() + LINK_WINDOW_MS - now.getTime()) / 1000));
 }

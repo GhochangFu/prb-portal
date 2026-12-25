@@ -91,7 +91,7 @@ const remove = (uploadId: string, actorId = sb) =>
 async function waiting(): Promise<string> {
   const id = newId();
   expect(await start(id)).toEqual({ ok: true });
-  expect(await settle(id)).toEqual({ ok: true, state: 'waiting' });
+  expect(await settle(id)).toEqual({ ok: true, state: 'waiting', changed: true });
   return id;
 }
 
@@ -173,19 +173,19 @@ describe('R1-131 the store of the official PDF', () => {
     // The same confirm again changes nothing and gives the same answer.
     const won = (await stateOf(a)) === 'waiting' ? a : b;
     const lost = won === a ? b : a;
-    expect(await settle(won)).toEqual({ ok: true, state: 'waiting' });
+    expect(await settle(won)).toEqual({ ok: true, state: 'waiting', changed: false });
     expect(await settle(lost)).toEqual({ ok: false, code: 'official_pdf_waiting' });
   });
 
   it('TC-R1-131-11 a refused file stays refused', async () => {
     const id = newId();
     await start(id);
-    expect(await settle(id, 'wrong_type')).toEqual({ ok: true, state: 'refused' });
+    expect(await settle(id, 'wrong_type')).toMatchObject({ state: 'refused', changed: true });
     expect(await readPdfUpload(admin, CODE, id)).toMatchObject({
       state: 'refused',
       refusalCode: 'wrong_type',
     });
-    expect(await settle(id)).toEqual({ ok: true, state: 'refused' });
+    expect(await settle(id)).toMatchObject({ state: 'refused', changed: false });
     expect(await approve(id)).toEqual({ ok: false, code: 'official_pdf_changed' });
     expect(await remove(id)).toEqual({ ok: false, code: 'official_pdf_changed' });
   });

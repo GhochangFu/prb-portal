@@ -174,19 +174,21 @@ export async function startPdfUpload(
 
 /**
  * The result of the check of the stored file: `waiting`, or `refused` with a code. Only the uploader
- * can send it. An upload that already has a result keeps it: the answer has its state.
+ * can send it. An upload that already has a result keeps it: `state` is this state and `changed` is
+ * false.
  */
 export async function settlePdfUpload(
   trx: Trx,
   input: Step & { refusalCode: string | null },
 ): Promise<
-  { ok: true; state: OfficialPdfState } | Refused<'upload_not_found' | 'official_pdf_waiting'>
+  | { ok: true; state: OfficialPdfState; changed: boolean }
+  | Refused<'upload_not_found' | 'official_pdf_waiting'>
 > {
   const { driveCode, uploadId, refusalCode, now } = input;
   await lockDrive(trx, driveCode);
   const pdf = await readPdfUpload(trx, driveCode, uploadId);
   if (pdf?.uploadedBy !== input.actorId) return refuse('upload_not_found');
-  if (pdf.state !== 'pending') return { ok: true, state: pdf.state };
+  if (pdf.state !== 'pending') return { ok: true, state: pdf.state, changed: false };
   if (refusalCode === null && (await hasWaiting(trx, driveCode))) {
     return refuse('official_pdf_waiting');
   }
@@ -194,7 +196,7 @@ export async function settlePdfUpload(
   await sql`update drive_official_pdf
     set state = ${state}, refusal_code = ${refusalCode}, checked_at = ${now}
     where drive_code = ${driveCode} and upload_id = ${uploadId}`.execute(trx);
-  return { ok: true, state };
+  return { ok: true, state, changed: true };
 }
 
 /**
