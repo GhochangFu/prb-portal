@@ -1,6 +1,6 @@
 // R1-122: the key names of the wait times and of the limit of the day.
 import { describe, expect, it } from 'vitest';
-import { PURPOSES, otpCooldownKey, otpRecipientDayCounterKey } from '../src/index.js';
+import { PURPOSES, indianDay, otpCooldownKey, otpRecipientDayCounterKey } from '../src/index.js';
 
 const HASH = 'ab'.repeat(32);
 
@@ -17,5 +17,16 @@ describe('the key names of the limits of a recipient', () => {
 
   it('TC-R1-122-07 (key) the counter of the day has its own name', () => {
     expect(otpRecipientDayCounterKey(HASH, 20794)).toBe(`otp:rcpt-day:${HASH}:20794`);
+  });
+
+  it('TC-R1-122-07 (day) a day is from 00:00 IST to 00:00 IST', () => {
+    const end = Date.parse('2026-12-07T18:30:00.000Z');
+    const first = indianDay(new Date(end - 86_400_000));
+    expect(first.endMs).toBe(end);
+    expect(indianDay(new Date(end - 1))).toEqual(first);
+    expect(indianDay(new Date(end))).toEqual({
+      number: first.number + 1,
+      endMs: end + 86_400_000,
+    });
   });
 });

@@ -66,8 +66,8 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     const app = await w.candidate();
     expectAccepted(await app.post(REQUEST, sms('9876500001')));
     w.at(60);
-    // The day ends at 00:00 UTC, 14 hours after the first request.
-    expectLimited(await app.post(REQUEST, sms('9876500001')), 14 * 3600 - 60);
+    // The day ends at 00:00 IST, 8 hours 30 minutes after the first request.
+    expectLimited(await app.post(REQUEST, sms('9876500001')), 30_600 - 60);
     expectAccepted(await app.post(REQUEST, sms('9876500003')));
   });
 

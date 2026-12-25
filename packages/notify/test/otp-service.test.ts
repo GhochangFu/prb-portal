@@ -434,8 +434,8 @@ describe('the OTP service on Redis', () => {
       w.at(Math.floor(index / 5) * 3600 + (index % 5) * 60);
       expect(await request(index % 2 === 0 ? {} : reset)).toEqual(ACCEPTED);
     }
-    // The day ends at 00:00 UTC, 14 hours after T0. The limit of 1 hour is free again.
-    const day = 14 * 3600;
+    // The day ends at 00:00 IST, 8 hours 30 minutes after T0. The limit of 1 hour is free again.
+    const day = 30_600;
     w.at(3 * 3600);
     const before = await w.dump();
     for (const change of [{}, reset]) {
