@@ -51,3 +51,11 @@ Each task: a red commit with the tests, then a green commit.
 
 - The store settings of production (R1-32): the origin of the console must be in the CORS of the files bucket.
 - A virus scan: there is none in the system now. It is an owner question.
+
+## Item gate
+
+- Run 1: all "important" findings about the code and the tests are repaired.
+- Run 2: 1 "important" finding and 4 nits. 3 nits are repaired. The nit about design §12.1 waits for the owner (Q7).
+- The open "important" finding: the browser tests TC-R1-131-28 and 33 came after the page code (commit
+  `2a46a6a`). A correction needs a new history of the branch, which is not permitted. It waits for the owner
+  (Q8), as in R1-104. **The gate has not passed.** It runs again after the answer.
