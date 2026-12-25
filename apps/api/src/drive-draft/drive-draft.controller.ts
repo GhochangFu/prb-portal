@@ -8,12 +8,17 @@ import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
+import { requireRecentFactor } from '../staff/session/recent-factor.store.js';
+import type { StaffRuntime } from '../staff/staff.runtime.js';
 import {
   AcceptResultsDto,
+  CancelSendDto,
   DiscardDraftDto,
   DraftIdPipe,
+  NextVersionDto,
   SaveBasicDto,
   SaveSeatMatrixDto,
+  SendDraftDto,
   StartDraftDto,
   type DraftBody,
   type DraftCheckBody,
@@ -28,6 +33,7 @@ function callOf(req: Request): DraftCall {
     actor: staffOf(req).account,
     auditOf: (action: AuditAction) => auditContextOf(req, action),
     requestId: requestIdOf(req),
+    requireRecentFactor: (runtime: StaffRuntime) => requireRecentFactor(runtime, req),
   };
 }
 
@@ -107,6 +113,42 @@ export class DriveDraftController {
     @Req() req: Request,
   ): Promise<DraftBody> {
     return this.drafts.accept(callOf(req), id, body);
+  }
+
+  // The checked draft goes to the process that records it. The service needs a new second factor.
+  @StaffSession()
+  @Post(':id/send')
+  @HttpCode(200)
+  send(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: SendDraftDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.send(callOf(req), id, body);
+  }
+
+  // Only a request that waits. The draft is open again.
+  @StaffSession()
+  @Post(':id/send/cancel')
+  @HttpCode(200)
+  cancelSend(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: CancelSendDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.cancelSend(callOf(req), id, body);
+  }
+
+  // The drive got the version of the draft in another way.
+  @StaffSession()
+  @Post(':id/next-version')
+  @HttpCode(200)
+  nextVersion(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: NextVersionDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.nextVersion(callOf(req), id, body);
   }
 
   // The draft gets the state discarded. No row is deleted.

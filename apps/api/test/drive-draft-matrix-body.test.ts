@@ -185,6 +185,13 @@ describe('the body of the seat matrix', () => {
     ]) {
       expectError(await send(body, JSON_TYPE), 400, 'bad_request');
     }
+    // With no body, the login check answers first, as for each other route.
+    const empty = (headers: Record<string, string>) =>
+      request(w.M.server)
+        .post(matrixOf(draft.id))
+        .set({ Origin: CONSOLE_ORIGIN, 'X-Forwarded-For': IPA, ...headers });
+    expectError(await empty({}), 401, 'unauthorized');
+    expectError(await empty({ Cookie: cookie }), 400, 'bad_request');
     await nothingWritten(w, before);
     const good = {
       'Content-Type': 'Application/JSON; charset=utf-8',

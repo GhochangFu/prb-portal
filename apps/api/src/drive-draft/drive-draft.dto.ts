@@ -11,8 +11,9 @@ import type {
   DraftSeatMatrix,
   DraftWarningCode,
   SeatMatrixInput,
+  SendView,
 } from '@prb/drive-config/draft';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -374,6 +375,35 @@ export class AcceptResultsDto {
   candidateIds!: string[];
 }
 
+export class SendDraftDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  // As the reason of an accept.
+  @IsOptional()
+  @IsString()
+  @NotContains('\u0000')
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
+}
+
+// The page names the request, so an old page cannot cancel a newer one.
+export class CancelSendDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @IsString()
+  @Matches(DRAFT_ID)
+  requestId!: string;
+}
+
+export class NextVersionDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+}
+
 // ---- The answers. ----
 
 export interface Person {
@@ -395,11 +425,25 @@ export interface DraftSummary {
   updatedAt: string;
 }
 
+export interface DraftRequest extends Pick<
+  SendView,
+  'id' | 'state' | 'version' | 'resultCode' | 'expectedVersion'
+> {
+  requestedBy: Person;
+  requestedAt: string;
+  finishedAt: string | null;
+}
+
 export interface DraftBody extends DraftSummary {
   writers: Person[];
   basic: DraftBasic;
   otherParts: DraftOtherParts;
   warnings: { code: DraftWarningCode }[];
+  // The newest request to record the draft. The reason is not in it.
+  request: DraftRequest | null;
+  database: 'none' | 'creating' | 'ready' | 'failed';
+  // The highest version of the drive, when the draft does not contain it.
+  newerVersion: number | null;
 }
 
 // The open drafts, the newest change first.

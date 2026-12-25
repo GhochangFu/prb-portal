@@ -78,6 +78,7 @@ describe('the next version of a draft', () => {
     const rules = tree.rules as JsonObject;
     expect(await draft.tree()).toStrictEqual({
       ...tree,
+      version: 5,
       rules: { ...rules, version: `${CODE}.v5` },
     });
     const [set] = (await draftRows(w)).testSets;

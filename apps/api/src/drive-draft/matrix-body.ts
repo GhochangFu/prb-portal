@@ -10,6 +10,10 @@ export const MATRIX_BODY_MAX_BYTES = 512 * 1024;
 // The router ignores the letter case and a last slash too.
 const MATRIX_PATH = /^\/admin\/v1\/drive-drafts\/[^/]+\/seat-matrix\/?$/i;
 
+function hasBody({ headers }: Request): boolean {
+  return headers['transfer-encoding'] !== undefined || Number(headers['content-length'] ?? 0) !== 0;
+}
+
 function hasPlainJson(req: Request): boolean {
   const type = req.headers['content-type']?.split(';')[0]?.trim().toLowerCase();
   const encoding = req.headers['content-encoding']?.trim().toLowerCase();
@@ -27,7 +31,8 @@ function objectOf(bytes: Buffer): object | undefined {
 }
 
 export function seatMatrixBody(req: Request, _res: Response, next: NextFunction): void {
-  if (req.method !== 'POST' || !MATRIX_PATH.test(req.path)) {
+  // With no body, the guard and the check of the body give the answer.
+  if (req.method !== 'POST' || !MATRIX_PATH.test(req.path) || !hasBody(req)) {
     next();
     return;
   }

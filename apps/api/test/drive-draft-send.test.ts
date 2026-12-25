@@ -235,7 +235,7 @@ describe('the send of a draft', () => {
         await expect(
           update((trx) => query.execute(trx)),
           `update ${String(index)}`,
-        ).rejects.toMatchObject({ code: '42501' });
+        ).rejects.toMatchObject({ code: '42501', message: 'drive_config_draft_not_open' });
       }
     } finally {
       await db.destroy();
@@ -352,14 +352,7 @@ describe('the limit of the sends', () => {
     const sa1 = w.account('SA1').account.id;
     await w.pg.guardOff(CENTRAL, (c) =>
       c.query(
-        `insert into public.drive_config_record_request (draft_id, drive_code, version,
-           draft_revision, content_hash, candidates_hash, requested_by, requested_at, reason,
-           state, finished_at, result_code)
-         select $1, 'kp_cons_2027', 1, 1, repeat('a', 64), repeat('b', 64), $2,
-           now() - interval '23 hours' + n * interval '1 minute', 'Order 12/2026',
-           case when n % 2 = 0 then 'cancelled' else 'refused' end, now(),
-           case when n % 2 = 0 then null else 'invalid_config' end
-         from generate_series(1, 20) n`,
+        "insert into public.drive_config_record_request (draft_id, drive_code, version, draft_revision, content_hash, candidates_hash, requested_by, requested_at, reason, state, finished_at, result_code) select $1, 'kp_cons_2027', 1, 1, repeat('a', 64), repeat('b', 64), $2, now() - interval '23 hours' + n * interval '1 minute', 'Order 12/2026', case when n % 2 = 0 then 'cancelled' else 'refused' end, now(), case when n % 2 = 0 then null else 'invalid_config' end from generate_series(1, 20) n",
         [draft.id, sa1],
       ),
     );
@@ -385,9 +378,7 @@ describe('the limit of the sends', () => {
     // The first of the 20 is older than 24 hours now.
     await w.pg.guardOff(CENTRAL, (c) =>
       c.query(
-        `update public.drive_config_record_request set requested_at = requested_at - interval '2 hours'
-         where id = (select id from public.drive_config_record_request where requested_by = $1
-           order by requested_at limit 1)`,
+        "update public.drive_config_record_request set requested_at = requested_at - interval '2 hours' where id = (select id from public.drive_config_record_request where requested_by = $1 order by requested_at limit 1)",
         [sa1],
       ),
     );
