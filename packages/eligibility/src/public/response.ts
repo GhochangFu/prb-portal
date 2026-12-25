@@ -1,7 +1,7 @@
 // The check of the answer of GET /candidate/v1/public/drives where the portal receives it (R1-97).
 // As parseDriveListResponse: a key that a newer API adds is dropped; the enums stay strict.
 import { z } from 'zod';
-import type { PublicDrivesResponse } from './types.js';
+import type { PublicAdvertisementsResponse, PublicDrivesResponse } from './types.js';
 
 const dateTime = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
@@ -18,15 +18,21 @@ const dates = z.object({
   closesAtInstant: dateTime,
 });
 
-const publicDrive = dates.extend({
+const localText = z.object({ en: z.string(), bn: z.string() });
+
+const driveFacts = dates.extend({
   driveCode: z.string(),
-  names: z.object({ en: z.string(), bn: z.string() }),
+  names: localText,
   advertisementNo: z.string(),
-  window: z.enum(['open', 'upcoming', 'closed']),
   fee: z.object({ minPaise: count, maxPaise: count }).nullable(),
-  editWindow: dates.extend({ state: z.enum(['not_open', 'open']) }).nullable(),
+  editWindow: dates.nullable(),
   uploads: z.object({ photo: imageRule, signature: imageRule, documents: z.array(documentRule) }),
   newVersionAt: dateTime.nullable(),
+});
+
+const publicDrive = driveFacts.extend({
+  window: z.enum(['open', 'upcoming', 'closed']),
+  editWindow: dates.extend({ state: z.enum(['not_open', 'open']) }).nullable(),
 });
 
 const publicDrivesResponse = z.object({ now: dateTime, drives: z.array(publicDrive) });
@@ -34,5 +40,39 @@ const publicDrivesResponse = z.object({ now: dateTime, drives: z.array(publicDri
 /** The answer, or `null` when it has another shape. */
 export function parsePublicDrivesResponse(value: unknown): PublicDrivesResponse | null {
   const result = publicDrivesResponse.safeParse(value);
+  return result.success ? result.data : null;
+}
+
+const publicAdvertisement = driveFacts.extend({
+  ageOn: z.iso.date().nullable(),
+  ages: z.array(
+    z.object({
+      who: localText.nullable(),
+      minYears: count,
+      maxYears: count,
+      minServiceYears: count.nullable(),
+      minAgeAfterService: count.nullable(),
+    }),
+  ),
+  fees: z.array(z.object({ who: localText.nullable(), paise: count.nullable() })),
+  choices: z.array(z.object({ label: localText, options: z.array(localText) })),
+  rules: z.array(localText),
+  moreRules: z.boolean(),
+  documents: z.array(
+    z.object({ label: localText, when: localText.nullable(), file: documentRule }),
+  ),
+  posts: z.array(z.object({ names: localText, total: count })),
+});
+
+const publicAdvertisementsResponse = z.object({
+  now: dateTime,
+  advertisements: z.array(publicAdvertisement),
+});
+
+/** R1-103: the answer of GET /candidate/v1/public/advertisements, or `null` as above. */
+export function parsePublicAdvertisementsResponse(
+  value: unknown,
+): PublicAdvertisementsResponse | null {
+  const result = publicAdvertisementsResponse.safeParse(value);
   return result.success ? result.data : null;
 }

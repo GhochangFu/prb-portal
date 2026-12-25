@@ -1,6 +1,6 @@
 // The public facts of 1 advertisement (R1-103): the age limits, the fee rows, the rules, the
 // documents, the posts, the state at a time and the check of the answer.
-import type { LocalText, RuleConfig } from '@prb/rules';
+import type { Condition, LocalText, RuleConfig } from '@prb/rules';
 import { describe, expect, it } from 'vitest';
 import {
   GENERIC_GROUP_TEXT,
@@ -39,8 +39,8 @@ function withRules(edit: (rules: JsonObject, config: JsonObject) => void): Loade
   });
 }
 
-const SC_ST = { op: 'in', field: 'category', values: ['C', 'T'] };
-const IS_SC = { op: 'eq', field: 'category', value: 'C' };
+const SC_ST: Condition = { op: 'in', field: 'category', values: ['C', 'T'] };
+const IS_SC: Condition = { op: 'eq', field: 'category', value: 'C' };
 
 function enOf(rows: readonly { who: LocalText | null }[]): (string | null)[] {
   return rows.map((row) => row.who?.en ?? null);
@@ -99,18 +99,17 @@ describe('the public facts of an advertisement', () => {
   });
 
   it('TC-R1-103-02 the fee rows', () => {
-    const online = { online: 100 };
+    // The loader needs the channel `online` in each row; the type of the rules does not.
+    const drive = repoDrive('wbp_cons_2024');
     const row = { applicationFee: 5000, processingCharge: 1000 };
-    const drive = withRules((rules) => {
-      rules.fee = {
-        rows: [
-          { id: 'a', when: SC_ST, ...row, channels: { esahaj: 2300 } },
-          { id: 'b', ...row, channels: online },
-          { id: 'c', when: IS_SC, ...row, channels: online },
-        ],
-      };
-    });
-    expect(ad(drive).fees).toEqual([
+    const rows = [
+      { id: 'a', when: SC_ST, ...row, channels: { esahaj: 2300 } },
+      { id: 'b', ...row, channels: { online: 100 } },
+      { id: 'c', when: IS_SC, ...row, channels: { online: 100 } },
+    ];
+    const rules = { ...drive.rules, fee: { rows } };
+    const { advertisement } = publicAdvertisementOf(drive.facts, rules, null);
+    expect(advertisement.fees).toEqual([
       {
         who: { en: 'Category is SC or ST', bn: 'শ্রেণি হল তফসিলি জাতি বা তফসিলি উপজাতি' },
         paise: null,

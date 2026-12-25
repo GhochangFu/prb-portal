@@ -9,7 +9,7 @@ import type { PublicDrive, PublicDriveFacts, PublicEditDates, PublicWindow } fro
 
 const WINDOW_ORDER: Record<PublicWindow, number> = { open: 0, upcoming: 1, closed: 2 };
 
-function editDatesOf(window: PublicEditDates): PublicEditDates {
+export function editDatesOf(window: PublicEditDates): PublicEditDates {
   return {
     opensAt: window.opensAt,
     closesAt: window.closesAt,
@@ -18,7 +18,7 @@ function editDatesOf(window: PublicEditDates): PublicEditDates {
   };
 }
 
-function documentRuleOf(rule: DocumentUploadRule): DocumentUploadRule {
+export function documentRuleOf(rule: DocumentUploadRule): DocumentUploadRule {
   return {
     contentTypes: [...rule.contentTypes].sort(),
     minBytes: rule.minBytes,
