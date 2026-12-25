@@ -1,6 +1,7 @@
 // The compare of a draft with its source version (R1-108; security review, finding 1): the recorder
 // trusts no value of the API. Each permitted path is in this file, each other difference is found.
-// Pure. The loader and the test candidates judge the permitted values.
+// Pure. The loader and the test candidates judge the permitted values. The values of `expected` are
+// permitted: a value or an optional key that lost its test is an open change of `runDraft` (R8, R32).
 import type { Json } from '@prb/drives';
 import type { SourceTexts } from './results.js';
 import { isTree, treeOf } from './tree.js';

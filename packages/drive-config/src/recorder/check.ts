@@ -40,7 +40,7 @@ export function runCheck(task: CheckTask): CheckAnswer {
   if (!prepared.ok) {
     return { ok: false, code: prepared.code };
   }
-  // The area codes, and an amount that lost its test (R8): `record` does not see these 2.
+  // The area codes, and a value that lost its test (R8, R32): `record` does not see these 2.
   const run = runDraft({ driveCode, version, config, candidates, openPoints, areaCodes, source });
   if (!run.ok) {
     return { ok: false, code: 'invalid_config' };

@@ -66,16 +66,38 @@ function expectedFee(entry: Tree | undefined): Tree {
 }
 
 /**
- * The entries of a result list with their 2 keys, and with the optional key only where the expected
- * list has an entry with the same first key and with the optional key.
+ * The 2 lists of an expected result and the keys of an entry. The runner tests the third key only
+ * where the expected entry has it.
  */
-function listValue(
-  expected: Json,
-  actual: Json,
-  [first, second, optional]: [string, string, string],
-): Json {
-  const wanted = (Array.isArray(expected) ? expected : []).filter(isTree);
-  return (Array.isArray(actual) ? actual : []).filter(isTree).map((entry) => {
+const LIST_KEYS = {
+  fieldErrors: ['path', 'code', 'params'],
+  rules: ['ruleId', 'outcome', 'limits'],
+} as const;
+type ListPath = keyof typeof LIST_KEYS;
+
+function isListPath(path: string): path is ListPath {
+  return Object.hasOwn(LIST_KEYS, path);
+}
+
+/** The entries of a list, or no entry. */
+function listOf(value: Json | undefined): Tree[] {
+  return (Array.isArray(value) ? value : []).filter(isTree);
+}
+
+/** The list of an expected result in a candidate entry. */
+function expectedList(entry: Tree | undefined, path: ListPath): Tree[] {
+  const expected = entry?.expected;
+  return listOf(isTree(expected) ? expected[path] : undefined);
+}
+
+/**
+ * The entries of a result list with their 2 keys, and with the optional key only where an entry of
+ * `wanted` (the expected list of the draft and of the source) has the same first key and the
+ * optional key.
+ */
+function listValue(path: ListPath, wanted: Tree[], actual: Json): Tree[] {
+  const [first, second, optional] = LIST_KEYS[path];
+  return listOf(actual).map((entry) => {
     const value: Tree = { [first]: entry[first] ?? null, [second]: entry[second] ?? null };
     const extra = entry[optional];
     const tested = wanted.some(
@@ -89,20 +111,41 @@ function listValue(
 }
 
 /** The value that an accept writes for a difference of the runner. */
-function newValue({ path, expected, actual }: Mismatch): Json {
-  switch (path) {
-    case 'rules':
-      return listValue(expected, actual, ['ruleId', 'outcome', 'limits']);
-    case 'fieldErrors':
-      return listValue(expected, actual, ['path', 'code', 'params']);
-    case 'fee':
-      // The whole fee: `{ code, params }` or `{ rowId, online, esahaj }`, with no empty key.
-      return Object.fromEntries(
-        Object.entries(isTree(actual) ? actual : {}).filter(([, value]) => value !== null),
-      );
-    default:
-      return actual;
+function newValue({ path, expected, actual }: Mismatch, source: Tree | undefined): Json {
+  if (isListPath(path)) {
+    return listValue(path, [...listOf(expected), ...expectedList(source, path)], actual);
   }
+  if (path === 'fee') {
+    // The whole fee: `{ code, params }` or `{ rowId, online, esahaj }`, with no empty key.
+    return Object.fromEntries(
+      Object.entries(isTree(actual) ? actual : {}).filter(([, value]) => value !== null),
+    );
+  }
+  return actual;
+}
+
+/**
+ * Rule R32: the limits of a rule or the parameters of a field error that the source tests and the
+ * draft does not test. The runner gives no difference for an absent key. A key that the result does
+ * not have is not lost: an accept cannot write it.
+ */
+function lostListKey(
+  path: ListPath,
+  result: CandidateResult,
+  entry: Tree | undefined,
+  source: Tree | undefined,
+): ResultChange | null {
+  const [first, , optional] = LIST_KEYS[path];
+  const draft = expectedList(entry, path);
+  const before = expectedList(source, path);
+  const full = listValue(path, [...draft, ...before], result[path] as unknown as Json);
+  const count = (list: Tree[], key: Json | undefined): number =>
+    list.filter((item) => item[first] === key && Object.hasOwn(item, optional)).length;
+  // The source can test the key of only 1 of 2 entries with the same first key.
+  const lost = full.some(({ [first]: key }) => {
+    return count(draft, key) < Math.min(count(before, key), count(full, key));
+  });
+  return lost ? { path, old: draft, new: full } : null;
 }
 
 function esahajOf(fee: CandidateFee): number | undefined {
@@ -146,19 +189,24 @@ function changesOf(input: CheckInput, report: RunnerReport): ChangedCandidate[] 
   const sourceOff = isTree(sourceEsahaj) && sourceEsahaj.enabled === false;
   const found = new Map<string, ResultChange[]>();
   for (const mismatch of report.mismatches) {
-    const changes = found.get(mismatch.candidateId) ?? [];
-    changes.push({ path: mismatch.path, old: mismatch.expected, new: newValue(mismatch) });
-    found.set(mismatch.candidateId, changes);
+    const { candidateId, path, expected } = mismatch;
+    const changes = found.get(candidateId) ?? [];
+    changes.push({ path, old: expected, new: newValue(mismatch, sources.get(candidateId)) });
+    found.set(candidateId, changes);
   }
   return report.results.flatMap((result) => {
     const { id } = result;
     const entry = entries.get(id);
-    const changes = found.get(id) ?? [];
-    const lost = lostEsahaj(result, expectedFee(entry), sources.get(id), sourceOff);
-    if (lost !== null) {
-      changes.push(lost);
-      changes.sort((a, b) => (a.path < b.path ? -1 : 1));
-    }
+    const source = sources.get(id);
+    const differences = found.get(id) ?? [];
+    const lost = [
+      lostEsahaj(result, expectedFee(entry), source, sourceOff),
+      // A list with a difference already has a new value with each key.
+      ...(['fieldErrors', 'rules'] as const)
+        .filter((path) => !differences.some((change) => change.path === path))
+        .map((path) => lostListKey(path, result, entry, source)),
+    ].filter((change) => change !== null);
+    const changes = [...differences, ...lost].sort((a, b) => (a.path < b.path ? -1 : 1));
     const note = typeof entry?.note === 'string' ? entry.note : '';
     return changes.length === 0 ? [] : [{ id, note, changes }];
   });
