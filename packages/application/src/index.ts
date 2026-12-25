@@ -1,8 +1,14 @@
 // The entry `@prb/application`: all of `./form`, and the functions that use @prb/eligibility.
 export * from './form.js';
 export { profileFormValues } from './profile-values.js';
-export { editedProfileValues, parseEditBody, planEdit } from './edit.js';
-export type { EditBody, EditPlan } from './edit.js';
+export {
+  editedProfileValues,
+  parseEditBody,
+  parseEditChanges,
+  planEdit,
+  requiredDocumentsOfEdit,
+} from './edit.js';
+export type { EditBody, EditChanges, EditPlan } from './edit.js';
 export { buildDraftView, sectionStates } from './view.js';
 export { auditValuesOf } from './audit.js';
 export type { AuditValues } from './audit.js';

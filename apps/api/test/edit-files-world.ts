@@ -12,7 +12,7 @@ import type { ProfileWorld } from './profile-world.js';
 type JsonObject = Record<string, unknown>;
 
 export const CASTE = 'document.caste_cert';
-export const ORG = 'document.org_cert';
+export const SERVICE_CERT = 'document.service_cert';
 
 /** The change of the category from General to OBC: it makes caste_cert necessary. */
 export const TO_O = { category: 'O' };

@@ -1,4 +1,6 @@
-// The bodies of the file routes (R1-15). A body has exactly the keys of its form, else null (400).
+// The bodies of the file routes (R1-15) and of the uploads of the edit window (R1-85). A body has
+// exactly the keys of its form, else null (400).
+import { parseEditChanges, type EditChanges } from '@prb/application';
 
 export interface LinkBody {
   slot: string;
@@ -49,6 +51,15 @@ export function parseLinkBody(body: unknown): LinkBody | null {
   if (sizeBytes < 0 || sizeBytes > MAX_SIZE) return null;
   if (!isSha256(sha256)) return null;
   return { slot, contentType, sizeBytes, sha256 };
+}
+
+/** The link body with the version of the application and the changes of the edit (R1-85). */
+export function parseEditLinkBody(body: unknown): (LinkBody & EditChanges) | null {
+  if (!isRecord(body)) return null;
+  const { version, changes, ...file } = body;
+  const link = parseLinkBody(file);
+  const edit = parseEditChanges({ version, changes });
+  return link === null || edit === null ? null : { ...link, ...edit };
 }
 
 /** The form of an upload ID (newUploadId of @prb/files: 26 characters of base32). */

@@ -45,7 +45,7 @@ export const DF = 't_nofields_2024';
 export const DFEE = 't_fee_2024';
 /** TC-R1-22-91 (owner review Q12): D_E with the document caste_cert for the categories C, T, O. */
 export const DDOC = 't_edoc_2024';
-/** R1-85: DDOC with 2 edits and a second document, org_cert, for 1 name of the organisation. */
+/** R1-85: DDOC with 2 edits and a second document, service_cert, for 8 or more years of service. */
 export const DDOC2 = 't_edoc2_2024';
 
 // The clock values of the test-case file (UTC).
@@ -121,8 +121,8 @@ function fromV2(
   };
 }
 
-/** The value of govt_organisation that needs org_cert (DDOC2). */
-export const ORG_OF_CERT = 'Fire Services';
+/** From this value of service_years DDOC2 needs service_cert. */
+export const YEARS_OF_CERT = 8;
 
 function casteCert(): JsonObject {
   return {
@@ -163,9 +163,9 @@ export const EDIT_DRIVES = {
     (config.rules as JsonObject).documents = [
       casteCert(),
       {
-        id: 'org_cert',
-        label: { en: 'Certificate of the organisation', bn: 'সংস্থার শংসাপত্র' },
-        requiredIf: { op: 'eq', field: 'govt_organisation', value: ORG_OF_CERT },
+        id: 'service_cert',
+        label: { en: 'Service certificate', bn: 'চাকরির শংসাপত্র' },
+        requiredIf: { op: 'gte', field: 'service_years', value: YEARS_OF_CERT },
       },
     ];
   }),

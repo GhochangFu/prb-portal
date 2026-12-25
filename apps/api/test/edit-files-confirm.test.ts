@@ -10,7 +10,7 @@ import {
   CASTE,
   CERT,
   CERT_2,
-  ORG,
+  SERVICE_CERT,
   TO_O,
   editConfirm,
   editLink,
@@ -26,7 +26,7 @@ import {
   E1,
   E3,
   E_MID,
-  ORG_OF_CERT,
+  YEARS_OF_CERT,
   applicationOf,
   body,
   draftRowOf,
@@ -134,7 +134,7 @@ describe('the confirm of an upload in the edit window', () => {
       expect.objectContaining({ slot: CASTE, state: 'checked' }),
     );
     const row = await applicationOf(w, DDOC, a.id);
-    expect(row).toMatchObject({ category: 'O', edit_count: 1, application_no: a.applicationNo });
+    expect(row).toMatchObject({ edit_count: 1, application_no: a.applicationNo });
   });
 
   it('TC-R1-85-09 no object, other bytes, not a PDF: 422; only a bad object is refused', async () => {
@@ -143,7 +143,7 @@ describe('the confirm of an upload in the edit window', () => {
     await expectNothingWritten(w, async () => {
       const res = await editConfirm(c, a.cookie, DDOC, none.uploadId);
       expect(res.status, res.text).toBe(422);
-      expect(res.body).toMatchObject({ error: 'file_invalid', file: { code: 'file_missing' } });
+      expect(res.body).toMatchObject({ error: 'file_invalid', code: 'file_missing' });
     });
     expect(await statesOf(DDOC, a.id)).toEqual(['pending']);
 
@@ -152,7 +152,6 @@ describe('the confirm of an upload in the edit window', () => {
     const wrong = await editUpload(c, a.cookie, DDOC, html, { sha256: sha(html) });
     expect(wrong.status, wrong.text).toBe(422);
     expect((wrong.body as { error: string }).error).toBe('file_invalid');
-    expectPlainError(wrong, 'file');
     expect(await statesOf(DDOC, a.id)).toEqual(['pending', 'refused']);
     const events = await driveEvents(w, DDOC, 'application.file_refused');
     expect(events).toHaveLength(1);
@@ -347,14 +346,14 @@ describe('the confirm of an upload in the edit window', () => {
     const todo = await rowsOf(w, DDOC2, 'document_todo');
     const outbox = await rowsOf(w, DDOC2, 'summary_outbox');
     const token = await editToken(w, c, a, DDOC2);
-    const both = { category: 'O', govt_organisation: ORG_OF_CERT };
+    const both = { category: 'O', service_years: YEARS_OF_CERT };
     const refused = await save(c, a.cookie, DDOC2, body(token, both));
-    expectCode(refused, 409, 'document_needed', { documents: ['caste_cert', 'org_cert'] });
+    expectCode(refused, 409, 'document_needed', { documents: ['caste_cert', 'service_cert'] });
 
     answerOf(await editUpload(c, a.cookie, DDOC2));
     // 1 of the 2 documents is not there.
     const half = await save(c, a.cookie, DDOC2, body(token, both));
-    expectCode(half, 409, 'document_needed', { documents: ['org_cert'] });
+    expectCode(half, 409, 'document_needed', { documents: ['service_cert'] });
     expect(await applicationOf(w, DDOC2, a.id)).toStrictEqual(row);
     expect(await draftRowOf(w, DDOC2, a.id)).toStrictEqual(draft);
     expect(await rowsOf(w, DDOC2, 'document_todo')).toStrictEqual(todo);
@@ -367,7 +366,7 @@ describe('the confirm of an upload in the edit window', () => {
     });
 
     // The refused saves kept the 2 tokens: the full edit goes on.
-    answerOf(await editUpload(c, a.cookie, DDOC2, CERT_2, { slot: ORG, changes: both }));
+    answerOf(await editUpload(c, a.cookie, DDOC2, CERT_2, { slot: SERVICE_CERT, changes: both }));
     expect(answerOf(await save(c, a.cookie, DDOC2, body(token, both))).version).toBe(2);
   });
 

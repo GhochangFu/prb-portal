@@ -10,7 +10,7 @@ import {
   CERT,
   CERT_2,
   EDIT_FILES,
-  ORG,
+  SERVICE_CERT,
   editConfirm,
   editLink,
   editPut,
@@ -31,7 +31,7 @@ import {
   E_BEFORE,
   E_MID,
   EDIT_DRIVES,
-  ORG_OF_CERT,
+  YEARS_OF_CERT,
   again,
   body,
   call,
@@ -75,8 +75,8 @@ describe('the link of an upload in the edit window', () => {
     await expectNothingWritten(w, async () => {
       for (const over of [
         { changes: { service_years: 5 } },
-        { slot: ORG },
-        { changes: { govt_organisation: ORG_OF_CERT } },
+        { slot: SERVICE_CERT },
+        { changes: { service_years: YEARS_OF_CERT } },
       ]) {
         const res = await editLink(c, a.cookie, DDOC2, linkBody(CERT, over));
         expectCode(res, 409, 'document_not_needed');
@@ -84,8 +84,8 @@ describe('the link of an upload in the edit window', () => {
       }
     });
     // Each of the 2 documents of 1 change gets a link.
-    const both = { category: 'O', govt_organisation: ORG_OF_CERT };
-    for (const slot of [CASTE, ORG]) {
+    const both = { category: 'O', service_years: YEARS_OF_CERT };
+    for (const slot of [CASTE, SERVICE_CERT]) {
       const res = await editLink(c, a.cookie, DDOC2, linkBody(CERT, { slot, changes: both }));
       expect(linkOf(res).slot).toBe(slot);
     }
@@ -253,7 +253,7 @@ describe('the link of an upload in the edit window', () => {
       for (const [over, code] of cases) {
         const res = await editLink(c, a.cookie, DDOC, linkBody(CERT, over));
         expect(res.status, res.text).toBe(422);
-        expect(res.body).toMatchObject({ error: 'file_invalid', file: { code } });
+        expect(res.body).toMatchObject({ error: 'file_invalid', code });
       }
     });
     expect(await rowsOfSlot(DDOC, a.id)).toEqual([]);
@@ -269,7 +269,7 @@ describe('the link of an upload in the edit window', () => {
     });
     await expectNothingWritten(w, async () => {
       const small = await editLink(c, a.cookie, DDOC, linkBody(CERT, { sizeBytes: 20480 }));
-      expect(small.body).toMatchObject({ error: 'file_invalid', file: { code: 'too_small' } });
+      expect(small.body).toMatchObject({ error: 'file_invalid', code: 'too_small' });
     });
     expect(linkOf(await editLink(c, a.cookie, DDOC, linkBody())).slot).toBe(CASTE);
   });
@@ -299,7 +299,8 @@ describe('the link of an upload in the edit window', () => {
     }
     await expectNothingWritten(w, async () => {
       const res = await editLink(c, made.cookie, DDOC, linkBody());
-      expectCode(res, 429, 'too_many_uploads', { retryAfterSeconds: 3000 });
+      expectCode(res, 429, 'too_many_uploads');
+      expect(res.headers['retry-after']).toBe('3000');
     });
   });
 
