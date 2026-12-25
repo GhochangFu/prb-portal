@@ -520,6 +520,13 @@ export const R1_104_KEYS: readonly string[] = [
   'text.codes',
 ];
 
+/** The new keys of R1-122 (the limit of the codes of 1 day), in `packages/ui` and the account files. */
+export const R1_122_KEYS: readonly string[] = [
+  'edit.error.otpDayLimit',
+  'account.error.otpDayLimit',
+  'account.reset.noCode',
+];
+
 /** The 1 old text that R1-104 removes (owner decision of 2026-12-24): the portal takes no payment. */
 const R1_104_REMOVED = {
   en: 'Refund and cancellation policy',
@@ -533,14 +540,14 @@ const R1_104_OLD_NAME_HINT = {
 } as const;
 
 /**
- * The messages before R1-104: with no new key, with the old text of the name hint, and with the
+ * The messages before R1-104: with no new key (R1-122 came later), with the old text of the name hint, and with the
  * removed text in its old place.
  */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(messages)) {
-    if (R1_104_KEYS.includes(key)) continue;
+    if (R1_104_KEYS.includes(key) || R1_122_KEYS.includes(key)) continue;
     before[key] = key === 'profile.hint.name' ? R1_104_OLD_NAME_HINT[lang] : text;
     if (key === 'footer.policyTerms') {
       before['footer.policyRefund'] = R1_104_REMOVED[lang];
