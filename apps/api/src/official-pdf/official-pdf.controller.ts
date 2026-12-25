@@ -14,6 +14,7 @@ import {
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { IsIn } from 'class-validator';
 import { parseDeclaredFile } from '../application/file-body.js';
 import { ReasonBody, noQuery } from '../drive-publish/drive-publish.dto.js';
 import { RequirePermission } from '../staff/access.decorators.js';
@@ -26,6 +27,12 @@ import {
 } from './official-pdf.service.js';
 
 const OF_DRIVE = { kind: 'drive', drive: 'driveCode' } as const;
+
+/** The reason, and the state that the person saw: another value gives 400. */
+class RemoveBody extends ReasonBody {
+  @IsIn(['waiting', 'public'])
+  state!: 'waiting' | 'public';
+}
 
 @Controller('admin/v1/drives/:driveCode/official-pdf')
 export class OfficialPdfController {
@@ -94,9 +101,9 @@ export class OfficialPdfController {
     @Req() req: Request,
     @Param('driveCode') driveCode: string,
     @Param('uploadId') uploadId: string,
-    @Body() body: ReasonBody,
+    @Body() body: RemoveBody,
   ): Promise<PdfStateBody> {
     noQuery(req);
-    return this.pdfs.remove(req, driveCode, uploadId, body.reason);
+    return this.pdfs.remove(req, driveCode, uploadId, body.state, body.reason);
   }
 }

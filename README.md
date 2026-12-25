@@ -5224,12 +5224,14 @@ applicants") of a drive. The drive page links to it. A super admin uploads the P
 super admin approves it; the database refuses an approval by the uploader. Then the public
 advertisement page shows the link. A PRB admin can only read the page.
 
-- PDF only, at most 10 MB. A PDF that is damaged or has a password is refused. The browser sends the
+- PDF only, at most 10 MB. A PDF that is damaged or encrypted is refused. An encrypted PDF is also one
+  that opens with no password but limits the print or the copy: save it again with no protection. The browser sends the
   file directly to the file store with a signed link; the API then checks the size, the checksum and the
   type. 1 person can ask for a limited number of links in 1 hour.
 - 1 PDF can wait and 1 can be public for each drive. A new approved PDF replaces the public one. The
   PDF is not a part of the drive configuration: a new PDF needs no corrigendum.
-- 1 super admin can remove a PDF (or refuse a waiting one), with a reason.
+- 1 super admin can remove a PDF (or refuse a waiting one), with a reason. When another person changed
+  the PDF after the page was opened, the removal is refused and the page asks the person to look again.
 - The table `drive_official_pdf` (central migration `0040_drive_official_pdf`) has 1 row for each upload.
   A row and its file are never deleted. The audit actions are `official_pdf.*`.
 - `GET /candidate/v1/public/advertisements/<code>/official-pdf` gives a signed link of 60 s, with no

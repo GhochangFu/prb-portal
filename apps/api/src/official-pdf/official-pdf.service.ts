@@ -47,14 +47,15 @@ import { OFFICIAL_PDF_STORE } from './tokens.js';
 
 const PDF_TYPE = 'application/pdf';
 
-/** PDF only, at most 10 MB (plan D5). */
+/** PDF only, at most 10 MB, with no password (plan D5). */
 const LIMITS = {
   contentTypes: [PDF_TYPE],
   minBytes: 1,
   maxBytes: 10 * 1024 * 1024,
   widthPx: null,
   heightPx: null,
-};
+  noPassword: true,
+} as const;
 
 // The tables of the store as a type that $extendTables of Kysely takes (an index signature).
 type Tables = { [K in keyof CentralTables]: CentralTables[K] };
@@ -261,30 +262,32 @@ export class OfficialPdfService {
     });
   }
 
-  /** The removal of the PDF that waits or is public, with a reason. The file stays in the store. */
+  /**
+   * The removal of the PDF that waits or is public, with a reason. `seen`: the state that the person
+   * saw; a PDF that another person approved after that stays (409). The file stays in the store.
+   */
   remove(
     req: Request,
     driveCode: string,
     uploadId: string,
+    seen: 'waiting' | 'public',
     reasonText: string | undefined,
   ): Promise<PdfStateBody> {
     return this.guarded(req, driveCode, async () => {
       const reason = requiredReason(reasonText);
-      const { state } = await this.uploadOf(this.central, driveCode, uploadId);
+      await this.uploadOf(this.central, driveCode, uploadId);
       await withAudit(
         this.central,
         this.auditOf(req, driveCode, uploadId, {
           action: 'official_pdf.removed',
-          oldValue: { state },
+          oldValue: { state: seen },
           newValue: { state: 'removed' },
           reason,
         }),
         async (trx) => {
           const step = this.stepOf(req, driveCode, uploadId);
-          const result = await removeOfficialPdf(trx, { ...step, reason });
+          const result = await removeOfficialPdf(trx, { ...step, seen, reason });
           if (!result.ok) throw coded(result.code);
-          // Another person approved it after the read: the person who removes it did not see that.
-          if (result.from !== state) throw coded('official_pdf_changed');
         },
         READ_COMMITTED,
       );

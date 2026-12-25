@@ -80,7 +80,7 @@ export default async function OfficialPdfPage({
   );
   const removeForm = (
     pdf: PdfItem,
-    id: string,
+    seenState: 'waiting' | 'public',
     label: string,
     fieldLabel: string,
   ): ReactElement => (
@@ -88,7 +88,8 @@ export default async function OfficialPdfPage({
       url={`${path}/${pdf.uploadId}/act`}
       action="remove"
       token={pdfTokenOf(call.token, code, pdf.uploadId, 'remove')}
-      id={id}
+      id={`${seenState}-reason`}
+      seenState={seenState}
       label={label}
       fieldLabel={fieldLabel}
       required
@@ -130,7 +131,7 @@ export default async function OfficialPdfPage({
             </>
           )}
           {canChange
-            ? removeForm(waiting, 'waiting-reason', PDF_TEXT.removeWaiting, PDF_TEXT.removeReason)
+            ? removeForm(waiting, 'waiting', PDF_TEXT.removeWaiting, PDF_TEXT.removeReason)
             : null}
         </>
       )}
@@ -146,12 +147,7 @@ export default async function OfficialPdfPage({
           <p>{PDF_TEXT.publicNote}</p>
           {openLink(view.public)}
           {canChange
-            ? removeForm(
-                view.public,
-                'public-reason',
-                PDF_TEXT.removePublic,
-                PDF_TEXT.removePublicReason,
-              )
+            ? removeForm(view.public, 'public', PDF_TEXT.removePublic, PDF_TEXT.removePublicReason)
             : null}
         </>
       )}

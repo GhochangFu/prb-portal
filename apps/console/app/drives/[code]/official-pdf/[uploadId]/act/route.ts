@@ -65,6 +65,9 @@ export async function POST(
         ? pdfNoticePath(code, notice, uploadId)
         : pdfNoticePath(code, notice),
     );
+  // The state that the person saw goes with the removal: the admin group refuses another one.
+  const state = field(form, 'state');
+  if (action === 'remove' && state !== 'waiting' && state !== 'public') return notFound();
   const reason = field(form, 'reason');
   const reasonError = action === 'remove' ? removeReasonError(reason) : null;
   if (reasonError !== null) return withNotice(reasonError);
@@ -80,7 +83,7 @@ export async function POST(
     },
     { code, uploadId },
     action,
-    action === 'remove' ? { reason } : {},
+    action === 'remove' ? { reason, state } : {},
   );
   if (!('status' in answer)) return plain(503, TEXT.actionFailedTitle, TEXT.actionFailed);
   const { status, body } = answer;

@@ -38,6 +38,7 @@ export function ReasonForm({
   requiredMessage = TEXT.reasonRequired,
   hint,
   revision,
+  seenState,
 }: {
   /** The act route of the version or of the draft. */
   url: string;
@@ -60,6 +61,8 @@ export function ReasonForm({
   hint?: string;
   /** The revision of the draft that the person saw. */
   revision?: number;
+  /** The state of the official PDF that the person saw (R1-131). */
+  seenState?: 'waiting' | 'public';
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -102,6 +105,7 @@ export function ReasonForm({
       {revision === undefined ? null : (
         <input type="hidden" name="revision" value={String(revision)} />
       )}
+      {seenState === undefined ? null : <input type="hidden" name="state" value={seenState} />}
       <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
         <label className="rb-label" htmlFor={id}>
           {fieldLabel}

@@ -92,10 +92,12 @@ function refuse<C extends string>(code: C): Refused<C> {
   return { ok: false, code };
 }
 
-async function lockDrive(trx: Trx, driveCode: string): Promise<void> {
+async function lock(trx: Trx, name: string): Promise<void> {
   await sql`select pg_catalog.pg_advisory_xact_lock(${sql.lit(LOCK_KEY)},
-    pg_catalog.hashtext(${driveCode}))`.execute(trx);
+    pg_catalog.hashtext(${name}))`.execute(trx);
 }
+
+const lockDrive = (trx: Trx, driveCode: string): Promise<void> => lock(trx, driveCode);
 
 async function hasWaiting(db: Db, driveCode: string): Promise<boolean> {
   const found = await sql`select from drive_official_pdf
@@ -155,6 +157,8 @@ export async function startPdfUpload(
 > {
   const { driveCode, actorId, now } = input;
   if (!(await driveExists(trx, driveCode))) return refuse('drive_not_found');
+  // The person first, then the drive: the count sees the links of the person for each drive.
+  await lock(trx, `person:${actorId}`);
   await lockDrive(trx, driveCode);
   if (await hasWaiting(trx, driveCode)) return refuse('official_pdf_waiting');
   const since = new Date(now.getTime() - HOUR_MS);
@@ -225,21 +229,21 @@ export async function approveOfficialPdf(
   return { ok: true, replaced: old.rows[0]?.upload_id ?? null };
 }
 
-/** The removal of the PDF that waits or of the public PDF. `from`: its state before. */
+/**
+ * The removal of the PDF that waits or of the public PDF. `seen`: the state that the person saw. A
+ * PDF that another person approved after that stays.
+ */
 export async function removeOfficialPdf(
   trx: Trx,
-  input: Step & { reason: string },
-): Promise<
-  { ok: true; from: 'waiting' | 'public' } | Refused<'upload_not_found' | 'official_pdf_changed'>
-> {
+  input: Step & { reason: string; seen: 'waiting' | 'public' },
+): Promise<{ ok: true } | Refused<'upload_not_found' | 'official_pdf_changed'>> {
   const { driveCode, uploadId, actorId, now } = input;
   await lockDrive(trx, driveCode);
   const pdf = await readPdfUpload(trx, driveCode, uploadId);
   if (pdf === undefined) return refuse('upload_not_found');
-  const { state } = pdf;
-  if (state !== 'waiting' && state !== 'public') return refuse('official_pdf_changed');
+  if (pdf.state !== input.seen) return refuse('official_pdf_changed');
   await sql`update drive_official_pdf
     set state = 'removed', ended_by = ${actorId}, ended_at = ${now}, end_reason = ${input.reason}
     where drive_code = ${driveCode} and upload_id = ${uploadId}`.execute(trx);
-  return { ok: true, from: state };
+  return { ok: true };
 }

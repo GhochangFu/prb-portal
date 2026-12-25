@@ -15,6 +15,7 @@ import {
   newUploadId,
   type FileCheck,
   type FileStore,
+  type SlotLimits,
 } from '@prb/files';
 import { CodedHttpException, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
@@ -84,7 +85,7 @@ export function fileInvalid(code: string, params: FileParams = {}): CodedHttpExc
 export async function checkObject(
   store: FileStore,
   row: Pick<FileRow, 'objectKey' | 'contentType' | 'sizeBytes' | 'sha256'>,
-  slot: Pick<UploadSlot, 'limits'>,
+  slot: { limits: SlotLimits },
 ): Promise<FileCheck | undefined> {
   const size = await store.sizeOf(row.objectKey);
   if (size === undefined) return undefined;
