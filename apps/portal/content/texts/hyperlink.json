@@ -1,0 +1,24 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      {
+        "list": [
+          "Links to other websites are only for your help. The Board is not responsible for their content.",
+          "You can link to this portal without permission. Do not show its pages inside a frame of another website.",
+          "Apply only on the official address of this portal: [GAP: web address]."
+        ]
+      }
+    ],
+    "sections": []
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

@@ -19,6 +19,7 @@ import {
   R1_68_KEYS,
   R1_69_KEYS,
   R1_22_KEYS,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -100,7 +101,7 @@ describe('the texts of the upload step with the legacy content', () => {
       ['bn', bn],
     ] as const) {
       // R1-16 adds its keys after R1-60: the hash of main before R1-60 does not hold them.
-      const old = Object.entries(messages).filter(
+      const old = Object.entries(beforeR1104(messages)).filter(
         ([key]) =>
           !NEW.includes(key) &&
           !R1_16_KEYS.includes(key) &&

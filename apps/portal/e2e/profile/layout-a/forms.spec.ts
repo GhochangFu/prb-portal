@@ -146,7 +146,7 @@ test.describe('the edit forms of the profile in layout A', () => {
     const name = ro.nth(0);
     await expect(name.locator('.rb-label')).toHaveText("Candidate's name");
     await expect(name.locator('.rb-rofield-value')).toHaveText('ANANYA MONDAL');
-    await expect(name.locator('.rb-hint')).toHaveText('As in your Madhyamik certificate');
+    await expect(name.locator('.rb-hint')).toHaveText('As in your Madhyamik admit card');
     const label = await boxOf(name.locator('.rb-label'));
     const hint = await boxOf(name.locator('.rb-hint'));
     const value = await boxOf(name.locator('.rb-rofield-value'));

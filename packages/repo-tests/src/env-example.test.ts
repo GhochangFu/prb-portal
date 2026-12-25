@@ -175,13 +175,14 @@ describe('.env.example', () => {
     expect(loadConfig(parsed).trustProxyHops).toBe(0);
   });
 
-  it('TC-R1-03-80 (dev retention) the dev copies are kept 1 day; the production value is open', () => {
+  it('TC-R1-03-80 (dev retention) the dev copies are kept 1 day; the comment names the production period', () => {
     const text = readFileSync(`${repoRoot}.env.example`, 'utf8');
     expect(parseEnv(text).AUDIT_RETENTION_DAYS).toBe('1');
-    // The comment before the setting names the open item of the design.
+    // The comment before the setting names the decided period and the item of the design.
     const lines = text.split('\n');
     const at = lines.findIndex((line) => line.startsWith('AUDIT_RETENTION_DAYS='));
-    expect(lines[at - 1]).toMatch(/open item 3 of design §19/);
+    expect(lines[at - 1]).toMatch(/item 3 of design §19/);
+    expect(lines[at - 2]).toMatch(/In production: 10 years/);
   });
 
   it('TC-R1-04-65 .env.example has the summary settings', () => {

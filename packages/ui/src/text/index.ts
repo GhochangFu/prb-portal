@@ -25,4 +25,4 @@ export {
 } from './display.js';
 export type { DisplaySettings, TextSize, Theme } from './display.js';
 export { loadSiteSettings } from './site-settings.js';
-export type { SiteSettings } from './site-settings.js';
+export type { BoardSettings, SiteSettings } from './site-settings.js';

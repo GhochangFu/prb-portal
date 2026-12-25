@@ -120,7 +120,7 @@ describe('translation files', () => {
       ['footer.policyWebsite', 'Website policy', 'ওয়েবসাইট নীতি'],
       ['footer.policyPrivacy', 'Privacy policy', 'গোপনীয়তা নীতি'],
       ['footer.policyTerms', 'Terms of use', 'ব্যবহারের শর্তাবলি'],
-      ['footer.policyRefund', 'Refund and cancellation policy', 'ফেরত ও বাতিল নীতি'],
+      ['footer.linkAbout', 'About us', 'আমাদের সম্পর্কে'],
       ['footer.policyHyperlink', 'Hyperlink policy', 'হাইপারলিঙ্ক নীতি'],
       ['footer.policyCopyright', 'Copyright policy', 'কপিরাইট নীতি'],
       ['footer.policyAccessibility', 'Accessibility statement', 'অ্যাক্সেসিবিলিটি বিবৃতি'],

@@ -1,0 +1,301 @@
+{
+  "en": {
+    "state": "approved",
+    "version": "4",
+    "approvedOn": "2026-12-25",
+    "openGaps": [
+      "The question \"I do not have my old mobile number or e-mail address any more.\": the accepted proof"
+    ],
+    "intro": [],
+    "sections": [
+      {
+        "id": "information",
+        "heading": "Contact us",
+        "blocks": [
+          {
+            "heading": "Help with your application on this portal"
+          },
+          {
+            "list": [
+              {
+                "label": "Helpdesk",
+                "text": "{helpline}"
+              },
+              {
+                "label": "Hours",
+                "text": "{hours}"
+              }
+            ]
+          },
+          {
+            "heading": "Office of the Board"
+          },
+          {
+            "list": [
+              {
+                "label": "Telephone",
+                "text": "{officePhone}"
+              },
+              {
+                "label": "E-mail",
+                "text": "{email}"
+              },
+              {
+                "label": "Office hours",
+                "text": "{officeHours}"
+              },
+              {
+                "label": "Address",
+                "text": "West Bengal Police Recruitment Board, {address}"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "query",
+        "heading": "Raise a query",
+        "blocks": [
+          "Call the helpline {helpline}.",
+          "Send an e-mail to {email}.",
+          "Give these details:",
+          {
+            "list": [
+              "a clear subject, for example \"Problem with an upload\"",
+              "your name, your registration number and your mobile number",
+              "the name of the recruitment, and your application number if you have one",
+              "your question, and the exact text of the error message if there is one"
+            ]
+          },
+          {
+            "needs": "email",
+            "text": "The Board cannot answer an e-mail without these details."
+          },
+          "Never send your password or an OTP. The Board never asks for them."
+        ]
+      },
+      {
+        "id": "feedback",
+        "heading": "Feedback",
+        "blocks": [
+          "Tell us what we can improve on this portal.",
+          "Send an e-mail to {email} with the subject \"Portal feedback\"."
+        ]
+      },
+      {
+        "id": "how",
+        "heading": "How to apply",
+        "blocks": [
+          {
+            "steps": [
+              {
+                "label": "Sign up",
+                "text": "Enter your name and date of birth as in your Madhyamik admit card. Verify your mobile number and your e-mail address with the codes that we send. Then make a password."
+              },
+              {
+                "label": "Complete your profile",
+                "text": "Enter your personal details, address, education and languages. Check the state of permanent residence before you save it. You cannot change it later."
+              },
+              {
+                "label": "Select an advertisement",
+                "text": "Read the rules and the last date. The portal compares the rules with your profile."
+              },
+              {
+                "label": "Fill the application",
+                "text": "Answer the questions. The portal saves your draft at each step."
+              },
+              {
+                "label": "Upload your photograph, signature and documents",
+                "text": "The upload page shows the correct format and size for each file."
+              },
+              {
+                "label": "Check and submit",
+                "text": "Read the preview and the declaration. Correct each error before you submit."
+              },
+              {
+                "label": "Keep your application number",
+                "text": "Download the application form (PDF) and keep a copy."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "faq",
+        "heading": "Frequently asked questions",
+        "blocks": [
+          {
+            "heading": "Account and log-in"
+          },
+          {
+            "questions": [
+              {
+                "question": "Can I use 1 account for more than 1 recruitment?",
+                "answer": "Yes. You need only 1 account. We fill each new application from your profile."
+              },
+              {
+                "question": "I had an account on the old portal. Can I use it here?",
+                "answer": "No. Sign up again on this portal."
+              },
+              {
+                "question": "What do I use to log in?",
+                "answer": "Your mobile number or your registration number, and your password."
+              },
+              {
+                "question": "Which password can I use?",
+                "answer": "Use at least 10 characters. Do not use your name, mobile number or date of birth."
+              },
+              {
+                "question": "I did not get the OTP. What can I do?",
+                "answer": "Check the mobile number or the e-mail address. For an e-mail, look also in the spam folder. Wait {codeWait}, then ask for a new code. A code is valid for {codeLife}. You can get at most {codeLimit} in {codeWindow}."
+              },
+              {
+                "question": "I forgot my password.",
+                "answer": "Select \"Forgot your password?\" on the log-in page. We send a code to your mobile number, and then you can set a new password."
+              },
+              {
+                "question": "Why can I not log in after some wrong tries?",
+                "answer": "The portal stops the log-in for some time after too many wrong tries. Wait until the time on the page, or set a new password."
+              },
+              {
+                "question": "Why did the portal log me out?",
+                "answer": "For your safety, the portal logs you out after {idleTime} with no activity, and at the latest {sessionTime} after you log in. Your saved draft stays."
+              }
+            ]
+          },
+          {
+            "heading": "Mobile number and e-mail address"
+          },
+          {
+            "questions": [
+              {
+                "question": "Why do you need my mobile number and e-mail address?",
+                "answer": "We send codes and important messages about your application to them. Use a number and an address that you will keep until the end of the recruitment."
+              },
+              {
+                "question": "How can I change my mobile number or e-mail address?",
+                "answer": "Open your profile and select \"Change mobile number\" or \"Change email ID\". We send 1 code to the old one and 1 code to the new one. You need both codes."
+              },
+              {
+                "question": "I do not have my old mobile number or e-mail address any more.",
+                "answer": "Call the helpline. The staff check who you are. Then they open a request. When it is open, go to the page \"Confirm a contact change\" and select \"Send the codes\". We send you the codes to confirm the change. This can take some days, so do not wait until the last date."
+              }
+            ]
+          },
+          {
+            "heading": "Profile"
+          },
+          {
+            "questions": [
+              {
+                "question": "How must I write my name?",
+                "answer": "Write it as in your Madhyamik admit card, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt."
+              },
+              {
+                "question": "Can I change my state of permanent residence?",
+                "answer": "No. You cannot change it after you save it. The page asks you to confirm the state first."
+              },
+              {
+                "question": "My permanent residence is not in West Bengal. Which category can I select?",
+                "answer": "Only Unreserved (UR). A caste, category or EWS certificate of another state does not give a relaxation."
+              },
+              {
+                "question": "My district or police station is not in the list. What can I do?",
+                "answer": "Check that you selected the correct state and district. If it is still not in the list, call the helpline."
+              },
+              {
+                "question": "My post office is not in a list. What can I do?",
+                "answer": "There is no list. Type the name of your post office and your PIN code."
+              },
+              {
+                "question": "My address for communication and my permanent address are the same. Must I write both?",
+                "answer": "No. The address page asks if the 2 addresses are the same. Answer \"Yes\"."
+              },
+              {
+                "question": "Must I give my Aadhaar number?",
+                "answer": "No. It is optional. If you give it, we store it encrypted and show only the last 4 digits."
+              }
+            ]
+          },
+          {
+            "heading": "Application"
+          },
+          {
+            "questions": [
+              {
+                "question": "Why does the portal say that I cannot apply?",
+                "answer": "The portal compares your profile with the rules of the advertisement, for example the age limit. It shows the reason. If a detail in your profile is wrong, correct it and open the page again."
+              },
+              {
+                "question": "The internet stopped, or my computer or phone closed. Is my application lost?",
+                "answer": "No. The portal keeps each step that you saved. Log in, open \"My applications\" and continue the application."
+              },
+              {
+                "question": "The page is slow. What can I do?",
+                "answer": "Many candidates can use the portal at the same time, above all near the last date. Check your internet connection and try again after some time. Apply early."
+              },
+              {
+                "question": "How do I know that my application is submitted?",
+                "answer": "The portal shows the page \"Application submitted\" with your application number. \"My applications\" also shows \"Submitted\". A draft is not an application."
+              },
+              {
+                "question": "I got no SMS or e-mail after I submitted. What can I do?",
+                "answer": "Look in \"My applications\". If the state is \"Submitted\", your application is with us. A message can come late or go to the spam folder."
+              },
+              {
+                "question": "Can I change my application after I submit it?",
+                "answer": "Only if the advertisement has an edit window, and only on those dates. The advertisement also decides how many times you can edit and which answers you can change. You need a code from your mobile number and a code from your e-mail address."
+              },
+              {
+                "question": "I found an error after the edit window closed. Can the Board correct it?",
+                "answer": "No correction is possible after the edit window closes. Only the Board can decide later to open one more edit window, and this is different for each recruitment. So check the preview before you submit, and use the edit window if there is one."
+              },
+              {
+                "question": "Can the Board give me a higher age limit or another relaxation?",
+                "answer": "No. The Board follows the recruitment rules of each post and cannot give a relaxation that is not in the rules."
+              },
+              {
+                "question": "I changed my profile. Does my submitted application change?",
+                "answer": "No. A submitted application keeps the details that you had at the submit."
+              },
+              {
+                "question": "How can I get my application form again?",
+                "answer": "Log in, open \"My applications\" and download the application form (PDF). After a submit, the portal needs about 1 minute to make it."
+              }
+            ]
+          },
+          {
+            "heading": "Photograph, signature and documents"
+          },
+          {
+            "questions": [
+              {
+                "question": "Which files must I upload?",
+                "answer": "Each application shows the list of files that you need, with the format and the size. The list depends on your answers."
+              },
+              {
+                "question": "My photograph or signature does not fit. What can I do?",
+                "answer": "Choose a JPEG or PNG image. Then use the crop tool: move, zoom or turn the picture until your face or your full signature fits in the frame. If a part is cut, scan it or take the picture again."
+              },
+              {
+                "question": "How must I sign?",
+                "answer": "Sign your full name in longhand. Do not use block letters or only your initials. The upload page shows a sample."
+              },
+              {
+                "question": "My upload fails. What can I do?",
+                "answer": "Read the message on the page. The usual causes are a wrong file type, a wrong file size or a slow connection. Correct the file, or try again with another connection or browser."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

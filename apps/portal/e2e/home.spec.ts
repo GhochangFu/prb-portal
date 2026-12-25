@@ -42,8 +42,8 @@ test('TC-R1-97-42 LOOK(home) with no API', async ({ browser }) => {
 
 test('TC-R1-97-42 the footer has the date of the change of the home page', async ({ page }) => {
   for (const [path, text] of [
-    ['/', 'Last updated 23 December 2026'],
-    ['/bn', 'শেষ হালনাগাদ ২৩ ডিসেম্বর ২০২৬'],
+    ['/', 'Last updated 24 December 2026'],
+    ['/bn', 'শেষ হালনাগাদ ২৪ ডিসেম্বর ২০২৬'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('contentinfo')).toContainText(text);

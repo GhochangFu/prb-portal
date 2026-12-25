@@ -1,5 +1,5 @@
 // The waits, the countdowns and the masked recipients of the account screens.
-import { toBengaliDigits, type Lang } from '@prb/ui';
+import { t, toBengaliDigits, type Lang } from '@prb/ui';
 import bn from '../i18n/account.bn.json' with { type: 'json' };
 import en from '../i18n/account.en.json' with { type: 'json' };
 
@@ -46,6 +46,26 @@ export function formatWait(
   const rest = m % 60;
   if (rest === 0) return hours;
   return `${hours} ${unit(lang, rest, 'account.unit.minute', 'account.unit.minutes')}`;
+}
+
+const DAY_SECONDS = 86_400;
+
+/**
+ * The exact time of a setting: '10 minutes', '1 minute 30 seconds', '24 hours', '30 days'. It has days
+ * from 2 days. formatWait rounds a wait up; this function does not round.
+ */
+export function formatDuration(lang: Lang, seconds: number): string {
+  const days = seconds >= 2 * DAY_SECONDS ? Math.floor(seconds / DAY_SECONDS) : 0;
+  const rest = seconds - days * DAY_SECONDS;
+  const parts = [
+    [Math.floor(rest / 3600), 'account.unit.hour', 'account.unit.hours'],
+    [Math.floor((rest % 3600) / 60), 'account.unit.minute', 'account.unit.minutes'],
+    [rest % 60, 'account.unit.second', 'account.unit.seconds'],
+  ] as const;
+  return [
+    ...(days === 0 ? [] : [t(lang, 'timeLeft.days', { n: digits(lang, String(days)) })]),
+    ...parts.filter(([n]) => n > 0).map(([n, one, many]) => unit(lang, n, one, many)),
+  ].join(' ');
 }
 
 /** 'm:ss'; Bengali digits for bn. */

@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { homeSessionUser, loadSessionUser } from '../lib/account-api.server';
 import { isFlowPath } from '../lib/account-paths';
 import { SESSION_COOKIE } from '../lib/candidate-api.server';
+import { committedTexts, lastUpdatedOf, publicPages } from '../lib/page-texts';
+import { showDrafts } from '../lib/portal-env';
 import { requestShellContext } from '../lib/request-context';
 import { currentNavMatchOf, currentNavOf } from '../lib/shell-context';
 
@@ -14,8 +16,9 @@ import { currentNavMatchOf, currentNavOf } from '../lib/shell-context';
 // Content-Security-Policy (proxy.ts) on its scripts.
 export const dynamic = 'force-dynamic';
 
-// The date of the last change of the content (GIGW), in the footer.
-const LAST_UPDATED = '2026-12-23';
+// The date of the last change of the content (GIGW), in the footer. A help or policy page has the
+// approval date of its text (R1-104).
+const LAST_UPDATED = '2026-12-24';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lang } = await requestShellContext();
@@ -33,6 +36,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const flow = isFlowPath(path);
   const loadUser = currentNavOf(path) === 'home' ? homeSessionUser : loadSessionUser;
   const user = flow ? undefined : await loadUser((await cookies()).get(SESSION_COOKIE)?.value);
+  const drafts = showDrafts();
   return (
     <html lang={lang} {...htmlDisplayAttributes(display)}>
       <body>
@@ -41,7 +45,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           path={path}
           display={display}
           settings={loadSiteSettings()}
-          lastUpdated={LAST_UPDATED}
+          lastUpdated={lastUpdatedOf(path, committedTexts(), drafts, LAST_UPDATED)}
+          publicPages={publicPages(committedTexts(), drafts)}
           user={user}
           flow={flow}
           currentNav={currentNavOf(path)}

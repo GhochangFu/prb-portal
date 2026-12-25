@@ -19,6 +19,7 @@ import {
   R1_68_KEYS,
   R1_69_KEYS,
   R1_22_KEYS,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -104,7 +105,7 @@ describe('the texts of layout A', () => {
       ['en', en],
       ['bn', bn],
     ] as const) {
-      const old = Object.entries(messages).filter(
+      const old = Object.entries(beforeR1104(messages)).filter(
         ([key]) => !NEW.includes(key) && !LATER.includes(key),
       );
       expect(createHash('sha256').update(JSON.stringify(old)).digest('hex'), lang).toBe(

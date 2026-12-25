@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   // The monorepo root, so that the standalone output has the workspace packages.
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   poweredByHeader: false,
+  // `next dev` writes no AGENTS.md file into the repository (the draft test starts `next dev`).
+  agentRules: false,
   reactStrictMode: true,
   headers() {
     return Promise.resolve([

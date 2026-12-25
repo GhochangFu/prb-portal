@@ -1,0 +1,45 @@
+{
+  "en": {
+    "state": "draft",
+    "version": "3",
+    "approvedOn": "",
+    "intro": [
+      "The West Bengal Police Recruitment Board owns the texts, the logo and the design of this portal, if a page does not say something else."
+    ],
+    "sections": [
+      {
+        "id": "what-you-can-do",
+        "heading": "What you can do",
+        "blocks": [
+          {
+            "list": [
+              "You can read, download and print the advertisements, the notices and your own application form for your personal use.",
+              "You can use a short part of a text in news or for education, if you copy it correctly, do not use it in a misleading way, and name the Board as the source."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "what-needs-permission",
+        "heading": "What needs permission",
+        "blocks": [
+          {
+            "list": [
+              "You cannot copy, change or publish the content of this portal for a commercial purpose without written permission.",
+              "You cannot use the logo or the name of the Board on another website, app, document or advertisement without written permission.",
+              "You cannot make a website or an app that looks like this portal."
+            ]
+          },
+          "For permission, write to [GAP: officer or post]. Content that belongs to other persons is not part of this policy. Ask those persons for permission. Use without permission can be a violation of the Copyright Act, 1957."
+        ]
+      }
+    ]
+  },
+  "bn": {
+    "state": "draft",
+    "version": "",
+    "approvedOn": "",
+    "intro": [],
+    "sections": []
+  }
+}

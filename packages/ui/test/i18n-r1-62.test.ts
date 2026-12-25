@@ -16,6 +16,7 @@ import {
   R1_105_KEYS,
   R1_121_KEYS,
   R1_68_KEYS,
+  beforeR1104,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -92,7 +93,7 @@ describe('the texts of the other candidate screens in layout A', () => {
       ['bn', bn],
     ] as const) {
       // R1-17 merged into main after this hash: its keys are left out, as the other text tests do.
-      const old = Object.entries(messages).filter(
+      const old = Object.entries(beforeR1104(messages)).filter(
         ([key]) =>
           !(key in NEW) &&
           !R1_17_KEYS.includes(key) &&
