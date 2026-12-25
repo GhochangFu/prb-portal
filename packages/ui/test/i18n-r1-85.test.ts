@@ -1,5 +1,5 @@
-// R1-85: the texts of the upload in the edit window. The item changes 1 text and adds no key: the
-// upload row uses the texts of the upload step. The Bengali text is a draft for the Bengali reader
+// R1-85: the texts of the upload in the edit window. The item changes 1 text and adds 1 key: the
+// upload row uses the texts of the upload step. The Bengali texts are drafts for the Bengali reader
 // of the Board.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -35,6 +35,10 @@ describe('the texts of the upload in the edit window', () => {
       'এই পরিবর্তনের জন্য একটি নথি লাগবে। নথিটি আপলোড করুন, তারপর আপনার পরিবর্তন সংরক্ষণ করুন।',
     );
     expect(bn['edit.error.document']).toBe(bn['edit.error.document']?.normalize('NFC'));
+    expect(en['edit.error.uploading']).toBe('Wait until this file is uploaded: {title}');
+    expect(bn['edit.error.uploading']).toBe(
+      'এই ফাইলটির আপলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন: {title}'.normalize('NFC'),
+    );
     for (const key of USED) {
       expect(en[key], key).toBeTruthy();
       expect(bn[key], key).toBeTruthy();

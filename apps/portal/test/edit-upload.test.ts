@@ -333,4 +333,147 @@ describe('the upload of a document on the edit page', () => {
       }
     }
   });
+
+  /** Fills the 12 boxes after an accepted "Send OTP". */
+  const typeCodes = async (container: HTMLElement): Promise<void> => {
+    await waitFor(() => {
+      expect(container.querySelectorAll('.rb-otp input')).toHaveLength(12);
+    });
+    for (const box of container.querySelectorAll<HTMLInputElement>('.rb-otp input'))
+      box.value = '1';
+  };
+
+  /** A PUT that ends when the test says so. */
+  const heldPut = (): ((result: 'ok' | 'failed') => void) => {
+    let end: (result: 'ok' | 'failed') => void = () => undefined;
+    putFile.mockReturnValueOnce(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    return (result) => {
+      end(result);
+    };
+  };
+
+  it.each([
+    ['en', 'Send OTP', 'Save changes', 'Wait until this file is uploaded: Caste certificate'],
+    [
+      'bn',
+      'ওটিপি পাঠান',
+      'পরিবর্তন সংরক্ষণ করুন',
+      'এই ফাইলটির আপলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন: জাতি শংসাপত্র',
+    ],
+  ] as const)(
+    'TC-R1-85-26 (%s) Save changes sends nothing while a new file replaces the old one',
+    async (lang, sendText, saveText, message) => {
+      verifyEditOtp.mockResolvedValue({ ok: true, value: { verificationToken: 'v'.repeat(43) } });
+      saveEdit.mockResolvedValue({ ok: true, value: { version: 2 } } as never);
+      const { container } = render(page(editView({ uploads: [UPLOAD] }), lang));
+      choose(container, 'O');
+      fireEvent.click(button(container, sendText));
+      await typeCodes(container);
+      const end = heldPut();
+      chooseFile(container);
+      await waitFor(() => {
+        expect(putFile).toHaveBeenCalledTimes(1);
+      });
+      fireEvent.click(button(container, saveText));
+      const link = container.querySelector<HTMLAnchorElement>('.rb-errsum a');
+      expect(link?.textContent).toBe(message);
+      expect(link?.getAttribute('href')).toBe(`#rb-upload-${SLOT}`);
+      expect(verifyEditOtp).not.toHaveBeenCalled();
+      expect(saveEdit).not.toHaveBeenCalled();
+      // The new file is there: the text goes, and the save works.
+      end('ok');
+      await waitFor(() => {
+        expect(container.querySelector('.rb-errsum')).toBeNull();
+      });
+      expect(confirmLink).toHaveBeenCalledTimes(1);
+      fireEvent.click(button(container, saveText));
+      await waitFor(() => {
+        expect(saveEdit).toHaveBeenCalledTimes(1);
+      });
+    },
+  );
+
+  it('TC-R1-85-26 a change that no longer needs the file does not wait for its upload', async () => {
+    verifyEditOtp.mockResolvedValue({ ok: true, value: { verificationToken: 'v'.repeat(43) } });
+    saveEdit.mockResolvedValue({ ok: true, value: { version: 2 } } as never);
+    const { container } = render(page(editView({ uploads: [UPLOAD] })));
+    choose(container, 'O');
+    fireEvent.click(button(container, 'Send OTP'));
+    await typeCodes(container);
+    heldPut();
+    chooseFile(container);
+    await waitFor(() => {
+      expect(putFile).toHaveBeenCalledTimes(1);
+    });
+    choose(container, 'G');
+    const year = container.querySelector<HTMLInputElement>('[name="class_x_year"]');
+    if (year === null) throw new Error('no year');
+    fireEvent.change(year, { target: { value: '2012' } });
+    fireEvent.click(button(container, 'Save changes'));
+    await waitFor(() => {
+      expect(saveEdit).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('TC-R1-85-26 no new file can come in while a save runs', async () => {
+    type Verified = Awaited<ReturnType<typeof client.verifyEditOtp>>;
+    let refuse: (result: Verified) => void = () => undefined;
+    verifyEditOtp.mockReturnValueOnce(
+      new Promise((resolve) => {
+        refuse = resolve;
+      }),
+    );
+    const { container } = render(page(editView({ uploads: [UPLOAD] })));
+    choose(container, 'O');
+    fireEvent.click(button(container, 'Send OTP'));
+    await typeCodes(container);
+    fireEvent.click(button(container, 'Save changes'));
+    const chooser = () => container.querySelector<HTMLInputElement>(`input[name="${SLOT}"]`);
+    await waitFor(() => {
+      expect(chooser()?.disabled).toBe(true);
+    });
+    // A file window that was open before the save gives nothing.
+    chooseFile(container);
+    expect(requestLink).not.toHaveBeenCalled();
+    // A refused save: the chooser works again.
+    refuse({
+      ok: false,
+      answer: { status: 422, code: 'otp_invalid' },
+      issues: [],
+    });
+    await waitFor(() => {
+      expect(chooser()?.disabled).toBe(false);
+    });
+  });
+
+  it('TC-R1-85-27 the upload of 1 of 2 missing files does not move the focus', async () => {
+    const second = {
+      ...(DOCUMENTS[1] as DraftDocument),
+      slot: 'document.income_cert',
+      label: { en: 'Income certificate', bn: 'আয়ের শংসাপত্র' },
+    };
+    const edit = editView();
+    const two = { ...edit, view: { ...edit.view, documents: [...DOCUMENTS, second] } };
+    const { container } = render(page(two));
+    choose(container, 'O');
+    fireEvent.click(button(container, 'Send OTP'));
+    expect(container.querySelectorAll('.rb-errsum a')).toHaveLength(2);
+    const other = container.querySelector<HTMLInputElement>('input[name="document.income_cert"]');
+    other?.focus();
+    expect(document.activeElement).toBe(other);
+    chooseFile(container);
+    await waitFor(() => {
+      expect(table(container)?.textContent).toContain('Uploaded');
+    });
+    expect(document.activeElement).toBe(other);
+    // The next press shows only the file that is still missing.
+    fireEvent.click(button(container, 'Send OTP'));
+    const links = [...container.querySelectorAll('.rb-errsum a')].map((link) => link.textContent);
+    expect(links).toEqual(['Add: Income certificate']);
+    expect(requestEditOtp).not.toHaveBeenCalled();
+  });
 });
