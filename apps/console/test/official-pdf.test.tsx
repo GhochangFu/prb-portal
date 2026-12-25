@@ -166,9 +166,9 @@ describe('R1-131 the page', () => {
   it('TC-R1-131-30 the notices come from a closed list; the error is at the form of its PDF', async () => {
     const waiting = { waiting: pdf(W), public: PUBLIC };
     expect((await show(SA, waiting, { notice: 'uploaded' })).html).toContain('is uploaded');
-    const bad = (await show(SA, waiting, { notice: '<script>x', upload: '<script>y' })).html;
+    const bad = (await show(SA, waiting, { notice: '<b>x', upload: '<b>y' })).html;
     expect(bad).not.toContain('role="status"');
-    expect(bad).not.toContain('script&gt;');
+    expect(bad).not.toMatch(/(<|&lt;)b(>|&gt;)/);
     const { html, title } = await show(SB, waiting, { notice: 'reason_required', upload: P });
     expect(html).toMatch(/id="public-reason"[^>]*aria-invalid="true"/);
     expect(html).not.toMatch(/id="waiting-reason"[^>]*aria-invalid="true"/);
