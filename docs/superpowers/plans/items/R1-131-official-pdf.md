@@ -26,8 +26,8 @@ Each task: a red commit with the tests, then a green commit.
 
 1. **Database.** Migration `0040_drive_official_pdf.sql` (check the number again before the push): the table,
    its checks, the 2 partial unique indexes and the rights. TC 01 to 04.
-2. **Store code.** `packages/drive-config/src/official-pdf/`, with the subpath `/official-pdf` for the admin
-   login; the public read goes into `/read`.
+2. **Store code.** `packages/drive-config/src/official-pdf/`, exported by the subpath `/publish` for the
+   admin login; the public read goes into `/read`.
 3. **Admin routes.** `apps/api/src/official-pdf/`. TC 05 to 19.
 4. **Public facts and route.** `packages/eligibility`, `apps/api/src/drives`. TC 20 to 24.
 5. **Portal.** The card, the route, the texts in English and Bengali. TC 25 to 28.

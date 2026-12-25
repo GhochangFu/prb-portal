@@ -5217,6 +5217,30 @@ test candidates whose engine result differs from the legacy result (at most 10 i
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).
 
+### Official PDF of an advertisement (R1-131)
+
+The page `/drives/<code>/official-pdf` of the console keeps the official PDF ("Information to
+applicants") of a drive. The drive page links to it. A super admin uploads the PDF, and **another**
+super admin approves it; the database refuses an approval by the uploader. Then the public
+advertisement page shows the link. A PRB admin can only read the page.
+
+- PDF only, at most 10 MB. A PDF that is damaged or has a password is refused. The browser sends the
+  file directly to the file store with a signed link; the API then checks the size, the checksum and the
+  type. 1 person can ask for a limited number of links in 1 hour.
+- 1 PDF can wait and 1 can be public for each drive. A new approved PDF replaces the public one. The
+  PDF is not a part of the drive configuration: a new PDF needs no corrigendum.
+- 1 super admin can remove a PDF (or refuse a waiting one), with a reason.
+- The table `drive_official_pdf` (central migration `0040_drive_official_pdf`) has 1 row for each upload.
+  A row and its file are never deleted. The audit actions are `official_pdf.*`.
+- `GET /candidate/v1/public/advertisements/<code>/official-pdf` gives a signed link of 60 s, with no
+  log-in. The portal address `/drives/<code>/official-pdf` sends the browser to it.
+
+**Runbook: a wrong PDF is public.** Open the page of the drive in the console, enter a reason and select
+"Remove the public PDF". The link goes away in about 2.5 minutes, because the API keeps the public facts
+for `PUBLIC_DRIVES_CACHE_SECONDS` and a signed link lives 60 s. If the central database does not answer,
+the API serves its last answer for up to 10 minutes; a restart of the API empties it. Then upload the
+correct PDF. A person who already has the file keeps it: publish a notice too.
+
 ## Configuration drafts in the console
 
 R1-108 (design §8.3, §8.4, §8.5): a super admin makes a draft from a recorded version of a drive, changes
@@ -5831,6 +5855,13 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
     Until the copy is complete, "My applications" shows no edit link for the old rows. The edit page
     works at each time.
+
+30. **The deployment of R1-131 (official PDF).**
+    1. Permit the origin of the console (`CONSOLE_ORIGIN`) in the CORS of the files bucket: `PUT` and
+       `GET`, with the headers `content-type` and `x-amz-checksum-sha256` (R1-32).
+    2. The console and the admin group of the API need the settings `FILES_S3_*` that the helpdesk uses.
+    3. Run `pnpm --filter @prb/db migrate` (central `0040_drive_official_pdf`), then deploy the API, the
+       portal and the console. The old API works with the new table.
 
 ## Source control
 
