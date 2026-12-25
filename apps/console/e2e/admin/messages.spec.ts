@@ -91,7 +91,12 @@ test('TC-R1-114-38 a message is text, and the search text is in no other place',
   test.setTimeout(120_000);
   const attack = "<script>document.title='x'</script>";
   const messages = messageWorld(world);
-  await messages.save({ channel: 'sms', template: 'application_complete_sms_en', seconds: -600, text: attack });
+  await messages.save({
+    channel: 'sms',
+    template: 'application_complete_sms_en',
+    seconds: -600,
+    text: attack,
+  });
   const page = await signedIn(browser, world, 'PA1');
   try {
     const urls = urlsOf(page);
