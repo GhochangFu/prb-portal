@@ -334,6 +334,21 @@ describe('the cancel of a send', () => {
     }
   });
 
+  it('TC-R1-108-137 (API) the answer tells of a stored version, and its cancel is refused', async () => {
+    const w = world();
+    const { id, request } = await sent(w, await d1(w));
+    await w.pg.guardOff(CENTRAL, (c) =>
+      c.query(
+        "insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) select drive_code, version, encode(sha256(convert_to(config, 'UTF8')), 'hex'), config, drive_code || '.v1' from public.drive_config_draft where id = $1",
+        [id],
+      ),
+    );
+    expect((await getDraft(w, id)).request).toStrictEqual({ ...request, versionStored: true });
+    const before = await stateOf(w);
+    expectError(await cancelSend(w, id, request.id), 409, 'config_draft_send_closed');
+    await nothingWritten(w, before);
+  });
+
   it('TC-R1-108-106 (audit) a cancel with no audit event changes nothing', async () => {
     const w = world();
     const { id, request } = await sent(w, await d1(w));
