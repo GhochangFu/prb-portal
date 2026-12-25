@@ -19,6 +19,7 @@ let root: S3Client;
 
 function configFor(s: StartedObjectStore): FilesConfig {
   return loadFilesConfig({
+    NODE_ENV: 'test',
     FILES_S3_BUCKET: s.filesBucket,
     FILES_S3_ENDPOINT: s.endpoint,
     FILES_S3_PUBLIC_ENDPOINT: s.endpoint,

@@ -14,6 +14,7 @@ import {
   createLogger,
   httpTelemetry,
   LOGGER,
+  noStore,
   PinoNestLogger,
   SafeErrorFilter,
 } from '@prb/http';
@@ -23,7 +24,6 @@ import type { DestinationStream, Logger } from 'pino';
 import { AccountCoreModule } from './account/account-core.module.js';
 import type { AccountAppOptions } from './account/account.runtime.js';
 import { AppModule } from './app.module.js';
-import { noStore } from './common/no-store.js';
 import type { ApiConfig } from './config.js';
 import { HelpdeskModule } from './helpdesk/helpdesk.module.js';
 import { HELPDESK_SEARCH_PATH, helpdeskSearchBody } from './helpdesk/raw-body.js';

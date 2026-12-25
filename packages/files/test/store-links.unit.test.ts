@@ -9,6 +9,7 @@ const PUBLIC = 'https://files.prb.example.test';
 describe('file store links with no FILES_S3_ENDPOINT', () => {
   it('gate A1: the PUT and GET links use the public origin and the bucket in the path', async () => {
     const config = loadFilesConfig({
+      NODE_ENV: 'test',
       FILES_S3_BUCKET: 'prb-files',
       FILES_S3_PUBLIC_ENDPOINT: PUBLIC,
       FILES_S3_REGION: 'ap-south-1',
@@ -38,6 +39,7 @@ describe('file store links with no FILES_S3_ENDPOINT', () => {
 
 describe('the file name of a download link (R1-17)', () => {
   const config = loadFilesConfig({
+    NODE_ENV: 'test',
     FILES_S3_BUCKET: 'prb-files',
     FILES_S3_PUBLIC_ENDPOINT: PUBLIC,
     FILES_S3_REGION: 'ap-south-1',

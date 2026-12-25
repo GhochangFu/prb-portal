@@ -5,6 +5,8 @@ import { loadFilesConfig } from '../src/config.js';
 
 const SECRET = 'zz-secret-value-of-the-test-1234567890';
 const BASE: NodeJS.ProcessEnv = {
+  // http is allowed only in development and test (R1-35).
+  NODE_ENV: 'test',
   FILES_S3_BUCKET: 'prb-test',
   FILES_S3_ENDPOINT: 'http://localhost:9000',
   FILES_S3_PUBLIC_ENDPOINT: 'http://localhost:9000',
@@ -159,7 +161,7 @@ describe('.env.example', () => {
 
   it('TC-R1-15-43 (env example) the values of the file pass the parser', () => {
     const text = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
-    const env: NodeJS.ProcessEnv = {};
+    const env: NodeJS.ProcessEnv = { NODE_ENV: 'development' };
     for (const name of NAMES) {
       const match = new RegExp(`^#? ?${name}=(.*)$`, 'm').exec(text);
       env[name] = match?.[1] ?? '';

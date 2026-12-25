@@ -2,13 +2,14 @@
 // body with another key (for example password, id or actorId) or a value of a wrong type (400).
 // The target of each route comes only from the path. The service then checks the reason, the
 // e-mail, the name, the role and the grant.
-import { IsOptional, IsString, Matches } from 'class-validator';
+import { IsOptional, IsString, Matches, NotContains } from 'class-validator';
 
 // The reason: at most 1000 code points (the flag u counts code points), else 400. No reason or
 // only white space gives 422 reason_required in the service.
 export class ReasonDto {
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   @Matches(/^[\s\S]{0,1000}$/u)
   reason?: string;
 }
