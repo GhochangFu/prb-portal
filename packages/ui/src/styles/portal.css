@@ -4626,6 +4626,13 @@ html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
  * The root is .rb-home, so the banner, its tiles and their raised look are those of the home page.
  * Below the banner: the short cards (dates, posts, who can apply) and the long cards (fee, age,
  * rules, files) in 2 columns. Each card has 1 list with a name and a value on each line. */
+/* The name of an advertisement that opens soon on the home page is a link, as a notice. */
+.rb-portal .rb-home-soon h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
 .rb-portal .rb-ad .rb-breadcrumb {
   margin: 0 0 0.5rem;
   color: var(--on-brand-deep-muted);
