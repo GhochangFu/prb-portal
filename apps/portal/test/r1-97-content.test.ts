@@ -515,9 +515,11 @@ function withR1121(page: string, lang: Lang, name: string, list: readonly string
  * R1-104 (owner answer Q4 of 2026-12-25): the hint of the name has the admit card and not the
  * certificate. The recorded list keeps the old text.
  */
-function withAdmitCard(page: string, lang: Lang, list: readonly string[]): string[] {
+function withAdmitCard(page: string, lang: Lang, name: string, list: readonly string[]): string[] {
   const old = { en: 'As in your Madhyamik certificate', bn: 'মাধ্যমিক শংসাপত্রে যেমন আছে' }[lang];
-  if (page === 'profile') expect(list.join('\n'), lang).toContain(old);
+  // The 2 Aadhaar states do not show the name.
+  const has = page === 'profile' && !name.endsWith('aadhaar');
+  expect(list.join('\n').includes(old), `${lang} ${name}`).toBe(has);
   return list.map((entry) => entry.replace(old, t(lang, 'profile.hint.name')));
 }
 
@@ -642,6 +644,7 @@ describe('the content of the inner pages', () => {
                 withAdmitCard(
                   page,
                   lang,
+                  name,
                   withoutUntrue(page, lang, name, before[lang]?.[name] ?? []),
                 ),
               ),
