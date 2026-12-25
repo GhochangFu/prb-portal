@@ -35,7 +35,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await sw.stateB();
   await insertApplications(sw.change, DRIVE_A, F1.slice(0, 1));
-  await update('config_version = 1');
+  await setApplication({ configVersion: 1 });
   await copy();
 });
 
@@ -48,9 +48,14 @@ async function copy(): Promise<{ processed: number; written: number }> {
   return { processed: entry?.processed ?? -1, written: entry?.written ?? -1 };
 }
 
-function update(assignment: string): Promise<void> {
+// A change of the application, as the edit of R1-22 or the move of R1-54.
+function setApplication(values: { editCount?: number; configVersion?: number }): Promise<void> {
   return sw.change(DRIVE_A, 'edit', async (trx) => {
-    await sql.raw(`update application set ${assignment}`).execute(trx);
+    await sql`update application set
+      edit_count = coalesce(${values.editCount ?? null}::integer, edit_count),
+      config_version = coalesce(${values.configVersion ?? null}::integer, config_version)`.execute(
+      trx,
+    );
   });
 }
 
@@ -60,10 +65,13 @@ async function row(): Promise<SummaryRow> {
   return found;
 }
 
-// A change of the summary row as the superuser.
-function setSummary(assignment: string): Promise<unknown> {
+// The 2 values of the summary row, changed as the superuser.
+function setSummary(editCount: number | null, configVersion: number | null): Promise<unknown> {
   return withAdmin(world, CENTRAL, (client) =>
-    client.query(`update candidate_summary set ${assignment} where drive_code = 'drive_a'`),
+    client.query(
+      "update candidate_summary set edit_count = $1, config_version = $2 where drive_code = 'drive_a'",
+      [editCount, configVersion],
+    ),
   );
 }
 
@@ -89,17 +97,17 @@ function withoutCount(payload: Record<string, unknown>): Record<string, unknown>
 describe('the edit count and the config version in the summary', () => {
   it('TC-R1-84-06 the copy writes the 2 values, then the new count after an edit', async () => {
     expect(await row()).toMatchObject({ edit_count: 0, config_version: 1 });
-    await update('edit_count = 1');
+    await setApplication({ editCount: 1 });
     expect(await copy()).toEqual({ processed: 1, written: 1 });
     expect(await row()).toMatchObject({ edit_count: 1, config_version: 1 });
-    await update('config_version = 2');
+    await setApplication({ configVersion: 2 });
     await copy();
     expect(await row()).toMatchObject({ edit_count: 1, config_version: 2 });
     expect(await sw.summaryMismatches('drive_a')).toBe(0);
   });
 
   it('TC-R1-84-07 the payload of the migration (equal version) fills a row that has no count', async () => {
-    await setSummary('edit_count = null, config_version = null');
+    await setSummary(null, null);
     const before = await row();
     await addPayload((payload) => payload);
     expect(await copy()).toEqual({ processed: 1, written: 1 });
@@ -110,7 +118,7 @@ describe('the edit count and the config version in the summary', () => {
   });
 
   it('TC-R1-84-07 the old payload and the payload of the migration in 1 batch: the later one counts', async () => {
-    await setSummary('edit_count = null, config_version = null, version = 1');
+    await setSummary(null, null);
     await addPayload(withoutCount);
     await addPayload((payload) => ({ ...payload, edit_count: 1, config_version: 3 }));
     expect(await copy()).toEqual({ processed: 2, written: 1 });
@@ -122,7 +130,11 @@ describe('the edit count and the config version in the summary', () => {
     expect(await copy()).toEqual({ processed: 1, written: 0 });
     expect(await row()).toMatchObject({ edit_count: 0, config_version: 1 });
     // The same payload with an other value repairs the row and keeps the count.
-    await setSummary("payment_state = 'wrong'");
+    await withAdmin(world, CENTRAL, (client) =>
+      client.query(
+        "update candidate_summary set payment_state = 'wrong' where drive_code = 'drive_a'",
+      ),
+    );
     await addPayload(withoutCount);
     expect(await copy()).toEqual({ processed: 1, written: 1 });
     expect(await row()).toMatchObject({ edit_count: 0, config_version: 1 });
@@ -134,12 +146,13 @@ describe('the edit count and the config version in the summary', () => {
       const { entries } = await runSummaryRebuild(deps(), { driveCode: 'drive_a' });
       return entries[0];
     };
-    for (const wrong of [
-      'edit_count = null, config_version = null',
-      'edit_count = 7',
-      'config_version = 9',
-    ]) {
-      await setSummary(wrong);
+    for (const [editCount, configVersion] of [
+      [null, null],
+      [7, 1],
+      [0, 9],
+    ] as const) {
+      const wrong = `${String(editCount)} and ${String(configVersion)}`;
+      await setSummary(editCount, configVersion);
       expect(await rebuilt(), wrong).toMatchObject({ status: 'rebuilt', written: 1 });
       expect(await row(), wrong).toMatchObject({ edit_count: 0, config_version: 1 });
     }
@@ -149,7 +162,7 @@ describe('the edit count and the config version in the summary', () => {
 
   it('TC-R1-84-10 the 2 reads give editCount and configVersion', async () => {
     await insertApplications(sw.change, driveDb('drive_b'), F2.slice(0, 1));
-    await update('edit_count = 1');
+    await setApplication({ editCount: 1 });
     await copy();
     const candidateId = (await row()).candidate_id ?? '';
     const db = world.appDb(CENTRAL);

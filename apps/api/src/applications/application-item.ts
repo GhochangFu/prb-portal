@@ -1,10 +1,11 @@
 // R1-23: 1 entry of the answer of GET /candidate/v1/applications (planner decision P6). It is made
 // from 1 summary row and the facts of the published configuration of the drive. The time comes
 // from the input only. A drive with no readable configuration: the drive code is the name and the
-// window is closed. R1-22 (item plan P21): the edit window of the published facts gives the edit
-// link; the summary has no edit count, so editsLeft is maxEdits (the edit page says when no edit is
-// left).
-import { editWindowStateOf, type DriveFacts } from '@prb/drives';
+// window is closed. R1-22 (item plan P21): the edit link of a complete application. The edit window is
+// that of the application's own drive version, as on the edit page (R1-86), and the edits that are
+// left come from the edit count of the summary (R1-84). An own version or a count that is not known
+// gives no edit link.
+import { editsLeftOf, editWindowStateOf, type DriveFacts } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
 import type { CandidateApplicationRow } from '@prb/summary';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
@@ -18,18 +19,34 @@ export function applicationPdfHref(driveCode: string): string {
   return `/candidate/v1/drives/${encodeURIComponent(driveCode)}/application/pdf`;
 }
 
-export type DriveInfo = Pick<
-  DriveFacts,
-  'names' | 'opensAtInstant' | 'closesAtInstant' | 'editWindow'
->;
+/** The facts of the published version: the names and the application window. */
+export type DriveInfo = Pick<DriveFacts, 'names' | 'opensAtInstant' | 'closesAtInstant'>;
 
-/** 1 entry of the answer. `drive` undefined: the drive code is the name, the window is closed. */
+/** The facts of the application's own version: the edit window (R1-86). */
+export type OwnVersionInfo = Pick<DriveFacts, 'editWindow'>;
+
+function editOf(
+  row: CandidateApplicationRow,
+  own: OwnVersionInfo | undefined,
+  now: Date,
+): { open: boolean; editsLeft: number } | undefined {
+  if (own === undefined || own.editWindow === null || row.editCount === null) return undefined;
+  return {
+    open: editWindowStateOf(own, now) === 'open',
+    editsLeft: editsLeftOf(own.editWindow.maxEdits, row.editCount),
+  };
+}
+
+/** 1 entry of the answer. `drive` undefined: the drive code is the name, the window is closed.
+ *  `own` undefined: no edit link. */
 export function applicationItemOf(
   row: CandidateApplicationRow,
   drive: DriveInfo | undefined,
+  own: OwnVersionInfo | undefined,
   now: Date,
 ): ApplicationListItem {
   const draft = row.applicationState === 'draft';
+  const edit = editOf(row, own, now);
   return {
     driveCode: row.driveCode,
     names:
@@ -47,14 +64,7 @@ export function applicationItemOf(
       paymentState: row.paymentState,
       windowOpen: drive !== undefined && windowOf(drive, now) === 'open',
       pdfHref: applicationPdfHref(row.driveCode),
-      ...(drive === undefined
-        ? {}
-        : {
-            edit: {
-              open: editWindowStateOf(drive, now) === 'open',
-              editsLeft: drive.editWindow?.maxEdits ?? 0,
-            },
-          }),
+      ...(edit === undefined ? {} : { edit }),
     }),
   };
 }

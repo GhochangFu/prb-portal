@@ -86,7 +86,7 @@ describe('the edit link of "My applications"', () => {
       c,
       a.cookie,
       DE2,
-      body(await editToken(w, c, a, DE2), { class_x_year: 2013 }, { version: 2 }),
+      body(await editToken(w, c, a, DE2), { class_x_year: 2013 }, 2),
     );
     expect(second.status, second.text).toBe(200);
     expect(await linkOf(w, c, a.cookie, DE2), 'after edit 2').toBeUndefined();

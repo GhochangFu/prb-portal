@@ -120,23 +120,27 @@ describe('R1-84 the central migration 0039_summary_edit_count', () => {
     const old = await read();
     await migrateCentral({ url: world.migratorUrl });
     expect(await read()).toEqual([{ ...old[0], edit_count: null, config_version: null }]);
-    const set = (column: string, value: number) =>
+    const setCount = (value: number) =>
       asApp('prb_central', (client) =>
-        client.query(`update candidate_summary set ${column} = $1`, [value]),
+        client.query('update candidate_summary set edit_count = $1', [value]),
+      );
+    const setVersion = (value: number) =>
+      asApp('prb_central', (client) =>
+        client.query('update candidate_summary set config_version = $1', [value]),
       );
     for (const count of [-1, 11]) {
-      expect(await failure(set('edit_count', count)), String(count)).toEqual({
+      expect(await failure(setCount(count)), String(count)).toEqual({
         code: '23514',
         constraint: 'candidate_summary_edit_count_check',
       });
     }
-    expect(await failure(set('config_version', 0))).toEqual({
+    expect(await failure(setVersion(0))).toEqual({
       code: '23514',
       constraint: 'candidate_summary_config_version_check',
     });
-    await set('edit_count', 0);
-    await set('edit_count', 10);
-    await set('config_version', 1);
+    await setCount(0);
+    await setCount(10);
+    await setVersion(1);
     await withAdmin(world, 'prb_central', async (client) => {
       const rights = await client.query<{ right: string }>(
         "select privilege_type as right from information_schema.role_table_grants where grantee = 'prb_app' and table_name = 'candidate_summary' order by 1",
@@ -152,8 +156,6 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
   it('TC-R1-84-02 a submit, an edit, a move to a new config version and a delete give 1 payload each with the 2 values', async () => {
     await world.drives('drive_a');
     const id = await asApp(DRIVE, insertApplication);
-    const update = (sql: string) =>
-      asApp(DRIVE, (client) => client.query(`update application set ${sql} where id = $1`, [id]));
     const last = async () => (await outboxOf(id)).at(-1);
 
     expect(await outboxOf(id)).toHaveLength(1);
@@ -164,18 +166,29 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
       version: 1,
       payload: { version: 1, edit_count: 0, config_version: 1, deleted: false },
     });
-    await update('edit_count = 1');
+    await asApp(DRIVE, (client) =>
+      client.query('update application set edit_count = 1 where id = $1', [id]),
+    );
     expect(await last()).toMatchObject({
       version: 2,
       payload: { version: 2, edit_count: 1, config_version: 1 },
     });
-    await update("config_version = 2, rules_version = 't_edit_2024.v2'");
+    await asApp(DRIVE, (client) =>
+      client.query(
+        "update application set config_version = 2, rules_version = 't_edit_2024.v2' where id = $1",
+        [id],
+      ),
+    );
     expect(await last()).toMatchObject({
       version: 3,
       payload: { version: 3, edit_count: 1, config_version: 2 },
     });
     // No summary value changes: no row.
-    await update('extra_fields = \'{"note":"x"}\'::jsonb');
+    await asApp(DRIVE, (client) =>
+      client.query('update application set extra_fields = \'{"note":"x"}\'::jsonb where id = $1', [
+        id,
+      ]),
+    );
     expect(await outboxOf(id)).toHaveLength(3);
     await withAdmin(world, DRIVE, (client) =>
       withTestActor(client, async () => {
