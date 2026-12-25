@@ -93,8 +93,11 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/drive-drafts',
   'POST /admin/v1/drive-drafts/:id/basic',
   'POST /admin/v1/drive-drafts/:id/discard',
+  'POST /admin/v1/drive-drafts/:id/next-version',
   'POST /admin/v1/drive-drafts/:id/results/accept',
   'POST /admin/v1/drive-drafts/:id/seat-matrix',
+  'POST /admin/v1/drive-drafts/:id/send',
+  'POST /admin/v1/drive-drafts/:id/send/cancel',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
   'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
@@ -333,6 +336,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       { revision: 1, reason: 'Wrong source version' },
     ],
     [
+      'POST /admin/v1/drive-drafts/:id/next-version',
+      'post',
+      `/admin/v1/drive-drafts/${id}/next-version`,
+      { revision: 1 },
+    ],
+    [
       'POST /admin/v1/drive-drafts/:id/results/accept',
       'post',
       `/admin/v1/drive-drafts/${id}/results/accept`,
@@ -343,6 +352,18 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'post',
       `/admin/v1/drive-drafts/${id}/seat-matrix`,
       { revision: 1, kinds: [], posts: [] },
+    ],
+    [
+      'POST /admin/v1/drive-drafts/:id/send',
+      'post',
+      `/admin/v1/drive-drafts/${id}/send`,
+      { revision: 1, reason: 'Order 12/2026' },
+    ],
+    [
+      'POST /admin/v1/drive-drafts/:id/send/cancel',
+      'post',
+      `/admin/v1/drive-drafts/${id}/send/cancel`,
+      { requestId: id },
     ],
     [
       'POST /admin/v1/drives/:driveCode/holds/:id/decision',

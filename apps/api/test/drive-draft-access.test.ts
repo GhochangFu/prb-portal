@@ -9,6 +9,9 @@ import {
   accept,
   acceptOf,
   basicOf,
+  cancelOf,
+  cancelSend,
+  NO_ID,
   checkOf,
   d1,
   discardOf,
@@ -17,10 +20,14 @@ import {
   matrixInput,
   matrixOf,
   names,
+  nextVersion,
+  nextVersionOf,
   nothingWritten,
   resultsOf,
   save,
   saveMatrix,
+  sendDraft,
+  sendOf,
   start,
   startBody,
   stateOf,
@@ -49,6 +56,7 @@ beforeEach(() => {
 });
 
 const ACCEPT = { revision: 3, reason: 'Order 12/2026', candidateIds: ['c1'] };
+const SEND = { revision: 3, reason: 'Order 12/2026' };
 
 // A call of each route with a valid body, in an order that can run: the draft has the posts of the
 // seat matrix, and each write gives the revision of the next one. A 4th value is the answer of the
@@ -64,7 +72,10 @@ const callsOf = (id: string): Call[] => [
   ['post', basicOf(id), { revision: 1, ...names('KP Constable 2027') }],
   ['post', matrixOf(id), { revision: 2, ...matrixInput() }],
   ['post', acceptOf(id), ACCEPT, [422, 'config_draft_result_unknown']],
+  ['post', nextVersionOf(id), { revision: 3 }, [409, 'config_draft_version_free']],
+  ['post', cancelOf(id), { requestId: NO_ID }, [409, 'config_draft_send_closed']],
   ['post', discardOf(id), { revision: 3, reason: 'Wrong source version' }],
+  ['post', sendOf(id), SEND, [409, 'config_draft_closed']],
 ];
 
 describe('the access to the configuration drafts', () => {
@@ -151,12 +162,18 @@ describe('the access to the configuration drafts', () => {
       expectError(await save(w, draft.id, body, name), status, error);
       expectError(await saveMatrix(w, draft.id, matrix, name), status, error);
       expectError(await accept(w, draft.id, ACCEPT, name), status, error);
+      expectError(await sendDraft(w, draft.id, SEND, name), status, error);
+      expectError(await cancelSend(w, draft.id, NO_ID, name), status, error);
+      expectError(await nextVersion(w, draft.id, 3, name), status, error);
     }
     await nothingWritten(w, before);
     expect((await start(w, next)).status).toBe(201);
     expect((await save(w, draft.id, body)).status).toBe(200);
     expect((await saveMatrix(w, draft.id, matrix)).status).toBe(200);
     expectError(await accept(w, draft.id, ACCEPT), 422, 'config_draft_result_unknown');
+    expectError(await nextVersion(w, draft.id, 3), 409, 'config_draft_version_free');
+    const res = await sendDraft(w, draft.id, SEND);
+    expect(res.status, res.text).toBe(200);
   });
 
   it('TC-R1-108-03 each route needs a staff session, and the candidate group has no route', async () => {
@@ -199,7 +216,7 @@ describe('the access to the configuration drafts', () => {
     const draft = await ds1(w);
     const cookie = await w.cookie('SA1');
     const writes = callsOf(draft.id).filter(([method]) => method === 'post');
-    expect(writes).toHaveLength(5);
+    expect(writes).toHaveLength(8);
     const before = await stateOf(w);
     for (const [method, path, body] of writes) {
       for (const origin of [null, EVIL_ORIGIN]) {

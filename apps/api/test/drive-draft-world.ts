@@ -39,6 +39,9 @@ export const discardOf = (id: string): string => `${draftOf(id)}/discard`;
 export const matrixOf = (id: string): string => `${draftOf(id)}/seat-matrix`;
 export const resultsOf = (id: string): string => `${draftOf(id)}/results`;
 export const acceptOf = (id: string): string => `${resultsOf(id)}/accept`;
+export const sendOf = (id: string): string => `${draftOf(id)}/send`;
+export const cancelOf = (id: string): string => `${sendOf(id)}/cancel`;
+export const nextVersionOf = (id: string): string => `${draftOf(id)}/next-version`;
 
 export const NEW_CODE = 'kp_cons_2027';
 export const SEAT_CODE = 'kp_si_2023';
@@ -197,6 +200,60 @@ export function accept(
   name: PublishName = 'SA1',
 ): Promise<request.Response> {
   return w.send(name, 'post', acceptOf(id), { body });
+}
+
+// The send needs a second factor of the last 300 s: the login of w.cookie gives it.
+export function sendDraft(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', sendOf(id), { body });
+}
+
+// A send that must give 200. The answer has the request.
+export async function sent(
+  w: PublishWorld,
+  draft: DraftBody,
+  name: PublishName = 'SA1',
+): Promise<DraftBody & { request: NonNullable<DraftBody['request']> }> {
+  const { id, revision } = draft;
+  const res = await sendDraft(w, id, { revision, reason: 'Order 12/2026' }, name);
+  expect(res.status, res.text).toBe(200);
+  const body = res.body as DraftBody;
+  if (body.request === null) throw new Error('no request in the answer');
+  return { ...body, request: body.request };
+}
+
+export function cancelSend(
+  w: PublishWorld,
+  id: string,
+  requestId: string,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', cancelOf(id), { body: { requestId } });
+}
+
+export function nextVersion(
+  w: PublishWorld,
+  id: string,
+  revision: number,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', nextVersionOf(id), { body: { revision } });
+}
+
+// The requests to record a version, read as the superuser.
+export function requestRows(w: PublishWorld): Promise<Row[]> {
+  return w.central(
+    async (c) =>
+      (
+        await c.query<Row>(
+          'select * from public.drive_config_record_request order by requested_at, id',
+        )
+      ).rows,
+  );
 }
 
 // The changed results of a draft.
