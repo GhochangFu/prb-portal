@@ -10,10 +10,14 @@ import {
   checkOf,
   d1,
   discardOf,
+  ds1,
   draftOf,
+  matrixInput,
+  matrixOf,
   names,
   nothingWritten,
   save,
+  saveMatrix,
   start,
   startBody,
   stateOf,
@@ -41,35 +45,39 @@ beforeEach(() => {
   finds.ids.length = 0;
 });
 
-// A call of each of the 6 routes with a valid body, in an order that can run: the save gives the
-// revision 2 of the discard.
+// A call of each route with a valid body, in an order that can run: the draft has the posts of the
+// seat matrix, and each write gives the revision of the next one.
 const callsOf = (id: string) =>
   [
     ['get', DRAFTS, undefined],
     ['get', draftOf(id), undefined],
     ['get', checkOf(id), undefined],
+    ['get', matrixOf(id), undefined],
     ['post', DRAFTS, startBody({ driveCode: 'kp_cons_2028' })],
     ['post', basicOf(id), { revision: 1, ...names('KP Constable 2027') }],
-    ['post', discardOf(id), { revision: 2, reason: 'Wrong source version' }],
+    ['post', matrixOf(id), { revision: 2, ...matrixInput() }],
+    ['post', discardOf(id), { revision: 3, reason: 'Wrong source version' }],
   ] as const;
 
 describe('the access to the configuration drafts', () => {
   it('TC-R1-108-01 a super admin and a PRB admin read a draft, no other role', async () => {
     const w = world();
     const draft = await d1(w);
-    const paths = [DRAFTS, draftOf(draft.id), checkOf(draft.id)];
+    const paths = [DRAFTS, draftOf(draft.id), checkOf(draft.id), matrixOf(draft.id)];
     const { id, name: text } = w.account('SA1').account;
     const sa1 = { id, name: text };
 
     for (const name of ['SA1', 'PA1', 'SA3'] as const) {
       await w.cookie(name);
       finds.ids.length = 0;
-      const [list, read, check] = [
+      const [list, read, check, matrix] = [
         await w.send(name, 'get', DRAFTS),
         await w.send(name, 'get', draftOf(draft.id)),
         await w.send(name, 'get', checkOf(draft.id)),
+        await w.send(name, 'get', matrixOf(draft.id)),
       ];
-      for (const res of [list, read, check]) expect(res.status, `${name} ${res.text}`).toBe(200);
+      for (const res of [list, read, check, matrix])
+        expect(res.status, `${name} ${res.text}`).toBe(200);
       const summary = {
         id: draft.id,
         driveCode: 'kp_cons_2027',
@@ -83,9 +91,10 @@ describe('the access to the configuration drafts', () => {
       expect(list.body).toMatchObject({ drafts: [summary] });
       expect(read.body).toMatchObject({ ...summary, writers: [sa1] });
       expect(check.body).toMatchObject({ id: draft.id, revision: 1, status: 'passed' });
+      expect(matrix.body).toMatchObject({ revision: 1, state: 'open', matrix: { present: false } });
       // The guard reads only the account of the caller, and the service reads no account.
       expect(new Set(finds.ids)).toStrictEqual(new Set([w.account(name).account.id]));
-      expect(finds.ids).toHaveLength(3);
+      expect(finds.ids).toHaveLength(paths.length);
     }
 
     await w.cookie('PU1');
@@ -111,8 +120,9 @@ describe('the access to the configuration drafts', () => {
 
   it('TC-R1-108-02 only a super admin starts and saves a draft', async () => {
     const w = world();
-    const draft = await d1(w);
+    const draft = await ds1(w);
     const body = { revision: 1, ...names('KP Constable 2027') };
+    const matrix = { revision: 2, ...matrixInput() };
     const next = startBody({ driveCode: 'kp_cons_2028' });
     for (const name of ['SA1', 'PA1', 'PU1', 'VO1'] as const) await w.cookie(name);
     const before = await stateOf(w);
@@ -123,15 +133,17 @@ describe('the access to the configuration drafts', () => {
     ] as const) {
       expectError(await start(w, next, name), status, error);
       expectError(await save(w, draft.id, body, name), status, error);
+      expectError(await saveMatrix(w, draft.id, matrix, name), status, error);
     }
     await nothingWritten(w, before);
     expect((await start(w, next)).status).toBe(201);
     expect((await save(w, draft.id, body)).status).toBe(200);
+    expect((await saveMatrix(w, draft.id, matrix)).status).toBe(200);
   });
 
   it('TC-R1-108-03 each route needs a staff session, and the candidate group has no route', async () => {
     const w = world();
-    const draft = await d1(w);
+    const draft = await ds1(w);
     const ended = await w.cookie('SA2');
     const logout = await w.M.send('delete', SESSION, { cookie: ended });
     expect(logout.status, logout.text).toBe(204);
@@ -166,10 +178,10 @@ describe('the access to the configuration drafts', () => {
 
   it('TC-R1-108-04 a write from another origin or with another content type is refused', async () => {
     const w = world();
-    const draft = await d1(w);
+    const draft = await ds1(w);
     const cookie = await w.cookie('SA1');
-    const writes = callsOf(draft.id).slice(3);
-    expect(writes).toHaveLength(3);
+    const writes = callsOf(draft.id).filter(([method]) => method === 'post');
+    expect(writes).toHaveLength(4);
     const before = await stateOf(w);
     for (const [method, path, body] of writes) {
       for (const origin of [null, EVIL_ORIGIN]) {

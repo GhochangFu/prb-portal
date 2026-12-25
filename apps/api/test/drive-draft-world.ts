@@ -3,7 +3,8 @@
 // made through the API by SA1. Before each test: no draft, and no drive that is not in `G`.
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
-import { CODE, editedVersionFiles, seatMatrixEdit } from '@prb/drive-config/test-support';
+import type { SeatMatrixInput } from '@prb/drive-config/draft';
+import { CODE, SM1_VIEW, editedVersionFiles, seatMatrixEdit } from '@prb/drive-config/test-support';
 import type { JsonObject } from '@prb/drive-config/test-support';
 import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import type request from 'supertest';
@@ -34,6 +35,8 @@ export const draftOf = (id: string): string => `${DRAFTS}/${id}`;
 export const checkOf = (id: string): string => `${draftOf(id)}/check`;
 export const basicOf = (id: string): string => `${draftOf(id)}/basic`;
 export const discardOf = (id: string): string => `${draftOf(id)}/discard`;
+
+export const matrixOf = (id: string): string => `${draftOf(id)}/seat-matrix`;
 
 export const NEW_CODE = 'kp_cons_2027';
 export const SEAT_CODE = 'kp_si_2023';
@@ -142,27 +145,78 @@ export function discard(
   return w.send(name, 'post', discardOf(id), { ...options, body });
 }
 
+// The matrix of a view as the page sends it: each cell and each kind. `none`: the value of a kind or
+// of a gender with no seat.
+export function matrixInput(view = SM1_VIEW, none: 0 | null = 0): SeatMatrixInput {
+  const seats = (value: number): number | null => (value === 0 ? none : value);
+  return {
+    kinds: view.horizontalKinds.map(({ code, names: text }) => ({
+      code,
+      nameEn: text.en,
+      nameBn: text.bn,
+    })),
+    posts: view.posts.map(({ post, byGender, cells }) => ({
+      post,
+      split: byGender !== null,
+      cells: Object.entries(cells).map(([category, cell]) => ({
+        category,
+        seats: cell.seats,
+        horizontal: view.horizontalKinds.map(({ code }) => ({
+          kind: code,
+          seats: seats(cell.horizontal[code] ?? 0),
+        })),
+        gender:
+          cell.byGender === null
+            ? null
+            : {
+                M: seats(cell.byGender.M),
+                F: seats(cell.byGender.F),
+                T: seats(cell.byGender.T),
+              },
+      })),
+    })),
+  };
+}
+
+export function saveMatrix(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return w.send(name, 'post', matrixOf(id), { ...options, body });
+}
+
 // A draft with its present revision: each save must give 200.
 export interface Editor {
   id: string;
   body: DraftBody; // the last answer
   save(change: Change, name?: PublishName): Promise<DraftBody>;
+  saveMatrix(matrix: SeatMatrixInput, name?: PublishName): Promise<DraftBody>;
   check(): Promise<DraftCheckBody>;
   // The stored configuration tree, read as the superuser.
   tree(): Promise<JsonObject>;
 }
 
 export function editor(w: PublishWorld, draft: DraftBody): Editor {
+  const next = (res: request.Response, part: string): DraftBody => {
+    expect(res.status, `${part} ${res.text}`).toBe(200);
+    const body = res.body as DraftBody;
+    expect(body.revision).toBe(self.body.revision + 1);
+    self.body = body;
+    return body;
+  };
   const self: Editor = {
     id: draft.id,
     body: draft,
     async save(change, name = 'SA1') {
-      const res = await save(w, draft.id, { revision: self.body.revision, ...change }, name);
-      expect(res.status, `${change.part} ${res.text}`).toBe(200);
-      const body = res.body as DraftBody;
-      expect(body.revision).toBe(self.body.revision + 1);
-      self.body = body;
-      return body;
+      const { revision } = self.body;
+      return next(await save(w, draft.id, { revision, ...change }, name), change.part);
+    },
+    async saveMatrix(matrix, name = 'SA1') {
+      const { revision } = self.body;
+      return next(await saveMatrix(w, draft.id, { revision, ...matrix }, name), 'seatMatrix');
     },
     check: () => checked(w, draft.id),
     tree: () => treeOf(w, draft.id),
