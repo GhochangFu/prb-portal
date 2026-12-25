@@ -167,7 +167,9 @@ test.describe('the states of the edit page', () => {
     await readOnly(page, '(d)');
     await edit.copy();
     await page.goto(MA);
-    await expect(editLinkOf(page)).toBeVisible();
+    // The 1 edit is used: no edit link (R1-84).
+    await expect(main(page).locator('article')).toHaveCount(1);
+    await expect(editLinkOf(page)).toHaveCount(0);
   });
 
   test('TC-R1-22-84 no session: the log-in page', async ({ page, browser, edit }) => {

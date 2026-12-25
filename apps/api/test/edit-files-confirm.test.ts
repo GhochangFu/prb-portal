@@ -34,7 +34,6 @@ import {
   editToken,
   ev,
   expectCode,
-  expectPlainError,
   moveTo,
   plus,
   rowsOf,
