@@ -327,8 +327,9 @@ revoke all on function drive_config_alert_published() from public;
 create trigger drive_config_alert_published after insert or update on drive_config_publish
   for each row execute function drive_config_alert_published();
 
--- The persons of a publish row (owner answer Q9): the IDs of all persons who were ever in
--- prepared_by, decided_by or published_by. A new prepare or a new publish writes other persons into
+-- The persons of a publish row (owner answer Q9): the IDs of all persons who ever
+-- prepared, approved or published the version. decided_by of a refused version is a person who
+-- refused it, not one who approved it, so this person is not added. A new prepare or a new publish writes other persons into
 -- these columns; a person who took part can still never approve the re-check of the version. Only
 -- this trigger writes the column: a value of the statement has no effect, for each login, and a
 -- person never goes away.
@@ -338,7 +339,8 @@ create function drive_config_publish_persons() returns trigger
   language plpgsql set search_path = pg_catalog, pg_temp
 as $$
 declare
-  v_persons uuid[] := array[new.prepared_by, new.decided_by, new.published_by];
+  v_persons uuid[] := array[new.prepared_by, new.published_by,
+    case when new.state <> 'refused' then new.decided_by end];
 begin
   if TG_OP = 'UPDATE' then
     v_persons := v_persons || old.persons;

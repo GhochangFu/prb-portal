@@ -109,7 +109,8 @@ The section "Global Constraints" of the first plan applies. These lines are new 
   (`updateStaffRole`). **Owner answer Q9 of 2026-12-25 ("Refuse the same person"):** `approveRecheck` also
   refuses the persons of the publish row (`prepared_by`, `decided_by`, `published_by`), with the code
   `approver_took_part` (403). The rule also covers a person whom a later prepare or publish replaced: the
-  column `persons` of the publish row has each person who was ever in the 3 columns. A trigger of 0038 keeps
+  column `persons` of the publish row has each person who was ever in the 3 columns, but not a person who only refused the version
+  (`decided_by` in the state `refused`): a refusal is no approval. A trigger of 0038 keeps
   it, ignores a value of the statement and never removes a person; the migration fills the present rows.
   A person who was replaced before 0038 is not known. `recheckApproverRefusal` has the 2 rules, the writers first. The API calls it before
   it reads the port, and the store calls it again under the lock. `refuseRecheck` does not change: it makes
@@ -797,8 +798,9 @@ revoke all on function drive_config_alert_published() from public;
 create trigger drive_config_alert_published after insert or update on drive_config_publish
   for each row execute function drive_config_alert_published();
 
--- The persons of a publish row (owner answer Q9): the IDs of all persons who were ever in
--- prepared_by, decided_by or published_by. A new prepare or a new publish writes other persons into
+-- The persons of a publish row (owner answer Q9): the IDs of all persons who ever
+-- prepared, approved or published the version. decided_by of a refused version is a person who
+-- refused it, not one who approved it, so this person is not added. A new prepare or a new publish writes other persons into
 -- these columns; a person who took part can still never approve the re-check of the version. Only
 -- this trigger writes the column: a value of the statement has no effect, for each login, and a
 -- person never goes away.
@@ -808,7 +810,8 @@ create function drive_config_publish_persons() returns trigger
   language plpgsql set search_path = pg_catalog, pg_temp
 as $$
 declare
-  v_persons uuid[] := array[new.prepared_by, new.decided_by, new.published_by];
+  v_persons uuid[] := array[new.prepared_by, new.published_by,
+    case when new.state <> 'refused' then new.decided_by end];
 begin
   if TG_OP = 'UPDATE' then
     v_persons := v_persons || old.persons;

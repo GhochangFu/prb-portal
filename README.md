@@ -4997,7 +4997,8 @@ does not make it live at once (design §8.4, corrigendum points 1 to 3):
    change of role (owner decision of 2026-12-25, R1-108). The same is true for a person who changed or
    sent the draft of the version. Each PRB admin can refuse the list, because a refusal makes nothing live.
    A new prepare or a new publish does not remove a person from this rule: the column `persons` of
-   `drive_config_publish` keeps each person who ever took part. Only a trigger of the database writes it. A
+   `drive_config_publish` keeps each person who did one of these 3 steps. A person who only refused the version
+   is not in it. Only a trigger of the database writes it. A
    person whom another person replaced before the migration 0038 is not in it.
 
 The re-check does not change an application and sends no message. The answer of the re-check
@@ -5246,7 +5247,7 @@ The central migration `0037_drive_config_draft` adds the first 3 tables, and
   with `migration_order`.
 - The login `prb_admin` must be there before 0037 (runbook 27), and the login `prb_recorder` before 0038
   (runbook 28): run `cli bootstrap` first.
-- 0038 also adds the column `persons` to `drive_config_publish`: each person who ever prepared, decided or
+- 0038 also adds the column `persons` to `drive_config_publish`: each person who ever prepared, approved or
   published the version. The trigger `drive_config_publish_persons` writes it. No login can change the
   column, and a person never goes away. The migration fills it for the present rows.
 - Each save writes the full old and new configuration (13 to 28 KB each) to `audit_change`. A start,
