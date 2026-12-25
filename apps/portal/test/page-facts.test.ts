@@ -5,36 +5,38 @@ import { fileURLToPath } from 'node:url';
 import { PASSWORD_MIN } from '@prb/accounts/password';
 import { DEVICE_COOKIE_MAX_AGE_SECONDS } from '@prb/bot-check';
 import { loadOtpConfig } from '@prb/notify';
-import { resolveDisplayPost, t, TEXT_SIZES, THEMES } from '@prb/ui';
+import { loadSiteSettings, resolveDisplayPost, t, TEXT_SIZES, THEMES } from '@prb/ui';
 import { describe, expect, it } from 'vitest';
 import accountBn from '../i18n/account.bn.json' with { type: 'json' };
 import account from '../i18n/account.en.json' with { type: 'json' };
+import { partsOf, textValues } from '../lib/text-values.js';
 import { committedTexts, type Block, type TextName } from '../lib/page-texts.js';
+import { textSettings } from '../lib/portal-env.js';
 
 const TEXTS = committedTexts();
 const root = new URL('../../../', import.meta.url);
 const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, root)), 'utf8');
+
+/** A text with the values of the default settings. */
+function filled(text: string): string {
+  const values = textValues(loadSiteSettings(), textSettings(), 'en');
+  return partsOf(text)
+    .map((part) => ('name' in part ? values[part.name] : part.text))
+    .join('');
+}
 
 function answer(start: string): string {
   const blocks: Block[] = TEXTS.help.en.sections.flatMap((section) => [...section.blocks]);
   const all = blocks.flatMap((b) => (typeof b === 'object' && 'questions' in b ? b.questions : []));
   const found = all.filter((q) => q.question.startsWith(start));
   expect(found, start).toHaveLength(1);
-  return found[0]?.answer ?? '';
+  return filled(found[0]?.answer ?? '');
 }
 
 function section(name: TextName, id: string): string {
   const found = TEXTS[name].en.sections.find((s) => s.id === id);
   expect(found, `${name} ${id}`).toBeDefined();
-  return JSON.stringify(found);
-}
-
-/** The default of a setting of the candidate API: the third value of wholeNumber(). */
-function apiDefault(name: string): number {
-  const [, after] = read('apps/api/src/config.ts').split(`${name}: wholeNumber(`);
-  const values = (after ?? '').split(')', 1)[0]?.split(',') ?? [];
-  expect(values, name).toHaveLength(3);
-  return Number(values[2]);
+  return filled(JSON.stringify(found));
 }
 
 describe('the facts of the texts', () => {
@@ -45,7 +47,8 @@ describe('the facts of the texts', () => {
       NOTIFY_JOB_KEY: Buffer.alloc(32).toString('base64'),
     });
     const text = answer('I did not get the OTP');
-    expect(text).toContain(`Wait ${String(otp.resendCooldownSeconds)} seconds`);
+    expect(otp.resendCooldownSeconds).toBe(60);
+    expect(text).toContain('Wait 1 minute, then');
     expect(text).toContain(`A code is valid for ${String(otp.otpTtlSeconds / 60)} minutes.`);
     expect(otp.recipientWindowSeconds).toBe(3600);
     expect(text).toContain(`at most ${String(otp.recipientLimit)} codes in 1 hour`);
@@ -53,14 +56,14 @@ describe('the facts of the texts', () => {
 
   it('TC-R1-104-33 the password, the session, the cookies and the display settings', () => {
     expect(answer('Which password')).toContain(`at least ${String(PASSWORD_MIN)} characters`);
-    const idle = `${String(apiDefault('SESSION_IDLE_SECONDS') / 60)} minutes with no activity`;
-    const longest = `${String(apiDefault('SESSION_ABSOLUTE_SECONDS') / 3600)} hours`;
+    const idle = `${String(textSettings().sessionIdleSeconds / 60)} minutes with no activity`;
+    const longest = `${String(textSettings().sessionAbsoluteSeconds / 3600)} hours`;
     const cookies = section('privacy', 'cookies');
     for (const text of [answer('Why did the portal log me out'), cookies]) {
       expect(text).toContain(idle);
       expect(text).toContain(longest);
     }
-    const days = String(apiDefault('LOGIN_TRUST_SECONDS') / 86400);
+    const days = String(textSettings().loginTrustSeconds / 86400);
     expect(cookies).toContain(`It stays for ${days} days.`);
     expect(DEVICE_COOKIE_MAX_AGE_SECONDS).toBe(365 * 86400);
     expect(cookies).toContain('It stays for up to 1 year.');

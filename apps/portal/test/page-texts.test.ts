@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadSiteSettings } from '@prb/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { contactValues, partsOf } from '../lib/contact-text.js';
+import { partsOf, textValues } from '../lib/text-values.js';
 import {
   committedTexts,
   gapsOf,
@@ -15,7 +15,7 @@ import {
   shownText,
   TEXT_NAMES,
 } from '../lib/page-texts.js';
-import { showDrafts } from '../lib/portal-env.js';
+import { showDrafts, textSettings } from '../lib/portal-env.js';
 import {
   BN_TEXT,
   DRAFT,
@@ -330,7 +330,7 @@ describe('the gaps and the content', () => {
         .filter((line) => !names.includes(line)),
     );
     // Each word of the 7 texts, in the same order.
-    const values = contactValues(loadSiteSettings(), 'en');
+    const values = textValues(loadSiteSettings(), textSettings(), 'en');
     const words = (value: unknown): string => {
       if (typeof value === 'string') return value;
       if (Array.isArray(value)) return value.map(words).join(' ');

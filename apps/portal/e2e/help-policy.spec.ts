@@ -179,6 +179,41 @@ test('TC-R1-104-18 the production server does not start with the setting for dra
   }
 });
 
+test('TC-R1-104-51 the help page has the times of the settings of the server', async () => {
+  test.setTimeout(90_000);
+  const wrong = startNext('start', 3112, {
+    CANDIDATE_API_URL: 'http://other-value.example.test',
+    SESSION_IDLE_SECONDS: '299',
+  });
+  try {
+    await expect.poll(wrong.exitCode, { timeout: 30_000 }).not.toBeNull();
+    expect(wrong.exitCode()).not.toBe(0);
+    expect(wrong.log()).toContain('SESSION_IDLE_SECONDS must be a whole number from 300 to 7200');
+    expect(wrong.log()).not.toContain('other-value');
+  } finally {
+    await wrong.stop();
+  }
+  // The build has the default values. The server reads the settings at each request.
+  const server = startNext('start', 3112, {
+    OTP_TTL_SECONDS: '900',
+    OTP_RECIPIENT_LIMIT: '7',
+    SESSION_IDLE_SECONDS: '5400',
+  });
+  try {
+    await expect.poll(server.health, { timeout: 30_000 }).toBe(200);
+    for (const path of ['/help', '/bn/help']) {
+      const html = await (await fetch(`${server.origin}${path}`)).text();
+      expect(html, path).toContain('15 minutes');
+      expect(html, path).toContain('7 codes');
+      expect(html, path).toContain('1 hour 30 minutes');
+      // The names of the settings and of the values stay on the server.
+      expect(html, path).not.toMatch(/OTP_TTL|SESSION_IDLE|otpTtlSeconds|codeLife/);
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
 test('TC-R1-104-37 each anchor shows its section', async ({ page }) => {
   for (const path of ['/help', '/bn/help']) {
     for (const id of ANCHORS) {

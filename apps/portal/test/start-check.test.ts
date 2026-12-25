@@ -27,6 +27,17 @@ describe('the start check', () => {
     );
   });
 
+  it('TC-R1-104-51 a wrong time of the texts ends the process with the reason', () => {
+    const { exit, write } = spies();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SESSION_IDLE_SECONDS', '299');
+    checkStart();
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      'portal: the server does not start: SESSION_IDLE_SECONDS must be a whole number from 300 to 7200\n',
+    );
+  });
+
   it('TC-R1-104-18 the server starts with a correct setting', async () => {
     const { exit, write } = spies();
     vi.stubEnv('NODE_ENV', 'production');

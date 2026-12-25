@@ -29,6 +29,7 @@ import {
   shownText,
   type TextName,
 } from '../lib/page-texts.js';
+import { type TextSettings, textSettings } from '../lib/portal-env.js';
 import { SITE_PAGES } from '../lib/site-map.js';
 import { DRAFT, F_ALL, F_BOTH, F_EN, GATED, pathOf } from './page-texts-fixtures.js';
 
@@ -47,12 +48,22 @@ function dom(element: ReactElement): HTMLElement {
 function page(
   name: TextName,
   lang: Lang,
-  options: { texts?: PageTexts; drafts?: boolean; settings?: BoardSettings } = {},
+  options: {
+    texts?: PageTexts;
+    drafts?: boolean;
+    settings?: BoardSettings;
+    times?: TextSettings;
+  } = {},
 ): HTMLElement {
-  const { texts = committedTexts(), drafts = false, settings = SETTINGS } = options;
+  const {
+    texts = committedTexts(),
+    drafts = false,
+    settings = SETTINGS,
+    times = textSettings(),
+  } = options;
   const shown = shownText(texts, name, lang, drafts);
   if (shown === undefined) throw new Error(`${name} ${lang} does not show`);
-  return dom(createElement(TextPage, { name, lang, shown, settings }));
+  return dom(createElement(TextPage, { name, lang, shown, settings, times }));
 }
 
 function footer(lang: Lang, pages: readonly GatedPage[], settings = SETTINGS): HTMLElement {
@@ -99,7 +110,7 @@ const SOURCES = [
     ['help', 'about', 'policies', 'sitemap'].flatMap((name) => filesOf(`${dir}/${name}`)),
   ),
   'lib/page-texts.ts',
-  'lib/contact-text.ts',
+  'lib/text-values.ts',
   'lib/site-map.ts',
 ];
 
@@ -300,6 +311,46 @@ describe('the help page', () => {
         }
       }
     }
+  });
+
+  it('TC-R1-104-50 the pages show the times and the limits of the settings', () => {
+    const times: TextSettings = {
+      otpTtlSeconds: 900,
+      otpResendCooldownSeconds: 90,
+      otpRecipientLimit: 1,
+      otpRecipientWindowSeconds: 7200,
+      sessionIdleSeconds: 3600,
+      sessionAbsoluteSeconds: 43200,
+      loginTrustSeconds: 7776000,
+    };
+    const help = textOf(page('help', 'en', { times }));
+    expect(help).toContain(
+      'Wait 1 minute 30 seconds, then ask for a new code. A code is valid for 15 minutes. ' +
+        'You can get at most 1 code in 2 hours.',
+    );
+    expect(help).toContain('after 1 hour with no activity, and at the latest 12 hours after');
+    const privacy = textOf(page('privacy', 'en', { times, drafts: true }));
+    expect(privacy).toContain('after 1 hour with no activity, and at the latest after 12 hours.');
+    expect(privacy).toContain('It stays for 90 days.');
+    // The language of the text gives the words: the English text on a Bengali page has English words.
+    expect(textOf(page('help', 'bn', { times }))).toContain('valid for 15 minutes');
+    const names = ['codeLife', 'codeWait', 'codeLimit', 'codeWindow', 'idleTime', 'sessionTime'];
+    const all = [...names, 'deviceTime'].map((name) => `{${name}}`).join(' | ');
+    const bn = { ...DRAFT, state: 'approved' as const, version: '1', approvedOn: '2027-02-20' };
+    const texts = loadTexts({
+      ...F_ALL,
+      privacy: { en: F_ALL.privacy.en, bn: { ...bn, intro: [all] } },
+    });
+    expect(textOf(page('privacy', 'bn', { texts, times }))).toContain(
+      '১৫ মিনিট | ১ মিনিট ৩০ সেকেন্ড | ১টি কোড | ২ ঘণ্টা | ১ ঘণ্টা | ১২ ঘণ্টা | ৯০ দিন',
+    );
+  });
+
+  it('TC-R1-104-50 no text file has a fixed value of a setting', () => {
+    const all = JSON.stringify(committedTexts());
+    expect(all).not.toMatch(
+      /[0-9০-৯]+ ?(seconds?|minutes?|hours?|days?|codes in|সেকেন্ড|মিনিট|ঘণ্টা|দিন)/,
+    );
   });
 
   it('TC-R1-104-27 the help page has no form', () => {

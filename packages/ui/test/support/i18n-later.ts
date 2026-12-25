@@ -516,6 +516,8 @@ export const R1_104_KEYS: readonly string[] = [
   'text.sections',
   'sitemap.lead',
   'sitemap.start',
+  'text.code',
+  'text.codes',
 ];
 
 /** The 1 old text that R1-104 removes (owner decision of 2026-12-24): the portal takes no payment. */

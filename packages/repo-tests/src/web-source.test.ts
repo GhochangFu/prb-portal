@@ -504,10 +504,22 @@ describe('the route handlers of the web apps', () => {
 // loader of the file).
 const ENV_READERS: Record<string, string[]> = {
   'apps/portal/app/display/route.ts': ['NODE_ENV'],
+  // R1-104: Next.js sets NEXT_RUNTIME. The check of the settings runs only in Node.js.
+  'apps/portal/instrumentation.ts': ['NEXT_RUNTIME'],
+  // R1-104: the times of the help and policy texts, and the development setting of the drafts.
   'apps/portal/lib/portal-env.ts': [
     'CANDIDATE_API_URL',
+    'LOGIN_TRUST_SECONDS',
+    'NODE_ENV',
     'OTP_MAX_TRIES',
+    'OTP_RECIPIENT_LIMIT',
+    'OTP_RECIPIENT_WINDOW_SECONDS',
+    'OTP_RESEND_COOLDOWN_SECONDS',
+    'OTP_TTL_SECONDS',
+    'PORTAL_SHOW_DRAFTS',
     'PUBLIC_DRIVES_COPY_SECONDS',
+    'SESSION_ABSOLUTE_SECONDS',
+    'SESSION_IDLE_SECONDS',
   ],
   'apps/portal/proxy.ts': ['FILES_S3_PUBLIC_ENDPOINT'],
   'apps/console/app/display/route.ts': ['NODE_ENV'],
