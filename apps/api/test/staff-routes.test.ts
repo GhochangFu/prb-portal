@@ -66,6 +66,7 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/drives/:driveCode/holds/:id',
   'GET /admin/v1/drives/:driveCode/versions',
   'GET /admin/v1/drives/:driveCode/versions/:version',
+  'GET /admin/v1/drives/:driveCode/versions/:version/files/:name',
   'GET /admin/v1/drives/:driveCode/versions/:version/recheck',
   'GET /admin/v1/drives/:driveCode/versions/:version/recheck/export',
   'GET /admin/v1/duplicates',
@@ -244,6 +245,12 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'GET /admin/v1/drives/:driveCode/versions/:version',
       'get',
       '/admin/v1/drives/kp_cons_2024/versions/1',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/versions/:version/files/:name',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/versions/1/files/config',
       undefined,
     ],
     [
