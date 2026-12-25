@@ -5564,7 +5564,8 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     Do these steps in this order:
     1. Stop the worker that runs the summary jobs (the old release).
     2. Run `pnpm --filter @prb/db migrate` (central, then each drive database). The drive file writes
-       1 outbox row for each application: do it outside an application window.
+       1 outbox row for each application, and a change of an application waits until the file ends: do
+       it outside an application window.
     3. Start the worker of this release. The first copy runs fill the 2 new columns.
     4. Deploy the API, then the portal. The new portal needs `uploads` in the answer of the edit route.
 

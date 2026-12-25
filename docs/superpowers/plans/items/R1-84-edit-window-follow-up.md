@@ -21,6 +21,8 @@ EFR in any file. See "Owner questions".
 - **D3 Old rows.** The drive migration writes 1 outbox row for each application (the same version, the
   2 new keys). The copy job then fills the summary: an equal version with other values is a repair
   (R1-04). No manual rebuild is necessary. An old payload of the same version never clears a value.
+  The file locks `application` first, so a change that comes during the migration waits and gets the 2
+  new keys too (TC-R1-84-14).
 - **D4 Not known.** With no count or no version in the summary there is no edit link. This is the time
   between the migration and the first copy run only.
 - **D5 Own version.** The list reads the configuration of the version of the row for the edit window.
@@ -99,3 +101,8 @@ The recommendation is first. A text "not decided" means that this item does noth
   test of TC-R1-85-07 did not reach the category pair. Smaller: an edit link that gives `404` when the
   published version is not readable (TC-R1-86-04, new); parts of TC-R1-84-06 and TC-R1-85-05, -08 and
   -09 that no test did; an old comment.
+- **Run 2** (4 reviewers, no reviewer failed): not passed. 4 findings, 3 confirmed, 1 important. All 3
+  are repaired. Important: an application that changed while the drive migration ran lost its edit
+  count in the summary (the lock of D3, TC-R1-84-14, new). Smaller: 2 confirms of a bad file at the
+  same time had no test (TC-R1-85-10); TC-R1-86-03 did not examine the code and the fields of the log
+  line. Dismissed: the order of the e2e tests and the code (Task 6 has no product code).

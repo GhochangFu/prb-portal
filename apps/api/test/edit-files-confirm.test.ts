@@ -180,6 +180,23 @@ describe('the confirm of an upload in the edit window', () => {
     expect(await driveEvents(w, DDOC, 'application.file_refused')).toHaveLength(3);
   });
 
+  it('TC-R1-85-10 2 confirms of a bad file at the same time: the same refusal, 1 event', async () => {
+    const { w, c, a } = await setup();
+    const L = await editPut(c, a.cookie, DDOC);
+    const key = (await rowsOfSlot(DDOC, a.id)).find((r) => r.upload_id === L.uploadId);
+    await rootPut(String(key?.object_key), CERT_2, 'application/pdf');
+    const answers = await Promise.all([
+      editConfirm(c, a.cookie, DDOC, L.uploadId),
+      editConfirm(c, a.cookie, DDOC, L.uploadId),
+    ]);
+    for (const res of answers) {
+      expect(res.status, res.text).toBe(422);
+      expect(res.body).toMatchObject({ error: 'file_invalid', code: 'size_mismatch' });
+    }
+    expect(await statesOf(DDOC, a.id)).toEqual(['refused']);
+    expect(await driveEvents(w, DDOC, 'application.file_refused')).toHaveLength(1);
+  });
+
   it('TC-R1-85-10 the same confirm again, 2 at the same time, and one after the time limit', async () => {
     const { w, c, a } = await setup();
     const L = await editPut(c, a.cookie, DDOC);

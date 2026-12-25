@@ -396,7 +396,13 @@ describe('GET /candidate/v1/applications', () => {
     }
     const lines = eventsOf(c, 'applications_drive_config_unreadable');
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ driveCode: 'wbp_cons_2024' });
+    expect(lines[0]).toMatchObject({ driveCode: 'wbp_cons_2024', code: 'version_not_found' });
+    // The drive code and the read code only: no other field than those of each log line.
+    const base = Object.keys(eventsOf(c, 'login_succeeded')[0] ?? {}).filter(
+      (key) => !['accountId', 'loginMasked', 'ip'].includes(key),
+    );
+    const allowed = new Set([...base, 'event', 'driveCode', 'code', 'requestId']);
+    expect(Object.keys(lines[0] ?? {}).filter((key) => !allowed.has(key))).toEqual([]);
     for (const text of [p1.id, 'WC000001']) expect(JSON.stringify(lines)).not.toContain(text);
   });
 });
