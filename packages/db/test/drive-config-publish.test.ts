@@ -245,8 +245,9 @@ describe('R1-29 the central tables of the configuration publish', () => {
           expected.push(['drive_config_test_set_request', 'O', []]);
         }
         if (table === 'drive_config_publish') {
-          // R1-108 (0038): the alerts of a publish.
+          // R1-108 (0038): the alerts of a publish, and the persons of each row.
           expected.push(['drive_config_alert_published', 'O', []]);
+          expected.push(['drive_config_publish_persons', 'O', []]);
         }
         expect(
           triggers.rows.map((r) => [r.name, r.enabled, args(r.args)]),

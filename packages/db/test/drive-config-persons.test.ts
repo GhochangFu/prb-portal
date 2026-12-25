@@ -140,24 +140,26 @@ describe('R1-108 the persons of a publish row', () => {
     );
     await commit((c) => insertRow(c, 5, 'prepared', [A, null, null]), ADMIN);
     expect(await personsOf(5)).toEqual([A]);
-    const steps: [string, string[]][] = [
-      [`decided_by = '${B}', decided_at = now(), state = 'approved'`, [A, B]],
-      [`published_by = '${C}', published_at = now(), state = 'awaiting_recheck'`, [A, B, C]],
+    // The state, prepared_by, decided_by and published_by of each step, and the persons after it.
+    const steps: [string, string, string | null, string | null, string[]][] = [
+      ['approved', A, B, null, [A, B]],
+      ['awaiting_recheck', A, B, C, [A, B, C]],
       // A renewed list: another publisher.
-      [`published_by = '${D}', published_at = now()`, [A, B, C, D]],
-      [`state = 'recheck_refused'`, [A, B, C, D]],
+      ['awaiting_recheck', A, B, D, [A, B, C, D]],
+      ['recheck_refused', A, B, D, [A, B, C, D]],
       // A new prepare.
-      [
-        `state = 'prepared', prepared_by = '${B}', decided_by = null, decided_at = null, published_by = null, published_at = null`,
-        [A, B, C, D],
-      ],
+      ['prepared', B, null, null, [A, B, C, D]],
     ];
-    for (const [change, persons] of steps) {
+    for (const [state, prepared, decided, published, persons] of steps) {
       await commit(
-        (c) => c.query(`update drive_config_publish set ${change} where version = 5`),
+        (c) =>
+          c.query(
+            'update drive_config_publish set state = $1, prepared_by = $2, decided_by = $3, decided_at = case when $3::uuid is not null then now() end, published_by = $4, published_at = case when $4::uuid is not null then now() end where version = 5',
+            [state, prepared, decided, published],
+          ),
         ADMIN,
       );
-      expect(await personsOf(5), change).toEqual(persons);
+      expect(await personsOf(5), state).toEqual(persons);
     }
     expect(await chainProblems(world)).toEqual({ audit_event: 0, audit_change: 0 });
   });
