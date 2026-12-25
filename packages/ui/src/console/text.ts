@@ -20,6 +20,7 @@ export const CONSOLE_FUNCTIONS = [
     label: 'Contact change requests',
     href: '/contact-changes/requests',
   },
+  { key: 'messages', label: 'Messages', href: '/messages' },
   { key: 'templates', label: 'Templates', href: '/templates' },
   { key: 'masters', label: 'Master data', href: '/master-data' },
   { key: 'staff', label: 'Staff accounts', href: '/staff' },

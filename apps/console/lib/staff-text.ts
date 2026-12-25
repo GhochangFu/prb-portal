@@ -20,6 +20,7 @@ export const PERMISSION_TEXT: Readonly<Record<string, string>> = {
   'dashboard.read': 'See the dashboard',
   'results.confirm': 'Confirm results',
   'helpdesk.search': 'Search for a candidate (helpdesk)',
+  'message.search': 'Search the sent messages',
   'verification.work': 'Verify applications',
   'document.check': 'Check documents',
   'interview.marks': 'Enter interview marks',

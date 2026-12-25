@@ -72,8 +72,8 @@ describe('the form of the page Messages', () => {
       ['email', 'a1'],
       ['email', 'a1@'],
       ['email', `${'a'.repeat(250)}@b.in`],
-      ['application_no', 'KS2600000'],
-      ['application_no', 'KS26000000001'],
+      ['application_no', 'KS2700000'],
+      ['application_no', 'KS27000000001'],
     ];
     for (const [kind, value] of bad) {
       const empty = validateMessageSearch({ kind, value: '   ' });

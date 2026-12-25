@@ -136,6 +136,7 @@ describe('the permissions and the scope of a grant', () => {
       'caste_change.review',
       'duplicate.review',
       'duplicate.check',
+      'message.search',
     ]);
     expect(grantableCodes('vle_operator')).toEqual(['esahaj.kiosk']);
     expect(grantableCodes('super_admin')).toEqual([]);

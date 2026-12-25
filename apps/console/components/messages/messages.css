@@ -1,0 +1,21 @@
+/* The table of the sent messages (R1-114). Only the tokens of @prb/ui are used. A message keeps its
+   line breaks, and a long word (a link, a provider ID) breaks and does not make the page wider. */
+.message-text {
+  margin: 0;
+  min-width: 18rem;
+  max-width: 60ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-subject {
+  font-weight: 600;
+}
+.message-line {
+  display: block;
+  overflow-wrap: break-word;
+}
+@media (max-width: 35rem) {
+  .message-text {
+    min-width: 0;
+  }
+}

@@ -124,6 +124,16 @@ export function contactFindTokenOk(sessionToken: string, given: unknown): boolea
   return tokenOk(contactFindTokenOf(sessionToken), given);
 }
 
+/** base64url(HMAC-SHA256(key = session token, 'message-search')): the search of the messages (R1-114). */
+export function messageSearchTokenOf(sessionToken: string): string {
+  return contactToken(sessionToken, 'message-search');
+}
+
+/** true only for a text that is the message search token of the session. */
+export function messageSearchTokenOk(sessionToken: string, given: unknown): boolean {
+  return tokenOk(messageSearchTokenOf(sessionToken), given);
+}
+
 /** base64url(HMAC-SHA256(key = session token, 'contact-change:<candidate id in lower case>')). */
 export function contactTokenOf(sessionToken: string, candidateId: string): string {
   return contactToken(sessionToken, `contact-change:${candidateId.toLowerCase()}`);

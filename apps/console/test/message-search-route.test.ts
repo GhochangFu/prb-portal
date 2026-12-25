@@ -110,7 +110,7 @@ describe('POST /messages/search', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`${API}/admin/v1/messages/search`);
     expect(calls[0]?.init.method).toBe('POST');
-    expect(JSON.parse(String(calls[0]?.init.body))).toStrictEqual({
+    expect(JSON.parse(calls[0]?.init.body as string)).toStrictEqual({
       kind: 'mobile',
       value: MOBILE,
     });
