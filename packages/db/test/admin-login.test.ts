@@ -241,6 +241,43 @@ const DRAFT_RIGHTS = [
   'column drive_config_record_request.state UPDATE',
 ];
 
+// R1-131 (0040_drive_official_pdf). prb_app also reads the 5 columns of the public PDF.
+const PDF_RIGHTS = [
+  'table drive_official_pdf SELECT',
+  ...columnRights('drive_official_pdf', 'SELECT', [
+    'id',
+    'upload_id',
+    'sha256',
+    'refusal_code',
+    'uploaded_by',
+    'issued_at',
+    'checked_at',
+    'approved_by',
+    'ended_by',
+    'ended_at',
+    'end_reason',
+  ]),
+  ...columnRights('drive_official_pdf', 'INSERT', [
+    'drive_code',
+    'upload_id',
+    'object_key',
+    'size_bytes',
+    'sha256',
+    'uploaded_by',
+    'issued_at',
+  ]),
+  ...columnRights('drive_official_pdf', 'UPDATE', [
+    'state',
+    'refusal_code',
+    'checked_at',
+    'approved_by',
+    'approved_at',
+    'ended_by',
+    'ended_at',
+    'end_reason',
+  ]),
+];
+
 describe('R1-117 the role prb_admin', () => {
   it('TC-R1-117-01 bootstrap makes a login that is only a member of prb_app, also at a second run', async () => {
     await world.stateR();
@@ -314,6 +351,8 @@ describe('R1-117 the role prb_admin', () => {
     expect(applied).toContain('0036_candidate_staff_lock');
     // 0038 too (R1-108), and it needs the login prb_recorder.
     expect(applied).toContain('0038_drive_config_record');
+    // 0040 too (R1-131).
+    expect(applied).toContain('0040_drive_official_pdf');
     for (const database of [CENTRAL, DRIVE]) {
       const who = await withLogin(world, NEW, database, (c) =>
         c.query('select session_user::text as u'),
@@ -356,6 +395,7 @@ describe('R1-117 the role prb_admin', () => {
                 ...MASTER_RIGHTS,
                 ...STAFF_LOCK_RIGHTS,
                 ...DRAFT_RIGHTS,
+                ...PDF_RIGHTS,
               ]
             : [];
         expect(

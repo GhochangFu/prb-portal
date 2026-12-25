@@ -214,6 +214,7 @@ const KEYS: Record<string, string[]> = {
   drive_config_draft_writer: ['draft_id', 'staff_id'],
   drive_config_record_request: ['id'],
   drive_config_alert: ['id'],
+  drive_official_pdf: ['id'],
   summary_outbox: ['id'],
 };
 
@@ -1019,6 +1020,7 @@ describe('the data triggers', () => {
           'drive_config_draft_writer',
           'drive_config_record_request',
           'drive_config_alert',
+          'drive_official_pdf',
         ],
         all: [
           'audit_anchor_run',
@@ -1044,6 +1046,7 @@ describe('the data triggers', () => {
           'drive_config_test_set',
           'drive_config_version',
           'drive_database',
+          'drive_official_pdf',
           'drive_statistic',
           'drive_statistic_run',
           'duplicate_check_work',
