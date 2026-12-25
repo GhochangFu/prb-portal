@@ -636,6 +636,38 @@ describe('the answers of C in the registration flow', () => {
     expect(otpBoxes()).toHaveLength(6);
   });
 
+  it('TC-R1-122-21 (flow) the fields are read-only while the send of a code runs', async () => {
+    const refused = {
+      ok: false,
+      kind: 'code',
+      status: 429,
+      code: 'daily_limit_reached',
+      retryAfter: '50400',
+    };
+    const answer = async (id: string): Promise<void> => {
+      let finish: (value: unknown) => void = () => undefined;
+      api.requestRegistrationOtp.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      await click('Send OTP');
+      expect(byId(id).readOnly).toBe(true);
+      await act(async () => {
+        finish(refused);
+        await Promise.resolve();
+      });
+      expect(byId(id).readOnly).toBe(false);
+    };
+    fillDetails();
+    await answer('mobile');
+    fill('mobile', '9876500012');
+    await click('Send OTP');
+    await enterCode();
+    fill('email', 'riya.das@example.test');
+    await answer('email');
+  });
+
   it('TC-R1-44-26 (flow) a limited first send shows the wait on the button and counts down', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

@@ -28,7 +28,7 @@ const numbers = (first: number, count: number) =>
 
 function recipientCounter(w: OtpApiWorld, mobile: string): Promise<string | null> {
   const hash = recipientHash(w.env.OTP_HMAC_KEY, 'sms', mobile);
-  return w.redis.get(otpRecipientCounterKey(hash, windowNumber(w.now(), 3600)));
+  return w.redis.get(otpRecipientCounterKey('registration', hash, windowNumber(w.now(), 3600)));
 }
 
 function ipCounter(w: OtpApiWorld, ip: string): Promise<string | null> {
@@ -108,11 +108,12 @@ describe('limits of POST /candidate/v1/otp/request', () => {
     for (const [i, seconds] of [0, 60, 120, 180, 240].entries()) {
       w.at(seconds);
       const ip = i % 2 === 0 ? IPA : IPB;
-      const purpose = i % 2 === 0 ? 'registration' : 'password_reset';
-      expectAccepted(await app.post(REQUEST, sms('9876500001', purpose), ip));
+      expectAccepted(await app.post(REQUEST, sms('9876500001'), ip));
     }
     w.at(300);
     expectLimited(await app.post(REQUEST, sms('9876500001')), 3300);
+    // TC-R1-122-20: the reset has its own count.
+    expectAccepted(await app.post(REQUEST, sms('9876500001', 'password_reset')));
     w.at(3599);
     expectLimited(await app.post(REQUEST, sms('9876500001')), 1);
     w.at(3600);

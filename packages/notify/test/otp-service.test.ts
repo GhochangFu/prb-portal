@@ -85,7 +85,9 @@ function state(
 
 function recipientCounter(recipient: string, seconds = 0): Promise<string | null> {
   const window = windowNumber(new Date(T0 + seconds * 1000), 3600);
-  return world().redis.get(otpRecipientCounterKey(hashOf('sms', recipient), window));
+  return world().redis.get(
+    otpRecipientCounterKey('registration', hashOf('sms', recipient), window),
+  );
 }
 
 function ipCounter(kind: 'req' | 'verify', ip: string, seconds = 0): Promise<string | null> {
@@ -426,19 +428,19 @@ describe('the OTP service on Redis', () => {
     },
   );
 
-  it('TC-R1-122-07 15 codes for 1 recipient in 1 day, for all purposes together', async () => {
+  it('TC-R1-122-07 15 codes for 1 recipient in 1 day, for all purposes but the resets together', async () => {
     const w = world();
-    const reset = { purpose: 'password_reset' } as const;
+    const edit = { purpose: 'application_edit' } as const;
     // 5 codes in each of 3 hours: T0 is 10:00 UTC.
     for (let index = 0; index < 15; index += 1) {
       w.at(Math.floor(index / 5) * 3600 + (index % 5) * 60);
-      expect(await request(index % 2 === 0 ? {} : reset)).toEqual(ACCEPTED);
+      expect(await request(index % 2 === 0 ? {} : edit)).toEqual(ACCEPTED);
     }
     // The day ends at 00:00 IST, 8 hours 30 minutes after T0. The limit of 1 hour is free again.
     const day = 30_600;
     w.at(3 * 3600);
     const before = await w.dump();
-    for (const change of [{}, reset]) {
+    for (const change of [{}, edit]) {
       expect(await request(change)).toEqual({
         status: 'limited',
         retryAfterSeconds: day - 3 * 3600,
@@ -452,6 +454,55 @@ describe('the OTP service on Redis', () => {
     w.at(day);
     expect(await request()).toEqual(ACCEPTED);
   });
+
+  it.each([
+    ['1 hour', { OTP_RECIPIENT_LIMIT: '2' }, 3600 - 120, {}],
+    ['1 day', { OTP_RECIPIENT_DAY_LIMIT: '2' }, 30_600 - 120, { dayLimit: true }],
+  ] as const)(
+    'TC-R1-122-20 (%s) each reset has its own count, and the other purposes have 1 count',
+    async (_name, settings, retryAfterSeconds, mark) => {
+      const groups = [
+        [{ purpose: 'password_reset' }, { purpose: 'password_reset' }],
+        [{ purpose: 'staff_password_reset' }, { purpose: 'staff_password_reset' }],
+        [{ purpose: 'registration' }, { purpose: 'application_edit' }],
+      ] as const;
+      // Each group is the first one that uses all its codes.
+      for (const [index, first] of groups.entries()) {
+        const w = world();
+        w.configure(settings);
+        const recipient = `987650003${String(index)}`;
+        for (const [turn, purpose] of first.entries()) {
+          w.at(turn * 60);
+          expect(await request({ recipient, ...purpose })).toEqual(ACCEPTED);
+        }
+        w.at(120);
+        for (const purpose of first) {
+          expect(await request({ recipient, ...purpose })).toEqual({
+            status: 'limited',
+            retryAfterSeconds,
+            ...mark,
+          });
+        }
+        // The 2 other groups: 2 codes each, then the same limit. The staff reset and the other
+        // purposes have 1 wait time together.
+        const others = groups.filter((group) => group !== first);
+        for (const [place, group] of others.entries()) {
+          for (const [turn, purpose] of group.entries()) {
+            w.at(120 + (place * 2 + turn) * 60);
+            expect(await request({ recipient, ...purpose })).toEqual(ACCEPTED);
+          }
+        }
+        w.at(360);
+        for (const purpose of others.flat()) {
+          expect(await request({ recipient, ...purpose })).toEqual({
+            status: 'limited',
+            retryAfterSeconds: retryAfterSeconds - 240,
+            ...mark,
+          });
+        }
+      }
+    },
+  );
 
   it('TC-R1-122-14 only the limit of the day marks a refusal', async () => {
     const w = world();
@@ -473,15 +524,17 @@ describe('the OTP service on Redis', () => {
       w.at(index * 60);
       expect(await request()).toEqual(ACCEPTED);
     }
-    // 2 purposes have separate wait times, so the limit of the day must refuse 1 of them.
-    w.at(14 * 60);
-    const results = await Promise.all(
-      Array.from({ length: 20 }, (_, index) =>
-        request(index % 2 === 0 ? {} : { purpose: 'password_reset' }),
-      ),
-    );
-    expect(results.filter((result) => result.status === 'accepted')).toHaveLength(1);
+    // The 15th code, then no code: at the 2nd time no wait time runs, only the limit of the day.
+    for (const [minute, accepted] of [
+      [14, 1],
+      [15, 0],
+    ] as const) {
+      w.at(minute * 60);
+      const results = await Promise.all(Array.from({ length: 20 }, () => request()));
+      expect(results.filter((result) => result.status === 'accepted')).toHaveLength(accepted);
+    }
     const key = otpRecipientDayCounterKey(
+      'registration',
       hashOf('sms', '9876500001'),
       windowNumber(new Date(T0), 86_400),
     );
@@ -498,7 +551,7 @@ describe('the OTP service on Redis', () => {
       w.at(index * 60);
       const result = await request({
         ip: index % 2 === 0 ? IPA : IPB,
-        purpose: index % 2 === 0 ? 'registration' : 'password_reset',
+        purpose: index % 2 === 0 ? 'registration' : 'application_edit',
       });
       expect(result).toEqual(ACCEPTED);
     }
