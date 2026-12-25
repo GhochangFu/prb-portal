@@ -7,6 +7,8 @@
 // a code shows under the OTP field of its channel, which takes the focus; each other answer shows a
 // notice that takes the focus. The codes and the tokens are never in a URL, a storage, an attribute
 // or a log.
+// R1-85: a change that makes a document necessary. While its file is missing, "Send OTP" and "Save
+// changes" send nothing and show the error summary with a link to the upload row.
 import type { DraftView, FieldIssue } from '@prb/application/form';
 import { t, type Lang, type MessageKey } from '@prb/ui';
 import { useRouter } from 'next/navigation';
@@ -16,6 +18,7 @@ import {
   saveEdit,
   verifyEditOtp,
   type EditOtpChannel,
+  type EditRefused,
 } from '../../../lib/candidate-api.client';
 import { applyLogInHref } from '../../../lib/drive-paths';
 import { editOutcomeOf, type EditAnswer } from '../../../lib/edit-messages';
@@ -70,11 +73,20 @@ export interface EditControl {
   otpErrorOf: (channel: EditOtpChannel) => string | undefined;
   notice: EditNotice | undefined;
   errors: readonly ShownError[];
+  /** A new number for each press that a missing file stops: the summary takes the focus again. */
+  errorsId: number;
   errorOf: (fieldId: string) => string | undefined;
   /** Asks for the codes. true when the API accepted it. A second call while a request runs sends
-   *  nothing. */
-  send: () => Promise<boolean>;
-  save: (form: HTMLFormElement, fields: readonly FieldConfig[]) => void;
+   *  nothing. With a missing file (`missing`) it sends nothing. */
+  send: (missing: readonly ShownError[]) => Promise<boolean>;
+  save: (
+    form: HTMLFormElement,
+    fields: readonly FieldConfig[],
+    missing: readonly ShownError[],
+  ) => void;
+  /** The text of a refusal of the edit for an upload (R1-85). An old view gives the notice of the
+   *  page, and the page loads the latest view. */
+  uploadRefused: (refusal: EditRefused) => { text: string; announce: boolean };
 }
 
 /** The changed values of the fields: a new value, or null for a removed value. */
@@ -125,6 +137,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
   } | null>(null);
   const [notice, setNotice] = useState<EditNotice | undefined>(undefined);
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
+  const [errorsId, setErrorsId] = useState(0);
   // The tokens of the verified codes: in memory only. Together they save 1 edit.
   const tokens = useRef<ByChannel<string | null>>({ sms: null, email: null });
   // true from the start of a request to its end: a second press sends no second request.
@@ -202,8 +215,31 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     setErrors([]);
   };
 
-  const send = async (): Promise<boolean> => {
-    if (sendRunning.current) return false;
+  /** true: a file is missing, and the error summary shows it. */
+  const stopped = (missing: readonly ShownError[]): boolean => {
+    if (missing.length === 0) return false;
+    clear();
+    setErrors(missing);
+    setErrorsId((n) => n + 1);
+    return true;
+  };
+
+  const uploadRefused = (refusal: EditRefused): { text: string; announce: boolean } => {
+    const outcome = editOutcomeOf(refusal.answer);
+    if (outcome.kind === 'logIn') return { text: t(lang, 'edit.error.generic'), announce: true };
+    if (outcome.kind === 'reload') {
+      show(outcome.key, 'warning');
+      router.refresh();
+      return { text: t(lang, outcome.key), announce: false };
+    }
+    if (refusal.issues.length > 0) {
+      setErrors(shownErrorsOf(lang, edit.view.form, refusal.issues));
+    }
+    return { text: t(lang, outcome.key), announce: true };
+  };
+
+  const send = async (missing: readonly ShownError[]): Promise<boolean> => {
+    if (sendRunning.current || stopped(missing)) return false;
     sendRunning.current = true;
     setSending(true);
     clear();
@@ -286,10 +322,12 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     otpErrorOf: (channel) => otpErrors[channel],
     notice,
     errors,
+    errorsId,
     errorOf: (fieldId) => errors.find((error) => error.fieldId === fieldId)?.message,
     send,
-    save: (form, fields) => {
-      if (saveRunning.current) return;
+    uploadRefused,
+    save: (form, fields, missing) => {
+      if (saveRunning.current || stopped(missing)) return;
       saveRunning.current = true;
       setSaving(true);
       clear();

@@ -7,7 +7,7 @@ import type { DraftView } from '@prb/application/form';
 import { Notice, t, type Lang } from '@prb/ui';
 import { useCallback, useState, type ReactElement } from 'react';
 import { DocumentRow } from './DocumentRow';
-import { useUploadQueue, type UploadQueue } from './useUpload';
+import { useUploadQueue, type UploadCalls, type UploadQueue } from './useUpload';
 
 export interface DocumentTableProps {
   lang: Lang;
@@ -21,6 +21,10 @@ export interface DocumentTableProps {
   setVersion?: ((next: number) => void) | undefined;
   onChecked?: ((slot: string) => void) | undefined;
   onError?: ((slot: string, message: string | undefined) => void) | undefined;
+  /** false: no Download for an uploaded file (the edit page before the save, R1-85). */
+  download?: boolean | undefined;
+  /** The API calls of the edit window (R1-85). */
+  calls?: UploadCalls | undefined;
 }
 
 const NO_CHECK = (): void => undefined;
@@ -85,6 +89,8 @@ export function DocumentTable(props: DocumentTableProps): ReactElement | null {
                 onChecked={onChecked ?? NO_CHECK}
                 onError={onError}
                 onDownloadFailed={onDownloadFailed}
+                download={props.download}
+                calls={props.calls}
               />
             ))}
           </tbody>

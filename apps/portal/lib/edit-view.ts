@@ -8,6 +8,15 @@ export interface CategoryChange {
   to: string[];
 }
 
+/** A checked file of a document that the submitted application does not need (R1-85): no save uses
+ *  it yet. */
+export interface EditUpload {
+  slot: string;
+  sizeBytes: number;
+  contentType: string;
+  checkedAt: string;
+}
+
 export interface EditView {
   applicationNo: string;
   /** The version of the application: edit count + 1. The save sends it back. */
@@ -25,6 +34,7 @@ export interface EditView {
   /** The fields that an edit can change; not for 'none'. */
   fields?: string[] | undefined;
   categoryChanges?: CategoryChange[] | undefined;
+  uploads: EditUpload[];
   /** The submitted view: the current values. */
   view: DraftView;
 }
@@ -66,6 +76,20 @@ function isChanges(value: unknown): value is CategoryChange[] {
   );
 }
 
+function isUploads(value: unknown): value is EditUpload[] {
+  return (
+    Array.isArray(value) &&
+    (value as unknown[]).every(
+      (item) =>
+        isObject(item) &&
+        typeof item.slot === 'string' &&
+        isCount(item.sizeBytes) &&
+        typeof item.contentType === 'string' &&
+        typeof item.checkedAt === 'string',
+    )
+  );
+}
+
 /** The EditView of an answer, or null when the answer has another shape. */
 export function parseEditView(body: unknown): EditView | null {
   if (!isObject(body)) return null;
@@ -82,8 +106,9 @@ export function parseEditView(body: unknown): EditView | null {
   if (![opensAt, closesAt, maxEdits, fields, categoryChanges].every((item) => item.ok)) {
     return null;
   }
+  const uploads = body.uploads;
   const view = parseDraftView(body.view);
-  if (view === null) return null;
+  if (view === null || !isUploads(uploads)) return null;
   return {
     applicationNo,
     version,
@@ -97,6 +122,12 @@ export function parseEditView(body: unknown): EditView | null {
     maxEdits: maxEdits.value,
     fields: fields.value?.map((id) => id),
     categoryChanges: categoryChanges.value?.map((item) => ({ from: item.from, to: [...item.to] })),
+    uploads: uploads.map(({ slot, sizeBytes, contentType, checkedAt }) => ({
+      slot,
+      sizeBytes,
+      contentType,
+      checkedAt,
+    })),
     view,
   };
 }

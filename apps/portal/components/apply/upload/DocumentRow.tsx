@@ -23,7 +23,7 @@ import { fileSizeText } from './messages';
 import { neededBecauseOf } from './needed-because';
 import { fieldIdOf } from './slot';
 import { checkDocumentSource } from './source';
-import { useUpload, type UploadQueue } from './useUpload';
+import { useUpload, type UploadCalls, type UploadQueue } from './useUpload';
 
 export interface DocumentRowProps {
   lang: Lang;
@@ -46,6 +46,10 @@ export interface DocumentRowProps {
   onChecked: (slot: string) => void;
   onError?: ((slot: string, message: string | undefined) => void) | undefined;
   onDownloadFailed: () => void;
+  /** false: no Download (the edit page before the save, R1-85). The default is true. */
+  download?: boolean | undefined;
+  /** The API calls of the edit window (R1-85). The default is the calls of the draft. */
+  calls?: UploadCalls | undefined;
 }
 
 /** The file of a document with no file in the view: missing, with the limits of the document. */
@@ -158,7 +162,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     versionOf,
     setVersion,
   } = props;
-  const { onChecked, onError, onDownloadFailed } = props;
+  const { onChecked, onError, onDownloadFailed, download = true, calls } = props;
   const file = props.file ?? missingFileOf(document);
   const title = document.label[lang];
   const id = useId();
@@ -177,6 +181,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     versionOf,
     setVersion,
     onChecked,
+    calls,
   });
   const box = useRef<HTMLDivElement>(null);
   // The box keeps the focus during the upload; the chooser takes it again at the end.
@@ -306,13 +311,15 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     status = uploadedStatus(lang, name, upload.file?.size ?? file.sizeBytes ?? 0);
     action = (
       <>
-        <DownloadButton
-          lang={lang}
-          driveCode={driveCode}
-          slot={document.slot}
-          title={title}
-          onFailed={onDownloadFailed}
-        />
+        {download ? (
+          <DownloadButton
+            lang={lang}
+            driveCode={driveCode}
+            slot={document.slot}
+            title={title}
+            onFailed={onDownloadFailed}
+          />
+        ) : null}
         {chooser(t(lang, 'upload.replace'), title)}
       </>
     );
