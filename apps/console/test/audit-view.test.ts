@@ -79,10 +79,11 @@ describe('the functions of the audit log pages', () => {
       'audit',
     ];
     // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant),
-    // R1-106 the staff accounts (staff.manage: super_admin only).
+    // R1-106 the staff accounts (staff.manage: super_admin only), R1-108 the seat matrix (super_admin).
     expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'seats',
       'helpdesk',
       'duplicates',
       'holds',

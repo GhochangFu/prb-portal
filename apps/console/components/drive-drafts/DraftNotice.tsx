@@ -17,6 +17,15 @@ const TONES: Readonly<Record<DraftNoticeCode, NoticeTone>> = {
   'edit-window-saved': 'success',
   'posts-saved': 'success',
   'fees-saved': 'success',
+  'seat-matrix-saved': 'success',
+  'accept-saved': 'success',
+  'send-saved': 'success',
+  'cancel-saved': 'success',
+  'next-version-saved': 'success',
+  changed: 'warning',
+  'send-closed': 'warning',
+  'version-free': 'info',
+  'drive-exists': 'warning',
 };
 
 export function DraftNotice({ notice }: { notice: DraftNoticeCode }): ReactElement {

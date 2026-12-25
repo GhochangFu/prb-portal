@@ -12,10 +12,10 @@ import type {
 import type { QueryExecutorProvider, Transaction } from 'kysely';
 import type { CentralTables, DriveState } from '../tables.js';
 
-/** A Kysely or a transaction of the prb_app login on prb_central. */
+/** A Kysely or a transaction of the prb_admin login on prb_central. */
 export type Db = QueryExecutorProvider;
 /**
- * A transaction of the prb_app login in withAudit of @prb/audit. The caller must give withAudit the
+ * A transaction of the prb_admin login in withAudit of @prb/audit. The caller must give withAudit the
  * option `{ isolationLevel: 'read committed' }`: each write function takes the lock of the drive
  * and then reads the rows again, and throws with another isolation.
  */
@@ -79,6 +79,8 @@ export type Refusal =
         | 'version_unreadable'
         | 'content_changed'
         | 'approver_is_preparer'
+        | 'approver_changed_draft'
+        | 'approver_took_part'
         | 'test_candidates_missing'
         | 'test_candidates_failed'
         | 'recheck_stale'

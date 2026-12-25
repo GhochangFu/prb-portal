@@ -56,7 +56,7 @@ export function publishDb(): Kysely<unknown> {
   return publishConnection;
 }
 
-// The same login with the table types of the publish store.
+// The login prb_admin of the admin group, for the steps of the publish store.
 export function storeDb(): Kysely<CentralTables> {
   if (storeConnection === undefined) throw new Error('the drive list world did not start');
   return storeConnection;
@@ -85,7 +85,7 @@ export function useDriveListWorld(
     ...(options.queueRedis === undefined ? {} : { queueRedis: options.queueRedis }),
     async beforeTest(pg) {
       publishConnection ??= openDatabase<unknown>(parseConnectionUrl(pg.appUrl), 2);
-      storeConnection ??= openDatabase<CentralTables>(parseConnectionUrl(pg.appUrl), 2);
+      storeConnection ??= openDatabase<CentralTables>(parseConnectionUrl(pg.adminGroupUrl), 2);
       // No trigger runs: a test reset, not a change of the portal. The dependent rows of a version
       // (re-check, publish, test set) go before the version.
       await pg.guardOff(CENTRAL, async (c) => {

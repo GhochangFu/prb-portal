@@ -12,6 +12,8 @@ export const APP_PASSWORD = testPassword('app');
 export const ADMIN_PASSWORD = testPassword('admin');
 // R1-06: bootstrap also makes the login of the OTP recipient directory.
 export const OTP_DIR_PASSWORD = testPassword('otpdir');
+// R1-108: the login of the process that records a version.
+export const RECORDER_PASSWORD = testPassword('recorder');
 
 /** The rows that a `record` run can add. */
 export interface Counts {
@@ -40,6 +42,10 @@ export interface ConfigWorld {
   migratorUrl: string;
   /** prb_app on prb_central. */
   appUrl: string;
+  /** prb_admin on prb_central, the login of the admin group of the API. */
+  adminGroupUrl: string;
+  /** prb_recorder on prb_central. */
+  recorderUrl: string;
   urlFor(user: string, password: string, database: string): string;
   /** A superuser client; the caller ends it. */
   admin(database: string): Promise<pg.Client>;
@@ -114,6 +120,8 @@ export async function startConfigWorld(): Promise<ConfigWorld> {
     port: Number(base.port),
     migratorUrl: urlFor('prb_migrator', MIGRATOR_PASSWORD, 'prb_central'),
     appUrl,
+    adminGroupUrl: urlFor('prb_admin', ADMIN_PASSWORD, 'prb_central'),
+    recorderUrl: urlFor('prb_recorder', RECORDER_PASSWORD, 'prb_central'),
     urlFor,
     admin: (database) => connect(urlFor(adminUser, adminPassword, database)),
     as: (user, password, database) => connect(urlFor(user, password, database)),
@@ -124,6 +132,7 @@ export async function startConfigWorld(): Promise<ConfigWorld> {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       });
       await migrateCentral({ url: world.migratorUrl });
     },

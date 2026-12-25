@@ -23,6 +23,7 @@ import {
   ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   SQL_USER_1,
   startWorld,
   type World,
@@ -164,6 +165,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0035_staff_disabled_requests',
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
+        '0038_drive_config_record',
       ],
     });
 
@@ -457,6 +459,7 @@ describe('R1-06 the central table candidate_account', () => {
       PRB_APP_PASSWORD: APP_PASSWORD,
       PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
       PRB_OTP_DIR_PASSWORD: newPassword,
+      PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
     });
     await withLogin(world, { user: 'prb_otp_dir', password: newPassword }, CENTRAL, async (c) => {
       expect((await c.query('select current_user as u')).rows).toEqual([{ u: 'prb_otp_dir' }]);

@@ -3,7 +3,8 @@
 // made through the API by SA1. Before each test: no draft, and no drive that is not in `G`.
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
-import { CODE, editedVersionFiles, seatMatrixEdit } from '@prb/drive-config/test-support';
+import type { SeatMatrixInput } from '@prb/drive-config/draft';
+import { CODE, SM1_VIEW, editedVersionFiles, seatMatrixEdit } from '@prb/drive-config/test-support';
 import type { JsonObject } from '@prb/drive-config/test-support';
 import { accountTestEnv, notifyTestEnv } from '@prb/testing';
 import type request from 'supertest';
@@ -16,6 +17,7 @@ import { loadApiConfig } from '../src/config.js';
 import type {
   DraftBody,
   DraftCheckBody,
+  DraftResultsBody,
   SaveBasicDto,
   StartDraftDto,
 } from '../src/drive-draft/drive-draft.dto.js';
@@ -34,6 +36,12 @@ export const draftOf = (id: string): string => `${DRAFTS}/${id}`;
 export const checkOf = (id: string): string => `${draftOf(id)}/check`;
 export const basicOf = (id: string): string => `${draftOf(id)}/basic`;
 export const discardOf = (id: string): string => `${draftOf(id)}/discard`;
+export const matrixOf = (id: string): string => `${draftOf(id)}/seat-matrix`;
+export const resultsOf = (id: string): string => `${draftOf(id)}/results`;
+export const acceptOf = (id: string): string => `${resultsOf(id)}/accept`;
+export const sendOf = (id: string): string => `${draftOf(id)}/send`;
+export const cancelOf = (id: string): string => `${sendOf(id)}/cancel`;
+export const nextVersionOf = (id: string): string => `${draftOf(id)}/next-version`;
 
 export const NEW_CODE = 'kp_cons_2027';
 export const SEAT_CODE = 'kp_si_2023';
@@ -142,27 +150,163 @@ export function discard(
   return w.send(name, 'post', discardOf(id), { ...options, body });
 }
 
+// The matrix of a view as the page sends it: each cell and each kind. `none`: the value of a kind or
+// of a gender with no seat.
+export function matrixInput(view = SM1_VIEW, none: 0 | null = 0): SeatMatrixInput {
+  const seats = (value: number): number | null => (value === 0 ? none : value);
+  return {
+    kinds: view.horizontalKinds.map(({ code, names: text }) => ({
+      code,
+      nameEn: text.en,
+      nameBn: text.bn,
+    })),
+    posts: view.posts.map(({ post, byGender, cells }) => ({
+      post,
+      split: byGender !== null,
+      cells: Object.entries(cells).map(([category, cell]) => ({
+        category,
+        seats: cell.seats,
+        horizontal: view.horizontalKinds.map(({ code }) => ({
+          kind: code,
+          seats: seats(cell.horizontal[code] ?? 0),
+        })),
+        gender:
+          cell.byGender === null
+            ? null
+            : {
+                M: seats(cell.byGender.M),
+                F: seats(cell.byGender.F),
+                T: seats(cell.byGender.T),
+              },
+      })),
+    })),
+  };
+}
+
+export function saveMatrix(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+  options: SendOptions = {},
+): Promise<request.Response> {
+  return w.send(name, 'post', matrixOf(id), { ...options, body });
+}
+
+export function accept(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', acceptOf(id), { body });
+}
+
+// The send needs a second factor of the last 300 s: the login of w.cookie gives it.
+export function sendDraft(
+  w: PublishWorld,
+  id: string,
+  body: object,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', sendOf(id), { body });
+}
+
+// A send that must give 200. The answer has the request.
+export async function sent(
+  w: PublishWorld,
+  draft: DraftBody,
+  name: PublishName = 'SA1',
+): Promise<DraftBody & { request: NonNullable<DraftBody['request']> }> {
+  const { id, revision } = draft;
+  const res = await sendDraft(w, id, { revision, reason: 'Order 12/2026' }, name);
+  expect(res.status, res.text).toBe(200);
+  const body = res.body as DraftBody;
+  if (body.request === null) throw new Error('no request in the answer');
+  return { ...body, request: body.request };
+}
+
+export function cancelSend(
+  w: PublishWorld,
+  id: string,
+  requestId: string,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', cancelOf(id), { body: { requestId } });
+}
+
+export function nextVersion(
+  w: PublishWorld,
+  id: string,
+  revision: number,
+  name: PublishName = 'SA1',
+): Promise<request.Response> {
+  return w.send(name, 'post', nextVersionOf(id), { body: { revision } });
+}
+
+// The requests to record a version, read as the superuser.
+export function requestRows(w: PublishWorld): Promise<Row[]> {
+  return w.central(
+    async (c) =>
+      (
+        await c.query<Row>(
+          'select * from public.drive_config_record_request order by requested_at, id',
+        )
+      ).rows,
+  );
+}
+
+// The changed results of a draft.
+export async function results(
+  w: PublishWorld,
+  id: string,
+  name: PublishName = 'SA1',
+): Promise<DraftResultsBody> {
+  const res = await w.send(name, 'get', resultsOf(id));
+  expect(res.status, res.text).toBe(200);
+  return res.body as DraftResultsBody;
+}
+
+export const idsOf = ({ changed }: Pick<DraftResultsBody, 'changed'>): string[] =>
+  (changed ?? []).map(({ id }) => id);
+
 // A draft with its present revision: each save must give 200.
 export interface Editor {
   id: string;
   body: DraftBody; // the last answer
   save(change: Change, name?: PublishName): Promise<DraftBody>;
+  saveMatrix(matrix: SeatMatrixInput, name?: PublishName): Promise<DraftBody>;
+  // Accepts the given candidates, or all open changes.
+  accept(ids?: string[], name?: PublishName): Promise<DraftBody>;
   check(): Promise<DraftCheckBody>;
   // The stored configuration tree, read as the superuser.
   tree(): Promise<JsonObject>;
 }
 
 export function editor(w: PublishWorld, draft: DraftBody): Editor {
+  const next = (res: request.Response, part: string): DraftBody => {
+    expect(res.status, `${part} ${res.text}`).toBe(200);
+    const body = res.body as DraftBody;
+    expect(body.revision).toBe(self.body.revision + 1);
+    self.body = body;
+    return body;
+  };
   const self: Editor = {
     id: draft.id,
     body: draft,
     async save(change, name = 'SA1') {
-      const res = await save(w, draft.id, { revision: self.body.revision, ...change }, name);
-      expect(res.status, `${change.part} ${res.text}`).toBe(200);
-      const body = res.body as DraftBody;
-      expect(body.revision).toBe(self.body.revision + 1);
-      self.body = body;
-      return body;
+      const { revision } = self.body;
+      return next(await save(w, draft.id, { revision, ...change }, name), change.part);
+    },
+    async saveMatrix(matrix, name = 'SA1') {
+      const { revision } = self.body;
+      return next(await saveMatrix(w, draft.id, { revision, ...matrix }, name), 'seatMatrix');
+    },
+    async accept(ids, name = 'SA1') {
+      const { revision } = self.body;
+      const candidateIds = ids ?? idsOf(await results(w, draft.id));
+      const body = { revision, reason: 'Order 12/2026', candidateIds };
+      return next(await accept(w, draft.id, body, name), 'accept');
     },
     check: () => checked(w, draft.id),
     tree: () => treeOf(w, draft.id),
@@ -172,6 +316,26 @@ export function editor(w: PublishWorld, draft: DraftBody): Editor {
 
 export const names = (nameEn: string, nameBn = 'কনস্টেবল', advertisementNo = 'KPC/2027-01') =>
   ({ part: 'names', names: { nameEn, nameBn, advertisementNo } }) satisfies Change;
+
+// The fees of the draft with this application fee in the row fee_full.
+export function fullFee(
+  body: DraftBody,
+  paise: number,
+  esahaj: Partial<NonNullable<Change['fees']>['esahaj']> = {},
+): Change {
+  const { esahaj: own, feeRows } = body.basic;
+  return {
+    part: 'fees',
+    fees: {
+      esahaj: { enabled: own.enabled, chargePaise: own.chargePaise ?? 0, ...esahaj },
+      rows: feeRows.map((row) => ({
+        id: row.id,
+        applicationFee: row.id === 'fee_full' ? paise : (row.applicationFee ?? 0),
+        processingCharge: row.processingCharge ?? 0,
+      })),
+    },
+  };
+}
 
 // The dates of the draft with a change.
 export function dates(body: DraftBody, change: Partial<NonNullable<Change['dates']>>): Change {

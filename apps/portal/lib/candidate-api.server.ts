@@ -1,15 +1,18 @@
 // The calls of the server pages to the candidate group C (planner decision P16). This file and
 // lib/candidate-api.client.ts are the only files of the portal that call C. Each call sends only
 // the session cookie of the browser, and nothing is kept in a cache (design §7: shared computers).
-// The public read of R1-97 (fetchPublicDrives) is different: it sends no cookie, and
-// lib/public-drives.server.ts keeps a copy of its answer, which has only public facts.
+// The public reads of R1-97 and R1-103 (fetchPublicDrives, fetchPublicAdvertisements) are different:
+// they send no cookie, and lib/public-drives.server.ts keeps a copy of each answer, which has only
+// public facts.
 import 'server-only';
 import { parseDraftView, type DraftView } from '@prb/application/form';
 import {
   parseDriveListResponse,
+  parsePublicAdvertisementsResponse,
   parsePublicDrivesResponse,
   type DriveListResponse,
   type ProfileSection,
+  type PublicAdvertisementsResponse,
   type PublicDrivesResponse,
 } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
@@ -117,26 +120,36 @@ export async function loadDrives(
 export const PUBLIC_DRIVES_TIMEOUT_MS = 2000;
 
 /**
- * GET /candidate/v1/public/drives (R1-97) with no cookie and no value of a visitor. A status that is
- * not 200, a time-out (the body included) and an answer of another shape throw.
+ * GET of a public path of C with no cookie and no value of a visitor. A status that is not 200, a
+ * time-out (the body included) and an answer of another shape throw.
  */
-export async function fetchPublicDrives(): Promise<PublicDrivesResponse> {
+async function fetchPublic<T>(path: string, parse: (value: unknown) => T | null): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort(new Error('candidate_api_timeout'));
   }, PUBLIC_DRIVES_TIMEOUT_MS);
   try {
-    const res = await fetch(`${candidateApiUrl()}/candidate/v1/public/drives`, {
+    const res = await fetch(`${candidateApiUrl()}${path}`, {
       cache: 'no-store',
       signal: controller.signal,
     });
     if (res.status !== 200) throw new Error(`candidate_api_${String(res.status)}`);
-    const value = parsePublicDrivesResponse(await jsonOf(res));
+    const value = parse(await jsonOf(res));
     if (value === null) throw new Error('candidate_api_bad_answer');
     return value;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** GET /candidate/v1/public/drives (R1-97). */
+export function fetchPublicDrives(): Promise<PublicDrivesResponse> {
+  return fetchPublic('/candidate/v1/public/drives', parsePublicDrivesResponse);
+}
+
+/** GET /candidate/v1/public/advertisements (R1-103). */
+export function fetchPublicAdvertisements(): Promise<PublicAdvertisementsResponse> {
+  return fetchPublic('/candidate/v1/public/advertisements', parsePublicAdvertisementsResponse);
 }
 
 // The JSON body, or null for a text that is not JSON. A time-out still throws.

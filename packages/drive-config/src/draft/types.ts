@@ -2,6 +2,8 @@
 // and the result of the check. This package has no type of `apps/api`.
 import type { SeatMatrixView } from '../publish/seat-matrix-view.js';
 
+export type { DraftState, RequestState, ResultCode } from '../tables.js';
+
 /** A change of 1 part of the basic data. The values are stored as typed; the check judges them. */
 export type BasicChange =
   | { part: 'names'; nameEn: string; nameBn: string; advertisementNo: string }
@@ -78,7 +80,7 @@ export interface DraftOtherParts {
   seatMatrixState: 'none' | 'shown' | 'hidden_by_errors';
 }
 
-/** The result of the check: the loader and the runner of `record`. */
+/** The result of the check: the loader and the runner of `record`, and the rule R8. */
 export interface DraftCheckResult {
   status: 'passed' | 'failed' | 'invalid_config' | 'invalid_file';
   /** `null`: the loader refuses the configuration. */

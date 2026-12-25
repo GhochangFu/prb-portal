@@ -21,6 +21,7 @@ import {
   ADMIN_PASSWORD,
   MIGRATOR_PASSWORD,
   OTP_DIR_PASSWORD,
+  RECORDER_PASSWORD,
   driveDb,
   startAuditWorld,
   startSecondServer,
@@ -748,6 +749,7 @@ describe('runAuditAnchor', () => {
         PRB_APP_PASSWORD: APP_PASSWORD,
         PRB_ADMIN_PASSWORD: ADMIN_PASSWORD,
         PRB_OTP_DIR_PASSWORD: OTP_DIR_PASSWORD,
+        PRB_RECORDER_PASSWORD: RECORDER_PASSWORD,
       });
       await world.stateA('drive_c');
       await createDriveDatabase(

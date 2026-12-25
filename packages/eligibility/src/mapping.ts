@@ -131,7 +131,7 @@ function categoryCodes(rules: RuleConfig, category: string): string[] {
  * R1-95: the text of the profile category EWS on an advertisement: `apply.categoryEws` of @prb/ui,
  * as in the application form (R1-93). A test of the portal compares the 2.
  */
-const EWS_LABEL: LocalText = { en: 'EWS', bn: 'ইডব্লিউএস' };
+export const EWS_LABEL: LocalText = { en: 'EWS', bn: 'ইডব্লিউএস' };
 
 /**
  * The label of the single category option of the drive for the profile category. EWS shows as EWS

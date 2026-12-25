@@ -2,7 +2,7 @@
 // central database, with its audit rows (design §8.3, §8.4 points 4 and 5, §14). The test
 // candidates must pass before any connection. Each query is a `sql` template with parameters;
 // the drive code goes into a database name only through createDriveDatabase of @prb/db.
-import { isUnavailable, openDatabase, parseConnectionUrl, withAudit } from '@prb/audit';
+import { isUnavailable, openDatabase, parseConnectionUrl } from '@prb/audit';
 import {
   DbPlatformError,
   DriveExistsError,
@@ -10,14 +10,21 @@ import {
   MigrationError,
   createDriveDatabase,
 } from '@prb/db';
-import { loadDriveConfig, loadDriveConfigText, runDrive } from '@prb/drives';
+import { loadDriveConfigText } from '@prb/drives';
 import { listAreaMasters } from '@prb/profile';
 import type { RunnerReport } from '@prb/drives';
 import type { RuleError } from '@prb/rules';
 import { sql } from 'kysely';
-import type { Kysely, Transaction } from 'kysely';
+import type { Kysely } from 'kysely';
 import type { DriveFileSet } from './files.js';
-import type { CentralTables, DriveState } from './tables.js';
+import { prepareRecord } from './prepare-record.js';
+import { LOCK_KEY, driveState, recordVersion } from './record-version.js';
+import type { Version } from './record-version.js';
+import type { CentralTables } from './tables.js';
+
+export { prepareRecord } from './prepare-record.js';
+export type { PreparedRecord } from './prepare-record.js';
+export type { Version } from './record-version.js';
 
 export interface RecordOptions {
   /** From readDriveFiles. */
@@ -67,12 +74,6 @@ export type RecordResult =
 
 type Failure = Extract<RecordResult, { ok: false }>;
 
-/**
- * The first key of the advisory lock of `record`; the second is hashtext(<driveCode>). The keys
- * in use: 7262 migrations (@prb/db), 7263 audit, 7264 drive statistics (@prb/summary), 7265 record.
- */
-const LOCK_KEY = 7265;
-
 /** The SQLSTATEs of a refused login (the password, the login, the right to connect). */
 const LOGIN_REFUSED = new Set(['28P01', '28000', '42501']);
 
@@ -85,13 +86,6 @@ const CONNECTION_CODES = new Set([
   'ENOTFOUND',
 ]);
 
-/**
- * The decoder of the candidate file and of the open point list. runDrive refuses a file that is not
- * UTF-8 before this decoder runs; a fatal decoder makes sure that a file is never stored with a
- * replacement character in place of a bad byte.
- */
-const decoder = new TextDecoder('utf-8', { fatal: true });
-
 const SQL_STATE = /^[0-9A-Z]{5}$/;
 
 /** The step of the run: it selects the meaning of an error. */
@@ -100,19 +94,6 @@ type Stage = 'login' | 'drive' | 'record';
 interface Progress {
   stage: Stage;
   created: boolean;
-}
-
-/** The values of 1 version record. */
-export interface Version {
-  driveCode: string;
-  version: number;
-  contentHash: string;
-  content: string;
-  rulesVersion: string;
-  /** The UTF-8 text of the candidate file; the table drive_config_test_set stores it. */
-  candidates: string;
-  /** The UTF-8 text of `open-points.json`, or `null` when the file set has none. */
-  openPoints: string | null;
 }
 
 function codeOf(error: unknown): string | undefined {
@@ -156,149 +137,6 @@ function failureOf(error: unknown, progress: Progress): Pick<Failure, 'code' | '
     return { code: 'record_failed', detail: code };
   }
   throw error;
-}
-
-async function driveState(
-  db: Kysely<CentralTables>,
-  driveCode: string,
-): Promise<DriveState | undefined> {
-  const result = await sql<{
-    state: DriveState;
-  }>`select state from drive_database where drive_code = ${driveCode}`.execute(db);
-  return result.rows[0]?.state;
-}
-
-/**
- * Step 6: in 1 transaction, the check of the version and the insert. The trigger audit_row writes
- * the audit_change row; withAudit writes the audit_event row and gives both rows the same actor
- * context (see D3 of the plan). The role is `system` (a command-line run with the migration
- * login): nothing checks the `--actor` value until R1-29; the real login is `db_user` of the row.
- */
-async function insertVersion(
-  trx: Transaction<CentralTables>,
-  record: Version,
-): Promise<
-  { recorded: boolean; needsTestSet?: true } | { code: 'version_conflict' } | { expected: number }
-> {
-  const { driveCode, version, contentHash } = record;
-  const found = await sql<{
-    content_hash: string;
-  }>`select content_hash from drive_config_version where drive_code = ${driveCode} and version = ${version}`.execute(
-    trx,
-  );
-  const row = found.rows[0];
-  if (row !== undefined) {
-    if (row.content_hash !== contentHash) {
-      return { code: 'version_conflict' };
-    }
-    // A version that an earlier run recorded without a test set gets it now (backfill).
-    const stored = await sql<{
-      found: number;
-    }>`select 1 as found from drive_config_test_set where drive_code = ${driveCode} and version = ${version}`.execute(
-      trx,
-    );
-    return stored.rows.length === 0 ? { recorded: false, needsTestSet: true } : { recorded: false };
-  }
-  const last = await sql<{
-    max: number | null;
-  }>`select max(version) as max from drive_config_version where drive_code = ${driveCode}`.execute(
-    trx,
-  );
-  const expected = (last.rows[0]?.max ?? 0) + 1;
-  if (version !== expected) {
-    return { expected };
-  }
-  await sql`insert into drive_config_version (drive_code, version, content_hash, content, rules_version)
-    values (${driveCode}, ${version}, ${contentHash}, ${record.content}, ${record.rulesVersion})`.execute(
-    trx,
-  );
-  await insertTestSet(trx, record);
-  return { recorded: true };
-}
-
-/** The test candidate file of a version: 1 insert, in the transaction of the caller. */
-async function insertTestSet(trx: Transaction<CentralTables>, record: Version): Promise<void> {
-  await sql`insert into drive_config_test_set (drive_code, version, candidates, open_points)
-    values (${record.driveCode}, ${record.version}, ${record.candidates}, ${record.openPoints})`.execute(
-    trx,
-  );
-}
-
-type InsertResult = Awaited<ReturnType<typeof insertVersion>>;
-
-/** Ends the transaction of withAudit without an audit_event row when nothing is inserted. */
-class NotInserted extends Error {
-  constructor(readonly result: InsertResult) {
-    super('not inserted');
-  }
-}
-
-/** Step 6 through withAudit: the audit_event row only for a new version row. */
-async function recordVersion(
-  db: Kysely<CentralTables>,
-  record: Version,
-  options: Omit<RecordOptions, 'files'>,
-): Promise<InsertResult> {
-  const { driveCode, version, contentHash } = record;
-  try {
-    return await withAudit(
-      db,
-      {
-        actorId: options.actor,
-        actorRole: 'system',
-        action: 'drive_config.recorded',
-        objectType: 'drive_config',
-        objectId: `${driveCode}/${String(version)}`,
-        newValue: { driveCode, version, contentHash },
-        reason: options.reason,
-        ip: null,
-      },
-      async (trx) => {
-        const result = await insertVersion(trx, record);
-        if (!('recorded' in result) || !result.recorded) {
-          throw new NotInserted(result);
-        }
-        return result;
-      },
-      { isolationLevel: 'read committed' },
-    );
-  } catch (error) {
-    if (error instanceof NotInserted) {
-      if ('needsTestSet' in error.result) {
-        await backfillTestSet(db, record, options);
-        return { recorded: false };
-      }
-      return error.result;
-    }
-    throw error;
-  }
-}
-
-/**
- * The version row exists but its test set does not (a version of an earlier release): the insert
- * of the set with its own audit_event row. The record lock of the caller prevents a second insert.
- */
-async function backfillTestSet(
-  db: Kysely<CentralTables>,
-  record: Version,
-  options: Omit<RecordOptions, 'files'>,
-): Promise<void> {
-  const { driveCode, version, contentHash } = record;
-  await withAudit(
-    db,
-    {
-      actorId: options.actor,
-      actorRole: 'system',
-      action: 'drive_config.test_set_recorded',
-      objectType: 'drive_config',
-      objectId: `${driveCode}/${String(version)}`,
-      newValue: { driveCode, version, contentHash },
-      reason: options.reason,
-      ip: null,
-    },
-    (trx) => insertTestSet(trx, record),
-    { isolationLevel: 'read committed' },
-  );
 }
 
 /** Steps 3 to 6 on 1 pinned connection. */
@@ -362,7 +200,11 @@ async function recordOn(
 
     // Step 6.
     progress.stage = 'record';
-    const result = await recordVersion(db, record, options);
+    const result = await recordVersion(db, record, {
+      actor: options.actor,
+      reason: options.reason,
+      backfill: true,
+    });
     if ('recorded' in result) {
       return { ok: true, driveCode, version, created: progress.created, recorded: result.recorded };
     }
@@ -374,48 +216,6 @@ async function recordOn(
       .execute(db)
       .catch(() => undefined);
   }
-}
-
-/** A configuration that passed steps 1 and 2: the values of its version record. */
-export type PreparedRecord = { ok: true; record: Version } | Failure;
-
-/**
- * Steps 1 and 2 of "record steps" of the plan: the loader and the test candidates, before any
- * setting or connection.
- */
-export function prepareRecord(files: DriveFileSet): PreparedRecord {
-  const loaded = loadDriveConfig(files.config, files.configPath, { layoutCheck: true });
-  if (!loaded.ok) {
-    return {
-      ok: false,
-      code: 'invalid_config',
-      driveCode: null,
-      version: null,
-      created: false,
-      errors: loaded.errors,
-    };
-  }
-  const { driveCode, version } = loaded.facts;
-  const head = { ok: false as const, driveCode, version, created: false };
-  if (files.candidates === null) {
-    return { ...head, code: 'test_candidates_missing' };
-  }
-  const report = runDrive({ ...files, candidates: files.candidates });
-  if (report.status !== 'passed') {
-    return { ...head, code: 'test_candidates_failed', report };
-  }
-  return {
-    ok: true,
-    record: {
-      driveCode,
-      version,
-      contentHash: loaded.contentHash,
-      content: loaded.canonicalText,
-      rulesVersion: loaded.rules.version,
-      candidates: decoder.decode(files.candidates),
-      openPoints: files.openPoints === null ? null : decoder.decode(files.openPoints),
-    },
-  };
 }
 
 /**

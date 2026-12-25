@@ -2,19 +2,18 @@
 // panel: the first is in the banner (HomeScreen), each other one is in the section "Open
 // advertisements". React writes the name of a drive as text.
 import { timeLeftOf, type PublicDrive } from '@prb/eligibility';
-import {
-  Button,
-  formatDate,
-  formatDateTime,
-  type Lang,
-  languageHref,
-  PORTAL_ROUTES,
-  t,
-} from '@prb/ui';
-import type { ReactElement } from 'react';
+import { Button, formatDate, formatDateTime, type Lang, t } from '@prb/ui';
+import type { ReactElement, ReactNode } from 'react';
+import { advertHref } from '../../lib/drive-paths';
 import { feeText, keepTogether, timeLeftText } from './texts';
 
-function AdvertisementNo({ lang, drive }: { lang: Lang; drive: PublicDrive }): ReactElement {
+export function AdvertisementNo({
+  lang,
+  drive,
+}: {
+  lang: Lang;
+  drive: Pick<PublicDrive, 'advertisementNo'>;
+}): ReactElement {
   // The number is in the mono font, so the text of the line is split at its placeholder.
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
   return (
@@ -28,7 +27,7 @@ function AdvertisementNo({ lang, drive }: { lang: Lang; drive: PublicDrive }): R
   );
 }
 
-function Tile({ label, value }: { label: string; value: string }): ReactElement {
+export function Tile({ label, value }: { label: string; value: ReactNode }): ReactElement {
   return (
     <div className="rb-home-tile">
       <dt>{label}</dt>
@@ -39,13 +38,11 @@ function Tile({ label, value }: { label: string; value: string }): ReactElement 
 
 export function DrivePanel({
   lang,
-  signedIn,
   drive,
   now,
   level: Heading,
 }: {
   lang: Lang;
-  signedIn: boolean;
   drive: PublicDrive;
   now: Date;
   level: 'h2' | 'h3';
@@ -65,9 +62,9 @@ export function DrivePanel({
             {keepTogether(formatDateTime(drive.closesAt, lang))}
           </time>
         </p>
-        <Button variant="secondary" href={languageHref(PORTAL_ROUTES.adverts, lang)}>
+        <Button variant="secondary" href={advertHref(drive.driveCode, lang)}>
           <span>
-            {t(lang, signedIn ? 'home.open.see' : 'home.open.seeLogIn')}
+            {t(lang, 'home.open.see')}
             <span className="rb-sr">{`: ${name}`}</span>
           </span>
         </Button>
@@ -98,12 +95,10 @@ export function DrivePanel({
 /** The open drives after the first one. No section when there is none. */
 export function OpenDrives({
   lang,
-  signedIn,
   drives,
   now,
 }: {
   lang: Lang;
-  signedIn: boolean;
   drives: readonly PublicDrive[];
   now: Date;
 }): ReactElement | null {
@@ -113,14 +108,7 @@ export function OpenDrives({
       <h2 id="home-open">{t(lang, 'home.open.heading')}</h2>
       <div className="rb-home-drives">
         {drives.map((drive) => (
-          <DrivePanel
-            key={drive.driveCode}
-            lang={lang}
-            signedIn={signedIn}
-            drive={drive}
-            now={now}
-            level="h3"
-          />
+          <DrivePanel key={drive.driveCode} lang={lang} drive={drive} now={now} level="h3" />
         ))}
       </div>
     </section>
@@ -141,7 +129,9 @@ export function OpensSoon({
       <ul className="rb-home-soon">
         {drives.map((drive) => (
           <li key={drive.driveCode}>
-            <h3>{keepTogether(drive.names[lang])}</h3>
+            <h3>
+              <a href={advertHref(drive.driveCode, lang)}>{keepTogether(drive.names[lang])}</a>
+            </h3>
             <AdvertisementNo lang={lang} drive={drive} />
             <p>
               <time dateTime={drive.opensAtInstant}>

@@ -375,7 +375,10 @@ describe('the central table drive_config_version', () => {
         ['audit_delete_guard', []],
         ['audit_row', ['drive_code', 'version']],
         ['audit_truncate', []],
+        // R1-108 (0038): the alerts, and the request of a version of prb_recorder.
+        ['drive_config_alert_recorded', []],
         ['drive_config_version_insert_only', []],
+        ['drive_config_version_request', []],
       ]);
 
       const changes = await client.query<Record<string, unknown>>(

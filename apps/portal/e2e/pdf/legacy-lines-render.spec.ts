@@ -526,12 +526,9 @@ function expectFixedMarks(
       .map((line) => count(line.text, watermark))
       .reduce((sum, value) => sum + value, 0);
     expect(tiles).toBeGreaterThanOrEqual(6);
-    for (const item of page.texts.filter((entry) => isWatermark(entry))) {
-      for (const part of item.fill) {
-        expect(part).toBeGreaterThanOrEqual(0.75);
-        expect(part).toBeLessThanOrEqual(0.95);
-      }
-    }
+    // 1 expect for all the parts: an expect for each part took most of the time of the test.
+    const fills = page.texts.filter((entry) => isWatermark(entry)).flatMap((item) => item.fill);
+    expect(fills.filter((part) => !(part >= 0.75 && part <= 0.95))).toEqual([]);
 
     const sums = findAll(page, checksum);
     expect(sums).toHaveLength(2);

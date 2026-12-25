@@ -270,7 +270,9 @@ describe('the images', () => {
 
   it('TC-R1-35-24 each image of the Dockerfiles, the CI and the development stack has a digest', () => {
     expect(dockerfiles).toEqual(
-      ['api', 'console', 'otp', 'portal', 'worker'].map((app) => `apps/${app}/Dockerfile`),
+      ['api', 'console', 'otp', 'portal', 'recorder', 'worker'].map(
+        (app) => `apps/${app}/Dockerfile`,
+      ),
     );
     const found = new Map<string, string[]>();
     for (const file of dockerfiles) found.set(file, dockerfileImages(text(file)));
@@ -301,7 +303,7 @@ describe('the images', () => {
       );
     }
 
-    // The walk has each place: 5 Dockerfiles, 3 scans, the services of the tests and the stack.
+    // The walk has each place: 6 Dockerfiles, 3 scans, the services of the tests and the stack.
     expect([...found.keys()]).toEqual(
       expect.arrayContaining([
         ...dockerfiles,

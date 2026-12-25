@@ -83,7 +83,16 @@ export interface RecheckSummary {
   otherVersion: number;
 }
 
-// Route 3. labels: the English and Bengali labels of each field and each document of the
+// The decision on a version in the state `prepared` (R1-108, owner answer Q1 (a)). mine: why the
+// caller cannot decide (`writer`: the caller changed or sent the draft of the version), else null.
+// anySuperAdminLeft: false when each active super admin is the preparer or a writer.
+export interface VersionDecision {
+  mine: 'preparer' | 'writer' | null;
+  anySuperAdminLeft: boolean;
+}
+
+// Route 3. decision: null in each state other than `prepared`. origin: the source of the draft of
+// the version (R1-108), or null for a version from the command. labels: the English and Bengali labels of each field and each document of the
 // configuration of the version, by ID (owner answer Q8); empty maps when the content cannot be
 // loaded.
 export interface VersionBody extends VersionItem {
@@ -92,6 +101,8 @@ export interface VersionBody extends VersionItem {
   publishedVersion: number | null;
   testCandidates: TestCandidateReport;
   recheck: RecheckSummary | null;
+  decision: VersionDecision | null;
+  origin: { sourceDrive: string; sourceVersion: number } | null;
   labels: ConfigLabels;
   // The seat matrix of the configuration of the version (R1-11, design §8.5); null when the
   // version has none or its content cannot be loaded.

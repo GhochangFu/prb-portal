@@ -25,6 +25,7 @@ const bootstrapSchema = z.object({
   PRB_APP_PASSWORD: z.string().min(1),
   PRB_ADMIN_PASSWORD: z.string().min(1),
   PRB_OTP_DIR_PASSWORD: z.string().min(1),
+  PRB_RECORDER_PASSWORD: z.string().min(1),
 });
 
 // A bad argument. The message is fixed text and never holds the value.
@@ -47,10 +48,12 @@ function collectSecrets(env: NodeJS.ProcessEnv): string[] {
     ...urlPassword(env.MIGRATION_DATABASE_URL),
     ...urlPassword(env.BOOTSTRAP_DATABASE_URL),
     ...urlPassword(env.OTP_DIRECTORY_DATABASE_URL),
+    ...urlPassword(env.RECORDER_DATABASE_URL),
     env.PRB_MIGRATOR_PASSWORD,
     env.PRB_APP_PASSWORD,
     env.PRB_ADMIN_PASSWORD,
     env.PRB_OTP_DIR_PASSWORD,
+    env.PRB_RECORDER_PASSWORD,
   ].filter((secret): secret is string => secret !== undefined && secret !== '');
 }
 
@@ -154,6 +157,7 @@ async function runBootstrap(env: NodeJS.ProcessEnv, io: CliIo): Promise<number> 
     PRB_APP_PASSWORD: settings.PRB_APP_PASSWORD,
     PRB_ADMIN_PASSWORD: settings.PRB_ADMIN_PASSWORD,
     PRB_OTP_DIR_PASSWORD: settings.PRB_OTP_DIR_PASSWORD,
+    PRB_RECORDER_PASSWORD: settings.PRB_RECORDER_PASSWORD,
   });
   io.out('roles: ready');
   return 0;

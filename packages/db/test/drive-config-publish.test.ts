@@ -61,6 +61,7 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['withdrawn_by', 'uuid', true],
     ['withdrawn_at', 'timestamp with time zone', true],
     ['withdrawal_reason', 'text', true],
+    ['persons', 'ARRAY', false],
   ],
   drive_config_recheck: [
     ['id', 'bigint', false],
@@ -240,6 +241,13 @@ describe('R1-29 the central tables of the configuration publish', () => {
         ];
         if (table === 'drive_config_test_set') {
           expected.push(['drive_config_test_set_insert_only', 'O', []]);
+          // R1-108 (0038): a test set of prb_recorder needs a running request.
+          expected.push(['drive_config_test_set_request', 'O', []]);
+        }
+        if (table === 'drive_config_publish') {
+          // R1-108 (0038): the alerts of a publish, and the persons of each row.
+          expected.push(['drive_config_alert_published', 'O', []]);
+          expected.push(['drive_config_publish_persons', 'O', []]);
         }
         expect(
           triggers.rows.map((r) => [r.name, r.enabled, args(r.args)]),

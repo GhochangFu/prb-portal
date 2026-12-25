@@ -4620,3 +4620,124 @@ html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
     display: none;
   }
 }
+
+/* R1-103: the public advertisement page */
+/* ---------- 1 advertisement (/drives/<code>) ----------
+ * The root is .rb-home, so the banner, its tiles and their raised look are those of the home page.
+ * Below the banner: the short cards (dates, posts, who can apply) and the long cards (fee, age,
+ * rules, files) in 2 columns. Each card has 1 list with a name and a value on each line. */
+/* The name of an advertisement that opens soon on the home page is a link, as a notice. */
+.rb-portal .rb-home-soon h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
+.rb-portal .rb-ad .rb-breadcrumb {
+  margin: 0 0 0.5rem;
+  color: var(--on-brand-deep-muted);
+}
+.rb-portal .rb-ad .rb-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  color: var(--on-brand-deep);
+}
+.rb-portal .rb-ad .rb-breadcrumb [aria-current] {
+  color: inherit;
+}
+.rb-portal .rb-ad .rb-home-pill {
+  width: fit-content;
+}
+.rb-portal .rb-ad .rb-home-hero h1 {
+  margin: 0.5rem 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-ad .rb-ad-state {
+  max-width: 50ch;
+  margin-top: 0.625rem;
+}
+.rb-portal .rb-ad .rb-home-hero-actions {
+  margin-top: 1rem;
+}
+.rb-portal .rb-ad-main,
+.rb-portal .rb-ad-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-content: start;
+}
+.rb-portal .rb-ad .rb-la-card > h2 {
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+.rb-portal .rb-ad-note {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+.rb-portal .rb-home :is(.rb-ad-rows, .rb-ad-rules) + .rb-ad-note {
+  margin-top: 0.75rem;
+}
+html[lang='bn'] .rb-portal .rb-ad-note {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-ad-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.5rem;
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-ad-rows > div + div {
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-ad-rows > div:last-child {
+  padding-bottom: 0;
+}
+.rb-portal .rb-ad-rows dt {
+  color: var(--ink-muted);
+}
+.rb-portal .rb-ad-rows dd {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rb-portal .rb-ad-rows dd + dd {
+  font-weight: 400;
+}
+.rb-portal .rb-home .rb-ad-rules {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-ad-rules > li {
+  padding: 0.25rem 0;
+}
+@media (width >= 768px) {
+  .rb-portal .rb-ad .rb-home-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rb-portal .rb-ad-wide > div {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  /* A name with 2 lines goes over the rows of its values, so it makes no space between them. */
+  .rb-portal .rb-ad-wide > div {
+    grid-template-rows: repeat(3, auto) 1fr;
+  }
+  .rb-portal .rb-ad-wide dt {
+    grid-row: 1 / span 4;
+  }
+  .rb-portal .rb-ad-wide dd {
+    grid-column: 2;
+  }
+}
+@media (width >= 1024px) {
+  .rb-portal .rb-ad-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .rb-portal .rb-ad-main > .rb-ad-note {
+    grid-column: 1 / -1;
+  }
+}

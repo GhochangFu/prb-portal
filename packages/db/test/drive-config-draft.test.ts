@@ -2,7 +2,8 @@
 // configuration, its test candidate set and its writers. Only prb_admin (the admin group of the
 // API) has rights on the 3 tables. The trigger drive_config_draft_writer_set writes the writer rows
 // and refuses a draft whose last writer is not the person of the audit context. packages/db has no
-// API: the rows are made by SQL.
+// API: the rows are made by SQL. 0038_drive_config_record adds the states sent and recorded, 2 guards
+// and 2 column rights; drive-config-record.test.ts has the rules of the guards.
 //
 // 1 world for the file: 2 staff accounts (SA1, SA2) and the draft D1 of SA1 with its test set, made
 // by prb_admin. Each other statement runs in a transaction that is rolled back.
@@ -102,6 +103,12 @@ const KEYS: Record<string, string[]> = {
   drive_config_draft: ['id'],
   drive_config_draft_test_set: ['draft_id'],
   drive_config_draft_writer: ['draft_id', 'staff_id'],
+};
+
+// The triggers that are not audit triggers.
+const OTHER_TRIGGERS: Record<string, string[]> = {
+  drive_config_draft: ['drive_config_draft_guard', 'drive_config_draft_writer_set'],
+  drive_config_draft_test_set: ['drive_config_draft_test_set_guard'],
 };
 
 interface Draft {
@@ -269,7 +276,7 @@ describe('R1-108 the draft tables of the drive configuration', () => {
           ['audit_delete_guard', 'O', []],
           ['audit_row', 'O', KEYS[table]],
           ['audit_truncate', 'O', []],
-          ...(table === 'drive_config_draft' ? [['drive_config_draft_writer_set', 'O', []]] : []),
+          ...(OTHER_TRIGGERS[table] ?? []).map((name) => [name, 'O', []]),
         ]);
       }
       const problems = await client.query(
@@ -282,7 +289,7 @@ describe('R1-108 the draft tables of the drive configuration', () => {
       );
       expect(index.rows).toEqual([
         {
-          def: "CREATE UNIQUE INDEX drive_config_draft_one_open_key ON public.drive_config_draft USING btree (drive_code) WHERE (state = 'open'::text)",
+          def: "CREATE UNIQUE INDEX drive_config_draft_one_open_key ON public.drive_config_draft USING btree (drive_code) WHERE (state = ANY (ARRAY['open'::text, 'sent'::text]))",
         },
       ]);
 
@@ -297,6 +304,15 @@ describe('R1-108 the draft tables of the drive configuration', () => {
       const fn = await client.query(
         "select pg_get_userbyid(p.proowner)::text as owner, p.prosecdef as definer, p.proconfig as config, array(select r.role from (values ('public'), ('prb_app'), ('prb_admin'), ('prb_read'), ('prb_otp_dir')) as r(role) where has_function_privilege(r.role, p.oid, 'EXECUTE')) as execute from pg_proc p where p.oid = to_regprocedure('public.drive_config_draft_writer_set()')",
       );
+      const states = await client.query(
+        "select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'drive_config_draft_state_check'",
+      );
+      expect(states.rows).toEqual([
+        {
+          def: "CHECK ((state = ANY (ARRAY['open'::text, 'sent'::text, 'recorded'::text, 'discarded'::text])))",
+        },
+      ]);
+
       expect(fn.rows).toEqual([
         {
           owner: 'prb_owner',
@@ -384,6 +400,30 @@ describe('R1-108 the draft tables of the drive configuration', () => {
         expect((await c.query('select * from drive_config_draft_test_set')).rows).toHaveLength(2);
         expect((await c.query('select * from drive_config_draft_writer')).rows).toHaveLength(2);
       });
+      // 0038: the right to move a draft to a new version and to accept changed results.
+      await inActor(admin, SA1, async (c) => {
+        const moved = await c.query(
+          "update drive_config_draft set version = 2, config = '{}', revision = revision + 1 where id = $1",
+          [d1],
+        );
+        expect(moved.rowCount).toBe(1);
+        const accepted = await c.query(
+          "update drive_config_draft_test_set set candidates = 'x' where draft_id = $1",
+          [d1],
+        );
+        expect(accepted.rowCount).toBe(1);
+      });
+      // The guard refuses a new version with the same revision, and a send with no request.
+      const guarded: [Run, string][] = [
+        [(c) => c.query('update drive_config_draft set version = 2'), 'drive_config_draft_version'],
+        [
+          (c) => c.query("update drive_config_draft set state = 'sent'"),
+          'drive_config_draft_state',
+        ],
+      ];
+      for (const [statement, message] of guarded) {
+        expect(await refusedAs(admin, SA1, statement)).toMatchObject({ code: '42501', message });
+      }
     });
 
     // Each refused statement, and the statements that make it possible for the migration login.
@@ -405,7 +445,6 @@ describe('R1-108 the draft tables of the drive configuration', () => {
         'update drive_code',
         (c) => c.query("update drive_config_draft set drive_code = 'kp_x'"),
       ],
-      [DRAFT, 'update version', (c) => c.query('update drive_config_draft set version = 2')],
       [
         DRAFT,
         'update source_drive_code',
@@ -473,11 +512,6 @@ describe('R1-108 the draft tables of the drive configuration', () => {
         TEST_SET,
         'update draft_id',
         (c) => c.query('update drive_config_draft_test_set set draft_id = draft_id'),
-      ],
-      [
-        TEST_SET,
-        'update candidates',
-        (c) => c.query("update drive_config_draft_test_set set candidates = 'x'"),
       ],
       [
         TEST_SET,
@@ -662,12 +696,6 @@ describe('R1-108 the draft tables of the drive configuration', () => {
           'drive_config_draft_revision_check',
         ],
         [
-          'the state sent',
-          (c) => c.query("update drive_config_draft set state = 'sent' where id = $1", [d1]),
-          '23514',
-          'drive_config_draft_state_check',
-        ],
-        [
           'a configuration of 1048577 bytes',
           (c) => insertDraft(c, { config: json(1_048_577) }),
           '23514',
@@ -683,6 +711,19 @@ describe('R1-108 the draft tables of the drive configuration', () => {
         [
           'a second open draft',
           (c) => insertDraft(c, { driveCode: 'kp_cons_2027' }),
+          '23505',
+          'drive_config_draft_one_open_key',
+        ],
+        [
+          'a second draft beside a sent one',
+          async (c) => {
+            await c.query(
+              "insert into drive_config_record_request (draft_id, drive_code, version, draft_revision, content_hash, candidates_hash, requested_by, reason) values ($1, 'kp_cons_2027', 1, 1, $2, $2, $3, 'r')",
+              [d1, HASH, SA1],
+            );
+            await c.query("update drive_config_draft set state = 'sent' where id = $1", [d1]);
+            return insertDraft(c, { driveCode: 'kp_cons_2027' });
+          },
           '23505',
           'drive_config_draft_one_open_key',
         ],
@@ -714,6 +755,12 @@ describe('R1-108 the draft tables of the drive configuration', () => {
       expect(await refusedAs(migrator, SA1, unknown)).toMatchObject({
         code: '23503',
         constraint: 'drive_config_draft_writer_draft_id_fkey',
+      });
+      // For prb_admin the guard of 0038 refuses it first (42501).
+      const live: Run = (c) => c.query("update drive_config_draft set state = 'live'");
+      expect(await refusedAs(migrator, SA1, live)).toMatchObject({
+        code: '23514',
+        constraint: 'drive_config_draft_state_check',
       });
     });
   });

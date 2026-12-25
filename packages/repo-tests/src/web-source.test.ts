@@ -104,6 +104,7 @@ const HTML_PARTS = [
 const HTML_ANSWERS = [
   'apps/console/app/audit-log/export/route.ts',
   'apps/console/app/drives/[code]/versions/[version]/act/route.ts',
+  'apps/console/app/drives/[code]/versions/[version]/files/[name]/route.ts',
   'apps/console/app/drives/[code]/versions/[version]/recheck/export/route.ts',
   'apps/console/app/duplicates/[id]/act/route.ts',
   'apps/console/app/helpdesk/candidates/[candidateId]/files/[driveCode]/[slot]/route.ts',
@@ -268,6 +269,10 @@ const ROUTES: Record<string, RouteDecision> = {
   'apps/console/app/drives/[code]/versions/[version]/act/route.ts': {
     methods: { POST: 'session' },
     reason: 'an action on a version of a drive',
+  },
+  'apps/console/app/drives/[code]/versions/[version]/files/[name]/route.ts': {
+    methods: { GET: 'session' },
+    reason: 'a file of a recorded version for git',
   },
   'apps/console/app/drives/[code]/versions/[version]/recheck/export/route.ts': {
     methods: { GET: 'session' },

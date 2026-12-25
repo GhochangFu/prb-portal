@@ -515,7 +515,15 @@ describe('the PRB admin decides the re-check list', () => {
       reason: APPROVE_REASON,
     });
     expectActor(event, w.account('PA1').account, IPA, res);
+    // R1-108 (0038): the version is live, so each active super admin gets 1 alert row.
+    const supers = await w.central((c) =>
+      c.query<{ n: number }>(
+        "select count(*)::int as n from staff_account where role = 'super_admin' and status = 'active'",
+      ),
+    );
+    expect(supers.rows[0]?.n).toBeGreaterThan(1);
     expect(await changesOf(w, event)).toStrictEqual({
+      drive_config_alert: supers.rows[0]?.n,
       drive_config_publish: 2,
       drive_config_recheck: 1,
     });

@@ -1,6 +1,7 @@
 // The configuration drafts of the admin group (R1-108, design §8.3, §8.4, §10, §14): the list, 1
-// draft, its check, the start from a recorded version, the save of 1 part and the discard. The
-// store of the drive-config package reads and changes the tables (no SQL here). Each read is 1
+// draft, its check, the start from a recorded version, the save of 1 part or of the seat matrix,
+// the changed results and their accept, the send with its cancel, the next version and the discard.
+// The store of the drive-config package reads and changes the tables (no SQL here). Each read is 1
 // withAudit with no data change, and each change is 1 transaction with the isolation read
 // committed. A refusal throws in the callback, so it writes nothing.
 import {
@@ -19,21 +20,33 @@ import {
   type AuditContext,
 } from '@prb/audit';
 import {
+  acceptResults,
+  cancelSend,
+  changedResults,
   checkDraft,
   discardDraft,
   draftBasic,
   draftOtherParts,
+  draftSeatMatrix,
   draftWarnings,
   listDriveOpenings,
   listOpenDrafts,
+  moveDraftVersion,
   readDraft,
   readDraftFiles,
+  readSend,
   saveDraft,
+  saveSeatMatrix,
+  sendDraft,
   startDraft,
   type CentralTables,
+  type CheckInput,
   type Db,
+  type DraftOutcome,
   type DraftRead,
   type DraftRow,
+  type SendView,
+  type Trx,
 } from '@prb/drive-config/draft';
 import { CodedHttpException, LOGGER } from '@prb/http';
 import { listAreaMasters } from '@prb/profile';
@@ -44,14 +57,22 @@ import { checkReason } from '../duplicate/reason.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import type {
+  AcceptResultsDto,
+  CancelSendDto,
   DiscardDraftDto,
   DraftBody,
   DraftCheckBody,
   DraftListBody,
+  DraftMatrixBody,
+  DraftRequest,
+  DraftResultsBody,
   DraftSummary,
+  NextVersionDto,
   Person,
   PrefixWarning,
   SaveBasicDto,
+  SaveSeatMatrixDto,
+  SendDraftDto,
   StartDraftDto,
 } from './drive-draft.dto.js';
 import { changeOf } from './drive-draft.dto.js';
@@ -69,13 +90,43 @@ export interface DraftCall {
   actor: StaffAccount;
   auditOf: (action: AuditAction) => AuditContext;
   requestId: string | null;
+  // Throws 403 second_factor_required when the session has no recent second factor.
+  requireRecentFactor: (runtime: StaffRuntime) => Promise<void>;
 }
 
+// 1 change of a draft with 1 event and 1 log line.
+interface Change<T> {
+  audit: Omit<AuditAction, 'objectType' | 'objectId' | 'oldValue' | 'newValue'>;
+  write: (trx: Trx) => Promise<DraftOutcome<T>>;
+  values: (result: T) => { oldValue?: object; newValue: object };
+  // Never a value of the body: no configuration, no candidate and no reason.
+  log: { event: string; text: string; part?: string };
+}
+
+type Saved = { before: DraftRow; after: DraftRow };
+type AreaCodes = CheckInput['areaCodes'];
 type StaffDb = Parameters<typeof findStaffNames>[0];
 type Names = ReadonlyMap<string, string>;
 
 function checkRole(call: DraftCall, roles: readonly string[]): void {
   if (!roles.includes(call.actor.role)) throw new ForbiddenException();
+}
+
+// The reason of an accept or of a send: a line break or another control character becomes 1 space (rule R24),
+// because a page and a file show a reason on 1 line.
+function reasonOf(reason: string | null | undefined): string {
+  const checked = checkReason(reason?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim());
+  if ('error' in checked) throw new CodedHttpException(422, checked.error);
+  return checked.reason;
+}
+
+// The codes of the master tables: a rule of a drive can name only these.
+async function areaCodesOf(db: Parameters<typeof listAreaMasters>[0]): Promise<AreaCodes> {
+  const masters = await listAreaMasters(db);
+  return {
+    districts: new Set(masters.districts.map((row) => row.code)),
+    subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
+  };
 }
 
 function personOf(names: Names, id: string): Person {
@@ -95,6 +146,21 @@ function summaryOf(draft: DraftRow, names: Names): DraftSummary {
     createdAt: draft.createdAt.toISOString(),
     updatedBy: personOf(names, draft.updatedBy),
     updatedAt: draft.updatedAt.toISOString(),
+  };
+}
+
+function requestOf(request: SendView, names: Names): DraftRequest {
+  const { id, state, version, resultCode, expectedVersion, versionStored } = request;
+  return {
+    id,
+    state,
+    version,
+    requestedBy: personOf(names, request.requestedBy),
+    requestedAt: request.requestedAt.toISOString(),
+    finishedAt: request.finishedAt?.toISOString() ?? null,
+    resultCode,
+    expectedVersion,
+    versionStored,
   };
 }
 
@@ -176,21 +242,8 @@ export class DriveDraftService {
           objectId: id,
         }),
         async (trx) => {
-          const files = await readDraftFiles(trx, id);
-          if (files === undefined) throw draftNotFound();
-          const { draft, candidates, openPoints } = files;
-          const masters = await listAreaMasters(trx);
-          const result = checkDraft({
-            driveCode: draft.driveCode,
-            version: draft.version,
-            config: draft.config,
-            candidates,
-            openPoints,
-            areaCodes: {
-              districts: new Set(masters.districts.map((row) => row.code)),
-              subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
-            },
-          });
+          const { draft, input } = await this.checkInput(trx, id);
+          const result = checkDraft(input);
           return {
             ...result,
             id: draft.id,
@@ -208,6 +261,51 @@ export class DriveDraftService {
         },
       ),
     );
+  }
+
+  // The event has the number of the changed results, not the results.
+  results(call: DraftCall, id: string): Promise<DraftResultsBody> {
+    return this.guarded(call, READ_ROLES, () =>
+      withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config_draft.results_read',
+          objectType: OBJECT_TYPE,
+          objectId: id,
+        }),
+        async (trx) => {
+          const { draft, input } = await this.checkInput(trx, id);
+          const { total, gaps, changed } = changedResults(input);
+          return { revision: draft.revision, total, gaps, changed };
+        },
+        {
+          newValue: ({ revision, changed }) => ({ revision, changed: changed?.length ?? null }),
+        },
+      ),
+    );
+  }
+
+  // The event has the reason, and the old and the new value of each accepted candidate. The area
+  // codes come before the transaction: the lock of the draft is short.
+  accept(call: DraftCall, id: string, body: AcceptResultsDto): Promise<DraftBody> {
+    const { revision, candidateIds: ids } = body;
+    return this.guarded(call, WRITE_ROLES, async () => {
+      const reason = reasonOf(body.reason);
+      const areaCodes = await areaCodesOf(this.runtime.db);
+      return this.change(call, id, {
+        audit: { action: 'drive_config_draft.results_accepted', reason, reasonRequired: true },
+        write: (trx) =>
+          acceptResults(trx, { id, revision, actorId: call.actor.id, ids, areaCodes }),
+        values: ({ before, after, accepted }) => ({
+          oldValue: { revision: before.revision },
+          newValue: {
+            revision: after.revision,
+            results: accepted.map(({ id: candidate, changes }) => ({ id: candidate, changes })),
+          },
+        }),
+        log: { event: 'drive_draft_results_accepted', text: 'drive draft results accepted' },
+      });
+    });
   }
 
   start(call: DraftCall, body: StartDraftDto): Promise<DraftBody> {
@@ -242,49 +340,150 @@ export class DriveDraftService {
     });
   }
 
-  // After the commit: 1 log line, never with a value of the body.
+  // The raw matrix: a wrong one stays visible.
+  seatMatrix(call: DraftCall, id: string): Promise<DraftMatrixBody> {
+    return this.guarded(call, READ_ROLES, () =>
+      withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config_draft.read',
+          objectType: OBJECT_TYPE,
+          objectId: id,
+          newValue: { part: 'seatMatrix' },
+        }),
+        async (trx) => {
+          const read = await readDraft(trx, id);
+          if (read === undefined) throw draftNotFound();
+          const { revision, state, config } = read.draft;
+          return { revision, state, matrix: draftSeatMatrix(config) };
+        },
+      ),
+    );
+  }
+
   save(call: DraftCall, id: string, body: SaveBasicDto): Promise<DraftBody> {
     const { part, revision } = body;
-    return this.guarded(call, WRITE_ROLES, async () => {
+    return this.guarded(call, WRITE_ROLES, () => {
       const change = changeOf(body);
-      const context = call.auditOf({
-        action: 'drive_config_draft.saved',
-        objectType: OBJECT_TYPE,
-        objectId: id,
-      });
-      const answer = await withAuditContext(
-        this.runtime.db,
-        context,
-        async (trx) => {
-          const outcome = await saveDraft(trx.$extendTables<Tables>(), {
-            id,
-            revision,
-            actorId: call.actor.id,
-            change,
-          });
-          if (!outcome.ok) throw httpErrorOf(outcome);
-          const { before, after, sourceContent } = outcome;
-          await addAuditEvent(trx, {
-            ...context,
-            oldValue: { revision: before.revision },
-            newValue: { driveCode: after.driveCode, part, revision: after.revision },
-          });
-          return this.bodyOf(trx, { draft: after, sourceContent });
-        },
-        { isolationLevel: 'read committed' },
+      return this.savePart(call, id, part, (trx) =>
+        saveDraft(trx, { id, revision, actorId: call.actor.id, change }),
       );
-      this.logger.info(
-        {
-          event: 'drive_draft_saved',
-          accountId: call.actor.id,
-          draftId: id,
-          part,
-          requestId: call.requestId,
-        },
-        'drive draft saved',
-      );
-      return answer;
     });
+  }
+
+  // The event has the old and the new matrix.
+  saveMatrix(call: DraftCall, id: string, body: SaveSeatMatrixDto): Promise<DraftBody> {
+    const { revision, kinds, posts } = body;
+    return this.guarded(call, WRITE_ROLES, () =>
+      this.savePart(
+        call,
+        id,
+        'seatMatrix',
+        (trx) =>
+          saveSeatMatrix(trx, { id, revision, actorId: call.actor.id, matrix: { kinds, posts } }),
+        ({ config }) => ({ matrix: draftSeatMatrix(config) }),
+      ),
+    );
+  }
+
+  // `more`: more keys of the old and of the new value of the event.
+  private savePart(
+    call: DraftCall,
+    id: string,
+    part: string,
+    write: Change<Saved>['write'],
+    more: (draft: DraftRow) => object = () => ({}),
+  ): Promise<DraftBody> {
+    return this.change(call, id, {
+      audit: { action: 'drive_config_draft.saved' },
+      write,
+      values: ({ before, after }) => ({
+        oldValue: { revision: before.revision, ...more(before) },
+        newValue: { driveCode: after.driveCode, part, revision: after.revision, ...more(after) },
+      }),
+      log: { event: 'drive_draft_saved', text: 'drive draft saved', part },
+    });
+  }
+
+  // 1 change of the store and its event in 1 transaction. The answer is the draft after it. The log
+  // line comes after the commit.
+  private async change<T>(
+    call: DraftCall,
+    id: string,
+    { audit, write, values, log }: Change<T>,
+  ): Promise<DraftBody> {
+    const context = call.auditOf({ ...audit, objectType: OBJECT_TYPE, objectId: id });
+    const answer = await withAuditContext(
+      this.runtime.db,
+      context,
+      async (trx) => {
+        const outcome = await write(trx.$extendTables<Tables>());
+        if (!outcome.ok) throw httpErrorOf(outcome);
+        await addAuditEvent(trx, { ...context, ...values(outcome) });
+        const read = await readDraft(trx, id);
+        if (read === undefined) throw draftNotFound();
+        return this.bodyOf(trx, read);
+      },
+      { isolationLevel: 'read committed' },
+    );
+    const { text, ...fields } = log;
+    this.logger.info(
+      { ...fields, accountId: call.actor.id, draftId: id, requestId: call.requestId },
+      text,
+    );
+    return answer;
+  }
+
+  // The factor comes after the role and before each read. The store runs the check again and makes
+  // the request; the draft stays as it is.
+  send(call: DraftCall, id: string, body: SendDraftDto): Promise<DraftBody> {
+    const { revision } = body;
+    return this.guarded(call, WRITE_ROLES, async () => {
+      await call.requireRecentFactor(this.runtime);
+      const reason = reasonOf(body.reason);
+      const areaCodes = await areaCodesOf(this.runtime.db);
+      return this.change(call, id, {
+        audit: { action: 'drive_config_draft.sent', reason, reasonRequired: true },
+        write: (trx) => sendDraft(trx, { id, revision, actorId: call.actor.id, reason, areaCodes }),
+        values: ({ requestId, draft, contentHash }) => ({
+          newValue: {
+            requestId,
+            driveCode: draft.driveCode,
+            version: draft.version,
+            revision: draft.revision,
+            contentHash,
+            sourceDrive: draft.source.driveCode,
+            sourceVersion: draft.source.version,
+          },
+        }),
+        log: { event: 'drive_draft_sent', text: 'drive draft sent' },
+      });
+    });
+  }
+
+  cancelSend(call: DraftCall, id: string, { requestId }: CancelSendDto): Promise<DraftBody> {
+    return this.guarded(call, WRITE_ROLES, () =>
+      this.change(call, id, {
+        audit: { action: 'drive_config_draft.send_cancelled' },
+        write: (trx) => cancelSend(trx, { id, requestId }),
+        values: () => ({ newValue: { requestId } }),
+        log: { event: 'drive_draft_send_cancelled', text: 'drive draft send cancelled' },
+      }),
+    );
+  }
+
+  nextVersion(call: DraftCall, id: string, { revision }: NextVersionDto): Promise<DraftBody> {
+    return this.guarded(call, WRITE_ROLES, () =>
+      this.change(call, id, {
+        audit: { action: 'drive_config_draft.version_moved' },
+        write: (trx) => moveDraftVersion(trx, { id, revision, actorId: call.actor.id }),
+        values: ({ before, after }) => ({
+          oldValue: { version: before.version, revision: before.revision },
+          newValue: { version: after.version, revision: after.revision },
+        }),
+        log: { event: 'drive_draft_version_moved', text: 'drive draft version moved' },
+      }),
+    );
   }
 
   // The answer is the discarded draft. The reason is only in the audit event.
@@ -332,9 +531,25 @@ export class DriveDraftService {
     });
   }
 
-  private async bodyOf(db: StaffDb, { draft, sourceContent }: DraftRead): Promise<DraftBody> {
+  // The texts of a draft and of its source, with the area codes of the database.
+  private async checkInput(
+    db: Db & StaffDb,
+    id: string,
+  ): Promise<{ draft: DraftRow; input: CheckInput }> {
+    const files = await readDraftFiles(db, id);
+    if (files === undefined) throw draftNotFound();
+    const { draft, candidates, openPoints, source } = files;
+    const { driveCode, version, config } = draft;
+    const areaCodes = await areaCodesOf(db);
+    const input = { driveCode, version, config, candidates, openPoints, source, areaCodes };
+    return { draft, input };
+  }
+
+  private async bodyOf(db: Db & StaffDb, { draft, sourceContent }: DraftRead): Promise<DraftBody> {
     const { config, createdBy, updatedBy, writers } = draft;
-    const names = await findStaffNames(db, [createdBy, updatedBy, ...writers]);
+    const { request, database, newerVersion } = await readSend(db, draft);
+    const sender = request === null ? [] : [request.requestedBy];
+    const names = await findStaffNames(db, [createdBy, updatedBy, ...writers, ...sender]);
     return {
       ...summaryOf(draft, names),
       writers: writers.map((id) => personOf(names, id)),
@@ -343,6 +558,9 @@ export class DriveDraftService {
       warnings: draftWarnings({ config, sourceContent, now: this.runtime.now() }).map((code) => ({
         code,
       })),
+      request: request === null ? null : requestOf(request, names),
+      database,
+      newerVersion,
     };
   }
 

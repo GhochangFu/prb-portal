@@ -527,6 +527,56 @@ export const R1_122_KEYS: readonly string[] = [
   'account.reset.noCode',
 ];
 
+/** The new keys of R1-103 (the public advertisement page), in the order of the files. */
+export const R1_103_KEYS: readonly string[] = [
+  'advert.apply',
+  'advert.from',
+  'advert.closed',
+  'advert.dates',
+  'advert.opens',
+  'advert.lastDate',
+  'advert.lastDatePay',
+  'advert.ageOn',
+  'advert.version',
+  'advert.editNotOpen',
+  'advert.posts',
+  'advert.all',
+  'advert.others',
+  'advert.feeOffline',
+  'advert.firstRow',
+  'advert.normalRow',
+  'advert.who',
+  'advert.age',
+  'advert.ageLead',
+  'advert.ageRange',
+  'advert.service',
+  'advert.afterService',
+  'advert.rules',
+  'advert.moreRules',
+  'advert.check',
+  'advert.files',
+  'advert.noDocuments',
+  'advert.unavailable',
+];
+
+/** The 1 old text that R1-103 removes: an advertisement needs no log-in. */
+const R1_103_REMOVED = {
+  en: 'Log in to see the advertisement',
+  bn: 'বিজ্ঞপ্তি দেখতে লগ ইন করুন',
+} as const;
+
+/** The messages before R1-103 and before R1-122 (which came later): with no new key, and with the removed text in its old place. */
+export function beforeR1103(messages: Readonly<Record<string, string>>): Record<string, string> {
+  const before: Record<string, string> = {};
+  const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
+  for (const [key, text] of Object.entries(messages)) {
+    if (R1_103_KEYS.includes(key) || R1_122_KEYS.includes(key)) continue;
+    before[key] = text;
+    if (key === 'home.open.see') before['home.open.seeLogIn'] = R1_103_REMOVED[lang];
+  }
+  return before;
+}
+
 /** The 1 old text that R1-104 removes (owner decision of 2026-12-24): the portal takes no payment. */
 const R1_104_REMOVED = {
   en: 'Refund and cancellation policy',
@@ -540,14 +590,14 @@ const R1_104_OLD_NAME_HINT = {
 } as const;
 
 /**
- * The messages before R1-104: with no new key (R1-122 came later), with the old text of the name hint, and with the
+ * The messages before R1-104 and before R1-103 (which came later): with no new key, with the old text of the name hint, and with the
  * removed text in its old place.
  */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
-  for (const [key, text] of Object.entries(messages)) {
-    if (R1_104_KEYS.includes(key) || R1_122_KEYS.includes(key)) continue;
+  for (const [key, text] of Object.entries(beforeR1103(messages))) {
+    if (R1_104_KEYS.includes(key)) continue;
     before[key] = key === 'profile.hint.name' ? R1_104_OLD_NAME_HINT[lang] : text;
     if (key === 'footer.policyTerms') {
       before['footer.policyRefund'] = R1_104_REMOVED[lang];

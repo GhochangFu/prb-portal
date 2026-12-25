@@ -52,11 +52,13 @@ function TextList({ title, texts }: { title: string; texts: readonly string[] })
 }
 
 function Result({
+  draftPath,
   check,
   errors,
   year,
   editable,
 }: {
+  draftPath: string;
   check: DraftCheckView;
   errors: PlacedErrors;
   year: string;
@@ -80,6 +82,11 @@ function Result({
         {[...statusTexts(check), DRAFT_TEXT.checkRevision(check.revision)].map((text) => (
           <p key={text}>{text}</p>
         ))}
+        {status === 'failed' && candidates.failed > 0 ? (
+          <p>
+            <a href={`${draftPath}/results`}>{DRAFT_TEXT.resultsLink}</a>
+          </p>
+        ) : null}
       </Notice>
       {check.warnings.map(({ drive, prefix }) => (
         <Notice key={drive} tone="warning">
@@ -104,12 +111,15 @@ function Result({
 
 export function CheckResult({
   path,
+  draftPath,
   shown,
   opensAt,
   editable,
 }: {
-  /** The page of the draft. */
+  /** The page that shows the check: the draft or the send. */
   path: string;
+  /** The page of the draft. */
+  draftPath: string;
   shown: ShownCheck;
   /** The opening time of the draft: an application number has the 2 digits of its year. */
   opensAt: string;
@@ -124,6 +134,7 @@ export function CheckResult({
       <p>{DRAFT_TEXT.checkHelp}</p>
       {shown.kind === 'result' ? (
         <Result
+          draftPath={draftPath}
           check={shown.check}
           errors={shown.errors}
           year={opensAt.slice(2, 4)}

@@ -195,6 +195,28 @@ export async function findStaffNames(db: Db, ids: readonly string[]): Promise<Ma
   return new Map(result.rows.map((row) => [row.id, row.name]));
 }
 
+// Only the role and the status: the login prb_recorder can read no other column (R1-108). Not a
+// UUID: undefined.
+export async function findStaffRoleAndStatus(
+  db: Db,
+  id: string,
+): Promise<Pick<StaffAccount, 'id' | 'role' | 'status'> | undefined> {
+  if (!UUID_PATTERN.test(id)) return undefined;
+  const result = await sql<Pick<StaffAccount, 'id' | 'role' | 'status'>>`select id::text as id,
+      role, status
+    from public.staff_account where id = ${id}::uuid`.execute(db);
+  return result.rows[0];
+}
+
+// The persons who get the alerts of a drive configuration (R1-108).
+export async function activeSuperAdmins(db: Db): Promise<Pick<StaffAccount, 'id' | 'email'>[]> {
+  const role: StaffRole = 'super_admin';
+  const status: StaffStatus = 'active';
+  const result = await sql<Pick<StaffAccount, 'id' | 'email'>>`select id::text as id, email
+    from public.staff_account where role = ${role} and status = ${status} order by id`.execute(db);
+  return result.rows;
+}
+
 // email is the normal form (normalizeStaffEmail): lower case. Only 1 active account has the
 // e-mail, but disabled accounts can have it too: the active account comes first, then the newest
 // disabled account.

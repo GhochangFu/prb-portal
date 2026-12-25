@@ -184,15 +184,17 @@ jobs:
           pnpm turbo run build --filter=api...
           pnpm --filter api test:ci:part --shard="$SHARD" --outputFile.blob="reports/blob-${SHARD/\//-}.json"
       # The timing tests (TC-R1-05-55 peak, TC-R1-05-91 timing) measure answer times. The entry
-      # file tests (TC-R1-01-29, TC-R1-01-48, TC-R1-05-73 (d)) measure that a process stops in less
-      # than 10 s. They run alone, after the parallel run of the packages of the group, so that
-      # other tests do not load the runner (TC-R1-01-51).
+      # file tests (TC-R1-01-29, TC-R1-01-48, TC-R1-05-73 (d), TC-R1-108-117) measure that a process
+      # stops in less than 10 s. They run alone, after the parallel run of the packages of the group,
+      # so that other tests do not load the runner (TC-R1-01-51).
       - if: matrix.group == 'apps'
         run: pnpm --filter otp test:timing:ci
       - if: matrix.group == 'api-1'
         run: pnpm --filter api test:timing:ci
       - if: matrix.group == 'apps'
         run: pnpm --filter worker test:timing:ci
+      - if: matrix.group == 'apps'
+        run: pnpm --filter recorder test:timing:ci
       # The time limits of the rule engine (TC-R1-09-16, -17, -36, -64, -65) run alone too.
       - if: matrix.group == 'apps'
         run: pnpm --filter @prb/rules test:timing:ci
@@ -329,7 +331,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [api, otp, worker, portal, console]
+        app: [api, otp, worker, recorder, portal, console]
     env:
       APP: ${{ matrix.app }}
       IMAGE_REPO: ghcr.io/ghochangfu/prb-portal

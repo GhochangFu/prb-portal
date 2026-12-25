@@ -18,6 +18,8 @@ import {
   stateWord,
   doneNotice,
   versionControls,
+  versionFileHref,
+  versionFileName,
 } from '../lib/drive-view.js';
 import type { MeView, VersionView } from '../lib/admin-api.server.js';
 import { DRIVE_TEXT, DRIVE_WORDS, TEXT } from '../lib/messages.js';
@@ -25,6 +27,9 @@ import { DRIVE_TEXT, DRIVE_WORDS, TEXT } from '../lib/messages.js';
 const GENERIC = 'The action cannot be done now. Try again later.';
 const CHANGED =
   'This version changed while you looked at it. The page now shows its current state.';
+
+const CHANGED_DRAFT =
+  'You changed or sent the draft of this version. Another person must approve it.';
 
 describe('drive configuration texts and formats', () => {
   it('TC-R1-29-70 the message of each failure has no technical detail', () => {
@@ -135,6 +140,22 @@ describe('drive configuration texts and formats', () => {
       version: 2,
     });
     expect(noticeOf(409, undefined)).toBeNull();
+  });
+
+  it('TC-R1-108-136 (texts) a person of the version gets a clear text and its own notice', () => {
+    const failure = { error: 'approver_took_part' };
+    expect(actionMessage({ status: 403, ...failure })).toBe(
+      'You prepared, approved or published this version. Another PRB admin must approve its re-check.',
+    );
+    expect(noticeOf(403, errorOf(failure))).toEqual({ notice: 'took_part' });
+    expect(readNotice({ notice: 'took_part' })).toEqual({ notice: 'took_part' });
+  });
+
+  it('TC-R1-108-130 (console) a writer of the draft gets a clear text and its own notice', () => {
+    const failure = { error: 'approver_changed_draft' };
+    expect(actionMessage({ status: 403, ...failure })).toBe(CHANGED_DRAFT);
+    expect(noticeOf(403, errorOf(failure))).toEqual({ notice: 'changed_draft' });
+    expect(readNotice({ notice: 'changed_draft' })).toEqual({ notice: 'changed_draft' });
   });
 
   it('TC-R1-29-71 fees and dates are readable', () => {
@@ -308,13 +329,31 @@ const PA1 = me('pa1', 'prb_admin');
 function view(
   state: string,
   preparedBy: string | null = null,
-): Pick<VersionView, 'state' | 'driveCode' | 'preparedBy'> {
+  decision: VersionView['decision'] = null,
+): Pick<VersionView, 'state' | 'driveCode' | 'preparedBy' | 'decision'> {
   return {
     state,
     driveCode: 'kp_cons_2024',
     preparedBy: preparedBy === null ? null : { id: preparedBy, name: preparedBy },
+    decision,
   };
 }
+
+describe('the files of a version', () => {
+  it('TC-R1-108-118 (links) each file has 1 route and the name of the folder drives/', () => {
+    const files = ['config', 'candidates', 'open-points'] as const;
+    expect(files.map((file) => versionFileHref('kp_cons_2024', 4, file))).toEqual([
+      '/drives/kp_cons_2024/versions/4/files/config',
+      '/drives/kp_cons_2024/versions/4/files/candidates',
+      '/drives/kp_cons_2024/versions/4/files/open-points',
+    ]);
+    expect(files.map((file) => versionFileName('4', file))).toEqual([
+      'v4.json',
+      'v4.candidates.json',
+      'open-points.json',
+    ]);
+  });
+});
 
 describe('the controls of a drive page', () => {
   it('TC-R1-29-74 (controls) the controls of a version follow the state and the permission', () => {
@@ -333,6 +372,17 @@ describe('the controls of a drive page', () => {
       expect(versionControls(view(state, 'sa1'), undefined), state).toBeUndefined();
     }
     expect(versionControls(view('published', 'sa1'), SA1)).toBeUndefined();
+  });
+
+  it('TC-R1-108-113 (controls) a writer of the draft has no decision', () => {
+    const prepared = (mine: 'preparer' | 'writer' | null, anySuperAdminLeft = true) =>
+      view('prepared', 'sa1', { mine, anySuperAdminLeft });
+    expect(versionControls(prepared('writer'), SA2)).toBe('changed_draft');
+    expect(versionControls(prepared('writer', false), SA2)).toBe('changed_draft');
+    expect(versionControls(prepared(null), SA2)).toBe('decide');
+    expect(versionControls(prepared('preparer'), SA1)).toBe('own_version');
+    // A person with no config.publish has no control in each case.
+    expect(versionControls(prepared('writer'), PA1)).toBeUndefined();
   });
 
   it('TC-R1-29-86 (controls) in awaiting_recheck config.publish also gives the link to publish again', () => {

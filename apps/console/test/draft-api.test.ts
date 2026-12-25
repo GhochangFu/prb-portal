@@ -65,6 +65,16 @@ describe('calls of the console server for the configuration drafts', () => {
     expect(String(mock.mock.calls.at(-1)?.[0])).toBe(DRAFTS);
     await api.actDraft({ id: ID, action: 'discard' }, {}, ACT);
     expect(String(mock.mock.calls.at(-1)?.[0])).toBe(`${DRAFTS}/${ID}/discard`);
+    for (const [action, end] of [
+      ['seat-matrix', 'seat-matrix'],
+      ['accept', 'results/accept'],
+      ['send', 'send'],
+      ['cancel', 'send/cancel'],
+      ['next-version', 'next-version'],
+    ] as const) {
+      await api.actDraft({ id: ID, action }, {}, ACT);
+      expect(String(mock.mock.calls.at(-1)?.[0]), action).toBe(`${DRAFTS}/${ID}/${end}`);
+    }
   });
 
   it('TC-R1-108-55 (client) a bad ID or an action of the other route makes no call', async () => {
@@ -74,6 +84,8 @@ describe('calls of the console server for the configuration drafts', () => {
       expect(await api.actDraft({ id, action: 'names' }, {}, ACT), id).toEqual(NONE);
       expect(await api.getDraft(TOKEN, FORWARD, id), id).toEqual({ status: 'not_found' });
       expect(await api.getDraftCheck(TOKEN, FORWARD, id), id).toEqual({ status: 'not_found' });
+      expect(await api.getDraftMatrix(TOKEN, FORWARD, id), id).toEqual({ status: 'not_found' });
+      expect(await api.getDraftResults(TOKEN, FORWARD, id), id).toEqual({ status: 'not_found' });
     }
     expect(await api.actDraft({ id: null, action: 'names' }, {}, ACT)).toEqual(NONE);
     expect(await api.actDraft({ id: ID, action: 'start' }, {}, ACT)).toEqual(NONE);
@@ -81,16 +93,20 @@ describe('calls of the console server for the configuration drafts', () => {
     expect(mock).not.toHaveBeenCalled();
   });
 
-  it('TC-R1-108-55 (client) the reads of the list, the draft and the check', async () => {
+  it('TC-R1-108-55 (client) the reads of the list, the draft, the check, the matrix and the results', async () => {
     const mock = stub(() => Response.json({ drafts: [] }));
     const api = await load();
     expect(await api.getDrafts(TOKEN, FORWARD)).toEqual({ status: 'ok', value: { drafts: [] } });
     await api.getDraft(TOKEN, FORWARD, ID);
     await api.getDraftCheck(TOKEN, FORWARD, ID.toUpperCase());
+    await api.getDraftMatrix(TOKEN, FORWARD, ID.toUpperCase());
+    await api.getDraftResults(TOKEN, FORWARD, ID.toUpperCase());
     expect(mock.mock.calls.map(([url]) => String(url))).toEqual([
       DRAFTS,
       `${DRAFTS}/${ID}`,
       `${DRAFTS}/${ID}/check`,
+      `${DRAFTS}/${ID}/seat-matrix`,
+      `${DRAFTS}/${ID}/results`,
     ]);
   });
 });

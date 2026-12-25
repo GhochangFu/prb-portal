@@ -93,7 +93,7 @@ test('TC-R1-97-24 1 open drive', async ({ page, drives }) => {
   await expect(tile(panel, 'Application fee')).toHaveText('₹20 to ₹270, by category');
   await expect(tile(panel, 'Edit window')).toHaveCount(0);
   await expect(panel.getByRole('link')).toHaveCount(1);
-  await expect(panel.getByRole('link')).toHaveAttribute('href', '/drives');
+  await expect(panel.getByRole('link')).toHaveAttribute('href', '/drives/wbp_si_2024');
   await expect(page.getByRole('heading', { name: 'Open advertisements' })).toHaveCount(0);
 });
 
@@ -158,7 +158,7 @@ test('TC-R1-97-26 2 and 3 open drives', async ({ page, drives }) => {
         await expect(tile(panel, 'Time left')).toHaveText(left);
         await expect(tile(panel, 'Application fee')).toHaveText(fee);
         await expect(panel.getByRole('link')).toHaveAccessibleName(
-          linkName('Log in to see the advertisement', name),
+          linkName('See the advertisement', name),
         );
       }
       await expect(page.locator('.rb-home-hero article')).toHaveCount(1);

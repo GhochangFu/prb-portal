@@ -1,10 +1,10 @@
 // 1 version of the configuration of a drive (R1-29, design §8.3, §8.4): the state, the persons of
 // the 2-person publish, the content hash, the reason of a refusal, who withdrew the version, when
-// and why (R1-56), the result of the stored test candidates, the seat matrix (R1-11, read-only), a link to the re-check of the applications, and
-// the action controls. A drive code or a version that does not have its form gives 404 with no
+// and why (R1-56), the result of the stored test candidates, the seat matrix (R1-11, read-only), a link to the re-check of the applications,
+// the source of its draft and its files for git (R1-108), and the action controls. A drive code or a version that does not have its form gives 404 with no
 // call to the admin group. The console decides only which controls it shows (allows() of
 // @prb/staff); the admin group decides what is allowed. The notice of an action comes from the query (a closed list).
-import { Button, PageHeader, ReviewList } from '@prb/ui';
+import { Button, Notice, PageHeader, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
@@ -14,6 +14,7 @@ import { recheckStateWord } from '../../../../../components/drives/RecheckTables
 import { SeatMatrixTable } from '../../../../../components/drives/SeatMatrixTable';
 import { StatusMessage } from '../../../../../components/drives/StatusMessage';
 import { TestCandidateTable } from '../../../../../components/drives/TestCandidateTable';
+import { VersionFiles } from '../../../../../components/drives/VersionFiles';
 import { LangText, PersonName, timeOrNone } from '../../../../../components/drives/VersionTable';
 import {
   DRIVE_CODE,
@@ -125,6 +126,31 @@ function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
   ];
 }
 
+// The source of a version from a draft, in each state (R1-108): the approver also sees that an old
+// version is the base, and can compare it with the version before this one.
+function Origin({ view }: { view: VersionView }): ReactNode {
+  if (view.origin === null) return null;
+  const { sourceDrive, sourceVersion } = view.origin;
+  const source = <p>{DRIVE_TEXT.origin(sourceVersion, sourceDrive)}</p>;
+  const before = view.version - 1;
+  if (sourceDrive !== view.driveCode || sourceVersion >= before) return source;
+  return (
+    <div className="draft-points">
+      <Notice tone="warning">
+        {source}
+        <p>{DRIVE_TEXT.notContained(sourceVersion + 1, before)}</p>
+        <p>
+          <a
+            href={`/drives/${view.driveCode}/compare?from=${String(sourceVersion)}&to=${String(before)}`}
+          >
+            {DRAFT_TEXT.compareLink(sourceVersion, before)}
+          </a>
+        </p>
+      </Notice>
+    </div>
+  );
+}
+
 // The controls of the state for the staff member (versionControls), or null when there is none.
 function Controls({
   view,
@@ -153,8 +179,15 @@ function Controls({
         label={TEXT.preparePublish}
       />
     );
-  } else if (kind === 'own_version') {
-    controls = <p>{TEXT.ownVersion}</p>;
+  } else if (kind === 'own_version' || kind === 'changed_draft') {
+    controls = (
+      <>
+        <p>{kind === 'own_version' ? TEXT.ownVersion : TEXT.changedDraft}</p>
+        {view.decision?.anySuperAdminLeft === false ? (
+          <Notice tone="warning">{TEXT.noApproverLeft}</Notice>
+        ) : null}
+      </>
+    );
   } else if (kind === 'decide') {
     controls = (
       <>
@@ -267,6 +300,7 @@ export default async function VersionPage({
           <a href={startHref(code, version)}>{DRAFT_TEXT.makeDraft}</a>
         </p>
       ) : null}
+      <Origin view={view} />
       <ReviewList title={DRIVE_TEXT.detailsTitle} rows={detailRows(view)} locked />
       <Controls
         view={view}
@@ -275,6 +309,11 @@ export default async function VersionPage({
         tokenOf={(action) => formTokenOf(call.token, code, version, action)}
         reasonError={formError?.form === 'refuse' ? formError.error : undefined}
         withdrawReasonError={withdrawError(formError, kind)}
+      />
+      <VersionFiles
+        driveCode={code}
+        version={view.version}
+        hasTestSet={view.testCandidates.status !== 'missing'}
       />
       <section aria-labelledby="candidates-heading">
         <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>

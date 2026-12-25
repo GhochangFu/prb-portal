@@ -226,6 +226,7 @@ describe('R1-07 the central staff tables', () => {
         '0035_staff_disabled_requests',
         '0036_candidate_staff_lock',
         '0037_drive_config_draft',
+        '0038_drive_config_record',
       ],
     });
 

@@ -42,14 +42,24 @@ export { publicFeeOf } from './public/fee.js';
 export { publicDriveAt, publicDrivesAt, publicFactsOf } from './public/drive.js';
 export { timeLeftOf } from './public/time-left.js';
 export { NEAR_DAYS, noticesOf } from './public/notices.js';
-export { parsePublicDrivesResponse } from './public/response.js';
+export { parsePublicAdvertisementsResponse, parsePublicDrivesResponse } from './public/response.js';
+// R1-103: the public facts of 1 advertisement.
+export { publicAdvertisementAt, publicAdvertisementOf } from './public/advertisement.js';
+export type { AdvertisementResult, LeftOutRule } from './public/advertisement.js';
 export type {
   NoticeType,
+  PublicAdvertisement,
+  PublicAdvertisementFacts,
+  PublicAdvertisementsResponse,
+  PublicAgeRow,
+  PublicChoice,
+  PublicDocument,
   PublicDrive,
   PublicDriveFacts,
   PublicDrivesResponse,
   PublicEditDates,
   PublicFee,
+  PublicFeeRow,
   PublicNotice,
   PublicWindow,
   TimeLeft,

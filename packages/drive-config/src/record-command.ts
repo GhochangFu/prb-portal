@@ -7,8 +7,11 @@ import type { RunnerReport } from '@prb/drives';
 import type { RuleError } from '@prb/rules';
 import type { CliIo } from './check-command.js';
 import { readDriveFiles } from './files.js';
-import { prepareRecord, recordPrepared } from './record.js';
+import { prepareRecord } from './prepare-record.js';
+import { recordPrepared } from './record.js';
 import type { RecordResult } from './record.js';
+
+export { recordOptions } from './record-options.js';
 
 export const RECORD_USAGE =
   'usage: drive-config record <file> --actor <staff id> --reason <text> [--root <dir>]';
@@ -16,9 +19,6 @@ export const RECORD_USAGE =
 /** The exit code of each refused run, usage error and unexpected error. */
 export const RECORD_ERROR_EXIT = 1;
 
-const ACTOR = /^[A-Za-z0-9._-]{1,64}$/;
-const CONTROL = /\p{Cc}/u;
-const REASON_MAX = 1000;
 /** The longest JSON text of a mismatch line. */
 const JSON_MAX = 64;
 
@@ -28,25 +28,6 @@ export interface RecordArgs {
   root: string;
   actor: string;
   reason: string;
-}
-
-/**
- * The checked options of `record`, or `null` for a usage error. The reason is trimmed: 1 to 1,000
- * code points and no control character.
- */
-export function recordOptions(
-  actor: string | undefined,
-  reason: string | undefined,
-): { actor: string; reason: string } | null {
-  if (actor === undefined || reason === undefined || !ACTOR.test(actor)) {
-    return null;
-  }
-  const trimmed = reason.trim();
-  const length = Array.from(trimmed).length;
-  if (length < 1 || length > REASON_MAX || CONTROL.test(trimmed)) {
-    return null;
-  }
-  return { actor, reason: trimmed };
 }
 
 function errorLine(error: RuleError): string {

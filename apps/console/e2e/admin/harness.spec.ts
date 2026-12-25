@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { draftStaffPage, draftWorld, R } from './draft-world';
 import { duplicateWorld } from './duplicate-world';
 import { expect, test } from './fixtures';
 import { T0 } from './ports';
@@ -76,4 +77,58 @@ test('TC-R1-26-13 (world) the e2e world makes FQ', async ({ page, world, playwri
   expect(refused.status()).toBe(200);
   const refusedBody = (await refused.json()) as { items: { id: string }[] };
   expect(refusedBody.items.map((item) => item.id)).toEqual([q.Q8, q.Q9]);
+});
+
+test('TC-R1-108-73 (harness) a sent draft is recorded, and reset() removes the new drive', async ({
+  browser,
+  world,
+  control,
+}) => {
+  test.setTimeout(180_000);
+  const code = 'kp_cons_2027';
+  const drafts = draftWorld(world);
+  // The second round passes only when reset() removed the draft, the version and the database.
+  for (const round of [1, 2]) {
+    await test.step(`round ${String(round)}`, async () => {
+      await drafts.open();
+      const page = await draftStaffPage(browser, world, 'SA1');
+      const id = await drafts.startDraft(page, R, code);
+      const stateNow = async (): Promise<unknown> => {
+        const answer = await page.request.get(`/admin/v1/drive-drafts/${id}`);
+        expect(answer.status()).toBe(200);
+        return ((await answer.json()) as { state: unknown }).state;
+      };
+      expect(await drafts.recordNow()).toEqual({ kind: 'idle' });
+
+      await drafts.send(page, id, 'Order 12/2026');
+      expect(await stateNow()).toBe('sent');
+      expect(await drafts.recordNow()).toEqual({
+        kind: 'done',
+        state: 'refused',
+        code: 'drive_not_found',
+      });
+      expect(await stateNow()).toBe('open');
+
+      await control.createDrive(code);
+      await drafts.send(page, id, 'The database is there');
+      expect(await drafts.recordNow()).toEqual({ kind: 'done', state: 'recorded', code: null });
+      expect(await stateNow()).toBe('recorded');
+      // Recorded, but nobody published it. A published drive has its names and dates.
+      const drives = await control.publicDrives();
+      expect(drives.map((drive) => drive.driveCode)).toEqual([
+        'kp_cons_2024',
+        'kp_si_2023',
+        'wbp_cons_2024',
+      ]);
+      expect(drives[0]).toMatchObject({
+        version: 1,
+        names: { en: expect.any(String), bn: expect.any(String) },
+        opensAt: expect.any(String),
+        closesAt: expect.any(String),
+      });
+      await page.context().close();
+      await world.reset();
+      expect(await control.publicDrives()).toEqual([]);
+    });
+  }
 });

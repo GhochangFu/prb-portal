@@ -8,14 +8,23 @@ import type { Request } from 'express';
 import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
+import { requireRecentFactor } from '../staff/session/recent-factor.store.js';
+import type { StaffRuntime } from '../staff/staff.runtime.js';
 import {
+  AcceptResultsDto,
+  CancelSendDto,
   DiscardDraftDto,
   DraftIdPipe,
+  NextVersionDto,
   SaveBasicDto,
+  SaveSeatMatrixDto,
+  SendDraftDto,
   StartDraftDto,
   type DraftBody,
   type DraftCheckBody,
   type DraftListBody,
+  type DraftMatrixBody,
+  type DraftResultsBody,
 } from './drive-draft.dto.js';
 import { DriveDraftService, type DraftCall } from './drive-draft.service.js';
 
@@ -24,6 +33,7 @@ function callOf(req: Request): DraftCall {
     actor: staffOf(req).account,
     auditOf: (action: AuditAction) => auditContextOf(req, action),
     requestId: requestIdOf(req),
+    requireRecentFactor: (runtime: StaffRuntime) => requireRecentFactor(runtime, req),
   };
 }
 
@@ -50,6 +60,19 @@ export class DriveDraftController {
     return this.drafts.check(callOf(req), id);
   }
 
+  // The test candidates with another result than the stored one, each with the old and new value.
+  @StaffSession()
+  @Get(':id/results')
+  results(@Param('id', DraftIdPipe) id: string, @Req() req: Request): Promise<DraftResultsBody> {
+    return this.drafts.results(callOf(req), id);
+  }
+
+  @StaffSession()
+  @Get(':id/seat-matrix')
+  seatMatrix(@Param('id', DraftIdPipe) id: string, @Req() req: Request): Promise<DraftMatrixBody> {
+    return this.drafts.seatMatrix(callOf(req), id);
+  }
+
   @StaffSession()
   @Post()
   start(@Body() body: StartDraftDto, @Req() req: Request): Promise<DraftBody> {
@@ -66,6 +89,66 @@ export class DriveDraftController {
     @Req() req: Request,
   ): Promise<DraftBody> {
     return this.drafts.save(callOf(req), id, body);
+  }
+
+  // The whole seat matrix. seatMatrixBody reads the body: its limit is 512 KiB.
+  @StaffSession()
+  @Post(':id/seat-matrix')
+  @HttpCode(200)
+  saveMatrix(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: SaveSeatMatrixDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.saveMatrix(callOf(req), id, body);
+  }
+
+  // The new results of the named candidates become the expected results.
+  @StaffSession()
+  @Post(':id/results/accept')
+  @HttpCode(200)
+  accept(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: AcceptResultsDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.accept(callOf(req), id, body);
+  }
+
+  // The checked draft goes to the process that records it. The service needs a new second factor.
+  @StaffSession()
+  @Post(':id/send')
+  @HttpCode(200)
+  send(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: SendDraftDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.send(callOf(req), id, body);
+  }
+
+  // Only a request that waits. The draft is open again.
+  @StaffSession()
+  @Post(':id/send/cancel')
+  @HttpCode(200)
+  cancelSend(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: CancelSendDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.cancelSend(callOf(req), id, body);
+  }
+
+  // The drive got the version of the draft in another way.
+  @StaffSession()
+  @Post(':id/next-version')
+  @HttpCode(200)
+  nextVersion(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: NextVersionDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.nextVersion(callOf(req), id, body);
   }
 
   // The draft gets the state discarded. No row is deleted.
