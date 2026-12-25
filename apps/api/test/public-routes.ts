@@ -20,4 +20,6 @@ export const PUBLIC_ROUTES = [
   'GET /candidate/v1/public/drives',
   // R1-103: the public facts of the published advertisements.
   'GET /candidate/v1/public/advertisements',
+  // R1-131: a short link to the official PDF of an advertisement.
+  'GET /candidate/v1/public/advertisements/:driveCode/official-pdf',
 ].sort();

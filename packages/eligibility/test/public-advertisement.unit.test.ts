@@ -390,6 +390,7 @@ describe('the public facts of an advertisement', () => {
     expect(parsePublicAdvertisementsResponse(more)).toEqual(good);
 
     for (const key of Object.keys(good.advertisements[0] ?? {})) {
+      if (key === 'officialPdf') continue;
       const bad = copy();
       Reflect.deleteProperty(bad.advertisements[0] ?? {}, key);
       expect(parsePublicAdvertisementsResponse(bad), key).toBeNull();
@@ -417,6 +418,31 @@ describe('the public facts of an advertisement', () => {
     }
     for (const bad of [null, [], {}, { now: 'x', advertisements: [] }, { now: C3 }]) {
       expect(parsePublicAdvertisementsResponse(bad)).toBeNull();
+    }
+  });
+
+  it('TC-R1-131-21 the official PDF: missing is null, a wrong value refuses the answer', () => {
+    const publishedAt = '2024-02-20T06:30:00.000Z';
+    const answer = (officialPdf?: unknown): unknown => ({
+      now: C3,
+      advertisements: [
+        { ...ad(repoDrive('kp_si_2023')), officialPdf: undefined },
+        ...(officialPdf === undefined ? [] : [{ ...ad(repoDrive('kp_si_2023')), officialPdf }]),
+      ],
+    });
+    const read = (value: unknown) =>
+      parsePublicAdvertisementsResponse(value)?.advertisements.map((one) => one.officialPdf);
+    expect(read(answer())).toEqual([null]);
+    expect(read(answer(null))).toEqual([null, null]);
+    const pdf = { sizeBytes: 5, publishedAt };
+    expect(read(answer({ ...pdf, objectKey: 'x' }))).toEqual([null, pdf]);
+    for (const bad of [
+      'x',
+      {},
+      { sizeBytes: -1, publishedAt },
+      { sizeBytes: 5, publishedAt: 'x' },
+    ]) {
+      expect(read(answer(bad)), JSON.stringify(bad)).toBeUndefined();
     }
   });
 });
