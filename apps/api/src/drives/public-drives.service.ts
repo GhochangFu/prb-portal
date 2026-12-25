@@ -1,5 +1,6 @@
-// The public list of the published drives (R1-97): for a visitor with no session. The answer has
-// only the public facts of @prb/eligibility; no session is read and nothing is written.
+// The public list of the published drives (R1-97) and their advertisements (R1-103): for a visitor
+// with no session. The answers have only the public facts of @prb/eligibility; no session is read and
+// nothing is written. The 2 routes share 1 cache, 1 load and the limit of 1 address.
 //
 // The facts come from a cache in the process (PUBLIC_DRIVES_CACHE_SECONDS). Its age uses the
 // service clock. Parallel requests share 1 load. A failed load is not kept: the old facts serve
@@ -16,22 +17,29 @@
 //
 // The log lines: public_drives_limit_failed (Redis does not answer; the request goes on, lead
 // decision L2), public_drive_unreadable (a version that is not readable; the drive is left out) and
-// public_drives_load_failed. The last 2 come 1 time for each load. No line has an address, a file
-// content or a connection text.
+// public_drives_load_failed. R1-103: public_area_names_failed (the names of the places cannot be read)
+// and public_rule_text_missing (a rule with no text; the page says that it does not show each rule).
+// All but the first come 1 time for each load. No line has an address, a file content or a connection
+// text.
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { errorFields } from '@prb/audit';
 import { listPublicDrives, readConfigVersion, withStatementLimit } from '@prb/drive-config/read';
 import {
+  publicAdvertisementOf,
   publicDrivesAt,
-  publicFactsOf,
-  type PublicDriveFacts,
+  type AreaNames,
+  type PublicAdvertisementFacts,
+  type PublicAdvertisementsResponse,
   type PublicDrivesResponse,
 } from '@prb/eligibility';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
+import type { DriveFacts } from '@prb/drives';
+import type { RuleConfig } from '@prb/rules';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import { areaNameReader } from './area-names.js';
 
 const MS = 1000;
 /** The old facts serve for this time after a failed load. */
@@ -59,15 +67,22 @@ async function within<T>(waitMs: number, result: Promise<T>): Promise<T> {
 }
 
 interface CachedFacts {
-  facts: PublicDriveFacts[];
+  facts: PublicAdvertisementFacts[];
   /** The service clock at the start of the load. */
   loadedAtMs: number;
+}
+
+/** 1 published version. */
+interface ReadVersion {
+  facts: DriveFacts;
+  rules: RuleConfig;
+  newVersionAt: string | null;
 }
 
 @Injectable()
 export class PublicDrivesService {
   private cached: CachedFacts | null = null;
-  private loading: Promise<PublicDriveFacts[]> | null = null;
+  private loading: Promise<PublicAdvertisementFacts[]> | null = null;
   /** The reads that did not end. Each has 1 connection. */
   private reads = 0;
 
@@ -78,16 +93,26 @@ export class PublicDrivesService {
 
   /** Throws CodedHttpException (429), BadRequestException (no address) and 500. */
   async list(req: Request): Promise<PublicDrivesResponse> {
-    const requestId = requestIdOf(req);
-    await this.takeLimit(clientIpOf(req), requestId);
-    const facts = await this.facts(requestId);
-    const now = this.runtime.now();
+    const { facts, now } = await this.factsFor(req);
     return { now: now.toISOString(), drives: publicDrivesAt(facts, now) };
+  }
+
+  /** R1-103: each published drive, also a closed one. Throws as `list`. */
+  async advertisements(req: Request): Promise<PublicAdvertisementsResponse> {
+    const { facts, now } = await this.factsFor(req);
+    return { now: now.toISOString(), advertisements: facts };
   }
 
   /** The next request loads the facts again. For tests: no route calls it. */
   clearCache(): void {
     this.cached = null;
+  }
+
+  private async factsFor(req: Request): Promise<{ facts: PublicAdvertisementFacts[]; now: Date }> {
+    const requestId = requestIdOf(req);
+    await this.takeLimit(clientIpOf(req), requestId);
+    const facts = await this.facts(requestId);
+    return { facts, now: this.runtime.now() };
   }
 
   private async takeLimit(ip: string, requestId: string | null): Promise<void> {
@@ -108,7 +133,7 @@ export class PublicDrivesService {
     }
   }
 
-  private async facts(requestId: string | null): Promise<PublicDriveFacts[]> {
+  private async facts(requestId: string | null): Promise<PublicAdvertisementFacts[]> {
     const fresh = this.youngerThan(this.runtime.config.publicDrivesCacheSeconds * MS);
     if (fresh !== null) return fresh;
     this.loading ??= this.load(requestId).finally(() => {
@@ -127,13 +152,13 @@ export class PublicDrivesService {
   }
 
   /** The cached facts when their age is below the limit. A clock that went back gives null. */
-  private youngerThan(limitMs: number): PublicDriveFacts[] | null {
+  private youngerThan(limitMs: number): PublicAdvertisementFacts[] | null {
     if (this.cached === null) return null;
     const ageMs = this.runtime.now().getTime() - this.cached.loadedAtMs;
     return ageMs >= 0 && ageMs < limitMs ? this.cached.facts : null;
   }
 
-  private async load(requestId: string | null): Promise<PublicDriveFacts[]> {
+  private async load(requestId: string | null): Promise<PublicAdvertisementFacts[]> {
     const loadedAtMs = this.runtime.now().getTime();
     try {
       const facts = await within(LOAD_MS, this.read(requestId));
@@ -148,25 +173,27 @@ export class PublicDrivesService {
     }
   }
 
-  private async read(requestId: string | null): Promise<PublicDriveFacts[]> {
+  private async read(requestId: string | null): Promise<PublicAdvertisementFacts[]> {
     if (this.reads >= MAX_READS) throw new Error('too_many_reads');
     this.reads += 1;
     try {
-      return await withStatementLimit(this.runtime.db, STATEMENT_MS, (trx) =>
-        this.readFacts(trx, requestId),
+      const { db } = this.runtime;
+      const versions = await withStatementLimit(db, STATEMENT_MS, (trx) =>
+        this.readVersions(trx, requestId),
       );
+      return this.factsOf(versions, await this.areaNames(versions, requestId), requestId);
     } finally {
       this.reads -= 1;
     }
   }
 
-  /** The facts of each readable version. Throws when drives are published and none is readable. */
-  private async readFacts(
+  /** Each readable version. Throws when drives are published and none is readable. */
+  private async readVersions(
     db: AccountRuntime['db'],
     requestId: string | null,
-  ): Promise<PublicDriveFacts[]> {
+  ): Promise<ReadVersion[]> {
     const drives = await listPublicDrives(db);
-    const facts: PublicDriveFacts[] = [];
+    const versions: ReadVersion[] = [];
     for (const drive of drives) {
       const { driveCode, version } = drive;
       const read = await readConfigVersion(db, driveCode, version);
@@ -178,9 +205,51 @@ export class PublicDrivesService {
         continue;
       }
       const newVersionAt = drive.replacesEarlier ? drive.liveAt.toISOString() : null;
-      facts.push(publicFactsOf(read.facts, read.rules, newVersionAt));
+      versions.push({ facts: read.facts, rules: read.rules, newVersionAt });
     }
-    if (facts.length === 0 && drives.length > 0) throw new Error('no_readable_drive');
-    return facts;
+    if (versions.length === 0 && drives.length > 0) throw new Error('no_readable_drive');
+    return versions;
+  }
+
+  private factsOf(
+    versions: readonly ReadVersion[],
+    areaNames: AreaNames | undefined,
+    requestId: string | null,
+  ): PublicAdvertisementFacts[] {
+    return versions.map(({ facts, rules, newVersionAt }) => {
+      const result = publicAdvertisementOf(facts, rules, newVersionAt, areaNames);
+      const { driveCode } = facts;
+      for (const { id, cause } of result.leftOut) {
+        this.logger.warn(
+          { event: 'public_rule_text_missing', driveCode, ruleId: id, cause, requestId },
+          'public rule text missing',
+        );
+      }
+      return result.advertisement;
+    });
+  }
+
+  /**
+   * The names of the places, when a drive has a rule on an area. An error does not stop the list:
+   * the rules on an area are left out. It has its own transaction: after an error, a transaction
+   * cannot end well.
+   */
+  private async areaNames(
+    versions: readonly ReadVersion[],
+    requestId: string | null,
+  ): Promise<AreaNames | undefined> {
+    const withArea = versions.find(({ rules }) => (rules.profileAreas ?? []).length > 0);
+    if (withArea === undefined) return undefined;
+    try {
+      return await withStatementLimit(this.runtime.db, STATEMENT_MS, (trx) =>
+        areaNameReader(trx).namesFor(withArea.rules),
+      );
+    } catch (error) {
+      this.logger.warn(
+        { event: 'public_area_names_failed', ...errorFields(error), requestId },
+        'public area names failed',
+      );
+      return undefined;
+    }
   }
 }
