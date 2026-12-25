@@ -3,7 +3,7 @@
 // item that adds a function must say here what the audit log shows for it.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { useAccountWorld } from './account-world.js';
+import { P1, useAccountWorld } from './account-world.js';
 import { CATALOG, PROCESSES, type UnloggedEntry } from './audit-acceptance-catalog.js';
 import { routesOf } from './helpers.js';
 import { useStaffWorld } from './staff-world.js';
@@ -38,6 +38,24 @@ describe('the routes of the candidate group and of the OTP service', () => {
     expect(otp).toContain('POST /candidate/v1/otp/request');
     const all = new Set([...productRoutes(routesOf(c.app)), ...otp]);
     expect([...all].sort()).toEqual(catalogRoutes('/candidate/v1/', '/health'));
+  });
+
+  it('TC-R1-36-01 (c) a route with no function answers not_found', async () => {
+    const w = world();
+    const c = await w.c();
+    await w.seedA1();
+    const cookie = await w.login(c, '9876500001', P1);
+    const refused = Object.entries(CATALOG).filter(([, entry]) => entry.kind === 'refused');
+    expect(refused.length).toBeGreaterThan(0);
+    const answers: string[] = [];
+    for (const [route] of refused) {
+      const [method = '', path = ''] = route.split(' ');
+      const url = path.replace(/:\w+/g, 'x');
+      const { status, body } = await c.send(method.toLowerCase() as 'get', url, { cookie });
+      answers.push(`${String(status)} ${String(body.error)}`);
+    }
+    // A function with an unknown drive answers drive_not_found, not this code.
+    expect([...new Set(answers)]).toEqual(['404 not_found']);
   });
 });
 
@@ -81,7 +99,7 @@ describe('the jobs, the commands and the misses', () => {
     expect(unlogged.length).toBeGreaterThan(0);
     for (const [name, { why, decision }] of unlogged) {
       expect(why.length, name).toBeGreaterThan(10);
-      expect(decision, name).toMatch(/^(Q\d|design §|README|R1-\d+|no data)/);
+      expect(decision, name).toMatch(/^(Q\d|design §|README|R1-\d+|no data|no change)/);
     }
   });
 });

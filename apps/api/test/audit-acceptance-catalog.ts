@@ -18,6 +18,7 @@ export type Area =
   | 'dashboard'
   | 'view'
   | 'jobs'
+  | 'recorder'
   | 'commands';
 
 /** The user of the event. `staff`: a PRB user, a PRB admin or a super admin. */
@@ -52,7 +53,7 @@ export interface UnloggedEntry extends EntryCommon {
   decision: string;
 }
 
-/** A path that only answers 405 for a wrong method: there is no function. */
+/** A path that only answers 404 for a wrong method: there is no function. */
 export interface RefusedEntry extends EntryCommon {
   kind: 'refused';
 }
@@ -97,8 +98,11 @@ const OWN_ACCOUNT: Pick<UnloggedEntry, 'why' | 'decision'> = {
   decision: 'R1-07 item plan: no audit event',
 };
 
-function unlogged(area: Area, miss: Pick<UnloggedEntry, 'why' | 'decision'>): UnloggedEntry {
-  return { kind: 'unlogged', area, ...miss };
+type Miss = Pick<UnloggedEntry, 'why' | 'decision'>;
+
+// `tables`: the change rows that show although there is no event.
+function unlogged(area: Area, miss: Miss, tables: string[] = []): UnloggedEntry {
+  return { kind: 'unlogged', area, ...miss, tables };
 }
 
 function audited(
@@ -516,4 +520,77 @@ export const CATALOG: Record<string, Entry> = {
   ...VIEW_ROUTES,
 };
 
-export const PROCESSES: Record<string, Entry> = {};
+// The work of the jobs. The queue job and the function that the worker calls have the same name.
+const job = (actions: string | string[], tables: string[] = []): AuditedEntry =>
+  audited('jobs', 'system', actions, { tables });
+
+const ADDS_JOBS: Miss = {
+  why: 'It only finds the work that is left and adds jobs. Each of these jobs has its own event.',
+  decision: 'no change of data',
+};
+const TECHNICAL: Miss = {
+  why: 'It has no person and changes no data table with an audit trigger.',
+  decision: 'no data of a person',
+};
+const MESSAGE_LOG: Miss = {
+  why: 'The sender writes notification_log. This table is a log and has no audit trigger.',
+  decision: 'R1-05 owner decision O5, and Q5',
+};
+const SYSTEM_MARK: Miss = {
+  why: 'The change shows as a change row of the role system, with no event.',
+  decision: 'Q4',
+};
+const DATABASE_WORK: Miss = {
+  why: 'The change of drive_database shows as a change row of prb_migrator, with no event.',
+  decision: 'Q4',
+};
+
+export const PROCESSES: Record<string, Entry> = {
+  'job audit-link': unlogged('jobs', TECHNICAL),
+  'job audit-chain-check': job('audit.chain_check', ['audit_chain_check']),
+  'job audit-daily-copy': job('audit.copy', ['audit_copy']),
+  'job audit-anchor': job('audit.anchor_run', ['audit_anchor_run']),
+  'job summary-copy': job(
+    ['summary.copy', 'summary.outbox_processed'],
+    ['candidate_summary', 'summary_outbox'],
+  ),
+  'job drive-statistics': job('drive_statistics.calculate', ['drive_statistic_run']),
+  'job summary-rebuild': job(['summary.rebuild', 'drive_statistics.calculate']),
+  'job duplicate-check': job('duplicate.check', ['duplicate_entry']),
+  'job hold-check': job(['hold.check', 'application.held'], ['application', 'application_hold']),
+  'job print-copy': job('application.file_print_copy_made', ['application_file']),
+  'job file-print-sweep': unlogged('jobs', ADDS_JOBS),
+  'job application-pdf': job('application.pdf_made', ['application_document']),
+  'job confirmation': job('application.confirmation_queued', ['application_message']),
+  'job edit-notice': job('application.edit_notice_queued', ['application_message']),
+  'job documents-sweep': unlogged('jobs', ADDS_JOBS),
+  'job drive-alert': unlogged('jobs', SYSTEM_MARK, ['drive_config_alert']),
+  'job notification-send': unlogged('jobs', MESSAGE_LOG),
+  'job system-ping': unlogged('jobs', TECHNICAL),
+  'job recorder': audited(
+    'recorder',
+    'system',
+    ['drive_config.recorded', 'drive_config_draft.recorded'],
+    { tables: ['drive_config_record_request', 'drive_config_version', 'drive_config_draft'] },
+  ),
+  'command db bootstrap': unlogged('commands', TECHNICAL),
+  'command db migrate': unlogged('commands', TECHNICAL),
+  'command db create-drive': unlogged('commands', DATABASE_WORK, ['drive_database']),
+  'command drive-config check': unlogged('commands', TECHNICAL),
+  'command drive-config open-points': unlogged('commands', TECHNICAL),
+  'command drive-config record': audited('commands', 'system', 'drive_config.recorded', {
+    tables: ['drive_config_version', 'drive_config_test_set'],
+  }),
+  'command notify send-test-email': audited('commands', 'system', 'notification.test_email'),
+  'command notify send-test-sms': audited('commands', 'system', 'notification.test_sms'),
+  'command notify check-sms-templates': unlogged('commands', TECHNICAL),
+  'command profile masters load': audited('commands', 'system', 'master.load', {
+    tables: ['district'],
+  }),
+  'command staff create-super-admin': audited('commands', 'system', 'staff.bootstrap_super_admin', {
+    tables: ['staff_account'],
+  }),
+  'command staff reset-super-admin-2fa': audited('commands', 'system', 'staff.totp_reset_cli', {
+    tables: ['staff_account'],
+  }),
+};
