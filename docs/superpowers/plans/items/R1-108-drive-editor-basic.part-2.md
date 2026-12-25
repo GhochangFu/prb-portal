@@ -1209,15 +1209,15 @@ the code commit. Each commit has the attribution lines of the session.
 **Produces:** `RolePasswords.PRB_RECORDER_PASSWORD`; `AuditWorld.recorderUrl`; `ConfigWorld.adminGroupUrl` and
 `ConfigWorld.recorderUrl`.
 
-- [ ] **Step 1: Failing tests** in `roles.test.ts`: `TC-R1-108-97 (login)`: `prb_recorder` has `LOGIN`, no `SUPERUSER`, `CREATEDB`,
+- [x] **Step 1: Failing tests** in `roles.test.ts`: `TC-R1-108-97 (login)`: `prb_recorder` has `LOGIN`, no `SUPERUSER`, `CREATEDB`,
       `CREATEROLE`, `REPLICATION`, `BYPASSRLS`; no membership; a second bootstrap removes `grant prb_owner to prb_recorder`; it connects to
       `prb_central` and gets `42501` for a drive database; an empty password gives a `ConfigError` with only the name
       `PRB_RECORDER_PASSWORD`. In `cli.test.ts`: the password and the password in `RECORDER_DATABASE_URL` are not in the output.
-- [ ] **Step 2: Run** `pnpm --filter @prb/db exec vitest run test/roles.test.ts test/cli.test.ts`. Expected: FAIL, role `prb_recorder` does not exist.
-- [ ] **Step 3: Commit** the red tests.
-- [ ] **Step 4: Code** as in "The login". Comment of the file: "The 7 roles". `.env.example`: `PRB_RECORDER_PASSWORD=` with a fake
+- [x] **Step 2: Run** `pnpm --filter @prb/db exec vitest run test/roles.test.ts test/cli.test.ts`. Expected: FAIL, role `prb_recorder` does not exist.
+- [x] **Step 3: Commit** the red tests.
+- [x] **Step 4: Code** as in "The login". Comment of the file: "The 7 roles". `.env.example`: `PRB_RECORDER_PASSWORD=` with a fake
       development value in the form of line 113. Update each caller of the list.
-- [ ] **Step 5: Run** the tests of `@prb/db`, `@prb/audit`, `@prb/summary`, `@prb/test-world`, `@prb/drive-config`, and
+- [x] **Step 5: Run** the tests of `@prb/db`, `@prb/audit`, `@prb/summary`, `@prb/test-world`, `@prb/drive-config`, and
       `vitest run src/env-example.test.ts src/dev-stack.test.ts` of `@prb/repo-tests`. Expected: PASS. Commit `feat(db): the login prb_recorder`.
 
 ## Task 2: Migration 0038 (TC-R1-108-108, -126)
@@ -1230,7 +1230,7 @@ the code commit. Each commit has the attribution lines of the session.
   `packages/audit/test/with-audit.test.ts` (193, 240), the 11 migration-name lists and the 3 counts of `duplicate-check.test.ts`
   (292: 20, 666: 19, 919: 15), `packages/repo-tests/src/audit-files` list if it fails
 
-- [ ] **Step 1: Failing tests** in `drive-config-record.test.ts`:
+- [x] **Step 1: Failing tests** in `drive-config-record.test.ts`:
   - `TC-R1-108-108`: a table of steps with the login, the statement and the result. All refused steps of the row give `42501` and
     change no row; the good steps of "Migration 0038" pass in the order request, then draft. Also: `open -> sent` with no request;
     a cancel of a `running` request; `running -> recorded` with another `attempts`; a version change with no new revision.
@@ -1245,13 +1245,13 @@ the code commit. Each commit has the attribution lines of the session.
   - `TC-R1-108-126`: with the rows of the case, as `prb_recorder`. The command login inserts a version and a test set with no request, as now.
   - Each good step runs with the audit triggers of the runner on, also the alert insert inside a record (`prb_recorder`) and a publish (`prb_admin`).
   - `23514` for: a reason with a line break or with U+0085 (a reason with U+2028 and Bengali text passes: the range is fixed), 1001 characters, `result_code` with the state `recorded`, `version_gap` with no `expected_version`.
-- [ ] **Step 2: Run** `pnpm --filter @prb/db exec vitest run test/drive-config-record.test.ts`. Expected: FAIL, `relation "drive_config_record_request" does not exist`.
-- [ ] **Step 3: Commit** the red tests.
-- [ ] **Step 4: Write** the SQL of "Migration 0038, final SQL" and the types.
-- [ ] **Step 5: Correct `drive-config-draft.test.ts`**: the constraint text, the 2 new triggers, the index text; `update version` and `update candidates`
+- [x] **Step 2: Run** `pnpm --filter @prb/db exec vitest run test/drive-config-record.test.ts`. Expected: FAIL, `relation "drive_config_record_request" does not exist`.
+- [x] **Step 3: Commit** the red tests.
+- [x] **Step 4: Write** the SQL of "Migration 0038, final SQL" and the types.
+- [x] **Step 5: Correct `drive-config-draft.test.ts`**: the constraint text, the 2 new triggers, the index text; `update version` and `update candidates`
       are now column rights of `prb_admin` (the guard decides); the state `sent` is a permitted value; a second draft beside a `sent` one gives `23505`.
       Do not remove a refusal that is still true.
-- [ ] **Step 6: The lists.** Run the tests of `@prb/db`, `@prb/audit`, `@prb/summary`, `@prb/test-world`, `@prb/drive-config`. Only lines of this migration change.
+- [x] **Step 6: The lists.** Run the tests of `@prb/db`, `@prb/audit`, `@prb/summary`, `@prb/test-world`, `@prb/drive-config`. Only lines of this migration change.
       A test that counts all `audit_change` rows of a record or a publish gets the alert rows. Commit 1 `feat(db): the record request, the guards and the alerts (0038)`,
       commit 2 `test(db): the lists know 0038`.
 
@@ -1259,17 +1259,17 @@ the code commit. Each commit has the attribution lines of the session.
 
 **Files:** Modify `packages/http/src/error.filter.ts`, `packages/http/test/` (the filter test).
 
-- [ ] **Step 1: Failing test** `TC-R1-108-72 (codes)`: each of the 7 new codes with its status (`config_draft_send_limit` with `Retry-After`) passes the filter with the body `{ error, requestId }` as
+- [x] **Step 1: Failing test** `TC-R1-108-72 (codes)`: each of the 7 new codes with its status (`config_draft_send_limit` with `Retry-After`) passes the filter with the body `{ error, requestId }` as
       the present draft codes do, with no detail key.
-- [ ] **Step 2: Run** `pnpm --filter @prb/http exec vitest run`. Expected: FAIL (type error or `internal_error`). Commit red.
-- [ ] **Step 3: Add** the 7 members with their comments. Run again: PASS. Commit `feat(http): the codes of the send of a draft`.
+- [x] **Step 2: Run** `pnpm --filter @prb/http exec vitest run`. Expected: FAIL (type error or `internal_error`). Commit red.
+- [x] **Step 3: Add** the 7 members with their comments. Run again: PASS. Commit `feat(http): the codes of the send of a draft`.
 
 ## Task 4: The pure functions of the seat matrix
 
 **Files:** Create `packages/drive-config/src/draft/matrix.ts`, `packages/drive-config/test/draft-matrix.unit.test.ts`. The types `SeatMatrixInput` and
 `DraftSeatMatrix` are in `matrix.ts`; Task 6 exports them.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `TC-R1-108-60 (pure)`: `applySeatMatrix` with the values of SM1 on a configuration with the posts of SM1 gives the same `canonicalText` as `seatMatrixEdit`.
   - `TC-R1-108-99 (pure)`: `0` and `null` for a kind give the same text; a split post has `byGender` in 6 cells; SC with F 0 and seats 4, M 4 gives `{ M: 4 }`; a cell
     with 0 seats gives `byGender: {}` and the loader accepts it.
@@ -1279,16 +1279,16 @@ the code commit. Each commit has the attribution lines of the session.
   - `TC-R1-108-100 (pure)`: `draftSeatMatrix` shows UR 39, a text in place of a number (`null`), a cell with no `seats`, a matrix with the wrong form (the
     categories of the form, `null` seats) and never throws for 200 random trees.
   - `null` seats: the key `seats` is absent, so the check gives `missing` at the cell.
-- [ ] **Step 2: Run** `pnpm --filter @prb/drive-config exec vitest run test/draft-matrix.unit.test.ts`. Expected: FAIL, no module. Commit red.
-- [ ] **Step 3: Write** R3 to R6. Codes and names are trimmed as in `changePosts`. The posts are written in the order of root `posts`, the cells in the order of
+- [x] **Step 2: Run** `pnpm --filter @prb/drive-config exec vitest run test/draft-matrix.unit.test.ts`. Expected: FAIL, no module. Commit red.
+- [x] **Step 3: Write** R3 to R6. Codes and names are trimmed as in `changePosts`. The posts are written in the order of root `posts`, the cells in the order of
       `verticalCategoriesOf(form)`, the kinds in the order of the input. Do not write a rule of the loader again: the check judges the numbers.
-- [ ] **Step 4: Run**: PASS. Commit `feat(drive-config): write and read the seat matrix of a draft`.
+- [x] **Step 4: Run**: PASS. Commit `feat(drive-config): write and read the seat matrix of a draft`.
 
 ## Task 5: The pure functions of the results and of the source compare
 
 **Files:** Create `packages/drive-config/src/draft/{results,compare-source}.ts`, `packages/drive-config/test/{draft-results,compare-source}.unit.test.ts`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `TC-R1-108-66 (pure)`: the full fee 160 rupees in `kp_cons_2024` v1: 195 total, 150 candidates, each with `fee.online` and `fee.esahaj` as the paths.
   - `TC-R1-108-68 (pure)`: accept 149, then 1: 1 open change, then `[]`; a deep compare shows that only the changed keys are new.
   - `TC-R1-108-101 (pure)`: e-Sahaj off: 193 candidates; after the accept no `null` in the text and `parse` is good; on again with 3000 paise: 193 changes at
@@ -1298,10 +1298,10 @@ the code commit. Each commit has the attribution lines of the session.
   - Changes of `rules` (with and with no `limits`), `fieldErrors`, `fee` from amounts to `{ code }` and back: the accepted file passes.
   - `TC-R1-108-92 (pure)` and `-114 (pure)`: `changedOutsideEditor` is `[]` for a chain of all changes of `applyBasicChange`, `applySeatMatrix` and an accept, for each
     committed drive; it has the path for each case of the 2 rows, for an added root key, a changed `channels.online`, a changed order of the fee rows.
-- [ ] **Step 2: Run** the 2 files. Expected: FAIL, no module. Commit red.
-- [ ] **Step 3: Write** the 2 "exact rules" blocks. `changedResults` runs `loadDriveConfigText` and `runDrive` 1 time. Export 1 inner function that gives the report and the list,
+- [x] **Step 2: Run** the 2 files. Expected: FAIL, no module. Commit red.
+- [x] **Step 3: Write** the 2 "exact rules" blocks. `changedResults` runs `loadDriveConfigText` and `runDrive` 1 time. Export 1 inner function that gives the report and the list,
       so that `checkDraft` (Task 6) does not run the candidates 2 times.
-- [ ] **Step 4: Run**: PASS. Commit `feat(drive-config): the changed results and the compare with the source`.
+- [x] **Step 4: Run**: PASS. Commit `feat(drive-config): the changed results and the compare with the source`.
 
 ## Task 6: The entries and the shared parts of the store
 
@@ -1314,19 +1314,19 @@ the code commit. Each commit has the attribution lines of the session.
 
 **Produces:** `activeSuperAdmins`, `findStaffRoleAndStatus`, `readDraftFiles` with `source`, `checkDraft` with `source`, `withVersion(texts, { driveCode, version })` (in `tree.ts`), `MAX_CANDIDATES_BYTES`, `DRAFT_LIMITS.sendsPerDay`, the 2 empty entries.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `TC-R1-108-94 (store)`: a `sent` draft (the state is set with SQL as the superuser) is in `listOpenDrafts`, counts in the limit, and a start gives `config_draft_exists` with its ID.
   - `TC-R1-108-119 (staff)`: `activeSuperAdmins` gives the ID and the e-mail of the active super admins only.
   - `TC-R1-108-95 (staff)`: `findStaffRoleAndStatus` with a connection of the login `prb_recorder` gives the role and the status of an active and a disabled account; an unknown ID and a text that is not a UUID give `undefined`. `findStaffById` with this login fails with `42501` (this shows why the function exists).
   - `TC-R1-108-101 (check)`: `checkDraft` gives `failed` for a change of rule 3 (R8). `readDraftFiles` gives the 3 texts of the source.
-- [ ] **Step 2: Run** the tests of the 2 packages. Expected: FAIL. Commit red.
-- [ ] **Step 3: Write.** Each `state = 'open'` of the list (154), `openDraftOf` (222), `limitOf` (229) and `on conflict` (304) becomes `state in ('open', 'sent')`. `readDraftFiles` (161-186) gets 1 more join on the test set of the source: no second read function.
+- [x] **Step 2: Run** the tests of the 2 packages. Expected: FAIL. Commit red.
+- [x] **Step 3: Write.** Each `state = 'open'` of the list (154), `openDraftOf` (222), `limitOf` (229) and `on conflict` (304) becomes `state in ('open', 'sent')`. `readDraftFiles` (161-186) gets 1 more join on the test set of the source: no second read function.
       `startTexts` uses `withVersion`. `checkDraft` gets `source` and uses the inner function of Task 5; its present tests give the source.
-- [ ] **Step 4: The boundary test.** The list of `/draft` gets `changedResults` and `draftSeatMatrix`. SQL of the draft tables: only
+- [x] **Step 4: The boundary test.** The list of `/draft` gets `changedResults` and `draftSeatMatrix`. SQL of the draft tables: only
       `draft/store.ts`, `draft/send.ts`, `draft/writers.ts`, `recorder/store.ts` (a list of permitted files; each existing file with such SQL must be in it). New rules: SQL of
       `drive_config_record_request` and `drive_config_alert` only in `packages/drive-config/src`; `FULL_IMPORT` permits `/alert` for `apps/worker/src` only; `/recorder` is refused for api,
       otp and worker. `staff-boundaries.test.ts` does not change.
-- [ ] **Step 5: Run** `pnpm --filter @prb/drive-config test`, `pnpm --filter @prb/staff test`, `pnpm --filter api exec vitest run test/drive-draft-*.test.ts` and the boundary tests. PASS. Commit
+- [x] **Step 5: Run** `pnpm --filter @prb/drive-config test`, `pnpm --filter @prb/staff test`, `pnpm --filter api exec vitest run test/drive-draft-*.test.ts` and the boundary tests. PASS. Commit
       `feat(drive-config): the shared parts of the record of a draft`.
 
 ## Task 7: The draft store: matrix, accept, send, cancel, move
@@ -1336,7 +1336,7 @@ the code commit. Each commit has the attribution lines of the session.
 - Create: `packages/drive-config/src/draft/send.ts`, `packages/drive-config/test/{draft-send,draft-accept}.test.ts`
 - Modify: `packages/drive-config/src/draft/{store,types}.ts`, `draft-entry.ts`, `packages/repo-tests/src/drives-boundaries.test.ts` (only the list of `/draft`)
 
-- [ ] **Step 1: Failing tests** (login `prb_admin`, `world.adminGroupUrl`)
+- [x] **Step 1: Failing tests** (login `prb_admin`, `world.adminGroupUrl`)
   - `TC-R1-108-77 (store)`: 2 sends at the same time: 1 good, 1 `config_draft_closed`; 1 row. The row has the hash of the check and the SHA-256 of the 2 texts;
     revision, `updated_by` and the writers of the draft do not change.
   - `TC-R1-108-129 (store)`: with `sendsPerDay: 2`, the third send of the person gives `config_draft_send_limit` and writes nothing; a cancelled request counts; another person can send.
@@ -1346,9 +1346,9 @@ the code commit. Each commit has the attribution lines of the session.
   - `TC-R1-108-67 (store)` and `-102 (store)`: the accept, the writer row, the revision + 1; 2 accepts at the same time.
   - `TC-R1-108-131 (store)`: an accept whose new candidate text is above 8,388,608 bytes gives `config_draft_too_large` and writes nothing (a test text with a long note, 1 byte below the limit before the accept).
   - `TC-R1-108-111 (store)`: `readSend` gives the newest request, `database` for each of the 4 states, and `newerVersion`.
-- [ ] **Step 2: Run** the 2 new files. Expected: FAIL. Commit red.
-- [ ] **Step 3: Write** the functions of "Shared names" and the text below "Routes". `moveDraftVersion` uses `withVersion`. The list of `/draft` gets `acceptResults`, `cancelSend`, `moveDraftVersion`, `readSend`, `saveSeatMatrix` and `sendDraft`.
-- [ ] **Step 4: Run** `pnpm --filter @prb/drive-config test` and the boundary test. PASS. Commit `feat(drive-config): send, cancel, accept and move a draft`.
+- [x] **Step 2: Run** the 2 new files. Expected: FAIL. Commit red.
+- [x] **Step 3: Write** the functions of "Shared names" and the text below "Routes". `moveDraftVersion` uses `withVersion`. The list of `/draft` gets `acceptResults`, `cancelSend`, `moveDraftVersion`, `readSend`, `saveSeatMatrix` and `sendDraft`.
+- [x] **Step 4: Run** `pnpm --filter @prb/drive-config test` and the boundary test. PASS. Commit `feat(drive-config): send, cancel, accept and move a draft`.
 
 ## Task 8: The preparer rule (TC-R1-108-82, -83, -112, -130)
 
@@ -1359,13 +1359,13 @@ the code commit. Each commit has the attribution lines of the session.
 - Modify (login `prb_app` -> `prb_admin`): `packages/drive-config/test/{publish,list-ready,layout-check}.test.ts`, `apps/api/test/{draft-versions-v2,drive-list-corrigendum}.test.ts`,
   `apps/api/test/drive-list-world.ts` (88), `apps/api/test/publish-world.ts` (357, 592: the request and the alert table), `apps/console/e2e/admin/services.ts` (318)
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points: the 6 cases of -112 give `{ ok: false, code: 'approver_changed_draft' }` for the approve and for the refuse, and no row of
+- [x] **Step 1: Failing tests** with the rows. Exact points: the 6 cases of -112 give `{ ok: false, code: 'approver_changed_draft' }` for the approve and for the refuse, and no row of
       `drive_config_publish` changes; the route gives 403. SA1 (preparer and writer) gets `approver_is_preparer`. A request with another content hash for the same version does not count.
       -130: SA2 writes the draft of a corrigendum and sends it; SA1 changes the role of SA2 to `prb_admin`; `approveRecheck` of SA2 gives `approver_changed_draft` (403), no row changes; PA1 can approve; SA2 can refuse the list.
       `TC-R1-108-125 (view)`: `versionOrigin` and `origin` for a version from a draft, and `null` for a version from the command.
       `TC-R1-108-113 (view)`: `decision` has `mine: 'writer'`, and `anySuperAdminLeft: false` when all active super admins wrote or prepared.
-- [ ] **Step 2: Run** the 2 files. Expected: FAIL, SA2 can approve. Commit red.
-- [ ] **Step 3: Write**
+- [x] **Step 2: Run** the 2 files. Expected: FAIL, SA2 can approve. Commit red.
+- [x] **Step 3: Write**
 
 ```ts
 const result = await sql<{ id: string }>`select r.requested_by::text as id
@@ -1381,7 +1381,7 @@ const result = await sql<{ id: string }>`select r.requested_by::text as id
 `decisionContext` calls `draftWritersOf` after the test of `prepared_by`, with the content hash of the version row. `recheckContext` gives this hash too, and `approveRecheck` makes the same call before its other checks. The writer row stays when the draft moves to a later version: a person who
 wrote only a later version of the same draft is then also refused. This is the safe side; a comment says it.
 
-- [ ] **Step 4: Run** the full tests of `@prb/drive-config`, `@prb/staff`, `api`. PASS. Commit `feat: a writer of a draft cannot approve its version`.
+- [x] **Step 4: Run** the full tests of `@prb/drive-config`, `@prb/staff`, `api`. PASS. Commit `feat: a writer of a draft cannot approve its version`.
 
 ## Task 9: The API of the seat matrix (TC-R1-108-60 to -63, -65, -98 to -100)
 
@@ -1391,47 +1391,47 @@ wrote only a later version of the same draft is then also refused. This is the s
 - Modify: `apps/api/src/drive-draft/{drive-draft.controller,drive-draft.service,drive-draft.dto,drive-draft.errors}.ts`, `apps/api/src/helpdesk/raw-body.ts`, `apps/api/src/app.factory.ts` (2 lines),
   `apps/api/test/staff-routes.test.ts`, `apps/api/test/drive-draft-access.test.ts`
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points:
+- [x] **Step 1: Failing tests** with the rows. Exact points:
   - -61: the paths `seatMatrix.posts[0].vertical` (`{ expected: 100, actual: 99 }`), `...vertical.UR.horizontal.exsm` (`{ max: 40 }`) and `...vertical.UR`, `seatMatrix.posts[1].vertical.UR.byGender`. An
     empty cell gives `missing` at `...seats`; `-1`, `1.5` and `1000001` give `invalid_value`.
   - -62: the refusal is 422 `config_draft_invalid`. -65: 1 `drive_config_draft.saved` event with `part: 'seatMatrix'` and both matrices.
   - -98: 524 288 bytes pass the limit, 524 289 give 413 `payload_too_large`, with and without a session, also with `Transfer-Encoding: chunked` and no length. 101 KiB to `/basic` and `/send`: 413. A small JSON
     body to 1 route of the helpdesk, contact, lock, master data, duplicates and holds modules is read. `Content-Encoding: gzip` and `text/plain`: 415. `{` : 400. The path in capital letters has the same limit.
   - -99: the hash is the hash of `seatMatrixEdit` for both saves; a text in place of a number gives 400 (the digits are a rule of the console, Task 18).
-- [ ] **Step 2: Run** the 2 files. Expected: FAIL, 404. Commit red.
-- [ ] **Step 3: Write** the routes, the DTO and the middleware. **Step 4: Run** `pnpm --filter api test`. PASS. Commit `feat(api): save the seat matrix of a draft`.
+- [x] **Step 2: Run** the 2 files. Expected: FAIL, 404. Commit red.
+- [x] **Step 3: Write** the routes, the DTO and the middleware. **Step 4: Run** `pnpm --filter api test`. PASS. Commit `feat(api): save the seat matrix of a draft`.
 
 ## Task 10: The API of the changed results (TC-R1-108-66 to -71, -101 to -103, -131)
 
 **Files:** Create `apps/api/test/drive-draft-results.test.ts`. Modify the 4 files of `apps/api/src/drive-draft/`, `staff-routes.test.ts`, `drive-draft-access.test.ts`.
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points: -67: a reason of 1000 code points with a line break, and 1 with U+2028, are stored with 1 space (R24); the event has 150 results. -69: the old accept gives 409
+- [x] **Step 1: Failing tests** with the rows. Exact points: -67: a reason of 1000 code points with a line break, and 1 with U+2028, are stored with 1 space (R24); the event has 150 results. -69: the old accept gives 409
       `config_draft_changed`. -71: `values`, a new entry or `aadhaar` in the body gives 400. -102: `withBlockedAudit(w, 'drive_config_draft.results_accepted', ...)` gives 500 and no change. -103: an empty list and a
       double ID give 400; an unknown ID and an ID with no change give 422 `config_draft_result_unknown`. -131: 422 `config_draft_too_large`.
-- [ ] **Step 2: Run** `pnpm --filter api exec vitest run test/drive-draft-results.test.ts`. Expected: FAIL, 404. Commit red.
-- [ ] **Step 3: Write** the 2 routes. The area codes are read before the transaction. **Step 4: Run** the API tests. PASS. Commit `feat(api): show and accept the changed results`.
+- [x] **Step 2: Run** `pnpm --filter api exec vitest run test/drive-draft-results.test.ts`. Expected: FAIL, 404. Commit red.
+- [x] **Step 3: Write** the 2 routes. The area codes are read before the transaction. **Step 4: Run** the API tests. PASS. Commit `feat(api): show and accept the changed results`.
 
 ## Task 11: The API of the send (TC-R1-108-72, -76, -104, -106, -109, -129)
 
 **Files:** Create `apps/api/test/{drive-draft-send,drive-draft-send-factor,drive-draft-next-version}.test.ts`. Modify the 4 files and the module of `apps/api/src/drive-draft/`, `staff-routes.test.ts`, `drive-draft-access.test.ts`.
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points:
+- [x] **Step 1: Failing tests** with the rows. Exact points:
   - -72: an error and an open change give 422 `config_draft_not_passed`; the `sent` event has the content hash of the row and the source (`sourceDrive`, `sourceVersion`: `TC-R1-108-125 (sent)`).
   - -76: the 4 calls and the next version give 409 `config_draft_closed`; the direct updates of `config`, `version`, `revision` and `candidates` by `prb_admin` give `42501`. The last sentence of the row is `TC-R1-108-76 (record)` in Task 14.
   - -104: copy the clock and Redis steps of `candidate-lock.test.ts:199`. A spy shows that the check does not run for a refusal. PA1 with an old factor gets `forbidden`, not `second_factor_required`.
   - -106: the states `running`, `recorded`, `refused`, `failed` are set as the superuser. -109: the event `drive_config_draft.version_moved`; the draft from another drive gives 409 `drive_exists`. -129: 20 request rows of the person are inserted as the superuser; 429 with `Retry-After`; the check does not run.
-- [ ] **Step 2: Run** the 3 files. Expected: FAIL, 404. Commit red.
-- [ ] **Step 3: Write.** The controller gives `req` for the factor; the service order is role -> `requireRecentFactor(runtime, req)` -> reason -> read. `DraftBody` gets `request`, `database`, `newerVersion`.
-- [ ] **Step 4: Measure** 1 time the send and the accept of all changes for `kp_cons_2024` (195 candidates) and write the 2 times into the pull request body. If 1 of them is above 1 s, tell the lead before the next task (R30; the console waits 10 s).
-- [ ] **Step 5: Run** `pnpm --filter api test`. PASS. Commit `feat(api): send a draft, cancel the send, move the version`.
+- [x] **Step 2: Run** the 3 files. Expected: FAIL, 404. Commit red.
+- [x] **Step 3: Write.** The controller gives `req` for the factor; the service order is role -> `requireRecentFactor(runtime, req)` -> reason -> read. `DraftBody` gets `request`, `database`, `newerVersion`.
+- [x] **Step 4: Measure** 1 time the send and the accept of all changes for `kp_cons_2024` (195 candidates) and write the 2 times into the pull request body. If 1 of them is above 1 s, tell the lead before the next task (R30; the console waits 10 s).
+- [x] **Step 5: Run** `pnpm --filter api test`. PASS. Commit `feat(api): send a draft, cancel the send, move the version`.
 
 ## Task 12: The record modules (no change of behaviour)
 
 **Files:** Create `packages/drive-config/src/{record-version,record-options,prepare-record}.ts`, `packages/drive-config/test/record-modules.unit.test.ts`. Modify `packages/drive-config/src/{record,record-command}.ts`.
 
-- [ ] **Step 1: Failing test** `TC-R1-108-75 (modules)`: the 3 new modules export the names of "The recorder"; the imports from them never reach `record.ts`, `cli.ts` or `record-command.ts`, and no file has the name `createDriveDatabase`. Run it: FAIL, no module. Commit red.
-- [ ] **Step 2: Move** the common code out of `record.ts` and `record-command.ts`. New are only `requestId`, `backfill` and `before` of `recordVersion`; `record.ts` gives `backfill: true` and no `before`.
-- [ ] **Step 3: Run** `pnpm --filter @prb/drive-config test`. The present `record*.test.ts` are green with **no** edit. Commit `refactor(drive-config): the version insert has its own module`.
+- [x] **Step 1: Failing test** `TC-R1-108-75 (modules)`: the 3 new modules export the names of "The recorder"; the imports from them never reach `record.ts`, `cli.ts` or `record-command.ts`, and no file has the name `createDriveDatabase`. Run it: FAIL, no module. Commit red.
+- [x] **Step 2: Move** the common code out of `record.ts` and `record-command.ts`. New are only `requestId`, `backfill` and `before` of `recordVersion`; `record.ts` gives `backfill: true` and no `before`.
+- [x] **Step 3: Run** `pnpm --filter @prb/drive-config test`. The present `record*.test.ts` are green with **no** edit. Commit `refactor(drive-config): the version insert has its own module`.
 
 ## Task 13: The recorder, checks and start (TC-R1-108-75, -92, -93, -95, -97, -114)
 
@@ -1443,22 +1443,22 @@ wrote only a later version of the same draft is then also refused. This is the s
 
 **Produces:** the names of `recorder-entry.ts`. `support/recorder.ts`: `sentDraft(world, edit)` (a draft and its request, written with the store functions) and `directRequest(world, texts)` (written as `prb_admin` with SQL).
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points: each refusal gives the request `refused` with the code and `finished_at`, the draft `open` with the same text and revision, 1 event
+- [x] **Step 1: Failing tests** with the rows. Exact points: each refusal gives the request `refused` with the code and `finished_at`, the draft `open` with the same text and revision, 1 event
       `drive_config_draft.record_refused` with the request ID and the sender, no version row. The `audit_change` rows have `db_user` `prb_recorder` and no actor; the claim has no event (R19). -75 (1): the migration login changes the text with
       `prb.actor_id` set. -95 (3): the account is disabled. -97: `RECORDER_RESERVED_DRIVE_CODES=efr_rifleman_2027`; the draft of this code is made in the test database only, never as a file. -92 (5): `content_hash` of the source draft row is changed as the
       superuser. -92 (6): version 2 of a drive with a recorded version 1, and the source is another drive; as `prb_admin` with SQL.
   - `recorder-imports.unit.test.ts`: walk the imports from `recorder-entry.ts` and `check-worker.ts` in `src`: none is `record.ts`, `cli.ts` or `record-command.ts`, and no file has the name `createDriveDatabase`. `check-worker.ts` reaches no module with `kysely` or `pg`.
   - `recorder-settings.unit.test.ts`: the rules of `loadRecorderSettings`; no value is in the error text. `TC-R1-108-97 (settings)`: absent reserved codes give a `ConfigError`, an empty value is valid and `openRecorder` writes 1 line `recorder_no_reserved_codes`.
-- [ ] **Step 2: Run** the 3 files. Expected: FAIL. Commit red.
-- [ ] **Step 3: Write** the steps 1 to 9 of "The recorder". The worker URL is `new URL('./check-worker.js', import.meta.url)`; the tests give `workerUrl` of `dist/recorder/check-worker.js`, so build first.
+- [x] **Step 2: Run** the 3 files. Expected: FAIL. Commit red.
+- [x] **Step 3: Write** the steps 1 to 9 of "The recorder". The worker URL is `new URL('./check-worker.js', import.meta.url)`; the tests give `workerUrl` of `dist/recorder/check-worker.js`, so build first.
       `run.ts` starts the thread. `check-worker.ts` has only the message port and 1 call of the pure function `runCheck(input)` of `check.ts`, and `check.ts` has unit tests in the main thread: V8 coverage does not see code of `dist` in a thread. If the coverage limit fails, exclude only `src/recorder/check-worker.ts` in `vitest.config.ts`.
-- [ ] **Step 4: Run** `pnpm --filter @prb/drive-config test`. PASS. Commit `feat(drive-config): the checks of the recorder`.
+- [x] **Step 4: Run** `pnpm --filter @prb/drive-config test`. PASS. Commit `feat(drive-config): the checks of the recorder`.
 
 ## Task 14: The recorder, run and faults (TC-R1-108-73, -74, -77 to -80, -94, -96, -107, -111, -127, -128)
 
 **Files:** Create `packages/drive-config/test/{recorder-run,recorder-faults,recorder-races}.test.ts`. Modify `packages/drive-config/src/recorder/{run,store}.ts`.
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points:
+- [x] **Step 1: Failing tests** with the rows. Exact points:
   - -73: `create-drive` is `createDriveDatabase` of `@prb/db` with the migration URL in the test. The hash is equal to `checkDraft` and to `prepareRecord` of the same texts.
   - -74: `compareVersions` gives only the changed paths. -79: the command records first; `version_conflict`; then `moveDraftVersion` and a new send give version 3. The page text is in Task 21.
   - -78, -111: stop after the insert with a hook of the test (`onStep: 'version-inserted'` throws; the hook is an internal parameter, not in the entry). For -111 set `attempts = 5` and `claimed_at` 11 minutes back as the superuser.
@@ -1470,17 +1470,17 @@ wrote only a later version of the same draft is then also refused. This is the s
   - `TC-R1-108-125 (recorded)`: the event `drive_config_draft.recorded` has the source.
   - -107: 20 pairs of `cancelSend` and `runOnce`. -77: 2 recorders at the same time, then 1 again: `idle`.
   - `TC-R1-108-76 (record)`: the recorded text and candidates are the bytes of the send.
-- [ ] **Step 2: Run** the 3 files. Expected: FAIL. Commit red. **Step 3: Write** steps 10 and 11, the fence and the stale claim. **Step 4: Run** the package tests 3 times for the race file. PASS. Commit `feat(drive-config): the recorder tries again and never records 2 times`.
+- [x] **Step 2: Run** the 3 files. Expected: FAIL. Commit red. **Step 3: Write** steps 10 and 11, the fence and the stale claim. **Step 4: Run** the package tests 3 times for the race file. PASS. Commit `feat(drive-config): the recorder tries again and never records 2 times`.
 
 ## Task 15: The 3 files (TC-R1-108-85 to -87)
 
 **Files:** Create `packages/drive-config/src/publish/files.ts`, `packages/drive-config/test/version-files.test.ts`, `apps/api/test/drive-version-files.test.ts`. Modify `publish-entry.ts`, `apps/api/src/drive-publish/{drive-publish.controller,drive-publish.service}.ts`,
 `staff-routes.test.ts`, `drives-boundaries.test.ts` (`readVersionFile`).
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points: `Content-Type: application/json; charset=utf-8`; `Content-Disposition: attachment; filename="v1.json"`; the names of -85; no byte order mark; `name` = `v1.json` or `../x` gives 404
+- [x] **Step 1: Failing tests** with the rows. Exact points: `Content-Type: application/json; charset=utf-8`; `Content-Disposition: attachment; filename="v1.json"`; the names of -85; no byte order mark; `name` = `v1.json` or `../x` gives 404
       `file_not_found`; a version with no test set gives 404 for `candidates`; no open points give 404 for `open-points`. -85: write the files into a temp folder outside `drives/`, run `runDriveConfigCli(['check', ...])` and `prettier.check` on the 2 files. If
       `prettier.check` fails for a file, run `prettier.format` in the test: the hash must be equal (R23).
-- [ ] **Step 2: Run** the 2 files. Expected: FAIL, 404. Commit red. **Step 3: Write** (model `master-data.service.ts:156`: the event commits first). **Step 4: Run**: PASS. Commit `feat(api): download the files of a recorded version`.
+- [x] **Step 2: Run** the 2 files. Expected: FAIL, 404. Commit red. **Step 3: Write** (model `master-data.service.ts:156`: the event commits first). **Step 4: Run**: PASS. Commit `feat(api): download the files of a recorded version`.
 
 ## Task 16: The alert (TC-R1-108-119 to -124)
 
@@ -1492,11 +1492,11 @@ wrote only a later version of the same draft is then also refused. This is the s
 
 `activeSuperAdmins` comes from Task 6.
 
-- [ ] **Step 1: Failing tests** with the rows. Exact points: the exact subject and text of each template with the variables `kp_cons_2027`, `1`, and an IST time; the recipients are exactly the 3 addresses. -120: `published -> superseded -> published` gives 2 alerts. -121: 2 runs at the same time give 1 `notification_log` row for each person.
+- [x] **Step 1: Failing tests** with the rows. Exact points: the exact subject and text of each template with the variables `kp_cons_2027`, `1`, and an IST time; the recipients are exactly the 3 addresses. -120: `published -> superseded -> published` gives 2 alerts. -121: 2 runs at the same time give 1 `notification_log` row for each person.
       -122 (3): the queue has a closed Redis port; the run ends in less than 15 s (the limit of 10 s for `enqueue`); `processed_at` stays null; then a good port sends each one 1 time. (4) 1 line `drive_alert_disabled`. (5) the oldest row is for a person with the address `a@prb-.in` (written as the superuser): the row is marked, 1 line `drive_alert_refused` with no address, and the other persons get the alert in the same run; a notifier that throws `NotifyError('unknown_template')` for 1 row keeps this row and sends the others. -123: insert as `prb_recorder` (with a `running` request) and as `prb_admin` with SQL.
       `TC-R1-108-119 (telemetry)`: the job has the name `drive-alert` in the telemetry, not `other`. -124 (1): rows that exist before 0038 give no alert: apply 0001 to 0037, insert, then
       apply 0038 (pattern of the summary migration test); (3) SA5 has no row.
-- [ ] **Step 2: Run** the 3 test files. Expected: FAIL. Commit red. **Step 3: Write** "The alert". No worker file has the word `drive_config_version`. **Step 4: Run** the tests of worker, notify and drive-config. PASS. Commit `feat(worker): tell the super admins about each record and publish`.
+- [x] **Step 2: Run** the 3 test files. Expected: FAIL. Commit red. **Step 3: Write** "The alert". No worker file has the word `drive_config_version`. **Step 4: Run** the tests of worker, notify and drive-config. PASS. Commit `feat(worker): tell the super admins about each record and publish`.
 
 ## Task 17: The app `apps/recorder` (TC-R1-108-81, -117)
 
@@ -1506,16 +1506,16 @@ wrote only a later version of the same draft is then also refused. This is the s
 - Modify: `packages/telemetry/src/telemetry.ts` (35), `.github/workflows/ci.yml` (195: the timing step; 332: the build matrix), `packages/repo-tests/src/{images,ci-workflow.test,telemetry-source.test}.ts`, `README.md` (112: 24 checks, 6 `build` jobs), `.env.example` (after the line of Task 1: `RECORDER_DATABASE_URL`, `RECORDER_RESERVED_DRIVE_CODES`, both as comments with the text "in
   apps/recorder/.env"), `packages/repo-tests/src/env-example.test.ts` (the exact list), `pnpm-lock.yaml`
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - -117 in `test/timing/main.test.ts`: start `dist/main.js` as a process. The bad starts of the case give exit 1, no claim, and an output with no password and no URL. SIGTERM during a check: exit 0 in less than 10 s; after 1 more run the version is there 1 time.
   - -81 in `app.test.ts`: `process.getActiveResourcesInfo()` has no `TCPServerWrap`; `prb_app` and `prb_admin` get `42501` for an insert into the versions; `prb_recorder` gets `42501` for an update of `audit_event`, `drive_config_draft.config` and `staff_account`.
   - `recorder-boundaries.test.ts`, `TC-R1-108-81 (sources)`: no file of `apps/recorder/src`, nor its `package.json` and Dockerfile, has `MIGRATION_DATABASE_URL`, `createDriveDatabase`, `@prb/db`, `createServer`, `listen(`, `redis` or `bullmq`; it imports only `/recorder` of `@prb/drive-config`; no file of `apps/api`, `apps/worker`, `apps/otp`, `apps/portal`, `apps/console/{app,lib,components}` has
     `RECORDER_DATABASE_URL` or `/recorder'`. `package.json` has no HTTP, Redis, S3 or mail dependency.
   - `ci-workflow.test.ts` and `images.ts`: `recorder` after `worker`; the number is 24. TC-R1-01-51: `entryTests` gets `recorder: 'test/timing/main.test.ts'`; TC-R1-01-53: the list of the timing runs gets `pnpm --filter recorder test:timing:ci` after `worker`, with `matrix.group == 'apps'`.
-- [ ] **Step 2: Run** the new files. Expected: FAIL. Commit red.
-- [ ] **Step 3: Write** the app. Dockerfile: the text of `apps/otp/Dockerfile` with `recorder` and line 1 `# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183` (the form of #148). The scripts `test`, `test:ci` and `test:timing:ci` and the 2 vitest files are those of `apps/worker`: the entry file test runs alone (TC-R1-01-51).
+- [x] **Step 2: Run** the new files. Expected: FAIL. Commit red.
+- [x] **Step 3: Write** the app. Dockerfile: the text of `apps/otp/Dockerfile` with `recorder` and line 1 `# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183` (the form of #148). The scripts `test`, `test:ci` and `test:timing:ci` and the 2 vitest files are those of `apps/worker`: the entry file test runs alone (TC-R1-01-51).
       `pnpm install --lockfile-only`: only the importer entry is new.
-- [ ] **Step 4: Run** `pnpm --filter recorder test`, `pnpm --filter @prb/repo-tests test`, and `docker build -f apps/recorder/Dockerfile -t prb-portal-recorder .` when Docker is there. PASS. Commit `feat(recorder): the app that records a sent draft`.
+- [x] **Step 4: Run** `pnpm --filter recorder test`, `pnpm --filter @prb/repo-tests test`, and `docker build -f apps/recorder/Dockerfile -t prb-portal-recorder .` when Docker is there. PASS. Commit `feat(recorder): the app that records a sent draft`.
 
 ## Task 18: The console libraries
 
@@ -1523,72 +1523,72 @@ wrote only a later version of the same draft is then also refused. This is the s
 
 **Produces:** `seatFormOf(form: FormData): SeatForm`, `seatInputOf(form: SeatForm): SeatMatrixInput`, `seatErrorsOf(errors, matrix)`, `requestText(request, now)`, `DRAFT_TEXT.requestResults`, `getDraftMatrix`, `getDraftResults`.
 
-- [ ] **Step 1: Failing tests** for the form contract: each field name; an unknown field has no effect (as now); a bad count or `step` gives 400; Bengali digits, `-1`, `1.5`, 8 digits give the sentence at the field and no call (`TC-R1-108-99 (console)`); the steps `add-kind` and `remove-kind-<k>` take the kind out of each cell; the
+- [x] **Step 1: Failing tests** for the form contract: each field name; an unknown field has no effect (as now); a bad count or `step` gives 400; Bengali digits, `-1`, `1.5`, 8 digits give the sentence at the field and no call (`TC-R1-108-99 (console)`); the steps `add-kind` and `remove-kind-<k>` take the kind out of each cell; the
       error paths of -61 give the fields `seat-0-0-seats`, `seat-0-0-h-0` and so on; 1 text for each member of `ResultCode` and the unknown one (`TC-R1-108-116 (text)`); a 403 `second_factor_required` is not `no-access` (`TC-R1-108-105 (outcome)`); the renew runs before the send, a wrong code makes no send, and no answer has the code; the 422 page of a wrong code has the typed reason, the small form of `retry` and no code (`TC-R1-108-105 (retry)`); `config_draft_send_limit` has its own text.
-- [ ] **Step 2: Run** `pnpm --filter console exec vitest run test/seat-form.test.ts test/send-act.test.ts test/draft-act-route.test.ts`. Expected: FAIL. Commit red.
-- [ ] **Step 3: Write** the contract. Correct the texts that are wrong now: `draft-messages.ts` lines 79, 128, 154, 265, 268 and the state names; `draft-pages.test.tsx:644`. New sentences for `horizontal_above_vertical`, `horizontal_sum_above_vertical`, `gender_split_mismatch`, `gender_split_partial`, `seat_obc_form_mismatch`,
+- [x] **Step 2: Run** `pnpm --filter console exec vitest run test/seat-form.test.ts test/send-act.test.ts test/draft-act-route.test.ts`. Expected: FAIL. Commit red.
+- [x] **Step 3: Write** the contract. Correct the texts that are wrong now: `draft-messages.ts` lines 79, 128, 154, 265, 268 and the state names; `draft-pages.test.tsx:644`. New sentences for `horizontal_above_vertical`, `horizontal_sum_above_vertical`, `gender_split_mismatch`, `gender_split_partial`, `seat_obc_form_mismatch`,
       `seat_obc_option_refused` and the list of the kinds ("At most 20 kinds").
-- [ ] **Step 4: Run** `pnpm --filter console test`. PASS. Commit `feat(console): the form contract of the matrix, the results and the send`.
+- [x] **Step 4: Run** `pnpm --filter console test`. PASS. Commit `feat(console): the form contract of the matrix, the results and the send`.
 
 ## Task 19: The matrix pages (TC-R1-108-64, -88)
 
 **Files:** Create `apps/console/app/drives/config-drafts/[id]/seat-matrix/page.tsx`, `apps/console/app/seat-matrix/page.tsx`, `apps/console/components/drive-drafts/{SeatMatrixForm,SeatKindRows,SeatPostCells}.tsx`, `apps/console/e2e/admin/draft-matrix.spec.ts`. Modify `lib/navigation.ts` (`seats`), `components/drive-drafts/drive-drafts.css`,
 `[id]/page.tsx` (link), `test/navigation.test.ts` (83, 95, 127, 176, 223, 235), `e2e/admin/drives-read.spec.ts` (56-68), `test/draft-pages.test.tsx`.
 
-- [ ] **Step 1: Failing tests** with the 2 rows; also `TC-R1-108-63 (page)`: "This removes 1 seat of MSP" is there before the removal; `TC-R1-108-100 (page)`: 39 and its error are on the page; `TC-R1-108-98 (page)`: 50 posts and 20 kinds can be saved from the page.
-- [ ] **Step 2: Run** the spec. Expected: FAIL, 404. Commit red. **Step 3: Write** with the parts of `@prb/ui`; `SeatMatrixTable` does not change. **Step 4: Run** the console tests and the 2 specs. PASS. Commit `feat(console): type the seat matrix`.
+- [x] **Step 1: Failing tests** with the 2 rows; also `TC-R1-108-63 (page)`: "This removes 1 seat of MSP" is there before the removal; `TC-R1-108-100 (page)`: 39 and its error are on the page; `TC-R1-108-98 (page)`: 50 posts and 20 kinds can be saved from the page.
+- [x] **Step 2: Run** the spec. Expected: FAIL, 404. Commit red. **Step 3: Write** with the parts of `@prb/ui`; `SeatMatrixTable` does not change. **Step 4: Run** the console tests and the 2 specs. PASS. Commit `feat(console): type the seat matrix`.
 
 ## Task 20: The e2e harness of the record
 
 **Files:** Modify `apps/console/e2e/admin/{services,control,world,draft-world}.ts`, `apps/console/e2e/admin/harness.spec.ts`.
 
-- [ ] **Step 1: Failing test** `TC-R1-108-73 (harness)` in `harness.spec.ts`: a draft of `kp_cons_2027` is sent through the API; `recorder-run` gives `drive_not_found`; `create-drive`; a new send; `recorder-run` gives `recorded`; `public-drives` does not have the drive yet. Then `reset()`, and the same test 1 more time: it passes, so the reset is complete. Run it: FAIL. Commit red.
-- [ ] **Step 2: Write** the control operations `recorder-run` (`openRecorder(...).runOnce()` with `recorderUrl`, 1 answer `{ kind, state, code }`), `create-drive { code }` and `public-drives` (`listPublicDrives`). `DraftWorld` gets `send(page, id, reason)` (the API route with a new second factor) and `recordNow()`.
+- [x] **Step 1: Failing test** `TC-R1-108-73 (harness)` in `harness.spec.ts`: a draft of `kp_cons_2027` is sent through the API; `recorder-run` gives `drive_not_found`; `create-drive`; a new send; `recorder-run` gives `recorded`; `public-drives` does not have the drive yet. Then `reset()`, and the same test 1 more time: it passes, so the reset is complete. Run it: FAIL. Commit red.
+- [x] **Step 2: Write** the control operations `recorder-run` (`openRecorder(...).runOnce()` with `recorderUrl`, 1 answer `{ kind, state, code }`), `create-drive { code }` and `public-drives` (`listPublicDrives`). `DraftWorld` gets `send(page, id, reason)` (the API route with a new second factor) and `recordNow()`.
       `reset()` first deletes `drive_config_alert` and `drive_config_record_request`, then the drafts, then **each** version, test set, publish row, `drive_database` row and database of a drive that is not in the start list, as the superuser.
-- [ ] **Step 3: Run** the complete project `admin` 1 time (each present draft test uses `reset()`). PASS. Commit `test(console): record a draft in the e2e services`.
+- [x] **Step 3: Run** the complete project `admin` 1 time (each present draft test uses `reset()`). PASS. Commit `test(console): record a draft in the e2e services`.
 
 ## Task 21: The results page and the send page (TC-R1-108-105, -110, -115, -116)
 
 **Files:** Create `apps/console/app/drives/config-drafts/[id]/{results,send}/page.tsx`, `apps/console/components/drive-drafts/{ChangedResults,AcceptForm,SendForm,RequestState,OperatorStep,NewerVersion}.tsx`, `apps/console/e2e/admin/draft-send.spec.ts`, `apps/console/test/draft-send-pages.test.tsx`. Modify `[id]/page.tsx`, `components/drive-drafts/CheckResult.tsx`.
 
-- [ ] **Step 1: Failing tests** with the rows (-115 and -116 in `draft-send-pages.test.tsx` with API answers; the recorder states of -115 are also in `TC-R1-108-73`). Exact points: -115: the page has the text `pnpm --filter @prb/db cli create-drive kp_cons_2027` 1 time, no host name, no `prb_`. -116: `queued` for 12 minutes shows "Waits for 12 minutes".
+- [x] **Step 1: Failing tests** with the rows (-115 and -116 in `draft-send-pages.test.tsx` with API answers; the recorder states of -115 are also in `TC-R1-108-73`). Exact points: -115: the page has the text `pnpm --filter @prb/db cli create-drive kp_cons_2027` 1 time, no host name, no `prb_`. -116: `queued` for 12 minutes shows "Waits for 12 minutes".
       -105: move the clock of the services before the second code (a TOTP step works 1 time); the good code goes into the small form of the 422 page, and the stored reason is the typed one. -110: the link goes to `/drives/kp_cons_2024/compare?from=1&to=2`; the draft from another drive has no "Bring to version" and the text of R13.
-- [ ] **Step 2: Run** both files. Expected: FAIL. Commit red. **Step 3: Write.** The list of 150 results shows all of them; the old and the new value are texts, never HTML. **Step 4: Run**: PASS. Commit `feat(console): accept the results and send the draft`.
+- [x] **Step 2: Run** both files. Expected: FAIL. Commit red. **Step 3: Write.** The list of 150 results shows all of them; the old and the new value are texts, never HTML. **Step 4: Run**: PASS. Commit `feat(console): accept the results and send the draft`.
 
 ## Task 22: The version page (TC-R1-108-113, -118, -125)
 
 **Files:** Create `apps/console/app/drives/[code]/versions/[version]/files/[name]/route.ts`, `apps/console/components/drives/VersionFiles.tsx`, `apps/console/e2e/admin/draft-version.spec.ts`. Modify `apps/console/lib/{drive-view,admin-api.server,messages}.ts`, `[version]/page.tsx`, `test/{drive-view,drive-api,drive-pages}.test.ts*`.
 
-- [ ] **Step 1: Failing tests** with the 3 rows; `TC-R1-108-130 (console)`: the notice of `approver_changed_draft` on the re-check page; `TC-R1-108-86 (console)`: the route gives the bytes, `no-store` and `nosniff`, 401 to the sign-in, 403 and 404 as plain pages, and refuses an answer with another file name form (pattern `openRecheckExport`). `approver_changed_draft` has a text in `MESSAGE_OF_CODE`, `NOTICE_OF_CODE` and `DRIVE_NOTICES`.
-- [ ] **Step 2: Run.** Expected: FAIL. Commit red. **Step 3: Write.** **Step 4: Run** the console tests and the spec. PASS. Commit `feat(console): the files and the writer rule on the version page`.
+- [x] **Step 1: Failing tests** with the 3 rows; `TC-R1-108-130 (console)`: the notice of `approver_changed_draft` on the re-check page; `TC-R1-108-86 (console)`: the route gives the bytes, `no-store` and `nosniff`, 401 to the sign-in, 403 and 404 as plain pages, and refuses an answer with another file name form (pattern `openRecheckExport`). `approver_changed_draft` has a text in `MESSAGE_OF_CODE`, `NOTICE_OF_CODE` and `DRIVE_NOTICES`.
+- [x] **Step 2: Run.** Expected: FAIL. Commit red. **Step 3: Write.** **Step 4: Run** the console tests and the spec. PASS. Commit `feat(console): the files and the writer rule on the version page`.
 
 ## Task 23: End to end and accessibility (TC-R1-108-84, -89)
 
 **Files:** Create `apps/console/e2e/admin/draft-publish.spec.ts`. Modify `apps/console/e2e/admin/{draft-pages,draft-a11y.spec,draft-shots.spec}.ts`, `docs/ux/screens/r1-108/`.
 
-- [ ] **Step 1: Failing tests** with the 2 rows. The harness is of Task 20. -84: the console stack has no portal, so the test reads the control operation `public-drives`: the names in 2 languages, the dates, the published version. Run the file 2 times to show that the reset is complete. -89: open each `<details>` before the check of the visible labels; no-script part with
+- [x] **Step 1: Failing tests** with the 2 rows. The harness is of Task 20. -84: the console stack has no portal, so the test reads the control operation `public-drives`: the names in 2 languages, the dates, the published version. Run the file 2 times to show that the reset is complete. -89: open each `<details>` before the check of the visible labels; no-script part with
       `javaScriptEnabled: false` for the matrix, the accept and the send.
-- [ ] **Step 2: Run** `... e2e/admin/draft-publish.spec.ts e2e/admin/draft-a11y.spec.ts`. Expected: FAIL. Commit red. **Step 3: Correct** the pages until the 2 files pass; then the complete project `admin`. Make the screenshots (Light, Dark, 1366, 375). Commit `test(console): a new drive from the draft to the publish`.
+- [x] **Step 2: Run** `... e2e/admin/draft-publish.spec.ts e2e/admin/draft-a11y.spec.ts`. Expected: FAIL. Commit red. **Step 3: Correct** the pages until the 2 files pass; then the complete project `admin`. Make the screenshots (Light, Dark, 1366, 375). Commit `test(console): a new drive from the draft to the publish`.
 
 ## Task 24: The documents
 
 **Files:** `README.md`, `packages/repo-tests/src/draft-docs.test.ts`, `docs/superpowers/specs/2026-12-05-prb-portal-design.md`, `ROADMAP.md`. Do this task last, after a merge of `main`, with small edits (#150 changes other lines of the design document).
 
-- [ ] **Step 1: Failing test:** `draft-docs.test.ts`: `TC-R1-108-57` gets the 13 draft routes in the order of the README, the pages `/seat-matrix`, `/results`, `/send`, the 7 new codes; the sentence "The console does not record a version yet." must **not** be there; "Only the login `prb_admin` has rights on the 3 tables." becomes "The login `prb_admin` writes the 3 tables;
+- [x] **Step 1: Failing test:** `draft-docs.test.ts`: `TC-R1-108-57` gets the 13 draft routes in the order of the README, the pages `/seat-matrix`, `/results`, `/send`, the 7 new codes; the sentence "The console does not record a version yet." must **not** be there; "Only the login `prb_admin` has rights on the 3 tables." becomes "The login `prb_admin` writes the 3 tables;
       `prb_recorder` reads them and changes only the state of a draft."; new `TC-R1-108-115 (docs)`: runbook entry 28 names the order password, `cli bootstrap`, `migrate`, admin group and worker, recorder. Run it: FAIL. Commit red.
-- [ ] **Step 2: README.** The section of the drafts (also lines 4781, 4795, 4803-4811: who writes a version, `db_user`, the actor); the settings and the login table; the package and app rows; the 2 mail templates; the telemetry services; the limits; runbook entry 28 at the end: (1) the password in the secret manager; (2) `cli bootstrap` on each server; (3) `migrate`; (4) the admin group and the
+- [x] **Step 2: README.** The section of the drafts (also lines 4781, 4795, 4803-4811: who writes a version, `db_user`, the actor); the settings and the login table; the package and app rows; the 2 mail templates; the telemetry services; the limits; runbook entry 28 at the end: (1) the password in the secret manager; (2) `cli bootstrap` on each server; (3) `migrate`; (4) the admin group and the
       worker; (5) the recorder with `RECORDER_DATABASE_URL` and `RECORDER_RESERVED_DRIVE_CODES` (it must be there; empty means "no reserved code", and the log has the line `recorder_no_reserved_codes`), 1 container, private network, a direct connection or a session pool; the operator step `create-drive`; what to do for `creating`, `failed`, `too_many_attempts`, a request that waits, the lines `recorder_run_timeout` and `drive_alert_refused` (correct the staff address). To go back: stop the recorder; the migration can stay.
-- [ ] **Step 3: The design document**, exactly these sentences:
+- [x] **Step 3: The design document**, exactly these sentences:
   - C1, §5.2, new row after "Worker service": "Recorder service | It records a configuration version that a super admin sent. It checks the content again before the insert (§8.4). | Its database login can insert a version; no other running service has this right. It is not the owner, has no port and reads only the central database. | 1". §16, after "It is not the owner.":
     "The recorder has its own login with only the table rights of its task. No service that runs all the time has the owner login." §17: add "the recorder service" to the list of the containers.
   - C2, §8.4 point 1: "A person who changed or sent the draft of a version cannot approve it."
   - C3, §10: "The send of a configuration draft (R1-108) also needs a second factor of the last 300 s."
   - §8.3: "A copy goes to git." becomes "The technical team adds a copy to git after the publish. The publish does not wait for it."
   - §8.4, after point 5: "6. The system sends an e-mail to each active super admin when a version is recorded and when a version is published." and "Limit: an attacker who controls the admin group of the API can choose the basic data of a version. An attacker who controls an API group or the worker can stop these e-mails. The audit log keeps each step."
-- [ ] **Step 4: ROADMAP.** R1-108 to `review` with the link to this plan. 2 new rows with the next free IDs (R1-125 and R1-126 if `main` and #148 and #150 have no higher ID), status `todo`:
+- [x] **Step 4: ROADMAP.** R1-108 to `review` with the link to this plan. 2 new rows with the next free IDs (R1-125 and R1-126 if `main` and #148 and #150 have no higher ID), status `todo`:
   - "A creator job makes the drive database of a new drive from the console: an own login, an own image, on demand, with the conditions of the R1-108 plan, section 'Record process' §6 (b) (owner answer Q4 of 2026-12-25)", §8.3, §16, needs R1-108.
   - "The birth dates of the test candidates move with the age reference date of a new drive, so that a new date does not change most results (owner answer Q5 of 2026-12-25)", §8.4, needs R1-108.
-- [ ] **Step 5: Run** `pnpm --filter @prb/repo-tests test` and `pnpm format:check`. PASS. Commit `docs: the record process of the console (R1-108)`.
+- [x] **Step 5: Run** `pnpm --filter @prb/repo-tests test` and `pnpm format:check`. PASS. Commit `docs: the record process of the console (R1-108)`.
 
 ---
 
