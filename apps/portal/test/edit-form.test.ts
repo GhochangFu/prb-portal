@@ -603,6 +603,24 @@ describe('the edit form of a submitted application', () => {
     },
   );
 
+  it('TC-R1-122-16 (edit, bn) the limit of the day shows the helpdesk contact in Bengali', async () => {
+    requestEditOtp.mockResolvedValueOnce({
+      ok: false,
+      answer: { status: 429, code: 'daily_limit_reached' },
+      issues: [],
+    });
+    const page = show(editView(), 'bn');
+    const send = button(page.container, 'ওটিপি পাঠান');
+    if (send === undefined) throw new Error('no Send OTP');
+    fireEvent.click(send);
+    const { helpline, email } = loadSiteSettings();
+    await waitFor(() => {
+      const text = document.activeElement?.textContent;
+      expect(text).toContain('আজ আর কোনো কোড পাঠানো যাবে না। আগামীকাল আবার চেষ্টা করুন।');
+      expect(text).toContain(`পর্ষদের হেল্পডেস্কে (${helpline}, ${email}) যোগাযোগ করুন।`);
+    });
+  });
+
   it('R1-22 P22 r an account with no e-mail address: Send OTP shows a notice with the focus', async () => {
     requestEditOtp.mockResolvedValue({
       ok: false,

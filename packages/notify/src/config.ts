@@ -191,7 +191,7 @@ function otpValues(s: z.output<typeof otpSchema>): OtpConfig {
   };
 }
 
-// The API: the 12 numeric settings that it uses and the 2 keys. It reads no adapter setting.
+// The API: the 13 numeric settings that it uses and the 2 keys. It reads no adapter setting.
 export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
   const result = otpSchema.safeParse(env);
   const bad = result.success ? new Set<string>() : badVariables(result.error.issues);

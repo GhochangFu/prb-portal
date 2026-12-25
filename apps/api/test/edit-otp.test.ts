@@ -328,7 +328,8 @@ describe('the OTP of the edit', () => {
     const refused = await eo(c, a.cookie, DE);
     expectCode(refused, 429, 'daily_limit_reached');
     expectPlainError(refused);
-    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(60);
+    // E_MID is 12:00 in India: 12 hours to the next Indian day.
+    expect(refused.headers['retry-after']).toBe(String(12 * 3600 - 61));
     expect(await editSmsJobs(w)).toHaveLength(1);
     expect(await editEmailJobs(w)).toHaveLength(1);
   });

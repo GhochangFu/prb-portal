@@ -590,6 +590,52 @@ describe('the answers of C in the registration flow', () => {
     expect(waiting?.textContent).toMatch(/ (1:00:00|59:59)$/);
   });
 
+  it('TC-R1-122-19 (flow) the wait of a refused mobile number or email ID does not stop another one', async () => {
+    const refused = {
+      ok: false,
+      kind: 'code',
+      status: 429,
+      code: 'daily_limit_reached',
+      retryAfter: '50400',
+    };
+    const waits = (): boolean =>
+      [...container.querySelectorAll('button')].some((b) =>
+        b.textContent.startsWith('Send OTP in'),
+      );
+
+    api.requestRegistrationOtp.mockResolvedValueOnce(refused);
+    fillDetails();
+    await click('Send OTP');
+    // Another name, a part of a number and the same number: the wait stays.
+    fill('name', 'Riya Das Roy');
+    fill('mobile', '98765');
+    fill('mobile', '+91 98765 00011');
+    expect(waits()).toBe(true);
+    fill('mobile', '9876500012');
+    expect(waits()).toBe(false);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    await click('Send OTP');
+    expect(api.requestRegistrationOtp).toHaveBeenLastCalledWith({
+      channel: 'sms',
+      recipient: '9876500012',
+    });
+    await enterCode();
+    expect(heading()).toBe('Your email ID');
+
+    api.requestRegistrationOtp.mockResolvedValueOnce(refused);
+    fill('email', 'riya.das@example.test');
+    await click('Send OTP');
+    expect(waits()).toBe(true);
+    fill('email', 'riya.roy@example.test');
+    expect(waits()).toBe(false);
+    await click('Send OTP');
+    expect(api.requestRegistrationOtp).toHaveBeenLastCalledWith({
+      channel: 'email',
+      recipient: 'riya.roy@example.test',
+    });
+    expect(otpBoxes()).toHaveLength(6);
+  });
+
   it('TC-R1-44-26 (flow) a limited first send shows the wait on the button and counts down', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

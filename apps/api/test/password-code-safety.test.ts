@@ -200,6 +200,7 @@ describe('the limit of the codes of 1 day', () => {
     w.at(61);
     const refused = await ask();
     expectError(refused, 429, 'daily_limit_reached');
-    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(60);
+    // The next Indian day starts 30600 s after the start of the test clock.
+    expect(refused.headers['retry-after']).toBe(String(30_600 - 61));
   });
 });
