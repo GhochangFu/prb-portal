@@ -9,6 +9,7 @@ import type { CentralTables } from '@prb/drive-config/publish';
 import { CODE } from '@prb/drive-config/test-support';
 import { encodeUtf8 } from '@prb/drives';
 import { listAreaMasters } from '@prb/profile';
+import type { Kysely } from 'kysely';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { VersionBody } from '../src/drive-publish/drive-publish.dto.js';
@@ -55,11 +56,11 @@ async function sendAndRecord(w: PublishWorld, id: string, name: PublishName): Pr
   const actorId = w.account(name).account.id;
   const db = openDatabase<CentralTables>(parseConnectionUrl(w.pg.adminGroupUrl), 1);
   try {
-    const masters = await listAreaMasters(db);
     await withAudit(
       db,
       { actorId, actorRole: 'super_admin', action: 'test.draft_send', ip: IPA },
       async (trx) => {
+        const masters = await listAreaMasters(trx as unknown as Kysely<unknown>);
         const sent = await sendDraft(trx, {
           id,
           revision,
