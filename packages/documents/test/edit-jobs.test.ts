@@ -582,7 +582,11 @@ describe('R1-22 the notice of each edit', () => {
         ],
       },
     });
-    const text = JSON.stringify([...pdf, ...notice]);
+    // Without the random IDs and the checksums: they can have the digits of a value by chance.
+    const text = JSON.stringify([...pdf, ...notice]).replace(
+      /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,}/gi,
+      '<id>',
+    );
     for (const value of ['2012', 'OBC', '9876610001', 'ananya@example.test', 'WC24000001']) {
       expect(text).not.toContain(value);
     }

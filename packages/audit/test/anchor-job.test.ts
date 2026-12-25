@@ -1191,7 +1191,7 @@ describe('runAuditAnchor', () => {
       expect(run.error).toBeUndefined();
       const text = JSON.stringify(run.lines);
       expect(text).not.toContain('40P01');
-      expect(text).not.toContain('40001');
+      expect(text).not.toMatch(/\b40001\b/);
     }
     const counts = await versionCounts(bucket);
     expect([...counts.values()]).toEqual([1, 1]);

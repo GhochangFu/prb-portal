@@ -146,7 +146,8 @@ check was already in proportion to the length of the text (TC-R1-35-34). The acc
 
 ## Open findings: proposed roadmap rows
 
-The lead gives the numbers. The order is the severity.
+The lead gives the numbers. The order is the severity. The rows: P1 and P5 are R1-127, P2 is R1-128, P3 is R1-129, P4 is in R1-82,
+and P6 is on the check list for the EFR go-live.
 
 | ID  | Severity | Proposed row                                                                                                                                                                                                 | Reason not in this item                                   |
 | --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
@@ -169,14 +170,15 @@ The lead gives the numbers. The order is the severity.
 - **Q3. Re-check after a corrigendum (low).** The approval of the re-check list needs another role than the publication, but it does not
   compare the persons. If the role of a person changes between the 2 steps, 1 person can do both. A: keep it. B: refuse the
   person who prepared or published the version. Recommendation: B, with R1-108 or after it.
+  **Answer: B, built with R1-108 (#154).**
 - **Q4. A new super admin (residual risk).** 1 super admin can make a second super admin alone. The audit log shows it. A: keep it. B: a
-  second super admin approves. C: a message to all super admins. Recommendation: C.
+  second super admin approves. C: a message to all super admins. Recommendation: C. **Answer: A.**
 - **Q5. Before the first drive.** This is an internal test. A: enough for EFR. B: an independent penetration test on the staging system.
-  Recommendation: B, after R1-32.
+  Recommendation: B, after R1-32. **Answer: A. Our team tests the points of the hosting before the go-live.**
 - **Q6. "Other sensitive fields" of §16.** The design has no list. Now Aadhaar and the TOTP secret are encrypted in their columns. Date of
   birth, caste, mobile number, e-mail address and postal address are not. A: the encryption of the disks (R1-32) and the rights are
   enough for these fields, and the design says so. B: encrypt more columns. Recommendation: A, because the search and the rules use these
-  fields.
+  fields. **Answer: A. The design §16 says so.**
 
 ## Database rights
 

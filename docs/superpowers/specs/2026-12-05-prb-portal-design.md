@@ -956,7 +956,10 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
   has its own login with only the table rights of its task. No service that runs all the time has the
   owner login.
 - Error pages show no technical details.
-- Aadhaar and other sensitive fields are encrypted in the database.
+- Aadhaar and the TOTP secret of the staff are encrypted in their columns. The date of birth, the
+  category, the mobile number, the e-mail address and the postal address are not, because the search
+  and the rules read them: the encryption of the disks (R1-32) and the database rights protect them
+  (owner answer Q6 of 2026-12-25, review of #148).
 
 ### 16.1 Security perimeter (my calls, revision 3)
 

@@ -35,6 +35,7 @@ import {
   useSubmitWorld,
 } from './submit-world.js';
 import { PS, Z0, ZM, draftOn, feeDrive } from './zero-fee-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useSubmitWorld();
 
@@ -317,7 +318,7 @@ describe('the final submit of a zero-fee application', () => {
     expect(none.status, none.text).toBe(401);
     expect(await countsOf(w, DBW, p1.id)).toStrictEqual(before);
     for (const res of [...answers, none]) {
-      for (const text of ['stack', 'SQL', '23514']) expect(res.text).not.toContain(text);
+      for (const text of ['stack', 'SQL', '23514']) expectNotInText(res.text, text);
     }
     expectOk(await submit(c, p1.cookie, DBW, B0(p1.version)));
     expect(await applicationOf(w, DBW, p1.id)).toMatchObject({

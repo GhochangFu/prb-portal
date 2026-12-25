@@ -34,6 +34,7 @@ import {
   appSessions,
 } from './recheck-export-world.js';
 import { IPA, eventsOf, expectError } from './staff-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = usePublishWorld();
 
@@ -408,7 +409,7 @@ describe('the audit event of route 12', () => {
         request_id: res.headers['x-request-id'],
       });
       const text = JSON.stringify(event);
-      for (const value of ['A-000', '17000', '18000']) expect(text).not.toContain(value);
+      for (const value of ['A-000', '17000', '18000']) expectNotInText(text, value);
 
       const chunks: Buffer[] = [first];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -452,7 +453,7 @@ describe('the audit event of route 12', () => {
     }
     expectJsonError(res, 500, 'internal_error');
     for (const text of ['42501', 'audit_event', 'drive_config']) {
-      expect(res.text).not.toContain(text);
+      expectNotInText(res.text, text);
     }
     const failed = eventsOf(w.M, 'recheck_export_failed');
     expect(failed).toHaveLength(1);

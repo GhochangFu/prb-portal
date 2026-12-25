@@ -42,7 +42,8 @@ describe('POST /candidate/v1/otp/request without Redis', () => {
       expect(line.level).toBe(50);
       expect(typeof line.errorName).toBe('string');
       expect(line.requestId).toBe(answers[i]?.headers['x-request-id']);
-      expect(text).not.toContain('98765');
+      // Without the random request ID and the time: they can have these digits by chance.
+      expect(JSON.stringify({ ...line, requestId: '', time: '' })).not.toContain('98765');
     }
 
     await w.own.startServer();

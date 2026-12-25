@@ -319,7 +319,7 @@ describe('runApplicationPdf', () => {
       expect(await w.documentObjectCount()).toBe(before + 1);
     }
     expect(await w.events('application.pdf_made')).toHaveLength(20);
-    expect(JSON.stringify(w.logs)).not.toContain('23505');
+    expect(JSON.stringify(w.logs)).not.toMatch(/\b23505\b/);
     expect(w.logs.filter((entry) => entry.level !== 'info')).toEqual([]);
   });
 

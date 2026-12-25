@@ -41,6 +41,7 @@ import {
   useSubmitWorld,
   type Cand,
 } from './submit-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useSubmitWorld();
 
@@ -77,7 +78,7 @@ async function refused(
   if (options.sequence !== false) expect(await sequenceOf(w, code)).toStrictEqual(sequence);
   const draft = await draftRow(w, code, account.id);
   if (draft !== undefined) expect(draft.submitted_at).toBeNull();
-  for (const text of FORBIDDEN) expect(res.text).not.toContain(text);
+  for (const text of FORBIDDEN) expectNotInText(res.text, text);
   // No English sentence after the error value.
   expect(res.text.slice(res.text.indexOf(error) + error.length)).not.toMatch(/ [a-z]{4,}/);
 }
