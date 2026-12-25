@@ -5,6 +5,11 @@
 -- keys. Stop the summary worker, migrate (central, then the drives), then start the worker of this
 -- release.
 
+-- A change of an application waits until this migration ends. Without this lock, a change that comes
+-- after the lock of summary_outbox runs the old trigger function: its payload has a higher version
+-- and not the 2 new keys, and the summary loses the 2 values.
+lock table application in share row exclusive mode;
+
 -- The 9 keys of 0003, and both new keys or none: an old row that is not copied yet stays valid.
 alter table summary_outbox
   drop constraint summary_outbox_payload_check,
