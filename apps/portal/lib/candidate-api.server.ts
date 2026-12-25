@@ -152,18 +152,27 @@ export function fetchPublicAdvertisements(): Promise<PublicAdvertisementsRespons
   return fetchPublic('/candidate/v1/public/advertisements', parsePublicAdvertisementsResponse);
 }
 
-// The signed link of the file store: an http or https address with no name and no password.
-function pdfLinkOf(value: unknown): string | null {
-  if (typeof value !== 'object' || value === null || !('url' in value)) return null;
-  const { url } = value;
-  if (typeof url !== 'string' || !URL.canParse(url)) return null;
-  const { protocol, username, password, href } = new URL(url);
-  if (protocol !== 'https:' && protocol !== 'http:') return null;
-  return username === '' && password === '' ? href : null;
+export interface OfficialPdfLink {
+  url: string;
+  /** The end of the link, in milliseconds of the wall clock. */
+  expiresAt: number;
 }
 
-/** GET /candidate/v1/public/advertisements/<code>/official-pdf (R1-131): a link of 60 s. */
-export function fetchOfficialPdfLink(driveCode: string): Promise<string> {
+// The signed link of the file store: an http or https address with no name and no password.
+function pdfLinkOf(value: unknown): OfficialPdfLink | null {
+  if (typeof value !== 'object' || value === null) return null;
+  if (!('url' in value) || !('expiresAt' in value)) return null;
+  const { url } = value;
+  if (typeof url !== 'string' || !URL.canParse(url)) return null;
+  const expiresAt = typeof value.expiresAt === 'string' ? Date.parse(value.expiresAt) : Number.NaN;
+  if (Number.isNaN(expiresAt)) return null;
+  const { protocol, username, password, href } = new URL(url);
+  if (protocol !== 'https:' && protocol !== 'http:') return null;
+  return username === '' && password === '' ? { url: href, expiresAt } : null;
+}
+
+/** GET /candidate/v1/public/advertisements/<code>/official-pdf (R1-131): a link with a short life. */
+export function fetchOfficialPdfLink(driveCode: string): Promise<OfficialPdfLink> {
   const code = encodeURIComponent(driveCode);
   return fetchPublic(`/candidate/v1/public/advertisements/${code}/official-pdf`, pdfLinkOf);
 }

@@ -1,5 +1,5 @@
 // The download of the official PDF of an advertisement (R1-131): 303 to a signed link of the file
-// store. The link lives 60 s and has no value of a visitor, so the requests of LINK_MS share 1 link:
+// store. The link has a short life and no value of a visitor, so requests near in time share 1 link:
 // the limit of the API counts the address of the portal server and not that of each visitor. A code
 // goes to the API only when the published advertisement has a PDF. An error gives 303 back to the
 // page of the advertisement, which shows a message. No log line has a link.
@@ -10,22 +10,29 @@ import { advertHref, PDF_FAILED } from './drive-paths';
 import { logFailure } from './failure-log.server';
 import { loadAdvertisement } from './public-drives.server';
 
-/** A link serves for this time. Then it lives 40 s more: enough for a slow phone to open it. */
+/** A link serves for 1 third of its life, and no longer than this. The rest is for a slow phone. */
 const LINK_MS = 20_000;
 
 interface SharedLink {
   url: Promise<string>;
-  /** The monotonic clock at the request. */
-  at: number;
+  /** The end of the use, on the monotonic clock. The requests before the answer wait for it. */
+  until: number;
 }
 
 /** 1 link for each drive with a PDF. */
 const links = new Map<string, SharedLink>();
 
+async function newLink(driveCode: string, link: SharedLink): Promise<string> {
+  const { url, expiresAt } = await fetchOfficialPdfLink(driveCode);
+  link.until = performance.now() + Math.min(LINK_MS, (expiresAt - Date.now()) / 3);
+  return url;
+}
+
 function linkOf(driveCode: string): Promise<string> {
   const known = links.get(driveCode);
-  if (known !== undefined && performance.now() - known.at < LINK_MS) return known.url;
-  const link: SharedLink = { url: fetchOfficialPdfLink(driveCode), at: performance.now() };
+  if (known !== undefined && performance.now() < known.until) return known.url;
+  const link: SharedLink = { url: Promise.resolve(''), until: Number.POSITIVE_INFINITY };
+  link.url = newLink(driveCode, link);
   links.set(driveCode, link);
   // A failed request is not kept.
   link.url.catch(() => {
