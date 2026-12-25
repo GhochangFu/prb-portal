@@ -33,13 +33,13 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
 
 Each task: the failing tests (`test(red)`), the code, commit and push.
 
-- [ ] **Task 1 (e-mail):** TC-R1-122-01 to -04. `apps/api/src/account/notices.ts`,
+- [x] **Task 1 (e-mail):** TC-R1-122-01 to -04. `apps/api/src/account/notices.ts`,
       `password/password.service.ts`, `password-reset/password-reset.service.ts`.
-- [ ] **Task 2 (wait time):** TC-R1-122-05, -06, -13. `packages/notify/src/otp/keys.ts`, `service.ts`,
+- [x] **Task 2 (wait time):** TC-R1-122-05, -06, -13. `packages/notify/src/otp/keys.ts`, `service.ts`,
       `apps/otp/src/otp/otp.controller.ts`.
-- [ ] **Task 3 (limit of the day):** TC-R1-122-07 to -11. `packages/notify/src/config.ts`,
+- [x] **Task 3 (limit of the day):** TC-R1-122-07 to -11. `packages/notify/src/config.ts`,
       `otp/keys.ts`, `otp/scripts.ts`, `otp/service.ts`, `.env.example`, the README.
-- [ ] **Task 4 (countdown):** TC-R1-122-12. `apps/portal/lib/account-format.ts`,
+- [x] **Task 4 (countdown):** TC-R1-122-12. `apps/portal/lib/account-format.ts`,
       `packages/ui/src/form/OtpInput.tsx`.
-- [ ] **Task 5:** the README, the answers in the security test document, the roadmap row.
+- [x] **Task 5:** the README, the answers in the security test document, the roadmap row.
 - [ ] **Task 6:** the item gate, then the draft pull request.
