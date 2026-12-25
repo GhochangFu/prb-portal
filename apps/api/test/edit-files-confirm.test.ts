@@ -49,6 +49,7 @@ import {
   logTexts,
   objectExists,
   putFile,
+  rootPut,
   stopStore,
 } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
@@ -152,13 +153,31 @@ describe('the confirm of an upload in the edit window', () => {
     expect(wrong.status, wrong.text).toBe(422);
     expect((wrong.body as { error: string }).error).toBe('file_invalid');
     expect(await statesOf(DDOC, a.id)).toEqual(['pending', 'refused']);
-    const events = await driveEvents(w, DDOC, 'application.file_refused');
-    expect(events).toHaveLength(1);
+    expect(await driveEvents(w, DDOC, 'application.file_refused')).toHaveLength(1);
     const uploadId = String((await rowsOfSlot(DDOC, a.id))[1]?.upload_id);
     // The same confirm again: the same refusal, no write.
     await expectNothingWritten(w, async () => {
       expect((await editConfirm(c, a.cookie, DDOC, uploadId)).status).toBe(422);
     });
+
+    // Other bytes than those of the link: the same size with an other checksum, and an other size.
+    // The object is changed in the store, because the signed link takes only the declared bytes.
+    const other = Uint8Array.from(CERT);
+    other[1000] = (other[1000] ?? 0) ^ 1;
+    for (const [bytes, code] of [
+      [other, 'checksum_mismatch'],
+      [CERT_2, 'size_mismatch'],
+    ] as const) {
+      const L = await editPut(c, a.cookie, DDOC);
+      const key = (await rowsOfSlot(DDOC, a.id)).find((r) => r.upload_id === L.uploadId);
+      await rootPut(String(key?.object_key), bytes, 'application/pdf');
+      const res = await editConfirm(c, a.cookie, DDOC, L.uploadId);
+      expect(res.status, res.text).toBe(422);
+      expect(res.body).toMatchObject({ error: 'file_invalid', code });
+      const row = (await rowsOfSlot(DDOC, a.id)).find((r) => r.upload_id === L.uploadId);
+      expect([row?.state, row?.refusal_code]).toEqual(['refused', code]);
+    }
+    expect(await driveEvents(w, DDOC, 'application.file_refused')).toHaveLength(3);
   });
 
   it('TC-R1-85-10 the same confirm again, 2 at the same time, and one after the time limit', async () => {

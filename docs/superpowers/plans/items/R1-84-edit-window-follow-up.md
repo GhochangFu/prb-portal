@@ -91,3 +91,11 @@ The recommendation is first. A text "not decided" means that this item does noth
   Accept them now. Recommendation: (a).
 - **F5 Merge order.** (a) R1-108 part 2 (central 0038) first, then this item (0039). (b) This item
   first; then R1-108 part 2 must get a number higher than 0039. Recommendation: (a).
+
+## Item gate
+
+- **Run 1** (4 reviewers, no reviewer failed): not passed. 9 findings, 8 confirmed, 2 important. All 8
+  are repaired. Important: the test of TC-R1-86-03 could not fail (the drive had no edit fields); the
+  test of TC-R1-85-07 did not reach the category pair. Smaller: an edit link that gives `404` when the
+  published version is not readable (TC-R1-86-04, new); parts of TC-R1-84-06 and TC-R1-85-05, -08 and
+  -09 that no test did; an old comment.

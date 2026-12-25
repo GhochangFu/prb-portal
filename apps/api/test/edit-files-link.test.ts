@@ -147,7 +147,10 @@ describe('the link of an upload in the edit window', () => {
   it('TC-R1-85-05 the state, the window and the count: the codes of the edit; no write', async () => {
     const { w, c } = await setup(DDOC, DN);
     const a = await submittedOn(w, c, DDOC, E1);
-    const n = await submittedOn(w, c, DN, E3);
+    // A pending link of the draft on DN, for the confirm on a drive with no window.
+    const n = await draftOf(w, c, DN, E3);
+    const { uploadId: draftUpload } = linkOf(await link(c, n.cookie, DN, 'photo', F2));
+    await submitDraft(w, c, DN, n);
     const d = await draftOf(w, c, DDOC, again(E3, 2));
 
     await moveTo(w, c, a, E_MID);
@@ -176,9 +179,12 @@ describe('the link of an upload in the edit window', () => {
     await moveTo(w, c, d, plus(E_MID, 61));
     await both(d, DDOC, 409, 'application_not_submitted');
     await moveTo(w, c, n, plus(E_MID, 62));
+    await setIssuedAt(w, DN, draftUpload, E_MID);
     await expectNothingWritten(w, async () => {
       const res = await editLink(c, n.cookie, DN, linkBody());
       expectCode(res, 409, 'edit_not_available');
+      const confirmed = await editConfirm(c, n.cookie, DN, draftUpload);
+      expectCode(confirmed, 409, 'edit_not_available');
       expectCode(await editLink(c, n.cookie, DDOC, linkBody()), 404, 'application_not_found');
       expectCode(await editLink(c, n.cookie, 'zz_none_2024', linkBody()), 404, 'drive_not_found');
       const other = await editConfirm(c, n.cookie, DDOC, L.uploadId);
@@ -237,23 +243,48 @@ describe('the link of an upload in the edit window', () => {
     });
     const o = await submittedOn(w, c, DDOC, E2, { files: [[CASTE, CERT]] });
     await moveTo(w, c, o, plus(E_MID, 60));
-    const pair = await editLink(c, o.cookie, DDOC, linkBody(CERT, { changes: { category: 'X' } }));
-    expect(pair.status, pair.text).toBe(422);
+    const before = await rowsOfSlot(DDOC, o.id);
+    await expectNothingWritten(w, async () => {
+      const wrong = await editLink(
+        c,
+        o.cookie,
+        DDOC,
+        linkBody(CERT, { changes: { category: 'X' } }),
+      );
+      expect(wrong.status, wrong.text).toBe(422);
+      expect((wrong.body as { error: string }).error).toBe('draft_invalid');
+      // B is an option of the category field, but the pair O to B is not in the list.
+      const pair = await editLink(
+        c,
+        o.cookie,
+        DDOC,
+        linkBody(CERT, { changes: { category: 'B' } }),
+      );
+      expectCode(pair, 422, 'category_change_not_allowed');
+      expectPlainError(pair);
+    });
+    expect(await rowsOfSlot(DDOC, o.id)).toStrictEqual(before);
   });
 
   it('TC-R1-85-08 a wrong type or size: 422 file_invalid with the limits; no row', async () => {
     const { w, c } = await setup();
     const a = await inWindow(w, c);
     await expectNothingWritten(w, async () => {
-      const cases: [Record<string, unknown>, string][] = [
-        [{ contentType: 'image/jpeg' }, 'type_not_allowed'],
-        [{ sizeBytes: 102399 }, 'too_small'],
-        [{ sizeBytes: 307201 }, 'too_large'],
+      const limits = { minBytes: 102400, maxBytes: 307200 };
+      const cases: [Record<string, unknown>, string, Record<string, unknown>][] = [
+        [{ contentType: 'image/jpeg' }, 'type_not_allowed', { allowed: ['application/pdf'] }],
+        [{ sizeBytes: 102399 }, 'too_small', { ...limits, sizeBytes: 102399 }],
+        [{ sizeBytes: 307201 }, 'too_large', { ...limits, sizeBytes: 307201 }],
       ];
-      for (const [over, code] of cases) {
+      for (const [over, code, params] of cases) {
         const res = await editLink(c, a.cookie, DDOC, linkBody(CERT, over));
         expect(res.status, res.text).toBe(422);
-        expect(res.body).toMatchObject({ error: 'file_invalid', code });
+        expect(res.body).toStrictEqual({
+          error: 'file_invalid',
+          code,
+          params,
+          requestId: res.headers['x-request-id'],
+        });
       }
     });
     expect(await rowsOfSlot(DDOC, a.id)).toEqual([]);
@@ -269,7 +300,11 @@ describe('the link of an upload in the edit window', () => {
     });
     await expectNothingWritten(w, async () => {
       const small = await editLink(c, a.cookie, DDOC, linkBody(CERT, { sizeBytes: 20480 }));
-      expect(small.body).toMatchObject({ error: 'file_invalid', code: 'too_small' });
+      expect(small.body).toMatchObject({
+        error: 'file_invalid',
+        code: 'too_small',
+        params: { minBytes: 102400, maxBytes: 307200, sizeBytes: 20480 },
+      });
     });
     expect(linkOf(await editLink(c, a.cookie, DDOC, linkBody())).slot).toBe(CASTE);
   });
