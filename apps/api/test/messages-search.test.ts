@@ -113,7 +113,7 @@ describe('the search of the saved messages', () => {
       application(null, { applicationId: 8, applicationNo: 'KS26000098', deleted: true }),
       application(a4.id, { applicationId: 4, applicationNo: 'KS26000004' }),
     ]);
-    await saveMessages(w, { ...N1, recipient: '', masked: 'x' });
+    await saveMessages(w, { ...OTHER, recipient: '', masked: 'x' });
     for (const [value, applicationFound] of [
       ['KS26000099', false],
       ['KS26000098', false],
