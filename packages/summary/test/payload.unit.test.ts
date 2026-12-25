@@ -134,3 +134,35 @@ describe('parseSummaryPayload of a draft', () => {
     expect((error as SummaryError).code).toBe('invalid_summary_payload');
   });
 });
+
+describe('parseSummaryPayload with the edit count (R1-84 and R1-86)', () => {
+  it('TC-R1-84-05 the 9 old keys give null for the edit count and the config version', () => {
+    expect(parseSummaryPayload(payload())).toMatchObject({ editCount: null, configVersion: null });
+  });
+
+  it('TC-R1-84-05 the 2 new keys give the 2 values', () => {
+    expect(
+      parseSummaryPayload({ ...payload(), edit_count: 0, config_version: null }),
+    ).toMatchObject({ editCount: 0, configVersion: null });
+    expect(parseSummaryPayload({ ...payload(), edit_count: 10, config_version: 3 })).toMatchObject({
+      editCount: 10,
+      configVersion: 3,
+    });
+  });
+
+  it.each([
+    ['edit_count only', { edit_count: 1 }],
+    ['config_version only', { config_version: 1 }],
+    ['edit_count -1', { edit_count: -1, config_version: 1 }],
+    ['edit_count 11', { edit_count: 11, config_version: 1 }],
+    ['edit_count 1.5', { edit_count: 1.5, config_version: 1 }],
+    ['edit_count as text', { edit_count: '7', config_version: 1 }],
+    ['edit_count null', { edit_count: null, config_version: 1 }],
+    ['config_version 0', { edit_count: 1, config_version: 0 }],
+    ['config_version as text', { edit_count: 1, config_version: '7' }],
+  ])('TC-R1-84-05 a bad value throws invalid_summary_payload: %s', (_name, change) => {
+    const error = failure({ ...payload(), ...change });
+    expect(error).toBeInstanceOf(SummaryError);
+    expect((error as SummaryError).message).toBe('invalid_summary_payload');
+  });
+});
