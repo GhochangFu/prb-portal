@@ -216,8 +216,9 @@ browser test and, for the session warning tests of the console, the calls and pa
 
    The development store has no login: it accepts each key, and an object can be read with no
    signature. This is for development only. `s3-init` sets the CORS of `prb-dev` at each start: PUT
-   and GET from `http://localhost:3101` only. The store of production needs its own keys, a private
-   bucket, default encryption and CORS for the portal origin only (R1-32).
+   and GET from `http://localhost:3101` (the portal) and `http://localhost:3102` (the console, the upload
+   of an official PDF) only. The store of production needs its own keys, a private
+   bucket, default encryption and CORS for the portal origin and the console origin only (R1-32).
 
    A row of `application_file` with `print_state` `failed`: repair the cause, then set `print_state`
    to `none` with a named SQL login; the sweep queues it. When the old job
@@ -942,7 +943,7 @@ decimal texts (for example `"510"`) or `null`, so that a value above 2^53 keeps 
 ### Dev stack
 
 The dev stack makes the bucket `prb-audit-dev` with Object Lock, and the bucket `prb-dev` of the
-file uploads with CORS for `http://localhost:3101` only. The dev store has no login: it
+file uploads with CORS for `http://localhost:3101` and `http://localhost:3102` only. The dev store has no login: it
 accepts any keys. The keys of `.env.example` are fake. `pgaudit` (the SQL logs of design section
 14.2) comes with R1-33.
 

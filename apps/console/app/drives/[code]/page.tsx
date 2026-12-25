@@ -10,6 +10,7 @@ import { LangText, VersionTable } from '../../../components/drives/VersionTable'
 import { DRIVE_CODE } from '../../../lib/admin-api.server';
 import { loadedValue, metadataNotFound, readVersions } from '../../../lib/drive-page.server';
 import { DRIVE_TEXT } from '../../../lib/messages';
+import { PDF_TEXT, officialPdfPath } from '../../../lib/official-pdf-view';
 
 type Params = Promise<{ code: string }>;
 
@@ -42,6 +43,9 @@ export default async function DrivePage({ params }: { params: Params }): Promise
         </p>
       )}
       <p>{DRIVE_TEXT.publishedVersion(list.publishedVersion)}</p>
+      <p>
+        <a href={officialPdfPath(code)}>{PDF_TEXT.link}</a>
+      </p>
       <VersionTable code={code} versions={list.versions} />
       {numbers.length < 2 ? null : (
         <section aria-labelledby="compare-heading">

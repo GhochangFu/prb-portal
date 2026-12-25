@@ -668,7 +668,7 @@ const LINK_TEXT = /^[\x21-\x7e]+$/;
 
 // The url of a link answer: the href of an absolute URL of the origin of the store (storeOrigin),
 // with no user part, else null. Only the href goes to Location, never the text of the answer.
-function linkUrlOf(body: unknown, storeOrigin: string): string | null {
+export function linkUrlOf(body: unknown, storeOrigin: string): string | null {
   if (typeof body !== 'object' || body === null) return null;
   const { url } = body as { url?: unknown };
   if (typeof url !== 'string' || !LINK_TEXT.test(url) || !URL.canParse(url)) return null;
