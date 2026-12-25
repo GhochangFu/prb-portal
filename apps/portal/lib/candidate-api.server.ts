@@ -152,6 +152,22 @@ export function fetchPublicAdvertisements(): Promise<PublicAdvertisementsRespons
   return fetchPublic('/candidate/v1/public/advertisements', parsePublicAdvertisementsResponse);
 }
 
+// The signed link of the file store: an http or https address with no name and no password.
+function pdfLinkOf(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || !('url' in value)) return null;
+  const { url } = value;
+  if (typeof url !== 'string' || !URL.canParse(url)) return null;
+  const { protocol, username, password, href } = new URL(url);
+  if (protocol !== 'https:' && protocol !== 'http:') return null;
+  return username === '' && password === '' ? href : null;
+}
+
+/** GET /candidate/v1/public/advertisements/<code>/official-pdf (R1-131): a link of 60 s. */
+export function fetchOfficialPdfLink(driveCode: string): Promise<string> {
+  const code = encodeURIComponent(driveCode);
+  return fetchPublic(`/candidate/v1/public/advertisements/${code}/official-pdf`, pdfLinkOf);
+}
+
 // The JSON body, or null for a text that is not JSON. A time-out still throws.
 async function jsonOf(res: Response): Promise<unknown> {
   try {

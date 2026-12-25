@@ -8,15 +8,21 @@ import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { homeSessionUser } from '../../lib/account-api.server';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
+import { PDF_FAILED } from '../../lib/drive-paths';
 import { loadAdvertisement } from '../../lib/public-drives.server';
 import { AdvertPath, AdvertScreen } from './AdvertScreen';
 
 export interface AdvertProps {
   params: Promise<{ code: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export async function advertPage({ params }: AdvertProps, lang: Lang): Promise<ReactElement> {
+export async function advertPage(
+  { params, searchParams }: AdvertProps,
+  lang: Lang,
+): Promise<ReactElement> {
   const { code } = await params;
+  const pdfFailed = (await searchParams)?.[PDF_FAILED.name] === PDF_FAILED.value;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const [view, user] = await Promise.all([loadAdvertisement(code), homeSessionUser(token)]);
   if (view.status === 'not_found') notFound();
@@ -27,6 +33,7 @@ export async function advertPage({ params }: AdvertProps, lang: Lang): Promise<R
       advertisement={view.advertisement}
       signedIn={user !== undefined}
       now={new Date(view.nowMs)}
+      pdfFailed={pdfFailed}
     />
   );
 }
