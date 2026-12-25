@@ -9,6 +9,7 @@ import { auditContextOf, type AuditAction } from '../audit/request-audit.js';
 import { StaffSession } from '../staff/access.decorators.js';
 import { staffOf } from '../staff/request.js';
 import {
+  AcceptResultsDto,
   DiscardDraftDto,
   DraftIdPipe,
   SaveBasicDto,
@@ -18,6 +19,7 @@ import {
   type DraftCheckBody,
   type DraftListBody,
   type DraftMatrixBody,
+  type DraftResultsBody,
 } from './drive-draft.dto.js';
 import { DriveDraftService, type DraftCall } from './drive-draft.service.js';
 
@@ -50,6 +52,13 @@ export class DriveDraftController {
   @Get(':id/check')
   check(@Param('id', DraftIdPipe) id: string, @Req() req: Request): Promise<DraftCheckBody> {
     return this.drafts.check(callOf(req), id);
+  }
+
+  // The test candidates with another result than the stored one, each with the old and new value.
+  @StaffSession()
+  @Get(':id/results')
+  results(@Param('id', DraftIdPipe) id: string, @Req() req: Request): Promise<DraftResultsBody> {
+    return this.drafts.results(callOf(req), id);
   }
 
   @StaffSession()
@@ -86,6 +95,18 @@ export class DriveDraftController {
     @Req() req: Request,
   ): Promise<DraftBody> {
     return this.drafts.saveMatrix(callOf(req), id, body);
+  }
+
+  // The new results of the named candidates become the expected results.
+  @StaffSession()
+  @Post(':id/results/accept')
+  @HttpCode(200)
+  accept(
+    @Param('id', DraftIdPipe) id: string,
+    @Body() body: AcceptResultsDto,
+    @Req() req: Request,
+  ): Promise<DraftBody> {
+    return this.drafts.accept(callOf(req), id, body);
   }
 
   // The draft gets the state discarded. No row is deleted.

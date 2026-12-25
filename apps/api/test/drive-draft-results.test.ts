@@ -74,7 +74,8 @@ describe('the changed results', () => {
     for (const { id, note, changes } of list) {
       const entry = entries.get(id);
       const fee = entry?.expected.fee as { online: number; esahaj?: number };
-      expect(note, id).toBe(entry?.note);
+      // Some candidates have no note.
+      expect(note, id).toBe(entry?.note ?? '');
       const old = [fee.esahaj, fee.online].filter((amount) => amount !== undefined);
       expect(
         changes.map((change) => change.old),

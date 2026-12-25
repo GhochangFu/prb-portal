@@ -3,6 +3,7 @@
 import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
 import type {
   BasicChange,
+  ChangedCandidate,
   DraftBasic,
   DraftCheckResult,
   DraftOtherParts,
@@ -15,6 +16,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -350,6 +352,28 @@ export class DiscardDraftDto {
   reason?: string | null;
 }
 
+// The person names each accepted candidate. The new results come from the check, never from a body.
+export class AcceptResultsDto {
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  // The service makes 1 space of a line break, then checkReason gives the 422.
+  @IsOptional()
+  @IsString()
+  @NotContains('\u0000')
+  @Matches(/^[\s\S]{0,4000}$/u)
+  reason?: string | null;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Length(1, 64, { each: true })
+  candidateIds!: string[];
+}
+
 // ---- The answers. ----
 
 export interface Person {
@@ -400,4 +424,12 @@ export interface DraftMatrixBody {
   revision: number;
   state: DraftRow['state'];
   matrix: DraftSeatMatrix;
+}
+
+// changed: null for a loader error, a file error or a gap. Then nothing can be accepted.
+export interface DraftResultsBody {
+  revision: number;
+  total: number;
+  gaps: number;
+  changed: ChangedCandidate[] | null;
 }

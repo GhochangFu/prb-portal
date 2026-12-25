@@ -1,6 +1,6 @@
 // The configuration drafts of the admin group (R1-108, design §8.3, §8.4, §10, §14): the list, 1
 // draft, its check, the start from a recorded version, the save of 1 part or of the seat matrix,
-// and the discard. The store of the drive-config package reads and changes the tables (no SQL
+// the changed results and their accept, and the discard. The store of the drive-config package reads and changes the tables (no SQL
 // here). Each read is 1 withAudit with no data change, and each change is 1 transaction with the
 // isolation read committed. A refusal throws in the callback, so it writes nothing.
 import {
@@ -19,6 +19,8 @@ import {
   type AuditContext,
 } from '@prb/audit';
 import {
+  acceptResults,
+  changedResults,
   checkDraft,
   discardDraft,
   draftBasic,
@@ -33,6 +35,7 @@ import {
   saveSeatMatrix,
   startDraft,
   type CentralTables,
+  type CheckInput,
   type Db,
   type DraftOutcome,
   type DraftRead,
@@ -48,11 +51,13 @@ import { checkReason } from '../duplicate/reason.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import type {
+  AcceptResultsDto,
   DiscardDraftDto,
   DraftBody,
   DraftCheckBody,
   DraftListBody,
   DraftMatrixBody,
+  DraftResultsBody,
   DraftSummary,
   Person,
   PrefixWarning,
@@ -77,13 +82,39 @@ export interface DraftCall {
   requestId: string | null;
 }
 
-// The outcome of a save of the store.
-type Saved = DraftOutcome<{ before: DraftRow; after: DraftRow; sourceContent: string }>;
+// 1 change of a draft with 1 event and 1 log line.
+interface Change<T> {
+  audit: Omit<AuditAction, 'objectType' | 'objectId' | 'oldValue' | 'newValue'>;
+  write: (trx: Trx) => Promise<DraftOutcome<T>>;
+  values: (result: T) => { oldValue?: object; newValue: object };
+  // Never a value of the body: no configuration, no candidate and no reason.
+  log: { event: string; text: string; part?: string };
+}
+
+type Saved = { before: DraftRow; after: DraftRow };
+type AreaCodes = CheckInput['areaCodes'];
 type StaffDb = Parameters<typeof findStaffNames>[0];
 type Names = ReadonlyMap<string, string>;
 
 function checkRole(call: DraftCall, roles: readonly string[]): void {
   if (!roles.includes(call.actor.role)) throw new ForbiddenException();
+}
+
+// The reason of an accept: a line break or another control character becomes 1 space (rule R24),
+// because a page and a file show a reason on 1 line.
+function reasonOf(reason: string | null | undefined): string {
+  const checked = checkReason(reason?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim());
+  if ('error' in checked) throw new CodedHttpException(422, checked.error);
+  return checked.reason;
+}
+
+// The codes of the master tables: a rule of a drive can name only these.
+async function areaCodesOf(db: Parameters<typeof listAreaMasters>[0]): Promise<AreaCodes> {
+  const masters = await listAreaMasters(db);
+  return {
+    districts: new Set(masters.districts.map((row) => row.code)),
+    subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
+  };
 }
 
 function personOf(names: Names, id: string): Person {
@@ -184,22 +215,8 @@ export class DriveDraftService {
           objectId: id,
         }),
         async (trx) => {
-          const files = await readDraftFiles(trx, id);
-          if (files === undefined) throw draftNotFound();
-          const { draft, candidates, openPoints, source } = files;
-          const masters = await listAreaMasters(trx);
-          const result = checkDraft({
-            driveCode: draft.driveCode,
-            version: draft.version,
-            config: draft.config,
-            candidates,
-            openPoints,
-            source,
-            areaCodes: {
-              districts: new Set(masters.districts.map((row) => row.code)),
-              subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
-            },
-          });
+          const { draft, input } = await this.checkInput(trx, id);
+          const result = checkDraft(input);
           return {
             ...result,
             id: draft.id,
@@ -217,6 +234,51 @@ export class DriveDraftService {
         },
       ),
     );
+  }
+
+  // The event has the number of the changed results, not the results.
+  results(call: DraftCall, id: string): Promise<DraftResultsBody> {
+    return this.guarded(call, READ_ROLES, () =>
+      withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config_draft.results_read',
+          objectType: OBJECT_TYPE,
+          objectId: id,
+        }),
+        async (trx) => {
+          const { draft, input } = await this.checkInput(trx, id);
+          const { total, gaps, changed } = changedResults(input);
+          return { revision: draft.revision, total, gaps, changed };
+        },
+        {
+          newValue: ({ revision, changed }) => ({ revision, changed: changed?.length ?? null }),
+        },
+      ),
+    );
+  }
+
+  // The event has the reason, and the old and the new value of each accepted candidate. The area
+  // codes come before the transaction: the lock of the draft is short.
+  accept(call: DraftCall, id: string, body: AcceptResultsDto): Promise<DraftBody> {
+    const { revision, candidateIds: ids } = body;
+    return this.guarded(call, WRITE_ROLES, async () => {
+      const reason = reasonOf(body.reason);
+      const areaCodes = await areaCodesOf(this.runtime.db);
+      return this.change(call, id, {
+        audit: { action: 'drive_config_draft.results_accepted', reason, reasonRequired: true },
+        write: (trx) =>
+          acceptResults(trx, { id, revision, actorId: call.actor.id, ids, areaCodes }),
+        values: ({ before, after, accepted }) => ({
+          oldValue: { revision: before.revision },
+          newValue: {
+            revision: after.revision,
+            results: accepted.map(({ id: candidate, changes }) => ({ id: candidate, changes })),
+          },
+        }),
+        log: { event: 'drive_draft_results_accepted', text: 'drive draft results accepted' },
+      });
+    });
   }
 
   start(call: DraftCall, body: StartDraftDto): Promise<DraftBody> {
@@ -297,45 +359,50 @@ export class DriveDraftService {
     );
   }
 
-  // 1 save with its event. `more`: more keys of the old and of the new value. After the commit: 1
-  // log line, never with a value of the body.
-  private async savePart(
+  // `more`: more keys of the old and of the new value of the event.
+  private savePart(
     call: DraftCall,
     id: string,
     part: string,
-    write: (trx: Trx) => Promise<Saved>,
+    write: Change<Saved>['write'],
     more: (draft: DraftRow) => object = () => ({}),
   ): Promise<DraftBody> {
-    const context = call.auditOf({
-      action: 'drive_config_draft.saved',
-      objectType: OBJECT_TYPE,
-      objectId: id,
+    return this.change(call, id, {
+      audit: { action: 'drive_config_draft.saved' },
+      write,
+      values: ({ before, after }) => ({
+        oldValue: { revision: before.revision, ...more(before) },
+        newValue: { driveCode: after.driveCode, part, revision: after.revision, ...more(after) },
+      }),
+      log: { event: 'drive_draft_saved', text: 'drive draft saved', part },
     });
+  }
+
+  // 1 change of the store and its event in 1 transaction. The answer is the draft after it. The log
+  // line comes after the commit.
+  private async change<T>(
+    call: DraftCall,
+    id: string,
+    { audit, write, values, log }: Change<T>,
+  ): Promise<DraftBody> {
+    const context = call.auditOf({ ...audit, objectType: OBJECT_TYPE, objectId: id });
     const answer = await withAuditContext(
       this.runtime.db,
       context,
       async (trx) => {
         const outcome = await write(trx.$extendTables<Tables>());
         if (!outcome.ok) throw httpErrorOf(outcome);
-        const { before, after, sourceContent } = outcome;
-        await addAuditEvent(trx, {
-          ...context,
-          oldValue: { revision: before.revision, ...more(before) },
-          newValue: { driveCode: after.driveCode, part, revision: after.revision, ...more(after) },
-        });
-        return this.bodyOf(trx, { draft: after, sourceContent });
+        await addAuditEvent(trx, { ...context, ...values(outcome) });
+        const read = await readDraft(trx, id);
+        if (read === undefined) throw draftNotFound();
+        return this.bodyOf(trx, read);
       },
       { isolationLevel: 'read committed' },
     );
+    const { text, ...fields } = log;
     this.logger.info(
-      {
-        event: 'drive_draft_saved',
-        accountId: call.actor.id,
-        draftId: id,
-        part,
-        requestId: call.requestId,
-      },
-      'drive draft saved',
+      { ...fields, accountId: call.actor.id, draftId: id, requestId: call.requestId },
+      text,
     );
     return answer;
   }
@@ -383,6 +450,20 @@ export class DriveDraftService {
       );
       return answer;
     });
+  }
+
+  // The texts of a draft and of its source, with the area codes of the database.
+  private async checkInput(
+    db: Db & StaffDb,
+    id: string,
+  ): Promise<{ draft: DraftRow; input: CheckInput }> {
+    const files = await readDraftFiles(db, id);
+    if (files === undefined) throw draftNotFound();
+    const { draft, candidates, openPoints, source } = files;
+    const { driveCode, version, config } = draft;
+    const areaCodes = await areaCodesOf(db);
+    const input = { driveCode, version, config, candidates, openPoints, source, areaCodes };
+    return { draft, input };
   }
 
   private async bodyOf(db: StaffDb, { draft, sourceContent }: DraftRead): Promise<DraftBody> {
