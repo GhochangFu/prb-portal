@@ -34,7 +34,8 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
   the limit of the day. The public OTP route, the contact change and the edit of an application then give
   `429` `daily_limit_reached` (an existing code), and the portal shows a message with the helpdesk contact
   from the site settings. The password reset gives no sign: its page shows the same line about the limit,
-  with the contact, after each code request.
+  with the contact, after each code request. At sign-up, the wait of a refused mobile number or e-mail
+  address ends when the candidate types another valid one (gate finding, TC-R1-122-19).
 
 ## Tasks
 
