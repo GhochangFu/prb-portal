@@ -124,6 +124,8 @@ export interface SendRequest {
   finishedAt: string | null;
   resultCode: string | null;
   expectedVersion: number | null;
+  /** The version is recorded, also when the request still waits: nobody can cancel the send. */
+  versionStored: boolean;
 }
 
 /** The answer of GET /admin/v1/drive-drafts: the open and the sent drafts, the newest change first. */

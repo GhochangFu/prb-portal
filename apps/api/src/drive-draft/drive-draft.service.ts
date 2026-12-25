@@ -150,7 +150,7 @@ function summaryOf(draft: DraftRow, names: Names): DraftSummary {
 }
 
 function requestOf(request: SendView, names: Names): DraftRequest {
-  const { id, state, version, resultCode, expectedVersion } = request;
+  const { id, state, version, resultCode, expectedVersion, versionStored } = request;
   return {
     id,
     state,
@@ -160,6 +160,7 @@ function requestOf(request: SendView, names: Names): DraftRequest {
     finishedAt: request.finishedAt?.toISOString() ?? null,
     resultCode,
     expectedVersion,
+    versionStored,
   };
 }
 

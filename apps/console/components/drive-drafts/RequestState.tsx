@@ -1,6 +1,7 @@
 // The state of the newest send of a draft (R1-108): the time, the wait and the result, each with a
-// text of a closed list. A super admin can cancel a request that waits. The page has no script for
-// the state: the link loads it again. A discarded draft has no result to act on.
+// text of a closed list. A super admin can cancel a request that waits, but not when its version is
+// already recorded (R31). The page has no script for the state: the link loads it again. A discarded
+// draft has no result to act on.
 import { Button, Notice, type NoticeTone } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
@@ -50,7 +51,10 @@ export function RequestState({
           <a href={page}>{DRAFT_TEXT.requestReload}</a>
         </p>
       ) : null}
-      {request.state === 'queued' && cancelToken !== null ? (
+      {request.state === 'queued' && request.versionStored ? (
+        <p>{DRAFT_TEXT.cancelStored(request.version)}</p>
+      ) : null}
+      {request.state === 'queued' && !request.versionStored && cancelToken !== null ? (
         <form method="post" action={`${page}/act`}>
           <input type="hidden" name="action" value="cancel" />
           <input type="hidden" name="token" value={cancelToken} />

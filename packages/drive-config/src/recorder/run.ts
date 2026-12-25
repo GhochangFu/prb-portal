@@ -116,6 +116,8 @@ interface Run {
   request: ClaimedRequest;
   /** Aborted: the run is too long, or the recorder stops. The run then writes nothing more. */
   signal: AbortSignal;
+  /** The version of the request is in the table. A fault then never puts the request back (R31). */
+  versionStored: boolean;
 }
 
 function hashOf(text: string): string {
@@ -323,6 +325,7 @@ async function insertRecord(run: Run, record: Version, hooks: RunHooks): Promise
     if ('code' in result) {
       return refuse(result.code);
     }
+    run.versionStored = true;
     if (result.recorded) {
       await hooks.onStep?.('version-inserted');
       return RECORDED;
@@ -350,6 +353,7 @@ async function decide(run: Run, context: RunContext): Promise<RequestEnd> {
   // Before the limit of the tries: a recorded version never has an open draft (R18).
   const stored = await storedVersion(db, request);
   if (stored !== 'none') {
+    run.versionStored = stored === 'equal';
     return stored === 'equal' ? RECORDED : refuse('version_conflict');
   }
   if (request.attempts > MAX_ATTEMPTS) {
@@ -392,7 +396,8 @@ function requestFields(request: ClaimedRequest | undefined) {
 /** 1 call of `runOnce`. */
 interface Attempt {
   stop: AbortController;
-  request: ClaimedRequest | undefined;
+  /** After the claim. */
+  claimed: Run | undefined;
   work?: Promise<RunResult>;
 }
 
@@ -454,8 +459,8 @@ export async function openRecorderWith(
     if (request === undefined) {
       return { kind: 'idle' };
     }
-    attempt.request = request;
-    const end = await decide({ db: pinned, request, signal }, context);
+    attempt.claimed = { db: pinned, request, signal, versionStored: false };
+    const end = await decide(attempt.claimed, context);
     signal.throwIfAborted();
     await endRequest(pinned, request, end);
     const { state, code } = end;
@@ -476,7 +481,7 @@ export async function openRecorderWith(
       if (attempt.stop.signal.aborted) {
         return { kind: 'fault' };
       }
-      const { request } = attempt;
+      const request = attempt.claimed?.request;
       if (error instanceof RequestLost) {
         log({ event: 'recorder_request_lost', level: 'warn', ...requestFields(request) });
         return { kind: 'lost' };
@@ -487,8 +492,9 @@ export async function openRecorderWith(
         ...requestFields(request),
         ...errorFields(error),
       });
-      if (request !== undefined) {
-        // With no connection the claim gets old, and a later run takes the request.
+      if (request !== undefined && attempt.claimed?.versionStored === false) {
+        // With no connection the claim gets old, and a later run takes the request. The claim also
+        // stays when the version is recorded: a later run ends the request as recorded (R31).
         await requeueRequest(pool, request).catch(() => undefined);
       }
       return { kind: 'fault' };
@@ -501,7 +507,7 @@ export async function openRecorderWith(
         return { kind: 'idle' };
       }
       const stop = new AbortController();
-      const attempt: Attempt = { stop, request: undefined };
+      const attempt: Attempt = { stop, claimed: undefined };
       const work = run(db, attempt);
       attempt.work = work;
       present = attempt;
@@ -513,7 +519,11 @@ export async function openRecorderWith(
       if (!stop.signal.aborted) {
         // The run is too long (R28): its connection can be dead, so the next run has a new pool.
         stop.abort();
-        log({ event: 'recorder_run_timeout', level: 'error', ...requestFields(attempt.request) });
+        log({
+          event: 'recorder_run_timeout',
+          level: 'error',
+          ...requestFields(attempt.claimed?.request),
+        });
         drop(db);
         db = open();
       }

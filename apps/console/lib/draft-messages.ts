@@ -331,6 +331,8 @@ export const DRAFT_TEXT = {
   requestReload: 'Show the state again',
   cancelHelp: 'You can cancel the send until the record starts. The draft is then open again.',
   cancelButton: 'Cancel the send',
+  cancelStored: (version: number) =>
+    `Version ${String(version)} is recorded, so nobody can cancel the send. The system ends the request in some minutes.`,
   // The notices after an action.
   notices: {
     started: 'The draft is started.',
@@ -350,7 +352,7 @@ export const DRAFT_TEXT = {
     changed:
       'Another person changed this draft after you opened the page. Your action is not done. Look at the draft, then try again.',
     'send-closed':
-      'The send cannot be cancelled now: the record started, or a newer send is there. Nothing changed.',
+      'The send cannot be cancelled now: the record started, the version is recorded, or a newer send is there. Nothing changed.',
     'version-free': 'The version of this draft is still free. Nothing changed.',
     'drive-exists':
       'This drive has a version now, and this draft comes from another drive. Discard this draft and start a new one from the last version of this drive.',

@@ -21,6 +21,8 @@ export interface SendView {
   finishedAt: Date | null;
   resultCode: ResultCode | null;
   expectedVersion: number | null;
+  /** The version is in the table with the content of the request: nobody can cancel the send. */
+  versionStored: boolean;
 }
 
 function hashOf(text: string): string {
@@ -89,7 +91,9 @@ async function setDraftState(trx: Trx, id: string, state: DraftState): Promise<v
 
 /**
  * Cancels the named request while it waits, and opens the draft again. The page names the request,
- * so an old page cannot cancel a newer one (R11).
+ * so an old page cannot cancel a newer one (R11). A request can also wait when its version is already
+ * recorded, for example after a commit with an unknown result: then nobody can cancel it, because a
+ * recorded version never has an open draft (R18, R31).
  */
 export async function cancelSend(
   trx: Trx,
@@ -106,13 +110,23 @@ export async function cancelSend(
   if (row.state !== 'sent') {
     return refuse('config_draft_send_closed');
   }
-  // A trigger sets the end time. An update that waited for a claim finds the state `running`.
-  const cancelled = await sql`update drive_config_record_request set state = 'cancelled'
-    where id = ${requestId} and draft_id = ${id} and state = 'queued'
-    returning id`.execute(trx);
-  if (cancelled.rows.length === 0) {
+  // The lock first: a read that waited for a claim or for a commit finds the state after it. The
+  // version has an own statement, so it sees each commit before the lock.
+  const waiting = await sql`select 1 from drive_config_record_request
+    where id = ${requestId} and draft_id = ${id} and state = 'queued' for update`.execute(trx);
+  if (waiting.rows.length === 0) {
     return refuse('config_draft_send_closed');
   }
+  const stored = await sql`select 1 from drive_config_record_request r
+    join drive_config_version v on v.drive_code = r.drive_code and v.version = r.version
+      and v.content_hash = r.content_hash
+    where r.id = ${requestId}`.execute(trx);
+  if (stored.rows.length > 0) {
+    return refuse('config_draft_send_closed');
+  }
+  // A trigger sets the end time.
+  await sql`update drive_config_record_request set state = 'cancelled'
+    where id = ${requestId}`.execute(trx);
   await setDraftState(trx, id, 'open');
   const { draft } = await presentDraft(trx, id);
   return { ok: true, draft };
@@ -129,6 +143,7 @@ interface SendColumns {
   finished_at: Date | null;
   result_code: ResultCode | null;
   expected_version: number | null;
+  version_stored: boolean;
 }
 
 /**
@@ -150,7 +165,9 @@ export async function readSend(
       (select max(v.version) from drive_config_version v where v.drive_code = ${driveCode})
         as highest,
       r.id::text as id, r.state, r.version, r.requested_by::text as requested_by, r.requested_at,
-      r.finished_at, r.result_code, r.expected_version
+      r.finished_at, r.result_code, r.expected_version,
+      exists (select 1 from drive_config_version v where v.drive_code = r.drive_code
+        and v.version = r.version and v.content_hash = r.content_hash) as version_stored
     from (select 1) one
     left join lateral (select * from drive_config_record_request q where q.draft_id = ${id}
       order by q.requested_at desc, q.id desc limit 1) r on true`.execute(db);
@@ -173,6 +190,7 @@ export async function readSend(
             finishedAt: row.finished_at,
             resultCode: row.result_code,
             expectedVersion: row.expected_version,
+            versionStored: row.version_stored,
           },
     database: row.drive_state ?? 'none',
     newerVersion: state !== 'recorded' && highest > known ? highest : null,

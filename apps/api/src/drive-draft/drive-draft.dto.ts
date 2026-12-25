@@ -427,7 +427,7 @@ export interface DraftSummary {
 
 export interface DraftRequest extends Pick<
   SendView,
-  'id' | 'state' | 'version' | 'resultCode' | 'expectedVersion'
+  'id' | 'state' | 'version' | 'resultCode' | 'expectedVersion' | 'versionStored'
 > {
   requestedBy: Person;
   requestedAt: string;
