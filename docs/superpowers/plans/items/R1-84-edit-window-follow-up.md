@@ -25,7 +25,8 @@ EFR in any file. See "Owner questions".
   between the migration and the first copy run only.
 - **D5 Own version.** The list reads the configuration of the version of the row for the edit window.
   The names and the application window stay those of the published version. An own version that is not
-  readable gives no edit link and the present log line.
+  readable gives no edit link and the present log line. A published version that is not readable also
+  gives no edit link, because the edit page answers `404` in that state.
 - **D6 Dashboard.** Its check of the edits that are left (R1-97 D-11) stays: the summary can be some
   seconds old after an edit.
 - **D7 Upload routes.** `POST …/application/edit/files` (the version, the changes, the slot, the file

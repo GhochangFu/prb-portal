@@ -161,7 +161,7 @@ describe('applicationItemOf and the edit window (R1-22)', () => {
   }
 
   function hasEditLink(row: CandidateApplicationRow, own: DriveFacts | undefined): boolean {
-    const { nextAction } = applicationItemOf(row, undefined, own, new Date(E_MID));
+    const { nextAction } = applicationItemOf(row, own, own, new Date(E_MID));
     expect(nextAction).toMatchObject({ kind: 'download', href: PDF });
     return 'edit' in nextAction;
   }
@@ -206,5 +206,11 @@ describe('applicationItemOf and the edit window (R1-22)', () => {
       kind: 'continue',
       href: `/drives/${CODE}/apply`,
     });
+  });
+
+  it('TC-R1-86-04 no published version that is readable: no edit link', async () => {
+    const own = await windowFacts(1);
+    const { nextAction } = applicationItemOf(SUBMITTED, undefined, own, new Date(E_MID));
+    expect(nextAction).toStrictEqual({ kind: 'download', href: PDF });
   });
 });

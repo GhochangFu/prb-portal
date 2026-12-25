@@ -15,6 +15,8 @@ import {
   body,
   editDrive,
   editToken,
+  ev,
+  expectCode,
   laterVersion,
   moveTo,
   plus,
@@ -59,6 +61,28 @@ async function moveToVersion2(w: ProfileWorld, accountId: string): Promise<void>
     const result = await client.query(
       'update public.application set config_version = 2, rules_version = $2 where candidate_id = $1',
       [accountId, `${DE}.v2`],
+    );
+    expect(result.rowCount).toBe(1);
+  });
+}
+
+// The published version 2 of the drive, whose stored content is not a drive configuration.
+async function breakVersion2(w: ProfileWorld): Promise<void> {
+  await w.pg.guardOff('prb_central', async (client) => {
+    const result = await client.query(
+      "update public.drive_config_version set content = '{}', content_hash = encode(sha256('{}'), 'hex') where drive_code = $1 and version = 2",
+      [DE],
+    );
+    expect(result.rowCount).toBe(1);
+  });
+}
+
+// The version of the application in the summary only.
+async function setSummaryVersion(w: ProfileWorld, version: number): Promise<void> {
+  await withAdmin(w.pg, 'prb_central', async (client) => {
+    const result = await client.query(
+      'update public.candidate_summary set config_version = $2 where drive_code = $1 and candidate_id is not null',
+      [DE, version],
     );
     expect(result.rowCount).toBe(1);
   });
@@ -121,6 +145,27 @@ describe('the edit link of "My applications"', () => {
     await moveTo(w, c, a, E_MID);
     expect(await linkOf(w, c, a.cookie, DE)).toBe(`/drives/${DE}/apply?section=edit`);
     await moveToVersion2(w, a.id);
+    expect(await linkOf(w, c, a.cookie, DE)).toBeUndefined();
+  });
+
+  it('TC-R1-86-03 an own version that is not readable: no link from the open window of the published version', async () => {
+    const { w, c } = await setup(DE);
+    const a = await submittedOn(w, c, DE, E1);
+    await moveTo(w, c, a, E_MID);
+    const href = `/drives/${DE}/apply?section=edit`;
+    expect(await linkOf(w, c, a.cookie, DE)).toBe(href);
+    await setSummaryVersion(w, 99);
+    expect(await linkOf(w, c, a.cookie, DE)).toBeUndefined();
+  });
+
+  it('TC-R1-86-04 a published version that is not readable: no edit link, as the edit page gives 404', async () => {
+    const { w, c } = await setup(DE);
+    const a = await submittedOn(w, c, DE, E1);
+    await seedVersion(w, { code: DE, version: 2, edit: setWindow({}) });
+    await moveTo(w, c, a, E_MID);
+    expect(await linkOf(w, c, a.cookie, DE)).toBe(`/drives/${DE}/apply?section=edit`);
+    await breakVersion2(w);
+    expectCode(await ev(c, a.cookie, DE), 404, 'drive_not_found');
     expect(await linkOf(w, c, a.cookie, DE)).toBeUndefined();
   });
 });
