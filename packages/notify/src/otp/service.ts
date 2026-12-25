@@ -166,9 +166,9 @@ export function createOtpService(deps: {
         await commands.otpRequest(
           otpStateKey(target.purpose, target.recipientHash),
           otpCooldownKey(target.purpose, target.recipientHash),
-          otpRecipientCounterKey(target.recipientHash, recipientWindow),
+          otpRecipientCounterKey(target.purpose, target.recipientHash, recipientWindow),
           otpIpCounterKey('req', ipHash, ipWindow),
-          otpRecipientDayCounterKey(target.recipientHash, day.number),
+          otpRecipientDayCounterKey(target.purpose, target.recipientHash, day.number),
           nowMs,
           nowMs + config.resendCooldownSeconds * MS,
           config.recipientLimit,

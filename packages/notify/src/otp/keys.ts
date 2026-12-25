@@ -18,13 +18,28 @@ export function otpCooldownKey(purpose: Purpose, recipientHash: string): string 
     : `otp:cooldown:${recipientHash}`;
 }
 
-export function otpRecipientCounterKey(recipientHash: string, windowNumber: number): string {
-  return `otp:rcpt:${recipientHash}:${String(windowNumber)}`;
+// The 2 password resets have their own counts of accepted requests (R1-122). All other purposes
+// have 1 count together, with no name in the key.
+function countGroup(purpose: Purpose): string {
+  return purpose === 'password_reset' || purpose === 'staff_password_reset' ? `${purpose}:` : '';
 }
 
-// The accepted requests of 1 recipient in 1 Indian day (R1-122), for all purposes but contact_request.
-export function otpRecipientDayCounterKey(recipientHash: string, windowNumber: number): string {
-  return `otp:rcpt-day:${recipientHash}:${String(windowNumber)}`;
+export function otpRecipientCounterKey(
+  purpose: Purpose,
+  recipientHash: string,
+  windowNumber: number,
+): string {
+  return `otp:rcpt:${countGroup(purpose)}${recipientHash}:${String(windowNumber)}`;
+}
+
+// The accepted requests of 1 recipient in 1 Indian day (R1-122), in the same groups. contact_request
+// has its own limits (pair.service.ts).
+export function otpRecipientDayCounterKey(
+  purpose: Purpose,
+  recipientHash: string,
+  windowNumber: number,
+): string {
+  return `otp:rcpt-day:${countGroup(purpose)}${recipientHash}:${String(windowNumber)}`;
 }
 
 // The keyed hash of the IP limit key of an address: lower-case hex of HMAC-SHA256(hmacKey,

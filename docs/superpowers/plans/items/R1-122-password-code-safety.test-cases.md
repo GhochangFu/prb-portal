@@ -39,4 +39,4 @@ Changed older cases:
 - TC-R1-05-01, -02 and -03 and the lists of the settings get `OTP_RECIPIENT_DAY_LIMIT`.
 - TC-R1-122-10: the code of the answer is `daily_limit_reached`.
 - TC-R1-104-32, -48, -49 and -50, and TC-R1-35-25: the help text and the portal server have the new setting.
-- TC-R1-05-29 (service and OTP service): the 5 codes of 1 hour are of purposes with 1 count together.
+- TC-R1-05-29 (service and OTP service) and TC-R1-05-39: the 5 codes of 1 hour are of purposes with 1 count together.

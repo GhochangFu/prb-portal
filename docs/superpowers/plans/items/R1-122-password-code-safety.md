@@ -17,16 +17,16 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
   R1-120.
 - **D3 Wait time.** The code request of `password_reset` has its own wait time, with the same length
   (`OTP_RESEND_COOLDOWN_SECONDS`) and its own key. Each other purpose keeps the present key, so a wait
-  that runs during the deployment stays. The staff reset does not change.
+  that runs during the deployment stays. The wait time of the staff reset does not change.
   The public OTP route also takes the purpose `password_reset` (the portal does not use it). There a
   limit now gives the same answer as an accepted request, as the reset route of the API does (owner
   answer Q17 of R1-06).
 - **D4 Limit of the day.** A new setting `OTP_RECIPIENT_DAY_LIMIT` (1 to 100, default 15). The day is the
-  Indian day (from 00:00 IST), as for the day limits of the password change and the contact change. It
-  counts the codes of all purposes of 1 recipient but `contact_request`. The same atomic script checks it, so a refused request
+  Indian day (from 00:00 IST), as for the day limits of the password change and the contact change. The same atomic script checks it, so a refused request
   changes no key. The limits of the R1-105 codes (staff change of contact details,
-  `contact_request`) do not change. The owner decided 15 codes for
-  1 recipient, so the reset and the other purposes share the counts of 1 hour and of 1 day.
+  `contact_request`) do not change. The owner decided (2026-12-25)
+  separate counts of 1 hour and of 1 day for the candidate reset and for the staff reset. All other
+  purposes have 1 count together, with the present keys. Each count has the same 2 limits.
 - **D5 Countdown.** A wait can now be longer than 1 hour. The 2 countdowns show hours from 1 hour.
 - **D6 Help page (owner decision of 2026-12-25).** The help text also names the limit of the day. The portal
   server reads `OTP_RECIPIENT_DAY_LIMIT`, as the other settings of R1-104. The English text is version 5.
@@ -55,4 +55,6 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
       screen of the portal.
 - [x] **Task 8 (help page):** TC-R1-122-18. `portal-env.ts`, `text-values.ts`, `help.json`, `.env.example`,
       the README.
+- [x] **Task 9 (separate counts, gate finding):** TC-R1-122-20, -21. `packages/notify/src/otp/keys.ts`,
+      `service.ts`, `SignUpFlow.tsx`, the README.
 - [x] **Task 6:** the item gate, then the draft pull request.

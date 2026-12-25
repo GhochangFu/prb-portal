@@ -555,7 +555,7 @@ export function SignUpFlow({
               required
               maxLength={400}
               defaultValue={details.name}
-              readOnly={locked}
+              readOnly={locked || sendBusy.busy}
             />
             <DateOfBirth
               id="dob"
@@ -566,7 +566,7 @@ export function SignUpFlow({
               error={fieldErrors.dob}
               required
               defaultValue={{ day: details.day, month: details.month, year: details.year }}
-              readOnly={locked}
+              readOnly={locked || sendBusy.busy}
             />
             <TextField
               id="mobile"
@@ -583,7 +583,7 @@ export function SignUpFlow({
               required
               maxLength={20}
               defaultValue={details.mobile}
-              readOnly={locked}
+              readOnly={locked || sendBusy.busy}
             />
             {locked ? changeButton() : sendButton()}
           </form>
@@ -622,7 +622,7 @@ export function SignUpFlow({
               spellCheck={false}
               required
               maxLength={320}
-              readOnly={emailLocked}
+              readOnly={emailLocked || sendBusy.busy}
             />
             {emailLocked ? changeButton() : sendButton()}
           </form>

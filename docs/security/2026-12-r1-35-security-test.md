@@ -164,7 +164,8 @@ The lead gives the numbers. The order is the severity.
   row before the EFR go-live. **Answer: B, built with R1-122.**
 - **Q2. Codes for 1 recipient in 1 day (low).** The limit is 5 codes in 1 hour, with 5 tries each. There is no limit for a day. A: keep
   it. B: add a limit for a day, for example 15 codes. Recommendation: B. It limits the guesses and the SMS cost.
-  **Answer: B with 15 codes, built with R1-122.**
+  **Answer: B with 15 codes, built with R1-122. The candidate reset, the staff reset and all other purposes together
+  each have their own count (2026-12-25).**
 - **Q3. Re-check after a corrigendum (low).** The approval of the re-check list needs another role than the publication, but it does not
   compare the persons. If the role of a person changes between the 2 steps, 1 person can do both. A: keep it. B: refuse the
   person who prepared or published the version. Recommendation: B, with R1-108 or after it.
