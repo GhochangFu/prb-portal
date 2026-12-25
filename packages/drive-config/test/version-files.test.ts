@@ -154,6 +154,7 @@ describe('the files of a recorded version', () => {
       await none(CODE, 1_000_000, name);
     }
     // A version with no test set, then a test set with no open points.
+    await w.setDrive(NEW_CODE, 'ready');
     await w.addVersion(NEW_CODE, 1);
     expect((await fileOf(NEW_CODE, 1, 'config')).fileName).toBe('v1.json');
     await none(NEW_CODE, 1, 'candidates');

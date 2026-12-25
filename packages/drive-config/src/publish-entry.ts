@@ -27,6 +27,8 @@ export {
 export type { RecheckExportItem, RecheckExportList } from './publish/recheck-export.js';
 export { draftWritersOf, versionOrigin } from './draft/writers.js';
 export type { VersionKey } from './draft/writers.js';
+export { readVersionFile } from './publish/files.js';
+export type { VersionFileName } from './publish/files.js';
 export { labelsOf } from './publish/labels.js';
 export type { ConfigLabels, LabelText } from './publish/labels.js';
 export { seatMatrixView } from './publish/seat-matrix-view.js';

@@ -11,6 +11,7 @@
 // line and 500 with no detail. The service reads the application port (the re-check of a
 // corrigendum) only outside a transaction, so a slow port holds no lock and no connection; the
 // store compares the result of the port with the rows again under the lock.
+import { createHash } from 'node:crypto';
 import {
   ForbiddenException,
   HttpException,
@@ -37,6 +38,7 @@ import {
   readRecheck,
   readRecheckMarker,
   readVersionConfig,
+  readVersionFile,
   recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
@@ -58,6 +60,7 @@ import {
   type Refusal,
   type Trx,
   type VersionEntry,
+  type VersionFileName,
   type VersionKey,
 } from '@prb/drive-config/publish';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
@@ -70,6 +73,7 @@ import {
   type StaffAccount,
   type StaffGrant,
 } from '@prb/staff';
+import type { Response } from 'express';
 import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
@@ -103,6 +107,21 @@ const MAX_REASON = 1000;
 const READ_ROLES: readonly string[] = PERMISSIONS[PERMISSION].roles;
 // The most entries of each list of the re-check answer (route 9, planner decision P9).
 const RECHECK_LIST_LIMIT = 1000;
+
+// The files of a recorded version that can go out (R1-108): a closed list.
+const FILE_NAMES: readonly string[] = [
+  'config',
+  'candidates',
+  'open-points',
+] satisfies VersionFileName[];
+
+function isFileName(name: string): name is VersionFileName {
+  return FILE_NAMES.includes(name);
+}
+
+function fileNotFound(): CodedHttpException {
+  return new CodedHttpException(404, 'file_not_found');
+}
 
 // The plan of the publish of a version after a published version.
 type CorrigendumPlan = Extract<PublishPlan, { kind: 'corrigendum' | 'renew' }>;
@@ -642,6 +661,52 @@ export class DrivePublishService {
       );
       return { driveCode, version, state: 'recheck_refused' };
     });
+  }
+
+  // Route 14 (R1-108, owner answer Q3 (a)): 1 file of a recorded version, for git. A name outside the
+  // closed list, or a version with no such file: 404 file_not_found. 1 audit event
+  // drive_config.file_downloaded, which is committed before the first byte goes out.
+  async file(
+    call: PublishCall,
+    driveCode: string,
+    versionText: string,
+    name: string,
+    res: Response,
+  ): Promise<void> {
+    checkDriveCode(driveCode);
+    const version = versionNumber(versionText);
+    if (!isFileName(name)) throw fileNotFound();
+    const { fileName, bytes } = await this.guarded(call, driveCode, version, () =>
+      withAudit(
+        this.runtime.db,
+        call.auditOf({
+          action: 'drive_config.file_downloaded',
+          ...objectOf(driveCode, version),
+        }),
+        async (trx) => {
+          const file = await readVersionFile(trx, { driveCode, version, name });
+          if (file !== undefined) return file;
+          const list = await listVersions(trx, driveCode);
+          if (!list.ok) throw this.refused(call, list, driveCode, version);
+          throw list.versions.some((entry) => entry.version === version)
+            ? fileNotFound()
+            : coded('version_not_found');
+        },
+        {
+          newValue: (file) => ({
+            name,
+            sha256: createHash('sha256').update(file.bytes).digest('hex'),
+          }),
+        },
+      ),
+    );
+    res.status(200);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Content-Length', bytes.byteLength);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(bytes);
   }
 
   // The publish of a corrigendum, after the plan: the re-check list through the port, then the store
