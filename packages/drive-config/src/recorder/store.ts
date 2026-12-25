@@ -1,17 +1,19 @@
 // The SQL of the recorder (R1-108), for the login prb_recorder. Lock order: the draft row first,
 // then the request row; the claim and the insert of a version lock only the request row. The
-// triggers of 0038 guard each state again.
+// triggers of 0038 guard each state again. The claimed `attempts` value is the fence: a run writes
+// only while the request has this value and the state `running`.
 import { withAudit, withAuditContext } from '@prb/audit';
 import { DRIVE_LIMITS } from '@prb/drives';
 import { sql } from 'kysely';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { SourceTexts } from '../draft/results.js';
 import { LOCK_KEY } from '../record-version.js';
 import type { CentralTables, DraftState, ResultCode } from '../tables.js';
 
 type Db = Kysely<CentralTables>;
+type Trx = Transaction<CentralTables>;
 
-/** A request that this run claimed. `attempts` counts this run. */
+/** A request that this run claimed. `attempts` is the fence. */
 export interface ClaimedRequest {
   id: string;
   draftId: string;
@@ -27,12 +29,19 @@ export interface ClaimedRequest {
   attempts: number;
 }
 
+/** Another run has the request now, or it has an end: this run writes nothing more. */
+export class RequestLost extends Error {
+  constructor() {
+    super('the request belongs to another run');
+  }
+}
+
 const SYSTEM = { actorId: null, actorRole: 'system', ip: null } as const;
 const READ_COMMITTED = { isolationLevel: 'read committed' } as const;
 
 /**
- * Claims the next waiting request. The commit comes before any text is read, so a run that kills the
- * process is counted. No audit event (R19).
+ * Claims the next request: a waiting one, or one whose run stopped 10 minutes ago. The commit comes
+ * before any text is read, so a run that kills the process is counted. No audit event (R19).
  */
 export function claimRequest(db: Db): Promise<ClaimedRequest | undefined> {
   return withAuditContext(
@@ -41,7 +50,8 @@ export function claimRequest(db: Db): Promise<ClaimedRequest | undefined> {
     async (trx) => {
       const result = await sql<ClaimedRequest>`with next as materialized (
           select id from drive_config_record_request
-          where state = 'queued' and next_attempt_at <= now()
+          where (state = 'queued' and next_attempt_at <= now())
+            or (state = 'running' and claimed_at < now() - interval '10 minutes')
           order by next_attempt_at, id
           for update skip locked limit 1)
         update drive_config_record_request r
@@ -52,6 +62,22 @@ export function claimRequest(db: Db): Promise<ClaimedRequest | undefined> {
           r.candidates_hash as "candidatesHash", r.open_points_hash as "openPointsHash",
           r.requested_by::text as "requestedBy", r.reason, r.attempts`.execute(trx);
       return result.rows[0];
+    },
+    READ_COMMITTED,
+  );
+}
+
+/** A fault that can end: the request waits again, longer after each try. No audit event (R19). */
+export function requeueRequest(db: Db, request: ClaimedRequest): Promise<void> {
+  return withAuditContext(
+    db,
+    { ...SYSTEM, requestId: request.id },
+    async (trx) => {
+      await sql`update drive_config_record_request
+        set state = 'queued', next_attempt_at = now() + attempts * interval '1 minute'
+        where id = ${request.id} and state = 'running' and attempts = ${request.attempts}`.execute(
+        trx,
+      );
     },
     READ_COMMITTED,
   );
@@ -133,13 +159,26 @@ export async function readSourceVersion(
 /** The lock of all records of 1 drive, as the command takes it. It ends with the connection. */
 export async function lockDrive(db: Db, driveCode: string): Promise<void> {
   await sql`select set_config('lock_timeout', '120s', false)`.execute(db);
-  await sql`select pg_advisory_lock(${sql.lit(LOCK_KEY)}, hashtext(${driveCode}))`.execute(db);
+  await sql`select pg_advisory_lock(${LOCK_KEY}::int, hashtext(${driveCode}))`.execute(db);
 }
 
 export async function unlockDrive(db: Db, driveCode: string): Promise<void> {
-  await sql`select pg_advisory_unlock(${sql.lit(LOCK_KEY)}, hashtext(${driveCode}))`
+  await sql`select pg_advisory_unlock(${LOCK_KEY}::int, hashtext(${driveCode}))`
     .execute(db)
     .catch(() => undefined);
+}
+
+/**
+ * The fence in the transaction of the insert (R26): until its end, no other run can claim the
+ * request or give it an end. Throws RequestLost.
+ */
+export async function holdRequest(trx: Trx, request: ClaimedRequest): Promise<void> {
+  const result = await sql`select 1 from drive_config_record_request
+    where id = ${request.id} and state = 'running' and attempts = ${request.attempts}
+    for update`.execute(trx);
+  if (result.rows.length === 0) {
+    throw new RequestLost();
+  }
 }
 
 /** The end of a request. `code` is null only for `recorded`; `expected` only for a gap. */
@@ -149,6 +188,7 @@ export type RequestEnd =
 
 /**
  * Ends the request and moves the draft, with 1 audit event that names the sender and the request.
+ * Throws RequestLost when another run has the request.
  */
 export async function endRequest(db: Db, request: ClaimedRequest, end: RequestEnd): Promise<void> {
   const { driveCode, version } = request;
@@ -176,10 +216,10 @@ export async function endRequest(db: Db, request: ClaimedRequest, end: RequestEn
       const ended = await sql`update drive_config_record_request
         set state = ${end.state}, finished_at = clock_timestamp(), result_code = ${end.code},
           expected_version = ${end.expected}
-        where id = ${request.id} and state = 'running'
+        where id = ${request.id} and state = 'running' and attempts = ${request.attempts}
         returning id`.execute(trx);
       if (draft === undefined || ended.rows.length === 0) {
-        throw new Error('recorder: no running request');
+        throw new RequestLost();
       }
       // `draft_not_sent`: the draft is not the one of the request, so it does not change.
       if (draft.present) {

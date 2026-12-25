@@ -16,11 +16,14 @@ import type { CentralTables, ResultCode } from '../tables.js';
 import type { CheckAnswer, CheckTask } from './check.js';
 import type { RecorderSettings } from './settings.js';
 import {
+  RequestLost,
   claimRequest,
   endRequest,
+  holdRequest,
   lockDrive,
   readRequestDraft,
   readSourceVersion,
+  requeueRequest,
   storedVersion,
   unlockDrive,
 } from './store.js';
@@ -31,8 +34,12 @@ type Db = Kysely<CentralTables>;
 /** The tries of 1 request. The next claim ends it. */
 const MAX_ATTEMPTS = 5;
 const CHECK_TIMEOUT_MS = 60_000;
+/** Less than the 10 minutes after which another run can claim the request (R28). */
+const RUN_TIMEOUT_MS = 8 * 60_000;
 /** More than the lock wait of `lockDrive`. */
 const STATEMENT_TIMEOUT_MS = 150_000;
+/** The time that `close` gives to the present run. */
+const CLOSE_TIMEOUT_MS = 8_000;
 /** The heap of the worker thread. */
 const CHECK_MEMORY_MB = 512;
 
@@ -60,6 +67,10 @@ export type RecorderLog = (line: {
 
 export type RunResult =
   | { kind: 'idle' }
+  /** The request stays, and a later run tries again. */
+  | { kind: 'fault' }
+  /** Another run has the request. */
+  | { kind: 'lost' }
   | {
       kind: 'done';
       requestId: string;
@@ -71,13 +82,16 @@ export interface RecorderDeps {
   log: RecorderLog;
   /** Default: 60 s. */
   checkTimeoutMs?: number;
+  /** Default: 8 minutes. */
+  runTimeoutMs?: number;
   /** The file of the worker thread; the tests run it from `dist`. */
   workerUrl?: URL;
 }
 
 export interface Recorder {
-  /** Takes at most 1 request. Call it again only after its end. */
+  /** Takes at most 1 request. Call it again only after its end. It never rejects. */
   runOnce(): Promise<RunResult>;
+  /** Waits at most 8 s for the present run, then stops it: its request gets a new try later. */
   close(): Promise<void>;
 }
 
@@ -100,6 +114,8 @@ export interface RunHooks {
 interface Run {
   db: Db;
   request: ClaimedRequest;
+  /** Aborted: the run is too long, or the recorder stops. The run then writes nothing more. */
+  signal: AbortSignal;
 }
 
 function hashOf(text: string): string {
@@ -125,6 +141,20 @@ function errorFields(error: unknown): { code: string } | { sqlState: string } {
     }
   }
   return { code: isUnavailable(error) ? 'connection_lost' : 'unexpected_error' };
+}
+
+/** The value of the work, or `null` when it is not there after `ms` or at the abort. */
+function bounded<T>(work: Promise<T>, ms: number, signal?: AbortSignal): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const stop = (): void => {
+      resolve(null);
+    };
+    const timer = setTimeout(stop, ms);
+    signal?.addEventListener('abort', stop, { once: true });
+    void work.then(resolve, reject).finally(() => {
+      clearTimeout(timer);
+    });
+  });
 }
 
 /** Steps 2 and 3: the draft is the one that the sender sent. */
@@ -193,10 +223,10 @@ async function sourceTexts(run: Run, draft: RequestDraft): Promise<SourceTexts |
  */
 function checkInThread(
   task: CheckTask,
-  options: { url: URL; timeoutMs: number },
+  options: { url: URL; timeoutMs: number; signal: AbortSignal },
 ): Promise<CheckAnswer> {
-  const { url, timeoutMs } = options;
-  return new Promise((resolve) => {
+  const { url, timeoutMs, signal } = options;
+  return new Promise((resolve, reject) => {
     const thread = new Worker(url, {
       workerData: task,
       env: {},
@@ -206,13 +236,19 @@ function checkInThread(
     });
     const stop = (): void => {
       clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
       void thread.terminate();
     };
     const fail = (): void => {
       stop();
       resolve({ ok: false, code: 'check_timeout' });
     };
+    const abort = (): void => {
+      stop();
+      reject(new Error('the run stopped'));
+    };
     const timer = setTimeout(fail, timeoutMs);
+    signal.addEventListener('abort', abort, { once: true });
     thread.on('message', (answer: CheckAnswer) => {
       stop();
       resolve(answer);
@@ -238,8 +274,9 @@ async function checkTexts(
   texts: { draft: SourceTexts; source: SourceTexts },
   context: RunContext,
 ): Promise<CheckAnswer> {
-  const { request } = run;
+  const { request, signal } = run;
   const masters = await listAreaMasters(run.db as unknown as Kysely<unknown>);
+  signal.throwIfAborted();
   const answer = await checkInThread(
     {
       driveCode: request.driveCode,
@@ -250,7 +287,7 @@ async function checkTexts(
         subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
       },
     },
-    { url: context.workerUrl, timeoutMs: context.checkTimeoutMs },
+    { url: context.workerUrl, timeoutMs: context.checkTimeoutMs, signal },
   );
   // The stored text is the canonical one, so the loader must give its hash.
   return answer.ok && answer.contentHash !== request.contentHash
@@ -258,10 +295,11 @@ async function checkTexts(
     : answer;
 }
 
-/** Step 8: the insert of the version, below the lock of the drive. */
+/** Step 8: the insert of the version, below the lock of the drive and with the fence. */
 async function insertRecord(run: Run, record: Version, hooks: RunHooks): Promise<RequestEnd> {
-  const { db, request } = run;
+  const { db, request, signal } = run;
   const { driveCode } = request;
+  signal.throwIfAborted();
   await lockDrive(db, driveCode);
   try {
     const state = await driveState(db, driveCode);
@@ -274,6 +312,10 @@ async function insertRecord(run: Run, record: Version, hooks: RunHooks): Promise
       reason: request.reason,
       requestId: request.id,
       backfill: false,
+      before: async (trx) => {
+        await holdRequest(trx, request);
+        signal.throwIfAborted();
+      },
     });
     if ('expected' in result) {
       return refuse('version_gap', result.expected);
@@ -294,7 +336,7 @@ async function insertRecord(run: Run, record: Version, hooks: RunHooks): Promise
 
 /** Steps 2 to 8: the end of a claimed request. */
 async function decide(run: Run, context: RunContext): Promise<RequestEnd> {
-  const { db, request } = run;
+  const { db, request, signal } = run;
   const { driveCode, version } = request;
   const draft = await readRequestDraft(db, request.draftId);
   const problem = draftProblem(request, draft);
@@ -323,6 +365,7 @@ async function decide(run: Run, context: RunContext): Promise<RequestEnd> {
   if (source === null) {
     return refuse('not_editable_changed');
   }
+  signal.throwIfAborted();
   const answer = await checkTexts(run, { draft: texts, source }, context);
   if (!answer.ok) {
     return refuse(answer.code);
@@ -338,9 +381,19 @@ async function decide(run: Run, context: RunContext): Promise<RequestEnd> {
 }
 
 /** The fields of a log line that name the request. */
-function requestFields(request: ClaimedRequest) {
+function requestFields(request: ClaimedRequest | undefined) {
+  if (request === undefined) {
+    return {};
+  }
   const { id, draftId, driveCode, version } = request;
   return { requestId: id, draftId, driveCode, version };
+}
+
+/** 1 call of `runOnce`. */
+interface Attempt {
+  stop: AbortController;
+  request: ClaimedRequest | undefined;
+  work?: Promise<RunResult>;
 }
 
 /** Only a login that can add a version and that is not the owner login or a superuser. */
@@ -360,6 +413,7 @@ export async function openRecorderWith(
   hooks: RunHooks,
 ): Promise<Recorder> {
   const { log } = deps;
+  const runTimeoutMs = deps.runTimeoutMs ?? RUN_TIMEOUT_MS;
   const context: RunContext = {
     settings,
     hooks,
@@ -367,28 +421,42 @@ export async function openRecorderWith(
     checkTimeoutMs: deps.checkTimeoutMs ?? CHECK_TIMEOUT_MS,
   };
   const target = parseConnectionUrl(settings.databaseUrl);
-  const db = openDatabase<CentralTables>(target, 1, { statementTimeoutMs: STATEMENT_TIMEOUT_MS });
+  const open = (): Db =>
+    openDatabase<CentralTables>(target, 1, { statementTimeoutMs: STATEMENT_TIMEOUT_MS });
+  // No wait: a client of a dead connection can hang. The end of the pool closes it later.
+  const drop = (old: Db): void => {
+    void old.destroy().catch(() => undefined);
+  };
+
+  let db = open();
   let allowed: boolean | null = null;
   try {
-    allowed = await isRecordLogin(db);
+    allowed = await bounded(isRecordLogin(db), runTimeoutMs);
   } catch (error) {
     log({ event: 'recorder_fault', level: 'error', ...errorFields(error) });
   }
   if (allowed !== true) {
-    await db.destroy();
+    drop(db);
     throw new RecorderRefused(allowed === null ? 'database_unavailable' : 'not_record_login');
   }
   if (settings.reservedDriveCodes.size === 0) {
     log({ event: 'recorder_no_reserved_codes', level: 'warn' });
   }
 
+  let closing = false;
+  let present: Attempt | null = null;
+
   /** The steps on 1 connection. */
-  async function steps(pinned: Db): Promise<RunResult> {
+  async function steps(pinned: Db, attempt: Attempt): Promise<RunResult> {
+    const { signal } = attempt.stop;
     const request = await claimRequest(pinned);
+    signal.throwIfAborted();
     if (request === undefined) {
       return { kind: 'idle' };
     }
-    const end = await decide({ db: pinned, request }, context);
+    attempt.request = request;
+    const end = await decide({ db: pinned, request, signal }, context);
+    signal.throwIfAborted();
     await endRequest(pinned, request, end);
     const { state, code } = end;
     log({
@@ -400,9 +468,67 @@ export async function openRecorderWith(
     return { kind: 'done', requestId: request.id, state, code };
   }
 
+  /** 1 run. It never rejects. After the abort it writes nothing: a later run has the request. */
+  async function run(pool: Db, attempt: Attempt): Promise<RunResult> {
+    try {
+      return await pool.connection().execute((pinned) => steps(pinned, attempt));
+    } catch (error) {
+      if (attempt.stop.signal.aborted) {
+        return { kind: 'fault' };
+      }
+      const { request } = attempt;
+      if (error instanceof RequestLost) {
+        log({ event: 'recorder_request_lost', level: 'warn', ...requestFields(request) });
+        return { kind: 'lost' };
+      }
+      log({
+        event: 'recorder_fault',
+        level: 'error',
+        ...requestFields(request),
+        ...errorFields(error),
+      });
+      if (request !== undefined) {
+        // With no connection the claim gets old, and a later run takes the request.
+        await requeueRequest(pool, request).catch(() => undefined);
+      }
+      return { kind: 'fault' };
+    }
+  }
+
   return {
-    runOnce: () => db.connection().execute(steps),
-    close: () => db.destroy(),
+    async runOnce() {
+      if (closing) {
+        return { kind: 'idle' };
+      }
+      const stop = new AbortController();
+      const attempt: Attempt = { stop, request: undefined };
+      const work = run(db, attempt);
+      attempt.work = work;
+      present = attempt;
+      const result = await bounded(work, runTimeoutMs, stop.signal);
+      present = null;
+      if (result !== null) {
+        return result;
+      }
+      if (!stop.signal.aborted) {
+        // The run is too long (R28): its connection can be dead, so the next run has a new pool.
+        stop.abort();
+        log({ event: 'recorder_run_timeout', level: 'error', ...requestFields(attempt.request) });
+        drop(db);
+        db = open();
+      }
+      return { kind: 'fault' };
+    },
+    async close() {
+      closing = true;
+      const attempt = present;
+      if (attempt?.work !== undefined && (await bounded(attempt.work, CLOSE_TIMEOUT_MS)) === null) {
+        attempt.stop.abort();
+        drop(db);
+        return;
+      }
+      await db.destroy();
+    },
   };
 }
 

@@ -55,13 +55,13 @@ function workerOf(text: string): URL {
   return new URL(`data:text/javascript,${encodeURIComponent(text)}`);
 }
 
-/** Ends the connections of the recorder, as a restart of the server does. */
-function endSessions(): Promise<unknown> {
-  return w.superuser((client) =>
-    client.query('select pg_terminate_backend(pid) from pg_stat_activity where usename = $1', [
-      'prb_recorder',
-    ]),
-  );
+/** Ends the connections of the recorder, as a restart of the server does, and waits for their end. */
+async function endSessions(): Promise<void> {
+  await w.superuser(async (client) => {
+    await client.query(
+      "select pg_terminate_backend(pid, 10000) from pg_stat_activity where usename = 'prb_recorder'",
+    );
+  });
 }
 
 /** A log line has only the names of the log type and no secret, reason or SQL text (design §16). */
@@ -108,8 +108,12 @@ describe('a fault of the database', () => {
     await w.superuser((client) => client.query('alter role prb_recorder nologin'));
     try {
       await endSessions();
-      expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
-      expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
+      // The 1st runs can still find the old connection. Each run is a fault, and the last line is
+      // the refused login.
+      for (let run = 0; run < 5; run += 1) {
+        expect(await recorder.runOnce()).toStrictEqual({ kind: 'fault' });
+      }
+      expect(recorder.lines).toHaveLength(5);
       expect(await requestRow(w, request.requestId)).toMatchObject({
         state: 'queued',
         attempts: 0,
