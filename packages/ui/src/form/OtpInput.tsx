@@ -51,7 +51,7 @@ export interface OtpInputProps {
   onResend?: (() => unknown) | undefined;
 }
 
-/** `m:ss`, with Bengali digits on a Bengali page. */
+/** `m:ss`, or `h:mm:ss` from 1 hour, with Bengali digits on a Bengali page. */
 function clock(seconds: number, lang: Lang): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);

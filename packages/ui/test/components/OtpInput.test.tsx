@@ -50,7 +50,7 @@ describe('OtpInput', () => {
   it('TC-R1-122-12 a long wait shows the hours', () => {
     const button = (seconds: number, lang: 'en' | 'bn') =>
       renderDom(<OtpInput sentTo="x" lang={lang} resendAfter={seconds} />).root.textContent;
-    expect(button(3599, 'en')).toContain('59:59');
+    expect(button(3599, 'en')).toMatch(/(?<![\d:])59:59(?![\d:])/);
     expect(button(3600, 'en')).toContain('1:00:00');
     expect(button(50_399, 'en')).toContain('13:59:59');
     expect(button(50_399, 'bn')).toContain('১৩:৫৯:৫৯');

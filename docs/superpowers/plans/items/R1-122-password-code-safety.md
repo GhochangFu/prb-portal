@@ -44,4 +44,4 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
 - [x] **Task 4 (countdown):** TC-R1-122-12. `apps/portal/lib/account-format.ts`,
       `packages/ui/src/form/OtpInput.tsx`.
 - [x] **Task 5:** the README, the answers in the security test document, the roadmap row.
-- [ ] **Task 6:** the item gate, then the draft pull request.
+- [x] **Task 6:** the item gate, then the draft pull request.

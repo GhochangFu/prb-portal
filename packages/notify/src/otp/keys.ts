@@ -1,6 +1,7 @@
 // The Redis keys of the OTP service. A key holds a keyed hash of the recipient, of the token or of
 // the IP limit key, never the recipient, the code, the token or an IP address.
 import { createHmac } from 'node:crypto';
+import { endOfIstDay, istDay } from '@prb/audit';
 import { ipLimitKey } from '../ip.js';
 import type { Purpose } from '../recipient.js';
 
@@ -59,11 +60,9 @@ export function windowEnd(window: number, windowSeconds: number): number {
 }
 
 const DAY_MS = 86_400_000;
-// Indian time is UTC + 05:30, with no summer time.
-const INDIAN_OFFSET_MS = 19_800_000;
 
-// The Indian day of the time (00:00 to 00:00 IST): its number and its end (epoch ms).
+// The Indian day of the time (00:00 to 00:00 IST): its number (from 1970-01-01) and its end (epoch ms).
 export function indianDay(now: Date): { number: number; endMs: number } {
-  const number = Math.floor((now.getTime() + INDIAN_OFFSET_MS) / DAY_MS);
-  return { number, endMs: (number + 1) * DAY_MS - INDIAN_OFFSET_MS };
+  const day = istDay(now);
+  return { number: Date.parse(day) / DAY_MS, endMs: endOfIstDay(day).getTime() };
 }
