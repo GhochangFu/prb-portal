@@ -94,3 +94,75 @@ form:has(input[name='edit-window-enabled'][value='false']:checked) .draft-window
 html:is([data-theme='dark'], [data-theme='contrast']) .draft-time {
   color-scheme: dark;
 }
+
+/* The seat matrix (R1-108). The section has the width of the page: a wide table scrolls in its own
+   box. */
+.draft-seats {
+  min-width: 0;
+}
+.draft-seat-check > * {
+  margin-bottom: var(--space-4);
+}
+.draft-seat-kinds {
+  max-width: var(--form-max);
+}
+.draft-seat-heading,
+.draft-seat-posts,
+.draft-seat-post > * + * {
+  margin-top: var(--space-6);
+}
+.draft-seat-posts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+.draft-seat-posts [id],
+.draft-seat-kinds > h3 {
+  scroll-margin-top: var(--space-6);
+}
+.draft-seat-post td > div {
+  margin: 0;
+  gap: var(--space-1);
+}
+.draft-seat-post td label {
+  font-weight: 400;
+  white-space: nowrap;
+}
+/* The error of a cell does not make its column wide. */
+.draft-seat-post td p {
+  max-width: 16rem;
+}
+form .draft-seat-posts .draft-seat-post :is(th, td) {
+  text-align: left;
+}
+.draft-seat-fold {
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0 var(--space-4);
+}
+.draft-seat-fold[open] {
+  padding-bottom: var(--space-4);
+}
+.draft-seat-fold > summary {
+  padding: var(--space-3) 0;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.draft-seat-removals {
+  list-style: none;
+  padding: 0;
+}
+.draft-seat-removals > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* With no seats by gender the 3 last columns go away, also with no script. Their values are not
+   used. */
+.draft-seat-post:has(.draft-seat-split:not(:checked)) :is(th, td):nth-last-child(-n + 3) {
+  display: none;
+}

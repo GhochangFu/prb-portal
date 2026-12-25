@@ -52,10 +52,7 @@ for (const javaScriptEnabled of [true, false]) {
       const five = `${DRAFTS}/${await drafts.startDraft(page, R, 'kp_five_2027')}`;
       await saveByApi(page, five, { revision: 1, part: 'posts', posts: postsOf(5) });
       await page.goto(five);
-      await page
-        .getByRole('link', { name: /seat matrix/i })
-        .first()
-        .click();
+      await page.getByRole('link', { name: 'Open the seat matrix', exact: true }).click();
       await expect(page).toHaveURL(/\/seat-matrix/);
       await expect(page.locator('details')).toHaveCount(0);
       for (let post = 0; post < 5; post += 1) {

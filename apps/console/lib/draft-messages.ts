@@ -211,7 +211,33 @@ export const DRAFT_TEXT = {
     name: 'Enter the name',
     double: 'Another kind has this code. Enter another code',
   },
+  seatMatrixHelp:
+    'Type the number of seats of each category. Type 0 for no seat of a category. An empty field of a kind is 0 seats. A save keeps the numbers as you type them. The check then finds the errors.',
+  seatMatrixNew: 'This draft has no seat matrix yet. The first save makes it.',
+  seatListLead: 'Select a draft to type its seats.',
+  seatListClosed: 'You can change the seats of an open draft only.',
+  seatPostsFirst:
+    'Correct the posts of the draft first: a draft with a seat matrix has 1 or more posts, and each post has a code of its own.',
+  seatNoErrors: 'The check found no error in the seat matrix.',
+  seatOtherErrors:
+    'The draft also has errors that are not of the seat matrix. The page of the draft shows them.',
+  seatErrors: 'Errors of the seat matrix',
+  saveSeatMatrix: 'Save the seat matrix',
+  kindsHelp:
+    'Enter 1 kind for each group with horizontal seats, for example ex-servicemen. At most 20 kinds are possible. Save a new kind first: then each post has a field for its seats.',
+  noKinds: 'There are no kinds.',
+  addKind: 'Add a kind',
+  removeKind: (kind: string) => `Remove ${kind}`,
+  removeKindSeats: (kind: string, seats: number) =>
+    `This removes ${String(seats)} ${seats === 1 ? 'seat' : 'seats'} of ${kind}.`,
+  kindStepsHelp: 'Each button also saves the other values of the page.',
+  seatPostsHeading: 'Seats of each post',
+  seatPostTitle: (name: string, post: string, total: string) => `${name} (${post}): total ${total}`,
+  seatPostSum: (seats: string) => `The saved seat matrix has ${seats} seats for this post.`,
+  genderSplitLabel: 'This post has seats by gender',
+  seatField: (category: string, field: string) => `${category}: ${field}`,
   seatPostName: (post: string) => `Post ${post}`,
+  seatMatrixLink: 'Open the seat matrix',
   seatPost: (post: string, field: string) => `Post ${post}: ${field}`,
   seatCell: (post: string, category: string, field: string) =>
     `Post ${post}, ${category}: ${field}`,

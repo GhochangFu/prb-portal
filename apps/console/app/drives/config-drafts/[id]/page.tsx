@@ -1,8 +1,9 @@
-// 1 configuration draft (R1-108): its source, its last writer, the check, the basic data and the link
-// to the parts that a technical person must change. A writer of an open draft gets the forms, each
-// other reader the values as text. The drive code never changes (decision P5). The admin group
-// checks the role again and writes the audit event of the read. The notice of an action comes from
-// the query (a closed list). With check=1 the page also runs the check of the present state.
+// 1 configuration draft (R1-108): its source, its last writer, the check, the basic data and the
+// links to the seat matrix and to the parts that a technical person must change. A writer of an open
+// draft gets the forms, each other reader the values as text. The drive code never changes
+// (decision P5). The admin group checks the role again and writes the audit event of the read. The
+// notice of an action comes from the query (a closed list). With check=1 the page also runs the
+// check of the present state.
 import { PageHeader, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
@@ -132,6 +133,12 @@ export default async function DraftPage({
       ) : (
         <ReadOnlyBasic basic={draft.basic} />
       )}
+      <section aria-labelledby="seat-matrix-heading">
+        <h2 id="seat-matrix-heading">{DRAFT_TEXT.seatMatrix}</h2>
+        <p>
+          <a href={`${path}/seat-matrix`}>{DRAFT_TEXT.seatMatrixLink}</a>
+        </p>
+      </section>
       <section aria-labelledby="other-parts-heading">
         <h2 id="other-parts-heading">{DRAFT_TEXT.otherPartsHeading}</h2>
         <p>{DRAFT_TEXT.otherPartsRule}</p>

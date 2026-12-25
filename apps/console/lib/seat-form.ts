@@ -156,18 +156,27 @@ export function kindName(kind: { code: string; nameEn: string }, k: number): str
 }
 
 interface CellFieldLabel {
+  /** The ID and the name of the input. */
   field: string;
+  /** The label in a list of errors or values: with the post. */
   label: string;
 }
+/** The fields of 1 category of a post, by the index of the post and of the category. */
+export interface CellFields {
+  seats: CellFieldLabel;
+  /** 1 field for each kind. */
+  horizontal: CellFieldLabel[];
+  gender: Record<Gender, CellFieldLabel>;
+}
 
-// The fields of a cell in the order of the page, with the text that each one has.
-function cellFields(
+/** The fields of a cell in the order of the page, with the text that each one has. */
+export function cellFields(
   post: { post: string; split: boolean },
   p: number,
   c: number,
   category: string,
   kinds: SeatForm['kinds'],
-): { seats: CellFieldLabel; horizontal: CellFieldLabel[]; gender: Record<Gender, CellFieldLabel> } {
+): CellFields {
   const label = (text: string): string => DRAFT_TEXT.seatCell(post.post, category, text);
   const gender = (key: Gender): CellFieldLabel => ({
     field: id(p, c, 'g', key),
