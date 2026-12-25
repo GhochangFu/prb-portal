@@ -86,7 +86,7 @@ describe('the portal read of 1 advertisement', () => {
       Promise.resolve(
         answer(
           200,
-          String(url).endsWith('/advertisements')
+          (url as string).endsWith('/advertisements')
             ? advertisementsAt(BEFORE_END)
             : publicAnswerAt(BEFORE_END),
         ),

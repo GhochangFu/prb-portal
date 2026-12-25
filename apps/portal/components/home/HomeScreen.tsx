@@ -26,16 +26,13 @@ export function HomeScreen({
   const now = new Date(ok ? data.nowMs : 0);
   const open = drives.filter((drive) => drive.window === 'open');
   const [first, ...others] = open;
-  const session = { lang, signedIn };
   return (
     <div className="rb-home">
-      <Hero {...session} empty={ok ? 'drives.empty' : 'home.open.unavailable'}>
-        {first === undefined ? null : (
-          <DrivePanel {...session} drive={first} now={now} level="h2" />
-        )}
+      <Hero lang={lang} signedIn={signedIn} empty={ok ? 'drives.empty' : 'home.open.unavailable'}>
+        {first === undefined ? null : <DrivePanel lang={lang} drive={first} now={now} level="h2" />}
       </Hero>
       <div className="rb-home-in rb-home-main">
-        <OpenDrives {...session} drives={others} now={now} />
+        <OpenDrives lang={lang} drives={others} now={now} />
         <OpensSoon lang={lang} drives={drives.filter((drive) => drive.window === 'upcoming')} />
         <HowToApply lang={lang} open={open} />
         <div className="rb-home-cols">

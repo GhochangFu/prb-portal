@@ -70,8 +70,7 @@ function rowsOf(root: HTMLElement | undefined): string[] {
   });
 }
 
-const tilesOf = (root: HTMLElement): string[] =>
-  rowsOf(all(root, '.rb-home-hero')[0] as HTMLElement);
+const tilesOf = (root: HTMLElement): string[] => rowsOf(all(root, '.rb-home-hero')[0]);
 
 /** The actions of the banner: `href text`. */
 const actionsOf = (root: HTMLElement): string[] =>
