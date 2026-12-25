@@ -29,25 +29,36 @@ export interface AdvertisementResult {
   leftOut: LeftOutRule[];
 }
 
+type FeeRow = RuleConfig['fee']['rows'][number];
 type PickList = Extract<FieldConfig, { type: 'pick_list' }>;
 
 function textOf({ en, bn }: LocalText): LocalText {
   return { en, bn };
 }
 
-/** The rows up to and with the first one that fits each candidate: a later row never applies. */
-function reachable<T>(rows: readonly T[], fitsAll: (row: T) => boolean): readonly T[] {
-  const last = rows.findIndex(fitsAll);
+/** The fee rows up to and with the first one for each candidate: a later row never applies. */
+function reachableFees(rows: readonly FeeRow[]): readonly FeeRow[] {
+  const last = rows.findIndex((row) => row.when === undefined);
   return last === -1 ? rows : rows.slice(0, last + 1);
 }
 
-/** A band with a service rule does not end the list: with too little service, a later one applies. */
-function bandFitsAll(band: AgeBand): boolean {
-  return (
-    band.when === undefined &&
-    band.minService === undefined &&
-    band.minAgeAfterService === undefined
-  );
+/**
+ * The bands that can apply (`evaluateAge` of @prb/rules). After a band for each candidate with a
+ * service rule, only a band with no service rule can apply, inside its age limits. After a band for
+ * each candidate with no service rule, no band can apply.
+ */
+function reachableBands(bands: readonly AgeBand[]): AgeBand[] {
+  const reachable: AgeBand[] = [];
+  let serviceForAll = false;
+  for (const band of bands) {
+    const service = band.minService !== undefined || band.minAgeAfterService !== undefined;
+    if (service && serviceForAll) continue;
+    reachable.push(band);
+    if (band.when !== undefined) continue;
+    if (!service) break;
+    serviceForAll = true;
+  }
+  return reachable;
 }
 
 /** The options of a list. An option of a limited list has the values that permit it in brackets. */
@@ -114,14 +125,14 @@ export function publicAdvertisementOf(
       : (tryText(id, () => conditionText(rules, id, when, areaNames)) ??
         textOf(GENERIC_GROUP_TEXT));
 
-  const ages = reachable(rules.age?.bands ?? [], bandFitsAll).map((band) => ({
+  const ages = reachableBands(rules.age?.bands ?? []).map((band) => ({
     who: groupOf(band.id, band.when),
     minYears: band.minYears,
     maxYears: band.maxYears,
     minServiceYears: band.minService?.years ?? null,
     minAgeAfterService: band.minAgeAfterService ?? null,
   }));
-  const fees = reachable(rules.fee.rows, (row) => row.when === undefined).map((row) => {
+  const fees = reachableFees(rules.fee.rows).map((row) => {
     const { online } = row.channels;
     return {
       who: groupOf(row.id, row.when),
