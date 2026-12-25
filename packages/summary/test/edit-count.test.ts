@@ -90,8 +90,9 @@ function addPayload(change: (payload: Record<string, unknown>) => Record<string,
 }
 
 function withoutCount(payload: Record<string, unknown>): Record<string, unknown> {
-  const { edit_count: _count, config_version: _version, ...rest } = payload;
-  return rest;
+  return Object.fromEntries(
+    Object.entries(payload).filter(([key]) => key !== 'edit_count' && key !== 'config_version'),
+  );
 }
 
 describe('the edit count and the config version in the summary', () => {
@@ -111,8 +112,11 @@ describe('the edit count and the config version in the summary', () => {
     const before = await row();
     await addPayload((payload) => payload);
     expect(await copy()).toEqual({ processed: 1, written: 1 });
-    const { copied_at: _old, ...rest } = before;
-    expect(await row()).toMatchObject({ ...rest, edit_count: 0, config_version: 1 });
+    const after = await row();
+    expect(after).toMatchObject({ edit_count: 0, config_version: 1 });
+    // The other columns stay; only the time of the copy can be new.
+    const known = { edit_count: 0, config_version: 1, copied_at: after.copied_at };
+    expect(after).toEqual({ ...before, ...known });
     await addPayload((payload) => payload);
     expect(await copy(), 'a second run').toEqual({ processed: 1, written: 0 });
   });
