@@ -53,10 +53,15 @@ async function claimed(id: string): Promise<void> {
   }
 }
 
+// Waits until the process has its login checked: from then on it can take a request.
+async function working(p: Entry): Promise<void> {
+  await expect.poll(() => p.stdout(), { timeout: 60_000 }).toContain('recorder_no_reserved_codes');
+}
+
 async function stopped(p: Entry): Promise<void> {
   const from = Date.now();
   p.signal('SIGTERM');
-  expect((await p.exited).code).toBe(0);
+  expect((await p.exited).code, p.stdout() + p.stderr()).toBe(0);
   expect(Date.now() - from).toBeLessThan(10_000);
 }
 
@@ -103,6 +108,9 @@ describe('recorder main.js', () => {
     await w.dueAgain(id);
     const second = startEntry(mainJs, base());
     try {
+      // The first process can have recorded the version in the 8 s of its stop: then this one finds
+      // no request, so the test must not stop it before it works.
+      await working(second);
       await expect
         .poll(async () => (await w.requestRow(id)).state, { timeout: 60_000 })
         .toBe('recorded');

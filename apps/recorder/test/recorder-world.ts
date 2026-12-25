@@ -6,11 +6,13 @@ import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/dri
 import { sendDraft, startDraft, type CentralTables } from '@prb/drive-config/draft';
 import { CODE, seedPublishStaff } from '@prb/drive-config/test-support';
 import { listAreaMasters } from '@prb/profile';
-import { startAuditWorld } from '@prb/test-world';
+import { startAuditWorld, type AuditWorld } from '@prb/test-world';
 
 export const NEW_CODE = 'kp_cons_2027';
 const CENTRAL = 'prb_central';
 const SEND_REASON = 'Record the new drive of 2027';
+
+export type Client = Awaited<ReturnType<AuditWorld['admin']>>;
 
 export interface RequestRow {
   state: string;
@@ -42,10 +44,11 @@ export async function startRecorderWorld() {
     subdivisions: new Set(masters.subdivisions.map((row) => row.code)),
   };
 
-  async function rows<T extends object>(text: string, values: unknown[] = []): Promise<T[]> {
+  // Runs fn with a client of the superuser and ends the client.
+  async function superuser<T>(fn: (client: Client) => Promise<T>): Promise<T> {
     const client = await pg.admin(CENTRAL);
     try {
-      return (await client.query<T>(text, values)).rows;
+      return await fn(client);
     } finally {
       await client.end();
     }
@@ -53,7 +56,7 @@ export async function startRecorderWorld() {
 
   // Sends a new draft of version 1 with the store functions of the API. Gives the request ID.
   function sent(): Promise<string> {
-    const context = { actorId: preparer, actorRole: 'super_admin', ip: '192.0.2.7' };
+    const context = { actorId: preparer, actorRole: 'super_admin' as const, ip: '192.0.2.7' };
     return withAudit(
       db,
       { ...context, action: 'test.send' },
@@ -75,22 +78,27 @@ export async function startRecorderWorld() {
     );
   }
 
-  async function requestRow(id: string): Promise<RequestRow> {
-    const [row] = await rows<RequestRow>(
-      'select state, attempts, result_code from drive_config_record_request where id = $1',
-      [id],
-    );
-    if (row === undefined) throw new Error('no request');
-    return row;
+  function requestRow(id: string): Promise<RequestRow> {
+    return superuser(async (client) => {
+      const result = await client.query<RequestRow>(
+        'select state, attempts, result_code from drive_config_record_request where id = $1',
+        [id],
+      );
+      const [row] = result.rows;
+      if (row === undefined) throw new Error('no request');
+      return row;
+    });
   }
 
   // The number of the recorded versions of the new drive.
-  async function versions(): Promise<number> {
-    const [row] = await rows<{ n: number }>(
-      'select count(*)::int as n from drive_config_version where drive_code = $1',
-      [NEW_CODE],
-    );
-    return row?.n ?? -1;
+  function versions(): Promise<number> {
+    return superuser(async (client) => {
+      const result = await client.query(
+        'select 1 from drive_config_version where drive_code = $1',
+        [NEW_CODE],
+      );
+      return result.rows.length;
+    });
   }
 
   // A claim of a stopped process is old after 10 minutes: the next run takes the request.
@@ -118,7 +126,7 @@ export async function startRecorderWorld() {
 
   return {
     pg,
-    rows,
+    superuser,
     sent,
     requestRow,
     versions,

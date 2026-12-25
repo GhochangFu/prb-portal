@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { startRecorder, type RecorderOptions, type RunningRecorder } from '../src/app.js';
 import type { RecorderConfig } from '../src/config.js';
 import { LogCapture } from './log-capture.js';
-import { startRecorderWorld, type RecorderWorld } from './recorder-world.js';
+import { startRecorderWorld, type Client, type RecorderWorld } from './recorder-world.js';
 
 const CENTRAL = 'prb_central';
 const HASH = 'a'.repeat(64);
@@ -72,7 +72,7 @@ describe('startRecorder', () => {
   });
 
   it('TC-R1-108-80 (start) tries again when the database does not answer at the start', async () => {
-    await w.rows('alter role prb_recorder nologin');
+    await w.superuser((client) => client.query('alter role prb_recorder nologin'));
     let running;
     try {
       running = await start(w.pg.recorderUrl);
@@ -80,7 +80,7 @@ describe('startRecorder', () => {
       await expect.poll(() => events().length, { timeout: 20_000 }).toBeGreaterThan(1);
       expect(new Set(events())).toEqual(new Set(['recorder_fault']));
     } finally {
-      await w.rows('alter role prb_recorder login');
+      await w.superuser((client) => client.query('alter role prb_recorder login'));
     }
     const id = await w.sent();
     await expect.poll(() => stateOf(id), { timeout: 30_000 }).toBe('recorded');
@@ -115,10 +115,10 @@ describe('startRecorder', () => {
 });
 
 describe('the rights of the logins', () => {
-  async function codeOf(login: Login, text: string, values: unknown[] = []): Promise<unknown> {
+  async function codeOf(login: Login, fn: (client: Client) => Promise<unknown>): Promise<unknown> {
     const client = await w.pg.as(login.user, login.password, CENTRAL);
     try {
-      return await sqlState(client.query(text, values));
+      return await sqlState(fn(client));
     } finally {
       await client.end();
     }
@@ -126,20 +126,25 @@ describe('the rights of the logins', () => {
 
   it('TC-R1-108-81 (rights) the API logins cannot add a version, and the recorder changes no other row', async () => {
     const id = await w.sent();
-    const insert =
-      "insert into drive_config_version (drive_code, version, content_hash, content, rules_version) values ('kp_cons_2027', 1, $1, '{}', 'x')";
     for (const login of [APP, ADMIN]) {
-      expect(await codeOf(login, insert, [HASH]), login.user).toBe('42501');
+      const code = await codeOf(login, (c) =>
+        c.query(
+          "insert into drive_config_version (drive_code, version, content_hash, content, rules_version) values ('kp_cons_2027', 1, $1, '{}', 'x')",
+          [HASH],
+        ),
+      );
+      expect(code, login.user).toBe('42501');
     }
-    for (const text of [
-      "update audit_event set action = 'x'",
-      "update drive_config_draft set config = '{}'",
-      "update staff_account set role = 'super_admin'",
-      'delete from drive_config_version',
-      'select * from audit_event',
-      'select * from audit_change',
-    ]) {
-      expect(await codeOf(RECORDER, text), text).toBe('42501');
+    const refused: Record<string, (c: Client) => Promise<unknown>> = {
+      event: (c) => c.query("update audit_event set action = 'x'"),
+      draft: (c) => c.query("update drive_config_draft set config = '{}'"),
+      staff: (c) => c.query("update staff_account set role = 'super_admin'"),
+      version: (c) => c.query('delete from drive_config_version'),
+      readEvent: (c) => c.query('select * from audit_event'),
+      readChange: (c) => c.query('select * from audit_change'),
+    };
+    for (const [name, fn] of Object.entries(refused)) {
+      expect(await codeOf(RECORDER, fn), name).toBe('42501');
     }
     expect(await w.versions()).toBe(0);
     expect(await stateOf(id)).toBe('queued');

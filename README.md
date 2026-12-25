@@ -109,7 +109,7 @@ The browser tests run in 4 parts, and each test runs in exactly 1 part:
 A container that starts or stops changes the network of the runner, and Chromium then stops its open
 requests (`net::ERR_NETWORK_CHANGED`). So the tests of 2 of these parts never run on 1 runner.
 
-A pull request has 23 checks: the 10 `test` jobs, `test-merge`, the 5 `build` jobs, `format`,
+A pull request has 24 checks: the 10 `test` jobs, `test-merge`, the 6 `build` jobs, `format`,
 `secret-scan`, `sast`, `lint`, `typecheck`, `dependency-scan` and `dev-stack`.
 
 The artifact `test-reports-<part>` of a run (for example `test-reports-e2e-portal-1`) keeps the page
