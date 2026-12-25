@@ -292,7 +292,7 @@
   "profile.select.maritalStatus": "Select marital status",
   "profile.select.religion": "Select religion",
   "profile.select.community": "Select community",
-  "profile.hint.name": "As in your Madhyamik certificate",
+  "profile.hint.name": "As in your Madhyamik admit card",
   "profile.hint.categoryOtherState": "Your permanent address is outside West Bengal, so your category is Unreserved (UR).",
   "profile.hint.stateLocked": "You saved this state. You cannot change it.",
   "profile.notice.stateWarning": "Select your state of permanent residence with care. You cannot change it after you save it.",

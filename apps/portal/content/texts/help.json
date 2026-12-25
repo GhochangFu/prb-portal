@@ -61,7 +61,7 @@
           "Give these details:",
           {
             "list": [
-              "a clear subject, for example \"Change of category\"",
+              "a clear subject, for example \"Problem with an upload\"",
               "your name, your registration number and your mobile number",
               "the name of the recruitment, and your application number if you have one",
               "your question, and the exact text of the error message if there is one"
@@ -178,7 +178,7 @@
               },
               {
                 "question": "I do not have my old mobile number or e-mail address any more.",
-                "answer": "Call the helpline. The staff check who you are. Then they open a request, and we send codes to you to confirm the change. This can take some days, so do not wait until the last date."
+                "answer": "Call the helpline. The staff check who you are. Then they open a request. When it is open, go to the page \"Confirm a contact change\" and select \"Send the codes\". We send you the codes to confirm the change. This can take some days, so do not wait until the last date."
               }
             ]
           },
@@ -189,7 +189,7 @@
             "questions": [
               {
                 "question": "How must I write my name?",
-                "answer": "Write it as in your Madhyamik certificate, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt."
+                "answer": "Write it as in your Madhyamik admit card, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt."
               },
               {
                 "question": "Can I change my state of permanent residence?",
@@ -248,7 +248,7 @@
               },
               {
                 "question": "I found an error after the edit window closed. Can the Board correct it?",
-                "answer": "The Board does not correct personal details after the edit window. You can send a request only about your caste, category or community. So check the preview before you submit, and use the edit window if there is one."
+                "answer": "No correction is possible after the edit window closes. Only the Board can decide later to open one more edit window, and this is different for each recruitment. So check the preview before you submit, and use the edit window if there is one."
               },
               {
                 "question": "Can the Board give me a higher age limit or another relaxation?",

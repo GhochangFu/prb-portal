@@ -292,7 +292,7 @@
   "profile.select.maritalStatus": "বৈবাহিক অবস্থা বেছে নিন",
   "profile.select.religion": "ধর্ম বেছে নিন",
   "profile.select.community": "সম্প্রদায় বেছে নিন",
-  "profile.hint.name": "মাধ্যমিক শংসাপত্রে যেমন আছে",
+  "profile.hint.name": "মাধ্যমিকের অ্যাডমিট কার্ডে যেমন আছে",
   "profile.hint.categoryOtherState": "আপনার স্থায়ী ঠিকানা পশ্চিমবঙ্গের বাইরে, তাই আপনার শ্রেণি অসংরক্ষিত (ইউআর)।",
   "profile.hint.stateLocked": "আপনি এই রাজ্যটি সংরক্ষণ করেছেন। আপনি এটি পরিবর্তন করতে পারবেন না।",
   "profile.notice.stateWarning": "আপনার স্থায়ী বাসস্থানের রাজ্য সাবধানে বেছে নিন। সংরক্ষণের পরে আপনি এটি পরিবর্তন করতে পারবেন না।",

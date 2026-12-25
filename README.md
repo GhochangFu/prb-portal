@@ -2926,7 +2926,7 @@ R1-61 adds the legacy fields to the profile and to the 3 drives of 2024 (revamp 
 | `address`   | `confirmPermanentStateCode`     | A key of the body, next to `permanent`. It must be equal to `permanent.stateCode` (`confirm_mismatch`). It is not stored.                                                                             |
 
 The rules are pure functions of `@prb/profile/rules`: the browser and the server call the same
-functions. The name field shows a hint "As in your Madhyamik certificate" (`profile.hint.name`).
+functions. The name field shows a hint "As in your Madhyamik admit card" (`profile.hint.name`).
 The religion and the community are plain in `audit_event` and `audit_change`.
 
 ### Rule D5: the start rule does not change

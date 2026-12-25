@@ -15,6 +15,13 @@ Please fill each `[GAP: yellow gap]`, correct the drafts, and complete the appro
 - More questions and answers, in groups, about the application in the new portal.
 - No refund page and no text about payment, because the portal takes no payment now.
 
+### What changed on 25 December 2026 (owner answers)
+
+- FAQ "I do not have my old mobile number": the page and the button for the codes.
+- The name of the candidate is as in the Madhyamik admit card.
+- No correction after the edit window closes; only the Board can open one more edit window.
+- The times and the limits of the codes, the session and the device cookie come from the settings of the server. The numbers in this document are the default values.
+
 ### What is still necessary
 
 | No. | Point                                                                                      | Used on                 |
@@ -85,7 +92,7 @@ Official website of the Board: prb.wb.gov.in
 
 Call the helpline or send an e-mail. Give these details:
 
-- a clear subject, for example "Change of category"
+- a clear subject, for example "Problem with an upload"
 - your name, your registration number and your mobile number
 - the name of the recruitment, and your application number if you have one
 - your question, and the exact text of the error message if there is one
@@ -156,13 +163,13 @@ Open your profile and select "Change mobile number" or "Change email ID". We sen
 
 ### I do not have my old mobile number or e-mail address any more.
 
-Call the helpline. The staff check who you are, with `[GAP: the accepted proof]`. Then they open a request, and we send codes to you to confirm the change. This can take some days, so do not wait until the last date.
+Call the helpline. The staff check who you are, with `[GAP: the accepted proof]`. Then they open a request. When it is open, go to the page "Confirm a contact change" and select "Send the codes". We send you the codes to confirm the change. This can take some days, so do not wait until the last date.
 
 ### Profile
 
 ### How must I write my name?
 
-Write it as in your Madhyamik certificate, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt.
+Write it as in your Madhyamik admit card, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt.
 
 ### Can I change my state of permanent residence?
 
@@ -216,7 +223,7 @@ Only if the advertisement has an edit window, and only on those dates. The adver
 
 ### I found an error after the edit window closed. Can the Board correct it?
 
-The Board does not correct personal details after the edit window. You can send a request only about your caste, category or community. So check the preview before you submit, and use the edit window if there is one.
+No correction is possible after the edit window closes. Only the Board can decide later to open one more edit window, and this is different for each recruitment. So check the preview before you submit, and use the edit window if there is one.
 
 ### Can the Board give me a higher age limit or another relaxation?
 
