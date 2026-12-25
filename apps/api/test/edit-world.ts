@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
+import { F1 } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
 import { expect } from 'vitest';
@@ -17,6 +18,7 @@ import { ADDR1, EDU1, LANG1, type ProfileWorld } from './profile-world.js';
 import {
   APP,
   EDU_W,
+  SIGNATURE,
   SVC_H,
   T1,
   applicationOf,
@@ -43,6 +45,8 @@ export const DF = 't_nofields_2024';
 export const DFEE = 't_fee_2024';
 /** TC-R1-22-91 (owner review Q12): D_E with the document caste_cert for the categories C, T, O. */
 export const DDOC = 't_edoc_2024';
+/** R1-85: DDOC with 2 edits and a second document, org_cert, for 1 name of the organisation. */
+export const DDOC2 = 't_edoc2_2024';
 
 // The clock values of the test-case file (UTC).
 export const E_BEFORE = '2024-04-07T18:29:59.999Z';
@@ -117,6 +121,17 @@ function fromV2(
   };
 }
 
+/** The value of govt_organisation that needs org_cert (DDOC2). */
+export const ORG_OF_CERT = 'Fire Services';
+
+function casteCert(): JsonObject {
+  return {
+    id: 'caste_cert',
+    label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
+    requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+  };
+}
+
 export const EDIT_DRIVES = {
   [DE]: fromV2('zero', (config) => {
     config.editWindow = editWindow(1);
@@ -141,11 +156,16 @@ export const EDIT_DRIVES = {
   }),
   [DDOC]: fromV2('zero', (config) => {
     config.editWindow = editWindow(1);
+    (config.rules as JsonObject).documents = [casteCert()];
+  }),
+  [DDOC2]: fromV2('zero', (config) => {
+    config.editWindow = editWindow(2);
     (config.rules as JsonObject).documents = [
+      casteCert(),
       {
-        id: 'caste_cert',
-        label: { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' },
-        requiredIf: { op: 'in', field: 'category', values: ['C', 'T', 'O'] },
+        id: 'org_cert',
+        label: { en: 'Certificate of the organisation', bn: 'সংস্থার শংসাপত্র' },
+        requiredIf: { op: 'eq', field: 'govt_organisation', value: ORG_OF_CERT },
       },
     ];
   }),
@@ -322,6 +342,13 @@ export interface Submitted extends Account {
   applicationId: string;
 }
 
+export interface DraftOptions {
+  service?: 'H' | 'N';
+  values?: JsonObject;
+  /** The files of the documents, after the photo and the signature. */
+  files?: readonly (readonly [string, Uint8Array])[];
+}
+
 /** A draft of the person on the drive (all sections, the files and the 2 upload declarations) at
  *  T1. The account and the draft version. */
 export async function draftOf(
@@ -329,11 +356,15 @@ export async function draftOf(
   c: ApiApp,
   code: string,
   person: Person,
-  options: { service?: 'H' | 'N'; values?: JsonObject } = {},
+  options: DraftOptions = {},
 ): Promise<Account & { version: number }> {
   setClock(w, T1);
   const made = await account(w, c, person);
-  const filled = await fillDraft(c, made, code, editSections(options));
+  const filled = await fillDraft(c, made, code, editSections(options), [
+    ['photo', F1],
+    ['signature', SIGNATURE],
+    ...(options.files ?? []),
+  ]);
   return { ...made, version: filled.version };
 }
 
@@ -344,9 +375,18 @@ export async function submittedOn(
   c: ApiApp,
   code: string,
   person: Person,
-  options: { service?: 'H' | 'N'; values?: JsonObject } = {},
+  options: DraftOptions = {},
 ): Promise<Submitted> {
-  const made = await draftOf(w, c, code, person, options);
+  return submitDraft(w, c, code, await draftOf(w, c, code, person, options));
+}
+
+/** The final submit of a full draft (see submittedOn). */
+export async function submitDraft(
+  w: ProfileWorld,
+  c: ApiApp,
+  code: string,
+  made: Account & { version: number },
+): Promise<Submitted> {
   const view = await readDraft(c, made.cookie, code);
   expect(view.status, view.text).toBe(200);
   const checklist = (view.body as { checklist: { id: string }[] }).checklist.map((item) => item.id);
