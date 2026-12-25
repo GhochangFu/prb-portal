@@ -5,6 +5,13 @@ import type * as AdminApi from '../lib/admin-api.server.js';
 import type { MeView, VersionView } from '../lib/admin-api.server.js';
 import type { CheckError, DraftCheckView, DraftView } from '../lib/draft-view.js';
 import { draftTokenOf } from '../lib/form-token.server.js';
+import {
+  seatFormErrors,
+  seatFormOf,
+  seatInputOf,
+  type DraftMatrixView,
+  type DraftSeatMatrix,
+} from '../lib/seat-form.js';
 import { encodeStaff } from '../lib/staff-context.js';
 
 vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
@@ -13,6 +20,7 @@ vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
   getDrafts: vi.fn(),
   getDraft: vi.fn(),
   getDraftCheck: vi.fn(),
+  getDraftMatrix: vi.fn(),
 }));
 
 const requestHeaders = new Map<string, string>();
@@ -32,12 +40,14 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { getDraft, getDraftCheck, getDrafts, getVersion } =
+const { getDraft, getDraftCheck, getDraftMatrix, getDrafts, getVersion } =
   await import('../lib/admin-api.server.js');
 const listPage = await import('../app/drives/config-drafts/page.js');
 const startPage = await import('../app/drives/config-drafts/new/page.js');
 const draftPage = await import('../app/drives/config-drafts/[id]/page.js');
 const discardPage = await import('../app/drives/config-drafts/[id]/discard/page.js');
+const matrixPage = await import('../app/drives/config-drafts/[id]/seat-matrix/page.js');
+const seatListPage = await import('../app/seat-matrix/page.js');
 const otherPartsPage = await import('../app/drives/config-drafts/[id]/other-parts/page.js');
 
 const SESSION = 'A'.repeat(43);
@@ -185,6 +195,7 @@ afterEach(() => {
   vi.mocked(getDrafts).mockReset();
   vi.mocked(getDraft).mockReset();
   vi.mocked(getDraftCheck).mockReset();
+  vi.mocked(getDraftMatrix).mockReset();
 });
 
 describe('the start page of a draft', () => {
@@ -760,5 +771,241 @@ describe('the other parts of a draft', () => {
     const html = await otherHtml();
     expect(html).toContain('The page shows the seat matrix after the errors of the check');
     expect(html).not.toContain('This configuration has no seat matrix.');
+  });
+});
+
+// ---- The seat matrix. ----
+
+const CATEGORIES = ['UR', 'SC', 'ST', 'OBC-A', 'OBC-B', 'EWS'];
+const postCode = (index: number): string => `post_${String(index)}`;
+
+// A matrix with 10 seats in each cell. The first cell of each kind has 1 seat.
+function matrixWith(postCount: number, kindCount: number): DraftSeatMatrix {
+  const kinds = Array.from({ length: kindCount }, (_, k) => ({
+    code: k === 0 ? 'msp' : `kind_${String(k)}`,
+    nameEn: k === 0 ? 'MSP' : `Kind <b>${String(k)}</b>`,
+    nameBn: 'ধরন',
+  }));
+  return {
+    present: true,
+    categories: CATEGORIES,
+    kinds,
+    posts: Array.from({ length: postCount }, (_, p) => ({
+      post: postCode(p),
+      split: p === 1,
+      cells: CATEGORIES.map((category, c) => ({
+        category,
+        seats: 10,
+        horizontal: kinds.map(({ code }) => ({
+          kind: code,
+          seats: p === 0 && c === 0 ? 1 : null,
+        })),
+        gender: p === 1 ? { M: 0, F: 10, T: 0 } : null,
+      })),
+    })),
+  };
+}
+const postsOf = (matrix: DraftSeatMatrix): DraftView['basic']['posts'] =>
+  matrix.posts.map(({ post }, index) => ({
+    code: post,
+    nameEn: `Post <b>${String(index)}</b>`,
+    nameBn: 'পদ',
+    total: 60,
+  }));
+
+// The draft and its matrix. The file has the posts in the other order.
+function showMatrix(matrix: DraftSeatMatrix, change: Partial<DraftMatrixView> = {}): void {
+  const state = change.state ?? 'open';
+  const seatMatrixPosts = matrix.posts.map(({ post }) => post).reverse();
+  show({
+    ...DRAFT,
+    state,
+    basic: { ...DRAFT.basic, posts: postsOf(matrix), seatMatrixPosts },
+  });
+  vi.mocked(getDraftMatrix).mockResolvedValue({
+    status: 'ok',
+    value: { revision: 1, state, matrix, ...change },
+  });
+}
+const matrixHtml = async (query: Query = {}): Promise<string> =>
+  renderToStaticMarkup(await matrixPage.default(pageOf(ID, query)));
+const matrixTitle = async (query: Query = {}): Promise<unknown> =>
+  (await matrixPage.generateMetadata(pageOf(ID, query))).title;
+
+// What a browser sends for the form with its first submit button.
+function sentBy(html: string): FormData {
+  const { form } = formOf(html, 'seat-matrix');
+  const data = new FormData();
+  const decoded = (text: string): string =>
+    text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"');
+  for (const [input] of form.matchAll(/<input[^>]*>/g)) {
+    if (input.includes('type="checkbox"') && !input.includes(' checked=""')) continue;
+    const value = between(input, ' value="', '"') ?? '';
+    data.append(between(input, ' name="', '"') ?? '', decoded(value));
+  }
+  const first = /<button[^>]*type="submit"[^>]*>/.exec(form)?.[0] ?? '';
+  data.append(between(first, ' name="', '"') ?? '', between(first, ' value="', '"') ?? '');
+  return data;
+}
+
+describe('the page of the seat matrix of a draft', () => {
+  it('TC-R1-108-98 (page) 50 posts and 20 kinds can be saved from the page', async () => {
+    const matrix = matrixWith(50, 20);
+    showMatrix(matrix);
+    const html = await matrixHtml();
+    const { values, form } = formOf(html, 'seat-matrix');
+    expect(form).toContain(`action="/drives/config-drafts/${ID}/act"`);
+    expect(values).toMatchObject({
+      token: draftTokenOf(SESSION, ID, 'seat-matrix'),
+      revision: '1',
+      posts: '50',
+      kinds: '20',
+    });
+    const typed = seatFormOf(sentBy(html));
+    if (typed === undefined) throw new Error('the page sends a bad form');
+    expect(typed.step).toBe('save');
+    expect(seatFormErrors(typed)).toEqual([]);
+    expect(seatInputOf(typed)).toEqual({ kinds: matrix.kinds, posts: matrix.posts });
+    // Each input that a person can see has its label.
+    const labels = new Set(Array.from(html.matchAll(/<label[^>]* for="([^"]*)"/g), (m) => m[1]));
+    const wrapped = Array.from(html.matchAll(/<label(?:(?!<\/label>).)*<input/gs)).length;
+    const inputs = Array.from(html.matchAll(/<input[^>]*>/g), (m) => m[0]).filter(
+      (input) => !input.includes('type="hidden"'),
+    );
+    expect(inputs.length).toBe(20 * 3 + 50 * 6 * 24 + 50);
+    const own = inputs.filter((input) => labels.has(between(input, ' id="', '"')));
+    expect(own.length + wrapped).toBe(inputs.length);
+  });
+
+  it('TC-R1-108-63 (page) the page says how many seats a removal takes, before the removal', async () => {
+    showMatrix(matrixWith(2, 2));
+    const html = await matrixHtml();
+    expect(html).toContain('This removes 1 seat of MSP.');
+    expect(html).toContain('This removes 1 seat of Kind &lt;b&gt;1&lt;/b&gt;.');
+    expect(html).toMatch(/<button[^>]*value="remove-kind-0"[^>]*>Remove MSP<\/button>/);
+    // "Add a kind" gives 1 more row, up to 21.
+    expect(formOf(html, 'seat-matrix').values.kinds).toBe('2');
+    const { values, form } = formOf(await matrixHtml({ rows: '3' }), 'seat-matrix');
+    expect(values).toMatchObject({ kinds: '3', 'seat-kind-2-code': '' });
+    expect(form).not.toContain('id="seat-0-0-h-2"');
+    expect(form).toContain('value="add-kind"');
+    expect((await matrixHtml({ rows: '21' })).match(/value="add-kind"/g)).toBeNull();
+    expect(formOf(await matrixHtml({ rows: '22' }), 'seat-matrix').values.kinds).toBe('2');
+  });
+
+  it('TC-R1-108-100 (page) the matrix with an error stays, with 39 and the error at its post', async () => {
+    const matrix = matrixWith(2, 1);
+    const cell = matrix.posts[0]?.cells[0];
+    if (cell === undefined) throw new Error('no cell');
+    cell.seats = 39;
+    showMatrix(matrix);
+    const total = { expected: 60, actual: 89 };
+    // The post is the second entry of the file.
+    checked(
+      invalid(
+        configError('names.en', 'missing_label'),
+        configError('seatMatrix.posts[1].vertical', 'seat_total_mismatch', total),
+        configError('seatMatrix.posts[1].vertical.SC.seats', 'missing'),
+      ),
+    );
+    const html = await matrixHtml(CHECK);
+    expect(formOf(html, 'seat-matrix').values['seat-0-0-seats']).toBe('39');
+    expect(html).toContain('id="seat-1-5-seats"');
+    expect(textOf(errorAt(html, 'seat-0'))).toMatch(/60.*89/);
+    expect(errorAt(html, 'seat-1')).toBe('');
+    expect(html).toMatch(/<input[^>]*id="seat-0-1-seats"[^>]*aria-invalid="true"/);
+    expect(html).toContain('<a href="#seat-0">');
+    expect(html).toContain('<a href="#seat-0-1-seats">');
+    // The error of the other part is not hidden, and it is not here.
+    expect(html).toContain('The draft also has errors that are not of the seat matrix.');
+    expect(await matrixTitle(CHECK)).toBe('Error: Seat matrix – WBPRB Admin Console');
+    expect(await matrixTitle()).toBe('Seat matrix – WBPRB Admin Console');
+
+    checked({});
+    expect(await matrixHtml(CHECK)).toContain('The check found no error in the seat matrix.');
+    checked({ revision: 2 });
+    expect(await matrixHtml(CHECK)).toContain('The draft changed during the check.');
+    vi.mocked(getDraftCheck).mockResolvedValue({ status: 'unavailable' });
+    expect(await matrixHtml(CHECK)).toContain('The check cannot be done now.');
+  });
+
+  it('TC-R1-108-64 (page) 5 posts are open; 6 are folded, and the one with an error is open', async () => {
+    showMatrix(matrixWith(5, 1));
+    expect(await matrixHtml()).not.toContain('<details');
+    showMatrix(matrixWith(6, 1));
+    // The entry 0 of the file is the last post of the page.
+    checked(invalid(configError('seatMatrix.posts[0].vertical.UR.seats', 'missing')));
+    const html = await matrixHtml(CHECK);
+    const folds = Array.from(html.matchAll(/<details[^>]*>/g), (match) => match[0]);
+    expect(folds.map((fold) => fold.includes(' open=""'))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    const names = Array.from(html.matchAll(/<summary[^>]*>(.*?)<\/summary>/gs), (match) =>
+      textOf(match[1] ?? '').trim(),
+    );
+    expect(names[5]).toBe('Post &lt;b&gt;5&lt;/b&gt; (post_5): total 60');
+  });
+
+  it('TC-R1-108-63 (notice) a save shows its notice; a query of no notice shows none', async () => {
+    showMatrix(matrixWith(1, 0));
+    checked({});
+    const html = await matrixHtml({ notice: 'seat-matrix-saved', check: '1' });
+    expect(html).toContain('The seat matrix is saved.');
+    expect(html).toContain('There are no kinds.');
+    expect(await matrixHtml({ notice: 'x' })).not.toContain('role="status"');
+  });
+
+  it('TC-R1-108-54 (matrix) a reader and a closed draft have the values and no control', async () => {
+    const matrix = matrixWith(6, 1);
+    showMatrix(matrix, { state: 'sent' });
+    const closed = await matrixHtml(CHECK);
+    signedIn(PA1);
+    showMatrix(matrix);
+    for (const html of [closed, await matrixHtml(CHECK)]) {
+      expect(html).not.toMatch(/<(form|input|select|textarea|button)/);
+      expect(html).toContain('<td class="rb-num">10</td>');
+      expect(html).toContain('MSP');
+    }
+    expect(getDraftCheck).not.toHaveBeenCalled();
+    showMatrix({ ...matrix, present: false });
+    expect(await matrixHtml()).toContain('This configuration has no seat matrix.');
+  });
+
+  it('TC-R1-108-99 (page) with no posts, or 2 posts with 1 code, the matrix has no form', async () => {
+    const matrix = matrixWith(2, 1);
+    const [first] = matrix.posts;
+    if (first === undefined) throw new Error('no post');
+    for (const posts of [[], [first, first], [{ ...first, post: '' }]]) {
+      showMatrix({ ...matrix, posts });
+      const html = await matrixHtml();
+      expect(html).not.toContain('<form');
+      expect(html).toContain('Correct the posts of the draft first');
+    }
+  });
+
+  it('TC-R1-108-55 (matrix) an ID that is not a UUID gives 404 with no call', async () => {
+    await expect(matrixPage.default(pageOf('new'))).rejects.toThrow('notFound');
+    expect(getDraftMatrix).not.toHaveBeenCalled();
+  });
+
+  it('TC-R1-108-88 (page) the draft and the menu page have the link; only a writer has the menu page', async () => {
+    const link = `<a href="/drives/config-drafts/${ID}/seat-matrix">`;
+    expect(await draftHtml()).toContain(link);
+    const list = async (): Promise<string> => renderToStaticMarkup(await seatListPage.default());
+    const html = await list();
+    expect(html).toContain(link);
+    expect(html).toContain('KP &lt;b&gt;Constable&lt;/b&gt;');
+    vi.mocked(getDrafts).mockResolvedValue({ status: 'ok', value: { drafts: [] } });
+    expect(await list()).toContain('No open drafts');
+    vi.mocked(getDrafts).mockClear();
+    signedIn(PA1);
+    expect(await draftHtml()).toContain(link);
+    await expect(list()).rejects.toThrow('forbidden');
+    expect(getDrafts).not.toHaveBeenCalled();
   });
 });
