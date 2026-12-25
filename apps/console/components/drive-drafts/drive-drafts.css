@@ -129,8 +129,9 @@ html:is([data-theme='dark'], [data-theme='contrast']) .draft-time {
   font-weight: 400;
   white-space: nowrap;
 }
-/* The error of a cell does not make its column wide. */
+/* The error of a cell does not make its column wide, and is not a column of single words. */
 .draft-seat-post td p {
+  min-width: 10rem;
   max-width: 16rem;
 }
 form .draft-seat-posts .draft-seat-post :is(th, td) {

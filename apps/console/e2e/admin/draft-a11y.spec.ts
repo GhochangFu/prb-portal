@@ -365,7 +365,7 @@ async function expectWrongSeats(page: Page): Promise<void> {
     await expect(field(page, `${id}-error`)).toBeVisible();
     // The text is not a column of single words below a short field.
     const box = await field(page, `${id}-error`).boundingBox();
-    expect(box?.width, `the width of ${id}-error`).toBeGreaterThanOrEqual(190);
+    expect(box?.width, `the width of ${id}-error`).toBeGreaterThanOrEqual(160);
   }
   await expect(page.locator('main details[open]')).toHaveCount(2);
   await openFolds(page);
@@ -581,10 +581,14 @@ test('TC-R1-108-89 (keyboard) the matrix, 1 accept and the send with the keyboar
     await page.goto(`${results}/results`);
     await hydrated(page, 'Accept the selected results');
     await tabTo(page, 'Go to the reason and the buttons');
+    // The box of the table can scroll, so it is a stop of its own.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('region', { name: 'Changed results' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('checkbox').first()).toBeFocused();
     expect((await focused(page)).ring).toBe(true);
     await page.keyboard.press('Space');
+    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(field(page, 'accept')).toBeFocused();

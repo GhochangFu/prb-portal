@@ -7,6 +7,7 @@
 import { Button, ErrorSummary } from '@prb/ui';
 import {
   useEffect,
+  useRef,
   useState,
   type MouseEvent,
   type ReactElement,
@@ -71,6 +72,13 @@ export function SeatMatrixForm({
     document.title = `${DRAFT_TEXT.errorPrefix}${document.title}`;
   }, [typed]);
 
+  // After a save with errors, the ErrorSummary takes the focus from the notice. The notice gets it
+  // back: a person must hear first that the seats are saved. The list of the errors comes next.
+  const savedBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    savedBox.current?.querySelector<HTMLElement>('[role="status"]')?.focus();
+  }, [notice]);
+
   const texts = new Map<string, string>();
   for (const { field, text } of shown.errors) {
     const other = texts.get(field);
@@ -103,7 +111,11 @@ export function SeatMatrixForm({
         {matrix.present ? null : <p>{DRAFT_TEXT.seatMatrixNew}</p>}
       </div>
       <div className="rb-panel-body">
-        {notice === SAVED && !typed ? <DraftNotice notice={notice} /> : null}
+        {notice === SAVED && !typed ? (
+          <div ref={savedBox}>
+            <DraftNotice notice={notice} />
+          </div>
+        ) : null}
         <form method="post" action={url} noValidate onSubmit={onSubmit}>
           <div onClickCapture={openTarget}>
             <ErrorSummary
