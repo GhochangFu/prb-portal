@@ -267,6 +267,32 @@ describe('the advertisement page', () => {
     expect(rowsOf(card(offline, 'Application fee'))).toEqual(['All candidates: Not paid online']);
   });
 
+  it('TC-R1-103-24 (service) a later line with no minimum service can apply', () => {
+    // Rule O4 of the rule engine (evaluateAge): the normal band wins inside its age limits.
+    const row = { who: null, minServiceYears: null, minAgeAfterService: null };
+    const service = { ...row, minYears: 18, maxYears: 40, minServiceYears: 3 };
+    const normal = { ...row, minYears: 18, maxYears: 30 };
+    for (const lang of LANGS) {
+      const note = t(lang, 'advert.normalRow');
+      expect(note).not.toBe('');
+      const ageCard = (ages: Ad['ages']): string =>
+        textOf(card(show(lang, adAt(testAd({ ages }), C2), C2), t(lang, 'advert.age')));
+      expect(ageCard([service, normal])).toContain(note);
+      expect(
+        ageCard([{ ...service, minServiceYears: null, minAgeAfterService: 18 }, normal]),
+      ).toContain(note);
+      // No service line, or no later line with no service rule: the note is not true.
+      expect(ageCard([normal, normal])).not.toContain(note);
+      expect(ageCard([normal, service])).not.toContain(note);
+      expect(ageCard([service])).not.toContain(note);
+    }
+    // The drives of the repository with such lines.
+    const kp = show('en', adAt(adFacts('kp_cons_2024'), C1), C1);
+    expect(textOf(card(kp, 'Age limits'))).toContain(t('en', 'advert.normalRow'));
+    const si = show('en', adAt(adFacts('wbp_si_2024'), C1), C1);
+    expect(textOf(card(si, 'Age limits'))).not.toContain(t('en', 'advert.normalRow'));
+  });
+
   it('TC-R1-103-25 the Bengali page has no Latin text', () => {
     const edit = testAd({
       editWindow: EDIT_WINDOW,

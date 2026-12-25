@@ -296,9 +296,22 @@ describe('the home page', () => {
       for (const signedIn of [false, true]) {
         const two = show(lang, viewAt(C2, D4_FACTS), signedIn);
         expect(hrefs(two, 'article a')).toEqual([path('wbp_cons_2024'), path('wbp_si_2024')]);
-        expect(new Set(hrefs(two, '.rb-home-notice a'))).toEqual(
-          new Set([path('wbp_cons_2024'), path('wbp_si_2024')]),
+        // Each notice (open, near and version) goes to the drive that its text names.
+        const version = testDrive('t_version', {
+          names: { en: 'Changed drive', bn: 'বদলানো বিজ্ঞপ্তি' },
+          newVersionAt: '2024-03-31T05:00:00.000Z',
+        });
+        const noticed = viewAt(C2, [...D4_FACTS, version]);
+        if (noticed.status !== 'ok') throw new Error('no view');
+        expect(new Set(noticed.notices.map(({ type }) => type))).toEqual(
+          new Set(['open', 'near', 'version']),
         );
+        const links = all(show(lang, noticed, signedIn), '.rb-home-notice a');
+        expect(links).toHaveLength(noticed.notices.length);
+        for (const [index, notice] of noticed.notices.entries()) {
+          expect(links[index]?.textContent.replaceAll(NBSP, ' ')).toContain(notice.names[lang]);
+          expect(links[index]?.getAttribute('href')).toBe(path(notice.driveCode));
+        }
         const single = show(lang, viewAt(C1, D4_FACTS), signedIn);
         expect(hrefs(single, 'article a')).toEqual([path('wbp_si_2024')]);
         const soon = show(lang, viewAt(C0U, D4_FACTS), signedIn);

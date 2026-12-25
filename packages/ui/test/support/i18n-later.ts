@@ -537,6 +537,7 @@ export const R1_103_KEYS: readonly string[] = [
   'advert.others',
   'advert.feeOffline',
   'advert.firstRow',
+  'advert.normalRow',
   'advert.who',
   'advert.age',
   'advert.ageLead',

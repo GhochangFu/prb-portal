@@ -18,7 +18,7 @@ can apply, age limits, rules and files. The home page links to it.
 - **P3. Each public key is written by name** (as R1-97 D-1). No rule ID, seat matrix or staff value.
 - **P4. A rule whose text cannot be made is left out**, and the page says that the application form shows all
   rules. The API writes 1 warning with the drive code and the rule ID.
-- **P5. The first row that fits applies** (fee and age). The page says so. A row that can never apply is left out.
+- **P5. The first row that fits applies** (fee and age). The page says so. One exception (owner rule O4, `evaluateAge`): inside the age limits of a later band with no service rule, that band applies and no service is needed. The age card has a second note for it. A row that can never apply is left out.
 - **P6. The page of a closed drive stays** with the mark "Closed": owner question 2.
 - **P7. An unknown code gives 404**, and the page is the same for a draft and for a code that does not exist.
 - **P8. The portal keeps 1 copy** of the answer for `PUBLIC_DRIVES_COPY_SECONDS`, as for the home page. The

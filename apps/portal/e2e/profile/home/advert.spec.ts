@@ -45,6 +45,12 @@ test('TC-R1-103-29 from the home page to the advertisement with no log-in', asyn
       if (lang === 'en') {
         await expect(page).toHaveTitle(`${NAMES.wbp_si_2024} – Advertisements – WBPRB`);
       }
+      // TC-R1-103-27: the language link goes to the same advertisement in the other language.
+      const other = lang === 'en' ? 'bn' : 'en';
+      await expect(page.locator(`header a[hreflang="${other}"]`).first()).toHaveAttribute(
+        'href',
+        `${other === 'bn' ? '/bn' : ''}/drives/wbp_si_2024`,
+      );
     }
     await context.close();
   }
@@ -60,11 +66,28 @@ test('TC-R1-103-29 from the home page to the advertisement with no log-in', asyn
       expect(await page.evaluate(() => document.documentElement.scrollWidth), label).toBe(width);
     }
   }
+
+  // The values of 1 line are below each other with no space, also when the name has 2 lines.
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/drives/kp_cons_2024');
+  // The box of a value can fill its row: measure the text. 1 line of space is more than 20 px.
+  const gaps = await page.locator('.rb-ad-wide dd + dd').evaluateAll((values) => {
+    const textBox = (element: Element | null): DOMRect => {
+      const range = document.createRange();
+      if (element !== null) range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+    return values.map((value) => textBox(value).top - textBox(value.previousElementSibling).bottom);
+  });
+  expect(gaps.length).toBeGreaterThan(5);
+  expect(Math.max(...gaps)).toBeLessThan(12);
   await page.close();
 });
 
 /** The status and the body of a path that goes to the server as it is written. */
-function rawGet(path: string): Promise<{ status: number | undefined; body: string }> {
+function rawGet(
+  path: string,
+): Promise<{ status: number | undefined; location: string | undefined; body: string }> {
   const { hostname, port } = new URL(ORIGIN);
   return new Promise((resolve, reject) => {
     httpRequest({ hostname, port, path }, (res) => {
@@ -72,7 +95,7 @@ function rawGet(path: string): Promise<{ status: number | undefined; body: strin
       res.setEncoding('utf8');
       res.on('data', (part: string) => (body += part));
       res.on('end', () => {
-        resolve({ status: res.statusCode, body });
+        resolve({ status: res.statusCode, location: res.headers.location, body });
       });
     })
       .on('error', reject)
@@ -113,7 +136,8 @@ test('TC-R1-103-30 a drive that is not published has no page', async ({ page, dr
     expect(mains.size).toBe(1);
     // The server reads this path as its parent folder: the home page (or a redirect), not a drive.
     const parent = await rawGet(`${base}/drives/%2e%2e`);
-    expect([200, 308]).toContain(parent.status);
+    if (parent.status === 308) expect(parent.location).toMatch(/^\/(bn)?$/);
+    else expect(parent.status).toBe(200);
     expect(parent.body).not.toContain('rb-ad');
   }
 });
