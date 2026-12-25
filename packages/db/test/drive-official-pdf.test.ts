@@ -17,7 +17,6 @@ import { ADMIN_PASSWORD, OTP_DIR_PASSWORD, startWorld, type World } from './supp
 
 const ADMIN = { user: 'prb_admin', password: ADMIN_PASSWORD };
 const OTP_DIR = { user: 'prb_otp_dir', password: OTP_DIR_PASSWORD };
-const TABLE = 'drive_official_pdf';
 const SA = randomUUID();
 const SB = randomUUID();
 const AT = '2024-03-01T06:30:00.000Z';
@@ -33,7 +32,7 @@ async function insertPdf(
 ): Promise<string> {
   const id = change.uploadId ?? uploadId();
   await client.query(
-    `insert into ${TABLE} (drive_code, upload_id, object_key, size_bytes, sha256, uploaded_by, issued_at) values ($1, $2, $3, $4, $5, $6, $7)`,
+    'insert into drive_official_pdf (drive_code, upload_id, object_key, size_bytes, sha256, uploaded_by, issued_at) values ($1, $2, $3, $4, $5, $6, $7)',
     [
       change.driveCode ?? 'drive_a',
       id,
@@ -48,10 +47,10 @@ async function insertPdf(
 }
 
 function set(client: pg.Client, id: string, values: Record<string, unknown>): Promise<unknown> {
-  const names = Object.keys(values);
+  // Each column of the state that `values` does not have is null.
   return client.query(
-    `update ${TABLE} set ${names.map((name, i) => `${name} = $${String(i + 2)}`).join(', ')} where upload_id = $1`,
-    [id, ...Object.values(values)],
+    'update drive_official_pdf set (state, refusal_code, checked_at, approved_by, approved_at, ended_by, ended_at, end_reason) = (select r.state, r.refusal_code, r.checked_at, r.approved_by, r.approved_at, r.ended_by, r.ended_at, r.end_reason from jsonb_populate_record(null::drive_official_pdf, $2::jsonb) r) where upload_id = $1',
+    [id, JSON.stringify({ state: 'pending', ...values })],
   );
 }
 
@@ -88,7 +87,7 @@ describe('R1-131 the table of the official PDF', () => {
   it('TC-R1-131-01 named constraints, the 2 indexes and the audit triggers', async () => {
     await withAdmin(world, CENTRAL, async (client) => {
       const constraints = await client.query<{ name: string }>(
-        `select conname::text as name from pg_constraint where conrelid = 'public.${TABLE}'::regclass and contype <> 'n' order by 1`,
+        "select conname::text as name from pg_constraint where conrelid = 'public.drive_official_pdf'::regclass and contype <> 'n' order by 1",
       );
       expect(constraints.rows.map((row) => row.name).sort()).toEqual([
         'drive_official_pdf_approved_by_fkey',
@@ -107,14 +106,14 @@ describe('R1-131 the table of the official PDF', () => {
         'drive_official_pdf_values_check',
       ]);
       const indexes = await client.query<{ name: string }>(
-        `select indexname::text as name from pg_indexes where tablename = '${TABLE}' and indexdef like '%WHERE%' order by 1`,
+        "select indexname::text as name from pg_indexes where tablename = 'drive_official_pdf' and indexdef like '%WHERE%' order by 1",
       );
       expect(indexes.rows.map((row) => row.name)).toEqual([
         'drive_official_pdf_one_public_key',
         'drive_official_pdf_one_waiting_key',
       ]);
       const triggers = await client.query<{ name: string }>(
-        `select tgname::text as name from pg_trigger where tgrelid = 'public.${TABLE}'::regclass and not tgisinternal order by 1`,
+        "select tgname::text as name from pg_trigger where tgrelid = 'public.drive_official_pdf'::regclass and not tgisinternal order by 1",
       );
       expect(triggers.rows.map((row) => row.name)).toEqual([
         'audit_delete_guard',
@@ -126,36 +125,42 @@ describe('R1-131 the table of the official PDF', () => {
   });
 
   it('TC-R1-131-02 prb_admin changes the state only; prb_app reads the public columns only', async () => {
-    const denied = { code: '42501', message: `permission denied for table ${TABLE}` };
+    const denied = { code: '42501', message: 'permission denied for table drive_official_pdf' };
     await withLogin(world, ADMIN, CENTRAL, async (admin) => {
       await inTx(admin, async (c) => {
         const id = await insertPdf(c);
         await set(c, id, WAITING);
         await set(c, id, PUBLIC);
-        const { rows } = await c.query(`select state, uploaded_by from ${TABLE}`);
+        const { rows } = await c.query('select state, uploaded_by from drive_official_pdf');
         expect(rows).toEqual([{ state: 'public', uploaded_by: SA }]);
       });
       // No audit context: the audit trigger refuses the row.
       expect(await failure(insertPdf(admin))).toMatchObject({ message: 'audit_context_missing' });
-      for (const column of ['drive_code', 'object_key', 'size_bytes', 'sha256', 'uploaded_by']) {
-        const run: Run = (c) => c.query(`update ${TABLE} set ${column} = ${column}`);
-        expect(await refusedIn(admin, run), column).toMatchObject(denied);
-      }
-      expect(await refusedIn(admin, (c) => c.query(`delete from ${TABLE}`))).toMatchObject(denied);
+      const fixed: Run[] = [
+        (c) => c.query('update drive_official_pdf set drive_code = drive_code'),
+        (c) => c.query('update drive_official_pdf set object_key = object_key'),
+        (c) => c.query('update drive_official_pdf set size_bytes = size_bytes'),
+        (c) => c.query('update drive_official_pdf set sha256 = sha256'),
+        (c) => c.query('update drive_official_pdf set uploaded_by = uploaded_by'),
+        (c) => c.query('delete from drive_official_pdf'),
+      ];
+      for (const run of fixed) expect(await refusedIn(admin, run)).toMatchObject(denied);
     });
     await withLogin(world, APP, CENTRAL, async (app) => {
-      const read = `select drive_code, state, object_key, size_bytes, approved_at from ${TABLE}`;
-      expect((await app.query(read)).rows).toEqual([]);
+      const read = await app.query(
+        'select drive_code, state, object_key, size_bytes, approved_at from drive_official_pdf',
+      );
+      expect(read.rows).toEqual([]);
       const statements: Run[] = [
-        (c) => c.query(`select uploaded_by from ${TABLE}`),
-        (c) => c.query(`select sha256 from ${TABLE}`),
+        (c) => c.query('select uploaded_by from drive_official_pdf'),
+        (c) => c.query('select sha256 from drive_official_pdf'),
         (c) => insertPdf(c),
-        (c) => c.query(`update ${TABLE} set state = 'removed'`),
-        (c) => c.query(`delete from ${TABLE}`),
+        (c) => c.query("update drive_official_pdf set state = 'removed'"),
+        (c) => c.query('delete from drive_official_pdf'),
       ];
       for (const run of statements) expect(await refusedIn(app, run)).toMatchObject(denied);
     });
-    const select: Run = (c) => c.query(`select state from ${TABLE}`);
+    const select: Run = (c) => c.query('select state from drive_official_pdf');
     await withLogin(world, OTP_DIR, CENTRAL, async (client) => {
       expect(await refusedIn(client, select)).toMatchObject(denied);
     });

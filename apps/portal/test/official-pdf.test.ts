@@ -66,7 +66,7 @@ describe('R1-131 the route of the PDF', () => {
   const json = (status: number, body: unknown): Response =>
     new Response(JSON.stringify(body), { status });
   const linkCalls = (): string[] =>
-    fetchMock.mock.calls.map(([url]) => String(url as string)).filter((url) => url.includes('pdf'));
+    fetchMock.mock.calls.map(([url]) => url as string).filter((url) => url.includes('pdf'));
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -84,7 +84,7 @@ describe('R1-131 the route of the PDF', () => {
     link = () => json(200, { url: LINK, expiresAt: C1 });
     fetchMock.mockImplementation((url) =>
       Promise.resolve(
-        String(url as string).includes('pdf') ? link() : json(200, { ...answer, advertisements }),
+        (url as string).includes('pdf') ? link() : json(200, { ...answer, advertisements }),
       ),
     );
     vi.resetModules();

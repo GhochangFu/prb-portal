@@ -568,12 +568,13 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
 };
 
 // The columns of the public schema whose name has "key": each is a name of a key, not a key.
-// audit_change.row_key holds the primary key values of a changed row; audit_copy.object_key holds
+// audit_change.row_key holds the primary key values of a changed row; audit_copy.object_key and drive_official_pdf.object_key hold
 // the name of a stored object; candidate_profile.aadhaar_key_id holds the ID of an Aadhaar key.
 const KEY_NAMED_COLUMNS = [
   'audit_change.row_key',
   'audit_copy.object_key',
   'candidate_profile.aadhaar_key_id',
+  'drive_official_pdf.object_key',
 ];
 
 describe('R1-12 the central tables of the candidate profile', () => {

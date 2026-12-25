@@ -1,8 +1,8 @@
 // The official PDF of an advertisement in the admin group (R1-131). The browser sends the file to the
 // store with a signed link (design §12.1); the API then checks the size, the checksum, the type and
 // that the PDF opens. A second super admin approves it (design §8.4), and only then it is public. A
-// super admin can remove it with a reason. The store of @prb/drive-config has the SQL and the lock of
-// the drive.
+// super admin can remove it with a reason. The store of the drive configuration package has the SQL
+// and the lock of the drive.
 //
 // Each change is 1 withAudit: the change and 1 audit event (design §14). A refusal throws in the
 // callback, so it writes no event. Each read is 1 audit event with no change. No event and no log

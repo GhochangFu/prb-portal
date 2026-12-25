@@ -103,6 +103,8 @@ const HTML_PARTS = [
 // unavailablePage (with the title and the text of the messages, and the request ID).
 const HTML_ANSWERS = [
   'apps/console/app/audit-log/export/route.ts',
+  'apps/console/app/drives/[code]/official-pdf/[uploadId]/act/route.ts',
+  'apps/console/app/drives/[code]/official-pdf/[uploadId]/file/route.ts',
   'apps/console/app/drives/[code]/versions/[version]/act/route.ts',
   'apps/console/app/drives/[code]/versions/[version]/files/[name]/route.ts',
   'apps/console/app/drives/[code]/versions/[version]/recheck/export/route.ts',
@@ -198,7 +200,7 @@ describe('raw HTML and scripts of the web source', () => {
 
 // --- TC-R1-35-22 ------------------------------------------------------------------------------
 
-// public: needs no session; the handler gives no data of a person and calls no API.
+// public: needs no session; the handler gives no data of a person and calls no API that needs one.
 // session: the handler checks the staff session cookie before any call to the admin group. The
 // admin group then checks the permission of the call.
 type Access = 'public' | 'session';
@@ -265,6 +267,24 @@ const ROUTES: Record<string, RouteDecision> = {
   'apps/console/app/drives/config-drafts/act/route.ts': {
     methods: { POST: 'session' },
     reason: 'the start of a draft of a drive configuration',
+  },
+  // R1-131: the PDF is public by design, so the portal route needs no session. It calls 1 public
+  // route of the candidate group, with no value of a person, and keeps each link for 20 s.
+  'apps/portal/app/drives/[code]/official-pdf/route.ts': {
+    methods: { GET: 'public', HEAD: 'public' },
+    reason: 'the signed link of the public PDF of an advertisement; HEAD gives 405 only',
+  },
+  'apps/portal/app/bn/drives/[code]/official-pdf/route.ts': {
+    methods: { GET: 'public', HEAD: 'public' },
+    reason: 'the same route for the Bengali page',
+  },
+  'apps/console/app/drives/[code]/official-pdf/[uploadId]/act/route.ts': {
+    methods: { POST: 'session' },
+    reason: 'the approval or the removal of an official PDF',
+  },
+  'apps/console/app/drives/[code]/official-pdf/[uploadId]/file/route.ts': {
+    methods: { GET: 'session', HEAD: 'public' },
+    reason: 'the file of an official PDF for the approver; HEAD gives 405 only',
   },
   'apps/console/app/drives/[code]/versions/[version]/act/route.ts': {
     methods: { POST: 'session' },

@@ -70,9 +70,7 @@ async function seedPdf(
   const removed = state === 'removed';
   await world().pg.guardOff('prb_central', (c) =>
     c.query(
-      `insert into public.drive_official_pdf (drive_code, upload_id, object_key, size_bytes, sha256,
-         state, uploaded_by, issued_at, checked_at, approved_by, approved_at, ended_by, ended_at, end_reason)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12, $13)`,
+      'insert into public.drive_official_pdf (drive_code, upload_id, object_key, size_bytes, sha256, state, uploaded_by, issued_at, checked_at, approved_by, approved_at, ended_by, ended_at, end_reason) values ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12, $13)',
       [
         driveCode,
         uploadId,

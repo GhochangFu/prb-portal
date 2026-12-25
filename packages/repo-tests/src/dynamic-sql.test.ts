@@ -38,6 +38,7 @@ const ALLOWED: Record<string, string> = {
   'sql.id in packages/db/src/flat-views.ts': 'a name of the catalogue or of VIEW_COLUMN_PATTERN',
   'sql.lit in packages/db/src/flat-views.ts': 'a key that VIEW_COLUMN_PATTERN checked',
   'sql.lit in packages/drive-config/src/draft/store.ts': 'the constant LOCK_KEY',
+  'sql.lit in packages/drive-config/src/official-pdf/store.ts': 'the constant LOCK_KEY',
   'sql.lit in packages/drive-config/src/publish/store.ts': 'the constant LOCK_KEY',
   'sql.lit in packages/drive-config/src/record.ts': 'the constant LOCK_KEY',
   '.query( in apps/api/src/health/health.service.ts': "the fixed text 'select 1'",
