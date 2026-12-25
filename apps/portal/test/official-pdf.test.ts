@@ -5,6 +5,8 @@ import { type Lang, t } from '@prb/ui';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as bnRoute from '../app/bn/drives/[code]/official-pdf/route.js';
+import * as enRoute from '../app/drives/[code]/official-pdf/route.js';
 import { AdvertScreen } from '../components/advert/AdvertScreen.js';
 import { adAt, adFacts, advertisementsAt } from './advertisement-fixtures.js';
 
@@ -114,6 +116,15 @@ describe('R1-131 the route of the PDF', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     await open(CODE);
     expect(linkCalls()).toHaveLength(2);
+  });
+
+  it('TC-R1-131-27 another method: 405 and no link', () => {
+    for (const route of [enRoute, bnRoute]) {
+      const res = route.HEAD();
+      expect(res.status).toBe(405);
+      expect(res.headers.get('allow')).toBe('GET');
+    }
+    expect(linkCalls()).toEqual([]);
   });
 
   it('TC-R1-131-27 no PDF, an unknown code or an error: 303 back to the page', async () => {

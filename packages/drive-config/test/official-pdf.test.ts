@@ -63,29 +63,32 @@ function newId(): string {
   return Array.from(randomBytes(26), (n) => 'abcdefghijklmnopqrstuvwxyz234567'[n % 32]).join('');
 }
 
-function start(uploadId: string, options: { driveCode?: string; now?: Date } = {}) {
+function startIn(trx: Trx, uploadId: string, options: { driveCode?: string; now?: Date } = {}) {
   const { driveCode = CODE, now = NOW } = options;
-  return step(sa, (trx) =>
-    startPdfUpload(trx, {
-      driveCode,
-      uploadId,
-      objectKey: `files/${driveCode}/${uploadId}`,
-      sizeBytes: 1234,
-      sha256: randomBytes(32).toString('base64'),
-      actorId: sa,
-      now,
-      linksPerHour: LIMIT,
-    }),
-  );
+  return startPdfUpload(trx, {
+    driveCode,
+    uploadId,
+    objectKey: `files/${driveCode}/${uploadId}`,
+    sizeBytes: 1234,
+    sha256: randomBytes(32).toString('base64'),
+    actorId: sa,
+    now,
+    linksPerHour: LIMIT,
+  });
 }
+const start = (uploadId: string, options: { driveCode?: string; now?: Date } = {}) =>
+  step(sa, (trx) => startIn(trx, uploadId, options));
 
 const at = (uploadId: string) => ({ driveCode: CODE, uploadId, now: NOW });
 const settle = (uploadId: string, refusalCode: string | null = null) =>
   step(sa, (trx) => settlePdfUpload(trx, { ...at(uploadId), actorId: sa, refusalCode }));
 const approve = (uploadId: string, actorId = sb) =>
   step(actorId, (trx) => approveOfficialPdf(trx, { ...at(uploadId), actorId }));
-const remove = (uploadId: string, actorId = sb) =>
-  step(actorId, (trx) => removeOfficialPdf(trx, { ...at(uploadId), actorId, reason: 'Wrong' }));
+/** `seen`: the state that the person saw. */
+const remove = (uploadId: string, seen: 'waiting' | 'public', actorId = sb) =>
+  step(actorId, (trx) =>
+    removeOfficialPdf(trx, { ...at(uploadId), actorId, seen, reason: 'Wrong' }),
+  );
 
 /** A PDF that waits. */
 async function waiting(): Promise<string> {
@@ -142,6 +145,33 @@ describe('R1-131 the store of the official PDF', () => {
     expect(await start(newId(), { now: later })).toEqual({ ok: true });
   });
 
+  it('TC-R1-131-09 the limit of 1 person counts links of 2 drives at the same time', async () => {
+    await withClient(world.admin('prb_central'), async (client) => {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        'insert into drive_database select (jsonb_populate_record(d, \'{"drive_code":"other_2024","database_name":"prb_drive_other_2024"}\'::jsonb)).* from drive_database d where drive_code = \'kp_cons_2024\'',
+      );
+    });
+    try {
+      for (let n = 1; n < LIMIT; n += 1) expect(await start(newId())).toEqual({ ok: true });
+      let second: ReturnType<typeof start> | undefined;
+      const first = await step(sa, async (trx) => {
+        const result = await startIn(trx, newId());
+        // The second request starts before the commit of the first.
+        second = start(newId(), { driveCode: 'other_2024' });
+        await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 500))]);
+        return result;
+      });
+      expect(first).toEqual({ ok: true });
+      expect(await second).toMatchObject({ ok: false, code: 'too_many_uploads' });
+    } finally {
+      await withClient(world.admin('prb_central'), async (client) => {
+        await client.query('set session_replication_role = replica');
+        await client.query("delete from drive_database where drive_code = 'other_2024'");
+      });
+    }
+  });
+
   it('TC-R1-131-16 the public PDF changes only with the approval of another person', async () => {
     const first = await waiting();
     expect(await listPublicPdfs(app)).toEqual([]);
@@ -187,7 +217,7 @@ describe('R1-131 the store of the official PDF', () => {
     });
     expect(await settle(id)).toMatchObject({ state: 'refused', changed: false });
     expect(await approve(id)).toEqual({ ok: false, code: 'official_pdf_changed' });
-    expect(await remove(id)).toEqual({ ok: false, code: 'official_pdf_changed' });
+    expect(await remove(id, 'waiting')).toEqual({ ok: false, code: 'official_pdf_changed' });
   });
 
   it('TC-R1-131-17 2 approvals, and an approve and a remove, at the same time: 1 change of each', async () => {
@@ -195,17 +225,15 @@ describe('R1-131 the store of the official PDF', () => {
     const twice = await Promise.all([approve(first), approve(first)]);
     expect(twice.map((one) => one.ok).sort()).toEqual([false, true]);
     const second = await waiting();
-    await Promise.all([approve(second), remove(second)]);
-    // The approve first: then the remove takes the public PDF away. The remove first: no approve.
-    expect(await stateOf(second)).toBe('removed');
-    expect((await listPublicPdfs(app)).map((pdf) => pdf.objectKey)).not.toContain(
-      `files/${CODE}/${second}`,
-    );
+    const [approved, removed] = await Promise.all([approve(second), remove(second, 'waiting')]);
+    expect([approved.ok, removed.ok].sort()).toEqual([false, true]);
+    expect(approved.ok ? removed : approved).toEqual({ ok: false, code: 'official_pdf_changed' });
+    expect(await stateOf(second)).toBe(approved.ok ? 'public' : 'removed');
   });
 
   it('TC-R1-131-18 a waiting and a public PDF can go; the read shows the last removed one', async () => {
     const first = await waiting();
-    expect(await remove(first, sa)).toEqual({ ok: true, from: 'waiting' });
+    expect(await remove(first, 'waiting', sa)).toEqual({ ok: true });
     const second = await waiting();
     await approve(second);
     expect(await readOfficialPdfs(admin, CODE)).toMatchObject({
@@ -213,9 +241,12 @@ describe('R1-131 the store of the official PDF', () => {
       public: { uploadId: second, uploadedBy: sa, approvedBy: sb, approvedAt: NOW },
       removed: { uploadId: first, endedBy: sa, endedAt: NOW, endReason: 'Wrong' },
     });
-    expect(await remove(second)).toEqual({ ok: true, from: 'public' });
+    // A page from before the approval: the public PDF stays.
+    expect(await remove(second, 'waiting')).toEqual({ ok: false, code: 'official_pdf_changed' });
+    expect(await stateOf(second)).toBe('public');
+    expect(await remove(second, 'public')).toEqual({ ok: true });
     expect(await listPublicPdfs(app)).toEqual([]);
-    expect(await remove(second)).toEqual({ ok: false, code: 'official_pdf_changed' });
+    expect(await remove(second, 'public')).toEqual({ ok: false, code: 'official_pdf_changed' });
   });
 
   it('TC-R1-131-13 a confirm by another person, or of an unknown upload', async () => {

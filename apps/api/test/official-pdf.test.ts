@@ -3,7 +3,7 @@
 // admin, the removal, the read link, the permissions and the audit events. The files go to a real
 // S3 store.
 import { CODE } from '@prb/drive-config/test-support';
-import { HTML, PDF, sha } from '@prb/files/test-support';
+import { HTML, LOCKED_PDF, PDF, sha } from '@prb/files/test-support';
 import { startObjectStore, type StartedObjectStore } from '@prb/testing';
 import type request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -134,7 +134,11 @@ describe('R1-131 the upload of the official PDF', () => {
     ]);
     const events = await w.auditEvents('official_pdf.link_issued');
     expect(events).toMatchObject([
-      { object_type: 'official_pdf', object_id: `${CODE}/${uploadId}` },
+      {
+        actor_id: w.account('SA1').account.id,
+        object_type: 'official_pdf',
+        object_id: `${CODE}/${uploadId}`,
+      },
     ]);
     expect(JSON.stringify(events)).not.toMatch(/files\/|X-Amz-/);
   });
@@ -197,8 +201,11 @@ describe('R1-131 the upload of the official PDF', () => {
     invalid(await act(w, 'SA1', cut, 'confirm'), 'unreadable');
     // The same answer again, and no second event.
     invalid(await act(w, 'SA1', cut, 'confirm'), 'unreadable');
+    const locked = await put(w, LOCKED_PDF(5000));
+    invalid(await act(w, 'SA1', locked, 'confirm'), 'unreadable');
     expect(await stateOf(w, page)).toBe('refused');
-    expect(await w.auditEvents('official_pdf.refused')).toHaveLength(2);
+    expect(await stateOf(w, locked)).toBe('refused');
+    expect(await w.auditEvents('official_pdf.refused')).toHaveLength(3);
   });
 
   it('TC-R1-131-12 and 15 a good PDF waits; the same confirm again changes nothing', async () => {
@@ -212,7 +219,20 @@ describe('R1-131 the upload of the official PDF', () => {
     }
     const events = await w.auditEvents('official_pdf.uploaded');
     expect(events).toHaveLength(1);
-    expect(events[0]?.new_value).toMatchObject({ sizeBytes: FILE.length, sha256: sha(FILE) });
+    expect(events[0]).toMatchObject({
+      actor_id: w.account('SA1').account.id,
+      new_value: { sizeBytes: FILE.length, sha256: sha(FILE) },
+    });
+  });
+
+  it('TC-R1-131-15 2 uploads confirmed at the same time: 1 waits, the other gets 409', async () => {
+    const w = world();
+    const ids = [await put(w), await put(w)];
+    const both = await Promise.all(ids.map((id) => act(w, 'SA1', id, 'confirm')));
+    expect(both.map((res) => res.status).sort()).toEqual([200, 409]);
+    const refused = both.find((res) => res.status === 409);
+    expect(refused?.body).toMatchObject({ error: 'official_pdf_waiting' });
+    expect(await w.auditEvents('official_pdf.uploaded')).toHaveLength(1);
   });
 
   it('TC-R1-131-13 a late confirm, another person and an unknown upload', async () => {
@@ -239,7 +259,7 @@ describe('R1-131 the approval, the removal and the reads', () => {
       [`${pathOf()}/uploads`, bodyFor(FILE)],
       [`${pathOf()}/${id}/confirm`, {}],
       [`${pathOf()}/${id}/approve`, {}],
-      [`${pathOf()}/${id}/remove`, { reason: 'x' }],
+      [`${pathOf()}/${id}/remove`, { reason: 'x', state: 'waiting' }],
     ];
     for (const path of reads) {
       expect((await w.send(null, 'get', path)).status, path).toBe(401);
@@ -313,6 +333,41 @@ describe('R1-131 the approval, the removal and the reads', () => {
     expect(await w.auditEvents('official_pdf.approved')).toHaveLength(1);
   });
 
+  it('TC-R1-131-17 an approve and a remove at the same time: 1 change', async () => {
+    const w = world();
+    const id = await waiting(w);
+    const body = { reason: 'Wrong file', state: 'waiting' };
+    const [approved, removed] = await Promise.all([
+      act(w, 'SA2', id, 'approve'),
+      act(w, 'SA3', id, 'remove', body),
+    ]);
+    expect([approved.status, removed.status].sort()).toEqual([200, 409]);
+    expect(await stateOf(w, id)).toBe(approved.status === 200 ? 'public' : 'removed');
+  });
+
+  it('TC-R1-131-18 the page from before the approval cannot remove the public PDF', async () => {
+    const w = world();
+    const id = await waiting(w);
+    expect((await act(w, 'SA2', id, 'approve')).status).toBe(200);
+    const reason = 'Wrong file';
+    const old = await act(w, 'SA3', id, 'remove', { reason, state: 'waiting' });
+    expectError(old, 409, 'official_pdf_changed');
+    expect(await stateOf(w, id)).toBe('public');
+    expect(await w.auditEvents('official_pdf.removed')).toEqual([]);
+    for (const state of [undefined, null, 'removed', 1]) {
+      expect((await act(w, 'SA3', id, 'remove', { reason, state })).status).toBe(400);
+    }
+    expect((await act(w, 'SA3', id, 'remove', { reason, state: 'public' })).status).toBe(200);
+    expect(await w.auditEvents('official_pdf.removed')).toMatchObject([
+      {
+        actor_id: w.account('SA3').account.id,
+        reason,
+        old_value: { state: 'public' },
+        new_value: { state: 'removed' },
+      },
+    ]);
+  });
+
   it('TC-R1-131-18 a removal needs a reason', async () => {
     const w = world();
     const id = await waiting(w);
@@ -321,12 +376,16 @@ describe('R1-131 the approval, the removal and the reads', () => {
       [{ reason: '  ' }, 'reason_required'],
       [{ reason: 'x'.repeat(1001) }, 'reason_too_long'],
     ] as const) {
-      expectError(await act(w, 'SA2', id, 'remove', body), 422, code);
+      expectError(await act(w, 'SA2', id, 'remove', { ...body, state: 'waiting' }), 422, code);
     }
     expect(await stateOf(w, id)).toBe('waiting');
-    const res = await act(w, 'SA2', id, 'remove', { reason: 'Wrong file' });
+    const res = await act(w, 'SA2', id, 'remove', { reason: 'Wrong file', state: 'waiting' });
     expect(res.body).toEqual({ driveCode: CODE, uploadId: id, state: 'removed' });
-    expectError(await act(w, 'SA2', id, 'remove', { reason: 'x' }), 409, 'official_pdf_changed');
+    expectError(
+      await act(w, 'SA2', id, 'remove', { reason: 'x', state: 'waiting' }),
+      409,
+      'official_pdf_changed',
+    );
     expect(await w.auditEvents('official_pdf.removed')).toMatchObject([
       { reason: 'Wrong file', old_value: { state: 'waiting' } },
     ]);

@@ -131,6 +131,11 @@ describe('R1-131 the page', () => {
       PDF_TEXT.removeWaiting,
       PDF_TEXT.removePublic,
     ]);
+    // Each remove form sends the state that the person saw.
+    expect(Array.from(approver.matchAll(/name="state" value="(\w+)"/g), (m) => m[1])).toEqual([
+      'waiting',
+      'public',
+    ]);
     expect(approver).toContain(`href="${PATH}/${W}/file"`);
     expect(approver).not.toContain(PDF_TEXT.uploadHeading);
 
@@ -212,6 +217,7 @@ describe('R1-131 the act route', () => {
   const form = (action: 'approve' | 'remove', extra: Record<string, string> = {}) => ({
     action,
     token: pdfTokenOf(SESSION, CODE, W, action),
+    ...(action === 'remove' ? { state: 'waiting' } : {}),
     ...extra,
   });
 
@@ -235,6 +241,7 @@ describe('R1-131 the act route', () => {
       const res = await post(form('remove', { reason }));
       expect(res.headers.get('location')).toBe(`${PATH}?notice=${notice}&upload=${W}`);
     }
+    expect((await post(form('remove', { reason: 'x', state: 'gone' }))).status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -247,7 +254,7 @@ describe('R1-131 the act route', () => {
     expect(callsOf()).toEqual([`POST ${API}/${W}/approve`, `POST ${API}/${W}/remove`]);
     expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toEqual([
       '{}',
-      '{"reason":"Wrong"}',
+      '{"reason":"Wrong","state":"waiting"}',
     ]);
     for (const [status, error, target] of [
       [409, 'official_pdf_changed', 'changed'],
