@@ -18,6 +18,7 @@ import {
 } from './publish-world.js';
 import { logRecords } from './recheck-export-world.js';
 import { IPA, T0, eventsOf, expectActor, expectError, type Row } from './staff-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = usePublishWorld();
 
@@ -682,7 +683,7 @@ describe('the security of route 13', () => {
       }
       expectCoded(res, 500, 'internal_error', {}, label);
       for (const text of ['42501', 'drive_config_publish', 'audit_event', 'update']) {
-        expect(res.text, `${label} ${text}`).not.toContain(text);
+        expectNotInText(res.text, text, `${label} ${text}`);
       }
       expect(res.text).not.toMatch(/\bat /);
       const lines = eventsOf(w.M, 'config_publish_failed').filter(

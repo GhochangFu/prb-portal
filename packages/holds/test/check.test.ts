@@ -199,7 +199,7 @@ describe('the re-check step', () => {
       expect(open, `round ${String(round)}`).toHaveLength(1);
       expect(await pendingHoldWork(world.central, 10)).toEqual([]);
     }
-    expect(JSON.stringify(lines)).not.toContain('23505');
+    expect(JSON.stringify(lines)).not.toMatch(/\b23505\b/);
   });
 
   it('TC-R1-68-40 (step) a drive that does not answer leaves the work rows, with 1 log line', async () => {

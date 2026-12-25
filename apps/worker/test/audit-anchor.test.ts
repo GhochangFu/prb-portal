@@ -643,7 +643,7 @@ describe('the queue audit-anchor of the worker', () => {
     await expectTrueAnchorObjects(setup_.bucket, 2);
     expect(failedLines(setup_.log)).toEqual([]);
     expect(setup_.log.text).not.toContain('40P01');
-    expect(setup_.log.text).not.toContain('40001');
+    expect(setup_.log.text).not.toMatch(/\b40001\b/);
     const check = await setup_.queue.add(AUDIT_JOBS.chainCheck, {});
     const checked = (await check.waitUntilFinished(setup_.events, JOB_TIMEOUT)) as {
       entries: AuditChainCheckEntry[];

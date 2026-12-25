@@ -98,9 +98,11 @@ describe('the real recipient directory', () => {
     expect(await w.jobs()).toHaveLength(jobs);
     const failed = app.logs.lines.filter((line) => line.includes('"otp_request_failed"'));
     expect(failed).toHaveLength(1);
-    const line = JSON.parse(failed[0] ?? '{}') as Record<string, unknown>;
-    expect(line.requestId).toBe(lost.headers['x-request-id']);
-    expect(failed[0]).not.toContain('98765');
+    const { requestId, time, ...line } = JSON.parse(failed[0] ?? '{}') as Record<string, unknown>;
+    expect(requestId).toBe(lost.headers['x-request-id']);
+    expect(time).toBeDefined();
+    // Without the random request ID and the time: they can have these digits by chance.
+    expect(JSON.stringify(line)).not.toContain('98765');
     expect(failed[0]).not.toContain('recipient');
   });
 });

@@ -22,6 +22,7 @@ import {
   records,
   withBlockedAudit,
 } from './staff-world.js';
+import { expectNotInText } from './helpers.js';
 
 const world = useAuditViewWorld();
 
@@ -107,7 +108,7 @@ describe('the error cases of the audit routes', () => {
         expect(Date.now() - started, path).toBeLessThan(5000);
         expectError(res, 503, 'audit_database_unavailable');
         for (const word of ['statement', 'timeout', '57014', 'canceling']) {
-          expect(res.text, `${path} ${word}`).not.toContain(word);
+          expectNotInText(res.text, word, `${path} ${word}`);
         }
         expect(res.headers['content-disposition']).toBeUndefined();
         const own = records(m).filter((line) => line.requestId === res.headers['x-request-id']);
@@ -174,7 +175,7 @@ describe('the error cases of the audit routes', () => {
       expectError(res, 503, 'audit_database_unavailable');
       requestIds.push(String(res.headers['x-request-id']));
       for (const word of ['127.0.0.1', 'ECONNREFUSED', 'port']) {
-        expect(res.text, `${path} ${word}`).not.toContain(word);
+        expectNotInText(res.text, word, `${path} ${word}`);
       }
       const lines = eventsOf(m, 'audit_view_database_unavailable').filter(
         (line) => line.requestId === res.headers['x-request-id'],
@@ -258,7 +259,7 @@ describe('the error cases of the audit routes', () => {
         'permission denied',
         'insert',
       ]) {
-        expect(res.text, `${path} ${word}`).not.toContain(word);
+        expectNotInText(res.text, word, `${path} ${word}`);
       }
       expect(res.headers['content-disposition']).toBeUndefined();
       const lines = records(m).filter(
