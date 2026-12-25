@@ -53,7 +53,11 @@ export interface OtpInputProps {
 
 /** `m:ss`, with Bengali digits on a Bengali page. */
 function clock(seconds: number, lang: Lang): string {
-  const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, '0');
+  // From 1 hour the text has the hours (R1-122).
+  const text = h === 0 ? `${m}:${s}` : `${h}:${String(m).padStart(2, '0')}:${s}`;
   return lang === 'bn' ? toBengaliDigits(text) : text;
 }
 
