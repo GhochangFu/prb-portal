@@ -18,6 +18,9 @@ codes for 1 recipient in 1 day, in 1 small pull request. No migration, no new ro
 - **D3 Wait time.** The code request of `password_reset` has its own wait time, with the same length
   (`OTP_RESEND_COOLDOWN_SECONDS`) and its own key. Each other purpose keeps the present key, so a wait
   that runs during the deployment stays. The staff reset does not change.
+  The public OTP route also takes the purpose `password_reset` (the portal does not use it). There a
+  limit now gives the same answer as an accepted request, as the reset route of the API does (owner
+  answer Q17 of R1-06).
 - **D4 Limit of the day.** A new setting `OTP_RECIPIENT_DAY_LIMIT` (1 to 100, default 15). The day is a
   fixed window of 24 hours, as the other limits: it starts at 00:00 UTC (05:30 Indian time). It counts
   the codes of all purposes of 1 recipient. The same atomic script checks it, so a refused request
@@ -32,7 +35,8 @@ Each task: the failing tests (`test(red)`), the code, commit and push.
 
 - [ ] **Task 1 (e-mail):** TC-R1-122-01 to -04. `apps/api/src/account/notices.ts`,
       `password/password.service.ts`, `password-reset/password-reset.service.ts`.
-- [ ] **Task 2 (wait time):** TC-R1-122-05, -06. `packages/notify/src/otp/keys.ts`, `service.ts`.
+- [ ] **Task 2 (wait time):** TC-R1-122-05, -06, -13. `packages/notify/src/otp/keys.ts`, `service.ts`,
+      `apps/otp/src/otp/otp.controller.ts`.
 - [ ] **Task 3 (limit of the day):** TC-R1-122-07 to -11. `packages/notify/src/config.ts`,
       `otp/keys.ts`, `otp/scripts.ts`, `otp/service.ts`, `.env.example`, the README.
 - [ ] **Task 4 (countdown):** TC-R1-122-12. `apps/portal/lib/account-format.ts`,

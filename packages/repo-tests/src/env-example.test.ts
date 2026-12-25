@@ -202,7 +202,7 @@ describe('.env.example', () => {
     const config = loadNotifyConfig(parsed);
     expect(config.smsAdapter).toBe('fake');
     expect(config.emailAdapter).toBe('smtp');
-    // The 13 numeric settings are comment lines with their defaults.
+    // The 14 numeric settings are comment lines with their defaults.
     const lines = text.split('\n');
     for (const line of [
       '# OTP_TTL_SECONDS=600',
@@ -210,6 +210,7 @@ describe('.env.example', () => {
       '# OTP_RESEND_COOLDOWN_SECONDS=60',
       '# OTP_RECIPIENT_LIMIT=5',
       '# OTP_RECIPIENT_WINDOW_SECONDS=3600',
+      '# OTP_RECIPIENT_DAY_LIMIT=15',
       '# OTP_IP_LIMIT=120',
       '# OTP_IP_WINDOW_SECONDS=600',
       '# OTP_VERIFY_IP_LIMIT=240',
@@ -340,6 +341,8 @@ describe('.env.example', () => {
     }
     for (const name of NEW_OTHER) rowOf(name);
     expect(rowOf('OTP_TTL_SECONDS')).toContain('Default 600');
+    // TC-R1-122-11
+    expect(rowOf('OTP_RECIPIENT_DAY_LIMIT')).toContain('1 to 100. Default 15.');
     // The 3 roles of cli bootstrap (R1-06): the README no longer says 2.
     expect(readme.join('\n')).not.toContain('Passwords for the 2 roles');
   });

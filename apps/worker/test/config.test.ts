@@ -93,6 +93,7 @@ describe('loadWorkerConfig', () => {
         resendCooldownSeconds: 60,
         recipientLimit: 5,
         recipientWindowSeconds: 3600,
+        recipientDayLimit: 15,
         ipLimit: 120,
         ipWindowSeconds: 600,
         verifyIpLimit: 240,

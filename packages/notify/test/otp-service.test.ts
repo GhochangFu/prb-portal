@@ -6,6 +6,7 @@ import {
   NotifyError,
   createEmptyRecipientDirectory,
   otpRecipientCounterKey,
+  otpRecipientDayCounterKey,
   otpStateKey,
   recipientHash,
   windowNumber,
@@ -381,7 +382,7 @@ describe('the OTP service on Redis', () => {
     expect((error as NotifyError).code).toBe('invalid_channel');
   });
 
-  it('TC-R1-05-28 (service) the cooldown is for all purposes of 1 recipient', async () => {
+  it('TC-R1-05-28 (service) the cooldown is for all purposes of 1 recipient but password_reset', async () => {
     const w = world();
     expect(await request()).toEqual(ACCEPTED);
     w.at(59);
@@ -389,11 +390,92 @@ describe('the OTP service on Redis', () => {
     w.at(60);
     expect(await request()).toEqual(ACCEPTED);
     w.at(70);
-    expect(await request({ purpose: 'password_reset' })).toEqual({
+    expect(await request({ purpose: 'contact_change' })).toEqual({
       status: 'limited',
       retryAfterSeconds: 50,
     });
     expect(await request({ channel: 'email', recipient: 'known@example.test' })).toEqual(ACCEPTED);
+  });
+
+  it.each([
+    ['with an account', '9876500001'],
+    ['with no account', '9876500003'],
+  ])(
+    'TC-R1-122-05 (%s) the reset and the other purposes have separate wait times',
+    async (_case, recipient) => {
+      const w = world();
+      const reset = { purpose: 'password_reset', recipient } as const;
+      const waits = (retryAfterSeconds: number) => ({ status: 'limited', retryAfterSeconds });
+      // The reset first: no wait for another purpose.
+      expect(await request(reset)).toEqual(ACCEPTED);
+      w.at(10);
+      expect(await request({ recipient })).toEqual(ACCEPTED);
+      // Each wait time ends 60 s after its own request.
+      w.at(20);
+      expect(await request(reset)).toEqual(waits(40));
+      expect(await request({ recipient })).toEqual(waits(50));
+      expect(await request({ recipient, purpose: 'application_edit' })).toEqual(waits(50));
+      w.at(60);
+      expect(await request(reset)).toEqual(ACCEPTED);
+      expect(await request({ recipient })).toEqual(waits(10));
+      w.at(70);
+      expect(await request({ recipient })).toEqual(ACCEPTED);
+      // The other way: a wait of another purpose does not refuse the reset.
+      w.at(125);
+      expect(await request(reset)).toEqual(ACCEPTED);
+    },
+  );
+
+  it('TC-R1-122-07 15 codes for 1 recipient in 1 day, for all purposes together', async () => {
+    const w = world();
+    const reset = { purpose: 'password_reset' } as const;
+    // 5 codes in each of 3 hours: T0 is 10:00 UTC.
+    for (let index = 0; index < 15; index += 1) {
+      w.at(Math.floor(index / 5) * 3600 + (index % 5) * 60);
+      expect(await request(index % 2 === 0 ? {} : reset)).toEqual(ACCEPTED);
+    }
+    // The day ends at 00:00 UTC, 14 hours after T0. The limit of 1 hour is free again.
+    const day = 14 * 3600;
+    w.at(3 * 3600);
+    const before = await w.dump();
+    for (const change of [{}, reset]) {
+      expect(await request(change)).toEqual({
+        status: 'limited',
+        retryAfterSeconds: day - 3 * 3600,
+      });
+    }
+    expect(await w.dump()).toBe(before);
+    expect(await request({ recipient: '9876500003' })).toEqual(ACCEPTED);
+    w.at(day - 1);
+    expect(await request()).toEqual({ status: 'limited', retryAfterSeconds: 1 });
+    w.at(day);
+    expect(await request()).toEqual(ACCEPTED);
+  });
+
+  it('TC-R1-122-08 requests at the same time do not pass the limit of the day', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_LIMIT: '100' });
+    for (let index = 0; index < 14; index += 1) {
+      w.at(index * 60);
+      expect(await request()).toEqual(ACCEPTED);
+    }
+    // 2 purposes have separate wait times, so the limit of the day must refuse 1 of them.
+    w.at(14 * 60);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        request(index % 2 === 0 ? {} : { purpose: 'password_reset' }),
+      ),
+    );
+    expect(results.filter((result) => result.status === 'accepted')).toHaveLength(1);
+    const key = otpRecipientDayCounterKey(
+      hashOf('sms', '9876500001'),
+      windowNumber(new Date(T0), 86_400),
+    );
+    expect(await w.redis.get(key)).toBe('15');
+    // The TTL is only for the clean-up: the day and 60 s.
+    const ttl = await w.redis.ttl(key);
+    expect(ttl).toBeGreaterThan(86_400);
+    expect(ttl).toBeLessThanOrEqual(86_460);
   });
 
   it('TC-R1-05-29 (service) 5 sends for each recipient in 1 window', async () => {

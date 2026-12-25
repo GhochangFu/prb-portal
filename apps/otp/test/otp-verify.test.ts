@@ -28,7 +28,7 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const sms = (recipient: string) => ({ purpose: 'registration', channel: 'sms', recipient });
 const verifyBody = (recipient: string, code: unknown) => ({ ...sms(recipient), code });
 
-// The 14 keys of OtpConfig.
+// The 15 keys of OtpConfig.
 const OTP_CONFIG_KEYS = [
   'attempts',
   'backoffMs',
@@ -38,6 +38,7 @@ const OTP_CONFIG_KEYS = [
   'otpHmacKey',
   'otpMaxTries',
   'otpTtlSeconds',
+  'recipientDayLimit',
   'recipientLimit',
   'recipientWindowSeconds',
   'resendCooldownSeconds',

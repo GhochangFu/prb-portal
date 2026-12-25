@@ -70,6 +70,7 @@ const TTL_MAX: [string, number][] = [
   ['otp:token:', 660],
   ['otp:cooldown:', 120],
   ['otp:rcpt:', 3660],
+  ['otp:rcpt-day:', 86460],
   ['otp:ip:', 660],
 ];
 

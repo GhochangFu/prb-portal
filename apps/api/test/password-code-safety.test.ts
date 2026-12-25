@@ -1,10 +1,11 @@
 // R1-122: the notices after a password change and after a password reset of a candidate go by SMS
-// and by e-mail.
+// and by e-mail. The answer of the reset does not show the limit of the day.
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountRuntime } from '../src/account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { PASSWORD_DLT_ID } from './account-flows.js';
 import {
+  ACC,
   P1,
   P2,
   P3,
@@ -22,6 +23,7 @@ import {
 const world = useAccountWorld();
 
 const PASSWORD = '/candidate/v1/account/password';
+const RESET_OTP = '/candidate/v1/password-reset/otp';
 const RESET_COMPLETE = '/candidate/v1/password-reset/complete';
 
 // The contacts of A1.
@@ -164,4 +166,25 @@ describe('the notices of a new password', () => {
       expectNoSecret(c.logs.text, [MOBILE, EMAIL]);
     },
   );
+});
+
+describe('the limit of the codes of 1 day', () => {
+  it('TC-R1-122-09 the answer of the reset is the same above the limit, and no message goes out', async () => {
+    const w = world();
+    w.configure({ OTP_RECIPIENT_DAY_LIMIT: '1' });
+    await w.seedA1();
+    const c = await w.c();
+    const logins = [MOBILE, REGISTRATION_NO, '9876500009', 'WBPRB26R0009999'];
+    for (const [index, login] of [...logins, ...logins].entries()) {
+      w.at(index * 60);
+      const res = await c.send('post', RESET_OTP, { body: { login } });
+      expect(res.status, login).toBe(202);
+      expect(res.text, login).toBe(ACC);
+      expect(res.headers['retry-after'], login).toBeUndefined();
+    }
+    // 2 logins are the account A1: only the first request sent a code.
+    expect((await w.jobPayloads()).map((job) => job.recipient)).toEqual([MOBILE]);
+    // 3 more requests for A1, and 1 more for each of the 2 other logins.
+    expect(eventsOf(c, 'password_reset_limited')).toHaveLength(5);
+  });
 });
