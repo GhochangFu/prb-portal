@@ -219,6 +219,8 @@ project owner says so.
     - the status checks `format`, `secret-scan` and `sast` are required, and the branch must be up to date;
     - no force push, no deletion.
 
+  **Replaced on 2026-12-26 (project owner): `main` is protected**, with the 24 checks of `ci`; the branch does not have to be up to date. See `docs/process/delivery.md` §4. The older decision:
+
   **Decision 2026-12-05 (project owner): no protection now.** GitHub refuses branch protection and rulesets on a private repository of a free account (HTTP 403). The repository stays private. The agent rules of `docs/process/delivery.md` §4 are the only guard of `main`. When the account gets GitHub Pro, apply the protection above with `gh api -X PUT repos/GhochangFu/prb-portal/branches/main/protection`.
 
 - [ ] **Step 4: Check.** `gh run list --limit 1` shows the `ci` run of `main` with all jobs passed.

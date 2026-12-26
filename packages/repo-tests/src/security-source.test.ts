@@ -325,7 +325,7 @@ describe('a fixed OTP', () => {
     // The other half is still read by TC-R1-05-05.
     const other = text('packages/repo-tests/src/notify-source.test.ts');
     for (const dir of READ_BY_NOTIFY_SOURCE) expect(other).toContain(`sourceFiles('${dir}src')`);
-  });
+  }, 120_000); // reads all product files: 18 s on a busy runner
 
   it('TC-R1-35-29 the development program with the SMS texts stops first outside development', () => {
     const file = 'apps/worker/src/dev-sms-log.ts';
@@ -362,7 +362,7 @@ describe('a fixed OTP', () => {
     );
     expect(importers).toEqual([]);
     expect(text('apps/worker/Dockerfile')).toMatch(/^CMD \["node", "dist\/main\.js"\]$/m);
-  });
+  }, 120_000); // reads all product files 2 times: more than 30 s on a busy runner (main, #158)
 
   it('TC-R1-35-29 (checks) the scan finds each kind of fixed code', () => {
     const codes = (source: string): number => {
