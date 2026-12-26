@@ -887,6 +887,8 @@ gateways: BillDesk, HDFC PayU, CCAvenue, SBI ePay, HDFC BillDesk v2 and HDFC Raz
    by a candidate of the own data, and "Stay signed in" of a candidate; (b) a step before a change,
    for example a code is sent or a code is checked: the last step writes the event. The opening of
    an own uploaded file by a candidate is not an exception: it writes an event (R1-135).
+   Also, by the older owner decision of R1-06, the log-in and the log out of a candidate write only
+   a line of the service log (README, "Audit actions").
 2. **The database log.** Triggers on all data tables write each change to a history table, also when
    a person changes data with SQL. The `pgaudit` extension logs the statements of the SQL logins.
    `pgaudit` is a condition for the go-live (R1-33; owner decision of 2026-12-26, review of #158):

@@ -33,5 +33,3 @@ the owner or the number of an owner question. A new function with no event fails
 
 - The refusal paths of each function: the tests of each item have them.
 - The hash chain, the daily copy and the anchor: R1-41, R1-43 and R1-65 have their tests.
-- The functions of R1-131 (official PDF) and R1-114 (message page): they are not in `main`. TC-R1-36-01 fails until they are in the
-  catalog.

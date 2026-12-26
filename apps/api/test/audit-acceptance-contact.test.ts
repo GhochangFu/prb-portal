@@ -99,7 +99,7 @@ describe('the contact change by staff and the staff lock in the audit log', () =
     }
   });
 
-  it('TC-R1-36-09 (h) each kind of the message search shows, with no search text and no message', async () => {
+  it('TC-R1-36-09 (j) each kind of the message search shows, with no search text and no message', async () => {
     const w = world();
     const { m, pa1 } = await given(w);
     const events = await eventsAfter(w, async () => {

@@ -600,7 +600,7 @@ const MESSAGE_LOG: Miss = {
 };
 const SYSTEM_MARK: Miss = {
   why: 'The change shows as a change row of the role system, with no event.',
-  decision: 'design §14.2: owner answer Q4 of R1-36, the change row is enough',
+  decision: 'R1-36 owner answer Q4: the change row is enough',
 };
 const DATABASE_WORK: Miss = {
   why: 'The change of drive_database shows as a change row of prb_migrator, with no event.',
