@@ -71,12 +71,12 @@ the plans of R1-15 (upload) and R1-103 (public page).
 
 ## D. The portal (`apps/portal`)
 
-| ID           | Given / When                                                      | Then                                                                                               |
-| ------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| TC-R1-131-25 | The page of a drive with a PDF and with none, English and Bengali | 1 link to `/drives/<code>/official-pdf` with the type and the size; with none: no link and no card |
-| TC-R1-131-26 | `GET /drives/<code>/official-pdf`                                 | 303 to the signed link, `no-store`. Requests in a short time share 1 link and 1 call to the API    |
-| TC-R1-131-27 | The PDF is not there, or the API does not answer                  | 303 to the page of the advertisement, which shows a message. Another method: 405                   |
-| TC-R1-131-28 | Browser, no JavaScript: the link of the page                      | The PDF is downloaded. axe finds no problem                                                        |
+| ID           | Given / When                                                                   | Then                                                                                               |
+| ------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| TC-R1-131-25 | The page of a drive with a PDF and with none, English and Bengali              | 1 link to `/drives/<code>/official-pdf` with the type and the size; with none: no link and no card |
+| TC-R1-131-26 | `GET /drives/<code>/official-pdf`                                              | 303 to the signed link, `no-store`. Requests in a short time share 1 link and 1 call to the API    |
+| TC-R1-131-27 | The PDF is not there, the API does not answer, or the link is not of the store | 303 to the page of the advertisement, which shows a message. Another method: 405                   |
+| TC-R1-131-28 | Browser, no JavaScript: the link of the page                                   | The PDF is downloaded. axe finds no problem                                                        |
 
 ## E. The console (`apps/console`)
 

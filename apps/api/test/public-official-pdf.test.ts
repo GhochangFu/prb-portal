@@ -17,7 +17,7 @@ import type request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FileStoreHolder } from '../src/application/file-store.provider.js';
 import { eventsOf, expectError, type ApiApp } from './account-world.js';
-import { publishDb, setClock, storeDb } from './drive-list-world.js';
+import { publishDb, seedVersion, setClock, storeDb } from './drive-list-world.js';
 import { C0U, C1U, C3, clearCache } from './public-drives-world.js';
 import { useSubmitWorld } from './submit-world.js';
 
@@ -152,6 +152,9 @@ describe('R1-131 the public official PDF', () => {
     const c = await w.c();
     // Approved on C0U, before the drive was public.
     await setLive(C1U);
+    expect(await publicPdf(c)).toEqual({ sizeBytes: FILE.length, publishedAt: C1U });
+    // A corrigendum goes live later: the date stays.
+    await seedVersion(w, { code: CODE, version: 2 });
     expect(await publicPdf(c)).toEqual({ sizeBytes: FILE.length, publishedAt: C1U });
   });
 

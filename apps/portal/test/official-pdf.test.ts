@@ -45,6 +45,7 @@ describe('R1-131 the link on the advertisement page', () => {
       ]);
       expect(links[0]?.textContent).toContain(t(lang, 'upload.chip.pdf'));
       expect(links[0]?.textContent).toMatch(lang === 'en' ? /1\.2 MB/ : /১\.২/);
+      expect(card?.textContent).toMatch(lang === 'en' ? /Published on 0?8 March 2024/ : /২০২৪/);
       expect(show(lang, null).querySelector('#ad-pdf')).toBeNull();
     }
   });
@@ -76,6 +77,7 @@ describe('R1-131 the route of the PDF', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     vi.stubEnv('CANDIDATE_API_URL', 'http://127.0.0.1:3104');
+    vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', 'https://files.example.test');
     vi.stubGlobal('fetch', fetchMock);
     lines = [];
     vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
@@ -130,6 +132,17 @@ describe('R1-131 the route of the PDF', () => {
     await vi.advanceTimersByTimeAsync(200);
     await open(CODE);
     expect(linkCalls()).toHaveLength(2);
+  });
+
+  it('TC-R1-131-27 a link that is not of the file store: 303 back to the page', async () => {
+    const { expiresAt } = (await linkFor(60).json()) as { expiresAt: string };
+    for (const url of ['https://evil.test/x', 'http://files.example.test/x']) {
+      link = () => json(200, { url, expiresAt });
+      expect((await open(CODE)).headers.get('location')).toBe(`/drives/${CODE}?pdf=unavailable`);
+    }
+    vi.stubEnv('FILES_S3_PUBLIC_ENDPOINT', '');
+    link = () => linkFor(60);
+    expect((await open(CODE)).headers.get('location')).toBe(`/drives/${CODE}?pdf=unavailable`);
   });
 
   it('TC-R1-131-27 another method: 405 and no link', () => {
