@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkDeclared, checkFileFacts, checkStoredBytes, type SlotLimits } from '../src/check.js';
-import { BOMB, F1, F2, J, PDF, PNG, sha } from '../src/test-support/index.js';
+import { BOMB, F1, F2, J, LOCKED_PDF, PDF, PNG, sha } from '../src/test-support/index.js';
 
 // The limits of the photo of TC-R1-15-01.
 const PHOTO: SlotLimits = {
@@ -188,5 +188,37 @@ describe('the pure entry', () => {
       const text = readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8');
       expect(text, name).not.toMatch(/from\s+['"]node:/);
     }
+  });
+});
+
+describe('R1-131 a PDF with a password', () => {
+  const limits: SlotLimits = {
+    contentTypes: ['application/pdf'],
+    minBytes: 1,
+    maxBytes: 100_000,
+    widthPx: null,
+    heightPx: null,
+  };
+  const check = (bytes: Uint8Array, noPassword?: true) =>
+    checkStoredBytes(
+      { ...limits, ...(noPassword === undefined ? {} : { noPassword }) },
+      { contentType: 'application/pdf', sha256: sha(bytes) },
+      bytes,
+      sha(bytes),
+    );
+
+  it('TC-R1-131-11 a limit with noPassword refuses it; the other limits do not change', () => {
+    expect(check(LOCKED_PDF(5000), true)).toEqual({ ok: false, code: 'unreadable', params: {} });
+    expect(check(PDF(5000), true)).toEqual({ ok: true });
+    expect(check(LOCKED_PDF(5000))).toEqual({ ok: true });
+  });
+
+  it('TC-R1-131-11 the entry can be a dictionary; the word in a text is no entry', () => {
+    const withText = (text: string) =>
+      new TextEncoder().encode(`%PDF-1.7\n${text}\nstartxref\n9\n%%EOF`);
+    expect(check(withText('<< /Encrypt<< /Filter /Standard >> >>'), true).ok).toBe(false);
+    expect(check(withText('<< /Encrypt\n12 0 R >>'), true).ok).toBe(false);
+    expect(check(withText('(How to /Encrypt a file)'), true).ok).toBe(true);
+    expect(check(withText('<< /EncryptMetadata 1 0 R >>'), true).ok).toBe(true);
   });
 });

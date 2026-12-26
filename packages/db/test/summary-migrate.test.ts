@@ -122,6 +122,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0037_drive_config_draft',
       '0038_drive_config_record',
       '0039_summary_edit_count',
+      '0040_drive_official_pdf',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     // The drive also gets the file 0004 (R1-04 Q6 answer (2026-12-07): no DELETE for prb_app).
@@ -216,7 +217,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0036_candidate_staff_lock' &&
           r.name !== '0037_drive_config_draft' &&
           r.name !== '0038_drive_config_record' &&
-          r.name !== '0039_summary_edit_count',
+          r.name !== '0039_summary_edit_count' &&
+          r.name !== '0040_drive_official_pdf',
       ),
     ).toEqual(historyBefore.central);
     expect(

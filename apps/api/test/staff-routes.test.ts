@@ -7,6 +7,7 @@ import { AuditViewService } from '../src/audit-view/audit-view.service.js';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
 import { DriveDraftService } from '../src/drive-draft/drive-draft.service.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
+import { OfficialPdfService } from '../src/official-pdf/official-pdf.service.js';
 import { RecheckExportService } from '../src/drive-publish/recheck-export.service.js';
 import { HelpdeskService } from '../src/helpdesk/helpdesk.service.js';
 import { MasterDataChangeService } from '../src/master-data/master-data-change.service.js';
@@ -64,6 +65,8 @@ const ADMIN_ROUTES = [
   'GET /admin/v1/drives/:driveCode/compare',
   'GET /admin/v1/drives/:driveCode/holds',
   'GET /admin/v1/drives/:driveCode/holds/:id',
+  'GET /admin/v1/drives/:driveCode/official-pdf',
+  'GET /admin/v1/drives/:driveCode/official-pdf/:uploadId/link',
   'GET /admin/v1/drives/:driveCode/versions',
   'GET /admin/v1/drives/:driveCode/versions/:version',
   'GET /admin/v1/drives/:driveCode/versions/:version/files/:name',
@@ -100,6 +103,10 @@ const ADMIN_ROUTES = [
   'POST /admin/v1/drive-drafts/:id/send',
   'POST /admin/v1/drive-drafts/:id/send/cancel',
   'POST /admin/v1/drives/:driveCode/holds/:id/decision',
+  'POST /admin/v1/drives/:driveCode/official-pdf/:uploadId/approve',
+  'POST /admin/v1/drives/:driveCode/official-pdf/:uploadId/confirm',
+  'POST /admin/v1/drives/:driveCode/official-pdf/:uploadId/remove',
+  'POST /admin/v1/drives/:driveCode/official-pdf/uploads',
   'POST /admin/v1/drives/:driveCode/versions/:version/approve',
   'POST /admin/v1/drives/:driveCode/versions/:version/prepare',
   'POST /admin/v1/drives/:driveCode/versions/:version/publish',
@@ -150,6 +157,7 @@ type Method = 'get' | 'post' | 'put' | 'delete';
 // A request with a valid body for each route that is not public: [route, method, path, body].
 function protectedCalls(): [string, Method, string, unknown][] {
   const id = randomUUID();
+  const uploadId = 'a'.repeat(26);
   const reason = 'Order 12/2026';
   const totp = code(newSecret(), 0);
   const version = '2026-12-23T10:00:00.123456Z'; // of a row of the master data
@@ -234,6 +242,18 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'GET /admin/v1/drives/:driveCode/holds/:id',
       'get',
       `/admin/v1/drives/kp_cons_2024/holds/${id}`,
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/official-pdf',
+      'get',
+      '/admin/v1/drives/kp_cons_2024/official-pdf',
+      undefined,
+    ],
+    [
+      'GET /admin/v1/drives/:driveCode/official-pdf/:uploadId/link',
+      'get',
+      `/admin/v1/drives/kp_cons_2024/official-pdf/${uploadId}/link`,
       undefined,
     ],
     [
@@ -378,6 +398,30 @@ function protectedCalls(): [string, Method, string, unknown][] {
       'post',
       `/admin/v1/drives/kp_cons_2024/holds/${id}/decision`,
       { decision: 'release', reason },
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/official-pdf/:uploadId/approve',
+      'post',
+      `/admin/v1/drives/kp_cons_2024/official-pdf/${uploadId}/approve`,
+      {},
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/official-pdf/:uploadId/confirm',
+      'post',
+      `/admin/v1/drives/kp_cons_2024/official-pdf/${uploadId}/confirm`,
+      {},
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/official-pdf/:uploadId/remove',
+      'post',
+      `/admin/v1/drives/kp_cons_2024/official-pdf/${uploadId}/remove`,
+      { reason, state: 'waiting' },
+    ],
+    [
+      'POST /admin/v1/drives/:driveCode/official-pdf/uploads',
+      'post',
+      '/admin/v1/drives/kp_cons_2024/official-pdf/uploads',
+      { contentType: 'application/pdf', sizeBytes: 5000, sha256: `${'A'.repeat(43)}=` },
     ],
     [
       'POST /admin/v1/drives/:driveCode/versions/:version/approve',
@@ -535,6 +579,7 @@ describe('the routes of the admin group', () => {
       ...spyAll(m.app.get(DashboardService)),
       ...spyAll(m.app.get(DriveDraftService)),
       ...spyAll(m.app.get(DrivePublishService)),
+      ...spyAll(m.app.get(OfficialPdfService)),
       ...spyAll(m.app.get(RecheckExportService)),
       ...spyAll(m.app.get(HelpdeskService)),
       ...spyAll(m.app.get(MasterDataService)),

@@ -1,6 +1,6 @@
 // The limit check of a file (design §12.1). It is a pure function: the API checks the request
 // with checkDeclared, and the confirm checks the stored object with checkStoredBytes.
-import { isReadablePdf } from './pdf.js';
+import { isEncryptedPdf, isReadablePdf } from './pdf.js';
 import { MAX_JPEG_SIDE_PX, readJpegSize } from './jpeg-size.js';
 import { sniffType, type SniffedType } from './sniff.js';
 
@@ -10,6 +10,8 @@ export interface SlotLimits {
   maxBytes: number;
   widthPx: number | null;
   heightPx: number | null;
+  /** true: an encrypted PDF is `unreadable` (R1-131). */
+  noPassword?: true;
 }
 
 export type FileCheckCode =
@@ -99,7 +101,10 @@ export function checkStoredBytes(
   const type = sniffType(bytes);
   const typeCheck = checkType(expected.contentType, type);
   if (!typeCheck.ok) return typeCheck;
-  if (type === 'application/pdf' && !isReadablePdf(bytes)) return refuse('unreadable');
+  if (type === 'application/pdf') {
+    if (!isReadablePdf(bytes)) return refuse('unreadable');
+    if (limits.noPassword === true && isEncryptedPdf(bytes)) return refuse('unreadable');
+  }
   const jpeg = type === 'image/jpeg' ? readJpegSize(bytes) : { ok: false as const };
   return checkFileFacts(limits, expected.contentType, {
     sizeBytes: bytes.length,

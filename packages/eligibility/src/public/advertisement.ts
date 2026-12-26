@@ -9,7 +9,12 @@ import { RuleTextError, conditionText, ruleText } from '../texts.js';
 import type { AreaNames, RuleTextCause } from '../texts.js';
 import { windowOf } from '../window.js';
 import { documentRuleOf, editDatesOf, publicFactsOf } from './drive.js';
-import type { PublicAdvertisement, PublicAdvertisementFacts, PublicChoice } from './types.js';
+import type {
+  PublicAdvertisement,
+  PublicAdvertisementFacts,
+  PublicChoice,
+  PublicOfficialPdf,
+} from './types.js';
 
 /** The group of a row whose condition has no text. The page then says that it has not each rule. */
 export const GENERIC_GROUP_TEXT: LocalText = {
@@ -101,12 +106,14 @@ function choicesOf(rules: RuleConfig): PublicChoice[] {
 /**
  * The public facts of the advertisement. `newVersionAt`: as `publicFactsOf`. A drive with a rule on
  * an area needs `areaNames`; without them, the rules on the area are in `leftOut`.
+ * `officialPdf`: it is not a part of the drive file (R1-131).
  */
 export function publicAdvertisementOf(
   facts: DriveFacts,
   rules: RuleConfig,
   newVersionAt: string | null,
   areaNames?: AreaNames,
+  officialPdf: PublicOfficialPdf | null = null,
 ): AdvertisementResult {
   const leftOut: LeftOutRule[] = [];
   /** The text, or null when it cannot be made. */
@@ -159,6 +166,7 @@ export function publicAdvertisementOf(
       moreRules: leftOut.length > 0,
       documents,
       posts: (facts.posts ?? []).map(({ names, total }) => ({ names: textOf(names), total })),
+      officialPdf,
     },
     leftOut,
   };

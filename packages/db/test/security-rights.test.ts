@@ -139,6 +139,11 @@ const ADMIN_ONLY = [
   ...insertColumns('drive_config_record_request', 'candidates_hash', 'open_points_hash'),
   ...insertColumns('drive_config_record_request', 'requested_by', 'reason'),
   ...update('drive_config_record_request', 'state'),
+  // The official PDF of an advertisement (R1-131): not the file, the checksum or the uploader.
+  ...insertColumns('drive_official_pdf', 'drive_code', 'upload_id', 'object_key', 'size_bytes'),
+  ...insertColumns('drive_official_pdf', 'sha256', 'uploaded_by', 'issued_at'),
+  ...update('drive_official_pdf', 'state', 'refusal_code', 'checked_at', 'approved_by'),
+  ...update('drive_official_pdf', 'approved_at', 'ended_by', 'ended_at', 'end_reason'),
 ];
 
 // ---- The rights of the process that records a sent draft (R1-108, migration 0038). ----

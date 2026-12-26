@@ -398,6 +398,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'drive_config_test_set',
         'drive_config_version',
         'drive_database',
+        'drive_official_pdf',
         'drive_statistic',
         'drive_statistic_run',
         'duplicate_check_work',

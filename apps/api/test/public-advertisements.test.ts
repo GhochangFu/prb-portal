@@ -93,6 +93,7 @@ const FACT_KEYS = [
   'moreRules',
   'documents',
   'posts',
+  'officialPdf',
 ].sort();
 
 describe('the public advertisements', () => {

@@ -60,6 +60,7 @@ export type {
   PublicEditDates,
   PublicFee,
   PublicFeeRow,
+  PublicOfficialPdf,
   PublicNotice,
   PublicWindow,
   TimeLeft,

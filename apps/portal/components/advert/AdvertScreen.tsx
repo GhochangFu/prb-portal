@@ -7,16 +7,18 @@ import {
   Button,
   formatDate,
   formatDateTime,
+  formatFileSize,
   formatNumber,
   formatPaise,
   type Lang,
   languageHref,
   type MessageKey,
+  Notice,
   PORTAL_ROUTES,
   t,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
-import { applyLogInHref, startHref } from '../../lib/drive-paths';
+import { applyLogInHref, officialPdfHref, startHref } from '../../lib/drive-paths';
 import { Rule } from '../home/KeepReady';
 import { AdvertisementNo, Tile } from '../home/OpenDrives';
 import { feeText, keepTogether, timeLeftText } from '../home/texts';
@@ -190,6 +192,30 @@ function Banner({
   );
 }
 
+/** The official PDF (R1-131): 1 link that downloads the file. The unit is Latin text. */
+function OfficialPdf({
+  lang,
+  driveCode,
+  pdf,
+}: {
+  lang: Lang;
+  driveCode: string;
+  pdf: NonNullable<PublicAdvertisement['officialPdf']>;
+}): ReactElement {
+  const [size = '', unit = ''] = formatFileSize(pdf.sizeBytes, lang).split(' ');
+  return (
+    <Card id="ad-pdf" heading={t(lang, 'advert.pdf')}>
+      <a className="rb-ad-pdf" href={officialPdfHref(driveCode, lang)}>
+        {t(lang, 'advert.pdfLink')} ({t(lang, 'upload.chip.pdf')}, {size}{' '}
+        <span lang="en">{unit}</span>)
+      </a>
+      <p className="rb-ad-note">
+        {t(lang, 'advert.pdfDate', { date: formatDate(pdf.publishedAt, lang) })}
+      </p>
+    </Card>
+  );
+}
+
 function Dates({ lang, advertisement }: PartProps): ReactElement {
   const { editWindow, ageOn, newVersionAt, fees } = advertisement;
   const pays = fees.some(({ paise }) => paise !== 0);
@@ -327,18 +353,29 @@ export function AdvertScreen({
   advertisement,
   signedIn,
   now,
+  pdfFailed = false,
 }: PartProps & {
   signedIn: boolean;
   /** The time of the service clock. */
   now: Date;
+  /** R1-131: the link to the official PDF did not open. */
+  pdfFailed?: boolean;
 }): ReactElement {
-  const { posts, choices, fees, ages, rules, moreRules } = advertisement;
+  const { officialPdf, posts, choices, fees, ages, rules, moreRules } = advertisement;
   const part = { lang, advertisement };
   return (
     <div className="rb-home rb-ad">
       <Banner {...part} signedIn={signedIn} now={now} />
       <div className="rb-home-in rb-ad-main">
+        {pdfFailed ? (
+          <div className="rb-ad-full">
+            <Notice tone="warning">{t(lang, 'advert.pdfFailed')}</Notice>
+          </div>
+        ) : null}
         <div className="rb-ad-col">
+          {officialPdf === null ? null : (
+            <OfficialPdf lang={lang} driveCode={advertisement.driveCode} pdf={officialPdf} />
+          )}
           <Dates {...part} />
           {posts.length === 0 ? null : (
             <Card id="ad-posts" heading={t(lang, 'advert.posts')}>

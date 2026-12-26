@@ -207,6 +207,8 @@ describe('withAudit', () => {
         drive_config_test_set: ['SELECT'],
         drive_config_version: ['SELECT'],
         drive_database: ['SELECT'],
+        // R1-131: SELECT only on the columns of the public PDF (TC-R1-131-02 in @prb/db).
+        drive_official_pdf: [],
         drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
         drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
         duplicate_check_work: both,
@@ -253,6 +255,7 @@ describe('withAudit', () => {
         drive_config_test_set: [],
         drive_config_version: [],
         drive_database: [],
+        drive_official_pdf: [],
         drive_statistic: [],
         drive_statistic_run: [],
         duplicate_check_work: ['SELECT'],

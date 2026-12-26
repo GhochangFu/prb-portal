@@ -16,3 +16,6 @@ export type {
 // R1-107: the versions whose rules name an area code.
 export { listVersionsOfArea } from './area-use.js';
 export type { AreaVersionUse } from './area-use.js';
+// R1-131: the public PDF of each drive.
+export { listPublicPdfs } from './official-pdf/read.js';
+export type { PublicPdf } from './official-pdf/read.js';

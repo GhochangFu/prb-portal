@@ -309,6 +309,8 @@ async function start(
   const audit = auditStart.value;
   const redis = redisStart.value;
   const files = filesStart.value;
+  // R1-131: the browser puts the official PDF to S from the page of the console.
+  await files.allowOrigin(E2E_ORIGIN);
   // M reads the settings FILES_S3_* from process.env at the first use of the store.
   Object.assign(process.env, {
     // The store of the test has an http address: the loader needs NODE_ENV=test (R1-35).

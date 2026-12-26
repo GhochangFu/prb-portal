@@ -147,6 +147,8 @@ export interface PublicReadyDrive {
   version: number;
   /** The time when the version went live. */
   liveAt: Date;
+  /** The time when the first published version of the drive went live. */
+  firstLiveAt: Date;
   /** true: the version replaced an earlier published version of the drive. */
   replacesEarlier: boolean;
 }
@@ -162,8 +164,13 @@ export async function listPublicDrives(db: QueryExecutorProvider): Promise<Publi
     drive_code: string;
     version: number;
     live_at: Date;
+    first_live_at: Date;
     replaces_earlier: boolean;
   }>`select d.drive_code, p.version, p.live_at,
+      (
+        select min(f.live_at) from drive_config_publish f
+        where f.drive_code = d.drive_code and f.state in ('published', 'superseded')
+      ) as first_live_at,
       exists (
         select from drive_config_publish s
         where s.drive_code = d.drive_code and s.state = 'superseded'
@@ -176,6 +183,7 @@ export async function listPublicDrives(db: QueryExecutorProvider): Promise<Publi
     driveCode: row.drive_code,
     version: row.version,
     liveAt: row.live_at,
+    firstLiveAt: row.first_live_at,
     replacesEarlier: row.replaces_earlier,
   }));
 }

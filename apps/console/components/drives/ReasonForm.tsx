@@ -1,7 +1,7 @@
 'use client';
 // An action form of the drive configuration (R1-29) with a reason: the refusal of a version, the
 // approval or the refusal of a re-check, and the withdraw of an approved version (R1-56). Also the
-// discard of a configuration draft (R1-108). A plain form POST to the act route with the hidden
+// discard of a configuration draft (R1-108) and the removal of an official PDF (R1-131). A plain form POST to the act route with the hidden
 // fields action and token, so that it works with no JavaScript (the act route then sends the
 // notice of a reason that is not valid back to the page, and this form shows it). With JavaScript
 // the form checks the reason first: the ErrorSummary takes the focus, the field has aria-invalid
@@ -38,11 +38,14 @@ export function ReasonForm({
   requiredMessage = TEXT.reasonRequired,
   hint,
   revision,
+  seenState,
 }: {
   /** The act route of the version or of the draft. */
   url: string;
   action:
-    Extract<DriveAction, 'refuse' | 'recheck-approve' | 'recheck-refuse' | 'withdraw'> | 'discard';
+    | Extract<DriveAction, 'refuse' | 'recheck-approve' | 'recheck-refuse' | 'withdraw'>
+    | 'discard'
+    | 'remove';
   token: string;
   /** The id of the reason field (the link of the ErrorSummary). */
   id: string;
@@ -58,6 +61,8 @@ export function ReasonForm({
   hint?: string;
   /** The revision of the draft that the person saw. */
   revision?: number;
+  /** The state of the official PDF that the person saw (R1-131). */
+  seenState?: 'waiting' | 'public';
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -100,6 +105,7 @@ export function ReasonForm({
       {revision === undefined ? null : (
         <input type="hidden" name="revision" value={String(revision)} />
       )}
+      {seenState === undefined ? null : <input type="hidden" name="state" value={seenState} />}
       <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
         <label className="rb-label" htmlFor={id}>
           {fieldLabel}

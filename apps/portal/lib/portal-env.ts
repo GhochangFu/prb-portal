@@ -151,3 +151,14 @@ export function showDrafts(): boolean {
   }
   return true;
 }
+
+/**
+ * The origin of FILES_S3_PUBLIC_ENDPOINT when it is an http or https URL, else undefined. proxy.ts has
+ * its own copy, because it imports nothing from lib/.
+ */
+export function storageOrigin(): string | undefined {
+  const value = process.env.FILES_S3_PUBLIC_ENDPOINT;
+  if (value === undefined || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : undefined;
+}

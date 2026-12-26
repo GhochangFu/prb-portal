@@ -228,6 +228,7 @@ describe('R1-07 the central staff tables', () => {
         '0037_drive_config_draft',
         '0038_drive_config_record',
         '0039_summary_edit_count',
+        '0040_drive_official_pdf',
       ],
     });
 

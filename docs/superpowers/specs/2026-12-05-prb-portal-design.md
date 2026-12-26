@@ -727,6 +727,8 @@ If the time is short, steps 4 and 5 move to a later release.
 - The database stores only the file key, the size, the type and the checksum.
 - No file is public. A candidate or a staff member gets a file only through a signed link after a
   permission check.
+  Exception: the approved official PDF of a published advertisement (R1-131, owner decision of
+  2026-12-26). Any visitor gets it through a signed link with a short life; the store stays private.
 - **Print copy (my call).** After the check, the worker service makes a print copy of the photo and
   of the signature at a fixed size and quality for print, for example about 25 KB and 10 KB. All
   admit cards and venue documents use the print copies. The worker makes them at upload time, not

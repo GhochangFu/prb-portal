@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import bn from '../i18n/bn.json' with { type: 'json' };
 import en from '../i18n/en.json' with { type: 'json' };
-import { beforeR1103, R1_103_KEYS } from './support/i18n-later.js';
+import { beforeR1103, R1_103_KEYS, R1_131_KEYS } from './support/i18n-later.js';
 
 const FILES = [en, bn] as Record<string, string>[];
 
@@ -11,7 +11,7 @@ describe('the texts of R1-103', () => {
     for (const messages of FILES) {
       expect(R1_103_KEYS.filter((key) => (messages[key] ?? '') === '')).toEqual([]);
       const own = Object.keys(messages).filter((key) => key.startsWith('advert.'));
-      expect(own).toEqual(R1_103_KEYS);
+      expect(own).toEqual([...R1_103_KEYS, ...R1_131_KEYS]);
       const before = Object.keys(beforeR1103(messages));
       expect(before.filter((key) => !(key in messages))).toEqual(['home.open.seeLogIn']);
     }

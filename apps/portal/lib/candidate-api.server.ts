@@ -23,7 +23,7 @@ import {
 import { cache } from 'react';
 import { parseContactRequest, type ContactRequestState } from './contact-request-view';
 import { parseEditView, type EditView } from './edit-view';
-import { candidateApiUrl } from './portal-env';
+import { candidateApiUrl, storageOrigin } from './portal-env';
 import { missingSectionsOf } from './profile-sections';
 
 export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
@@ -150,6 +150,32 @@ export function fetchPublicDrives(): Promise<PublicDrivesResponse> {
 /** GET /candidate/v1/public/advertisements (R1-103). */
 export function fetchPublicAdvertisements(): Promise<PublicAdvertisementsResponse> {
   return fetchPublic('/candidate/v1/public/advertisements', parsePublicAdvertisementsResponse);
+}
+
+export interface OfficialPdfLink {
+  url: string;
+  /** The end of the link, in milliseconds of the wall clock. */
+  expiresAt: number;
+}
+
+// The signed link: an address of the file store with no name and no password. A visitor goes to no
+// other place.
+function pdfLinkOf(value: unknown): OfficialPdfLink | null {
+  if (typeof value !== 'object' || value === null) return null;
+  if (!('url' in value) || !('expiresAt' in value)) return null;
+  const { url } = value;
+  if (typeof url !== 'string' || !URL.canParse(url)) return null;
+  const expiresAt = typeof value.expiresAt === 'string' ? Date.parse(value.expiresAt) : Number.NaN;
+  if (Number.isNaN(expiresAt)) return null;
+  const { origin, username, password, href } = new URL(url);
+  if (origin !== storageOrigin()) return null;
+  return username === '' && password === '' ? { url: href, expiresAt } : null;
+}
+
+/** GET /candidate/v1/public/advertisements/<code>/official-pdf (R1-131): a link with a short life. */
+export function fetchOfficialPdfLink(driveCode: string): Promise<OfficialPdfLink> {
+  const code = encodeURIComponent(driveCode);
+  return fetchPublic(`/candidate/v1/public/advertisements/${code}/official-pdf`, pdfLinkOf);
 }
 
 // The JSON body, or null for a text that is not JSON. A time-out still throws.

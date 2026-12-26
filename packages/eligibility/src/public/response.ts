@@ -62,6 +62,8 @@ const publicAdvertisement = driveFacts.extend({
     z.object({ label: localText, when: localText.nullable(), file: documentRule }),
   ),
   posts: z.array(z.object({ names: localText, total: count })),
+  // An API before R1-131 does not have the key.
+  officialPdf: z.object({ sizeBytes: count, publishedAt: dateTime }).nullable().default(null),
 });
 
 const publicAdvertisementsResponse = z.object({

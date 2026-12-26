@@ -559,6 +559,14 @@ export const R1_103_KEYS: readonly string[] = [
   'advert.unavailable',
 ];
 
+/** The new keys of R1-131 (the official PDF on the public advertisement page). */
+export const R1_131_KEYS: readonly string[] = [
+  'advert.pdf',
+  'advert.pdfLink',
+  'advert.pdfDate',
+  'advert.pdfFailed',
+];
+
 /** The 1 old text that R1-103 removes: an advertisement needs no log-in. */
 const R1_103_REMOVED = {
   en: 'Log in to see the advertisement',
@@ -579,7 +587,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(messages)) {
-    if (R1_85_KEYS.includes(key)) continue;
+    if (R1_85_KEYS.includes(key) || R1_131_KEYS.includes(key)) continue;
     before[key] = key === 'edit.error.document' ? R1_85_OLD_DOCUMENT_ERROR[lang] : text;
   }
   return before;

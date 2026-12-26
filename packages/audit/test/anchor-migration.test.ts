@@ -138,6 +138,7 @@ describe('migration 0006_audit_anchor', () => {
         '0037_drive_config_draft',
         '0038_drive_config_record',
         '0039_summary_edit_count',
+        '0040_drive_official_pdf',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -174,6 +175,7 @@ describe('migration 0006_audit_anchor', () => {
       '0037_drive_config_draft',
       '0038_drive_config_record',
       '0039_summary_edit_count',
+      '0040_drive_official_pdf',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

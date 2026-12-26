@@ -65,3 +65,14 @@ export type {
   VersionEntry,
 } from './publish/types.js';
 export type { CentralTables } from './tables.js';
+// R1-131: the official PDF of the advertisement of a drive.
+export {
+  approveOfficialPdf,
+  driveExists,
+  readOfficialPdfs,
+  readPdfUpload,
+  removeOfficialPdf,
+  settlePdfUpload,
+  startPdfUpload,
+} from './official-pdf/store.js';
+export type { OfficialPdf, OfficialPdfState } from './official-pdf/store.js';

@@ -56,17 +56,21 @@ describe('infra/dev/docker-compose.yml', () => {
     expect(health).toContain('http://127.0.0.1:9000/prb-audit-dev');
   });
 
-  it('L8 (R1-15) s3-init sets the CORS of the bucket prb-dev for the portal origin only', () => {
+  it('L8 (R1-15) s3-init sets the CORS of the bucket prb-dev for the portal and the console origin only (TC-R1-131-34)', () => {
     const compose = parse(
       readFileSync(`${repoRoot}infra/dev/docker-compose.yml`, 'utf8'),
     ) as Compose;
     const init = (compose.services['s3-init']?.command ?? []).join('\n');
-    // 1 PutBucketCors of prb-dev: PUT and GET from http://localhost:3101 (PORTAL_ORIGIN).
+    // 1 PutBucketCors of prb-dev: PUT and GET from http://localhost:3101 (PORTAL_ORIGIN) and
+    // http://localhost:3102 (CONSOLE_ORIGIN: the upload of the official PDF, R1-131).
     const line = init.split('\n').find((text) => text.includes('http://s3:9000/prb-dev?cors'));
     expect(line).toBeDefined();
     expect(line).toMatch(/\bcurl\b.*-X PUT/);
     const origins = [...(line ?? '').matchAll(/<AllowedOrigin>([^<]*)<\/AllowedOrigin>/g)];
-    expect(origins.map((match) => match[1])).toEqual(['http://localhost:3101']);
+    expect(origins.map((match) => match[1])).toEqual([
+      'http://localhost:3101',
+      'http://localhost:3102',
+    ]);
     const methods = [...(line ?? '').matchAll(/<AllowedMethod>([^<]*)<\/AllowedMethod>/g)];
     expect(methods.map((match) => match[1]).sort()).toEqual(['GET', 'PUT']);
     // The s3 server keeps its default; no flag opens it more.

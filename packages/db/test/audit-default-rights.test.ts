@@ -162,6 +162,7 @@ describe('default rights of prb_app (migration 0002)', () => {
         '0037_drive_config_draft',
         '0038_drive_config_record',
         '0039_summary_edit_count',
+        '0040_drive_official_pdf',
       ],
     });
     const result = await migrateAllDrives({ url: world.migratorUrl });

@@ -211,13 +211,15 @@ browser test and, for the session warning tests of the console, the calls and pa
    The worker makes the print copies of the photo and the signature (queue `file-print`; the sweep
    `file-print-sweep` adds a job for each checked file with no copy every 60 s). Without
    `FILES_S3_BUCKET` the worker logs `file_print_worker_disabled` and makes no copy. The portal
-   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin); see the
+   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin, and the
+   link of the official PDF goes only to it); see the
    `apps/portal/.env.local` lines below.
 
    The development store has no login: it accepts each key, and an object can be read with no
    signature. This is for development only. `s3-init` sets the CORS of `prb-dev` at each start: PUT
-   and GET from `http://localhost:3101` only. The store of production needs its own keys, a private
-   bucket, default encryption and CORS for the portal origin only (R1-32).
+   and GET from `http://localhost:3101` (the portal) and `http://localhost:3102` (the console, the upload
+   of an official PDF) only. The store of production needs its own keys, a private
+   bucket, default encryption and CORS for the portal origin and the console origin only (R1-32).
 
    A row of `application_file` with `print_state` `failed`: repair the cause, then set `print_state`
    to `none` with a named SQL login; the sweep queues it. When the old job
@@ -942,7 +944,7 @@ decimal texts (for example `"510"`) or `null`, so that a value above 2^53 keeps 
 ### Dev stack
 
 The dev stack makes the bucket `prb-audit-dev` with Object Lock, and the bucket `prb-dev` of the
-file uploads with CORS for `http://localhost:3101` only. The dev store has no login: it
+file uploads with CORS for `http://localhost:3101` and `http://localhost:3102` only. The dev store has no login: it
 accepts any keys. The keys of `.env.example` are fake. `pgaudit` (the SQL logs of design section
 14.2) comes with R1-33.
 
@@ -5251,6 +5253,32 @@ test candidates whose engine result differs from the legacy result (at most 10 i
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).
 
+### Official PDF of an advertisement (R1-131)
+
+The page `/drives/<code>/official-pdf` of the console keeps the official PDF ("Information to
+applicants") of a drive. The drive page links to it. A super admin uploads the PDF, and **another**
+super admin approves it; the database refuses an approval by the uploader. Then the public
+advertisement page shows the link. A PRB admin can only read the page.
+
+- PDF only, at most 10 MB. A PDF that is damaged or encrypted is refused. An encrypted PDF is also one
+  that opens with no password but limits the print or the copy: save it again with no protection. The browser sends the
+  file directly to the file store with a signed link; the API then checks the size, the checksum and the
+  type. 1 person can ask for a limited number of links in 1 hour.
+- 1 PDF can wait and 1 can be public for each drive. A new approved PDF replaces the public one. The
+  PDF is not a part of the drive configuration: a new PDF needs no corrigendum.
+- 1 super admin can remove a PDF (or refuse a waiting one), with a reason. When another person changed
+  the PDF after the page was opened, the removal is refused and the page asks the person to look again.
+- The table `drive_official_pdf` (central migration `0040_drive_official_pdf`) has 1 row for each upload.
+  A row and its file are never deleted. The audit actions are `official_pdf.*`.
+- `GET /candidate/v1/public/advertisements/<code>/official-pdf` gives a signed link of 60 s, with no
+  log-in. The portal address `/drives/<code>/official-pdf` sends the browser to it.
+
+**Runbook: a wrong PDF is public.** Open the page of the drive in the console, enter a reason and select
+"Remove the public PDF". The link goes away in about 2.5 minutes, because the API keeps the public facts
+for `PUBLIC_DRIVES_CACHE_SECONDS` and a signed link lives 60 s. If the central database does not answer,
+the API serves its last answer for up to 10 minutes; a restart of the API empties it. Then upload the
+correct PDF. A person who already has the file keeps it: publish a notice too.
+
 ## Configuration drafts in the console
 
 R1-108 (design §8.3, §8.4, §8.5): a super admin makes a draft from a recorded version of a drive, changes
@@ -5865,6 +5893,13 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
     Until the copy is complete, "My applications" shows no edit link for the old rows. The edit page
     works at each time.
+
+30. **The deployment of R1-131 (official PDF).**
+    1. Permit the origin of the console (`CONSOLE_ORIGIN`) in the CORS of the files bucket: `PUT` and
+       `GET`, with the headers `content-type` and `x-amz-checksum-sha256` (R1-32).
+    2. The console and the admin group of the API need the settings `FILES_S3_*` that the helpdesk uses.
+    3. Run `pnpm --filter @prb/db migrate` (central `0040_drive_official_pdf`), then deploy the API, the
+       portal and the console. The old API works with the new table.
 
 ## Source control
 

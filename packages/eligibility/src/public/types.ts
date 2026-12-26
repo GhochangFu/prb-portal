@@ -104,6 +104,12 @@ export interface PublicDocument {
   file: DocumentUploadRule;
 }
 
+/** R1-131: the official PDF of the advertisement. `publishedAt`: when it became public, UTC. */
+export interface PublicOfficialPdf {
+  sizeBytes: number;
+  publishedAt: string;
+}
+
 /**
  * R1-103: the public facts of 1 advertisement with no value that depends on the time. The first row
  * of `ages` and of `fees` that fits a candidate applies. One exception (rule O4, `evaluateAge`): after
@@ -120,6 +126,8 @@ export interface PublicAdvertisementFacts extends PublicDriveFacts {
   moreRules: boolean;
   documents: PublicDocument[];
   posts: { names: LocalText; total: number }[];
+  /** R1-131: null when the drive has no public PDF. */
+  officialPdf: PublicOfficialPdf | null;
 }
 
 /** The advertisement at a time. A closed drive and a closed edit window stay. */
