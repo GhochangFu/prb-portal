@@ -11,7 +11,7 @@ audit event. There is a new permission.
   `notification_log` and the index `(recipient, queued_at)`. No right changes.
 - **L2 Permission.** `message.search`, scope `all` (a message has no drive). Built-in for `super_admin`
   and `prb_admin`. A `prb_user` (helpdesk) gets it with a grant with no drive. Not for
-  `vle_operator`. The grant `helpdesk.search` does not give it. The owner confirms the roles (Q1).
+  `vle_operator`. The grant `helpdesk.search` does not give it. The owner confirmed the roles on 2026-12-26 (Q1).
 - **L3 Route.** `POST /admin/v1/messages/search` with the JSON body `{ kind, value }`. `kind` is `mobile`,
   `email` or `application_no`. No other key, no query parameter. A bad body gives 400. No search text
   goes into a URL, a log line, an error or the audit log.
@@ -56,4 +56,4 @@ audit event. There is a new permission.
 - **L15** `more` is also true when the read of the application number was cut at 50 applications.
 - **L16** A row from before R1-113 has no recipient, so no search finds it. The page and the README say so.
 - **L17** A search by the e-mail address of a staff member shows the messages to that person. The code of a
-  password reset is not saved, so it never shows. The owner confirms this (Q4).
+  password reset is not saved, so it never shows. The owner confirmed this on 2026-12-26 (Q4).

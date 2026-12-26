@@ -71,3 +71,12 @@ The route answers `{ kind, applicationFound, more, items: SavedMessage[] }`.
 - **Q2** Does an application number also find the messages to the old mobile number and e-mail address?
 - **Q3** Are 100 messages with no next page sufficient?
 - **Q4** Can the search also find messages to staff?
+
+## Owner answers (2026-12-26)
+
+- **Q1** Super admin and PRB admin can search. A PRB user needs a grant.
+- **Q2** An application number does not find messages to old contact values. Staff search by the old value.
+- **Q3** The newest 100 messages are sufficient, with a notice when there are more.
+- **Q4** The search can also find messages to staff.
+- **Q5** The owner accepts the open finding of the item gate: the browser tests TC-R1-114-37 to TC-R1-114-40
+  are in the same commit as the page. They fail without the page and pass with it.
