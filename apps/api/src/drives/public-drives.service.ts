@@ -291,8 +291,9 @@ export class PublicDrivesService {
           : {
               sizeBytes: pdf.sizeBytes,
               // An approval before the first publication shows nothing to a visitor.
-              publishedAt: new Date(
-                Math.max(pdf.publishedAt.getTime(), firstLiveAt.getTime()),
+              publishedAt: (pdf.publishedAt > firstLiveAt
+                ? pdf.publishedAt
+                : firstLiveAt
               ).toISOString(),
             };
       const result = publicAdvertisementOf(facts, rules, newVersionAt, areaNames, officialPdf);
