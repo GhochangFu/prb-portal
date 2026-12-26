@@ -536,8 +536,10 @@ const ENV_READERS: Record<string, string[]> = {
   // R1-104: Next.js sets NEXT_RUNTIME. The check of the settings runs only in Node.js.
   'apps/portal/instrumentation.ts': ['NEXT_RUNTIME'],
   // R1-104: the times of the help and policy texts, and the development setting of the drafts.
+  // R1-131: the origin of the file store, for the link of the official PDF.
   'apps/portal/lib/portal-env.ts': [
     'CANDIDATE_API_URL',
+    'FILES_S3_PUBLIC_ENDPOINT',
     'LOGIN_TRUST_SECONDS',
     'NODE_ENV',
     'OTP_MAX_TRIES',

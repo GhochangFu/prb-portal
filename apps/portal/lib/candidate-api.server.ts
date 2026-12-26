@@ -23,7 +23,7 @@ import {
 import { cache } from 'react';
 import { parseContactRequest, type ContactRequestState } from './contact-request-view';
 import { parseEditView, type EditView } from './edit-view';
-import { candidateApiUrl } from './portal-env';
+import { candidateApiUrl, storageOrigin } from './portal-env';
 import { missingSectionsOf } from './profile-sections';
 
 export type Loaded<T> = { status: 'ok'; value: T } | { status: 'unauthorized' };
@@ -158,7 +158,8 @@ export interface OfficialPdfLink {
   expiresAt: number;
 }
 
-// The signed link of the file store: an http or https address with no name and no password.
+// The signed link: an address of the file store with no name and no password. A visitor goes to no
+// other place.
 function pdfLinkOf(value: unknown): OfficialPdfLink | null {
   if (typeof value !== 'object' || value === null) return null;
   if (!('url' in value) || !('expiresAt' in value)) return null;
@@ -166,8 +167,8 @@ function pdfLinkOf(value: unknown): OfficialPdfLink | null {
   if (typeof url !== 'string' || !URL.canParse(url)) return null;
   const expiresAt = typeof value.expiresAt === 'string' ? Date.parse(value.expiresAt) : Number.NaN;
   if (Number.isNaN(expiresAt)) return null;
-  const { protocol, username, password, href } = new URL(url);
-  if (protocol !== 'https:' && protocol !== 'http:') return null;
+  const { origin, username, password, href } = new URL(url);
+  if (origin !== storageOrigin()) return null;
   return username === '' && password === '' ? { url: href, expiresAt } : null;
 }
 

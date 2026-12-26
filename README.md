@@ -211,7 +211,8 @@ browser test and, for the session warning tests of the console, the calls and pa
    The worker makes the print copies of the photo and the signature (queue `file-print`; the sweep
    `file-print-sweep` adds a job for each checked file with no copy every 60 s). Without
    `FILES_S3_BUCKET` the worker logs `file_print_worker_disabled` and makes no copy. The portal
-   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin); see the
+   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin, and the
+   link of the official PDF goes only to it); see the
    `apps/portal/.env.local` lines below.
 
    The development store has no login: it accepts each key, and an object can be read with no

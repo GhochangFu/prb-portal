@@ -63,3 +63,6 @@ Each task: a red commit with the tests, then a green commit.
 - Run 3: 1 "important" finding and 4 nits. Repaired: the date on the public page was the approval of the PDF,
   also when the drive was published later (TC-R1-131-35); 2 nits about tests (TC-R1-131-32, 33 and 36). The 2
   other nits are the order of commits in the history: Q8, and a result field in commit `da164e2`.
+- Run 4, after the merge of main (R1-114): **passed**, no "important" finding and 3 nits. The 3 nits are
+  repaired after the run: the portal sends a visitor only to the origin of the file store (TC-R1-131-27), and
+  2 more checks in TC-R1-131-25 and TC-R1-131-35. Two earlier runs were stopped, because the code changed.
