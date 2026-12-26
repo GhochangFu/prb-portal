@@ -60,3 +60,6 @@ Each task: a red commit with the tests, then a green commit.
   exception for the approved official PDF.
 - Q8, answer of the owner of 2026-12-26: the owner accepts that the browser tests TC-R1-131-28 and
   TC-R1-131-33 came after the page code (commit `2a46a6a`), as in R1-104.
+- Run 3: 1 "important" finding and 4 nits. Repaired: the date on the public page was the approval of the PDF,
+  also when the drive was published later (TC-R1-131-35); 2 nits about tests (TC-R1-131-32, 33 and 36). The 2
+  other nits are the order of commits in the history: Q8, and a result field in commit `da164e2`.

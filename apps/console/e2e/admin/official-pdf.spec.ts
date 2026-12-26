@@ -125,6 +125,6 @@ test('TC-R1-131-33 upload, approve and remove the official PDF', async ({
   await sa1.context().clearCookies();
   await file.setInputFiles({ name: 'a.pdf', mimeType, buffer: Buffer.from(PDF(2_000)) });
   await button(sa1, PDF_TEXT.upload).click();
-  await expect(sa1.getByRole('link', { name: PDF_TEXT.signIn })).toBeVisible();
+  await expect(sa1.getByRole('link', { name: PDF_TEXT.signIn, exact: true })).toBeVisible();
   for (const page of [sa1, sa2, approver]) await page.context().close();
 });

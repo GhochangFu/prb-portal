@@ -104,6 +104,7 @@ interface ReadVersion {
   facts: DriveFacts;
   rules: RuleConfig;
   newVersionAt: string | null;
+  firstLiveAt: Date;
 }
 
 @Injectable()
@@ -265,7 +266,8 @@ export class PublicDrivesService {
         continue;
       }
       const newVersionAt = drive.replacesEarlier ? drive.liveAt.toISOString() : null;
-      versions.push({ facts: read.facts, rules: read.rules, newVersionAt });
+      const { firstLiveAt } = drive;
+      versions.push({ facts: read.facts, rules: read.rules, newVersionAt, firstLiveAt });
     }
     if (versions.length === 0 && drives.length > 0) throw new Error('no_readable_drive');
     return versions;
@@ -278,7 +280,7 @@ export class PublicDrivesService {
     requestId: string | null,
   ): Loaded {
     const pdfKeys = new Map<string, string>();
-    const advertisements = versions.map(({ facts, rules, newVersionAt }) => {
+    const advertisements = versions.map(({ facts, rules, newVersionAt, firstLiveAt }) => {
       const { driveCode } = facts;
       // Only a drive with a published version shows its PDF.
       const pdf = pdfs.find((one) => one.driveCode === driveCode);
@@ -286,7 +288,13 @@ export class PublicDrivesService {
       const officialPdf =
         pdf === undefined
           ? null
-          : { sizeBytes: pdf.sizeBytes, publishedAt: pdf.publishedAt.toISOString() };
+          : {
+              sizeBytes: pdf.sizeBytes,
+              // An approval before the first publication shows nothing to a visitor.
+              publishedAt: new Date(
+                Math.max(pdf.publishedAt.getTime(), firstLiveAt.getTime()),
+              ).toISOString(),
+            };
       const result = publicAdvertisementOf(facts, rules, newVersionAt, areaNames, officialPdf);
       for (const { id, cause } of result.leftOut) {
         this.logger.warn(

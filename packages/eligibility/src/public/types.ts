@@ -104,7 +104,7 @@ export interface PublicDocument {
   file: DocumentUploadRule;
 }
 
-/** R1-131: the official PDF of the advertisement. `publishedAt`: the time of its approval, UTC. */
+/** R1-131: the official PDF of the advertisement. `publishedAt`: when it became public, UTC. */
 export interface PublicOfficialPdf {
   sizeBytes: number;
   publishedAt: string;
