@@ -310,6 +310,10 @@ const ROUTES: Record<string, RouteDecision> = {
     methods: { POST: 'session' },
     reason: 'the search of the helpdesk',
   },
+  'apps/console/app/messages/search/route.ts': {
+    methods: { POST: 'session' },
+    reason: 'the search of the sent messages',
+  },
   'apps/console/app/holds/[drive]/[id]/act/route.ts': {
     methods: { POST: 'session' },
     reason: 'the decision of a held application',

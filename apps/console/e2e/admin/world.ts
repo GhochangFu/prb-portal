@@ -70,6 +70,7 @@ export type SeedName =
   | 'PU5'
   | 'PU6'
   | 'PU7'
+  | 'PU8'
   | 'SB'
   | 'VO1';
 export type Row = Record<string, unknown>;
@@ -195,6 +196,15 @@ export const SEEDS: Record<SeedName, AccountSeed> = {
     enrolled: true,
     mustChange: false,
     grants: [{ code: 'duplicate.check', driveCode: null }],
+  },
+  // R1-114: only the search of the sent messages.
+  PU8: {
+    email: 'pu8@prb.example.test',
+    name: 'KAKALI DUTTA',
+    role: 'prb_user',
+    enrolled: true,
+    mustChange: false,
+    grants: [{ code: 'message.search', driveCode: null }],
   },
   SB: {
     email: 'sb@prb.example.test',

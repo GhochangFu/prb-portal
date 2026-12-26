@@ -53,6 +53,9 @@ export const PERMISSIONS = {
   'master.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
   // R1-107 (lead decision L1): each change of the master data. No grant can give it.
   'master.manage': { scopes: ['all'], roles: ['super_admin'] },
+  // R1-114: the search of the saved messages (owner decision D2 of 2026-12-23). A message has no
+  // drive: a grant of this code has no drive. Built-in for prb_admin.
+  'message.search': { scopes: ['all'], roles: ['super_admin', 'prb_admin', 'prb_user'] },
 } as const satisfies Record<string, PermissionRule>;
 
 export type PermissionCode = keyof typeof PERMISSIONS;
@@ -69,6 +72,7 @@ export const PRB_ADMIN_PERMISSIONS: readonly PermissionCode[] = [
   'hold.decide',
   'candidate.contact_change',
   'master.read',
+  'message.search',
 ];
 
 // A code of this map has no grant of its own. A role of GRANT_ROLES has it when an active grant of

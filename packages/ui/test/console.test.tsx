@@ -18,12 +18,13 @@ const DISPLAY = { theme: 'light', textSize: 100 } as const;
 
 // The labels of the side navigation: the 9 functions of CONSOLE9 (design §11.2) and, after the
 // duplicate check, the held applications of R1-68 (design §7, owner answer OQ10) and the 2
-// functions of the contact changes of R1-105; after the templates, the master data of R1-107.
+// functions of the contact changes of R1-105, and the messages of R1-114; after the templates, the master data of R1-107.
 const LABELS = [
   ...CONSOLE9.slice(0, 6),
   'Held applications',
   'Contact changes',
   'Contact change requests',
+  'Messages',
   ...CONSOLE9.slice(6, 7),
   'Master data',
   ...CONSOLE9.slice(7),
@@ -98,6 +99,7 @@ describe('CONSOLE_FUNCTIONS', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'templates',
       'masters',
       'staff',
@@ -113,6 +115,7 @@ describe('CONSOLE_FUNCTIONS', () => {
       '/holds',
       '/contact-changes',
       '/contact-changes/requests',
+      '/messages',
       '/templates',
       '/master-data',
       '/staff',
