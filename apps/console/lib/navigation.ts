@@ -15,6 +15,7 @@ export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
   'holds',
   'contact-changes',
   'contact-requests',
+  'messages',
   'masters',
   'staff',
   'audit',
@@ -45,6 +46,8 @@ const FUNCTION_RULE: Record<ConsoleFunctionKey, string | { role: 'super_admin' }
   // R1-105: the staff change of a lost contact value, and the review of the requests (super admin).
   'contact-changes': 'candidate.contact_change',
   'contact-requests': 'candidate.contact_change_review',
+  // R1-114: the search of the sent messages (super admin, PRB admin, a PRB user with a grant).
+  messages: 'message.search',
   templates: { role: 'super_admin' },
   // R1-107: the read of the area lists (PRB admin, super admin); master.manage is for the changes.
   masters: 'master.read',

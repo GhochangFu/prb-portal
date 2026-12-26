@@ -11,6 +11,7 @@ import {
   langOf,
   type MeLike,
 } from '../lib/navigation.js';
+import { permissionText } from '../lib/staff-view.js';
 
 // A spy that calls the real function: the navigation must use allows() of @prb/staff, not a
 // second copy of the rules.
@@ -63,6 +64,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'messages',
       'masters',
       'audit',
     ]);
@@ -89,6 +91,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',
@@ -102,6 +105,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',
@@ -112,6 +116,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'messages',
       'masters',
       'audit',
     ]);
@@ -135,6 +140,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',
@@ -145,6 +151,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'messages',
       'masters',
       'audit',
     ]);
@@ -172,6 +179,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'messages',
       'masters',
       'audit',
     ];
@@ -185,6 +193,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',
@@ -233,6 +242,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',
@@ -246,6 +256,7 @@ describe('console navigation', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',
@@ -257,6 +268,7 @@ describe('console navigation', () => {
       'duplicates',
       'holds',
       'contact-changes',
+      'messages',
       'masters',
       'audit',
     ]);
@@ -317,6 +329,27 @@ describe('console navigation', () => {
     const codes = vi.mocked(allows).mock.calls.map(([, , code]) => code);
     expect(codes).toContain('candidate.contact_change');
     expect(codes).toContain('candidate.contact_change_review');
+  });
+
+  it('TC-R1-114-31 the function messages follows message.search', () => {
+    vi.mocked(allows).mockClear();
+    const PU8: MeLike = { role: 'prb_user', permissions: [grant('message.search', null)] };
+    const revoked: MeLike = {
+      role: 'prb_user',
+      permissions: [grant('message.search', null, { revokedAt: '2026-12-28T09:00:00.000Z' })],
+    };
+    const VO1: MeLike = { role: 'vle_operator', permissions: [grant('message.search', null)] };
+    expect(consoleNavigation(SA1, BUILT_FUNCTIONS)).toContain('messages');
+    expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toContain('messages');
+    expect(consoleNavigation(PU8, BUILT_FUNCTIONS)).toEqual(['messages']);
+    expect(firstPath({ ...PU8, passwordMustChange: false }, '/')).toBe('/messages');
+    for (const me of [PU1, PU2, PU4, revoked, VO1, BOSS]) {
+      expect(consoleNavigation(me, BUILT_FUNCTIONS)).not.toContain('messages');
+    }
+    const keys = consoleNavigation(SA1, BUILT_FUNCTIONS);
+    expect(keys.indexOf('messages')).toBe(keys.indexOf('contact-requests') + 1);
+    expect(permissionText('message.search')).toBe('Search the sent messages');
+    expect(vi.mocked(allows).mock.calls.some(([, , code]) => code === 'message.search')).toBe(true);
   });
 
   it('TC-R1-107-63 (navigation) the function masters follows master.read', () => {

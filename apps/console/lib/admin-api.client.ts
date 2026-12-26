@@ -297,6 +297,7 @@ export async function loadStatistics(
 // console route POST /helpdesk/search (not to the admin group): the route checks the form token
 // and calls the admin group. The search text is only in the body, never in a URL.
 import type { HelpdeskSearchAnswer } from './admin-api.server';
+import { isMessageAnswer, type MessageAnswerView } from './message-view';
 
 export type HelpdeskSearchCall =
   | { status: 'ok'; value: HelpdeskSearchAnswer }
@@ -334,6 +335,36 @@ export async function postHelpdeskSearch(
   if (res.status === 401) return { status: 'ended' };
   if (res.status === 403) return { status: 'forbidden' };
   if (res.status === 200 && isSearchAnswer(parsed)) return { status: 'ok', value: parsed };
+  const requestId =
+    isObject(parsed) && typeof parsed.requestId === 'string' ? parsed.requestId : undefined;
+  return { status: 'failed', requestId };
+}
+
+/** The answer of the search of the sent messages (R1-114). */
+export type MessageSearchCall =
+  | { status: 'ok'; value: MessageAnswerView }
+  | { status: 'ended' }
+  | { status: 'forbidden' }
+  | { status: 'failed'; requestId: string | undefined };
+
+/** POST /messages/search with the checked body and the form token. */
+export async function postMessageSearch(body: Record<string, string>): Promise<MessageSearchCall> {
+  let res: Response;
+  try {
+    res = await fetch('/messages/search', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { status: 'failed', requestId: undefined };
+  }
+  const parsed = await bodyOf(res);
+  if (res.status === 401) return { status: 'ended' };
+  if (res.status === 403) return { status: 'forbidden' };
+  if (res.status === 200 && isMessageAnswer(parsed)) return { status: 'ok', value: parsed };
   const requestId =
     isObject(parsed) && typeof parsed.requestId === 'string' ? parsed.requestId : undefined;
   return { status: 'failed', requestId };

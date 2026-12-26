@@ -263,11 +263,14 @@ describe('the decision function', () => {
       'candidate.contact_change',
       // R1-107
       'master.read',
+      // R1-114
+      'message.search',
     ]);
     // R1-26: duplicate.read is the 19th code. R1-68: hold.decide is the 20th. R1-105 adds
     // candidate.contact_change and candidate.contact_change_review.
     // R1-107 adds master.read and master.manage. R1-116 adds candidate.account_lock.
-    expect(Object.keys(PERMISSIONS)).toHaveLength(25);
+    // R1-114 adds message.search.
+    expect(Object.keys(PERMISSIONS)).toHaveLength(26);
     const earlier = {
       'staff.manage': { scopes: ['all'], roles: ['super_admin'] },
       'audit.read': { scopes: ['all'], roles: ['super_admin', 'prb_admin'] },
@@ -348,6 +351,8 @@ describe('the permission duplicate.unlink (R1-50)', () => {
       'candidate.contact_change',
       // R1-107
       'master.read',
+      // R1-114
+      'message.search',
     ]);
     // (a) to (e)
     expect(allows('super_admin', [], 'duplicate.unlink', ALL)).toBe(true);
@@ -474,6 +479,8 @@ describe('the permission hold.decide (R1-68)', () => {
       'candidate.contact_change',
       // R1-107
       'master.read',
+      // R1-114
+      'message.search',
     ]);
     const target: Target = { kind: 'drive', driveCode: 't_nofee_2024' };
     const noDrive: GrantView = {

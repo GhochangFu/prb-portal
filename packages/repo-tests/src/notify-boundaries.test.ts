@@ -126,6 +126,10 @@ const API_USES = [
   'PAIR_COOLDOWN_SECONDS',
   'PairTarget',
   'PairedCodeService',
+  // The message page of the admin group (R1-114): the read that hides a live code.
+  'MESSAGE_OBJECT_TYPE',
+  'searchMessages',
+  'SavedMessage',
 ];
 
 // A named import of @prb/notify, with single quotes.

@@ -97,7 +97,7 @@ export const CANDIDATES: Record<ContactCandidate, Omit<AccountInput, 'password'>
   A4: { name: 'TAPAS GHOSH', dateOfBirth: '1997-03-09', mobile: '9876500004', email: '' },
 };
 
-export type ContactStaff = 'SA1' | 'SA2' | 'PA1' | 'PA2' | 'PU1' | 'VO1';
+export type ContactStaff = 'SA1' | 'SA2' | 'PA1' | 'PA2' | 'PU1' | 'PU8' | 'VO1';
 
 const STAFF_SEEDS: Record<ContactStaff, Omit<StaffAccountSeed, 'password'>> = {
   SA1: SEEDS.SA1,
@@ -111,6 +111,14 @@ const STAFF_SEEDS: Record<ContactStaff, Omit<StaffAccountSeed, 'password'>> = {
     grants: [],
   },
   PU1: SEEDS.PU1,
+  // R1-114: a PRB user whose only grant is message.search, with no drive.
+  PU8: {
+    email: 'pu8@prb.example.test',
+    name: 'KAKALI DUTTA',
+    role: 'prb_user',
+    enrolled: true,
+    grants: [{ code: 'message.search', driveCode: null }],
+  },
   VO1: SEEDS.VO1,
 };
 

@@ -91,6 +91,8 @@ export {
 export type { PairTarget, PairedCodeService } from './otp/pair.service.js';
 export { createNotificationLogStore } from './log-store.js';
 export type { NotificationLogRow, NotificationLogStore } from './log-store.js';
+export { MESSAGE_LIMIT, MESSAGE_OBJECT_TYPE, searchMessages } from './message-search.js';
+export type { MessageSearchResult, MessageTextState, SavedMessage } from './message-search.js';
 export { createNotificationProcessor } from './processor.js';
 export type {
   NotificationJob,
