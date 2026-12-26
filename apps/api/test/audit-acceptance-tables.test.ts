@@ -7,8 +7,8 @@ import { auditReader, type AuditReader } from './audit-acceptance-world.js';
 const CENTRAL = 'prb_central';
 const DATABASES = [CENTRAL, driveDb('drive_a')];
 const AUDIT_TABLES = ['audit_event', 'audit_change'];
-// notification_log is a log of its own (R1-05, owner decision O5): only a TRUNCATE shows. See the
-// owner question Q5 of the report of R1-36.
+// notification_log is a log of its own (R1-05, owner decision O5): only a TRUNCATE shows.
+// R1-137 adds UPDATE and DELETE (owner answer Q5 of R1-36).
 const LOG_TABLES = ['notification_log'];
 const ALL = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'];
 

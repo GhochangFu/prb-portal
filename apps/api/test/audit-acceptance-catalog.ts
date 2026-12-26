@@ -49,7 +49,7 @@ export interface UnloggedEntry extends EntryCommon {
   kind: 'unlogged';
   /** What the log misses, and why. */
   why: string;
-  /** The place of the decision, or the owner question of the pull request ("Q1"). */
+  /** The place of the decision, or the owner answer in the report of R1-36. */
   decision: string;
 }
 
@@ -68,26 +68,26 @@ const DRAFT = `${A}/drive-drafts/:id`;
 
 const SAME_VALUES = 'A save of the values that are already stored changes nothing.';
 
-// The groups of misses. Each one is in the report and, with "Q", an owner question.
+// The groups of misses. Each one is in the report.
 const LOGIN: Pick<UnloggedEntry, 'why' | 'decision'> = {
   why: 'The log-in and the log out of a candidate write a line of the service log. An event comes only when the log-in renews an old password hash.',
   decision: 'README "Audit actions": owner decision of R1-06, sessions are in Redis',
 };
 const EXTEND: Pick<UnloggedEntry, 'why' | 'decision'> = {
   why: '"Stay signed in" of a candidate writes no event. The same step of staff has one.',
-  decision: 'Q1',
+  decision: 'design §14.1 (a): owner answer Q1 of R1-36',
 };
 const OWN_READ: Pick<UnloggedEntry, 'why' | 'decision'> = {
   why: 'A candidate reads the own data. Each read of staff writes an event, this one does not.',
-  decision: 'Q1',
+  decision: 'design §14.1 (a): owner answer Q1 of R1-36',
 };
 const OWN_FILE: Pick<UnloggedEntry, 'why' | 'decision'> = {
   why: 'A candidate opens an own uploaded file. The download of the application PDF has an event.',
-  decision: 'Q2',
+  decision: 'R1-36 owner answer Q2: the event comes with R1-135',
 };
 const CODE_STEP: Pick<UnloggedEntry, 'why' | 'decision'> = {
   why: 'A step before the change (an OTP is sent, a code is checked). Only the last step is logged.',
-  decision: 'Q3',
+  decision: 'design §14.1 (b): owner answer Q3 of R1-36',
 };
 const NO_DATA: Pick<UnloggedEntry, 'why' | 'decision'> = {
   why: 'The answer has no personal data, and the call changes nothing.',
@@ -559,15 +559,15 @@ const TECHNICAL: Miss = {
 };
 const MESSAGE_LOG: Miss = {
   why: 'The sender writes notification_log. This table is a log and has no audit trigger.',
-  decision: 'R1-05 owner decision O5, and Q5',
+  decision: 'R1-05 owner decision O5; the trigger for UPDATE and DELETE comes with R1-137',
 };
 const SYSTEM_MARK: Miss = {
   why: 'The change shows as a change row of the role system, with no event.',
-  decision: 'Q4',
+  decision: 'design §14.2: owner answer Q4 of R1-36, the change row is enough',
 };
 const DATABASE_WORK: Miss = {
   why: 'The change of drive_database shows as a change row of prb_migrator, with no event.',
-  decision: 'Q4',
+  decision: 'R1-36 owner answer Q4: the event comes with R1-136',
 };
 
 export const PROCESSES: Record<string, Entry> = {

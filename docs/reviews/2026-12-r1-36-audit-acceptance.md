@@ -11,7 +11,7 @@ Date: 2026-12-25. Item: R1-36 of `ROADMAP.md`. Design: §14 and §11.4. Test cas
 - Each INSERT, UPDATE, DELETE and TRUNCATE with direct SQL shows, with the login of the person. The one exception is the table
   `notification_log` (Q5).
 - The audit log misses some functions: reads of the own data by a candidate, steps before a change, and some system work. They are in the
-  table "What the log misses". 6 owner questions are below.
+  table "What the log misses". The 6 owner questions and the answers are below.
 - A read with direct SQL does not show. The tool for it (`pgaudit`) comes with R1-33 (Q6).
 - No product code is changed in this item.
 
@@ -97,6 +97,17 @@ The item that merges after R1-36 adds its lines to the catalog and runs its flow
 the missing routes. This failure is correct: do not remove the check.
 
 ## Owner questions
+
+The owner answered **a)** to each question on 2026-12-26.
+
+| Question | Decision                                                                                                              | Where                            |
+| -------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Q1       | No event for a read of the own data and for "Stay signed in"                                                          | Design §14.1                     |
+| Q2       | An event when a candidate opens an own uploaded file                                                                  | New item R1-135                  |
+| Q3       | No event for the steps before a change                                                                                | Design §14.1                     |
+| Q4       | An event for `create-drive` and `migrate`, not for `drive-alert`; `--actor` and `--reason` for the 2 `staff` commands | New item R1-136                  |
+| Q5       | A trigger on `notification_log` for UPDATE and DELETE, without the text or the recipient, before R1-114 is in use     | New item R1-137                  |
+| Q6       | Accepted until R1-33; `pgaudit` is a condition for the go-live                                                        | Design §14.2, go-live check list |
 
 **Q1. Must a read of the own data by a candidate write an event?** Design §14.1 says that the log has each action of each user. Reads by
 staff have an event.
