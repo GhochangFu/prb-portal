@@ -72,6 +72,7 @@ test('TC-R1-131-33 upload, approve and remove the official PDF', async ({
   await expect(sa1.getByRole('heading', { level: 1 })).toHaveText(PDF_TEXT.title);
   await expect(sa1.getByText(PDF_TEXT.publicNone)).toBeVisible();
   await expectNoAxeViolations(sa1);
+  await shoot(sa1, 'empty');
   const file = sa1.getByLabel(PDF_TEXT.fileLabel);
   await file.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('x') });
   await button(sa1, PDF_TEXT.upload).click();
@@ -82,9 +83,6 @@ test('TC-R1-131-33 upload, approve and remove the official PDF', async ({
   await file.setInputFiles({ name: 'a.pdf', mimeType, buffer: Buffer.alloc(2_000, 'x') });
   await button(sa1, PDF_TEXT.upload).click();
   await expect(sa1.locator('.rb-errsum')).toContainText('not a PDF');
-  await shoot(sa1, 'empty');
-
-  await sa1.goto(PAGE);
   await file.setInputFiles({ name: 'a.pdf', mimeType, buffer: Buffer.from(PDF(2_000_000)) });
   await button(sa1, PDF_TEXT.upload).click();
   await sa1.waitForURL(`**${PAGE}?notice=uploaded`);
@@ -122,5 +120,11 @@ test('TC-R1-131-33 upload, approve and remove the official PDF', async ({
   await expectNoAxeViolations(sa1);
   await shoot(sa1, 'removed');
   expect(await publicPdfs()).toBe(0);
+
+  // The session ends while the form is open: a link to the sign-in (TC-R1-131-32).
+  await sa1.context().clearCookies();
+  await file.setInputFiles({ name: 'a.pdf', mimeType, buffer: Buffer.from(PDF(2_000)) });
+  await button(sa1, PDF_TEXT.upload).click();
+  await expect(sa1.getByRole('link', { name: PDF_TEXT.signIn })).toBeVisible();
   for (const page of [sa1, sa2, approver]) await page.context().close();
 });

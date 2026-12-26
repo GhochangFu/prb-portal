@@ -1,5 +1,13 @@
 // The public side of the official PDF (R1-131): its facts in the list of the advertisements, and the
 // route that gives a short signed link. Neither shows a key, a checksum or a person.
+import { withAudit } from '@prb/audit';
+import {
+  approveOfficialPdf,
+  removeOfficialPdf,
+  settlePdfUpload,
+  startPdfUpload,
+  type CentralTables,
+} from '@prb/drive-config/publish';
 import { seedPublishStaff } from '@prb/drive-config/test-support';
 import type { PublicAdvertisementsResponse } from '@prb/eligibility';
 import { newObjectKey, newUploadId } from '@prb/files';
@@ -9,8 +17,8 @@ import type request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FileStoreHolder } from '../src/application/file-store.provider.js';
 import { eventsOf, expectError, type ApiApp } from './account-world.js';
-import { publishDb, setClock } from './drive-list-world.js';
-import { C0U, C3, clearCache } from './public-drives-world.js';
+import { publishDb, setClock, storeDb } from './drive-list-world.js';
+import { C0U, C1U, C3, clearCache } from './public-drives-world.js';
 import { useSubmitWorld } from './submit-world.js';
 
 const ADS = '/candidate/v1/public/advertisements';
@@ -38,6 +46,7 @@ beforeEach(async () => {
   setEnv('FILES_S3_ACCESS_KEY_ID', objects.filesKeys.accessKeyId);
   setEnv('FILES_S3_SECRET_ACCESS_KEY', objects.filesKeys.secretAccessKey);
   await world().pg.guardOff('prb_central', (c) => c.query('delete from public.drive_official_pdf'));
+  await setLive('2024-02-10T06:30:00.000Z');
 });
 
 afterAll(async () => {
@@ -47,6 +56,23 @@ afterAll(async () => {
   }
   await objects.stop();
 });
+
+/** The time when the only version of CODE went live. */
+async function setLive(iso: string): Promise<void> {
+  await world().pg.guardOff('prb_central', (c) =>
+    c.query(
+      'update public.drive_config_publish set live_at = $2 where drive_code = $1 and version = 1',
+      [CODE, iso],
+    ),
+  );
+}
+
+/** `officialPdf` of CODE in the public answer, read again from the database. */
+async function publicPdf(c: ApiApp): Promise<unknown> {
+  await clearCache(c);
+  const { advertisements } = (await get(c, ADS)).body as PublicAdvertisementsResponse;
+  return advertisements.find((ad) => ad.driveCode === CODE)?.officialPdf;
+}
 
 /** A PDF of the drive in the store and in the table. */
 async function seedPdf(
@@ -117,6 +143,62 @@ describe('R1-131 the public official PDF', () => {
     for (const text of ['files/', uploadId, sha(FILE), 'HIDDEN']) {
       expect(list.text).not.toContain(text);
     }
+  });
+
+  it('TC-R1-131-35 the date is not before the first day of the advertisement', async () => {
+    const w = world();
+    setClock(w, C3);
+    await seedPdf(CODE, 'public');
+    const c = await w.c();
+    // Approved on C0U, before the drive was public.
+    await setLive(C1U);
+    expect(await publicPdf(c)).toEqual({ sizeBytes: FILE.length, publishedAt: C1U });
+  });
+
+  it('TC-R1-131-36 the PDF is public only between the approval and the removal', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    const now = new Date(C1U);
+    const { preparer, approver } = await seedPublishStaff(publishDb(), now);
+    const step = { driveCode: CODE, uploadId: newUploadId(), now };
+    const run = <T>(actorId: string, fn: Parameters<typeof withAudit<CentralTables, T>>[2]) =>
+      withAudit(
+        storeDb(),
+        {
+          actorId,
+          actorRole: 'super_admin',
+          action: 'test.official_pdf',
+          objectType: 'drive',
+          objectId: CODE,
+          ip: '203.0.113.9',
+        },
+        fn,
+      );
+    await run(preparer, (trx) =>
+      startPdfUpload(trx, {
+        ...step,
+        actorId: preparer,
+        objectKey: newObjectKey(CODE),
+        sizeBytes: FILE.length,
+        sha256: sha(FILE),
+        linksPerHour: 5,
+      }),
+    );
+    await run(preparer, (trx) =>
+      settlePdfUpload(trx, { ...step, actorId: preparer, refusalCode: null }),
+    );
+    expect(await publicPdf(c)).toBeNull();
+    const approved = await run(approver, (trx) =>
+      approveOfficialPdf(trx, { ...step, actorId: approver }),
+    );
+    expect(approved).toMatchObject({ ok: true });
+    expect(await publicPdf(c)).toEqual({ sizeBytes: FILE.length, publishedAt: C1U });
+    const removed = await run(approver, (trx) =>
+      removeOfficialPdf(trx, { ...step, actorId: approver, seen: 'public', reason: 'Wrong' }),
+    );
+    expect(removed).toEqual({ ok: true });
+    expect(await publicPdf(c)).toBeNull();
   });
 
   it('TC-R1-131-22 a link with a short life gives the file, with no cookie', async () => {

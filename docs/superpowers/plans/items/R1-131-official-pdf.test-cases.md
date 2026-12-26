@@ -66,6 +66,8 @@ the plans of R1-15 (upload) and R1-103 (public page).
 | TC-R1-131-22 | `OPEN` for a public PDF                                                                     | 200 with a link of a short life; it downloads the PDF as `<code>.pdf`. No cookie, `no-store`                   |
 | TC-R1-131-23 | `OPEN`: a waiting PDF; a removed one; a drive that is not published; an unknown or bad code | 404, the same body for each                                                                                    |
 | TC-R1-131-24 | `OPEN`: the limit of 1 address is used up; the store settings are bad; another method       | 429; 503 with no detail; as in TC-R1-103-14                                                                    |
+| TC-R1-131-35 | The PDF is approved before the drive is published; the drive has a corrigendum              | `publishedAt` is the first day of the advertisement; a corrigendum does not change it                          |
+| TC-R1-131-36 | An upload, its approval and its removal                                                     | The public answer has the PDF only between the approval and the removal                                        |
 
 ## D. The portal (`apps/portal`)
 
@@ -78,11 +80,11 @@ the plans of R1-15 (upload) and R1-103 (public page).
 
 ## E. The console (`apps/console`)
 
-| ID           | Given / When                                                                      | Then                                                                                                            |
-| ------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| TC-R1-131-29 | The page for `SA`, `SB` and `PA`, in each state                                   | Only the actions that the person can do. The uploader sees that another person must approve                     |
-| TC-R1-131-30 | The approve and the remove form: a bad token, a missing reason, each refusal code | A fixed message; no change. No text of the address goes into the page                                           |
-| TC-R1-131-31 | The security headers                                                              | Only the PDF page permits a connection to the origin of the store                                               |
-| TC-R1-131-32 | A wrong file, an upload error, an ended session in the upload form                | A clear message with the next step. The form can be used again                                                  |
-| TC-R1-131-33 | Browser: `SA` uploads; `SB` opens the file and approves; `SB` removes it          | Each state shows. The public answer has the PDF only between the approval and the removal. axe finds no problem |
-| TC-R1-131-34 | The dev stack                                                                     | The store permits the portal and the console origin, and no other                                               |
+| ID           | Given / When                                                                      | Then                                                                                                                          |
+| ------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| TC-R1-131-29 | The page for `SA`, `SB` and `PA`, in each state                                   | Only the actions that the person can do. The uploader sees that another person must approve                                   |
+| TC-R1-131-30 | The approve and the remove form: a bad token, a missing reason, each refusal code | A fixed message; no change. No text of the address goes into the page                                                         |
+| TC-R1-131-31 | The security headers                                                              | Only the PDF page permits a connection to the origin of the store                                                             |
+| TC-R1-131-32 | A wrong file, an upload error, an ended session in the upload form                | A clear message with the next step. The form can be used again                                                                |
+| TC-R1-131-33 | Browser: `SA` uploads; `SB` opens the file and approves; a super admin removes it | Each state shows. The public read of the database has the PDF only between the approval and the removal. axe finds no problem |
+| TC-R1-131-34 | The dev stack                                                                     | The store permits the portal and the console origin, and no other                                                             |
