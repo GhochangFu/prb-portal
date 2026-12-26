@@ -55,7 +55,8 @@ Each task: a red commit with the tests, then a green commit.
 ## Item gate
 
 - Run 1: all "important" findings about the code and the tests are repaired.
-- Run 2: 1 "important" finding and 4 nits. 3 nits are repaired. The nit about design §12.1 waits for the owner (Q7).
-- The open "important" finding: the browser tests TC-R1-131-28 and 33 came after the page code (commit
-  `2a46a6a`). A correction needs a new history of the branch, which is not permitted. It waits for the owner
-  (Q8), as in R1-104. **The gate has not passed.** It runs again after the answer.
+- Run 2: 1 "important" finding and 4 nits. 3 nits are repaired.
+- Q7, answer of the owner of 2026-12-26: the nit about design §12.1 is repaired. The section now has the
+  exception for the approved official PDF.
+- Q8, answer of the owner of 2026-12-26: the owner accepts that the browser tests TC-R1-131-28 and
+  TC-R1-131-33 came after the page code (commit `2a46a6a`), as in R1-104.
