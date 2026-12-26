@@ -68,13 +68,15 @@ describe('the functions of the audit log pages', () => {
   it('TC-R1-28-63: the navigation and the export control follow the catalogue', () => {
     // R1-26 adds the duplicate check (duplicate.read), R1-68 the held applications (hold.decide).
     // R1-105 adds the contact changes (candidate.contact_change) and, only for a super admin, the
-    // review of the requests (candidate.contact_change_review). R1-107 adds the master data (master.read).
+    // review of the requests (candidate.contact_change_review). R1-107 adds the master data (master.read),
+    // R1-114 the messages (message.search).
     const all = [
       'dashboard',
       'drives',
       'duplicates',
       'holds',
       'contact-changes',
+      'messages',
       'masters',
       'audit',
     ];
@@ -89,6 +91,7 @@ describe('the functions of the audit log pages', () => {
       'holds',
       'contact-changes',
       'contact-requests',
+      'messages',
       'masters',
       'staff',
       'audit',

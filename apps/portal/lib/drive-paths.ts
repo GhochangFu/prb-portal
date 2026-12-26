@@ -22,6 +22,14 @@ export function advertHref(driveCode: string, lang: Lang): string {
   return languageHref(`${PORTAL_ROUTES.adverts}/${encodeURIComponent(driveCode)}`, lang);
 }
 
+/** `/drives/<driveCode>/official-pdf` in the language: the download of the official PDF (R1-131). */
+export function officialPdfHref(driveCode: string, lang: Lang): string {
+  return `${advertHref(driveCode, lang)}/official-pdf`;
+}
+
+/** The query of the advertisement page after a PDF that could not be opened (R1-131). */
+export const PDF_FAILED = { name: 'pdf', value: 'unavailable' } as const;
+
 /** `/drives/<driveCode>/apply` in the language (planner decision P12: R1-14 makes the page). */
 export function startHref(driveCode: string, lang: Lang): string {
   return languageHref(`${PORTAL_ROUTES.adverts}/${encodeURIComponent(driveCode)}/apply`, lang);

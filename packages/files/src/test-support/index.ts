@@ -20,4 +20,4 @@ export {
   nosof,
   trunc,
 } from './jpeg.js';
-export { HTML, PDF, SVG, ZIP, sha } from './other.js';
+export { HTML, LOCKED_PDF, PDF, SVG, ZIP, sha } from './other.js';

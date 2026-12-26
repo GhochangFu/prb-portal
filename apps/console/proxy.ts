@@ -6,7 +6,7 @@ import { CONSOLE_FUNCTIONS } from '@prb/ui';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getMe, type MeView } from './lib/admin-api.server';
 import { BUILT_FUNCTIONS, consoleNavigation } from './lib/navigation';
-import { consoleTrustProxyHops } from './lib/console-env';
+import { consoleFilesOrigin, consoleTrustProxyHops } from './lib/console-env';
 import {
   clientIpOf,
   PENDING_COOKIE,
@@ -20,20 +20,34 @@ import { encodeStaff, REQUEST_ID_HEADER, STAFF_HEADER } from './lib/staff-contex
 import { unavailablePage } from './lib/status-page';
 
 // Content-Security-Policy with a new nonce for each request (design §16). Next.js reads the
-// policy from the request header and puts the nonce on its own scripts.
-function buildCsp(nonce: string): string {
+// policy from the request header and puts the nonce on its own scripts. `store`: an origin that the
+// page can also send a file to.
+function buildCsp(nonce: string, store: string | undefined): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${store === undefined ? '' : ` ${store}`}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; ');
+}
+
+// R1-131: only the page of the official PDF sends a file from the browser to the store.
+const UPLOAD_PAGE = /^\/drives\/[a-z][a-z0-9_]*\/official-pdf$/;
+
+function uploadOrigin(pathname: string): string | undefined {
+  if (!UPLOAD_PAGE.test(pathname)) return undefined;
+  try {
+    return consoleFilesOrigin();
+  } catch {
+    // A bad setting: the page opens, and an upload gives an error.
+    return undefined;
+  }
 }
 
 // The paths that need no session: the health route, the display settings (R1-38), the public
@@ -204,7 +218,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (request.headers.get(REWRITE_HEADER) === REWRITE_MARK) return rewritten(request);
   const requestId = crypto.randomUUID();
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, uploadOrigin(request.nextUrl.pathname));
   const headers = new Headers(request.headers);
   // Only the proxy sets these 2 headers: a value of the browser never reaches a page.
   headers.delete(STAFF_HEADER);

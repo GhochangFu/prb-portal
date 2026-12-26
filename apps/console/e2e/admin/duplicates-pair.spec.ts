@@ -254,6 +254,7 @@ test('TC-R1-26-64 a PRB admin sees no decision form and unlinks a confirmed pair
     'Duplicate check',
     'Held applications',
     'Contact changes',
+    'Messages',
     'Master data',
     'Audit log',
   ]);

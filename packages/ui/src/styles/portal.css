@@ -4680,6 +4680,14 @@ html[lang='bn'] .rb-portal .rb-inner-head + .rb-empty h2 {
 .rb-portal .rb-home :is(.rb-ad-rows, .rb-ad-rules) + .rb-ad-note {
   margin-top: 0.75rem;
 }
+/* R1-131: the link to the official PDF */
+.rb-portal .rb-ad-pdf {
+  display: inline-block;
+  min-height: var(--target-min);
+  padding: 0.5rem 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 html[lang='bn'] .rb-portal .rb-ad-note {
   font-size: 0.9375rem;
   line-height: 1.5rem;
@@ -4737,7 +4745,7 @@ html[lang='bn'] .rb-portal .rb-ad-note {
   .rb-portal .rb-ad-main {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
-  .rb-portal .rb-ad-main > .rb-ad-note {
+  .rb-portal .rb-ad-main > :is(.rb-ad-note, .rb-ad-full) {
     grid-column: 1 / -1;
   }
 }

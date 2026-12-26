@@ -211,13 +211,15 @@ browser test and, for the session warning tests of the console, the calls and pa
    The worker makes the print copies of the photo and the signature (queue `file-print`; the sweep
    `file-print-sweep` adds a job for each checked file with no copy every 60 s). Without
    `FILES_S3_BUCKET` the worker logs `file_print_worker_disabled` and makes no copy. The portal
-   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin); see the
+   needs `FILES_S3_PUBLIC_ENDPOINT` too (its Content-Security-Policy allows that origin, and the
+   link of the official PDF goes only to it); see the
    `apps/portal/.env.local` lines below.
 
    The development store has no login: it accepts each key, and an object can be read with no
    signature. This is for development only. `s3-init` sets the CORS of `prb-dev` at each start: PUT
-   and GET from `http://localhost:3101` only. The store of production needs its own keys, a private
-   bucket, default encryption and CORS for the portal origin only (R1-32).
+   and GET from `http://localhost:3101` (the portal) and `http://localhost:3102` (the console, the upload
+   of an official PDF) only. The store of production needs its own keys, a private
+   bucket, default encryption and CORS for the portal origin and the console origin only (R1-32).
 
    A row of `application_file` with `print_state` `failed`: repair the cause, then set `print_state`
    to `none` with a named SQL login; the sweep queues it. When the old job
@@ -952,7 +954,7 @@ decimal texts (for example `"510"`) or `null`, so that a value above 2^53 keeps 
 ### Dev stack
 
 The dev stack makes the bucket `prb-audit-dev` with Object Lock, and the bucket `prb-dev` of the
-file uploads with CORS for `http://localhost:3101` only. The dev store has no login: it
+file uploads with CORS for `http://localhost:3101` and `http://localhost:3102` only. The dev store has no login: it
 accepts any keys. The keys of `.env.example` are fake. `pgaudit` (the SQL logs of design section
 14.2) comes with R1-33.
 
@@ -1535,7 +1537,7 @@ has the message, for questions of candidates and for queries:
 - A row from before this migration has no text and cannot get one later.
 - A `failed` or `expired` SMS whose template is not known has a null `dlt_template_id`.
 - The index `notification_log_recipient_idx` is for a search by recipient and time. The search page
-  is R1-114. It must not show a code that has not ended.
+  is below (R1-114).
 - Run `cli bootstrap` (it makes the login `prb_admin`, R1-117), then the migration, then start the new
   worker. The migration fails with no change when `prb_admin` does not exist.
 - **The table and its backups are personal data, with codes.** A code ends after
@@ -1556,6 +1558,39 @@ has the message, for questions of candidates and for queries:
   table is the problem `audit_row_not_allowed`.
 - An OTP request and a verify write no table. The OTP service writes log lines only (owner
   decision O4).
+
+### The search of the saved messages
+
+`POST /admin/v1/messages/search` of the admin group (R1-114, owner decision D2 of 2026-12-23) finds
+the messages. It needs the permission `message.search`. The console page is `/messages`.
+
+- The JSON body is `{ "kind", "value" }`, never a query parameter. `kind` is `mobile`, `email` or
+  `application_no`. The value must be complete: there is no search by a part.
+- A message has no application number. A search by application number finds the candidate of the
+  number (in all drives), then the messages to the mobile number and the e-mail address that the
+  account has **now**. To find a message to an old number, search by that number. When the number
+  belonged to another person before, the result also has the messages to that person.
+- The answer is `{ kind, applicationFound, more, items }` with at most 100 messages, newest first.
+  `applicationFound` is `null` for the other 2 kinds. `more` is `true` when there are more messages.
+- Each item has the masked recipient, the status, the provider data, the subject and the text.
+  `textState` tells about the text:
+
+| `textState` | Meaning                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shown`     | `text` has the message.                                                                                                                                    |
+| `code_live` | The message has a code that can still work. `subject` and `text` are `null`. `codeEndsAt` is the time from which the text shows, or `null` when not known. |
+| `not_saved` | The row has no text.                                                                                                                                       |
+
+- The database query hides the code, so the API never has the text of a live code. The text shows
+  60 seconds after the end time of the code. A message with an unknown template and no end time, or an
+  OTP row with no end time, stays hidden.
+- A row from before R1-113 has no recipient: no search finds it.
+- A message to a staff member is found by the e-mail address of that person.
+- Each answer with `200` writes 1 audit event `message.search` with the kind, the number of results,
+  the message IDs and, for an application number, the candidate IDs. It never has the search text, a
+  recipient or a message. When the event cannot be written, there is no answer. A refused search
+  (`400`, `401`, `403`) writes no event.
+- An error of the database gives `500` and 1 log line `message_search_error` with no value.
 
 ### Log events
 
@@ -3459,13 +3494,13 @@ session. The browser never names the role, the permission or the scope.
 | Role           | Permissions                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `super_admin`  | All permissions in all drives, except `corrigendum.approve`. Only this role has `staff.manage`, `config.publish`, `candidate.contact_change_review`, `candidate.account_lock` and `master.manage`.                                               |
-| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read`, `corrigendum.approve` and `candidate.contact_change` in all drives, and `master.read`. No grant.                          |
-| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue.                                                                                                                                                    |
+| `prb_admin`    | `dashboard.read`, `results.confirm`, `audit.read`, `duplicate.unlink`, `duplicate.read`, `hold.decide`, `config.read`, `corrigendum.approve` and `candidate.contact_change` in all drives, `master.read` and `message.search`. No grant.         |
+| `prb_user`     | Only the grants of a super admin, each in 1 drive, optionally narrowed to 1 board or 1 venue. `duplicate.check` and `message.search` have no drive.                                                                                              |
 | `vle_operator` | Only the grants of a super admin (`esahaj.kiosk`), each in 1 drive. It cannot log in to the admin group (step 1, step 2, the enrolment and the guard refuse it; the guard ends its sessions): R1-21 adds the kiosk login in the candidate group. |
 
 The permission catalogue is the constant `PERMISSIONS` of `packages/staff/src/catalogue.ts`. A
 grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a grant of
-`duplicate.check` has no drive.
+`duplicate.check` or `message.search` has no drive.
 
 | Code                              | Scopes of a grant                                                                | Roles                                  |
 | --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
@@ -3494,6 +3529,7 @@ grant names 1 drive of `drive_database`, and at most 1 board or 1 venue. Only a 
 | `candidate.account_lock`          | all (no grant)                                                                   | `super_admin`                          |
 | `master.read`                     | all (no grant)                                                                   | `super_admin`, `prb_admin`             |
 | `master.manage`                   | all (no grant)                                                                   | `super_admin`                          |
+| `message.search`                  | all (a grant with no drive; built-in for `prb_admin`)                            | `super_admin`, `prb_admin`, `prb_user` |
 
 No grant can give `config.publish`, `config.read`, `corrigendum.approve` (R1-29),
 `audit.export` (R1-28), `duplicate.read` (R1-26), `master.read` or `master.manage` (R1-107): only the built-in rules of the roles apply.
@@ -3697,6 +3733,7 @@ against the table above.
 | `/staff/<id>`                                    | 1 staff account: its data, the login lock, its permissions and the links to the changes that are possible now. `?notice=` shows the result of a change, `?refusal=` why the admin group refused it.                                                                                                                                                                                                                                                                                                                                            |
 | `/staff/<id>/<action>`                           | The confirmation page of 1 change: `disable`, `enable`, `role`, `totp-reset`, `login-unlock`, `grant` (`?code=<permission>`) or `revoke` (`?grant=<grant ID>`). It shows the account and the effect, and asks for a reason.                                                                                                                                                                                                                                                                                                                    |
 | `/staff/<id>/<action>/act`                       | Not a page: the `POST` route of the confirmation form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/messages`                                      | The search of the sent messages (`message.search`, R1-114) by mobile number, e-mail address or application number. A live code is hidden. Needs JavaScript.                                                                                                                                                                                                                                                                                                                                                                                    |
 | `/helpdesk`                                      | The helpdesk search form (`helpdesk.search`, R1-25). Read only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `/helpdesk/search`                               | Not a page: the `POST` route of the form. It calls the search of the admin group and shows the results (at most 20, with the mobile number and the e-mail address masked).                                                                                                                                                                                                                                                                                                                                                                     |
 | `/helpdesk/candidates/<id>`                      | The profile (each field of the profile view) and the applications of 1 candidate, with the staff links to the files.                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -5226,6 +5263,32 @@ test candidates whose engine result differs from the legacy result (at most 10 i
 number of the others), from the newest version of each drive. Exit code 0. Exit code 2 when a file
 of the root is not valid (1 line on stderr for each error).
 
+### Official PDF of an advertisement (R1-131)
+
+The page `/drives/<code>/official-pdf` of the console keeps the official PDF ("Information to
+applicants") of a drive. The drive page links to it. A super admin uploads the PDF, and **another**
+super admin approves it; the database refuses an approval by the uploader. Then the public
+advertisement page shows the link. A PRB admin can only read the page.
+
+- PDF only, at most 10 MB. A PDF that is damaged or encrypted is refused. An encrypted PDF is also one
+  that opens with no password but limits the print or the copy: save it again with no protection. The browser sends the
+  file directly to the file store with a signed link; the API then checks the size, the checksum and the
+  type. 1 person can ask for a limited number of links in 1 hour.
+- 1 PDF can wait and 1 can be public for each drive. A new approved PDF replaces the public one. The
+  PDF is not a part of the drive configuration: a new PDF needs no corrigendum.
+- 1 super admin can remove a PDF (or refuse a waiting one), with a reason. When another person changed
+  the PDF after the page was opened, the removal is refused and the page asks the person to look again.
+- The table `drive_official_pdf` (central migration `0040_drive_official_pdf`) has 1 row for each upload.
+  A row and its file are never deleted. The audit actions are `official_pdf.*`.
+- `GET /candidate/v1/public/advertisements/<code>/official-pdf` gives a signed link of 60 s, with no
+  log-in. The portal address `/drives/<code>/official-pdf` sends the browser to it.
+
+**Runbook: a wrong PDF is public.** Open the page of the drive in the console, enter a reason and select
+"Remove the public PDF". The link goes away in about 2.5 minutes, because the API keeps the public facts
+for `PUBLIC_DRIVES_CACHE_SECONDS` and a signed link lives 60 s. If the central database does not answer,
+the API serves its last answer for up to 10 minutes; a restart of the API empties it. Then upload the
+correct PDF. A person who already has the file keeps it: publish a notice too.
+
 ## Configuration drafts in the console
 
 R1-108 (design §8.3, §8.4, §8.5): a super admin makes a draft from a recorded version of a drive, changes
@@ -5840,6 +5903,13 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
     Until the copy is complete, "My applications" shows no edit link for the old rows. The edit page
     works at each time.
+
+30. **The deployment of R1-131 (official PDF).**
+    1. Permit the origin of the console (`CONSOLE_ORIGIN`) in the CORS of the files bucket: `PUT` and
+       `GET`, with the headers `content-type` and `x-amz-checksum-sha256` (R1-32).
+    2. The console and the admin group of the API need the settings `FILES_S3_*` that the helpdesk uses.
+    3. Run `pnpm --filter @prb/db migrate` (central `0040_drive_official_pdf`), then deploy the API, the
+       portal and the console. The old API works with the new table.
 
 ## Source control
 

@@ -31,6 +31,12 @@ export function ZIP(n: number): Uint8Array {
   return filled(Uint8Array.of(0x50, 0x4b, 0x03, 0x04), n, 0x00);
 }
 
+/** The PDF of n bytes with the trailer entry of a PDF with a password (16 bytes more). */
+export function LOCKED_PDF(n: number): Uint8Array {
+  const text = Buffer.from(PDF(n)).toString('latin1');
+  return encoder.encode(text.replace('/Root 1 0 R', '/Root 1 0 R /Encrypt 6 0 R'));
+}
+
 const STREAM = 'BT /F1 12 Tf 20 100 Td (Test page) Tj ET';
 
 /** A valid PDF of 1 page with a comment line before %%EOF. It ends with %%EOF. */

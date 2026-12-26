@@ -65,14 +65,16 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   // "Duplicate check". R1-68: PA1 has hold.decide, so it also has "Held applications".
   // R1-105: PA1 has candidate.contact_change, so it also has "Contact changes".
   // R1-107: PA1 has master.read, so it also has "Master data".
+  // R1-114: PA1 has message.search, so it also has "Messages".
   const links = page.getByRole('navigation', { name: 'Console' }).getByRole('link');
-  await expect(links).toHaveCount(7);
+  await expect(links).toHaveCount(8);
   await expect(links).toHaveText([
     'Dashboard',
     'Drive configuration',
     'Duplicate check',
     'Held applications',
     'Contact changes',
+    'Messages',
     'Master data',
     'Audit log',
   ]);

@@ -1,0 +1,4 @@
+/* The page of the official PDF (R1-131): a form does not touch the part below it. */
+.official-pdf form {
+  margin-bottom: var(--space-6);
+}

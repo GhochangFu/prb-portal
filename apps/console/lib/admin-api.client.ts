@@ -15,6 +15,8 @@ export type Call<T = undefined> =
       http: number;
       code: string | undefined;
       retryAfterSeconds: number | undefined;
+      /** The code of file_invalid (R1-131): the check of an uploaded file. */
+      fileCode?: string | undefined;
     }
   | { status: 'failed' }; // a network error
 
@@ -50,6 +52,7 @@ function errorOf(res: Response, body: unknown): Call<never> {
     http: res.status,
     code: isObject(body) && typeof body.error === 'string' ? body.error : undefined,
     retryAfterSeconds: retryAfterOf(res, body),
+    fileCode: isObject(body) && typeof body.code === 'string' ? body.code : undefined,
   };
 }
 
@@ -297,6 +300,7 @@ export async function loadStatistics(
 // console route POST /helpdesk/search (not to the admin group): the route checks the form token
 // and calls the admin group. The search text is only in the body, never in a URL.
 import type { HelpdeskSearchAnswer } from './admin-api.server';
+import { isMessageAnswer, type MessageAnswerView } from './message-view';
 
 export type HelpdeskSearchCall =
   | { status: 'ok'; value: HelpdeskSearchAnswer }
@@ -334,6 +338,36 @@ export async function postHelpdeskSearch(
   if (res.status === 401) return { status: 'ended' };
   if (res.status === 403) return { status: 'forbidden' };
   if (res.status === 200 && isSearchAnswer(parsed)) return { status: 'ok', value: parsed };
+  const requestId =
+    isObject(parsed) && typeof parsed.requestId === 'string' ? parsed.requestId : undefined;
+  return { status: 'failed', requestId };
+}
+
+/** The answer of the search of the sent messages (R1-114). */
+export type MessageSearchCall =
+  | { status: 'ok'; value: MessageAnswerView }
+  | { status: 'ended' }
+  | { status: 'forbidden' }
+  | { status: 'failed'; requestId: string | undefined };
+
+/** POST /messages/search with the checked body and the form token. */
+export async function postMessageSearch(body: Record<string, string>): Promise<MessageSearchCall> {
+  let res: Response;
+  try {
+    res = await fetch('/messages/search', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { status: 'failed', requestId: undefined };
+  }
+  const parsed = await bodyOf(res);
+  if (res.status === 401) return { status: 'ended' };
+  if (res.status === 403) return { status: 'forbidden' };
+  if (res.status === 200 && isMessageAnswer(parsed)) return { status: 'ok', value: parsed };
   const requestId =
     isObject(parsed) && typeof parsed.requestId === 'string' ? parsed.requestId : undefined;
   return { status: 'failed', requestId };
@@ -398,4 +432,63 @@ export async function createStaff(body: {
   if (result.status !== 'ok') return result;
   const { id, initialPassword, firstPasswordExpiresAt } = result.value;
   return { status: 'ok', value: { id, initialPassword, firstPasswordExpiresAt } };
+}
+
+// The upload of the official PDF of an advertisement (R1-131).
+export interface PdfUploadLink {
+  uploadId: string;
+  url: string;
+  headers: Record<string, string>;
+}
+
+function isPdfUploadLink(body: unknown): body is PdfUploadLink {
+  return (
+    isObject(body) &&
+    typeof body.uploadId === 'string' &&
+    typeof body.url === 'string' &&
+    isObject(body.headers) &&
+    Object.values(body.headers).every((value) => typeof value === 'string')
+  );
+}
+
+/** POST /admin/v1/drives/:code/official-pdf/uploads: the signed link for the PUT of the file. */
+export function startPdfUpload(
+  code: string,
+  body: { contentType: string; sizeBytes: number; sha256: string },
+): Promise<Call<PdfUploadLink>> {
+  const path = `/admin/v1/drives/${encodeURIComponent(code)}/official-pdf/uploads`;
+  return call('POST', path, 200, { body, check: isPdfUploadLink });
+}
+
+/** POST /admin/v1/drives/:code/official-pdf/:uploadId/confirm: the check of the stored file. */
+export function confirmPdfUpload(code: string, uploadId: string): Promise<Call> {
+  const drive = encodeURIComponent(code);
+  const path = `/admin/v1/drives/${drive}/official-pdf/${encodeURIComponent(uploadId)}/confirm`;
+  return call('POST', path, 200, { body: {} });
+}
+
+/** The longest time of the PUT: 10 MB on a slow line. */
+const PUT_TIMEOUT_MS = 600_000;
+
+/**
+ * The PUT of the file to the store with the signed link: true when the store has it. No cookie goes to
+ * the store. The browser sets Content-Length itself.
+ */
+export async function putPdf(link: PdfUploadLink, file: Blob): Promise<boolean> {
+  const headers = Object.entries(link.headers).filter(
+    ([name]) => name.toLowerCase() !== 'content-length',
+  );
+  try {
+    const res = await fetch(link.url, {
+      method: 'PUT',
+      headers,
+      body: file,
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PUT_TIMEOUT_MS),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

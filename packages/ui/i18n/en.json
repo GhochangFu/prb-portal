@@ -887,5 +887,9 @@
   "advert.check": "This page is a summary. The application form makes the final check.",
   "advert.files": "Photo, signature and documents",
   "advert.noDocuments": "You do not upload any other document for this advertisement.",
-  "advert.unavailable": "The advertisement is not available now. Try again in a few minutes."
+  "advert.unavailable": "The advertisement is not available now. Try again in a few minutes.",
+  "advert.pdf": "Official advertisement",
+  "advert.pdfLink": "Information to applicants",
+  "advert.pdfDate": "Published on {date}.",
+  "advert.pdfFailed": "The official PDF is not available now. Try again in a few minutes."
 }

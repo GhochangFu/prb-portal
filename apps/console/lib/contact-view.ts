@@ -140,12 +140,12 @@ export function validateFind(form: { kind: string; value: string; dateOfBirth: s
   };
 }
 
-function normalMobile(text: string): string | null {
+export function normalMobile(text: string): string | null {
   if (text.length > MOBILE_INPUT_MAX) return null;
   return MOBILE_PATTERN.exec(text.replace(/[ -]/g, ''))?.[1] ?? null;
 }
 
-function normalEmail(text: string): string | null {
+export function normalEmail(text: string): string | null {
   const email = text.trim().toLowerCase();
   if (email.length > EMAIL_MAX || !EMAIL_PATTERN.test(email)) return null;
   const labels = email.slice(email.indexOf('@') + 1).split('.');

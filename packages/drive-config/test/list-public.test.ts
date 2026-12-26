@@ -92,12 +92,18 @@ afterAll(async () => {
 });
 
 describe('list of the published drives with their live date (prb_app)', () => {
-  it('TC-R1-97-91 listPublicDrives gives only ready drives with a published version', async () => {
+  it('TC-R1-97-91 and TC-R1-131-35 listPublicDrives gives only ready drives with a published version', async () => {
     // Each version is only recorded.
     expect(await listPublicDrives(app)).toStrictEqual([]);
 
     await publishForTest(app, { driveCode: CODE, version: 1, now: LIVE_1 });
-    const first = { driveCode: CODE, version: 1, liveAt: LIVE_1, replacesEarlier: false };
+    const first = {
+      driveCode: CODE,
+      version: 1,
+      liveAt: LIVE_1,
+      firstLiveAt: LIVE_1,
+      replacesEarlier: false,
+    };
     expect(await listPublicDrives(app)).toStrictEqual([first]);
 
     // A database state that is not ready: no row, also with a published version.
@@ -107,7 +113,13 @@ describe('list of the published drives with their live date (prb_app)', () => {
 
     // The first published version of a drive is version 2: it replaced nothing.
     await publishForTest(app, { driveCode: 't_second', version: 2, now: LIVE_2 });
-    const second = { driveCode: 't_second', version: 2, liveAt: LIVE_2, replacesEarlier: false };
+    const second = {
+      driveCode: 't_second',
+      version: 2,
+      liveAt: LIVE_2,
+      firstLiveAt: LIVE_2,
+      replacesEarlier: false,
+    };
     expect(await listPublicDrives(app)).toStrictEqual([first, second]);
 
     // Version 2 of CODE in each state that is not published: version 1 stays in the list.
@@ -138,7 +150,13 @@ describe('list of the published drives with their live date (prb_app)', () => {
 
     // The publish of version 2 (version 3 is only recorded).
     await publishForTest(app, { driveCode: CODE, version: 2, now: LIVE_2 });
-    const next = { driveCode: CODE, version: 2, liveAt: LIVE_2, replacesEarlier: true };
+    const next = {
+      driveCode: CODE,
+      version: 2,
+      liveAt: LIVE_2,
+      firstLiveAt: LIVE_1,
+      replacesEarlier: true,
+    };
     expect(await listPublicDrives(app)).toStrictEqual([next, second]);
     // The same drives and versions as the list of the candidates; also in a transaction.
     expect(await listReadyDrives(app)).toStrictEqual([

@@ -1405,6 +1405,7 @@ describe('runSummaryRebuild', () => {
         '0037_drive_config_draft',
         '0038_drive_config_record',
         '0039_summary_edit_count',
+        '0040_drive_official_pdf',
       ],
     });
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({ status: 'ok' });

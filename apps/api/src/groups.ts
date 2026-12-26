@@ -21,7 +21,9 @@ import { DuplicateModule } from './duplicate/duplicate.module.js';
 import { HoldModule } from './hold/hold.module.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
 import { MastersModule } from './masters/masters.module.js';
+import { MessagesModule } from './messages/messages.module.js';
 import { AdminMetaModule, CandidateMetaModule } from './meta/meta.controller.js';
+import { OfficialPdfModule } from './official-pdf/official-pdf.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 
 // The modules of each deployment group (design §5.1). A later item registers its module in the
@@ -57,5 +59,7 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     ContactRequestAdminModule,
     CandidateLockModule,
     MasterDataModule,
+    MessagesModule,
+    OfficialPdfModule,
   ],
 };

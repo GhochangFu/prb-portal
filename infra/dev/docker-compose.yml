@@ -84,7 +84,7 @@ services:
       retries: 30
 
   # Makes the bucket prb-dev and the bucket prb-audit-dev (with Object Lock), sets the CORS of
-  # prb-dev (PUT and GET from the portal origin http://localhost:3101 only), then stops.
+  # prb-dev (PUT and GET from the portal origin http://localhost:3101 and the console origin http://localhost:3102 only), then stops.
   s3-init:
     <<: *hardening
     image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
@@ -99,7 +99,7 @@ services:
           echo "s3.bucket.create -name prb-dev" | weed shell -master=s3:9333 >/dev/null 2>&1
           echo "s3.bucket.create -name prb-audit-dev -withLock" | weed shell -master=s3:9333 >/dev/null 2>&1
           wget -q -O /dev/null http://s3:9000/prb-dev && wget -q -O /dev/null http://s3:9000/prb-audit-dev &&
-            curl -fsS -o /dev/null -X PUT 'http://s3:9000/prb-dev?cors' -H 'Content-Type: application/xml' --data-binary '<CORSConfiguration><CORSRule><AllowedOrigin>http://localhost:3101</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedHeader>content-type</AllowedHeader><AllowedHeader>x-amz-checksum-sha256</AllowedHeader><MaxAgeSeconds>600</MaxAgeSeconds></CORSRule></CORSConfiguration>' &&
+            curl -fsS -o /dev/null -X PUT 'http://s3:9000/prb-dev?cors' -H 'Content-Type: application/xml' --data-binary '<CORSConfiguration><CORSRule><AllowedOrigin>http://localhost:3101</AllowedOrigin><AllowedOrigin>http://localhost:3102</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedHeader>content-type</AllowedHeader><AllowedHeader>x-amz-checksum-sha256</AllowedHeader><MaxAgeSeconds>600</MaxAgeSeconds></CORSRule></CORSConfiguration>' &&
             exit 0
           sleep 1
         done

@@ -16,3 +16,13 @@ export function isReadablePdf(bytes: Uint8Array): boolean {
   }
   return false;
 }
+
+// The trailer of a PDF with a password has /Encrypt: a reference (12 0 R) or a dictionary. The
+// trailer is never compressed, so the entry is in the bytes as text.
+const ENCRYPT_ENTRY = /\/Encrypt\s*(?:\d+\s+\d+\s+R|<<)/;
+
+/** true for each encrypted PDF, also one that opens with no password but limits print or copy. */
+export function isEncryptedPdf(bytes: Uint8Array): boolean {
+  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
+  return ENCRYPT_ENTRY.test(text);
+}
