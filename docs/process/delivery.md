@@ -84,7 +84,15 @@ An item is `done` only when all of these are true:
 - Push to the GitLab copy (remote `gitlab`) only when the project owner says so.
 - Never push to `main` or change the protection of `main`. Merge a pull request only when the
   project owner says so for that pull request (§2 step 7).
-- GitHub does not protect `main` (private repository on a free account; project owner decision
-  2026-12-05). This rule is the only guard. Always work on an item branch and open a pull request.
-  Never use `git push --force` to `main`.
+- GitHub protects `main` (project owner decision 2026-12-26; before, it had no protection). For all
+  accounts, also the owner's: each change needs a pull request, and the 24 checks of `ci` must be
+  green. A force push to `main` and the deletion of `main` are refused. Always work on an item branch.
+- The protection does not check who approves: it asks for 0 approvals, because the agents open pull
+  requests with the account of the owner, and GitHub does not let an author approve. So the word of
+  the project owner for each merge stays a rule for persons and agents.
+- The protection has the names of the 24 checks. An item that adds, renames, splits or removes a job
+  of `ci` says this in its pull request, and the owner approves the change of the list. A name that
+  is in the list but not in `ci` blocks each merge.
+- On a free account, GitHub protects a branch only in a public repository. Before the repository
+  becomes private, the account needs GitHub Pro, or `main` loses the protection.
 - A change to a decision of the design needs the project owner first.

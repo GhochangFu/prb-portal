@@ -5913,9 +5913,9 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
 ## Source control
 
-- Development: private GitHub repository `GhochangFu/prb-portal` (remote `origin`). Work goes
-  through pull requests. GitHub does not protect `main` (private repository on a free account;
-  project owner decision 2026-12-05). The agent rules of `docs/process/delivery.md` §4 are the only
-  guard: work on an item branch, open a pull request, never push or force-push to `main`.
+- Development: GitHub repository `GhochangFu/prb-portal` (remote `origin`). GitHub protects `main`
+  (project owner decision 2026-12-26): each change needs a pull request with the 24 green checks of
+  `ci`, for all accounts. The rules are in `docs/process/delivery.md` §4: work on an item branch, open
+  a pull request, and merge only on the word of the project owner.
 - Copy: GitLab project `eiipl-learnings/eiipl-india/wbprb/prb-portal` (remote `gitlab`). It is
   updated with `git push gitlab main` only when the project owner asks for it.
