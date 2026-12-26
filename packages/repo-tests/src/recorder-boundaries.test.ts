@@ -77,7 +77,8 @@ describe('the boundaries of apps/recorder', () => {
     const found = files.filter((file) =>
       /RECORDER_DATABASE_URL|@prb\/drive-config\/recorder/.test(text(file)),
     );
-    expect(found).toEqual([]);
+    // The audit acceptance test (R1-36) runs the recorder. It is a test, not a part of the API.
+    expect(found).toEqual(['apps/api/test/audit-acceptance-recorder.test.ts']);
   });
 
   it('TC-R1-108-81 (checks) the search finds a word in each case', () => {

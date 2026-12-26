@@ -836,6 +836,16 @@ a `failed` entry and an `audit_table_failed` line with the code as `errorCode`; 
   read (not 1 to 63 characters of `a` to `z`, `0` to `9` and `_`). The run puts nothing. A
   `drive_database` row has a bad `database_name`. Tell the project owner.
 
+### Audit acceptance test (R1-36)
+
+The files `apps/api/test/audit-acceptance-*.test.ts` show that each function and each change with
+direct SQL is in the audit log. The file `audit-acceptance-catalog.ts` has 1 entry for each route,
+job and command: the audit actions and the changed tables, or the reason why there is no event.
+An item that adds a route, a job or a command adds its entry and runs the function in the test file
+of its area. Without the entry, TC-R1-36-01 or TC-R1-36-02 fails and names what is missing. The
+result and the open points are in the
+[report](docs/reviews/2026-12-r1-36-audit-acceptance.md).
+
 ### Audit log view and export (R1-28)
 
 The admin group reads the audit log of the central database and of each drive database with the

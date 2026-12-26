@@ -883,8 +883,18 @@ gateways: BillDesk, HDFC PayU, CCAvenue, SBI ePay, HDFC BillDesk v2 and HDFC Raz
    super admin. Each record holds the user, the role, the action, the object, the old value and the
    new value, the time, the IP address, the device, and the reason or the order number when the
    action needs one.
+   **Exceptions (owner decisions of 2026-12-26, review of #158).** These write no event: (a) a read
+   by a candidate of the own data, and "Stay signed in" of a candidate; (b) a step before a change,
+   for example a code is sent or a code is checked: the last step writes the event. The opening of
+   an own uploaded file by a candidate is not an exception: it writes an event (R1-135).
+   Also, by the older owner decision of R1-06, the log-in and the log out of a candidate write only
+   a line of the service log (README, "Audit actions").
 2. **The database log.** Triggers on all data tables write each change to a history table, also when
    a person changes data with SQL. The `pgaudit` extension logs the statements of the SQL logins.
+   `pgaudit` is a condition for the go-live (R1-33; owner decision of 2026-12-26, review of #158):
+   before it, a read with direct SQL does not show. The table `notification_log` is a log and has
+   no normal triggers. An UPDATE or a DELETE of it is recorded with the row ID and the login,
+   without the text or the recipient (R1-137).
 3. **No change to the log.** The audit tables accept INSERT only. No login can do UPDATE or DELETE
    on them, and this includes the application login. Each record holds a hash of the record before
    it, so a change to an old record is easy to find.
