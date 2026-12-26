@@ -12,6 +12,7 @@ export type Area =
   | 'application'
   | 'staff'
   | 'drives'
+  | 'official-pdf'
   | 'console'
   | 'duplicates'
   | 'helpdesk'
@@ -65,6 +66,7 @@ const APPLICATION = `${C}/drives/:driveCode/application`;
 const A = '/admin/v1';
 const VERSION = `${A}/drives/:driveCode/versions/:version`;
 const DRAFT = `${A}/drive-drafts/:id`;
+const OFFICIAL_PDF = `${A}/drives/:driveCode/official-pdf`;
 
 const SAME_VALUES = 'A save of the values that are already stored changes nothing.';
 
@@ -229,6 +231,7 @@ const PROFILE_ROUTES: Record<string, Entry> = {
 };
 
 const APPLICATION_ROUTES: Record<string, Entry> = {
+  [`GET ${C}/public/advertisements/:driveCode/official-pdf`]: unlogged('application', NO_DATA),
   [`GET ${C}/drives`]: unlogged('application', OWN_READ),
   [`GET ${C}/applications`]: unlogged('application', OWN_READ),
   [`GET ${APPLICATION}`]: unlogged('application', OWN_READ),
@@ -440,7 +443,41 @@ const DRIVE_ROUTES: Record<string, Entry> = {
   }),
 };
 
+const PDF_TABLE = ['drive_official_pdf'];
+
 const CONSOLE_ROUTES: Record<string, Entry> = {
+  [`GET ${OFFICIAL_PDF}`]: audited('official-pdf', 'staff', 'official_pdf.read'),
+  [`GET ${OFFICIAL_PDF}/:uploadId/link`]: audited(
+    'official-pdf',
+    'staff',
+    'official_pdf.file_read',
+  ),
+  [`POST ${OFFICIAL_PDF}/uploads`]: audited('official-pdf', 'staff', 'official_pdf.link_issued', {
+    tables: PDF_TABLE,
+  }),
+  [`POST ${OFFICIAL_PDF}/:uploadId/confirm`]: audited(
+    'official-pdf',
+    'staff',
+    'official_pdf.uploaded',
+    {
+      tables: PDF_TABLE,
+      refusals: ['official_pdf.refused'],
+      quiet: 'A second confirm of the same upload changes nothing.',
+    },
+  ),
+  [`POST ${OFFICIAL_PDF}/:uploadId/approve`]: audited(
+    'official-pdf',
+    'staff',
+    'official_pdf.approved',
+    { tables: PDF_TABLE },
+  ),
+  [`POST ${OFFICIAL_PDF}/:uploadId/remove`]: audited(
+    'official-pdf',
+    'staff',
+    'official_pdf.removed',
+    { tables: PDF_TABLE },
+  ),
+  [`POST ${A}/messages/search`]: audited('contact', 'staff', 'message.search'),
   [`GET ${A}/master-data/export`]: audited('console', 'staff', 'master.export'),
   [`GET ${A}/master-data/:list`]: audited('console', 'staff', 'master.list_read'),
   [`GET ${A}/master-data/:list/:code`]: audited('console', 'staff', 'master.read'),

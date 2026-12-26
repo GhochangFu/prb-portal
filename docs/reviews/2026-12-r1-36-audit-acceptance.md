@@ -32,8 +32,8 @@ who sent the request. It checks that the old and new values are there, not each 
 
 | Group                                | Functions | Show an event | No event |
 | ------------------------------------ | --------- | ------------- | -------- |
-| Candidate group and OTP service      | 52        | 21            | 31       |
-| Admin group                          | 83        | 78            | 5        |
+| Candidate group and OTP service      | 53        | 21            | 32       |
+| Admin group                          | 90        | 85            | 5        |
 | Jobs of the worker, and the recorder | 19        | 13            | 6        |
 | Commands of an operator              | 12        | 6             | 6        |
 
@@ -84,17 +84,19 @@ A superuser can switch the triggers off. Then a change does not show. The daily 
 session that used `session_replication_role`. The rights of the hosting (R1-32, R1-33) must keep the superuser login for
 emergencies.
 
-## Functions that are not in `main` yet
+## Functions of R1-114 and R1-131
 
-R1-131 and R1-114 are built at the same time. This test did not see their code; the lists come from the roadmap and the brief.
+These 2 items merged before this one (owner decision of 2026-12-26), so their functions are in the catalog and in the tests. The audit
+log misses none of the staff functions.
 
-| Item                                    | New functions to expect                                                                               | What the catalog needs                                                                         |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| R1-131 Official PDF of an advertisement | Staff upload the PDF (and possibly confirm, replace or remove it); the public page gives a link to it | An event for each staff route, with the changed table. The public link has no data of a person |
-| R1-114 Message page                     | Staff search the saved messages                                                                       | 1 event for each search, without the text of the message and without the full recipient        |
+| Item                                    | Functions                                                                     | Result                                                                               |
+| --------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| R1-131 Official PDF of an advertisement | 6 staff routes: read, link of the file, upload link, confirm, approve, remove | Each shows an event, and each change shows the changed row. A refused file shows too |
+| R1-131 Public link of the PDF           | 1 public route                                                                | No event: no data of a person and no change                                          |
+| R1-114 Message page                     | 1 staff route: the search                                                     | 1 event for each search. It has no search text, no recipient and no message text     |
 
-The item that merges after R1-36 adds its lines to the catalog and runs its flow in an area test. Until then TC-R1-36-01 fails and names
-the missing routes. This failure is correct: do not remove the check.
+An item that adds a function later adds its lines to the catalog and runs its flow in an area test. Until then TC-R1-36-01 or TC-R1-36-02
+fails and names what is missing. This failure is correct: do not remove the check.
 
 ## Owner questions
 

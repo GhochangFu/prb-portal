@@ -1,5 +1,5 @@
 // The audit acceptance test of the contact change by staff (R1-105) and of the staff lock of a
-// candidate account (R1-116), for the staff member and for the candidate (R1-36).
+// candidate account (R1-116), of the search of the saved messages (R1-114), for the staff member and for the candidate (R1-36).
 import { describe, expect, it } from 'vitest';
 import { useAcceptance } from './audit-acceptance-world.js';
 import {
@@ -19,6 +19,16 @@ import {
   seedApplication,
   sendCodes,
 } from './contact-request-world.js';
+import {
+  APP1,
+  CODE,
+  M1,
+  MAIL1,
+  N1_TEXT,
+  eventsAfter,
+  found as foundMessages,
+  given,
+} from './messages-world.js';
 
 const world = useContactAdminWorld();
 const log = useAcceptance('contact', () => world().pg);
@@ -87,6 +97,19 @@ describe('the contact change by staff and the staff lock in the audit log', () =
       });
       expect(res.status, res.text).toBe(204);
     }
+  });
+
+  it('TC-R1-36-09 (h) each kind of the message search shows, with no search text and no message', async () => {
+    const w = world();
+    const { m, pa1 } = await given(w);
+    const events = await eventsAfter(w, async () => {
+      expect((await foundMessages(m, pa1, 'mobile', M1)).items).toHaveLength(1);
+      expect((await foundMessages(m, pa1, 'email', MAIL1)).items).toHaveLength(1);
+      expect((await foundMessages(m, pa1, 'application_no', APP1)).items).toHaveLength(2);
+    });
+    expect(events).toHaveLength(3);
+    const text = JSON.stringify(events);
+    for (const secret of [M1, MAIL1, APP1, CODE, N1_TEXT]) expect(text).not.toContain(secret);
   });
 
   it('TC-R1-36-04 (e) each function of the contact change and of the lock is proved', () => {

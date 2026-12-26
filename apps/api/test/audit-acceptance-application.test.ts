@@ -1,7 +1,9 @@
 // The audit acceptance test of the application of a candidate (R1-36): the draft, the declarations,
-// the files, the final submit, the PDF and the edit after the submit. The rows are in the drive
+// the files, the final submit, the PDF and the edit after the submit, and the public link of an official PDF (R1-131). The rows are in the drive
 // databases.
-import { HTML, sha } from '@prb/files/test-support';
+import { seedPublishStaff } from '@prb/drive-config/test-support';
+import { newObjectKey, newUploadId } from '@prb/files';
+import { HTML, PDF, sha } from '@prb/files/test-support';
 import { describe, expect, it } from 'vitest';
 import { useAcceptance } from './audit-acceptance-world.js';
 import { DECL, untick } from './declaration-world.js';
@@ -39,6 +41,8 @@ import {
   useSubmitWorld,
   usePdfStore,
 } from './pdf-world.js';
+import { publishDb } from './drive-list-world.js';
+import { clearCache } from './public-drives-world.js';
 import { fillDraft } from './submit-world.js';
 
 const world = useSubmitWorld();
@@ -100,6 +104,23 @@ describe('the functions of the application in the audit log', () => {
     const token = await editToken(w, c, made, DDOC);
     const saved = await save(c, made.cookie, DDOC, body(token, TO_O));
     expect(saved.status, saved.text).toBe(200);
+  });
+
+  it('TC-R1-36-05 (d) the public link of an official PDF', async () => {
+    const w = world();
+    const at = new Date('2024-03-01T06:30:00.000Z');
+    const { preparer, approver } = await seedPublishStaff(publishDb(), at);
+    await w.pg.guardOff('prb_central', (client) =>
+      client.query(
+        "insert into public.drive_official_pdf (drive_code, upload_id, object_key, size_bytes, sha256, state, uploaded_by, issued_at, checked_at, approved_by, approved_at) values ($1, $2, $3, 4000, $4, 'public', $5, $6, $6, $7, $6)",
+        [DRIVE, newUploadId(), newObjectKey(DRIVE), sha(PDF(4000)), preparer, at, approver],
+      ),
+    );
+    setClock(w, T1);
+    const c = await w.c();
+    await clearCache(c);
+    const res = await c.send('get', `/candidate/v1/public/advertisements/${DRIVE}/official-pdf`);
+    expect(res.status, res.text).toBe(200);
   });
 
   it('TC-R1-36-06 (d) each function of the application is proved', () => {
