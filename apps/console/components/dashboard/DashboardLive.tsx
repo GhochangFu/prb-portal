@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { loadStatistics } from '../../lib/admin-api.client';
 import { updatedText } from '../../lib/dashboard-view';
+import { endedPath } from '../../lib/session-ended';
 import { DashboardFigures, type DashboardState } from './DashboardFigures';
 
 export const REFRESH_MS = 60_000;
@@ -81,8 +82,10 @@ export function DashboardLive({
           setUpdated(updatedText(at));
           setAnnounced(background ? '' : updatedText(at));
         } else if (result.status === 'error' && result.http === 401) {
-          // The session has ended: the page request gets the 303 of proxy.ts.
-          window.location.reload();
+          // The session has ended. The same address as the warning (SessionWarning.tsx), which can
+          // see the end at the same time and clear the cookie: a reload with no cookie opens the
+          // sign-in page with no notice (R1-133).
+          window.location.assign(endedPath(`${window.location.pathname}${window.location.search}`));
           return;
         } else if (!background) {
           setView({ kind: 'error' });
