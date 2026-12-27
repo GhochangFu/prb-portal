@@ -61,8 +61,10 @@ const RESET_PAGES = new Set(['/sign-in/forgot', '/sign-in/forgot/code']);
 const CLEARED_STAFF_COOKIE = `${STAFF_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 // A rewrite target with no page: the 404 page (a browser cannot open a status page).
 const NO_PAGE = '/view';
-// Next.js 16.4 runs the proxy again for the target of a rewrite, with the request headers of
-// the rewrite. This header marks that second run: its value is new in each process, so a browser
+// When the server listens on a loopback address (127.0.0.1 of `next dev`), Next.js 16.4 sends a
+// rewrite to itself in a new HTTP request, so it runs the proxy again for the target, with the
+// request headers of the rewrite. The production image listens on 0.0.0.0 and has no second run
+// (R1-138). This header marks the second run: its value is new in each process, so a browser
 // cannot send it, and the proxy removes any other value.
 const REWRITE_HEADER = 'x-prb-rewrite';
 const REWRITE_MARK = crypto.randomUUID();
