@@ -117,6 +117,38 @@ test('TC-R1-24-27 a disabled account goes back to the sign-in page at "Refresh"'
   expect(errors).toEqual([]);
 });
 
+// R1-133: at the end of the session, 2 parts of the page get 401 at the same time. The warning goes
+// to /sign-in/ended, and that answer clears the cookie. The automatic refresh then opened the page
+// again with no cookie, and the sign-in page had no notice. This test makes that order each time.
+test('TC-R1-133-01 the automatic refresh shows the ended notice also when the cookie is already cleared', async ({
+  page,
+  world,
+}) => {
+  await world.seedST();
+  await world.seed('PA1');
+  await world.logIn(page, 'PA1');
+  // The clock of the page stands still from the load: only runFor moves it.
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + SECOND);
+  await page.goto('/dashboard?drive=kpsi26');
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+
+  await page.context().clearCookies({ name: STAFF_COOKIE });
+  const answer = page.waitForResponse((res) => new URL(res.url()).pathname === STATISTICS);
+  await page.clock.runFor(60 * SECOND);
+  const refreshed = await answer;
+  expect(refreshed.status()).toBe(401);
+  expect(refreshed.request().headers()['x-prb-background']).toBe('1');
+
+  await page.waitForURL((url) => url.pathname === '/sign-in');
+  const shown = new URL(page.url());
+  expect(shown.pathname + shown.search).toBe(
+    '/sign-in?returnTo=%2Fdashboard%3Fdrive%3Dkpsi26&notice=session-ended',
+  );
+  await expect(page.locator('main')).toContainText(TEXT.sessionEnded);
+});
+
 test('TC-R1-24-65 the automatic refresh does not keep a session alive', async ({
   request,
   world,
