@@ -11,7 +11,6 @@
 import type { MasterView } from '@prb/profile';
 import {
   CATEGORIES,
-  COMMUNITIES,
   GENDERS,
   LIMITS,
   MARITAL_STATUSES,
@@ -32,13 +31,7 @@ import {
   type Lang,
 } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
-import {
-  CATEGORY_KEYS,
-  COMMUNITY_KEYS,
-  GENDER_KEYS,
-  MARITAL_STATUS_KEYS,
-  RELIGION_KEYS,
-} from './messages';
+import { CATEGORY_KEYS, GENDER_KEYS, MARITAL_STATUS_KEYS, RELIGION_KEYS } from './messages';
 import { personalBodyOf } from './personalBody';
 import { ResidenceStateFields, STATE_FIELD } from './ResidenceStateFields';
 import { SectionForm } from './SectionForm';
@@ -58,7 +51,8 @@ export interface PersonalFormProps {
     husbandName: string | null;
     religion: string | null;
     religionOther: string | null;
-    community: string | null;
+    /** Not shown and not sent (R1-141): a drive asks the community in its own form. */
+    community?: string | null;
   };
   /** R1-93 (owner answer Q7 b): the locked state of permanent residence; null: no state yet.
    *  Another state locks the category to UR. */
@@ -94,7 +88,7 @@ export function PersonalForm({
       return { ok: false, fields: [...noState, ...(checked.ok ? [] : checked.fields)] };
     },
   });
-  // The names of the religions and the communities are English on the Bengali page too.
+  // The names of the religions are English on the Bengali page too.
   const english = lang === 'bn' ? 'en' : undefined;
   return (
     <SectionForm lang={lang} title={t(lang, 'profile.section.personal')} save={save}>
@@ -250,22 +244,6 @@ export function PersonalForm({
             />
           </FieldGridItem>
         ) : null}
-        <FieldGridItem>
-          <SelectField
-            id="community"
-            name="community"
-            lang={lang}
-            label={t(lang, 'profile.field.community')}
-            placeholder={t(lang, 'profile.select.community')}
-            options={COMMUNITIES.map((value) => ({
-              value,
-              label: t(lang, COMMUNITY_KEYS[value]),
-              lang: english,
-            }))}
-            defaultValue={personal.community ?? ''}
-            error={save.errorOf('community')}
-          />
-        </FieldGridItem>
       </FieldGrid>
     </SectionForm>
   );

@@ -33,12 +33,18 @@ describe('fieldSpan', () => {
     expect(radios).toEqual([1, 1, 3, 3]);
     // R1-141: a label that is too long for 1 column gets 2 columns, or the full row, so that it
     // stays on 1 line and the boxes of the row agree. A wider span of the type stays.
-    const labels = [44, 45, 95, 96].map((labelLength) =>
+    const labels = [40, 41, 95, 96].map((labelLength) =>
       fieldSpan({ type: 'yes_no', labelLength }),
     );
     expect(labels).toEqual([1, 2, 2, 3]);
     expect(fieldSpan({ type: 'text', maxLength: 500, labelLength: 10 })).toBe(2);
     expect(fieldSpan({ type: 'address', labelLength: 50 })).toBe(3);
+    // R1-141: the same for a help text above the control: 2 columns, or the full row.
+    const helps = [65, 66, 130, 131].map((helpLength) => fieldSpan({ type: 'yes_no', helpLength }));
+    expect(helps).toEqual([1, 2, 2, 3]);
+    // R1-141: a date has the labels of its 3 boxes above them. With a long label it takes the row.
+    expect(fieldSpan({ type: 'date', labelLength: 40 })).toBe(1);
+    expect(fieldSpan({ type: 'date', labelLength: 41 })).toBe(3);
     // R1-141: radios that show more fields take the full row; a select does not.
     expect(
       fieldSpan({ type: 'pick_list', control: 'radios', options: options(2), leads: true }),

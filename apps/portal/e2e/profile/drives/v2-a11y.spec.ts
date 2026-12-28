@@ -128,7 +128,8 @@ test.describe('v2 steps accessibility', () => {
         await noHorizontalScroll(page, 'personal');
         if (name === 'V1280') {
           expect(await spanOf(page, '[name="govt_employed"]'), 'govt_employed').toBe(1);
-          expect(await spanOf(page, '[name="criminal_case"]'), 'criminal_case').toBe(1);
+          // R1-141: a label of more than 40 characters has 2 columns.
+          expect(await spanOf(page, '[name="criminal_case"]'), 'criminal_case').toBe(2);
           expect(await spanOf(page, '#govt_organisation'), 'govt_organisation').toBe(2);
         }
         const personalNames = await controlNames(page);

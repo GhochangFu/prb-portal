@@ -298,7 +298,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 5,
+      templateVersion: 6,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -409,7 +409,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(failed[0]?.fields).toMatchObject({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 5,
+      templateVersion: 6,
       errorCode: 'legacy_layout_overflow',
     });
     for (const key of Object.keys(failed[0]?.fields ?? {})) {

@@ -458,6 +458,9 @@ The Bengali name is the English name until the translation review.
 When the code is `other`, the profile asks "Religion (other)": text, at most 30 characters,
 required with `other` and empty with any other code.
 
+**Changed by R1-141 (owner decision of 2026-12-28):** the profile form does not ask the community. A
+drive that needs it asks it in its own form. The text below is the state before R1-141.
+
 **Community** (profile, personal section, optional; legacy `MST_SubCaste`, the same rows for 32,
 33 and 34).
 

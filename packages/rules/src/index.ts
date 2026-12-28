@@ -29,3 +29,4 @@ export type {
   RuleError,
   RuleResult,
 } from './types.js';
+export { conditionFields } from './conditions.js';

@@ -41,7 +41,6 @@ import { LanguagesForm } from './LanguagesForm';
 import {
   ABILITY_KEYS,
   CATEGORY_KEYS,
-  COMMUNITY_KEYS,
   GENDER_KEYS,
   LANGUAGE_KEYS,
   LEVEL_KEYS,
@@ -211,13 +210,6 @@ export function ProfileScreen({
       ? [{ label: t(lang, 'profile.field.husbandName'), value: text(personal.husbandName) }]
       : []),
     { label: t(lang, 'profile.field.religion'), value: religion() },
-    {
-      label: t(lang, 'profile.field.community'),
-      value:
-        personal.community === null
-          ? notGiven
-          : english(choice(lang, COMMUNITY_KEYS, personal.community)),
-    },
   ];
 
   const aadhaarLabel = t(lang, 'profile.field.aadhaar');

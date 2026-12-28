@@ -52,7 +52,7 @@
   "packages/rules/src/fee.ts": "d1ec45335bb2e1d1082b78440bf05a8e34f3570a16e68c2984ae27921c65883c",
   "packages/rules/src/form.ts": "e0d3d4fb47504682ce145314dde98110962231bee780cd6df44872f60e8ed029",
   "packages/rules/src/formats.ts": "1559e9b24f014a9bca09455d223e9fe662dd4b540ff911a900b2dc9bc1f55b07",
-  "packages/rules/src/index.ts": "4e27eef89534ad934f04bae13a7cf7e040f0893770e2f7e9acd55f1d859eb5ae",
+  "packages/rules/src/index.ts": "fca6a6a19e71085a96ee98279aeab55d8b78e9a8dd54814429c1735102a6d565",
   "packages/rules/src/leaf.ts": "80674023d5ee65881fc78e48e79890f64486e31474192ed2747807cfa1953e3b",
   "packages/rules/src/limits.ts": "fc6cee38af08e16d22aa47ec34434540a87e73f471a7caaad9d647e12c6364ec",
   "packages/rules/src/references.ts": "135fa4537440921873a600551b2ff63008dd99be652f23de30b26acbd1119449",

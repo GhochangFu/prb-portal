@@ -33,7 +33,9 @@ export function personalBodyOf(form: FormData, version: number): PersonalBody {
     husbandName: maritalStatus === 'married' ? optional(form, 'husbandName') : null,
     religion,
     religionOther: religion === 'other' ? optional(form, 'religionOther') : null,
-    community: optional(form, 'community'),
+    // R1-141: the form does not ask the community; a drive asks it in its own form. A community
+    // of an older save is cleared, because the candidate cannot see it.
+    community: null,
     // R1-93 (owner answer Q7 b): the state of permanent residence and its confirmation, only when
     // the form has the state field (no locked state yet).
     ...(form.has('permanentStateCode')

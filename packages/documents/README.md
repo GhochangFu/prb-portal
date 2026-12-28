@@ -76,7 +76,8 @@ renderTemplate(
 ## Library
 
 `LIBRARY` is a frozen list in code: `application_pdf_standard` versions `1` and `2` and
-`application_pdf_legacy` versions `1` (R1-76), `2` and `3` (R1-88, model `legacy_lines`). A drive
+`application_pdf_legacy` versions `1` (R1-76) to `6` (R1-141); `3`, `5` and `6` have the model
+`legacy_lines` (R1-88). A drive
 file names a code (`templates.applicationPdf`); the default is `application_pdf_standard`.
 `findTemplate(kind, code)` gives the highest version of a code among the templates without the
 model `legacy_lines`; `findTemplate(kind, code, LIBRARY, { lines: true })` gives the highest version
@@ -208,7 +209,9 @@ order and a label for each line:
 - **No key `pdf`:** the drive gets version `4` (R1-94: version 2 without the EWS line) and the
   model of `legacyDocumentModelOf`. A stored PDF of version 1 or 2 is not made again (the source
   digest holds the template version).
-- **With the key:** version `3` (version `5` since R1-94, the same texts) and the model of `legacyLinesDocumentModelOf`. The lines change only
+- **With the key:** version `6` (R1-141: version `5` without the row "Your Community" of the profile; a drive
+  that needs the community asks it in its form and prints it with a line of `pdf`) and the model of
+  `legacyLinesDocumentModelOf`. Before: version `3`, then `5` (R1-94, the same texts). The lines change only
   with a new published drive version; the PDF of an application uses the drive version of its row.
 - **Fixed part** (the same with and without the key): header, form title, checksum, barcodes,
   application number, letter, photo, post, name, gender, category, date of birth, parents, marital

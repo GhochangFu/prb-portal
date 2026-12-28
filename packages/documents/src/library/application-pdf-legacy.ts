@@ -370,3 +370,20 @@ export const LEGACY_LINES_APPLICATION_PDF_V5: DocumentTemplate = Object.freeze({
   ...LEGACY_LINES_APPLICATION_PDF,
   version: 5,
 });
+
+// Version 6 (R1-141, owner decision of 2026-12-28): the profile does not ask the community. A drive
+// that needs it asks it in its own form, and a line of its `pdf` block prints it.
+const HTML_V6 = withoutBlock(HTML_V3, '    <p>Your Community : <b>{{community}}</b></p>\n');
+
+/**
+ * Version 6 (R1-141): version 5 without the row of the profile community. Each new PDF of a drive
+ * with a `pdf` block gets it. A drive with no `pdf` block keeps version 4 and its legacy row.
+ */
+export const LEGACY_LINES_APPLICATION_PDF_V6: DocumentTemplate = Object.freeze({
+  ...LEGACY_LINES_APPLICATION_PDF,
+  version: 6,
+  texts: Object.freeze({
+    en: Object.freeze({ html: HTML_V6, css: LEGACY_LINES_APPLICATION_PDF.texts.en.css }),
+    bn: Object.freeze({ html: HTML_V6, css: LEGACY_LINES_APPLICATION_PDF.texts.bn.css }),
+  }),
+});

@@ -195,7 +195,8 @@ describe('the step card of a section', () => {
     );
     expect(spans(page.container)).toEqual([
       ['birth_date', 'rb-span-1'],
-      ['gender', 'rb-span-1'],
+      // Radios that show the declaration (R1-141).
+      ['gender', 'rb-span-3'],
       ['tg_declaration', 'rb-span-1'],
       ['category', 'rb-span-3'],
       ['domicile_state', 'rb-span-1'],
@@ -220,7 +221,7 @@ describe('the step card of a section', () => {
     checkClasses(page.container);
   });
 
-  it('TC-R1-121-07 each list of each drive file: the full row only for 5 or more radios', () => {
+  it('TC-R1-121-07 each list of each drive file: the full row only for 5 or more radios or a list that shows more fields (R1-141)', () => {
     const root = join(process.cwd(), '../../drives');
     const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) =>
       /v\d+\.json$/.test(name),
@@ -235,13 +236,16 @@ describe('the step card of a section', () => {
         const choices = shownOptions(field, view).length;
         const radios = !profile && controlOf(field, view) === 'radios';
         const at = `${file} ${field.id}`;
-        expect(spanOf(field, view), at).toBe(radios && choices > 4 ? 3 : 1);
-        expect(inlineChoices(field, view) && !profile, at).toBe(radios && choices > 4);
+        const wide = radios && (choices > 4 || field.id === 'service_group');
+        expect(spanOf(field, view), at).toBe(wide ? 3 : 1);
+        expect(inlineChoices(field, view) && !profile, at).toBe(wide);
         if (spanOf(field, view) === 3) full.push(at.replaceAll('\\', '/'));
       }
     }
-    // The lists of today: no other list of a drive changes.
+    // The lists of today: no other list of a drive changes. kp_cons_2024: 4 radios (R1-141).
     expect(full.sort()).toEqual([
+      'kp_cons_2024/v1.json service_group',
+      'kp_cons_2024/v2.json service_group',
       'kp_si_2023/v1.json post_option',
       'wbp_cons_2024/v1.json service_group',
       'wbp_cons_2024/v2.json service_group',

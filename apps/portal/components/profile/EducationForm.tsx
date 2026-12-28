@@ -88,6 +88,12 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
           <fieldset key={key} className="rb-fieldset rb-profile-block">
             <legend className="rb-legend">{legend}</legend>
             <FieldGrid>
+              {/* R1-141: marks and grade have no "(optional)", because 1 of the 2 is needed. */}
+              <FieldGridItem span={3}>
+                <p className="rb-hint" id={`${id}-oneof`}>
+                  {t(lang, 'profile.error.marks.required')}
+                </p>
+              </FieldGridItem>
               <FieldGridItem>
                 <SelectField
                   id={`${id}-level`}
@@ -143,6 +149,8 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
                   name={`${name}.marks`}
                   lang={lang}
                   inputMode="decimal"
+                  oneOf
+                  describedBy={`${id}-oneof`}
                   label={t(lang, 'profile.field.marks')}
                   defaultValue={
                     item?.marks === null || item === undefined ? '' : String(item.marks)
@@ -156,6 +164,8 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
                   name={`${name}.grade`}
                   lang={lang}
                   maxLength={LIMITS.grade}
+                  oneOf
+                  describedBy={`${id}-oneof`}
                   label={t(lang, 'profile.field.grade')}
                   defaultValue={item?.grade ?? ''}
                   error={save.errorOf(`${id}-grade`)}

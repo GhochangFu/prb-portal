@@ -539,6 +539,57 @@ function withoutUntrue(
   return out;
 }
 
+/**
+ * R1-141 (owner decisions of 2026-12-28): the profile and the preview do not have the community; in
+ * the forms the hint of a read-only value is after the value; marks and grade have no "(optional)",
+ * and the text "Enter the percentage of marks or the grade" is after the name of the qualification.
+ */
+function withR1141(page: string, lang: Lang, name: string, list: readonly string[]): string[] {
+  const out = [...list];
+  if (page !== 'profile' && page !== 'preview') return out;
+  const text = (key: MessageKey): string => `text ${t(lang, key)}`;
+  // The row of the community, or its label, its mark and its select.
+  const row = out.indexOf(text('profile.field.community'));
+  if (row === -1) {
+    expect(page, `${lang} ${name} community`).toBe('profile');
+  } else if (out[row + 1] === text('profile.notGiven')) {
+    out.splice(row, 2);
+  } else {
+    expect(out[row + 1], `${lang} ${name}`).toBe(text('field.optional'));
+    expect(out[row + 2], `${lang} ${name}`).toMatch(/^field select name=community /);
+    out.splice(row, 3);
+  }
+  const hints = (
+    ['profile.hint.name', 'profile.hint.stateLocked', 'profile.hint.categoryOtherState'] as const
+  ).map(text);
+  const labels = (
+    [
+      'profile.field.name',
+      'profile.field.permanentState',
+      'profile.field.state',
+      'frame.category',
+    ] as const
+  ).map(text);
+  for (let at = 1; at < out.length - 1; at += 1) {
+    const [label = '', hint = '', value = ''] = out.slice(at - 1, at + 2);
+    if (hints.includes(hint) && labels.includes(label)) out.splice(at, 2, value, hint);
+  }
+  for (const key of ['profile.field.marks', 'profile.field.grade'] as const) {
+    for (let at = out.length - 2; at >= 0; at -= 1) {
+      if (out[at] === text(key) && out[at + 1] === text('field.optional')) out.splice(at + 1, 1);
+    }
+  }
+  if (name === 'edit education') {
+    for (const n of [1, 2]) {
+      const item = `text ${t(lang, 'profile.education.item', { n: formatNumber(n, lang) })}`;
+      const at = out.indexOf(item);
+      expect(at, `${lang} ${item}`).toBeGreaterThan(0);
+      out.splice(at + 1, 0, text('profile.error.marks.required'));
+    }
+  }
+  return out;
+}
+
 type Lists = Record<string, Record<string, string[]>>;
 
 async function listOf(state: PageState, lang: Lang): Promise<string[]> {
@@ -637,15 +688,20 @@ describe('the content of the inner pages', () => {
           expect(list.length, `${lang} ${name}`).toBeGreaterThan(0);
           expect(comparable(withoutAdded(page, lang, list)), `${lang} ${name}`).toEqual(
             comparable(
-              withR1121(
+              withR1141(
                 page,
                 lang,
                 name,
-                withAdmitCard(
+                withR1121(
                   page,
                   lang,
                   name,
-                  withoutUntrue(page, lang, name, before[lang]?.[name] ?? []),
+                  withAdmitCard(
+                    page,
+                    lang,
+                    name,
+                    withoutUntrue(page, lang, name, before[lang]?.[name] ?? []),
+                  ),
                 ),
               ),
             ),
