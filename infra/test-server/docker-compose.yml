@@ -1,0 +1,145 @@
+# The portal on 1 test server (R1-140). Not for production. The steps are in README.md.
+#   docker compose --env-file settings/compose.env up -d
+name: prb-test
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  web:
+    <<: *hardening
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      PORTAL_HOST: ${PORTAL_HOST:?}
+      CONSOLE_HOST: ${CONSOLE_HOST:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - web-data:/data
+      - web-config:/config
+    read_only: true
+
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    env_file:
+      - settings/postgres.env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U prb -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    volumes:
+      - redis-data:/data
+    read_only: true
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api-candidate:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-api:${IMAGE_TAG:?}
+    env_file:
+      - settings/api-candidate.env
+    depends_on: &stores
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  api-admin:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-api:${IMAGE_TAG:?}
+    env_file:
+      - settings/api-admin.env
+    depends_on: *stores
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  otp:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-otp:${IMAGE_TAG:?}
+    env_file:
+      - settings/otp.env
+    depends_on: *stores
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  worker:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-worker:${IMAGE_TAG:?}
+    env_file:
+      - settings/worker.env
+    depends_on: *stores
+    # Chromium makes the PDF.
+    shm_size: 256m
+
+  recorder:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-recorder:${IMAGE_TAG:?}
+    env_file:
+      - settings/recorder.env
+    depends_on: *stores
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  portal:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-portal:${IMAGE_TAG:?}
+    env_file:
+      - settings/portal.env
+
+  console:
+    <<: *hardening
+    image: ghcr.io/ghochangfu/prb-portal-console:${IMAGE_TAG:?}
+    env_file:
+      - settings/console.env
+
+  # The commands of the installation. It has the login of the database owner, so it does not start
+  # with the other services: docker compose --env-file settings/compose.env run --rm tools <command>
+  tools:
+    <<: *hardening
+    restart: 'no'
+    image: ghcr.io/ghochangfu/prb-portal-api:${IMAGE_TAG:?}
+    profiles:
+      - tools
+    env_file:
+      - settings/tools.env
+    depends_on: *stores
+    volumes:
+      - ./data:/data:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+
+volumes:
+  web-data:
+  web-config:
+  postgres-data:
+  redis-data:

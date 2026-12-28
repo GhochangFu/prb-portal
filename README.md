@@ -45,6 +45,7 @@ console.
 | `packages/testing`          | `startPostgres()`, `startRedis()` for integration tests.                                                                                                                        |
 | `packages/repo-tests`       | Checks of the repository files, the images and the dev stack.                                                                                                                   |
 | `infra/dev`                 | Local development stack (Docker Compose).                                                                                                                                       |
+| `infra/test-server`         | The portal on 1 AWS test server (Docker Compose), with its steps. Not for production.                                                                                           |
 | `drives/`                   | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").                                                   |
 
 ## Commands
