@@ -18,7 +18,8 @@ server").
 3. **Firewall (security group), incoming:** port 80 from all addresses (only for the HTTPS certificate
    and the redirect); port 443 only from the known addresses (company office, place of the
    demonstration); port 22 only from the persons who install, or no port 22 with SSM Session Manager.
-4. **Files bucket** in `ap-south-1`: all public access blocked, default encryption on, and this CORS rule
+4. **Files bucket** in `ap-south-1`: all public access blocked, default encryption SSE-S3
+   (AES256, no own KMS key), and this CORS rule
    with the 2 real web names:
 
    ```json
@@ -73,10 +74,10 @@ server").
 ## Install
 
 Copy this folder to the server. Put `masters/v1.json` of the repository and the 2 files of the drive in
-the folder `data` (`data/efr/v1.json` and `data/efr/v1.candidates.json`). The files in `data` must be
-readable for all users of the server, because the container does not run as root.
+the folder `data` (`data/<drive code>/v1.json` and `data/<drive code>/v1.candidates.json`; the folder must have the drive code as its name). The version in the 2 files must be 1. The container does not run as root, so run `chmod -R a+rX data`.
 
-1. Make the settings, 1 time. `IMAGE_TAG` is the first 7 characters of the commit on `main`:
+1. Make the settings, 1 time. `IMAGE_TAG` is the first 7 characters of a commit on
+   `main` with green `build` jobs. It must contain R1-139, else the codes stay random:
 
    ```sh
    PORTAL_HOST=<portal name> CONSOLE_HOST=<console name> FILES_BUCKET=<bucket> AUDIT_BUCKET=<bucket> \
@@ -116,12 +117,13 @@ readable for all users of the server, because the container does not run as root
    ```
 
    This person logs in to the console, sets up the authenticator app, changes the password, and makes a
-   second super admin for a second person.
+   second super admin for a second person. The staff ID is in the address of the staff page
+   (`/staff/<id>`).
 
 5. Record the drive:
 
    ```sh
-   prb run --rm tools node node_modules/@prb/drive-config/dist/cli.js record /data/efr/v1.json --actor <staff id> --reason "demonstration"
+   prb run --rm tools node node_modules/@prb/drive-config/dist/cli.js record "/data/<drive code>/v1.json" --root /data --actor <staff id> --reason "demonstration"
    ```
 
    Then 1 super admin prepares the version in the console, the second one approves it, and it is
@@ -146,4 +148,6 @@ hour and 15 in 1 day.
 - **Stop:** `prb down`. The data stays in the Docker volumes.
 - **After the tests:** empty the files bucket and stop the server. The objects of the audit bucket can be
   deleted after 1 day.
+- **Staff password reset:** it does not work here, because its code is random and no message goes out.
+  Use `reset-super-admin-2fa` for a lost authenticator app.
 - There is no backup. Do not keep anything on this server that you need later.

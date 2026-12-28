@@ -1296,7 +1296,8 @@ the same value. Do not give it to the admin group.
 
 - With `NODE_ENV=production`, the 2 services start with it only when the host of `PORTAL_ORIGIN` has
   the word `test` or `demo` between dots or hyphens (for example `test.prb.example`). With another
-  host they stop at the start. So the production portal must not have such a host.
+  host they stop at the start. So the production portal must not have such a host. With
+  `NODE_ENV=development` or `test`, a portal on the same computer is accepted too.
 - Each start writes 1 log line `test_server_code_enabled` (`warn`), without the code.
 - The other rules stay: the life of a code, the tries, the waits and the limits.
 - The staff password reset always uses a random code.

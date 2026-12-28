@@ -161,11 +161,19 @@ function isTestServer(portalOrigin: string | undefined): boolean {
   return words.includes('test') || words.includes('demo');
 }
 
-// The fixed code is refused outside development and test when the portal is not a test server, so
-// that a copy of the settings of the test server does not start in production.
+function isLocalPortal(portalOrigin: string | undefined): boolean {
+  if (portalOrigin === undefined) return true;
+  if (!URL.canParse(portalOrigin)) return false;
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(portalOrigin).hostname);
+}
+
+// The fixed code is refused when the portal is not a test server, so that a copy of the settings of
+// the test server does not start in production. Development and test also accept no address and an
+// address of the same computer. A wrong NODE_ENV alone does not open another host.
 function addTestServerCode(env: NodeJS.ProcessEnv, bad: Set<string>): void {
   if (env.TEST_SERVER_OTP_CODE === undefined) return;
-  if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') return;
+  const local = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+  if (local && isLocalPortal(env.PORTAL_ORIGIN)) return;
   if (!isTestServer(env.PORTAL_ORIGIN)) bad.add('TEST_SERVER_OTP_CODE');
 }
 

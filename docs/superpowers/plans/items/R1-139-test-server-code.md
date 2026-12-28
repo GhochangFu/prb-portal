@@ -14,7 +14,7 @@ not in the repository.
 
 1. `packages/notify/src/config.ts`: the setting `TEST_SERVER_OTP_CODE` (6 digits, not required). With
    `NODE_ENV=production` or no `NODE_ENV`, `loadOtpConfig` refuses it when the host of `PORTAL_ORIGIN`
-   does not have the word `test` or `demo`.
+   does not have the word `test` or `demo`. Development and test also accept a local portal.
 2. `packages/notify/src/otp/code.ts`: `otpCodeFor(config, purpose)` gives the fixed code or
    `generateOtpCode()`. The staff password reset always gets a random code.
 3. `service.ts` and `pair.service.ts` use `otpCodeFor`. The hash, the life, the tries, the limits and

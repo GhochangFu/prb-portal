@@ -685,10 +685,11 @@ can start the migration task.
    - File, in the migration task. For version 1, this also makes the drive database:
 
      ```sh
-     node node_modules/@prb/drive-config/dist/cli.js record <file> --actor <staff id> --reason "<text>"
+     node node_modules/@prb/drive-config/dist/cli.js record <folder>/<code>/v1.json --root <folder> --actor <staff id> --reason "<text>"
      ```
 
-     The images do not contain `drives/`, so give the task the file and its test candidate file.
+     The images do not contain `drives/`, so give the task the file and its test candidate file, in a
+     folder with the drive code as its name. `--root` is the folder above it.
 
    - Console. First make the drive database in the migration task. Then a super admin sends the draft, and
      `recorder` picks it up within seconds:
