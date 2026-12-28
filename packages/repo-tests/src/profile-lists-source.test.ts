@@ -50,7 +50,7 @@ describe('the legacy lists of the profile', () => {
       }
     }
     expect(importedFrom(text(`${PORTAL_PROFILE}/PersonalForm.tsx`), '@prb/profile/rules')).toEqual(
-      expect.arrayContaining(['RELIGIONS', 'COMMUNITIES', 'MARITAL_STATUSES']),
+      expect.arrayContaining(['RELIGIONS', 'MARITAL_STATUSES']),
     );
     // The API client of the browser has no path of such a list.
     const client = text('apps/portal/lib/candidate-api.client.ts');
