@@ -3,7 +3,7 @@
 import type { DraftView } from '@prb/application/form';
 import { ReviewList, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { profileFieldsShown, profileValueText } from './display';
+import { profileFieldsShown, profileLineText } from './display';
 
 export function ReadOnlyAnswers({
   lang,
@@ -40,7 +40,7 @@ export function ReadOnlyAnswers({
             locked
             title={section.title[lang]}
             rows={fields.map((field) => {
-              const text = profileValueText(field, view, lang);
+              const text = profileLineText(field, view, lang);
               return { label: field.label[lang], value: text === '' ? notGiven : text };
             })}
           />

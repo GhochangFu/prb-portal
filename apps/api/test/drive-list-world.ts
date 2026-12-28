@@ -217,7 +217,7 @@ export async function cand(
     await w.pg.guardOff('prb_central', async (client) => {
       await client.query('set session_replication_role = replica');
       await client.query(
-        'update public.candidate_profile set category = $1 where account_id = $2',
+        "update public.candidate_profile set category = $1, obc_community = case when $1 = 'OBC' then 'kurmi' end where account_id = $2",
         [values.category, made.id],
       );
     });

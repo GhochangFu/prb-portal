@@ -60,6 +60,7 @@ const OLD: ProfileRow = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
   residenceStateCode: null,
   aadhaar: null,
   permanent: ADDR1,
@@ -159,6 +160,7 @@ describe('R1-61 the profile view of the legacy fields', () => {
       'religion',
       'religionOther',
       'community',
+      'obcCommunity',
     ]);
   });
 

@@ -19,6 +19,7 @@ import {
   RELIGIONS,
 } from './codes.js';
 import { checkName } from './name.js';
+import { OBC_CATEGORY, isObcCommunity, type ObcCommunity } from './obc-communities.js';
 import { checkResidenceState } from './state-category.js';
 import { checkChoice, checkText } from './text.js';
 
@@ -32,6 +33,8 @@ export interface PersonalInput {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  /** R1-142: the OBC community; absent (a body from before R1-142) is the same as null. */
+  obcCommunity?: string | null | undefined;
   /** R1-93: the state of permanent residence; absent or null: no change of the stored state. */
   permanentStateCode?: string | null | undefined;
   /** R1-93: the confirmation of the state (the same state). */
@@ -48,6 +51,8 @@ export interface PersonalValues {
   religion: Religion | null;
   religionOther: string | null;
   community: Community | null;
+  /** R1-142: set only with the category OBC, and then always set. */
+  obcCommunity: ObcCommunity | null;
 }
 
 // A value of a list that can be null: null stays null. undefined: an error was added.
@@ -105,6 +110,28 @@ function checkReligionOther(
   return undefined;
 }
 
+// R1-142: the OBC community: required with OBC, not allowed with another category. With a category
+// that is not valid, only the list check runs.
+function checkObcCommunity(
+  input: string | null,
+  category: Category | null,
+  fields: FieldError[],
+): ObcCommunity | null | undefined {
+  const path = 'obcCommunity';
+  if (input === null) {
+    if (category !== OBC_CATEGORY) return null;
+    fields.push({ path, code: 'required' });
+    return undefined;
+  }
+  if (category !== null && category !== OBC_CATEGORY) {
+    fields.push({ path, code: 'not_allowed' });
+    return undefined;
+  }
+  if (isObcCommunity(input)) return input;
+  fields.push({ path, code: 'value_not_allowed' });
+  return undefined;
+}
+
 /** R1-93: the stored values that the rules of the personal details read. */
 export interface PersonalContext {
   /**
@@ -148,6 +175,11 @@ export function checkPersonal(
   const religion = checkOptionalChoice(input.religion, RELIGIONS, 'religion', fields);
   const religionOther = checkReligionOther(input.religionOther, input.religion, fields);
   const community = checkOptionalChoice(input.community, COMMUNITIES, 'community', fields);
+  const obcCommunity = checkObcCommunity(
+    input.obcCommunity ?? null,
+    category.ok ? category.value : null,
+    fields,
+  );
   // The community rule runs only with a valid category.
   if (community === 'rajbansi' && category.ok && category.value !== RAJBANSI_CATEGORY) {
     fields.push({ path: 'community', code: 'community_category' });
@@ -162,6 +194,7 @@ export function checkPersonal(
     religion === undefined ||
     religionOther === undefined ||
     community === undefined ||
+    obcCommunity === undefined ||
     fields.length > 0
   ) {
     return { ok: false, fields };
@@ -178,6 +211,7 @@ export function checkPersonal(
       religion,
       religionOther,
       community,
+      obcCommunity,
     },
   };
 }

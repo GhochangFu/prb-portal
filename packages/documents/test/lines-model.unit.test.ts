@@ -296,7 +296,7 @@ describe('the legacy model with the lines of the drive file', () => {
     for (const key of DRIVE_ROW_KEYS) expect(Object.hasOwn(model, key), key).toBe(false);
     const expected = Object.keys(LM_F1)
       .filter((key) => !(DRIVE_ROW_KEYS as readonly string[]).includes(key))
-      .concat('pdf_lines')
+      .concat('pdf_lines', 'community_rows')
       .sort();
     expect(Object.keys(model).sort()).toEqual(expected);
   });
@@ -337,8 +337,8 @@ describe('the legacy model with the lines of the drive file', () => {
       'Post applied for :',
       'Name in Full :',
       'Gender :',
-      'Category :',
       'Date of Birth :',
+      'Category :',
       "Father's Name :",
       "Mother's Name :",
       'Marital Status :',

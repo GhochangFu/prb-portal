@@ -236,6 +236,7 @@ describe('R1-61 D5 at the final submit', () => {
       religion: 'islam',
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
     });
     expect(changed.status, changed.text).toBe(200);
     const row = await applicationOf(w, DBW, old.id);

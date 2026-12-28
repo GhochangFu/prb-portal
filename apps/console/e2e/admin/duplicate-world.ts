@@ -254,6 +254,7 @@ async function insertCandidate(
           religion: null,
           religionOther: null,
           community: null,
+          obcCommunity: null,
         },
       });
       if (version !== 1) throw new Error('the profile of the candidate exists');

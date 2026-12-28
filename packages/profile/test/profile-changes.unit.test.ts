@@ -47,6 +47,7 @@ const PERS1 = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 } as const;
 
 function row(changes: Partial<ProfileRow> = {}): ProfileRow {
@@ -62,6 +63,7 @@ function row(changes: Partial<ProfileRow> = {}): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    obcCommunity: null,
     residenceStateCode: null,
     aadhaar: null,
     permanent: null,
@@ -82,6 +84,7 @@ describe('sectionDiff', () => {
         gender: null,
         category: null,
         maritalStatus: null,
+        obcCommunity: null,
       },
       newValue: {
         fatherName: 'SUBRATA MONDAL',
@@ -89,6 +92,7 @@ describe('sectionDiff', () => {
         gender: 'female',
         category: 'OBC',
         maritalStatus: 'unmarried',
+        obcCommunity: 'kurmi',
       },
     });
   });

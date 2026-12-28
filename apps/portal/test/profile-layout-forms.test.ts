@@ -79,6 +79,7 @@ const FULL: ProfileView = {
     religion: 'hinduism',
     religionOther: null,
     community: null,
+    obcCommunity: 'kurmi',
   },
   contact: { mobile: '9876500001', email: 'ananya@example.test' },
   aadhaar: { last4: '2346' },
@@ -449,6 +450,8 @@ describe('the edit forms of the profile in layout A', () => {
             'motherName',
             'gender',
             'category',
+            // R1-142: the list of the OBC communities, for the category OBC of these views.
+            'obcCommunity',
             'maritalStatus',
             'husbandName',
             'religion',

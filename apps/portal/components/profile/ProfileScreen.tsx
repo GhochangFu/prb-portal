@@ -19,6 +19,7 @@ import {
   type Lang,
   type MessageKey,
 } from '@prb/ui';
+import { OBC_CATEGORY, obcCommunityName } from '@prb/profile/rules';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
@@ -26,6 +27,7 @@ import { ACCOUNT_ROUTES } from '../../lib/account-paths';
 import {
   SESSION_COOKIE,
   loadAccount,
+  loadApplications,
   loadContactRequest,
   loadProfile,
 } from '../../lib/candidate-api.server';
@@ -49,7 +51,7 @@ import {
   savedKey as savedKeyOf,
 } from './messages';
 import { PendingNotices } from './PendingNotices';
-import { PersonalForm } from './PersonalForm';
+import { PersonalForm, type SubmittedApplication } from './PersonalForm';
 import { religionRead } from './religionRead';
 import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
 import { savedAnchorOf } from './savedAnchor';
@@ -121,16 +123,35 @@ async function contactRequestOf(
  * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
  * in place of its read view; ?saved=<value> shows the saved text in the card of the section.
  */
+// R1-142: the submitted applications for the warning of the personal form. A list that does not load
+// gives null: the form works, and its warning has no names.
+async function submittedOf(
+  token: string | undefined,
+  lang: Lang,
+): Promise<SubmittedApplication[] | null> {
+  try {
+    const loaded = await loadApplications(token);
+    if (loaded.status !== 'ok') return null;
+    return loaded.value.applications.flatMap(({ applicationNo, names }) =>
+      applicationNo === null ? [] : [{ name: names[lang], applicationNo }],
+    );
+  } catch (error) {
+    logFailure('profile_part_failed', error, { part: 'applications' });
+    return null;
+  }
+}
+
 export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
   const params = await query;
   const editParam = one(params.edit);
   const edit = EDIT_FORMS.find((form) => form === editParam);
   const remove = edit === 'aadhaar' && one(params.remove) === '1';
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const [profile, account, request] = await Promise.all([
+  const [profile, account, request, submitted] = await Promise.all([
     loadProfile(token),
     loadAccount(token),
     contactRequestOf(token),
+    edit === 'personal' ? submittedOf(token, lang) : [],
   ]);
   if (profile.status !== 'ok' || account.status !== 'ok' || request === 'unauthorized') {
     redirect(logInHref(lang));
@@ -144,6 +165,7 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       removeAadhaar={remove}
       savedKey={savedKeyOf(one(params.saved))}
       contactRequest={request}
+      submitted={submitted}
       helpline={request === undefined ? undefined : loadSiteSettings().helpline}
     />
   );
@@ -162,6 +184,8 @@ export interface ProfileScreenProps {
   /** The open contact change request (R1-105): its banner, or the notice, shows above the profile. */
   contactRequest?: ContactRequestShown;
   helpline?: string | undefined;
+  /** R1-142: the submitted applications (the warning of the personal form). */
+  submitted?: readonly SubmittedApplication[] | null;
 }
 
 export function ProfileScreen({
@@ -173,6 +197,7 @@ export function ProfileScreen({
   savedKey,
   contactRequest,
   helpline = '',
+  submitted = [],
 }: ProfileScreenProps): ReactElement {
   // A pending section has no tick and does not count (R1-61 P19).
   const pending = new Set<SectionName>(profile.pendingSections);
@@ -185,6 +210,8 @@ export function ProfileScreen({
   const digits = (value: number): string =>
     lang === 'bn' ? toBengaliDigits(String(value)) : String(value);
   const { personal, contact } = profile;
+  const obcCommunity = obcCommunityName(personal.obcCommunity);
+  const noObcCommunity = personal.category === OBC_CATEGORY && obcCommunity === null;
   const religion = (): ReactNode =>
     personal.religion === null
       ? notGiven
@@ -338,7 +365,14 @@ export function ProfileScreen({
           }))}
         />
         <div className="rb-profile-main">
-          <PendingNotices lang={lang} pendingSections={profile.pendingSections} />
+          <PendingNotices
+            lang={lang}
+            pendingSections={profile.pendingSections}
+            personalKeys={[
+              ...(personal.maritalStatus === null ? (['profile.pending.personal'] as const) : []),
+              ...(noObcCommunity ? (['profile.pending.obcCommunity'] as const) : []),
+            ]}
+          />
           {edit === 'personal' ? (
             <div id="personal">
               {formStatus('personal')}
@@ -347,6 +381,7 @@ export function ProfileScreen({
                 version={profile.version}
                 personal={personal}
                 permanentState={profile.permanentState}
+                submitted={submitted}
               />
             </div>
           ) : edit === 'aadhaar' ? (
@@ -401,6 +436,16 @@ export function ProfileScreen({
                       ? notGiven
                       : choice(lang, CATEGORY_KEYS, personal.category),
                 },
+                // R1-142: the OBC community, only for OBC. The name is English on each page.
+                ...(personal.category === OBC_CATEGORY
+                  ? [
+                      {
+                        label: t(lang, 'profile.field.obcCommunity'),
+                        value:
+                          obcCommunity === null ? notGiven : <span lang="en">{obcCommunity}</span>,
+                      },
+                    ]
+                  : []),
                 ...legacyRows,
                 { label: aadhaarLabel, value: aadhaar },
               ]}

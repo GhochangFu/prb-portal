@@ -130,6 +130,7 @@ describe('the personal details of the profile', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
     });
     expect(res.status).toBe(200);
     expect(versionOf(res)).toBe(1);
@@ -145,6 +146,7 @@ describe('the personal details of the profile', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
     });
     expect((res.body as { completeSections: string[] }).completeSections).toStrictEqual([
       'personal',

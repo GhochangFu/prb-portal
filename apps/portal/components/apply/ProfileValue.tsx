@@ -6,7 +6,7 @@
 import type { DraftView } from '@prb/application/form';
 import { ReadOnlyField, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { profileValueText, type FieldConfig } from './display';
+import { profileLineText, type FieldConfig } from './display';
 
 export function ProfileValue({
   lang,
@@ -23,7 +23,7 @@ export function ProfileValue({
         lang={lang}
         label={field.label[lang]}
         icon={field.type === 'date' ? 'calendar' : undefined}
-        value={profileValueText(field, view, lang)}
+        value={profileLineText(field, view, lang)}
         hint={field.help?.[lang]}
       />
     </div>

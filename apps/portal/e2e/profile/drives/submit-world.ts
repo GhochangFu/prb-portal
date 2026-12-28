@@ -295,6 +295,8 @@ export async function changePersonalByApi(
       religion,
       religionOther,
       community,
+      // R1-142: only the category OBC has an OBC community.
+      obcCommunity: (changes.category ?? category) === 'OBC' ? 'kurmi' : null,
       ...changes,
     },
   });

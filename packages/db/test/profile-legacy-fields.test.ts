@@ -180,7 +180,12 @@ describe('R1-61 central migration 0024 (the legacy profile fields)', () => {
     for (const column of NEW_COLUMNS) expect(rowAfter[column], column).toBeNull();
     // R1-93: the later migration 0030 adds residence_state_code (null for this row) too.
     expect(rowAfter.residence_state_code).toBeNull();
-    const newColumns: readonly string[] = [...NEW_COLUMNS, 'residence_state_code'];
+    const newColumns: readonly string[] = [
+      ...NEW_COLUMNS,
+      'residence_state_code',
+      // R1-142: the later migration 0041 adds obc_community (null for this row).
+      'obc_community',
+    ];
     const rest = Object.fromEntries(
       Object.entries(rowAfter).filter(([column]) => !newColumns.includes(column)),
     );

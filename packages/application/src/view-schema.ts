@@ -99,6 +99,8 @@ const draftProfile = z.object({
     religion: z.string().nullable(),
     religionOther: z.string().nullable(),
     community: z.string().nullable(),
+    // R1-142: the code of the OBC community.
+    obcCommunity: z.string().nullable().optional(),
   }),
   contact: z.object({ mobile: z.string(), email: z.string() }),
   address: z

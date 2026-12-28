@@ -118,6 +118,7 @@ const F1_PROFILE: DraftProfile = {
     religion: 'hinduism',
     religionOther: null,
     community: 'rajbansi',
+    obcCommunity: null,
   },
   contact: { mobile: '9876500002', email: 'priya.sen@example.test' },
   address: {
@@ -244,6 +245,7 @@ const F4_PROFILE: DraftProfile = {
     religion: 'other',
     religionOther: 'Test Faith',
     community: null,
+    obcCommunity: null,
   },
   contact: { mobile: '9876500004', email: 'krishnaprasad@example.test' },
   address: {

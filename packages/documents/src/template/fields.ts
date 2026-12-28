@@ -117,6 +117,8 @@ const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freez
   edited: optionalList({ text: TEXT }),
   // R1-88: the lines that the drive file chooses (the model of legacyLinesDocumentModelOf). Only
   // version 3 of application_pdf_legacy uses the list.
+  // R1-142: the community of the drive beside the category (version 7 of application_pdf_legacy).
+  community_rows: optionalList({ text: TEXT }),
   pdf_lines: list({ label: TEXT, value: OPTIONAL_TEXT }),
 });
 

@@ -10,7 +10,7 @@
 // no value `edited` (the PDF of the submit) its HTML is the HTML of version 1.
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
 import { withEditedBlock } from './edited-block.js';
-import { withLinesBlock, withoutBlock } from './lines-block.js';
+import { withBlockReplaced, withLinesBlock, withoutBlock } from './lines-block.js';
 
 const HTML = `<section class="page p1 {{fit_page_1}}">
   <div class="wm" aria-hidden="true">{{#each watermark_tiles}}<span>{{text}}</span>{{/each}}</div>
@@ -385,5 +385,34 @@ export const LEGACY_LINES_APPLICATION_PDF_V6: DocumentTemplate = Object.freeze({
   texts: Object.freeze({
     en: Object.freeze({ html: HTML_V6, css: LEGACY_LINES_APPLICATION_PDF.texts.en.css }),
     bn: Object.freeze({ html: HTML_V6, css: LEGACY_LINES_APPLICATION_PDF.texts.bn.css }),
+  }),
+});
+
+// Version 7 (R1-142, owner decision of 2026-12-28): the category and the community of the drive have
+// 1 row, side by side; the gender and the date of birth have the row above it.
+const CATEGORY_ROW_V6 = `  <div class="cols c3">
+    <p>Gender : <b>{{gender_text}}</b></p>
+    <p>Category : <b>{{category_text}}</b></p>
+    <p>Date of Birth : <b>{{date_of_birth}}</b></p>
+  </div>
+`;
+const CATEGORY_ROW_V7 = `  <div class="cols c2">
+    <p>Gender : <b>{{gender_text}}</b></p>
+    <p>Date of Birth : <b>{{date_of_birth}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Category : <b>{{category_text}}</b></p>
+    {{#each community_rows}}<p>Community : <b>{{text}}</b></p>{{/each}}
+  </div>
+`;
+const HTML_V7 = withBlockReplaced(HTML_V6, CATEGORY_ROW_V6, CATEGORY_ROW_V7);
+
+/** Version 7 (R1-142): version 6 with the community beside the category. */
+export const LEGACY_LINES_APPLICATION_PDF_V7: DocumentTemplate = Object.freeze({
+  ...LEGACY_LINES_APPLICATION_PDF,
+  version: 7,
+  texts: Object.freeze({
+    en: Object.freeze({ html: HTML_V7, css: LEGACY_LINES_APPLICATION_PDF.texts.en.css }),
+    bn: Object.freeze({ html: HTML_V7, css: LEGACY_LINES_APPLICATION_PDF.texts.bn.css }),
   }),
 });

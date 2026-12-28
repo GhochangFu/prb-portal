@@ -51,6 +51,7 @@ function draftProfileOf(candidate: SeedCandidate): DraftProfile {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: null,
     },
     contact: { mobile: '9876610001', email: 'candidate@example.test' },
     address: null,

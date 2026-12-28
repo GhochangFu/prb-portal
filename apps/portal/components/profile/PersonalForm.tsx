@@ -14,6 +14,8 @@ import {
   GENDERS,
   LIMITS,
   MARITAL_STATUSES,
+  OBC_CATEGORY,
+  OBC_COMMUNITIES,
   OTHER_STATE_CATEGORY,
   RELIGIONS,
   checkPersonal,
@@ -23,6 +25,8 @@ import {
   FieldGrid,
   FieldGridItem,
   GroupHeading,
+  Identifier,
+  Notice,
   ReadOnlyField,
   SelectField,
   TextField,
@@ -53,10 +57,20 @@ export interface PersonalFormProps {
     religionOther: string | null;
     /** Not shown and not sent (R1-141): a drive asks the community in its own form. */
     community?: string | null;
+    /** R1-142: the code of the OBC community. */
+    obcCommunity?: string | null;
   };
   /** R1-93 (owner answer Q7 b): the locked state of permanent residence; null: no state yet.
    *  Another state locks the category to UR. */
   permanentState?: MasterView | null;
+  /** R1-142: the submitted applications, for the warning at a change of the category. null: the
+   *  list did not load, so the warning shows with no names. */
+  submitted?: readonly SubmittedApplication[] | null;
+}
+
+export interface SubmittedApplication {
+  name: string;
+  applicationNo: string;
 }
 
 export function PersonalForm({
@@ -64,6 +78,7 @@ export function PersonalForm({
   version,
   personal,
   permanentState = null,
+  submitted = [],
 }: PersonalFormProps): ReactElement {
   const locked = permanentState?.code ?? null;
   // The state that the candidate selects (no locked state); '' for no state.
@@ -71,6 +86,14 @@ export function PersonalForm({
   // R1-93: another state permits only UR. The category is a read-only value and a hidden input, so
   // the body always has UR.
   const urOnly = isOtherState(locked ?? (chosen === '' ? null : chosen));
+  const [category, setCategory] = useState(personal.category ?? '');
+  // R1-142: the category that the save sends (another state always sends UR).
+  const shownCategory = urOnly ? OTHER_STATE_CATEGORY : category;
+  const warnSubmitted =
+    personal.category !== null &&
+    shownCategory !== '' &&
+    shownCategory !== personal.category &&
+    (submitted === null || submitted.length > 0);
   const [maritalStatus, setMaritalStatus] = useState(personal.maritalStatus ?? '');
   const [religion, setReligion] = useState(personal.religion ?? '');
   const save = useSectionSave({
@@ -177,11 +200,48 @@ export function PersonalForm({
               label={t(lang, 'frame.category')}
               placeholder={t(lang, 'profile.select.category')}
               options={CATEGORIES.map((value) => ({ value, label: t(lang, CATEGORY_KEYS[value]) }))}
-              defaultValue={personal.category ?? ''}
+              defaultValue={category}
               error={save.errorOf('category')}
+              onValueChange={setCategory}
             />
           )}
         </FieldGridItem>
+        {shownCategory === OBC_CATEGORY ? (
+          <FieldGridItem span={2}>
+            <SelectField
+              id="obcCommunity"
+              name="obcCommunity"
+              lang={lang}
+              required
+              label={t(lang, 'profile.field.obcCommunity')}
+              hint={t(lang, 'profile.hint.obcCommunity')}
+              placeholder={t(lang, 'profile.select.obcCommunity')}
+              options={OBC_COMMUNITIES.map((item) => ({
+                value: item.code,
+                label: item.name,
+                lang: english,
+              }))}
+              defaultValue={personal.obcCommunity ?? ''}
+              error={save.errorOf('obcCommunity')}
+            />
+          </FieldGridItem>
+        ) : null}
+        {warnSubmitted ? (
+          <FieldGridItem span={3}>
+            <Notice tone="warning" announce>
+              <p>{t(lang, 'profile.warning.submitted')}</p>
+              {submitted === null ? null : (
+                <ul>
+                  {submitted.map((item) => (
+                    <li key={item.applicationNo}>
+                      {item.name}: <Identifier>{item.applicationNo}</Identifier>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Notice>
+          </FieldGridItem>
+        ) : null}
         <FieldGridItem>
           <SelectField
             id="maritalStatus"

@@ -352,6 +352,7 @@ describe('R1-42 the migration runner', () => {
         '0038_drive_config_record',
         '0039_summary_edit_count',
         '0040_drive_official_pdf',
+        '0041_profile_obc_community',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

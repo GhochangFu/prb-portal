@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { EligibilityCard, EligibilityTable, SideColumn } from '../../src/layout/SideColumn.js';
 import { WorkspaceLayout } from '../../src/layout/WorkspaceLayout.js';
 import { markup, textOf } from '../support/content-dom.js';
-import { R1_61_KEYS, R1_93_KEYS } from '../support/i18n-later.js';
+import { R1_142_KEYS, R1_61_KEYS, R1_93_KEYS } from '../support/i18n-later.js';
 
 const HELP = {
   information: '/help#information',
@@ -117,7 +117,9 @@ describe('SideColumn', () => {
           key.startsWith('profile.field.') &&
           !R1_61_KEYS.includes(key) &&
           // R1-93: the label of the state of permanent residence is not a label of the fixture.
-          !R1_93_KEYS.includes(key),
+          !R1_93_KEYS.includes(key) &&
+          // R1-142: the label of the OBC community also is not.
+          !R1_142_KEYS.includes(key),
       )
       .filter((key) => !(values[key] ?? '').includes(optional))
       .sort((a, b) => (values[b]?.length ?? 0) - (values[a]?.length ?? 0) || a.localeCompare(b))

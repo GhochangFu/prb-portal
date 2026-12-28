@@ -378,6 +378,8 @@ const COLUMNS: Record<string, Column[]> = {
     ['community', 'text', true],
     // R1-93 (0030): the locked state of permanent residence.
     ['residence_state_code', 'text', true],
+    // R1-142 (0041): the OBC community.
+    ['obc_community', 'text', true],
   ],
 };
 
@@ -553,6 +555,11 @@ const CONSTRAINTS: Record<string, [string, string][]> = {
       [
         'candidate_profile_religion_other_check',
         "CHECK ((((religion_other IS NULL) AND (religion IS DISTINCT FROM 'other'::text)) OR ((religion = 'other'::text) AND (religion_other IS NOT NULL) AND ((char_length(religion_other) >= 1) AND (char_length(religion_other) <= 30)))))",
+      ],
+      // R1-142 (0041): the OBC community, only with the category OBC.
+      [
+        'candidate_profile_obc_community_check',
+        "CHECK (((obc_community IS NULL) OR ((NOT (category IS DISTINCT FROM 'OBC'::text)) AND (obc_community ~ '^[a-z_]{2,40}$'::text))))",
       ],
       // R1-93 (0030): the locked state of permanent residence.
       [

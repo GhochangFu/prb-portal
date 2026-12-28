@@ -92,6 +92,7 @@ const PERSONAL = {
   gender: null,
   category: null,
   community: null,
+  obcCommunity: null,
   maritalStatus: null,
   husbandName: null,
   religion: null,

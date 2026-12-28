@@ -209,6 +209,7 @@ async function saveFather(
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: null,
     },
   });
 }

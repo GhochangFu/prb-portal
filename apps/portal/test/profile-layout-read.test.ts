@@ -73,6 +73,7 @@ const FULL: ProfileView = {
     religion: 'hinduism',
     religionOther: null,
     community: null,
+    obcCommunity: 'kurmi',
   },
   contact: { mobile: '9876500001', email: 'ananya@example.test' },
   aadhaar: { last4: '2346' },
@@ -114,6 +115,7 @@ const FULL_B: ProfileView = {
     religion: 'other',
     religionOther: 'Sarna',
     community: 'rajbansi',
+    obcCommunity: null,
   },
 };
 
@@ -139,6 +141,7 @@ const EMPTY: ProfileView = {
     religion: null,
     religionOther: null,
     community: null,
+    obcCommunity: null,
   },
   contact: { mobile: '9876500001', email: 'ananya@example.test' },
   aadhaar: null,

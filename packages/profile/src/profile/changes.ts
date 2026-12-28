@@ -71,6 +71,7 @@ export function sectionDiff(
       religion: row?.religion ?? null,
       religionOther: row?.religionOther ?? null,
       community: row?.community ?? null,
+      obcCommunity: row?.obcCommunity ?? null,
     };
     const next: Record<string, unknown> = { ...change.values };
     // R1-93: the state of residence that the save stores goes into the same audit event.
@@ -93,6 +94,9 @@ export function sectionDiff(
       stored.community = row?.community ?? null;
       next.category = change.personal.category;
       next.community = change.personal.community;
+      // R1-142: the category UR has no OBC community.
+      stored.obcCommunity = row?.obcCommunity ?? null;
+      next.obcCommunity = null;
     }
     // R1-93 (owner answer Q7 b): a row with no stored state of residence stores the state of the
     // address in the same write, so the audit event has it (item gate finding).

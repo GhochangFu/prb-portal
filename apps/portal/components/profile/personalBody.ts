@@ -2,7 +2,7 @@
 // P17). A field that the form hides is not sent: the husband's name only with the status married,
 // the text of the religion only with the religion other. An empty text of a field that can be
 // null is null.
-import type { PersonalInput } from '@prb/profile/rules';
+import { OBC_CATEGORY, type PersonalInput } from '@prb/profile/rules';
 import { textOf } from './formData';
 
 export interface PersonalBody extends PersonalInput {
@@ -23,12 +23,13 @@ function optional(form: FormData, name: string): string | null {
 export function personalBodyOf(form: FormData, version: number): PersonalBody {
   const maritalStatus = optional(form, 'maritalStatus');
   const religion = optional(form, 'religion');
+  const category = textOf(form, 'category');
   return {
     version,
     fatherName: textOf(form, 'fatherName'),
     motherName: textOf(form, 'motherName'),
     gender: textOf(form, 'gender'),
-    category: textOf(form, 'category'),
+    category,
     maritalStatus,
     husbandName: maritalStatus === 'married' ? optional(form, 'husbandName') : null,
     religion,
@@ -36,6 +37,8 @@ export function personalBodyOf(form: FormData, version: number): PersonalBody {
     // R1-141: the form does not ask the community; a drive asks it in its own form. A community
     // of an older save is cleared, because the candidate cannot see it.
     community: null,
+    // R1-142: only the category OBC has an OBC community.
+    obcCommunity: category === OBC_CATEGORY ? optional(form, 'obcCommunity') : null,
     // R1-93 (owner answer Q7 b): the state of permanent residence and its confirmation, only when
     // the form has the state field (no locked state yet).
     ...(form.has('permanentStateCode')

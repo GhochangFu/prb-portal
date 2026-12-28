@@ -19,9 +19,12 @@ const PIN = {
   religion: null as string | null,
   religionOther: null as string | null,
   community: null as string | null,
+  obcCommunity: 'kurmi' as string | null,
 };
+// R1-142: only the category OBC has an OBC community.
 function pin(changes: Partial<typeof PIN>): typeof PIN {
-  return { ...PIN, ...changes };
+  const next = { ...PIN, ...changes };
+  return next.category === 'OBC' ? next : { ...next, obcCommunity: null };
 }
 const MARRIED = { maritalStatus: 'married' };
 const X30 = 'A'.repeat(30);
@@ -73,6 +76,7 @@ describe('checkPersonal legacy fields', () => {
         religion: 'hinduism',
         religionOther: null,
         community: null,
+        obcCommunity: 'kurmi',
       });
     }
   });
@@ -239,6 +243,7 @@ describe('checkPersonal legacy fields', () => {
         religion: 'x',
         religionOther: 'y',
         community: 'x',
+        obcCommunity: null,
       }),
     );
     expect(fields?.map((field) => field.path)).toEqual([

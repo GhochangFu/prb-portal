@@ -93,6 +93,7 @@ test.describe('rule D5 in the browser', () => {
         religion: null,
         religionOther: null,
         community: null,
+        obcCommunity: 'kurmi',
       },
     });
     expect(put.status()).toBe(401);

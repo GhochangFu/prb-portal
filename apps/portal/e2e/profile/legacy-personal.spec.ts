@@ -136,6 +136,7 @@ test.describe('the legacy fields of the personal details', () => {
       husbandName: null,
       religion: null,
       community: 'rajbansi',
+      obcCommunity: null,
     });
     await world.logIn(page, A1);
 
@@ -169,6 +170,7 @@ test.describe('the legacy fields of the personal details', () => {
       religion: null,
       religionOther: null,
       community: 'rajbansi',
+      obcCommunity: null,
     });
     expect(refused.status()).toBe(422);
     expect(await refused.json()).toMatchObject({
@@ -177,6 +179,7 @@ test.describe('the legacy fields of the personal details', () => {
     expect(await world.profileRow(account.id)).toMatchObject({
       category: 'UR',
       community: null,
+      obcCommunity: null,
       version: stored?.version,
     });
   });

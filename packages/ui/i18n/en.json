@@ -891,5 +891,13 @@
   "advert.pdf": "Official advertisement",
   "advert.pdfLink": "Information to applicants",
   "advert.pdfDate": "Published on {date}.",
-  "advert.pdfFailed": "The official PDF is not available now. Try again in a few minutes."
+  "advert.pdfFailed": "The official PDF is not available now. Try again in a few minutes.",
+  "profile.field.obcCommunity": "OBC community",
+  "profile.select.obcCommunity": "Select OBC community",
+  "profile.hint.obcCommunity": "If your community is not in this list, you cannot apply as OBC. Select Unreserved (UR) or your correct category.",
+  "profile.pending.obcCommunity": "Select your OBC community. You can start and fill applications now, but you cannot submit an application until you select it.",
+  "profile.warning.submitted": "Your submitted applications do not change. They keep the category from the time of the submit.",
+  "profile.error.obcCommunity.required": "Select your OBC community",
+  "profile.error.obcCommunity.value_not_allowed": "Select your OBC community from the list",
+  "profile.error.obcCommunity.not_allowed": "Give an OBC community only when the category is OBC"
 }

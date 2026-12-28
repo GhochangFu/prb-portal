@@ -153,6 +153,7 @@ export function profileOf(changes: Partial<DraftProfile> = {}): DraftProfile {
       religion: 'other',
       religionOther: 'Sarna',
       community: null,
+      obcCommunity: null,
     },
     contact: { mobile: '9876500001', email: 'ananya@example.org' },
     address: {

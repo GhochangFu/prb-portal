@@ -274,7 +274,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     if (row === undefined) throw new Error('no row');
     expect(row).toMatchObject({
       template_code: 'application_pdf_legacy',
-      template_version: 6,
+      template_version: 7,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);

@@ -31,6 +31,7 @@ export interface PersonalBody {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  obcCommunity: string | null;
 }
 
 // An item of the education list of the body.
@@ -61,6 +62,7 @@ export interface FullValues {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  obcCommunity: string | null;
   marks0: number | null;
   grade0: string | null;
   marks1: number | null;
@@ -84,6 +86,7 @@ export const PIN: PersonalBody = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
 
 // The education items of OLD: no marks key and no grade key in the stored jsonb.
@@ -107,6 +110,7 @@ const OLD_VALUES: FullValues = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
   marks0: null,
   grade0: null,
   marks1: null,
@@ -133,7 +137,7 @@ async function writeRow(
   await world.pg.guardOff(CENTRAL, async (admin) => {
     await admin.query('delete from public.candidate_profile where account_id = $1', [accountId]);
     await admin.query(
-      "insert into public.candidate_profile (account_id, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages) values ($1, $2, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $3, $4, $5, $6, $7, $8, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $9::jsonb, $10::jsonb)",
+      "insert into public.candidate_profile (account_id, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages, obc_community) values ($1, $2, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $3, $4, $5, $6, $7, $8, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $9::jsonb, $10::jsonb, $11)",
       [
         accountId,
         values.version,
@@ -145,6 +149,8 @@ async function writeRow(
         values.community,
         JSON.stringify(education),
         JSON.stringify(languages),
+        // R1-142: only OBC has an OBC community (a check of the table).
+        values.category === 'OBC' ? values.obcCommunity : null,
       ],
     );
   });

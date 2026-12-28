@@ -826,6 +826,9 @@ importers:
       '@prb/notify':
         specifier: workspace:*
         version: link:../notify
+      '@prb/profile':
+        specifier: workspace:*
+        version: link:../profile
       '@prb/ui':
         specifier: workspace:*
         version: link:../ui

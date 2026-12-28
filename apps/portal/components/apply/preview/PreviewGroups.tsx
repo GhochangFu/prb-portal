@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle } from '../ApplyLive';
-import { profileFieldsShown, profileValueText } from '../display';
+import { profileFieldsShown, profileLineText } from '../display';
 import { FilePreview } from '../upload/FilePreview';
 import { ProfileGroup } from './ProfileGroup';
 import { kindOf } from '../upload/slot';
@@ -108,7 +108,7 @@ export function PreviewGroups({
         const rows: Row[] = profileFieldsShown(view.form.fields, view)
           .filter((field) => field.section === section.id && visible.has(field.id))
           .map((field) => {
-            const text = profileValueText(field, view, lang);
+            const text = profileLineText(field, view, lang);
             return {
               key: field.id,
               label: field.label[lang],

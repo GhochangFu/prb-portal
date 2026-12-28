@@ -39,6 +39,7 @@ const PERSONAL = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
 
 function formData(values: Readonly<Record<string, string>>): FormData {
@@ -132,6 +133,7 @@ describe('personalBodyOf', () => {
       religion: 'other',
       religionOther: 'Sarna',
       community: null,
+      obcCommunity: null,
     });
   });
 
@@ -160,6 +162,7 @@ describe('personalBodyOf', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: null,
     });
     // A married status with an empty name: null (the name is optional).
     expect(
@@ -205,6 +208,7 @@ describe('the personal form', () => {
       'motherName',
       'gender',
       'category',
+      'obcCommunity',
       'maritalStatus',
       'religion',
     ]);
@@ -238,6 +242,7 @@ describe('the personal form', () => {
       'motherName',
       'gender',
       'category',
+      'obcCommunity',
       'maritalStatus',
       'husbandName',
       'religion',
@@ -272,6 +277,7 @@ describe('the personal form', () => {
           religion: 'other',
           religionOther: 'Sarna',
           community: 'rajbansi',
+          obcCommunity: null,
         },
       }),
     );
@@ -302,6 +308,7 @@ describe('the personal form', () => {
           category: 'OBC',
           maritalStatus: 'unmarried',
           community: 'rajbansi',
+          obcCommunity: 'kurmi',
         },
         permanentState: WB,
       }),
@@ -343,6 +350,7 @@ describe('the personal form', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
     });
   });
 });

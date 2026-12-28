@@ -2,7 +2,12 @@
 // field type, the length of a text, the options that the view permits and the control give the
 // span through fieldSpan of @prb/ui. No layout code reads a field ID of a drive, and a `span` key
 // of the configuration is not read.
-import { conditionFields, isOptionAllowed, type DraftView } from '@prb/application/form';
+import {
+  communityFieldOf,
+  conditionFields,
+  isOptionAllowed,
+  type DraftView,
+} from '@prb/application/form';
 import { fieldSpan, type FieldSpan } from '@prb/ui';
 import type { FieldConfig } from './display';
 
@@ -48,6 +53,8 @@ function leadsOthers(field: FieldConfig, view: DraftView): boolean {
  */
 export function spanOf(field: FieldConfig, view: DraftView): FieldSpan {
   const fromProfile = view.fromProfile.includes(field.id);
+  // R1-142: the category (1 column) and the community of the drive (2 columns) fill 1 row.
+  if (field.id === communityFieldOf(view.form.fields)) return 2;
   return fieldSpan({
     type: field.type,
     maxLength: field.type === 'text' ? field.maxLength : undefined,

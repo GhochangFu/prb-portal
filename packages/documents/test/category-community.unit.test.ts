@@ -14,8 +14,16 @@ import { K1, type LegacyCandidate } from '../src/test-support/legacy-seed.js';
 
 const PDF = PDF_EFR as unknown as PdfFacts;
 
+/** The test drive with the community limited by the category, as in the EFR drive file. */
+function limited(config: Record<string, unknown>): void {
+  const rules = config.rules as { form: { fields: Record<string, unknown>[] } };
+  const field = rules.form.fields.find((item) => item.id === 'efr_community');
+  if (field === undefined) throw new Error('no community field');
+  field.limitBy = 'category';
+}
+
 function modelOf(candidate: LegacyCandidate) {
-  return legacyLinesDocumentModelOf(efrView(candidate), {
+  return legacyLinesDocumentModelOf(efrView(candidate, limited), {
     formTitle: FT_EFR,
     checksumKey: K1,
     pdf: PDF,
@@ -40,7 +48,7 @@ describe('R1-142 the category and the community of the PDF', () => {
   });
 
   it('TC-R1-142-21 the community of the drive is beside the category and not in the lines', () => {
-    const view = efrView(E1);
+    const view = efrView(E1, limited);
     const field = view.form.fields.find(
       (item) => item.type === 'pick_list' && item.limitBy === 'category',
     );
