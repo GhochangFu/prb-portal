@@ -55,9 +55,13 @@ async function main(): Promise<void> {
     api: apiOrigin(),
     console: `http://127.0.0.1:${String(NEXT_PORT)}`,
   });
+  // The host of the production image (HOSTNAME of apps/console/Dockerfile). With 127.0.0.1, Next.js
+  // sends each rewrite of proxy.ts to itself in a new HTTP request (R1-138). `next dev` listens on
+  // this computer only.
+  const host = dev ? '127.0.0.1' : '0.0.0.0';
   const next = spawn(
     process.execPath,
-    [nextBin, dev ? 'dev' : 'start', '--hostname', '127.0.0.1', '--port', String(NEXT_PORT)],
+    [nextBin, dev ? 'dev' : 'start', '--hostname', host, '--port', String(NEXT_PORT)],
     { cwd: appDir, env, stdio: ['ignore', dev ? 'inherit' : 'pipe', dev ? 'inherit' : 'pipe'] },
   );
   if (!dev) {
