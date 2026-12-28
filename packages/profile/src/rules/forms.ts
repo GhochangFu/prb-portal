@@ -33,6 +33,8 @@ const personalForm = z.strictObject({
   religion: z.string().nullable(),
   religionOther: z.string().nullable(),
   community: z.string().nullable(),
+  // R1-142: optional, so that a page from before R1-142 gets the field error, not bad_request.
+  obcCommunity: z.string().nullable().optional(),
   // R1-93 (owner answer Q7 b): the state of permanent residence and its confirmation. Optional: a
   // body with no state does not change the stored state.
   permanentStateCode: z.string().regex(STATE_CODE_PATTERN).nullable().optional(),
@@ -85,6 +87,7 @@ export function parsePersonalForm(body: unknown): FormResult<{
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  obcCommunity?: string | null | undefined;
   permanentStateCode?: string | null | undefined;
   confirmPermanentStateCode?: string | null | undefined;
 }> {

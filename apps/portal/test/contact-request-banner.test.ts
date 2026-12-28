@@ -270,6 +270,7 @@ describe('the contact request on the profile page', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: null,
     },
     contact: { mobile: '9876500001', email: 'ananya@example.test' },
     aadhaar: null,

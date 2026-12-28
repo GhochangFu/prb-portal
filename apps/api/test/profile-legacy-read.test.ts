@@ -33,6 +33,7 @@ describe('an old profile through the API', () => {
         'religion',
         'religionOther',
         'community',
+        'obcCommunity',
       ]),
     );
     expect(body.personal).toMatchObject({

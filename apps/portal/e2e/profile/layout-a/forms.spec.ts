@@ -160,7 +160,11 @@ test.describe('the edit forms of the profile in layout A', () => {
     for (const id of ['fatherName', 'motherName']) {
       near((await cellBox(page, id)).width, 2 * c + g, `${id} width`);
     }
-    const ones = ['gender', 'category', 'maritalStatus', 'husbandName', 'religion'];
+    // R1-142: the category OBC has the list of the OBC communities beside it.
+    const ones = [
+      ...['gender', 'category', 'obcCommunity'],
+      ...['maritalStatus', 'husbandName', 'religion'],
+    ];
     for (const id of ones) near((await cellBox(page, id)).width, c, `${id} width`);
 
     const order = ['fatherName', 'motherName', ...ones];
@@ -173,7 +177,11 @@ test.describe('the edit forms of the profile in layout A', () => {
       expect(under || right, `${order[i - 1] ?? ''} -> ${order[i] ?? ''}`).toBe(true);
     }
     await sameRow(page, 'gender', 'category');
-    await sameRow(page, 'gender', 'maritalStatus');
+    await sameRow(page, 'gender', 'obcCommunity');
+    await sameRow(page, 'maritalStatus', 'religion');
+    // The hint is under the list: the boxes of the category and the community are level.
+    const category = await boxOf(page.locator('#category'));
+    near((await boxOf(page.locator('#obcCommunity'))).top, category.top, 'community box top');
     await expect(page.locator('#fatherName')).toHaveValue('SUBRATA MONDAL');
   });
 
@@ -194,9 +202,10 @@ test.describe('the edit forms of the profile in layout A', () => {
     const ids = await controlIds(page);
     expect(ids[ids.indexOf('maritalStatus') + 1]).toBe('husbandName');
     const husband = await cellBox(page, 'husbandName');
-    expect(husband.top).toBeGreaterThanOrEqual((await cellBox(page, 'maritalStatus')).bottom - 0.5);
+    // R1-142: the OBC community ends the row before, so the 2 are in 1 row.
+    await sameRow(page, 'maritalStatus', 'husbandName');
     const gender = await cellBox(page, 'gender');
-    near(husband.left, gender.left, 'husband left');
+    expect(husband.left).toBeGreaterThan(gender.right - 0.5);
     near(husband.width, gender.width, 'husband width');
     await expect(page.locator('label[for="husbandName"] .rb-req')).toHaveCount(0);
     noOverlap(await cellBoxes(personalGrid), 'married');

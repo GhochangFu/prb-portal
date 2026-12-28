@@ -75,6 +75,7 @@ const PROFILE: ProfileView = {
     religion: 'other',
     religionOther: 'Sarna',
     community: null,
+    obcCommunity: 'kurmi',
   },
   contact: { mobile: '9876500001', email: 'ananya@example.test' },
   aadhaar: { last4: '2346' },
@@ -469,7 +470,17 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
     out.splice(index, 1);
   }
   if (page === 'advertisements') withoutCategory(lang, out);
+  if (page === 'profile') withoutObcCommunity(lang, out);
   return out;
+}
+
+/** R1-142 (owner decision of 2026-12-28): the OBC community is directly after the category OBC. */
+function withoutObcCommunity(lang: Lang, out: string[]): void {
+  const at = out.indexOf(`text ${t(lang, 'profile.field.obcCommunity')}`);
+  if (at === -1) return;
+  expect(out[at - 1], `${lang} the entry before`).toBe(`text ${t(lang, 'profile.category.OBC')}`);
+  expect(out[at + 1], `${lang} the community`).toBe('text Kurmi');
+  out.splice(at, 2);
 }
 
 /**

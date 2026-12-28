@@ -2,6 +2,7 @@
 // snapshot that the submit stores, except the Aadhaar number (the snapshot has none). Each empty
 // value shows "Not given". React writes each value as text.
 import type { DraftAddress, DraftMaster, DraftProfile } from '@prb/application/form';
+import { obcCommunityName } from '@prb/profile/rules';
 import { formatDate, t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { formatMobile } from '../../profile/format';
@@ -95,6 +96,7 @@ function addressRows(lang: Lang, prefix: string, title: string, address: DraftAd
 function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
   const { personal, contact, address, education, languages } = profile;
   const notGiven = t(lang, 'profile.notGiven');
+  const obcCommunity = obcCommunityName(personal.obcCommunity);
   const religion: ReactNode =
     personal.religion === null
       ? ''
@@ -132,6 +134,16 @@ function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
       value:
         personal.category === null ? '' : choiceOf(lang, 'profile.category', personal.category),
     },
+    // R1-142: the OBC community of the snapshot, only when there is one.
+    ...(obcCommunity === null
+      ? []
+      : [
+          {
+            key: 'obcCommunity',
+            label: t(lang, 'profile.field.obcCommunity'),
+            value: english(lang, obcCommunity),
+          },
+        ]),
     {
       key: 'maritalStatus',
       label: t(lang, 'profile.field.maritalStatus'),

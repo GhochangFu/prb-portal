@@ -46,6 +46,8 @@ export interface ProfileView {
     religion: string | null;
     religionOther: string | null;
     community: string | null;
+    /** R1-142: the code of the OBC community; null for another category or no answer yet. */
+    obcCommunity: string | null;
   };
   contact: { mobile: string; email: string };
   aadhaar: AadhaarView | null;
@@ -122,6 +124,7 @@ export function buildProfileView(input: {
     religion: row?.religion ?? null,
     religionOther: row?.religionOther ?? null,
     community: row?.community ?? null,
+    obcCommunity: row?.obcCommunity ?? null,
   };
   const storedPermanent = row?.permanent ?? null;
   const storedCommunication = row?.communication ?? null;
@@ -179,6 +182,8 @@ export function buildProfileView(input: {
     pendingSections: pendingSectionsOf({
       completeSections,
       maritalStatus: personal.maritalStatus,
+      category: personal.category,
+      obcCommunity: personal.obcCommunity,
       education,
     }),
   };

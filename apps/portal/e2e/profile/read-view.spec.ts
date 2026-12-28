@@ -67,6 +67,8 @@ test.describe('the profile read view', () => {
       // R1-93: the locked state of permanent residence (the state of the address).
       ['State of permanent residence', 'West Bengal'],
       ['Category', 'Other Backward Classes (OBC)'],
+      // R1-142: only for the category OBC.
+      ['OBC community', 'Kurmi'],
       ['Marital status', 'Unmarried'],
       ['Religion', 'Not given'],
     ];
@@ -78,8 +80,8 @@ test.describe('the profile read view', () => {
     await expect(rowValue(personal, 'Aadhaar number (optional)')).toContainText('XXXX XXXX 2346');
     // The 6 rows of R1-12 and the name, the 2 legacy rows (the husband's name only for Married; no
     // community since R1-141).
-    // R1-93: and the row of the state of permanent residence.
-    await expect(personal.locator('.rb-review-row')).toHaveCount(10);
+    // R1-93: and the row of the state of permanent residence. R1-142: and the OBC community.
+    await expect(personal.locator('.rb-review-row')).toHaveCount(11);
 
     const contact = section(page, 'contact');
     await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001 For SMS alerts');

@@ -3083,6 +3083,11 @@ constraints that accept each old row (all 5 columns `null`). The trigger `audit_
 new columns; the column rights of `prb_app` (update) and `prb_read` (select) are the same as for the
 old columns. The marks and the grade are keys of the JSON items of the education list: no column.
 
+The central migration `0041_profile_obc_community` (R1-142) adds the nullable column
+`obc_community`, only for the category OBC (a CHECK constraint). The 66 codes are in
+`packages/profile/src/rules/obc-communities.ts`. An OBC profile of before this migration has `null`:
+its personal section is pending, and the candidate cannot submit before the value is given.
+
 ### The `v2` drive files
 
 `kp_cons_2024`, `wbp_cons_2024` and `wbp_si_2024` each have `v2.json`, `v2.candidates.json` and

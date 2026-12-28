@@ -96,6 +96,8 @@ export interface DraftProfile {
     religion: string | null;
     religionOther: string | null;
     community: string | null;
+    /** R1-142: the code of the OBC community; null or absent: none. */
+    obcCommunity?: string | null | undefined;
   };
   contact: { mobile: string; email: string };
   address: {

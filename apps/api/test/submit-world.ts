@@ -420,6 +420,7 @@ export async function changePersonal(
     religion: null,
     religionOther: null,
     community: null,
+    obcCommunity: values.category === 'OBC' ? 'kurmi' : null,
     ...values,
   });
   expect(res.status, res.text).toBe(200);

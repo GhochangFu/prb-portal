@@ -17,6 +17,13 @@ export function withoutBlock(html: string, block: string): string {
   return html.slice(0, at) + html.slice(at + block.length);
 }
 
+/** The HTML with `next` in the place of `block` (R1-142). Throws Error('lines_block_anchor') (see
+ * onlyPlaceOf). */
+export function withBlockReplaced(html: string, block: string, next: string): string {
+  const at = onlyPlaceOf(html, block);
+  return html.slice(0, at) + next + html.slice(at + block.length);
+}
+
 /** The HTML with `block` put before `anchor`. Throws Error('lines_block_anchor') (see
  * onlyPlaceOf). */
 export function withLinesBlock(html: string, anchor: string, block: string): string {

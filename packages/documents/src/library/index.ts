@@ -9,6 +9,7 @@ import {
   LEGACY_LINES_APPLICATION_PDF,
   LEGACY_LINES_APPLICATION_PDF_V5,
   LEGACY_LINES_APPLICATION_PDF_V6,
+  LEGACY_LINES_APPLICATION_PDF_V7,
 } from './application-pdf-legacy.js';
 import {
   STANDARD_APPLICATION_PDF,
@@ -59,6 +60,8 @@ export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   LEGACY_LINES_APPLICATION_PDF_V5,
   // R1-141: the lines template without the row of the profile community.
   LEGACY_LINES_APPLICATION_PDF_V6,
+  // R1-142: the community of the drive beside the category.
+  LEGACY_LINES_APPLICATION_PDF_V7,
 ]);
 
 validateLibrary(LIBRARY);

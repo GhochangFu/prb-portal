@@ -21,6 +21,7 @@ const PERS1 = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
 
 describe('R1-93 the category of an address in another state', () => {
@@ -34,7 +35,10 @@ describe('R1-93 the category of an address in another state', () => {
 
   it('TC-R1-93-11 checkPersonal refuses each category except UR for an address in another state', () => {
     for (const category of CATEGORIES) {
-      const result = checkPersonal({ ...PERS1, category }, { permanentStateCode: 'IN-AS' });
+      const result = checkPersonal(
+        { ...PERS1, category, obcCommunity: category === 'OBC' ? 'kurmi' : null },
+        { permanentStateCode: 'IN-AS' },
+      );
       if (category === 'UR') {
         expect(result.ok, category).toBe(true);
       } else {
@@ -48,14 +52,31 @@ describe('R1-93 the category of an address in another state', () => {
 
   it('TC-R1-93-12 checkPersonal accepts each category for West Bengal, no address or no option', () => {
     for (const category of CATEGORIES) {
-      expect(checkPersonal({ ...PERS1, category }, { permanentStateCode: 'IN-WB' }).ok).toBe(true);
-      expect(checkPersonal({ ...PERS1, category }, { permanentStateCode: null }).ok).toBe(true);
-      expect(checkPersonal({ ...PERS1, category }).ok).toBe(true);
+      expect(
+        checkPersonal(
+          { ...PERS1, category, obcCommunity: category === 'OBC' ? 'kurmi' : null },
+          { permanentStateCode: 'IN-WB' },
+        ).ok,
+      ).toBe(true);
+      expect(
+        checkPersonal(
+          { ...PERS1, category, obcCommunity: category === 'OBC' ? 'kurmi' : null },
+          { permanentStateCode: null },
+        ).ok,
+      ).toBe(true);
+      expect(
+        checkPersonal({ ...PERS1, category, obcCommunity: category === 'OBC' ? 'kurmi' : null }).ok,
+      ).toBe(true);
     }
   });
 
   it('TC-R1-93-13 checkPersonal: a category that is not in the list keeps value_not_allowed', () => {
-    expect(checkPersonal({ ...PERS1, category: 'G' }, { permanentStateCode: 'IN-AS' })).toEqual({
+    expect(
+      checkPersonal(
+        { ...PERS1, category: 'G', obcCommunity: null },
+        { permanentStateCode: 'IN-AS' },
+      ),
+    ).toEqual({
       ok: false,
       fields: [{ path: 'category', code: 'value_not_allowed' }],
     });

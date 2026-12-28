@@ -272,6 +272,7 @@ describe('the parents of the duplicate check', () => {
             religion: null,
             religionOther: null,
             community: null,
+            obcCommunity: null,
           },
         }),
     );
@@ -313,6 +314,7 @@ describe('the legacy fields of the profile row (R1-61)', () => {
       religion: 'other' as const,
       religionOther: 'Sarna',
       community: 'rajbansi' as const,
+      obcCommunity: null,
     };
     expect(
       await withAudit(w.appDb, audit, (trx) =>

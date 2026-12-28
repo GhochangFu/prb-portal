@@ -38,6 +38,7 @@ const PERS1 = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
 const ADDR1 = {
   stateCode: 'IN-WB',
@@ -155,7 +156,13 @@ function runRows<B>(
 
 describe('the shared field rules', () => {
   it('TC-R1-12-64 personal: the inputs of TC-R1-12-31, -33 and -34 give the codes of the integration tests', () => {
-    const body = (change: Record<string, unknown>) => ({ version: 1, ...PERS1, ...change });
+    // R1-142: a valid category that is not OBC has no OBC community.
+    const body = (change: Record<string, unknown>) => ({
+      version: 1,
+      ...PERS1,
+      ...(change.category === 'SC' || change.category === 'EWS' ? { obcCommunity: null } : {}),
+      ...change,
+    });
     const rows: Row[] = [
       {
         name: '31 (a)',
@@ -223,8 +230,8 @@ describe('the shared field rules', () => {
       { name: '34 (d)', body: body({ category: '' }), fields: field('category', 'required') },
       {
         name: '34 (e)',
-        body: body({ gender: 'transgender', category: 'SC' }),
-        value: { ...PERS1, gender: 'transgender', category: 'SC' },
+        body: body({ gender: 'transgender', category: 'SC', obcCommunity: null }),
+        value: { ...PERS1, gender: 'transgender', category: 'SC', obcCommunity: null },
       },
       {
         name: '34 (f)',
@@ -239,7 +246,7 @@ describe('the shared field rules', () => {
       {
         name: '34 (h)',
         body: body({ category: 'EWS' }),
-        value: { ...PERS1, category: 'EWS' },
+        value: { ...PERS1, category: 'EWS', obcCommunity: null },
       },
       { name: 'OBC', body: body({ category: 'OBC' }), value: { ...PERS1, category: 'OBC' } },
       {

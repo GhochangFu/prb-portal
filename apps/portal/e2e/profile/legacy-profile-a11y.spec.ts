@@ -141,6 +141,9 @@ test.describe('the accessibility of the legacy fields', () => {
     const religion = page.locator('#religion');
     const other = page.locator('#religionOther');
     await page.locator('#category').focus();
+    // R1-142: the list of the OBC communities is after the category OBC.
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#obcCommunity')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(status).toBeFocused();
     await expect(husband).toHaveCount(0);

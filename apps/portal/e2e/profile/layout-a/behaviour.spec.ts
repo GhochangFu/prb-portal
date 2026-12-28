@@ -372,6 +372,7 @@ test.describe('the behaviour of the profile forms in layout A', () => {
           'husbandName',
           'maritalStatus',
           'motherName',
+          'obcCommunity',
           'religion',
           'religionOther',
           'version',

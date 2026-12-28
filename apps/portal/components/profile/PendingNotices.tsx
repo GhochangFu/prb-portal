@@ -29,15 +29,19 @@ function sectionName(lang: Lang, section: PendingSection): string {
 export function PendingNotices(props: {
   pendingSections: readonly string[];
   lang: Lang;
+  /** R1-142: the texts of the personal section; default: the marital status is missing. */
+  personalKeys?: readonly MessageKey[];
 }): ReactElement | null {
-  const { lang } = props;
+  const { lang, personalKeys = [TEXT_KEYS.personal] } = props;
   const sections = props.pendingSections.filter(isPending);
   if (sections.length === 0) return null;
   return (
     <>
       {sections.map((section) => (
         <Notice key={section} tone="warning">
-          <p>{t(lang, TEXT_KEYS[section])}</p>
+          {(section === 'personal' ? personalKeys : [TEXT_KEYS[section]]).map((key) => (
+            <p key={key}>{t(lang, key)}</p>
+          ))}
           <p>
             <a className="rb-profile-notice-link" href={`?edit=${section}#${section}`}>
               {t(lang, 'profile.pending.link', { section: sectionName(lang, section) })}

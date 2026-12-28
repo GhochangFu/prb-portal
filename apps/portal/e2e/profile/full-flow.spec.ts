@@ -87,6 +87,8 @@ test.describe('the full flow of the profile', () => {
     await page.getByLabel("Mother's name").fill(PERS1.motherName);
     await page.getByLabel('Gender').selectOption(PERS1.gender);
     await page.getByLabel('Category').selectOption(PERS1.category);
+    // R1-142: the category OBC opens the list of the OBC communities.
+    await page.getByLabel('OBC community').selectOption({ label: 'Kurmi' });
     await page.getByLabel('Marital status').selectOption({ label: 'Unmarried' });
     await save(page, 'Personal details saved.');
 
@@ -147,6 +149,7 @@ test.describe('the full flow of the profile', () => {
       ['personal', "Mother's name", PERS1.motherName],
       ['personal', 'Gender', 'Female'],
       ['personal', 'Category', 'Other Backward Classes (OBC)'],
+      ['personal', 'OBC community', 'Kurmi'],
       ['personal', 'Marital status', 'Unmarried'],
       [
         'address',

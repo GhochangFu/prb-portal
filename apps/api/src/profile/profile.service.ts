@@ -221,6 +221,7 @@ function emptyRow(accountId: string): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    obcCommunity: null,
     residenceStateCode: null,
     aadhaar: null,
     permanent: null,
@@ -251,7 +252,8 @@ function changedRow(
       return {
         ...base,
         ...change.values,
-        ...(change.personal ?? {}),
+        // R1-142: the category UR (another state) has no OBC community.
+        ...(change.personal === undefined ? {} : { ...change.personal, obcCommunity: null }),
         residenceStateCode: base.residenceStateCode ?? change.values.permanent.stateCode,
       };
     case 'education':

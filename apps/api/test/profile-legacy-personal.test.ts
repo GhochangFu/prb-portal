@@ -127,6 +127,31 @@ describe('the new personal values through the API', () => {
     expect(events[0]?.new_value).toEqual({ category: 'UR', community: null });
   });
 
+  it('TC-R1-142-40 the OBC community: needed for OBC, 1 of the list, and refused for another category', async () => {
+    const w = world();
+    const { id } = await startAccount(w);
+    await seedFull(w, id, UNMARRIED);
+    await expectNoChange(w, id, async () => {
+      expectFieldErrors(await PP(w, 5, { obcCommunity: null }), [
+        { path: 'obcCommunity', code: 'required' },
+      ]);
+      expectFieldErrors(await PP(w, 5, { obcCommunity: 'not_in_list' }), [
+        { path: 'obcCommunity', code: 'value_not_allowed' },
+      ]);
+      expectFieldErrors(await PP(w, 5, { category: 'SC', obcCommunity: 'sutradhar' }), [
+        { path: 'obcCommunity', code: 'not_allowed' },
+      ]);
+    });
+    const other = await PP(w, 5, { obcCommunity: 'sutradhar' });
+    expect(other.status).toBe(200);
+    expect((await w.profileRow(id))?.obc_community).toBe('sutradhar');
+    const events = await w.auditEvents(ACTION);
+    expect(events[events.length - 1]?.new_value).toEqual({ obcCommunity: 'sutradhar' });
+    // Another category clears it.
+    expect((await PP(w, 6, { category: 'SC', obcCommunity: null })).status).toBe(200);
+    expect((await w.profileRow(id))?.obc_community).toBeNull();
+  });
+
   it('TC-R1-61-40 religion other and its text', async () => {
     const w = world();
     const { id } = await startAccount(w);

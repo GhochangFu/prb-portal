@@ -42,6 +42,7 @@
     "@prb/drives": "workspace:*",
     "@prb/files": "workspace:*",
     "@prb/notify": "workspace:*",
+    "@prb/profile": "workspace:*",
     "@prb/ui": "workspace:*",
     "kysely": "^0.29.9",
     "playwright-core": "1.65.1",

@@ -416,6 +416,7 @@ export function draftProfileOf(
       religion: 'hinduism',
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
       ...personal,
     },
     contact: { mobile: '9800000001', email: 'ananya@example.test' },

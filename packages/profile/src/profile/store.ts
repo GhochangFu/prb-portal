@@ -20,6 +20,8 @@ export interface ProfileRow {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  /** R1-142: the code of OBC_COMMUNITIES, only with the category OBC. */
+  obcCommunity: string | null;
   // R1-93: the state of permanent residence (owner answer Q7 b). null: not stored (a row from
   // before the rule reads the state of its permanent address: lockedStateOf).
   residenceStateCode: string | null;
@@ -73,6 +75,7 @@ interface DbProfileRow {
   religion: string | null;
   religion_other: string | null;
   community: string | null;
+  obc_community: string | null;
   residence_state_code: string | null;
   aadhaar_ciphertext: Buffer | null;
   aadhaar_key_id: string | null;
@@ -157,7 +160,7 @@ export async function readProfileRow(
   const result = await sql<DbProfileRow>`
     select account_id, version, father_name, mother_name, gender, category,
            marital_status, husband_name, religion, religion_other, community,
-           residence_state_code, aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
+           obc_community, residence_state_code, aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
            perm_state_code, perm_line, perm_district_code, perm_district_name,
            perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code,
            perm_railway_station,
@@ -180,6 +183,7 @@ export async function readProfileRow(
     religion: row.religion,
     religionOther: row.religion_other,
     community: row.community,
+    obcCommunity: row.obc_community,
     residenceStateCode: row.residence_state_code,
     aadhaar:
       row.aadhaar_ciphertext === null || row.aadhaar_key_id === null
@@ -366,16 +370,18 @@ export async function writeSection(
       religion,
       religionOther,
       community,
+      obcCommunity,
     } = change.values;
     const residence = change.residenceStateCode ?? null;
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
         insert into candidate_profile (account_id, version, father_name, mother_name, gender,
                                        category, marital_status, husband_name, religion,
-                                       religion_other, community, residence_state_code)
+                                       religion_other, community, obc_community,
+                                       residence_state_code)
         values (${accountId}, ${FIRST_VERSION}, ${fatherName}, ${motherName}, ${gender},
                 ${category}, ${maritalStatus}, ${husbandName}, ${religion}, ${religionOther},
-                ${community}, ${residence})
+                ${community}, ${obcCommunity}, ${residence})
         on conflict (account_id) do nothing
         returning version`.execute(trx);
       return versionOfResult(result.rows);
@@ -386,6 +392,7 @@ export async function writeSection(
              category = ${category}, marital_status = ${maritalStatus},
              husband_name = ${husbandName}, religion = ${religion},
              religion_other = ${religionOther}, community = ${community},
+             obc_community = ${obcCommunity},
              residence_state_code = coalesce(residence_state_code, ${residence}),
              version = version + 1, updated_at = now()
        where account_id = ${accountId} and version = ${expectedVersion}
@@ -447,6 +454,7 @@ export async function writeSection(
              comm_railway_station = ${c?.railwayStation ?? null},
              category = ${fix === undefined ? sql`category` : fix.category},
              community = ${fix === undefined ? sql`community` : fix.community},
+             obc_community = ${fix === undefined ? sql`obc_community` : null},
              version = version + 1, updated_at = now()
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);

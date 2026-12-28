@@ -440,6 +440,7 @@ async function writeProfile(accountId: string, aadhaar: string): Promise<void> {
             religion: null,
             religionOther: null,
             community: null,
+            obcCommunity: null,
           },
         });
         await writeSection(trx, accountId, 1, {

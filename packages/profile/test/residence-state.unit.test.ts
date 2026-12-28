@@ -29,6 +29,7 @@ const PERS1 = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
 
 const ADDR3: AddressValues = {
@@ -58,6 +59,7 @@ function row(values: Partial<ProfileRow>): ProfileRow {
     religion: null,
     religionOther: null,
     community: null,
+    obcCommunity: null,
     residenceStateCode: null,
     aadhaar: null,
     permanent: null,
@@ -153,7 +155,7 @@ describe('R1-93 the locked state of permanent residence', () => {
     ]);
     expect(checkResidenceState({}, 'IN-WB', 'ST')).toStrictEqual([]);
     const personal = checkPersonal(
-      { ...PERS1, category: 'SC', ...newAssam },
+      { ...PERS1, category: 'SC', obcCommunity: null, ...newAssam },
       { permanentStateCode: null },
     );
     expect(personal).toStrictEqual({
@@ -166,6 +168,7 @@ describe('R1-93 the locked state of permanent residence', () => {
     const result = checkPersonal({
       ...PERS1,
       category: 'SC',
+      obcCommunity: null,
       permanentStateCode: 'IN-AS',
       confirmPermanentStateCode: null,
     });
@@ -192,6 +195,7 @@ describe('R1-93 the locked state of permanent residence', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: null,
     } as const;
     expect(
       sectionDiff(row({}), { section: 'personal', values, residenceStateCode: 'IN-AS' }),

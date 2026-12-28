@@ -356,6 +356,7 @@ export const E1: LegacyCandidate = {
       religion: 'hinduism',
       religionOther: null,
       community: null,
+      obcCommunity: null,
     },
     contact: { mobile: '9876500011', email: 'bikash.rabha@example.test' },
     address: F1.profile.address,

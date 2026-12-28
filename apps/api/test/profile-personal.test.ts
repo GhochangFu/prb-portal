@@ -130,6 +130,7 @@ describe('the personal details of the profile', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
     });
     expect(res.status).toBe(200);
     expect(versionOf(res)).toBe(1);
@@ -145,6 +146,7 @@ describe('the personal details of the profile', () => {
       religion: null,
       religionOther: null,
       community: null,
+      obcCommunity: 'kurmi',
     });
     expect((res.body as { completeSections: string[] }).completeSections).toStrictEqual([
       'personal',
@@ -178,6 +180,7 @@ describe('the personal details of the profile', () => {
       gender: null,
       category: null,
       maritalStatus: null,
+      obcCommunity: null,
     });
     expect(event.new_value).toStrictEqual({
       fatherName: 'SUBRATA MONDAL',
@@ -185,6 +188,7 @@ describe('the personal details of the profile', () => {
       gender: 'female',
       category: 'OBC',
       maritalStatus: 'unmarried',
+      obcCommunity: 'kurmi',
     });
     const changes = await w.auditChanges('candidate_profile');
     expect(changes).toHaveLength(1);

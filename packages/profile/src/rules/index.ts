@@ -34,6 +34,13 @@ export type {
   Religion,
   RuleResult,
 } from './codes.js';
+export {
+  OBC_CATEGORY,
+  OBC_COMMUNITIES,
+  isObcCommunity,
+  obcCommunityName,
+} from './obc-communities.js';
+export type { ObcCommunity } from './obc-communities.js';
 export { checkPersonal } from './personal.js';
 export type { PersonalContext, PersonalInput, PersonalValues } from './personal.js';
 export {

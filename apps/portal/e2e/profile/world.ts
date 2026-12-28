@@ -66,7 +66,18 @@ export const PERS1 = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
+// R1-142: many tests make a personal body from PERS1 (category OBC) with another category, or an OBC
+// body of before R1-142. The OBC community of such a body goes with its category. A body with
+// another value stays as it is.
+export function withObcCommunity(section: string, body: unknown): unknown {
+  if (section !== 'personal' || typeof body !== 'object' || body === null) return body;
+  const values = body as Record<string, unknown>;
+  if (values.category === 'OBC') return { obcCommunity: 'kurmi', ...values };
+  const other = ['UR', 'SC', 'ST', 'EWS'].some((category) => category === values.category);
+  return other && values.obcCommunity === 'kurmi' ? { ...values, obcCommunity: null } : body;
+}
 // An address in West Bengal (IN-WB): the 2 master codes, no free-text names.
 export const ADDR1 = {
   stateCode: 'IN-WB',
@@ -158,6 +169,7 @@ export interface FullValues {
   religion: string | null;
   religionOther: string | null;
   community: string | null;
+  obcCommunity: string | null;
   marks0: number | null;
   grade0: string | null;
   marks1: number | null;
@@ -171,6 +183,7 @@ const OLD_VALUES: FullValues = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
   marks0: null,
   grade0: null,
   marks1: null,
@@ -312,7 +325,7 @@ async function writeRow(accountId: string, values: FullValues, withNew: boolean)
     await c.query('set session_replication_role = replica');
     await c.query('delete from public.candidate_profile where account_id = $1', [accountId]);
     await c.query(
-      "insert into public.candidate_profile (account_id, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages) values ($1, 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $2, $3, $4, $5, $6, $7, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $8::jsonb, $9::jsonb)",
+      "insert into public.candidate_profile (account_id, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages, obc_community) values ($1, 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $2, $3, $4, $5, $6, $7, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $8::jsonb, $9::jsonb, $10)",
       [
         accountId,
         values.category,
@@ -323,6 +336,8 @@ async function writeRow(accountId: string, values: FullValues, withNew: boolean)
         values.community,
         JSON.stringify(education),
         JSON.stringify(languages),
+        // R1-142: only OBC has an OBC community (a check of the table).
+        values.category === 'OBC' ? values.obcCommunity : null,
       ],
     );
   });
@@ -386,7 +401,10 @@ export function createWorld(connections: Connections): World {
     },
     api(page) {
       const put = (section: ProfileSection, body: unknown): Promise<APIResponse> =>
-        page.request.put(`${PROFILE}/${section}`, { headers: { origin: ORIGIN }, data: body });
+        page.request.put(`${PROFILE}/${section}`, {
+          headers: { origin: ORIGIN },
+          data: withObcCommunity(section, body),
+        });
       return {
         put,
         async full(aadhaar = AA1) {
@@ -410,10 +428,10 @@ export function createWorld(connections: Connections): World {
     seedCategory: (accountId, category) =>
       asAdmin(async (c) => {
         await c.query('set session_replication_role = replica');
-        await c.query('update public.candidate_profile set category = $1 where account_id = $2', [
-          category,
-          accountId,
-        ]);
+        await c.query(
+          "update public.candidate_profile set category = $1, obc_community = case when $1 = 'OBC' then 'kurmi' end where account_id = $2",
+          [category, accountId],
+        );
       }),
     seedFull: (accountId, changes = {}) =>
       writeRow(

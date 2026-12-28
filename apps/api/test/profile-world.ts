@@ -43,7 +43,18 @@ export const PERS1 = {
   religion: null,
   religionOther: null,
   community: null,
+  obcCommunity: 'kurmi',
 };
+// R1-142: many tests make a personal body from PERS1 (category OBC) with another category, or an OBC
+// body of before R1-142. The OBC community of such a body goes with its category. A body with
+// another value stays as it is.
+export function withObcCommunity(section: string, body: unknown): unknown {
+  if (section !== 'personal' || typeof body !== 'object' || body === null) return body;
+  const values = body as Record<string, unknown>;
+  if (values.category === 'OBC') return { obcCommunity: 'kurmi', ...values };
+  const other = ['UR', 'SC', 'ST', 'EWS'].some((category) => category === values.category);
+  return other && values.obcCommunity === 'kurmi' ? { ...values, obcCommunity: null } : body;
+}
 // An address in West Bengal (IN-WB): the 2 master codes, no free-text names. The subdivision comes
 // from the police station.
 export const ADDR1 = {
@@ -240,7 +251,7 @@ export function useProfileWorld(
         for (const [name, value] of Object.entries(putOptions.headers ?? {})) {
           call = call.set(name, value);
         }
-        return call.send(body as object);
+        return call.send(withObcCommunity(section, body) as object);
       },
       async getProfile(cookie) {
         const c = await app();

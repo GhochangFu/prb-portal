@@ -9,6 +9,8 @@ export interface ChoiceGroupProps {
   legend: string;
   lang?: Lang | undefined;
   hint?: string | undefined;
+  /** The hint is under the control (R1-142): the boxes of a row of the grid stay level. */
+  hintBelow?: boolean | undefined;
   error?: string | undefined;
   required?: boolean | undefined;
   /** 2 or 3 short options on one line (Yes / No). */
@@ -30,17 +32,20 @@ export function ChoiceGroup(props: ChoiceGroupProps): ReactElement {
   const hintId = hint === undefined ? undefined : `${name}-hint`;
   const errorId = error === undefined ? undefined : `${name}-error`;
   const checked = new Set(props.defaultValues ?? []);
+  const hintText =
+    hint === undefined ? null : (
+      <p className="rb-hint" id={hintId}>
+        {hint}
+      </p>
+    );
+  const below = props.hintBelow === true;
   return (
     <fieldset className="rb-fieldset" aria-describedby={describedBy(hintId, errorId)}>
       <legend className="rb-legend">
         {legend}
         <RequiredMark required={required} lang={lang} />
       </legend>
-      {hint === undefined ? null : (
-        <p className="rb-hint" id={hintId}>
-          {hint}
-        </p>
-      )}
+      {below ? null : hintText}
       <div className={props.inline === true ? 'rb-choices rb-choices-inline' : 'rb-choices'}>
         {options.map((option, index) => (
           <label
@@ -68,6 +73,7 @@ export function ChoiceGroup(props: ChoiceGroupProps): ReactElement {
         ))}
       </div>
       {error === undefined ? null : <ErrorMessage id={errorId}>{error}</ErrorMessage>}
+      {below ? hintText : null}
     </fieldset>
   );
 }

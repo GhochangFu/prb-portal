@@ -180,7 +180,12 @@ describe('R1-61 central migration 0024 (the legacy profile fields)', () => {
     for (const column of NEW_COLUMNS) expect(rowAfter[column], column).toBeNull();
     // R1-93: the later migration 0030 adds residence_state_code (null for this row) too.
     expect(rowAfter.residence_state_code).toBeNull();
-    const newColumns: readonly string[] = [...NEW_COLUMNS, 'residence_state_code'];
+    const newColumns: readonly string[] = [
+      ...NEW_COLUMNS,
+      'residence_state_code',
+      // R1-142: the later migration 0041 adds obc_community (null for this row).
+      'obc_community',
+    ];
     const rest = Object.fromEntries(
       Object.entries(rowAfter).filter(([column]) => !newColumns.includes(column)),
     );
@@ -233,6 +238,15 @@ describe('R1-61 central migration 0024 (the legacy profile fields)', () => {
       [
         '(4) religion hinduism with religion_other',
         (c) => c.query("update candidate_profile set religion = 'hinduism', religion_other = 'x'"),
+      ],
+      // TC-R1-142-41 (0041): the OBC community needs the category OBC and the form of a code.
+      [
+        '(5) obc_community that is not a code',
+        (c) => c.query("update candidate_profile set obc_community = 'Kurmi 1'"),
+      ],
+      [
+        '(6) obc_community with the category SC',
+        (c) => c.query("update candidate_profile set category = 'SC', obc_community = 'kurmi'"),
       ],
     ];
     for (const [label, statement] of refused) {

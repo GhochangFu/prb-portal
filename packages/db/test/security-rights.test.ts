@@ -77,6 +77,7 @@ const APP_CENTRAL = [
   ...update('candidate_profile', 'version', 'updated_at', 'father_name', 'mother_name', 'gender'),
   ...update('candidate_profile', 'category', 'marital_status', 'husband_name', 'community'),
   ...update('candidate_profile', 'religion', 'religion_other', 'residence_state_code'),
+  ...update('candidate_profile', 'obc_community'),
   ...update('candidate_profile', 'aadhaar_ciphertext', 'aadhaar_key_id', 'education', 'languages'),
   ...update('candidate_profile', 'perm_line', 'perm_state_code', 'perm_district_code'),
   ...update('candidate_profile', 'perm_district_name', 'perm_subdivision_code'),

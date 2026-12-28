@@ -333,6 +333,7 @@ export function useDuplicateWorld(
           religion: null,
           religionOther: null,
           community: null,
+          obcCommunity: null,
           ...change,
         });
       },

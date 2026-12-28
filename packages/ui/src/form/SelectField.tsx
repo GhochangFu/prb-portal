@@ -8,6 +8,8 @@ export interface SelectFieldProps {
   label: string;
   lang?: Lang | undefined;
   hint?: string | undefined;
+  /** The hint is under the control (R1-142): the boxes of a row of the grid stay level. */
+  hintBelow?: boolean | undefined;
   error?: string | undefined;
   required?: boolean | undefined;
   name?: string | undefined;
@@ -29,17 +31,20 @@ export function SelectField(props: SelectFieldProps): ReactElement {
   const hintId = hint === undefined ? undefined : `${id}-hint`;
   const errorId = error === undefined ? undefined : `${id}-error`;
   const defaultValue = props.defaultValue ?? (placeholder === undefined ? undefined : '');
+  const hintText =
+    hint === undefined ? null : (
+      <p className="rb-hint" id={hintId}>
+        {hint}
+      </p>
+    );
+  const below = props.hintBelow === true;
   return (
     <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
       <label className="rb-label" htmlFor={id}>
         {label}
         <RequiredMark required={required} lang={lang} />
       </label>
-      {hint === undefined ? null : (
-        <p className="rb-hint" id={hintId}>
-          {hint}
-        </p>
-      )}
+      {below ? null : hintText}
       <select
         className="rb-select"
         id={id}
@@ -65,6 +70,7 @@ export function SelectField(props: SelectFieldProps): ReactElement {
         ))}
       </select>
       {error === undefined ? null : <ErrorMessage id={errorId}>{error}</ErrorMessage>}
+      {below ? hintText : null}
     </div>
   );
 }

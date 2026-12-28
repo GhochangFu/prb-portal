@@ -2,7 +2,12 @@
 // look classes of the template application_pdf_legacy, made from the view of the submitted
 // application. The form is in English only (lead decision L10). The function never logs; an error
 // holds a code and a field name, never a value.
-import type { DeclarationView, DraftAddress, DraftView } from '@prb/application';
+import {
+  communityFieldOf,
+  type DeclarationView,
+  type DraftAddress,
+  type DraftView,
+} from '@prb/application';
 import {
   LEGACY_EWS_FIELD,
   LINES_ROW,
@@ -12,6 +17,7 @@ import {
   type LegacyFit,
   type PdfFacts,
 } from '@prb/drives';
+import { obcCommunityName } from '@prb/profile/rules';
 import { t, type MessageKey } from '@prb/ui/text';
 import { labelsOf } from '../labels.js';
 import { declarationText } from '../model.js';
@@ -154,6 +160,8 @@ export type LegacyLinesApplicationDocumentModel = Omit<
   LegacyApplicationDocumentModel,
   LegacyDriveRowKey
 > & {
+  /** R1-142: the community of the drive beside the category (1 item or none). */
+  community_rows: { text: string }[];
   /** The lines of the drive file, in its order. */
   pdf_lines: { label: string; value: string }[];
 };
@@ -316,18 +324,30 @@ const EWS_CATEGORY_TEXT = 'EWS';
 /** R1-94: the drive code of the own EWS option of a drive, and the code that profile EWS gets. */
 const EWS_CODE = 'E';
 const GENERAL_CODE = 'G';
+/** The drive code of the single category OBC. */
+const OBC_CODE = 'O';
 
 /**
  * R1-94 (owner answer Q2 of #121): the text of the category line. `EWS` when the stored category is
  * `E`, or `G` with the stored `ews` true (the mapping of profile EWS, CATEGORY_CODES of
  * @prb/eligibility); else the English label of the option. The security marks keep the code.
  */
-function categoryTextOf(read: ReturnType<typeof readerOf>): string {
+function categoryTextOf(view: DraftView, read: ReturnType<typeof readerOf>): string {
   const category = read.value(FIELD.category);
   if (category === EWS_CODE || (category === GENERAL_CODE && read.value(FIELD.ews) === true)) {
     return EWS_CATEGORY_TEXT;
   }
-  return read.option(FIELD.category);
+  const label = read.option(FIELD.category);
+  // R1-142: `OBC (Kurmi)`, from the profile of the submit.
+  const obc = category === OBC_CODE ? obcCommunityName(view.profile.personal.obcCommunity) : null;
+  return obc === null ? label : `${label} (${obc})`;
+}
+
+/** R1-142: the community of the drive beside the category: 1 item, or none for no answer. */
+function communityRowsOf(view: DraftView, read: ReturnType<typeof readerOf>): { text: string }[] {
+  const id = communityFieldOf(view.form.fields);
+  const text = id === null ? '' : read.option(id);
+  return text === '' ? [] : [{ text }];
 }
 
 /** The reader of the visible form values of a view. */
@@ -655,7 +675,7 @@ export function legacyDocumentModelOf(
     post: parts.post,
     checksum: parts.checksum,
     gender_text: read.option(FIELD.gender),
-    category_text: categoryTextOf(read),
+    category_text: categoryTextOf(view, read),
     ews_text: ewsTextOf(read.value(FIELD.ews)),
     date_of_birth: dateText(parts.dateOfBirth),
     marital_status: maritalTextOf(personal.maritalStatus),
@@ -773,7 +793,7 @@ export function legacyLinesDocumentModelOf(
     post: parts.post,
     checksum: parts.checksum,
     gender_text: read.option(FIELD.gender),
-    category_text: categoryTextOf(read),
+    category_text: categoryTextOf(view, read),
     date_of_birth: dateText(parts.dateOfBirth),
     marital_status: maritalTextOf(view.profile.personal.maritalStatus),
     husband_name: parts.husbandName,
@@ -793,6 +813,7 @@ export function legacyLinesDocumentModelOf(
     addresses: parts.addresses,
     education_rows: parts.educationRows,
     legacy_declarations: parts.declarations,
+    community_rows: communityRowsOf(view, read),
     pdf_lines: pdfLines,
     ...(times.edited === undefined ? {} : { edited: times.edited }),
   };

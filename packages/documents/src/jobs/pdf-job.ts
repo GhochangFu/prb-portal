@@ -111,6 +111,8 @@ const SNAPSHOT = z.object({
     religion: z.string().nullable().default(null),
     religionOther: z.string().nullable().default(null),
     community: z.string().nullable().default(null),
+    // R1-142: a snapshot stored before R1-142 has no such key; it reads as null.
+    obcCommunity: z.string().nullable().default(null),
   }),
   contact: z.object({ mobile: z.string(), email: z.string() }),
   address: z
