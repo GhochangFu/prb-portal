@@ -8,7 +8,7 @@ import {
   LEGACY_APPLICATION_PDF_V2,
   LEGACY_APPLICATION_PDF_V4,
   LEGACY_LINES_APPLICATION_PDF,
-  LEGACY_LINES_APPLICATION_PDF_V5,
+  LEGACY_LINES_APPLICATION_PDF_V6,
 } from '../src/library/application-pdf-legacy.js';
 import { findTemplate, LIBRARY, validateLibrary } from '../src/library/index.js';
 import { checkTemplate } from '../src/template/check.js';
@@ -58,8 +58,8 @@ function isSubsequence(part: readonly string[], whole: readonly string[]): boole
 
 describe('R1-88 the template of the lines of the drive file', () => {
   it('TC-R1-88-31 the library has version 3 of the legacy template for the lines; findTemplate gives it only with lines', () => {
-    // R1-94: 7 templates; without `lines`, findTemplate gives version 4; with `lines`, version 5.
-    expect(LIBRARY).toHaveLength(7);
+    // R1-141: 8 templates; without `lines`, findTemplate gives version 4; with `lines`, version 6.
+    expect(LIBRARY).toHaveLength(8);
     expect(() => {
       validateLibrary(LIBRARY);
     }).not.toThrow();
@@ -81,10 +81,10 @@ describe('R1-88 the template of the lines of the drive file', () => {
     const lines = findTemplate('application_pdf', 'application_pdf_legacy', LIBRARY, {
       lines: true,
     });
-    expect(lines).toBe(LEGACY_LINES_APPLICATION_PDF_V5);
+    expect(lines).toBe(LEGACY_LINES_APPLICATION_PDF_V6);
     expect(lines).toMatchObject({
       code: 'application_pdf_legacy',
-      version: 5,
+      version: 6,
       kind: 'application_pdf',
       model: 'legacy_lines',
     });
@@ -112,6 +112,27 @@ describe('R1-88 the template of the lines of the drive file', () => {
       expect(
         names.filter((name) => name.includes(part)),
         part,
+      ).toEqual([]);
+    }
+  });
+
+  it('R1-141 version 6 is version 5 without the line Your Community; the religion stays', () => {
+    for (const language of ['en', 'bn'] as const) {
+      const old = LEGACY_LINES_APPLICATION_PDF.texts[language];
+      const now = LEGACY_LINES_APPLICATION_PDF_V6.texts[language];
+      expect(now.css, language).toBe(old.css);
+      expect(count(old.html, 'Your Community'), language).toBe(1);
+      expect(count(now.html, 'Your Community'), language).toBe(0);
+      expect(count(now.html, '{{community}}'), language).toBe(0);
+      expect(count(now.html, '<p>Religion : <b>{{religion}}</b></p>'), language).toBe(1);
+      expect(now.html.length, language).toBe(
+        old.html.length - '    <p>Your Community : <b>{{community}}</b></p>\n'.length,
+      );
+      expect(
+        checkTemplate({
+          kind: 'application_pdf',
+          ...LEGACY_LINES_APPLICATION_PDF_V6.texts[language],
+        }),
       ).toEqual([]);
     }
   });

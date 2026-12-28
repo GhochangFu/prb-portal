@@ -69,7 +69,6 @@ test.describe('the profile read view', () => {
       ['Category', 'Other Backward Classes (OBC)'],
       ['Marital status', 'Unmarried'],
       ['Religion', 'Not given'],
-      ['Community', 'Not given'],
     ];
     for (const [label, value] of rows) {
       await expect(rowValue(personal, label), label).toHaveText(value);

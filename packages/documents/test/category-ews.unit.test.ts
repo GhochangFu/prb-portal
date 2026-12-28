@@ -10,6 +10,7 @@ import {
   LEGACY_APPLICATION_PDF_V4,
   LEGACY_LINES_APPLICATION_PDF,
   LEGACY_LINES_APPLICATION_PDF_V5,
+  LEGACY_LINES_APPLICATION_PDF_V6,
 } from '../src/library/application-pdf-legacy.js';
 import { findTemplate } from '../src/library/index.js';
 import { E1, FT_EFR, PDF_EFR, efrView } from '../src/test-support/efr-seed.js';
@@ -123,7 +124,7 @@ describe('R1-94 the category line of the legacy PDF', () => {
     }
   });
 
-  it('TC-R1-94-06 versions 1 to 3 stay; findTemplate gives 4, and 5 with lines', () => {
+  it('TC-R1-94-06 versions 1 to 3 stay; findTemplate gives 4, and 6 with lines (R1-141)', () => {
     expect(LEGACY_APPLICATION_PDF.version).toBe(1);
     expect(LEGACY_APPLICATION_PDF_V2.version).toBe(2);
     expect(LEGACY_LINES_APPLICATION_PDF.version).toBe(3);
@@ -135,7 +136,7 @@ describe('R1-94 the category line of the legacy PDF', () => {
     );
     expect(
       findTemplate('application_pdf', 'application_pdf_legacy', undefined, { lines: true }),
-    ).toBe(LEGACY_LINES_APPLICATION_PDF_V5);
+    ).toBe(LEGACY_LINES_APPLICATION_PDF_V6);
   });
 
   it('TC-R1-94-12 version 5 has the texts of version 3 and the model legacy_lines', () => {

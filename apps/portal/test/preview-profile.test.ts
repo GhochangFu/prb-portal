@@ -225,10 +225,10 @@ describe('R1-61 P12 the group From your profile', () => {
     expect(text).toContain(t('en', 'profile.notGiven'));
   });
 
-  it('R1-61 P12 an empty community shows Not given', () => {
+  it('R1-61 P12 an empty community has no row (R1-141)', () => {
     const profile = profileOf();
     const map = rows('en', { ...viewV2(), profile });
-    expect(map.get('Community')).toBe('Not given');
+    expect(map.has('Community')).toBe(false);
   });
 
   it('R1-61 P12 in bn the labels are Bengali', () => {

@@ -248,6 +248,64 @@ describe('the step card of a section', () => {
     ]);
   });
 
+  it('R1-141 the service step: the choice, then years, months and days on 1 row, then the long question', () => {
+    const number = { type: 'number', min: 0, max: 40, decimals: 0, required: true };
+    const showIf = { op: 'eq', field: 'group', value: 'E' };
+    const form = {
+      sections: [{ id: 's1', title: L('Service') }],
+      fields: [
+        {
+          id: 'group',
+          section: 's1',
+          type: 'pick_list',
+          required: true,
+          label: L('Ex-serviceman'),
+          options: [
+            { code: 'N', label: L('No') },
+            { code: 'E', label: L('Yes, ex-serviceman') },
+          ],
+        },
+        { id: 'years', section: 's1', label: L('Completed service: years'), showIf, ...number },
+        { id: 'months', section: 's1', label: L('Service: months'), showIf, ...number },
+        { id: 'days', section: 's1', label: L('Service: days'), showIf, ...number },
+        {
+          id: 'agniveer',
+          section: 's1',
+          type: 'yes_no',
+          required: true,
+          label: L('Are you an ex-Agniveer of the Indian Armed Forces?'),
+        },
+        {
+          id: 'msp',
+          section: 's1',
+          type: 'yes_no',
+          required: true,
+          label: L('Are you a Meritorious Sports Person?'),
+        },
+      ],
+      crossFieldRules: [],
+    } as unknown as FormModel;
+    const view = allVisible(
+      draftView(CODE, {
+        form,
+        values: {},
+        fromProfile: [],
+        sections: [{ id: 's1', state: 'not_started' }],
+      }),
+    );
+    const { container } = showForm(view, 's1', 1, 1);
+    expect(spans(container)).toEqual([
+      ['group', 'rb-span-3'],
+      ['years', 'rb-span-1'],
+      ['months', 'rb-span-1'],
+      ['days', 'rb-span-1'],
+      ['agniveer', 'rb-span-2'],
+      ['msp', 'rb-span-1'],
+    ]);
+    const group = container.querySelector('input[name="group"]')?.closest('.rb-choices');
+    expect(group?.classList.contains('rb-choices-inline')).toBe(true);
+  });
+
   it('TC-R1-59-25 new field types of v2 render with no new layout code', () => {
     const options = (n: number) =>
       Array.from({ length: n }, (_, index) => ({

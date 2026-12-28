@@ -43,4 +43,3 @@ export const RELIGION_NAMES = [
   'Jewish',
   'Others',
 ] as const;
-export const COMMUNITY_NAMES = ['Rajbansi', 'Garwali', 'Gorkha'] as const;

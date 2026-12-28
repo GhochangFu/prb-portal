@@ -31,6 +31,21 @@ describe('fieldSpan', () => {
       fieldSpan({ type: 'pick_list', control: 'radios', options: options(n) }),
     );
     expect(radios).toEqual([1, 1, 3, 3]);
+    // R1-141: a label that is too long for 1 column gets 2 columns, or the full row, so that it
+    // stays on 1 line and the boxes of the row agree. A wider span of the type stays.
+    const labels = [44, 45, 95, 96].map((labelLength) =>
+      fieldSpan({ type: 'yes_no', labelLength }),
+    );
+    expect(labels).toEqual([1, 2, 2, 3]);
+    expect(fieldSpan({ type: 'text', maxLength: 500, labelLength: 10 })).toBe(2);
+    expect(fieldSpan({ type: 'address', labelLength: 50 })).toBe(3);
+    // R1-141: radios that show more fields take the full row; a select does not.
+    expect(
+      fieldSpan({ type: 'pick_list', control: 'radios', options: options(2), leads: true }),
+    ).toBe(3);
+    expect(
+      fieldSpan({ type: 'pick_list', control: 'select', options: options(9), leads: true }),
+    ).toBe(1);
     // A `span` key of the drive file is not read: the type sets the span.
     expect(fieldSpan({ type: 'number', span: 3 } as SpanField)).toBe(1);
     expect(fieldSpan({ type: 'address', span: 1 } as SpanField)).toBe(3);

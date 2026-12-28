@@ -356,10 +356,10 @@ describe('server field errors of the legacy fields', () => {
     return [...container.querySelectorAll('.rb-errsum a')].map((a) => a.getAttribute('href'));
   }
 
-  it('TC-R1-61-87 a 422 goes to the community field, then to the marks of qualification 2', async () => {
+  it('TC-R1-61-87 a 422 goes to the category field, then to the marks of qualification 2', async () => {
     api.saveSection.mockResolvedValueOnce({
       status: 'invalid',
-      fields: [{ path: 'community', code: 'community_category' }],
+      fields: [{ path: 'category', code: 'value_not_allowed' }],
     });
     const personal = render(
       createElement(PersonalForm, {
@@ -376,7 +376,7 @@ describe('server field errors of the legacy fields', () => {
           husbandName: null,
           religion: null,
           religionOther: null,
-          community: 'rajbansi',
+          community: null,
         },
         // R1-93: the locked state of permanent residence.
         permanentState: { code: 'IN-WB', nameEn: 'West Bengal', nameBn: 'পশ্চিমবঙ্গ', active: true },
@@ -384,10 +384,10 @@ describe('server field errors of the legacy fields', () => {
     );
     await submit(personal.container);
     expect(api.saveSection).toHaveBeenCalledTimes(1);
-    expect(personal.container.querySelector('#community-error')?.textContent).toBe(
-      t('en', 'profile.error.community.community_category'),
+    expect(personal.container.querySelector('#category-error')?.textContent).toBe(
+      t('en', 'profile.error.category.value_not_allowed'),
     );
-    expect(summaryLinks(personal.container)).toEqual(['#community']);
+    expect(summaryLinks(personal.container)).toEqual(['#category']);
     cleanup();
 
     api.saveSection.mockResolvedValueOnce({

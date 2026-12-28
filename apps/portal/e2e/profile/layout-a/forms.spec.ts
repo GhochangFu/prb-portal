@@ -150,8 +150,12 @@ test.describe('the edit forms of the profile in layout A', () => {
     const label = await boxOf(name.locator('.rb-label'));
     const hint = await boxOf(name.locator('.rb-hint'));
     const value = await boxOf(name.locator('.rb-rofield-value'));
-    expect(hint.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
-    expect(value.top).toBeGreaterThanOrEqual(hint.bottom - 0.5);
+    // R1-141: the label, the box, then the hint; the boxes of the name and the date of birth agree.
+    expect(value.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
+    expect(hint.top).toBeGreaterThanOrEqual(value.bottom - 0.5);
+    const birth = await boxOf(ro.nth(1).locator('.rb-rofield-value'));
+    near(birth.top, value.top, 'date of birth box top');
+    near(birth.bottom, value.bottom, 'date of birth box bottom');
     await expect(ro.nth(1).locator('.rb-label')).toHaveText('Date of birth');
     await expect(ro.nth(1).locator('.rb-rofield-value')).toHaveText('14 August 2003');
     for (const index of [0, 1]) {
@@ -167,7 +171,7 @@ test.describe('the edit forms of the profile in layout A', () => {
     for (const id of ['fatherName', 'motherName']) {
       near((await cellBox(page, id)).width, 2 * c + g, `${id} width`);
     }
-    const ones = ['gender', 'category', 'maritalStatus', 'husbandName', 'religion', 'community'];
+    const ones = ['gender', 'category', 'maritalStatus', 'husbandName', 'religion'];
     for (const id of ones) near((await cellBox(page, id)).width, c, `${id} width`);
 
     const order = ['fatherName', 'motherName', ...ones];
@@ -263,6 +267,10 @@ test.describe('the edit forms of the profile in layout A', () => {
     const c = (await cellBox(page, 'permanent-districtCode')).width;
     const g = await px(grid(page, 'permanent-line'), 'column-gap');
     near((await cellBox(page, 'permanent-stateCode')).width, 2 * c + g, 'locked state width');
+    // R1-141: the box of the locked state and the box of the district agree.
+    const state = await boxOf(page.locator('#permanent-stateCode .rb-rofield-value'));
+    const district = await boxOf(page.locator('#permanent-districtCode'));
+    near(state.top, district.top, 'state and district box top');
     await sameRow(page, 'permanent-policeStationCode', 'permanent-postOffice');
     near((await cellBox(page, 'permanent-postOffice')).width, 2 * c + g, 'post office width');
     await sameRow(page, 'permanent-pinCode', 'permanent-railwayStation');
@@ -611,15 +619,9 @@ test.describe('the edit forms of the profile in layout A', () => {
     const parts: Locator[] = [
       page.locator('#personal .rb-rofield').nth(0),
       page.locator('#personal .rb-rofield').nth(1),
-      ...[
-        'fatherName',
-        'motherName',
-        'gender',
-        'category',
-        'maritalStatus',
-        'religion',
-        'community',
-      ].map((id) => page.locator(`#${id}`)),
+      ...['fatherName', 'motherName', 'gender', 'category', 'maritalStatus', 'religion'].map((id) =>
+        page.locator(`#${id}`),
+      ),
       saveButton(page),
     ];
     for (const [index, part] of parts.entries()) {
@@ -723,73 +725,6 @@ test.describe('the edit forms of the profile in layout A', () => {
           expect(text, `${at} ${word}`).not.toContain(word);
         }
         expect(text, at).not.toMatch(/\bat \S*[/\\]\S+/);
-      }
-    }
-  });
-
-  test('TC-R1-78-31 Rajbansi only with SC: the error shows on Community', async ({
-    page,
-    world,
-  }) => {
-    test.setTimeout(240_000);
-    for (const lang of LANGS) {
-      for (const size of [V1280, V375]) {
-        const at = `${lang} ${String(size.width)}`;
-        await world.reset();
-        const account = await fullA1(page, world);
-        const puts = recordPuts(page);
-        await page.setViewportSize(size);
-        const message = t(lang, 'profile.error.community.community_category');
-        if (lang === 'en') {
-          expect(message).toBe(
-            'Rajbansi is allowed only with the category Scheduled Caste (SC). Clear the community, or select SC.',
-          );
-        }
-        const refused = async (): Promise<void> => {
-          await saveButton(page, lang).click();
-          const error = page.locator('#community-error');
-          await expect(error, at).toHaveText(message);
-          expect(
-            await cell(page, 'community').evaluate((root) =>
-              root.contains(document.getElementById('community-error')),
-            ),
-            at,
-          ).toBe(true);
-          expect(
-            (await page.locator('#community').getAttribute('aria-describedby'))?.split(' '),
-          ).toContain('community-error');
-          const links = page.locator('main [role="alert"] a');
-          await expect(links, at).toHaveText([message]);
-          await links.click();
-          await expect(page.locator('#community'), at).toBeFocused();
-        };
-
-        // (1) Rajbansi with OBC.
-        await open(page, langPath('/profile?edit=personal', lang));
-        await page.locator('#community').selectOption('rajbansi');
-        await refused();
-        expect(puts, at).toHaveLength(0);
-        expect((await world.profileRow(account.id))?.category, at).toBe('OBC');
-
-        // (2) Rajbansi with SC.
-        await page.locator('#category').selectOption('SC');
-        expect(await saveAndWait(page, PERSONAL_PUT, lang), at).toBe(200);
-        await expect(page).toHaveURL(
-          `${ORIGIN}${langPath('/profile', lang)}?saved=personal#personal`,
-        );
-        await expect(rowValue(page, 'personal', t(lang, 'profile.field.community')), at).toHaveText(
-          'Rajbansi',
-        );
-        await expect(rowValue(page, 'personal', t(lang, 'frame.category')), at).toHaveText(
-          t(lang, 'profile.category.SC'),
-        );
-
-        // (3) Rajbansi with UR.
-        await open(page, langPath('/profile?edit=personal', lang));
-        await page.locator('#category').selectOption('UR');
-        await refused();
-        expect(puts, at).toHaveLength(1);
-        expect((await world.profileRow(account.id))?.category, at).toBe('SC');
       }
     }
   });

@@ -27,14 +27,8 @@ const { AddressForm } = await import('../components/profile/AddressForm.js');
 const { EducationForm } = await import('../components/profile/EducationForm.js');
 const { LanguagesForm } = await import('../components/profile/LanguagesForm.js');
 const { AadhaarForm } = await import('../components/profile/AadhaarForm.js');
-const {
-  CATEGORY_KEYS,
-  COMMUNITY_KEYS,
-  GENDER_KEYS,
-  LEVEL_KEYS,
-  MARITAL_STATUS_KEYS,
-  RELIGION_KEYS,
-} = await import('../components/profile/messages.js');
+const { CATEGORY_KEYS, GENDER_KEYS, LEVEL_KEYS, MARITAL_STATUS_KEYS, RELIGION_KEYS } =
+  await import('../components/profile/messages.js');
 
 const LANGS: readonly Lang[] = ['en', 'bn'];
 
@@ -261,17 +255,14 @@ const PERSONAL_KEYS: readonly MessageKey[] = [
   'profile.field.husbandName',
   'profile.field.religion',
   'profile.field.religionOther',
-  'profile.field.community',
   'profile.select.gender',
   'profile.select.category',
   'profile.select.maritalStatus',
   'profile.select.religion',
-  'profile.select.community',
   ...Object.values(GENDER_KEYS),
   ...Object.values(CATEGORY_KEYS),
   ...Object.values(MARITAL_STATUS_KEYS),
   ...Object.values(RELIGION_KEYS),
-  ...Object.values(COMMUNITY_KEYS),
 ];
 const ADDRESS_KEYS: readonly MessageKey[] = [
   'profile.field.permanentAddress',
@@ -422,12 +413,24 @@ describe('the edit forms of the profile in layout A', () => {
     for (const id of [
       'husbandName',
       'religion',
-      'community',
       'items-0-rollNumber',
       'items-0-marks',
       'items-0-grade',
     ]) {
       expect(container.querySelectorAll(`label[for="${id}"] .rb-req`), id).toHaveLength(0);
+    }
+    // R1-141: 1 of marks and grade is needed, so neither of them says "(optional)"; the roll
+    // number is optional and says it.
+    const optional = (id: string): number =>
+      container.querySelectorAll(`label[for="${id}"] .rb-optional`).length;
+    expect(optional('items-0-rollNumber')).toBe(1);
+    for (const id of ['items-0-marks', 'items-0-grade']) {
+      expect(optional(id), id).toBe(0);
+      const note = container.querySelector('#items-0-oneof');
+      expect(note?.textContent).toBe('Enter the percentage of marks or the grade');
+      expect(control(container, id).getAttribute('aria-describedby')?.split(' ')).toContain(
+        'items-0-oneof',
+      );
     }
   });
 
@@ -450,7 +453,6 @@ describe('the edit forms of the profile in layout A', () => {
             'husbandName',
             'religion',
             'religionOther',
-            'community',
           ].sort(),
         );
         expectTexts(personal, lang, [...PERSONAL_KEYS, 'profile.save', ...EVERY_FORM], at);
@@ -467,12 +469,6 @@ describe('the edit forms of the profile in layout A', () => {
             'Buddhism',
             'Jewish',
             'Others',
-          ]);
-          expect(optionTexts('community')).toStrictEqual([
-            'Select community',
-            'Rajbansi',
-            'Garwali',
-            'Gorkha',
           ]);
           expect(optionTexts('maritalStatus')).toStrictEqual([
             'Select marital status',
@@ -491,7 +487,6 @@ describe('the edit forms of the profile in layout A', () => {
           'husbandName',
           'religion',
           'religionOther',
-          'community',
         ]) {
           expect(spanOf(control(personal, id)), `${at} ${id}`).toBe(1);
         }
@@ -737,37 +732,6 @@ describe('the edit forms of the profile in layout A', () => {
     expect(cellOf(group)?.contains(error)).toBe(true);
     expect(group.getAttribute('aria-describedby')?.split(' ')).toContain('ability-bengali-error');
     expect(control(languages, 'ability-bengali').getAttribute('aria-invalid')).toBe('true');
-  });
-
-  it('TC-R1-78-31 (unit) the server error community_category shows on Community', async () => {
-    for (const lang of LANGS) {
-      api.saveSection.mockReset();
-      api.saveSection.mockResolvedValueOnce({
-        status: 'invalid',
-        fields: [{ path: 'community', code: 'community_category' }],
-      });
-      const root = render(
-        createElement(PersonalForm, {
-          lang,
-          version: 7,
-          personal: { ...FULL.personal, category: 'SC', community: 'rajbansi' },
-          permanentState: FULL.permanentState,
-        }),
-      ).container;
-      submit(root);
-      await settleAll();
-      expect(api.saveSection, lang).toHaveBeenCalledTimes(1);
-      const error = el(root, '#community-error', HTMLElement);
-      expect(error.textContent).toBe(t(lang, 'profile.error.community.community_category'));
-      const community = control(root, 'community');
-      expect(cellOf(community)?.contains(error), lang).toBe(true);
-      expect(community.getAttribute('aria-invalid')).toBe('true');
-      expect(community.getAttribute('aria-describedby')?.split(' ')).toContain('community-error');
-      const links = root.querySelectorAll('.rb-errsum a');
-      expect(links).toHaveLength(1);
-      expect(links[0]?.getAttribute('href')).toBe('#community');
-      cleanup();
-    }
   });
 
   it('TC-R1-78-50 (forms) the forms make no console call', async () => {

@@ -187,7 +187,6 @@ const READ_KEYS: readonly MessageKey[] = [
   'frame.category',
   'profile.field.maritalStatus',
   'profile.field.religion',
-  'profile.field.community',
   'profile.field.aadhaar',
   'profile.field.mobile',
   'profile.help.mobile',
@@ -496,7 +495,6 @@ describe('the read view of the profile in layout A', () => {
       ['Marital status', 'Married'],
       ["Husband's name in full", 'RAHUL DAS'],
       ['Religion', 'Hinduism'],
-      ['Community', 'Not given'],
     ];
     for (const [label, value] of personalRows) {
       expect(rowValue(a, 'personal', label), label).toBe(value);
@@ -540,10 +538,11 @@ describe('the read view of the profile in layout A', () => {
     const b = screenOf(FULL_B);
     expect(rowOf(b, 'personal', "Husband's name in full")).toBeUndefined();
     expect(rowValue(b, 'personal', 'Religion')).toBe('Others (Sarna)');
-    expect(rowValue(b, 'personal', 'Community')).toBe('Rajbansi');
+    // R1-141: the profile does not show the community, also not a stored one.
+    expect(rowOf(b, 'personal', 'Community')).toBeUndefined();
     cleanup();
     const bBn = screenOf(FULL_B, 'bn');
-    expect(texts(bBn.querySelectorAll('#personal [lang="en"]'))).toContain('Rajbansi');
+    expect(texts(bBn.querySelectorAll('#personal [lang="en"]'))).not.toContain('Rajbansi');
     cleanup();
 
     // (c) OLD.
@@ -566,7 +565,6 @@ describe('the read view of the profile in layout A', () => {
       'Category',
       'Marital status',
       'Religion',
-      'Community',
     ]) {
       expect(rowValue(d, 'personal', label), label).toBe('Not given');
     }

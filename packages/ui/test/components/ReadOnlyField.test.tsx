@@ -40,12 +40,20 @@ describe('ReadOnlyField', () => {
     // reader needs the node environment).
   });
 
-  it('TC-R1-61-114 a help text under the label, named by the group', () => {
+  it('TC-R1-61-114 a help text under the value, named by the group', () => {
     const a = markup(<ReadOnlyField lang="en" label="Gender" value="Female" hint="Select it." />);
     const group = a.querySelector('[role="group"]');
     const hintId = group?.getAttribute('aria-describedby') ?? '';
     expect(hintId).not.toBe('');
     expect(textOf(a.querySelector(`[id="${hintId}"]`))).toBe('Select it.');
+    // R1-141: the hint is after the value, so the boxes of a row with and without a hint agree.
+    expect([...(group?.children ?? [])].map((child) => child.className)).toEqual([
+      'rb-label',
+      'rb-rofield-value',
+      'rb-hint',
+    ]);
+    // A space before the hint: the text of the group does not run the value into it.
+    expect(group?.textContent).toBe('GenderFemale Select it.');
     // No hint: no aria-describedby.
     const b = markup(<ReadOnlyField lang="en" label="Gender" value="Female" />);
     expect(b.querySelector('[role="group"]')?.hasAttribute('aria-describedby')).toBe(false);

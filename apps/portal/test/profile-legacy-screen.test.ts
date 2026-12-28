@@ -192,19 +192,19 @@ describe('the D5 notices of the profile page', () => {
 });
 
 describe('the read view of the legacy values', () => {
-  it('TC-R1-61-89 FULL shows the 4 new rows, the marks and the grade', () => {
+  it('TC-R1-61-89 FULL shows the 3 new rows, the marks and the grade', () => {
     const root = screenOf(FULL);
     expect(rowValue(root, 'personal', 'Marital status')).toBe('Married');
     expect(rowValue(root, 'personal', "Husband's name in full")).toBe('RAHUL DAS');
     expect(rowValue(root, 'personal', 'Religion')).toBe('Others (Sarna)');
-    expect(rowValue(root, 'personal', 'Community')).toBe('Rajbansi');
+    // R1-141: the profile does not show the community.
+    expect(labels(root, 'personal')).not.toContain('Community');
     const order = labels(root, 'personal');
     expect(order.indexOf('Marital status')).toBe(order.indexOf('Category') + 1);
-    expect(order.slice(order.indexOf('Marital status'), order.indexOf('Community') + 1)).toEqual([
+    expect(order.slice(order.indexOf('Marital status'), order.indexOf('Religion') + 1)).toEqual([
       'Marital status',
       "Husband's name in full",
       'Religion',
-      'Community',
     ]);
     const education = root.querySelector('#education')?.textContent ?? '';
     expect(education).toContain('78.25%');
@@ -221,7 +221,7 @@ describe('the read view of the legacy values', () => {
     const root = screenOf(OLD);
     expect(rowValue(root, 'personal', 'Marital status')).toBe('Not given');
     expect(rowValue(root, 'personal', 'Religion')).toBe('Not given');
-    expect(rowValue(root, 'personal', 'Community')).toBe('Not given');
+    expect(labels(root, 'personal')).not.toContain('Community');
     expect(labels(root, 'personal')).not.toContain("Husband's name in full");
     const education = root.querySelector('#education')?.textContent ?? '';
     expect(education).toContain(`${t('en', 'profile.field.marks')} Not given`);
@@ -234,14 +234,14 @@ describe('the read view of the legacy values', () => {
     expect(labels(unmarried, 'personal').filter((l) => l === "Husband's name in full")).toEqual([]);
   });
 
-  it('R1-61 P17 the religion and community names of the Bengali page have lang en', () => {
+  it('R1-61 P17 the religion name of the Bengali page has lang en', () => {
     const root = screenOf(FULL, 'bn');
     const religion = rowValue(root, 'personal', t('bn', 'profile.field.religion'));
     expect(religion).toBe('Others (Sarna)');
     const english = [...root.querySelectorAll('#personal [lang="en"]')].map((el) => el.textContent);
     expect(english).toContain('Others');
     expect(english).not.toContain('Others (Sarna)');
-    expect(english).toContain('Rajbansi');
+    expect(english).not.toContain('Rajbansi');
     expect(rowValue(root, 'personal', t('bn', 'profile.field.maritalStatus'))).toBe('বিবাহিত');
   });
 

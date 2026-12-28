@@ -114,12 +114,6 @@ test.describe('no profile value in a log', () => {
       'personal',
     );
 
-    // TC-R1-78-31 (1): Rajbansi with OBC.
-    await open(page, '/profile?edit=personal');
-    await page.locator('#community').selectOption('rajbansi');
-    await saveButton(page).click();
-    await expect(page.locator('#community-error')).toBeVisible();
-
     // The husband's name in Bengali.
     await open(page, '/profile?edit=personal');
     await expect(page.locator('#maritalStatus')).toHaveValue('married');

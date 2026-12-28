@@ -355,7 +355,6 @@ describe('the legacy model with the lines of the drive file', () => {
       'Marks % / Grade',
       ...L_E1.map(lineHtml),
       'Able to Speak, Read &amp; Write :',
-      'Your Community :',
       'Religion :',
       'Application Fees :',
       'Bank Charge :',
@@ -372,6 +371,7 @@ describe('the legacy model with the lines of the drive file', () => {
       'Ex-ServiceMen/ HG in KP/ CV in KP',
       'Service Experience Details',
       'MSP :',
+      'Your Community :',
       'Date From :',
       'Do you belong to exempted category?',
       'Employed in any Government Organisation',
@@ -383,7 +383,7 @@ describe('the legacy model with the lines of the drive file', () => {
     }
   });
 
-  it('TC-R1-88-19 the line of the EFR community and the fixed row of the profile community do not change each other', () => {
+  it('TC-R1-88-19 the PDF has the line of the EFR community and no row of the profile community (R1-141)', () => {
     const model = modelOf(E4);
     const community = t('en', 'profile.community.rajbansi');
     expect(model.pdf_lines.find((pair) => pair.label === 'EFR Community')?.value).toBe(
@@ -392,7 +392,8 @@ describe('the legacy model with the lines of the drive file', () => {
     expect(model.community).toBe(community);
     const body = bodyOf(htmlOfModel(model));
     expect(body).toContain('EFR Community : <b>Koch/Rajbanshi</b>');
-    expect(body).toContain(`Your Community : <b>${escapeHtml(community)}</b>`);
+    expect(body).not.toContain('Your Community');
+    expect(body).not.toContain(escapeHtml(community));
   });
 
   it('TC-R1-88-23 the model of a candidate with stale values of hidden fields has no such value', () => {

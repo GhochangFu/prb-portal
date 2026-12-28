@@ -182,7 +182,8 @@ test.describe('the v2 preview and submit', () => {
         expect(value('profile.field.maritalStatus')).toBe('Married');
         expect(value('profile.field.husbandName')).toBe('RAHUL DAS');
         expect(value('profile.field.religion')).toBe('Others (Sarna)');
-        expect(value('profile.field.community')).toBe('Not given');
+        // R1-141: no row when the snapshot has no community.
+        expect(rows.has(label('profile.field.community'))).toBe(false);
         expect(value('profile.field.mobile')).toBe(mobile);
         expect(value('profile.field.email')).toBe(account.email);
         const year = t('en', 'preview.profile.year');
