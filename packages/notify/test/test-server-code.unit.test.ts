@@ -51,13 +51,19 @@ describe('TEST_SERVER_OTP_CODE', () => {
     expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(CODE);
   });
 
-  it('TC-R1-139-03 no NODE_ENV is as strict as production; development and test accept the code', () => {
+  it('TC-R1-139-03 no NODE_ENV is as strict as production; development and test also accept a local portal, but no other host', () => {
     const values = env('https://prb.example.in');
     delete values.NODE_ENV;
     expect(refused(values).variables).toEqual(['TEST_SERVER_OTP_CODE']);
     for (const nodeEnv of ['development', 'test']) {
-      expect(loadOtpConfig(env(undefined, CODE, nodeEnv)).testServerCode).toBe(CODE);
+      for (const origin of [undefined, 'http://localhost:3101', 'http://127.0.0.1:3101']) {
+        expect(loadOtpConfig(env(origin, CODE, nodeEnv)).testServerCode).toBe(CODE);
+      }
+      expect(refused(env('https://prb.example.in', CODE, nodeEnv)).variables).toEqual([
+        'TEST_SERVER_OTP_CODE',
+      ]);
     }
+    expect(refused(env('http://localhost:3101')).variables).toEqual(['TEST_SERVER_OTP_CODE']);
   });
 
   it.each(['', '12345', '1234567', '12345a', ' 246813', '२४६८१३'])(
