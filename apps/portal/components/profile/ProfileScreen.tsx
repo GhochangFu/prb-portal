@@ -185,9 +185,6 @@ export function ProfileScreen({
   const digits = (value: number): string =>
     lang === 'bn' ? toBengaliDigits(String(value)) : String(value);
   const { personal, contact } = profile;
-  // The names of the religions and the communities are English on the Bengali page too (P17).
-  const english = (value: string): ReactNode =>
-    lang === 'bn' ? <span lang="en">{value}</span> : value;
   const religion = (): ReactNode =>
     personal.religion === null
       ? notGiven

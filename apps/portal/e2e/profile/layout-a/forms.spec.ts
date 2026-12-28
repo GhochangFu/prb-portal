@@ -2,13 +2,11 @@
 // the read card, the field grid with 3 columns and the spans, the conditional fields, the address
 // and qualification blocks, the languages and the Aadhaar form, the columns at each width, the
 // compact sizes, the first screen, and the errors in the grid cell of their field (TC-R1-78-06,
-// -07 (edit), -13 to -19, -26, -31, -34). The test data is synthetic.
+// -07 (edit), -13 to -19, -26, -34). The test data is synthetic.
 import { formatNumber, t, type Lang, type MessageKey } from '@prb/ui';
 import type { Locator, Page } from '@playwright/test';
 import { V1199, V1200, V1280, V375, V767, V768 } from '../../helpers';
 import { expect, test } from '../fixtures';
-import { rowValue } from '../page-helpers';
-import { ORIGIN } from '../world';
 import {
   atTop,
   boxOf,
@@ -26,7 +24,6 @@ import {
 } from './world-a';
 
 const LANGS: readonly Lang[] = ['en', 'bn'];
-const PERSONAL_PUT = '/candidate/v1/profile/personal';
 
 function near(actual: number, expected: number, label: string, tolerance = 1): void {
   expect(
@@ -68,14 +65,6 @@ async function styleOf(locator: Locator, property: string): Promise<string> {
 
 function saveButton(page: Page, lang: Lang = 'en'): Locator {
   return page.locator('main').getByRole('button', { name: t(lang, 'profile.save'), exact: true });
-}
-
-async function saveAndWait(page: Page, path: string, lang: Lang = 'en'): Promise<number> {
-  const answer = page.waitForResponse(
-    (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === path,
-  );
-  await saveButton(page, lang).click();
-  return (await answer).status();
 }
 
 /** The ids of the controls of main form in DOM order. */
